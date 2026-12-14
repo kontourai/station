@@ -29,6 +29,29 @@ function ownsSession(
   );
 }
 
+function sameSite(
+  session: BrowserSessionView,
+  current: BrowserSessionView,
+  site: ProjectSite,
+) {
+  return (
+    current.projectId === site.projectId &&
+    current.principalKey === site.principalKey &&
+    current.browserSessionId === session.browserSessionId &&
+    current.generation === session.generation &&
+    projectSiteOrigin(current.url) === site.origin
+  );
+}
+
+function siteMessage(site: ProjectSite, forget: boolean, temporary: boolean) {
+  if (forget)
+    return `Clear cookies and storage for ${site.origin}? This signs you out only in this Project’s local browser.`;
+  const retention = temporary
+    ? 'Closing the window clears its data.'
+    : 'This device remembers cookies for this Project and site.';
+  return `Open the home page of ${site.origin} outside the shared session? ${retention}`;
+}
+
 export function useNativeProjectBrowser({
   enabled,
   access,
@@ -105,22 +128,19 @@ export function useNativeProjectBrowser({
 
   const { action } = pending;
   const forget = action === 'forget';
-  async function confirm() {
+  const isCurrent = () => lease.active && scope.isCurrent();
+  const applySiteAction = async () => {
     setPending(undefined);
-    if (!lease.active || !scope?.isCurrent() || !session || !site) return;
+    if (!isCurrent()) return;
     try {
       const [currentAccess, current] = await Promise.all([
         api.access(session.projectSlug),
         api.sessionSummary(session.browserSessionId),
       ]);
-      if (!lease.active || !scope.isCurrent()) return;
+      if (!isCurrent()) return;
       if (
         !ownsSession(currentAccess, current) ||
-        current.projectId !== site.projectId ||
-        current.principalKey !== site.principalKey ||
-        current.browserSessionId !== session.browserSessionId ||
-        current.generation !== session.generation ||
-        projectSiteOrigin(current.url) !== site.origin
+        !sameSite(session, current, site)
       ) {
         notify(
           'The page or your access changed. Check the current site and try again.',
@@ -130,19 +150,17 @@ export function useNativeProjectBrowser({
       await manageProjectSite(site, action);
       if (!forget) {
         lease.opened = true;
-        if (!lease.active || !scope.isCurrent())
-          await manageProjectSite(site, 'close');
-      } else if (lease.active && scope.isCurrent())
-        notify('Local site data cleared.');
+        if (!isCurrent()) await manageProjectSite(site, 'close');
+      } else if (isCurrent()) notify('Local site data cleared.');
     } catch {
-      if (lease.active && scope.isCurrent())
+      if (isCurrent())
         notify(
           forget
             ? 'Could not clear site data. Close the separate window and try again.'
             : 'Could not open a separate site on this device. Check that your system webview is up to date.',
         );
     }
-  }
+  };
 
   return {
     items,
@@ -150,14 +168,10 @@ export function useNativeProjectBrowser({
       <ConfirmModal
         isOpen
         title={forget ? 'Clear local site data?' : 'Open site on this device?'}
-        message={
-          forget
-            ? `Remove cookies and storage for ${origin} in your local Project browser? This signs you out there. The shared Browser is unchanged.`
-            : `Open ${origin} from its home page, outside the shared session. Agents cannot see this window. ${temporary ? 'Closing it clears browsing data.' : 'This device remembers cookies for this Project and site.'}`
-        }
+        message={siteMessage(site, forget, temporary)}
         variant={forget ? 'danger' : 'default'}
         confirmLabel={forget ? 'Clear data' : 'Open site'}
-        onConfirm={() => void confirm()}
+        onConfirm={() => void applySiteAction()}
         onCancel={() => setPending(undefined)}
       />
     ),
