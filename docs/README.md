@@ -100,7 +100,7 @@ clearly mark the stale document.
 - **[Station connections](design/station-connection.md)** — dock connection and relay contract, retained delivery state, shared surface migrations and evidence limits.
 - **[Cloud move](design/cloud-move.md)** — setup preview, AWS preparation, and
   the staged path to verified execution handoff.
-- **[Personal transfer controller](guides/home-transfer-controller.md)** — explicit pairing, authenticated remote room bindings, and current preparation limits.
+- **[Personal transfer controller](guides/home-transfer-controller.md)** — pair personal Stations, [mirror a Project room](guides/home-transfer-controller.md#mirror-a-project-room) or copy sealed Task history.
 - **[Workspace packages](guides/workspace-packages.md)** — encrypted Git checkout copies between hosts, supported content, and recovery.
 - **[Private cloud environment](design/private-cloud-environment.md)** — single-VM
   deployment design; provisioning, workload sizing and recovery drills remain unqualified.
