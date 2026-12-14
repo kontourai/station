@@ -1,0 +1,21 @@
+{
+  "revision": "b416b4095c36c5a58e67772af6d2b18e911a8821",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API update covers Device lab allowance rows only. The linked terminal socket credit protocol is unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Checked the Device guide link. Reading daily reservation totals does not produce app evidence or change verified action replay.","inputs":["docs/design/verified-action-replay.md","docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/glossary.md","note":"The contract still identifies Projects independently of connected devices. The new optional usage rows display Project slugs without changing milestone or session identity.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked API and contract navigation. The existing personal preview route adds optional allowance data and keeps the same permissions and setup.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Traced Usage from the dialog and lab route to the saved daily counters. Focused tests cover restart, UTC reset, failed starts, hidden Projects and early returns. Checked fixture layouts at 390 and 1440. No live provider billing claim.","inputs":["docs/guides/mobile-device-workspace.md","src-server/routes/device-lab.ts","src-server/services/devices/device-lab.ts","src-ui/src/workspace-panes/device/DeviceLab.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked GET and POST projections against the authorized Project context and the operator's unfiltered Station view. Only requested minutes for visible Projects are named.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared optional DeviceLabView usage rows and the existing remainingMinutes field with the service and the UI. The setup and reservation command shapes stay unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/mobile-device.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the contracts reference and mobile-device shape. The added plain data retains service behavior in the server and has no new dependency.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

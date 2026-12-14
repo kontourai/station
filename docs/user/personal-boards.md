@@ -8,9 +8,9 @@ Tasks, approvals or conversations into it.
 ## Browse Apps
 
 Enable **Apps library** in **Settings → Advanced → Feature previews**, then
-choose **Browse apps** in the **Apps** section. On a phone, open the
-navigation drawer first. The collapsed rail has no **Browse apps** button:
-**Discover** is how apps are added.
+choose **Your apps** in the **Apps** section. On a phone, open the
+navigation drawer first. Expand the rail to see **Your apps**. Use
+**Discover** to add apps.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin
@@ -58,8 +58,9 @@ note offers **Refresh**.
 
 Use **Edit Board** to change its name and description, add or remove sections,
 move sections up or down, and choose half or full width. Live sections can show
-Tasks, items needing attention, recent Station work, or available Projects. Task,
-attention and recent-work sections can filter by Project; list sections have an
+Tasks, items that need you, recent Station work, or available Projects. New
+attention sections start with the title **Needs you**. You can edit the title.
+Task, attention and recent-work sections can filter by Project; list sections have an
 item limit. Notes contain your own text. Links accept Station paths and HTTP or
 HTTPS addresses.
 

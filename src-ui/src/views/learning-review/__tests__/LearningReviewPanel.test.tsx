@@ -140,9 +140,22 @@ test('real Project review renders evidence and receipts, and an activation ackno
   );
   expect(screen.getByText(/receipt-propose/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Action'), {
+    target: { value: 'retire' },
+  });
+  expect(
+    screen.getByText(/Earlier Task briefs keep the instructions they received/),
+  ).toBeTruthy();
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Action'), {
     target: { value: 'activate' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit to owner' }));
+  expect(screen.getByText('demo · project-id')).toBeTruthy();
+  expect(
+    screen.getByText(/access to this Project and the source/),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Activate for Task briefs' }),
+  );
   await waitFor(() =>
     expect(apply).toHaveBeenCalledWith(
       expect.objectContaining({

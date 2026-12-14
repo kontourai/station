@@ -385,15 +385,30 @@
   margin: 0 12px 8px;
 }
 
+/* Keep the collapsed disclosure reachable in a short dock. Expanded
+   diagnostics can give space back and scroll inside the banner. */
+.chat-dock__body > .chat-dock__session-failure:has(details:not([open])) {
+  flex-shrink: 0;
+}
+
 /* The banner steps aside (the composer's own line repeats what failed). The
    transcript only gives up its padding and shrinks to nothing: it is never
    taken out of the layout, so a stale reading cannot remove the conversation. */
-.chat-dock__body[data-composer-priority] > .chat-dock__session-failure {
+.chat-dock__body[data-composer-priority=""] > .chat-dock__session-failure {
   display: none;
 }
 
 .chat-dock__body[data-composer-priority] > .chat-messages {
   padding-block: 0;
+}
+
+/* Yield to the fixed Send row when a failure shares the dock. Keep the
+   normal draft sizing path for a dock without a failure banner. */
+.chat-dock__body
+  > .chat-dock__session-failure
+  ~ .chat-input
+  .chat-input__textarea-wrapper {
+  flex-shrink: 1;
 }
 
 .chat-error-details {

@@ -1,3 +1,4 @@
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { curatedModelIdentityByCanonicalId } from '@kontourai/station-contracts/model-inventory';
 import {
   type KeyboardEvent,
@@ -6,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { AgentData } from '../../contexts/AgentsContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   updateModelPickerPreferences,
@@ -108,19 +110,39 @@ export function SessionModelPicker({
   hostTitleId,
   connectionLabel,
   agentEngineScoped = false,
-  agentControl,
-  pickerFooter,
+  agentPicker,
+  conversationFooter,
   favoriteCatalog = models,
 }: SessionModelPickerProps & {
   agentEngineScoped?: boolean;
-  agentControl?: ReactNode;
-  pickerFooter?: ReactNode;
+  agentPicker?: {
+    choices?: {
+      agents: readonly AgentData[];
+      onSelect: (agent: AgentData) => void;
+    };
+    slug?: string;
+    name: string;
+  };
+  conversationFooter?: {
+    newChatDefaultModel?: string;
+    onOpenEngines?: () => void;
+  };
   favoriteCatalog?: readonly SelectableModel[];
 }) {
   const [query, setQuery] = useState('');
   const [providerFilter, setProviderFilter] = useState('all');
   const [capabilityFilters, setCapabilityFilters] = useState<string[]>([]);
   const isMobile = useIsMobile();
+  const agents = agentPicker?.choices?.agents;
+  const agentCount =
+    isMobile && agentEngineScoped && connectionLabel
+      ? agents?.filter(
+          (agent) =>
+            (agent.engineDisplayName ??
+              agent.connectionName ??
+              engineDisplayLabel(agent.engineId ?? '')) === connectionLabel,
+        ).length
+      : undefined;
   const [mobileView, setMobileView] = useState<'models' | 'settings'>('models');
   const preferences = useModelPickerPreferences();
   const favoriteKeys = useMemo(
@@ -504,12 +526,42 @@ export function SessionModelPicker({
       returnFocusTarget={returnFocusTarget}
       hostTitleId={hostTitleId}
     >
-      {agentControl}
-      {pickerFooter}
+      {agentPicker && (
+        <fieldset className="chat-model-popover__agents">
+          <legend className="sr-only">Agent</legend>
+          {agents?.length ? (
+            agents.map((agent) => (
+              <Button
+                key={agent.slug}
+                variant="secondary"
+                aria-pressed={agent.slug === agentPicker.slug}
+                onClick={() => {
+                  if (agent.slug !== agentPicker.slug) {
+                    agentPicker.choices?.onSelect(agent);
+                  }
+                }}
+              >
+                {agent.name}
+              </Button>
+            ))
+          ) : (
+            <span>{agentPicker.name}</span>
+          )}
+        </fieldset>
+      )}
       {stationControl}
       {connectionLabel && (
         <p className="session-model-picker__binding">
-          Connection: {connectionLabel}
+          {isMobile && agentEngineScoped ? (
+            <>
+              Runs on {connectionLabel}
+              {agentCount
+                ? ` · ${agentCount} ${agentCount === 1 ? 'agent' : 'agents'}`
+                : ''}
+            </>
+          ) : (
+            <>Connection: {connectionLabel}</>
+          )}
         </p>
       )}
       {selectedModel &&
@@ -696,8 +748,12 @@ export function SessionModelPicker({
                       {otherFavoriteCount > 0 && (
                         <p className="session-model-picker__binding">
                           {otherFavoriteCount === 1
-                            ? '1 favorite is on another engine'
-                            : `${otherFavoriteCount} favorites are on other engines`}
+                            ? '1 favorite runs on another engine'
+                            : `${otherFavoriteCount} favorites run on other engines`}
+                          {isMobile &&
+                            (otherFavoriteCount === 1
+                              ? '. Pick an agent that uses it.'
+                              : '. Pick an agent that uses them.')}
                         </p>
                       )}
                     </div>
@@ -725,6 +781,11 @@ export function SessionModelPicker({
                           className="session-model-picker__effort"
                           effortPresentation="choices"
                           agentEngineScoped={agentEngineScoped}
+                          effortSource={
+                            isMobile && agentEngineScoped
+                              ? selectedModel.name
+                              : undefined
+                          }
                           capabilities={capabilities}
                           runtimeOptions={runtimeOptions}
                           disabled={selectedModel.available === false}
@@ -763,6 +824,35 @@ export function SessionModelPicker({
             <footer className="session-model-picker__footer">{footer}</footer>
           )}
         </>
+      )}
+      {conversationFooter && (
+        <footer className="chat-model-popover__footer">
+          <span>
+            {isMobile
+              ? 'Applies from your next message. New chats start from your defaults in Settings.'
+              : conversationFooter.newChatDefaultModel
+                ? `Default for new chats · ${conversationFooter.newChatDefaultModel}`
+                : 'New chats use the Agent default'}
+          </span>
+          <a
+            href="/customize/engines"
+            onClick={(event) => {
+              if (
+                !conversationFooter.onOpenEngines ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              onClose();
+              conversationFooter.onOpenEngines();
+            }}
+          >
+            Engines
+          </a>
+        </footer>
       )}
     </ModelPickerDialogFrame>
   );

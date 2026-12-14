@@ -96,7 +96,17 @@
 
     "src-ui/src/views/settings/StationRoutesSection.tsx",
 
-    "packages/shared/src/windows-file-security.ts"
+    "packages/shared/src/windows-file-security.ts",
+
+    "packages/cli/src/commands/ui-proxy-prefixes.ts",
+
+    "src-server/services/identity/local-account-provider.ts",
+
+    "packages/cli/src/__tests__/lifecycle.test.ts",
+
+    "src-ui/src/__tests__/vite-dev-proxy.test.ts",
+
+    "vite.config.ts"
   ],
 
   "checks": [

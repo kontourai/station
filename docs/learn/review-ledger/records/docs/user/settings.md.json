@@ -190,7 +190,13 @@
 
     "src-server/services/projects/task-room-shared-host.ts",
 
-    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
+
+    "src-ui/src/views/settings/LocalAccountsSection.tsx",
+
+    "src-ui/src/views/settings/AccountSharingSection.tsx",
+
+    "src-ui/src/views/settings/AccountSignInMethods.tsx"
   ],
 
   "checks": [

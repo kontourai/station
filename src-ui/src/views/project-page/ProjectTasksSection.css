@@ -66,3 +66,8 @@
   padding: 0;
   border: 0;
 }
+
+.project-tasks-section__view-toggle > button {
+  min-width: var(--st-touch);
+  min-height: var(--st-touch);
+}

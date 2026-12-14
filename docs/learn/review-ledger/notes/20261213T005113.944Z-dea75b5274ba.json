@@ -1,0 +1,43 @@
+{
+  "revision": "1bd07a322453163303c63541c0ef842e7885774f",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the glossary route for domain vocabulary. Grouped Mark done still belongs to the existing inbox and notification contexts.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"The overview delegates terminology to the glossary. The updated Mark done entry adds paired earlier failures without changing context ownership.","inputs":["CONTEXT.md","docs/glossary.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The session API link still describes current orchestration. Failure grouping is a read projection and leaves the superseded routing rollout historical.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The optional terminalFailure field describes the event that ended a Session. Open request answerability still comes from the existing read-time observation and approval handling is unchanged.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the bell Activity filter and action path. Pairing only turn-failed records leaves accepted approval navigation, opened event identity and decision scope intact.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/notifications/NotificationHistory.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"Verified the webhook distinction. The attention read still excludes ephemeral Sessions before grouping, and the linked delivery guide still describes alert eligibility.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed failure display and input handling. The optional summary classification does not change draft sends, attachment refusal or the composer’s recovery action.","inputs":["docs/design/chat-composer.md","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced failedTurnPairs through both surfaces and Mark done. Focused bell and page tests cover earlier thread notices, unrelated activity and Undo. Inspected Chromium captures at 390 and 1440 in both themes. No native push qualification.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/placement.md","note":"The optional terminal error kind and retry time do not participate in session placement, folder choice or child visibility. The summary continues to supply those independently.","inputs":["docs/design/placement.md","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked Mark done against individual and bulk pairing of stored failure notices with a current attention item. The engine failure classification leaves acknowledgement and undo semantics unchanged.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed approval and gate suppression ahead of failure grouping, peer routing and the count after acknowledgement. Only session-failed rows fold. Focused projection and card tests passed.","inputs":["docs/guides/agent-configuration.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the client references against the additive optional fields. Contract ownership, integration entry points and SDK routes remain valid.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked project activity summary and instruction receipt claims. The new optional failure metadata supplies no activity status, execution authority or instruction delivery facts.","inputs":["docs/guides/self-configuring-agent.md","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The attention projection combines readable failed rows after authorization. Delivery category selection, push audience resolution and device eligibility remain separate and unchanged.","inputs":["docs/guides/web-push-notifications.md","src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared typed kind and zoned retryAfter validation with provider failure tests, lifecycle attribution and the attention contract. Contract and lifecycle tests cover missing, malformed and superseded causes. No live provider claim.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts","packages/contracts/src/attention.ts","packages/contracts/src/orchestration.ts","packages/contracts/src/provider-failure.ts","src-server/services/orchestration/session-lifecycle-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed engine failure classification against the new summary subset. The SDK HTTP error kind mapping, retryable table, phase and explicit retry rules are unchanged.","inputs":["docs/reference/sdk.md","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced currentSessionId from the reader-filtered session inventory through failure grouping, count, acknowledgement and UI. Focused tests cover repeated failures, resumed work, no current id, equal titles and pairing of stored notifications.","inputs":["docs/reference/session-api.md","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked failed chat counts, provider reset times and Mark done in the bell menu against both rendered components. Inspected phone and desktop Chromium fixtures in both themes and ran the undo and pairing suites. No physical device claim.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the contracts owner and compatibility guidance. The new classifier is a pure helper in provider-failure. Its optional summary and attention fields retain older host behavior.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

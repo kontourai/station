@@ -1,0 +1,7 @@
+{
+  "revision": "0582b73094ebaa59f02811f407cc09d7d05fbe1a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Automations entry and setup return path. Loading the editor with its agent and provider hooks keeps the Station check in the host. Editing, draft recovery, and the separate New Chat instructions still match the guide.","inputs":["docs/user/getting-started.md","src-ui/src/components/scheduler/SchedulerJobDialogHost.tsx"]}
+  ]
+}

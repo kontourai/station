@@ -40,33 +40,43 @@ const PLATFORM_PROBE_TTL_MS = 30_000;
 
 /** Status is polled while installs run; `xcrun` need not be. */
 function cachedPlatformProbe(
-  hasFfmpeg?: () => Promise<boolean>,
+  probe: () => Promise<DevicePlatformReadiness[]>,
   /** Bumped when ffmpeg is installed, so readiness is re-read at once. */
   generation: () => number = () => 0,
-): () => Promise<DevicePlatformReadiness[]> {
+): (recheck: boolean) => Promise<DevicePlatformReadiness[]> {
   let cached:
     | {
         at: number;
         sdk: string;
+        pending: boolean;
         value: Promise<DevicePlatformReadiness[]>;
       }
     | undefined;
-  return () => {
+  return async (recheck) => {
     const now = Date.now();
     // A saved Android SDK location is answered on the next read, not 30s on.
     const sdk = `${configuredAndroidSdkRoot() ?? ''}\n${configuredJavaHome() ?? ''}\n${generation()}`;
     if (
       !cached ||
       cached.sdk !== sdk ||
-      now - cached.at > PLATFORM_PROBE_TTL_MS
-    )
-      cached = {
+      (!cached.pending && (recheck || now - cached.at > PLATFORM_PROBE_TTL_MS))
+    ) {
+      const current = {
         at: now,
         sdk,
-        value: probeDevicePlatforms(
-          hasFfmpeg ? { ...defaultPlatformProbeDeps(), hasFfmpeg } : undefined,
-        ),
+        pending: true,
+        value: probe(),
       };
+      cached = current;
+      try {
+        return await current.value;
+      } catch (error) {
+        if (cached === current) cached = undefined;
+        throw error;
+      } finally {
+        current.pending = false;
+      }
+    }
     return cached.value;
   };
 }
@@ -132,7 +142,9 @@ export class DeviceToolchainService {
   readonly supervisor: DeviceHubSupervisor;
   readonly #setupPath: string;
   readonly #configured: boolean;
-  readonly #probePlatforms: () => Promise<DevicePlatformReadiness[]>;
+  readonly #probePlatforms: (
+    recheck: boolean,
+  ) => Promise<DevicePlatformReadiness[]>;
   readonly #resolveFfmpeg: (() => Promise<string | null>) | undefined;
   readonly #ffmpegDownloads:
     | Pick<MediaToolsAcquisition, 'status' | 'startDownload'>
@@ -173,14 +185,19 @@ export class DeviceToolchainService {
     const resolveFfmpeg = options.resolveFfmpeg;
     this.#resolveFfmpeg = resolveFfmpeg;
     this.#ffmpegDownloads = options.ffmpegDownloads;
-    this.#probePlatforms =
+    this.#probePlatforms = cachedPlatformProbe(
       options.probePlatforms ??
-      cachedPlatformProbe(
-        resolveFfmpeg
-          ? async () => (await resolveFfmpeg()) !== null
-          : undefined,
-        () => this.#ffmpegGeneration,
-      );
+        (() =>
+          probeDevicePlatforms(
+            resolveFfmpeg
+              ? {
+                  ...defaultPlatformProbeDeps(),
+                  hasFfmpeg: async () => (await resolveFfmpeg()) !== null,
+                }
+              : undefined,
+          )),
+      () => this.#ffmpegGeneration,
+    );
     // Staging directories an interrupted install left behind.
     this.toolchain.removeStaleStaging();
   }
@@ -242,7 +259,7 @@ export class DeviceToolchainService {
     return this.#readSetup().agentAccess;
   }
 
-  async status(): Promise<DeviceToolchainStatus> {
+  async status({ recheck = false } = {}): Promise<DeviceToolchainStatus> {
     const setup = this.#readSetup();
     return {
       managedBy: 'station',
@@ -254,7 +271,7 @@ export class DeviceToolchainService {
       hubSource: this.hubSource(),
       hubEnabled: setup.hubEnabled,
       agentAccess: setup.agentAccess,
-      platforms: await this.#probePlatforms(),
+      platforms: await this.#probePlatforms(recheck),
       ...(this.#resolveFfmpeg ? { ffmpeg: await this.ffmpegState() } : {}),
     };
   }

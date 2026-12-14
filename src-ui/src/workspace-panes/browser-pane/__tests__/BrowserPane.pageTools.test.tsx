@@ -165,17 +165,16 @@ function renderPane(routes: Record<string, Route>) {
 
 /** Choose an item from the ⋯ menu once the session has enabled it. */
 async function chooseFromMenu(name: string) {
-  fireEvent.click(
-    await screen.findByRole('button', { name: /^More browser actions/ }),
-  );
+  const triggerName = /^(Screenshot|Annotate|Record)/.test(name)
+    ? 'Capture page'
+    : /^More browser actions/;
+  fireEvent.click(await screen.findByRole('button', { name: triggerName }));
   let item = await screen.findByRole('menuitem', { name });
   if ((item as HTMLButtonElement).disabled) {
     // Opened before the session loaded: reopen once it has.
     fireEvent.keyDown(document, { key: 'Escape' });
     await new Promise((resolve) => setTimeout(resolve, 200));
-    fireEvent.click(
-      await screen.findByRole('button', { name: /^More browser actions/ }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: triggerName }));
     item = await screen.findByRole('menuitem', { name });
   }
   expect((item as HTMLButtonElement).disabled).toBe(false);
@@ -231,21 +230,23 @@ test('artifact and experience controls are available together', async () => {
   fireEvent.click(
     screen.getByRole('button', { name: /^More browser actions/ }),
   );
-  expect(screen.getByRole('menuitem', { name: 'Annotate' })).toBeTruthy();
-  expect(screen.getByRole('menuitem', { name: 'Record' })).toBeTruthy();
   expect(screen.getByRole('menuitem', { name: 'Hide network' })).toBeTruthy();
   expect(
     screen.getByRole('menuitem', { name: /Float over chat/ }),
   ).toBeTruthy();
-  // One screenshot row: its tray attaches to chat, and the one-step
-  // Screenshot to chat is a command-palette command.
+  expect(screen.getByRole('menuitem', { name: /Zoom/ })).toBeTruthy();
+  expect(screen.getByRole('menuitem', { name: /Appearance/ })).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: /^More browser actions/ }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Capture page' }));
+  expect(screen.getByRole('menuitem', { name: 'Annotate' })).toBeTruthy();
+  expect(screen.getByRole('menuitem', { name: 'Record' })).toBeTruthy();
   expect(
     screen
       .getAllByRole('menuitem', { name: /Screenshot/ })
       .map((item) => item.getAttribute('aria-label')),
   ).toEqual(['Screenshot']);
-  expect(screen.getByRole('menuitem', { name: /Zoom/ })).toBeTruthy();
-  expect(screen.getByRole('menuitem', { name: /Appearance/ })).toBeTruthy();
 });
 
 describe('a dialog held for the person in control', () => {
@@ -689,7 +690,24 @@ describe('the toolbar', () => {
     expect(pane?.hasAttribute('data-narrow')).toBe(false);
   });
 
-  test('Close session lives in the ⋯ menu, last and on its own, and closes the session', async () => {
+  test('Close view returns to the picker with the shared session still available', async () => {
+    const fake = renderPane({
+      [SUMMARY]: ok(sessionView()),
+      'GET /api/browser/sessions?projectSlug=alpha': ok([sessionView()]),
+    });
+    await screen.findByTestId('live-canvas');
+    await chooseFromMenu('Close view');
+    await screen.findByRole('heading', { name: 'Open a page' });
+    expect(screen.queryByTestId('live-canvas')).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Open https://shop.example.com/cart',
+      }),
+    );
+    await screen.findByTestId('live-canvas');
+    expect(fake.calls.some((call) => call.method === 'DELETE')).toBe(false);
+  });
+  test('End for everyone lives in the ⋯ menu, last and on its own, and closes the session', async () => {
     controlHolder.state = control();
     let closed = false;
     const fake = renderPane({
@@ -708,29 +726,24 @@ describe('the toolbar', () => {
     });
     await screen.findByTestId('live-canvas');
     // Not a toolbar button.
-    expect(screen.queryByRole('button', { name: 'Close session' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'End for everyone' }),
+    ).toBeNull();
     fireEvent.click(
       await screen.findByRole('button', { name: /^More browser actions/ }),
     );
     const menu = await screen.findByRole('menu', {
       name: /^More browser actions/,
     });
-    // Grouped the way a person reads: Capture, View, Inspect, Session; then
+    // Capture has its own trigger; View, Inspect and Session remain here, then
     // Close session alone, last, in an unlabelled group of its own.
     expect(
       within(menu)
         .getAllByRole('group')
         .map((group) => group.getAttribute('aria-label')),
-    ).toEqual([
-      'Capture',
-      'View for everyone watching',
-      'Inspect',
-      'Session',
-      null,
-    ]);
+    ).toEqual(['View for everyone watching', 'Inspect', 'Session', null]);
     const items = within(menu).getAllByRole('menuitem');
     expect(items.map((item) => item.getAttribute('aria-label'))).toEqual([
-      'Screenshot',
       'Viewport: Desktop',
       'Rotate viewport',
       'Console',
@@ -738,7 +751,8 @@ describe('the toolbar', () => {
       'Stop loading',
       'Sessions',
       'Browser settings…',
-      'Close session',
+      'Close view',
+      'End for everyone',
     ]);
     const close = items.at(-1)!;
     const closeGroup = close.closest('[role="group"]')!;
@@ -747,6 +761,8 @@ describe('the toolbar', () => {
       close,
     ]);
     fireEvent.click(close);
+    expect(closed).toBe(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await waitFor(() =>
       expect(
         fake.calls.some(

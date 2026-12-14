@@ -8,6 +8,7 @@ import {
   type LiveSurfaceRecord,
   LiveSurfaceRecordDecoder,
   LiveSurfaceRecordError,
+  parseLiveSurfaceAgentActivity,
   parseLiveSurfaceControlLease,
   parseLiveSurfaceFrameHeader,
   parseLiveSurfaceH264Sequence,
@@ -17,6 +18,33 @@ import {
   parseLiveSurfaceStreamParams,
   parseLiveSurfaceStreamState,
 } from '../live-surface.js';
+
+test('agent activity is bounded and refuses text, identifiers and unknown kinds', () => {
+  const event = { seq: 1, at: 1000, generation: 0, kind: 'key' };
+  expect(parseLiveSurfaceAgentActivity({ now: 1000, events: [event] })).toEqual(
+    { now: 1000, events: [event] },
+  );
+  for (const extra of [
+    { text: 'secret' },
+    { appId: 'private.app' },
+    { url: 'https://private/' },
+  ])
+    expect(
+      parseLiveSurfaceAgentActivity({
+        now: 1000,
+        events: [{ ...event, ...extra }],
+      }),
+    ).toBeNull();
+  expect(
+    parseLiveSurfaceAgentActivity({
+      now: 1000,
+      events: [{ ...event, kind: 'unknown' }],
+    }),
+  ).toBeNull();
+  expect(
+    parseLiveSurfaceAgentActivity({ now: 1000, events: Array(13).fill(event) }),
+  ).toBeNull();
+});
 
 const frame: LiveSurfaceRecord = {
   kind: 'frame',

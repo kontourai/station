@@ -1,0 +1,27 @@
+{
+  "revision": "6bdebaad5dc75657e34da7c4aca7a402eee0f5ae",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

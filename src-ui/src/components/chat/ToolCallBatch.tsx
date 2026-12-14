@@ -117,6 +117,13 @@ export function ToolCallBatch<P extends ToolCallLike>({
                 : `${group.unresolvedCount} with no result`}
             </span>
           )}
+          {group.unknownOutcomeCount > 0 && (
+            <span className="tool-call-batch__unresolved">
+              {group.unknownOutcomeCount === 1
+                ? '1 unknown outcome'
+                : `${group.unknownOutcomeCount} unknown outcomes`}
+            </span>
+          )}
           {group.awaitingApprovalCount > 0 && (
             <span className="tool-call-batch__awaiting">
               {group.awaitingApprovalCount === 1

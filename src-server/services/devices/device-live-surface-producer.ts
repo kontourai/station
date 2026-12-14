@@ -1398,6 +1398,21 @@ export class DeviceLiveSurfaceProducer implements LiveSurfaceProducer {
     await this.bounded((signal) => this.dispatchNow(input, context, signal));
   }
 
+  inputViewport(): { width: number; height: number } | null {
+    const frame =
+      this.lastFrame ??
+      (this.iosScreen
+        ? {
+            ...this.iosScreen,
+            rotation: frameRotationFor('ios', this.orientation, this.iosScreen),
+          }
+        : null);
+    if (!frame) return null;
+    return frame.rotation === 90 || frame.rotation === 270
+      ? { width: frame.height, height: frame.width }
+      : { width: frame.width, height: frame.height };
+  }
+
   async cancelHeldInput(held: LiveSurfaceHeldInput): Promise<void> {
     // The registry runs a cancel at a handoff on behalf of NO controller:
     // it is not fenced, and must not be.

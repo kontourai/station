@@ -16,7 +16,9 @@ const WorkspacePaneRouteView = lazy(() =>
 
 export function WorkspaceProjectRoute({
   route,
+  projectName,
 }: {
+  projectName?: string;
   route: Extract<
     NavigationView,
     { type: 'chats' | 'layout' | 'workspace-pane' }
@@ -31,11 +33,13 @@ export function WorkspaceProjectRoute({
       {route.type === 'layout' ? (
         <ProjectLayoutRenderer
           projectSlug={projectSlug}
+          projectName={projectName}
           layoutSlug={route.layoutSlug}
         />
       ) : (
         <WorkspacePaneRouteView
           projectSlug={projectSlug}
+          projectName={projectName}
           layoutSlug={layoutSlug}
           descriptorId={route.descriptorId}
           instanceId={route.instanceId}

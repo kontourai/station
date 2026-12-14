@@ -138,17 +138,19 @@ function publishRecoveryRecord(
   }
 }
 
-export function readStationHomeRecovery(
-  homeDir: string,
-):
+export function readStationHomeRecovery(homeDir: string):
   | { kind: 'recovered'; recovery: StationHomeRecoveryRecord }
-  | { kind: 'not-restored' | 'unavailable' } {
+  | { kind: 'not-restored' }
+  | {
+      kind: 'unavailable';
+      reason: 'unsafe-record' | 'invalid-record' | 'read-failed';
+    } {
   let fd: number | undefined;
   try {
     const path = join(homeDir, STATION_HOME_RECOVERY_RECORD);
     const before = lstatSync(path);
     if (!before.isFile() || before.isSymbolicLink())
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', reason: 'unsafe-record' };
     fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
     const stat = fstatSync(fd);
     if (
@@ -158,10 +160,11 @@ export function readStationHomeRecovery(
       stat.size < 1 ||
       stat.size > 4096
     )
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', reason: 'unsafe-record' };
     const bytes = Buffer.alloc(4097);
     const count = readSync(fd, bytes, 0, bytes.length, 0);
-    if (count !== stat.size) return { kind: 'unavailable' };
+    if (count !== stat.size)
+      return { kind: 'unavailable', reason: 'read-failed' };
     const value = JSON.parse(bytes.subarray(0, count).toString('utf8'));
     if (
       !value ||
@@ -195,14 +198,14 @@ export function readStationHomeRecovery(
           new Date(v).toISOString() === v,
       )
     )
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', reason: 'invalid-record' };
     return { kind: 'recovered', recovery: value };
   } catch (error) {
+    if (fd === undefined && (error as NodeJS.ErrnoException).code === 'ENOENT')
+      return { kind: 'not-restored' };
     return {
-      kind:
-        fd === undefined && (error as NodeJS.ErrnoException).code === 'ENOENT'
-          ? 'not-restored'
-          : 'unavailable',
+      kind: 'unavailable',
+      reason: error instanceof SyntaxError ? 'invalid-record' : 'read-failed',
     };
   } finally {
     if (fd !== undefined) closeSync(fd);

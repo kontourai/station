@@ -116,7 +116,7 @@ describe('station dev-mode Vite proxy (#3254)', () => {
     ).toBeUndefined();
   });
 
-  test('outside OAuth and MCP paths never reach the Vite backend proxy, including encoded paths', async () => {
+  test('Vite forwards account callback navigations and excludes outside OAuth and MCP paths', async () => {
     const hits: string[] = [];
     const backend = createHttpServer((req, res) => {
       hits.push(req.url ?? '');
@@ -149,6 +149,17 @@ describe('station dev-mode Vite proxy (#3254)', () => {
       expect(await (await fetch(`${origin}/.well-known/station`)).text()).toBe(
         'backend',
       );
+      hits.length = 0;
+      const callback =
+        '/api/account-auth/callback/example?code=a%2Bb&state=c%3D';
+      const headers = { Accept: 'text/html,application/xhtml+xml' };
+      const response = await fetch(origin + callback, { headers });
+      expect(response.headers.get('x-backend-reached')).toBe('yes');
+      await fetch(`${origin}/api/account-auth/callback-extra/example`, {
+        headers,
+      });
+      expect(hits).toEqual([callback]);
+
       hits.length = 0;
       for (const path of [
         '/oauth/register',

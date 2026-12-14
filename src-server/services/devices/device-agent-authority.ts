@@ -3,7 +3,11 @@ import type { MobileDeviceTarget } from '@kontourai/station-contracts/mobile-dev
 import { browserAgentCallerRefusal } from '../../tools/station-control-browser-tools.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
 import type { BrowserPrincipalAuthorizer } from '../browser/browser-agent-authority.js';
-import { type DeviceAccessDeps, mayUseNamedDevice } from './device-shares.js';
+import {
+  type DeviceAccessDeps,
+  deviceShareKey,
+  mayUseNamedDevice,
+} from './device-shares.js';
 
 export interface DeviceAgentAuthority {
   readonly principalId: string;
@@ -78,6 +82,29 @@ export async function deviceAgentMayAccess(
     authority.conversationId !== fresh.authority.conversationId
   )
     return false;
+  if (
+    target.hostId === 'local' &&
+    deps.shares.reserved &&
+    fresh.actor.kind === 'operator'
+  ) {
+    const key = await deviceShareKey(
+      deps,
+      target.platform,
+      target.deviceId,
+      target.hostId,
+    );
+    if (!key) return false;
+    if (deps.shares.reserved(key))
+      return deps.shares
+        .list(authority.projectId)
+        .some(
+          (s) =>
+            s.hostId === 'local' &&
+            s.platform === target.platform &&
+            s.deviceId === key &&
+            s.addedBy === 'device-lab',
+        );
+  }
   return mayUseNamedDevice(
     deps,
     fresh.actor.kind === 'operator'

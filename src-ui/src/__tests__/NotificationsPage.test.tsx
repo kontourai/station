@@ -1456,6 +1456,25 @@ describe('NotificationsPage', () => {
       expect(dismiss).not.toHaveBeenCalledWith('other');
     });
 
+    test('one card represents earlier failed threads and leaves another chat alone', async () => {
+      attention.items = [
+        {
+          ...failedSession(),
+          earlierFailureCount: 1,
+          earlierFailureThreadIds: ['previous'],
+        },
+      ];
+      notifications.push(turnFailed('earlier', 'previous'));
+      renderPage();
+      expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+      expect(screen.getAllByText('Your agent needs attention')).toHaveLength(1);
+      chooseRowAction('Mark done');
+      await commitMarkDone();
+      expect(dismiss).toHaveBeenCalledWith('earlier');
+      expect(dismiss).toHaveBeenCalledWith('pair');
+      expect(dismiss).not.toHaveBeenCalledWith('other');
+    });
+
     test('offers a category chip only for rows the page lists', () => {
       // `pair` is folded into its Session row; `other` is its own row.
       renderPage();

@@ -167,6 +167,7 @@ interface HandleCodexNotificationOptions {
   nowIso: () => string;
   publish: (event: CanonicalRuntimeEvent) => void;
   record?: CodexSessionRecord;
+  onBoundCallEnd?: (turnId: string, callId?: string) => void;
   onQuotaUpdate?: (record: CodexSessionRecord, payload: unknown) => void;
 }
 
@@ -417,6 +418,7 @@ export function handleCodexNotification(
         notification.params,
         nowIso,
         publish,
+        options.onBoundCallEnd,
       );
     }
     case 'item/commandExecution/outputDelta':
@@ -486,6 +488,7 @@ export function handleCodexNotification(
         };
       }
       if (alreadyTerminal) return;
+      options.onBoundCallEnd?.(turnId);
       markCodexTurnTerminal(record, turnId);
       // archive#3442: Codex reports a genuinely failed turn (e.g. a
       // usage-limit or context-window exhaustion mid-turn) through the SAME
@@ -606,6 +609,7 @@ export function handleCodexNotification(
       // `blockedReason` and erase the real cause this notification just
       // reported.
       if (errorTurnId && !willRetry) {
+        options.onBoundCallEnd?.(errorTurnId);
         markCodexTurnTerminal(record, errorTurnId);
       }
       // #3157: the same usage-limit facts the turn's failed `turn/completed`
@@ -788,11 +792,13 @@ function handleCodexItemCompleted(
   params: unknown,
   nowIso: () => string,
   publish: (event: CanonicalRuntimeEvent) => void,
+  onBoundCallEnd: HandleCodexNotificationOptions['onBoundCallEnd'],
 ): Promise<void> | undefined {
   if (!isRecord(params) || !isRecord(params.item)) return;
   const turnId = extractString(params.turnId);
   const itemId = extractString(params.item.id);
   if (!turnId || !itemId) return;
+  if (params.item.type === 'dynamicToolCall') onBoundCallEnd?.(turnId, itemId);
   // #2458: a subagent item is child work, never a tool call.
   if (
     observeCodexSubagentItem(

@@ -1,0 +1,49 @@
+{
+  "revision": "227891356d6d561d4cfe9b3831b216296b2bad28",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"docs-truth-gate-aggregate.mjs gained the docs:whats-new:check lane after docs:engines:check. This page still says docs:truth:gate includes ledger freshness through docs:foundations:test. The named deploy-ledger contract still checks only the ledger projection. The What's new page is a separate byte check and is not part of that contract.","inputs":[".veritas/README.md","scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/README.md","note":"The user-facing list now links user/whats-new.md immediately after engines. public-docs.json admits user/whats-new.md under Start Here in that same position. The audience table and the rest of this index are unchanged.","inputs":["docs/README.md","docs/pages/public-docs.json"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"main-qualification.yml paths-ignore and the testing guide's ignored-push sentence now include the generated What's new page with the deploy ledger. This context does not name that file list. No other claim in this document changed.","inputs":["docs/contexts/operations/CONTEXT.md",".github/workflows/main-qualification.yml","docs/guides/testing.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"package.json scripts gained docs:whats-new:check only. This design does not name that script, and the installation steps it describes are unchanged.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The release-record sentence now names docs/user/whats-new.md with CHANGELOG.md and docs/reference/deploy-ledger.md. RELEASE_RECORD in scripts/lib/hygiene/checks.mjs matches those three paths, so issue-reference and plan-label scans still skip titles quoted from the ledger. package.json scripts gained docs:whats-new:check only. The hygiene commands this guide names are unchanged.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts","scripts/lib/hygiene/checks.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"testing.md changed only the ledger-only qualification sentence, which now includes the generated What's new page. docs-truth-gate-aggregate.mjs gained docs:whats-new:check after docs:engines:check. That check is not in ci:fast. package.json scripts gained only that script. This guide's docs:truth:gate failure count is a past measurement and does not inventory current lanes.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md","package.json#/scripts","scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"package.json scripts gained docs:whats-new:check only. The pnpm version bootstrap and dependency policy this guide describes are unchanged.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"docs-truth-gate-aggregate.mjs gained docs:whats-new:check after docs:engines:check. package.json scripts gained only that script. This guide does not inventory docs-truth lanes, and the commands it names are unchanged.","inputs":["docs/guides/development.md","package.json#/scripts","scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"corpus.json gained docs/user/whats-new.md under Start Here immediately after engines, in the same order as public-docs.json. Publishable corpus documents still equal the admitted public docs: 20 documents, confirmed by docs-kit-manifest.test.ts (4/4) on this commit. The rule that corpus tracks public-docs still holds.","inputs":["docs/guides/documentation.md","corpus.json"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"docs-truth-gate-aggregate.mjs gained docs:whats-new:check. The check this guide says runs in ci:fast and docs:truth:gate is docs:feature-previews:check, which was not edited.","inputs":["docs/guides/feature-previews.md","scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"publish-packages.yml paths-ignore now includes docs/user/whats-new.md beside the two deploy-ledger files. No trigger, permission, runner, or publication command changed. This guide does not name that ignore list.","inputs":["docs/guides/release-rings.md",".github/workflows/publish-packages.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"The qualification and package-version sentences now say a push limited to docs/reference/deploy-ledger.json, docs/reference/deploy-ledger.md, and docs/user/whats-new.md starts no qualification run and no package-version maintenance. main-qualification.yml and publish-packages.yml paths-ignore list those three files and were otherwise unchanged. qualification-evidence.mjs DEPLOY_LEDGER_PATHS is the same three paths. qualification-evidence.test.ts, version-pr-operation.test.ts, and promotion-full-regression-workflow.test.ts expect that set. A historical commit of only the two ledger files still matches the ignore list.","inputs":["docs/guides/releasing.md",".github/workflows/main-qualification.yml",".github/workflows/publish-packages.yml","scripts/__tests__/promotion-full-regression-workflow.test.ts","scripts/__tests__/qualification-evidence.test.ts","scripts/__tests__/version-pr-operation.test.ts","scripts/qualification-evidence.mjs"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"package.json scripts gained docs:whats-new:check only. This guide does not name that script.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"The ignored-push sentence now includes the generated What's new page with the deploy ledger. ci-workflow-contract.test.ts pins that paths-ignore list. guardrail-execution-coverage.test.ts classifies whats-new-page.mjs with its own test. docs-truth-gate-aggregate.mjs adds docs:whats-new:check after docs:engines:check, and ci:fast does not run it. package.json scripts add only that check. On this commit, whats-new-page.test.ts and normalize-deploy-ledger-head.test.ts passed 27/27, and node scripts/whats-new-page.mjs --check matched the page to the ledger. The ledger markdown and JSON are unchanged versus origin/main.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/guardrail-execution-coverage.test.ts","scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"package.json scripts gained docs:whats-new:check only. This guide does not name that script, and its copy rules are unchanged.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/pages/README.md","note":"public-docs.json and corpus.json both gained the What's new page under Start Here immediately after engines. Publishable corpus documents equal the admitted public docs, 20 and 20, and docs-kit-manifest.test.ts passed 4/4 on this commit. This README still says public-docs.json is the exact allowlist and corpus.json mirrors it.","inputs":["docs/pages/README.md","corpus.json","docs/pages/public-docs.json"]},
+
+    {"path":"docs/reference/deploy-ledger.md","note":"scripts/deploy-ledger.mjs now also writes docs/user/whats-new.md when it writes this repository's own ledger. renderLedgerMarkdown output is unchanged: the ledger markdown and JSON have no diff versus origin/main. What's new is a separate projection checked by docs:whats-new:check, which matched on this commit. The generated ledger review contract still covers only the ledger markdown.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json","scripts/deploy-ledger.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"package.json scripts gained docs:whats-new:check only. This reference mentions the docs:truth:gate aggregate as an un-chained runner that can report more than one failure. That claim does not depend on the lane list. The trust-reconcile-manifest script entry is unchanged.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"scripts/AGENTS.md","note":"testing.md changed only the ledger-only qualification sentence, which now includes the generated What's new page. The fixture, lane, and effectiveness guidance this file cites is unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"testing.md changed only the ledger-only qualification sentence, which now includes the generated What's new page. The fixture-fidelity section this file cites is unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"testing.md changed only the ledger-only qualification sentence, which now includes the generated What's new page. The journey profiling section this file cites is unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"testing.md changed only the ledger-only qualification sentence, which now includes the generated What's new page. The lane and fixture-fidelity guidance this file cites is unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

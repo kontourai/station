@@ -859,11 +859,12 @@ The isolated [source-policy workflow](../../.github/workflows/source-verificatio
 also receives `statuses:write`. It checks out trusted policy, never candidate
 code, and publishes only `Source verification policy` from existing GitHub run
 and job evidence. `PR: CI` calls it after core source checks and before optional
-delivery work for source-changing PR events, and after `fast-checks` on merge
-groups, where it publishes on the queue head and checks out policy from the
-queue base. Both run the same verdict over the run's own completed source
-jobs, so a later lifecycle reconcile republishes the same state rather than
-replacing it. As with every merge-group job, including the title publisher,
+delivery work for source-changing PR events. On merge groups the
+`Merge-queue regression` job shares its runner with the publisher. It has
+`statuses:write`, checks out only the queue base and runs the same source
+policy script on the exact queue head after checking the job results.
+The actionlint gate pins the complete job, including its permissions and
+checkout. Both publishers read the same completed source evidence. As with every merge-group job, including the title publisher,
 the merge-group workflow definition is the queued candidate's own; only the
 script comes from the base, and the main-branch lifecycle reconcile remains
 the recovery publisher. Lifecycle reconciliation publishes pending when a
