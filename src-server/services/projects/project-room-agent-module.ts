@@ -19,7 +19,7 @@ import {
   sameRoomTaskScope,
 } from './project-room-agent-task-context.js';
 import type { ProjectRoomCoordinator } from './project-room-coordinator.js';
-import { ProjectRoomStore } from './project-room-store.js';
+import { ProjectRoomRefusal, ProjectRoomStore } from './project-room-store.js';
 
 export interface ProjectRoomAgentAuthority {
   scope: ProjectMembershipScope;
@@ -156,6 +156,33 @@ export class ProjectRoomAgentModule {
       'CREATE TABLE IF NOT EXISTS project_room_agent_failures (request_id TEXT PRIMARY KEY, code TEXT NOT NULL) STRICT',
     );
   }
+  /** Use only the public answer and its request. A status post has no such pair. */
+  publishedAnswer(
+    authority: ProjectRoomAgentAuthority,
+    requestId: string,
+    messageId: string,
+  ) {
+    this.check(authority);
+    if (authority.channelId !== undefined)
+      throw new ProjectRoomRefusal('not_found');
+    const request = this.store.getRequest(authority.scope, requestId);
+    if (
+      request.actor.id !== authority.requester.id ||
+      request.state !== 'published' ||
+      request.publishedMessageId !== messageId
+    )
+      throw new ProjectRoomRefusal('not_found');
+    const [answer] = this.store.projectedMessages(request.roomId, [messageId]);
+    if (
+      !answer ||
+      answer.deletedAt ||
+      answer.actor.kind !== 'agent' ||
+      answer.actor.id !== request.agentId
+    )
+      throw new ProjectRoomRefusal('not_found');
+    return answer;
+  }
+
   private failure(id: string, code: ProjectRoomAgentFailure): void {
     this.db
       .prepare(
