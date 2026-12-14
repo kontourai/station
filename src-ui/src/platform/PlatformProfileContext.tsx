@@ -109,43 +109,30 @@ const MACOS_LOCAL_NETWORK_REMEDY =
  */
 export const MACOS_TITLEBAR_INSET_LEFT = '80px';
 
-/**
- * Defensive fallback when a Tauri host answers but its capability report cannot
- * be read (error/unsupported). The shell still knows it is native, but without a
- * trustworthy compile target it declines mobile/desktop branches and falls
- * through to the web-style connection flow.
- */
-const TAURI_UNKNOWN_PROFILE: PlatformProfile = {
-  isTauri: true,
-  target: 'unknown',
-  isMobile: false,
-  isDesktop: false,
-  supervisesBundledServer: false,
-  // Unreadable report: claim release, so a real install is never mistinted.
-  isDevBuild: false,
-  productName: 'Station',
-};
-
-async function nativeProductName(): Promise<string> {
-  const { configuredNativeProductName } = await import('./native/productName');
-  return (await configuredNativeProductName()) ?? 'Station';
-}
-
 async function resolvePlatformProfile(): Promise<PlatformProfile> {
   const adapter = await nativePlatformPromise;
   // Web needs no capability report: skipping the second await keeps the browser
   // from lingering on the neutral loader beyond the adapter microtask.
   if (adapter.platform !== 'tauri') return WEB_PROFILE;
 
-  const [report, productName] = await Promise.all([
+  const [report, name] = await Promise.all([
     beforeNativeStartupDeadline(
       'device capabilities',
       adapter.getCapabilityReport(),
     ),
-    beforeNativeStartupDeadline('this app’s name', nativeProductName()),
+    // Optional shell branding must leave time for saved Station authorization.
+    beforeNativeStartupDeadline(
+      'this app’s name',
+      import('./native/productName').then((app) =>
+        app.configuredNativeProductName(),
+      ),
+      1_000,
+    ).catch(() => null),
   ]);
+  const productName = name ?? 'Station';
   if (report.status !== 'ok') {
-    return { ...TAURI_UNKNOWN_PROFILE, productName };
+    // Keep the web connection flow until the native compile target is known.
+    return { ...WEB_PROFILE, isTauri: true, target: 'unknown', productName };
   }
 
   const target = report.value.platform;
