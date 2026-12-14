@@ -1,0 +1,27 @@
+{
+  "path": "docs/user/engines.md",
+
+  "kind": "current",
+
+  "state": "partial",
+
+  "summary": "Names of built-in engines and the distinction between native and Agent Client Protocol connections.",
+
+  "limits": "The catalogue comparison checks names. It does not verify vendor URLs, local installation, authentication, or each transport and capability.",
+
+  "sources": [
+    "src-server/providers/llm/builtin-acp-engines.ts",
+
+    "src-server/runtime/bootstrap/native-engine-adoption.ts",
+
+    "packages/contracts/src/engine-display.ts",
+
+    "src-ui/src/views/EngineAddFlow.tsx",
+
+    "scripts/supported-engines-doc-check.mjs"
+  ],
+
+  "checks": [
+    "Ran docs:engines:check and the supported-engines-doc-check fixtures."
+  ]
+}

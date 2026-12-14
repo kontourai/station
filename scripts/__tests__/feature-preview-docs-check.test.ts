@@ -114,7 +114,7 @@ describe('feature preview documentation CLI', () => {
         description: 'Example', ['id']: "example-preview", label: 'Example',
       } satisfies Parameters<Registry['bind']>[0]);
       function compose(previews: Registry) {
-        previews['bind'](({ id: 'second-preview', label: 'Second', description: 'Second' }));
+        previews['bind'](({ id: 'second-preview', label: 'Example', description: 'Second' }));
       }
       function unrelated() {}
       unrelated.bind({ id: dynamicValue });
@@ -142,7 +142,7 @@ describe('feature preview documentation CLI', () => {
       ['built-in-preview'],
       `export class FeaturePreviewRegistry {
         constructor() {
-          this.rememberConsumer({ id: 'built-in-preview', label: 'Built in', description: 'Built in' });
+          this.rememberConsumer({ id: 'built-in-preview', label: 'Example', description: 'Built in' });
         }
         bind(definition: unknown) { this.rememberConsumer(definition); }
         private rememberConsumer(definition: unknown) {}
@@ -151,6 +151,37 @@ describe('feature preview documentation CLI', () => {
     const result = run(directory);
     expect(result.status, result.output).toBe(0);
     expect(result.output).toContain('match 1 bound preview(s)');
+  });
+
+  it('rejects conflicting labels for the same preview across bindings', () => {
+    const second =
+      "featurePreviews.bind({ id: 'example-preview', label: 'Other', description: 'Example' });";
+    const result = run(fixture(`${binding}\n${second}`));
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("conflicting labels for 'example-preview'");
+  });
+
+  it('rejects a renamed preview even when its id still matches', () => {
+    const result = run(
+      fixture(binding.replace("label: 'Example'", "label: 'Renamed'")),
+    );
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("Stale preview name for 'example-preview'");
+    expect(result.output).toContain("expected 'Renamed', found 'Example'");
+  });
+
+  it('checks labels supplied by a constant and flags unresolved names for review', () => {
+    const source = binding.replace("label: 'Example'", 'label: displayName');
+    const stale = run(fixture(`const displayName = 'Changed';\n${source}`));
+    expect(stale.status).toBe(1);
+    expect(stale.output).toContain("expected 'Changed'");
+    const dynamic = run(
+      fixture(`declare const displayName: string;\n${source}`),
+    );
+    expect(dynamic.status).toBe(0);
+    expect(dynamic.output).toContain(
+      "check the label for 'example-preview' manually",
+    );
   });
 
   it.each([

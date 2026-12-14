@@ -177,7 +177,7 @@ on the host, from one of their own devices with owner-device standing, or from
 an eligible paired browser signed in with an operator passkey,
 which confirms each enable with the passkey
 ([Turn on Project sharing from a paired browser](operator-passkeys.md#turn-on-project-sharing-from-a-paired-browser)).
-Before sharing is on, an eligible caller sees **Sharing is off** and **Enable Project sharing**.
+Before sharing is on, an eligible caller sees **Sharing is off** and **Enable sharing**.
 Other callers see an explanation without disclosure of the sharing state. The owner
 chooses a role and creates a single-use invitation link. Share the link manually;
 no email is sent. The default link may be accepted by any authenticated person
@@ -213,18 +213,18 @@ Invited people can use passkeys instead of, or as well as, a password
 **Member passkeys** Station-wide Feature Preview, off by default: turn it on in
 Settings → Feature previews. With it on:
 
-- **Join.** The invitation page offers **Create account with a passkey**. It
-  needs only a username; the invitation is checked when the passkey request
-  starts and again before the account is created.
-- **Sign in.** **Sign in with a passkey** needs no username.
-- **Manage.** A signed-in member lists, adds and removes their passkeys. Adding
+- **Join.** Choose **Create an account**, enter a username and select
+  **Passkey**. Station checks the invitation when the passkey request starts
+  and again before it creates the account.
+- **Sign in.** Choose **Passkey**. You can leave the username blank.
+- **Manage.** Under **Passkeys**, choose **Add** or **Remove**. Adding
   one needs a sign-in from the last 15 minutes, so someone holding an old
   session cannot quietly add a credential. The same session must still be
   current when the credential is saved: signing out or revoking that session
   during the ceremony prevents the addition. Sign in again before retrying.
   Station refuses to remove a passkey-only account's last passkey.
-- **Recover.** The operator's recovery link offers **Add a passkey instead**
-  next to the password form. The link is the same single-use, 20-minute token,
+- **Recover.** Open the operator's recovery link and choose **Passkey**
+  beside **Update password**. The link is the same single-use, 20-minute token,
   so whichever path completes first uses it. Like a password reset, it ends the
   account's other sessions. Existing passkeys stay; the member can remove the
   lost one after signing in.
@@ -723,8 +723,8 @@ projections rather than pretending they contain full configuration. Unknown
 versions, extra fields and malformed member views fail validation.
 
 Shared Task list/history/document/publication reads are implemented separately from that
-restricted base Project projection. Shared editing and execution, compute-offer
-access, and the fully qualified two-person browser/native journey remain
+restricted base Project projection. Collaborative Brief editing, general
+host tool and compute-offer access, and two-person browser/native qualification remain
 separate work discussed in [#483](https://github.com/kontourai/station/issues/483),
 [#488](https://github.com/kontourai/station/issues/488) and
 [#497](https://github.com/kontourai/station/issues/497). Tailnet member integration is discussed in
@@ -733,7 +733,7 @@ separate work discussed in [#483](https://github.com/kontourai/station/issues/48
 ## Invite and manage people from a Project
 
 For feedback on a brief, open **Share** on the Task. If Project sharing
-is off, an authorized operator can choose **Enable Project sharing**.
+is off, an authorized operator can choose **Enable sharing**.
 Complete any passkey review. This makes you the Project owner and leaves
 the Task private.
 
@@ -750,7 +750,7 @@ pending invitations again. If it cannot confirm sharing, check the current
 state and reopen the review. An older host may need an update. The review
 does not freeze the brief, history or future membership.
 
-After publishing, choose **Invite a teammate**. Expand the published Tasks
+After publishing, choose **Invite**. Expand the published Tasks
 to see which one the link opens.
 Expand current members to check who already belongs to the Project. Select
 a role to see what it permits. **Commenter** allows discussion with a
@@ -764,7 +764,7 @@ brief can include the edited instructions only with access to both the Project
 and the source. Retiring the lesson stops future inclusion and leaves earlier
 deliveries in place.
 
-**Create invitation** checks the Task list again. If a publication changes,
+**Create link** checks the Task list again. If a publication changes,
 review the new list. If the destination disappears, reopen sharing from the
 Task. This check is a snapshot. The link grants Project membership even if
 someone withdraws that Task after the check. Withdrawing a Task does not
@@ -774,26 +774,25 @@ Choose the link based on who will open the Task.
 
 | Recipient | Action | What the link does |
 | --- | --- | --- |
-| Already has access | **Shared with Project → Copy member link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
-| Needs access | **Shared with Project → Invite a teammate** | Offers a Project role. Review every published Task before sending. |
+| Already has access | **Shared → Copy link** | Opens this publication after sign-in and browser approval. Creates no invitation and grants no permissions. |
+| Needs access | **Shared → Invite** | Offers a Project role. Review every published Task before sending. |
 | You, returning to your own workspace | **Task actions → Copy personal Task link** | Copies your workspace address. It cannot enroll a guest. |
 
 The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
-access fails, select and copy the address in the dialog. **Copy link for
-this computer** uses a loopback address. For a teammate on another computer,
-follow the sign-in address shortcut. If needed, turn on **Project sharing
-setting** in **Feature previews**, then check **Settings → System**. The
-deployment may control this value. Verify that the teammate can reach
+access fails, select and copy the address in the dialog. If you see **This computer only**,
+choose **Feature previews** and turn on **Project sharing setting**.
+When that preview is already on, choose **Sign-in address** to open
+**Settings → System**. The deployment may control this value.
+Verify that the teammate can reach
 the chosen address before sending a fresh link.
 
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
-link creation, recipient acceptance and the separate browser approval. The
-**Sharing setup** shortcut opens **Settings → System**, where the operator
-configures account sign-in. If that control is missing, **Feature previews**
-opens its existing preview settings. No setup change is applied by following
-these shortcuts.
+link creation, recipient acceptance and the separate browser approval.
+When **Project sharing setting** is off, choose **Feature previews** to enable
+it. Once enabled, **Sharing setup** opens **Settings → System** to configure
+account sign-in. Opening either shortcut leaves settings unchanged.
 
 The invitation form shows the configured sign-in address. Loopback addresses
 are marked as usable only on the same computer; choose an address the recipient
@@ -801,10 +800,12 @@ can reach before sending a link elsewhere. An address or a generated link is
 not proof of network reachability, TLS setup or public hosting.
 
 Choose the Project role and create the invitation. **Share this invitation**
-shows its actual expiry and **Copy invitation**, with the link available behind
-a disclosure for manual selection. Send it privately. The recipient signs in
+shows its actual expiry and **Copy link**, with the link available behind
+a disclosure for manual selection. Send it privately. In **People and access**,
+**Invite another** hides that link and starts a fresh Viewer invitation.
+It leaves the first invitation active. The recipient signs in
 and explicitly accepts, then requests browser access. The Station operator
-uses **Review browser requests** to open Notifications and review the request.
+uses **Browser requests** to open Notifications and review the request.
 Check the account name and select **Use …’s Project access**. Browser
 approval requires an [owner passkey](operator-passkeys.md). Enter the number
 from the guest's screen on the consent page. If the Station has no trusted
@@ -852,31 +853,35 @@ A new invitation fragment received in an already open tab replaces the current
 entry and clears its form state. An earlier acceptance finishing afterward clears
 only its own saved continuation, never the newly received invitation.
 
-Already joined through a single-use link? Choose **Open shared Projects**
+Already joined through a single-use link? Choose **Shared Projects**
 if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
 On a local username and password invitation, choose **Existing account** or
-**Create an account**. Creating an account signs you in. Check the Project and
-role, then choose **Accept invitation**. Email verification and external
+**Create an account**. Choose **Create account** to sign in with the new
+username, or **Passkey** if offered. Check the signed-in account, Project and
+role before choosing **Accept invitation**. If you see the wrong name, choose
+**Sign out** and use the invited account. Email verification and external
 sign-in follow the provider's own steps.
 
-If this browser still needs approval, choose **Request access** and compare
-the number with the operator. Opening this screen sends no request. Once
+If this browser needs approval, choose **Set up browser** if shown. Check
+the browser name and choose **Request access**. Share the six-digit number
+only with the Station owner. Opening the form sends no request. Once
 approved, a Project link opens that Project. A Task link opens its Brief.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 If the [presence preview](#let-a-guest-show-who-is-here) is available, open
 **Here now** to see other guests who chose to appear. You start hidden.
 
-Choose **Shared Tasks** to go back to this Project, then **All shared
-Projects** to switch Projects. Select a name to open it. The Task always
+Choose **Shared Tasks** to go back to this Project, then **Projects**
+to switch Projects. Select a name to open it. The Task always
 opens on Brief, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
 Tasks** beside the Project name to see what remains available.
 
-Open **My access** to see your role and available actions. Project admins
+Open **Account** to check the Station address, manage passkeys if available
+or sign out. Open **My access** to see your role and available actions. Project admins
 can manage invitations under **People and access**. When allowed, they can
 also open **Agents and tools** from **My access**. After a role change,
 choose **Refresh Project** to see the new controls.
@@ -897,9 +902,11 @@ check the role beside it.
 
 Under **Devices with access**, the operator matches the approved account
 and browser, chooses **Change access**, selects **Participate in shared
-Projects** and saves. This setting applies to every shared Project on
+Projects** and chooses **Save**. This applies to every shared Project on
 that browser. Each Project role still limits what the person can do.
-Reopen **Change access** to confirm the saved choice.
+**Standard** adds a terminal permission to the Device. A guest account
+still cannot open a terminal. Choose **Cancel** to discard an edit or
+reopen **Change access** to confirm the saved choice.
 
 A Commenter waiting on the open Task sees **Can reply** when the room
 confirms the change. Choose **Check reply access** to check immediately.
@@ -923,8 +930,9 @@ or treats a personal Device receipt as guest access. Selecting a Project also
 opens a bounded list of published Tasks, their Brief and Chat, and the
 separately authorized Project access view. Shared content requires current
 publication and membership, revalidated through guarded response delivery;
-base Project metadata alone grants neither. Shared Task editing and execution
-remain outside this entry. Optional native opening, compatible
+base Project metadata alone grants neither. Guest entry does not grant editing
+rights to the published Brief or general access to host tools, files or
+terminals. Optional native opening, compatible
 platform downloads and installation continuation are required follow-up
 acceptance discussed in [#488](https://github.com/kontourai/station/issues/488) and
 [#497](https://github.com/kontourai/station/issues/497). Their completion requires real browser/native

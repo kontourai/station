@@ -360,7 +360,13 @@
 
     "src-ui/src/components/home/__tests__/FoundEngines.test.tsx",
 
-    "src-ui/src/components/home/first-run-start.tsx"
+    "src-ui/src/components/home/first-run-start.tsx",
+
+    "src-ui/src/components/chat-dock/ConversationStationHandoff.tsx",
+
+    "src-ui/src/__tests__/ConversationStationHandoff.test.tsx",
+
+    "tests/station-conversation-handoff.spec.ts"
   ],
 
   "checks": [

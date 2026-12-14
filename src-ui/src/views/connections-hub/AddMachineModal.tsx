@@ -110,66 +110,65 @@ export function AddMachineModal({
       closeLabel="Close add a computer"
       onClose={close}
       size="lg"
+      panelClassName="machine-goal-picker"
     >
-      <div className="add-machine-modal__body">
-        <div className="add-machine-modal__options">
-          {ADD_MACHINE_GOAL_OPTIONS.map((option) =>
-            option.goal === 'control' && pairingLimit ? (
-              // #4519: not a button, so the policy's help link can be one.
-              <div
-                key={option.goal}
-                className="add-machine-modal__option add-machine-modal__option--refused"
-                aria-disabled="true"
-              >
-                <span className="add-machine-modal__option-title">
-                  {option.title}
-                </span>
-                <ManagedRemoteClientsNote
-                  summary={pairingLimit}
-                  className="add-machine-modal__option-detail"
-                />
-              </div>
-            ) : (
-              <button
-                key={option.goal}
-                type="button"
-                className="add-machine-modal__option"
-                onClick={() => chooseGoal(option.goal)}
-              >
-                <span className="add-machine-modal__option-title">
-                  {option.title}
-                </span>
-                <span className="add-machine-modal__option-detail">
-                  {option.detail}
-                </span>
-              </button>
-            ),
-          )}
-          {isTauri && (
-            <button
-              type="button"
-              className="add-machine-modal__option"
-              onClick={() => chooseGoal('relay')}
+      <div className="machine-goal-picker__options">
+        {ADD_MACHINE_GOAL_OPTIONS.map((option) =>
+          option.goal === 'control' && pairingLimit ? (
+            // #4519: not a button, so the policy's help link can be one.
+            <div
+              key={option.goal}
+              className="machine-goal-picker__option machine-goal-picker__option--refused"
+              aria-disabled="true"
             >
-              <span className="add-machine-modal__option-title">
-                Save an encrypted broker route
+              <span className="machine-goal-picker__option-title">
+                {option.title}
               </span>
-              <span className="add-machine-modal__option-detail">
-                Save how to reach a Station through a broker. It connects once
-                setup is complete.
+              <ManagedRemoteClientsNote
+                summary={pairingLimit}
+                className="machine-goal-picker__option-detail"
+              />
+            </div>
+          ) : (
+            <button
+              key={option.goal}
+              type="button"
+              className="machine-goal-picker__option"
+              onClick={() => chooseGoal(option.goal)}
+            >
+              <span className="machine-goal-picker__option-title">
+                {option.title}
+              </span>
+              <span className="machine-goal-picker__option-detail">
+                {option.detail}
               </span>
             </button>
-          )}
-        </div>
-        <a
-          className="add-machine-modal__learn-more tap-target"
-          href="https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          How device pairing and remote computers differ
-        </a>
+          ),
+        )}
+        {isTauri && (
+          <button
+            type="button"
+            className="machine-goal-picker__option"
+            onClick={() => chooseGoal('relay')}
+          >
+            <span className="machine-goal-picker__option-title">
+              Save an encrypted broker route
+            </span>
+            <span className="machine-goal-picker__option-detail">
+              Save how to reach a Station through a broker. It connects once
+              setup is complete.
+            </span>
+          </button>
+        )}
       </div>
+      <a
+        className="machine-goal-picker__learn-more tap-target"
+        href="https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        How device pairing and remote computers differ
+      </a>
     </Dialog>
   );
 }

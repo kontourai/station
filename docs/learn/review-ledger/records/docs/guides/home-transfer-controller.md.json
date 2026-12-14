@@ -124,7 +124,31 @@
 
     "tests/container-self-host.spec.ts",
 
-    "src-server/security/pairing-route-scopes.ts"
+    "src-server/security/pairing-route-scopes.ts",
+
+    "src-server/services/orchestration/project-task-room-replica.ts",
+
+    "src-server/routes/environments/home-transfer-room-routes.ts",
+
+    "src-server/routes/environments/__tests__/remote-home-transfer-decision.test.ts",
+
+    "src-server/services/orchestration/__tests__/home-transfer-room-probe.test.ts",
+
+    "src-server/runtime/routes/project-room-continuity.ts",
+
+    "src-server/runtime/routes/project-room-mirror-transport.ts",
+
+    "src-server/services/projects/project-room-continuity.ts",
+
+    "src-server/runtime/routes/__tests__/project-room-continuity.test.ts",
+
+    "src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts",
+
+    "src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts",
+
+    "src-server/runtime/routes/__tests__/fixtures/project-room-host.ts",
+
+    "src-server/runtime/routes/__tests__/fixtures/project-room-source.ts"
   ],
 
   "checks": [

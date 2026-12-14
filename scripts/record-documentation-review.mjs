@@ -864,21 +864,6 @@ async function recordReviewNotes(
   for (const record of proposed.ledger.records)
     if (snapshot.tracked.has(record.path))
       documents.set(record.path, digest(await snapshot.read(record.path)));
-  for (const item of recorded.filter((item) => item.kind === 'review'))
-    await evaluateDocumentationReview(
-      proposed.ledger.records.find((record) => record.path === item.path),
-      documents,
-      snapshot.tracked,
-      snapshot.read,
-    );
-  if (proposed.media)
-    await compileLearningMedia(
-      proposed.media,
-      snapshot.tracked,
-      snapshot.read,
-      { reportMissing: true },
-    );
-  writeReviewFiles(root, after, before);
   // What a fresh replay would report, without running it again: the new,
   // uncommitted note removes its inputs from its entry, only inputs still
   // cited stay pending, and then, as in deriveReviewHistory, every input whose
@@ -892,35 +877,48 @@ async function recordReviewNotes(
       .split('\0')
       .filter(Boolean),
   );
-  return {
-    revision: head,
-    notesFile,
-    recorded,
-    dependents: proposed.ledger.records
-      .map((record) => {
-        const covered = new Set(
-          record.notes
-            .filter((note) => note.file === notesFile)
-            .flatMap((note) => note.inputs ?? []),
-        );
-        const cited = new Set([
-          record.path,
-          ...record.sources.map((source) => source.path),
-        ]);
-        return {
-          path: record.path,
-          changed: [
-            ...new Set([
-              ...(pending.get(record.path) ?? []).filter(
-                (input) => cited.has(input) && !covered.has(input),
-              ),
-              ...[...cited].filter((input) => dirty.has(bindingFile(input))),
-            ]),
-          ].sort(),
-        };
-      })
-      .filter((record) => record.changed.length),
-  };
+  const reviewed = new Set(
+    recorded.filter((item) => item.kind === 'review').map((item) => item.path),
+  );
+  const dependents = [];
+  for (const record of proposed.ledger.records) {
+    const covered = new Set(
+      record.notes
+        .filter((note) => note.file === notesFile)
+        .flatMap((note) => note.inputs ?? []),
+    );
+    const cited = new Set([
+      record.path,
+      ...record.sources.map((source) => source.path),
+    ]);
+    const outstanding = new Set(
+      (pending.get(record.path) ?? []).filter(
+        (input) => cited.has(input) && !covered.has(input),
+      ),
+    );
+    for (const input of cited)
+      if (dirty.has(bindingFile(input))) outstanding.add(input);
+    // History alone cannot distinguish release data from a changed renderer.
+    // Validate the proposed state before publishing any notes.
+    const review = await evaluateDocumentationReview(
+      { ...record, historyChanges: [...outstanding].sort() },
+      documents,
+      snapshot.tracked,
+      snapshot.read,
+      { reportMissing: !reviewed.has(record.path) },
+    );
+    if (review.changed.length)
+      dependents.push({ path: record.path, changed: review.changed });
+  }
+  if (proposed.media)
+    await compileLearningMedia(
+      proposed.media,
+      snapshot.tracked,
+      snapshot.read,
+      { reportMissing: true },
+    );
+  writeReviewFiles(root, after, before);
+  return { revision: head, notesFile, recorded, dependents };
 }
 
 /** Every recorded review and capture, evaluated against current bytes. */
@@ -1308,7 +1306,7 @@ export async function main(argv = process.argv.slice(2)) {
     );
   if (result.dependents.length) {
     console.log(
-      `Still stale on inputs this batch touched (${result.dependents.length}); review each before recording it:`,
+      `Reviews still stale across the repository (${result.dependents.length}); review each before recording it:`,
     );
     for (const entry of result.dependents)
       console.log(`  ${entry.path}; changed: ${entry.changed.join(', ')}`);

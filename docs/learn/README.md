@@ -22,9 +22,10 @@ See [keeping reviews fresh](../guides/documentation-review-ledger.md#keep-review
 Use `npm run docs:review:record` only after inspecting the changed claims and
 evidence. A note is a reviewer's decision, not proof of semantic accuracy.
 
-The deploy ledger has a narrower generated-output contract. Its current data
-must contain valid, unique release identities and render byte-for-byte to the
-Markdown through the reviewed generator. The reader labels this **Generated
+The [deploy ledger](../reference/deploy-ledger.md) and
+[What’s new](../user/whats-new.md) come from the same JSON data. Each release
+identity must be valid and unique. Each Markdown page must match the output
+of its own renderer byte for byte. The reader labels this **Generated
 output checked**, preserving the previous review identity; it does not claim
 that the new releases were independently verified. Generator or validator
 changes still require source review. A removed, purpose-classified changeset

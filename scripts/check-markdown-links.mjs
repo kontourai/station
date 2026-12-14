@@ -5,6 +5,7 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 
 const MARKDOWN_FILE = /\.(?:md|mdx|markdown)$/i;
 
+/** @param {string} output */
 export function parseTrackedMarkdownFiles(output) {
   return output.split('\0').filter(Boolean).sort();
 }

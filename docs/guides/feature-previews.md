@@ -197,8 +197,11 @@ contracts rather than fabricate HTTP responses.
   across non-test `src-server` TypeScript source, including typed/renamed
   receivers, and requires an inline string literal ID. Comments, source strings,
   and unrelated binds do not count. Spreads and indirect definition objects
-  fail rather than hide IDs. The check rejects both missing and stale rows,
-  and checks each preview's [lifecycle record](#lifecycle-review-by-and-outcomes);
+  fail rather than hide IDs. The check rejects missing and stale rows and
+  compares the Name column with each label TypeScript resolves to a single
+  string literal. Check labels flagged for manual review against the binding
+  or its imported constant. The check also validates each preview's
+  [lifecycle record](#lifecycle-review-by-and-outcomes).
   `ci:fast` and `docs:truth:gate` run it. Its CLI rejection tests live in
   [`scripts/__tests__/feature-preview-docs-check.test.ts`](../../scripts/__tests__/feature-preview-docs-check.test.ts).
   This proves catalog/documentation consistency, not that feature entry points
