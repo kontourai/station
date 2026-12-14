@@ -1,0 +1,7 @@
+{
+  "revision": "7fa3084cc3da0ae6a0f035ebb4f98bcaa1711880",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the Overview links and Server updates action against the desktop tray destinations. Loading shared row styles on a cold Station page preserves each destination and makes the whole row tappable.","inputs":["docs/guides/desktop-tray.md","src-ui/src/views/station/StationOverview.tsx"]}
+  ]
+}
