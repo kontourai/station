@@ -12,7 +12,7 @@ const site = {
   principalKey: 'owner',
   origin: 'https://station-site.invalid',
 };
-type Result = { ok: true; value: unknown } | { ok: false; error: string };
+type Result = { ok: true; value: unknown } | { ok: false; reason: string };
 function dispatch(action: string, target = site) {
   return driver.execute(
     async (request) => {
@@ -28,7 +28,7 @@ function dispatch(action: string, target = site) {
         );
         return { ok: true, value } as const;
       } catch (error) {
-        return { ok: false, error: String(error) } as const;
+        return { ok: false, reason: String(error) } as const;
       }
     },
     { ...target, action },
@@ -49,7 +49,7 @@ try {
   ]) {
     const result = await dispatch('open', { ...site, origin });
     assert.equal(result.ok, false, origin);
-    assert.match(result.error, /Expected a domain|Invalid Project site/);
+    assert.match(result.reason, /Expected a domain|Invalid Project site/);
   }
   succeeded(await dispatch('open'));
   succeeded(await dispatch('open'));
@@ -58,7 +58,7 @@ try {
   for (const target of [site, other]) {
     assert.deepEqual(await dispatch('forget', target), {
       ok: false,
-      error: 'Close the site before clearing its data',
+      reason: 'Close the site before clearing its data',
     });
     succeeded(await dispatch('close', target));
     if (process.platform !== 'linux')
