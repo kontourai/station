@@ -60,8 +60,14 @@ while returning a replay leaves the outcome unconfirmed.
 A shared original fits in 64 KiB of compact JSON. Each reservation also sets
 aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
 All rows and padding count toward the existing 4 MiB and 256-request limits.
-An otherwise empty journal has space for at most 20 waiting reservations.
-Placement and settlement replace their reserved space with actual bytes.
+New shared requests can use up to half the bytes and rows left by personal
+work. One Project can use at most 1 MiB and 64 rows for shared work. With
+an empty journal, at most five requests per Project and ten across Projects
+can wait at a time. Personal work can use all remaining space.
+
+Placement and settlement replace reserved space with actual bytes. Withdrawal
+or refusal before placement releases unused inference space. The journal
+retains the original request and outcome for replay even at capacity.
 There is no automatic retirement. The [journal tests](../../src-server/services/projects/__tests__/task-room-shared-reservation.test.ts)
 use real files and controlled authority and publication sources. They do not
 establish live access, inbox placement, shared history settlement or inference.
