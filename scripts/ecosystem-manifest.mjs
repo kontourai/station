@@ -498,7 +498,10 @@ try {
     if (!KEY_ID.test(keyId)) throw new Error('invalid signing key id');
     // A pinned key id may only sign the channels it is pinned for; refuse to
     // emit an envelope every installer would reject.
-    const pinned = parseKeyTable(readJson(DEFAULT_KEY_TABLE));
+    const testKeys = optionalOption('--test-keys');
+    if (testKeys && !allowInsecureTestUrls)
+      throw new Error('a test signing table requires the test URL flag');
+    const pinned = parseKeyTable(readJson(testKeys ?? DEFAULT_KEY_TABLE));
     if (pinned.has(keyId)) pinnedKeyFor(pinned, keyId, payload.channel);
     // No installer trusts an unpinned key id, so emitting one is only useful
     // for fixtures and dry-runs; make that an explicit choice.
