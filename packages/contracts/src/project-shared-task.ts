@@ -1,4 +1,7 @@
-import type { ProjectMembershipScope } from './project-membership.js';
+import type {
+  ProjectAccessAdministrationView,
+  ProjectMembershipScope,
+} from './project-membership.js';
 import type { TaskStatus } from './task-graph.js';
 
 export const PROJECT_SHARED_TASK_VERSION =
@@ -28,6 +31,40 @@ export interface ProjectSharedTaskPublicationExpectation {
   project: ProjectMembershipScope;
   task: { id: string; createdAt: string };
 }
+/** Capture only identifiers and revisions, never send the administration view. */
+export interface ProjectTaskShareReview {
+  title: string;
+  actorId: string;
+  viewers: { id: string; revision: number }[];
+  pendingInvitationIds: string[];
+}
+
+export interface ProjectTaskShareExpectation
+  extends ProjectSharedTaskPublicationExpectation {
+  review?: ProjectTaskShareReview;
+}
+
+export function projectTaskShareReview(
+  title: string,
+  access: ProjectAccessAdministrationView,
+): ProjectTaskShareReview {
+  return {
+    title,
+    actorId: access.actingPrincipal.id,
+    viewers: access.members
+      .filter(
+        (member) =>
+          member.status === 'active' && member.actions.includes('view'),
+      )
+      .map(({ principal, revision }) => ({ id: principal.id, revision }))
+      .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    pendingInvitationIds: access.invitations
+      .filter((invite) => invite.status === 'pending')
+      .map((invite) => invite.id)
+      .sort(),
+  };
+}
+
 export type ProjectSharedTaskHistory =
   | {
       kind: 'available';
