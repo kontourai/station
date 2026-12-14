@@ -252,11 +252,11 @@ test.describe
 
         // Stay with the invitation. Station surfaces only requests the
         // current operator can review and forwards the exact request id.
-        const access = operator.locator('#section-access');
-        await expect(access.getByText('1 browser request')).toBeVisible({
+        const requestPanel = operator.locator('#section-access');
+        await expect(requestPanel.getByText('1 browser request')).toBeVisible({
           timeout: 20_000,
         });
-        await access
+        await requestPanel
           .getByRole('button', { name: 'Review', exact: true })
           .click();
         await operator
