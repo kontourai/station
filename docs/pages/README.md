@@ -27,6 +27,11 @@ Run:
 npm run docs:pages:build
 ```
 
+When admitting [What’s new](../user/whats-new.md), the builder compares
+the page with a fresh render of the deploy ledger. If the two differ, follow
+the [regeneration instructions](../guides/documentation.md#edit-for-clear-language)
+before publishing.
+
 The build copies the hand-authored assets, renders only manifest-listed
 Markdown, and checks every emitted HTML file for broken or escaping relative
 links. It writes disposable output to `dist-pages/`; do not edit that directory

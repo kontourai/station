@@ -1,0 +1,29 @@
+{
+  "path": "docs/user/html-replies.md",
+
+  "kind": "current",
+
+  "state": "partial",
+
+  "summary": "Preview versus publication, conversation-bound route admission and the visual reply card.",
+
+  "limits": "No live engine, real Chromium isolation test, retention audit or cross-device delivery proof.",
+
+  "sources": [
+    "src-server/tools/station-control-html-reply-tools.ts",
+
+    "src-server/routes/orchestration/html-replies.ts",
+
+    "src-server/services/html-replies.ts",
+
+    "packages/contracts/src/html-reply.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-html-replies.test.ts",
+
+    "src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx"
+  ],
+
+  "checks": [
+    "Followed the tools into the preview and publish handlers. Ran the runtime route and chat integration fixtures."
+  ]
+}

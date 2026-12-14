@@ -3,6 +3,12 @@ import { deriveToolProgressSummary } from '../components/chat/tool-call-labels';
 import { formatToolName } from '../utils/chat-progress';
 
 describe('formatToolName', () => {
+  test('names the output of each bare Codex HTML tool', () => {
+    expect(formatToolName('html_preview')).toBe('static PNG preview');
+    expect(formatToolName('html_render')).toBe('interactive HTML publishing');
+    expect(formatToolName('other/html_render')).toBe('other/html render');
+  });
+
   test('humanizes a programmatic name', () => {
     expect(formatToolName('shell_exec')).toBe('shell exec');
     expect(formatToolName('mcp__github__create_issue')).toBe(
