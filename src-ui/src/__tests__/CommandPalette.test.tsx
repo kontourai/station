@@ -734,23 +734,33 @@ describe('CommandPalette', () => {
     );
   });
 
-  test('loads a catalog-backed Settings target on search and keeps its canonical deep link', async () => {
-    await renderCommandPalette();
-    open();
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'terminal shell' },
-    });
-
-    const command = await screen.findByRole('option', {
-      name: /Settings: Terminal shell/i,
-    });
-    fireEvent.click(command);
-
-    expect(navigateMock).toHaveBeenCalledWith('/settings', {
-      view: 'host-runtime',
-      highlight: 'terminal-shell',
-    });
-  });
+  test.each([
+    ['terminal shell', 'Terminal shell', 'host-runtime', 'terminal-shell'],
+    [
+      'username and password',
+      'Accounts and sign-in',
+      'system',
+      'local-accounts',
+    ],
+  ])(
+    'opens the matching Settings control for %s',
+    async (query, title, view, highlight) => {
+      await renderCommandPalette();
+      open();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: query },
+      });
+      fireEvent.click(
+        await screen.findByRole('option', {
+          name: (name) => name.startsWith(`Settings: ${title}`),
+        }),
+      );
+      expect(navigateMock).toHaveBeenCalledWith('/settings', {
+        view,
+        highlight,
+      });
+    },
+  );
 
   test('identifies Your knowledge as personal and opens its Settings row', async () => {
     await renderCommandPalette();
@@ -1151,6 +1161,17 @@ describe('CommandPalette', () => {
         `"${typed}" listed a retired entry`,
       ).toBeNull();
     }
+  });
+
+  test('a skill called new opens its saved detail from search', async () => {
+    skillsMock = [{ name: 'new' }];
+    await renderCommandPalette();
+    open();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'new' },
+    });
+    fireEvent.click(screen.getByText('new', { exact: true }));
+    expect(navigateMock).toHaveBeenCalledWith('/skills/new%2Foverview');
   });
 
   test('Enter runs the highlighted command then closes', async () => {

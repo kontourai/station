@@ -159,8 +159,10 @@ The [entry bundle delta report](../../scripts/ui-bundle-delta-report.mjs)
 runs on same-repository PRs alongside `fast-checks`. It scopes itself before
 installing, using UI sources, workspace dependencies and build inputs. It
 builds the PR head and its merge base with separate dependency installs and
-reports the normalized gzip delta. It reports measurement failures in a
-notice. With `STATION_PR_HEAVY_CHECKS=when-armed`, the report waits for arming.
+reports the normalized gzip delta. The hosted job reuses both builds for the
+[cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
+confirmed growth in pre-paint requests or bytes without owner approval.
+The gzip delta stays advisory. Measurement failures appear in the job log. With `STATION_PR_HEAVY_CHECKS=when-armed`, the report waits for arming.
 
 ```bash
 STATION_UI_BUNDLE_DELTA_BASE=origin/main node scripts/ui-bundle-delta-report.mjs

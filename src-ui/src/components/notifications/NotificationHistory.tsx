@@ -143,6 +143,10 @@ export function NotificationHistory({
     () => failedTurnPairs(attention?.items ?? [], notifications),
     [attention?.items, notifications],
   );
+  const paired = useMemo(
+    () => new Set([...failedPairs.values()].flat()),
+    [failedPairs],
+  );
   const markAttentionDone = (item: AttentionItem) => {
     const base = apiBase;
     offerAttentionMarkedDone({
@@ -180,9 +184,11 @@ export function NotificationHistory({
         ),
         attention?.items ?? [],
       )
-        .filter((item) => dismissals[item.id] !== 'saved')
+        .filter(
+          (item) => !paired.has(item.id) && dismissals[item.id] !== 'saved',
+        )
         .slice(0, SECTION_ROW_LIMIT),
-    [attention?.items, dismissals, notifications, snooze.enabled],
+    [attention?.items, dismissals, notifications, paired, snooze.enabled],
   );
   /**
    * archive#3222 / archive#3227 A5. `AttentionProjection.items` keeps

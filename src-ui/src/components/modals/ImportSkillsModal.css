@@ -1,5 +1,3 @@
-/* ═══ Import Prompts Modal ═══ */
-
 .import-modal__dialog {
   max-width: 600px;
 }
@@ -18,7 +16,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
 }
 
 .import-modal__preview-title {
@@ -33,7 +32,10 @@
 }
 
 .import-modal__preview-item {
-  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
 }
 
 .import-modal__preview-item:not(:last-child) {
@@ -44,54 +46,8 @@
   background: var(--bg-secondary);
 }
 
-.import-modal__name-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.import-modal__name-input {
-  padding: 2px 4px;
-  font-size: var(--st-body);
-  font-weight: 600;
-  font-family: var(--font-mono);
-  color: var(--color-primary);
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
-  outline: none;
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
-}
-
-.import-modal__name-input:focus {
-  border-color: var(--color-primary);
-  background: var(--bg-primary);
-}
-
 .import-modal__file-label {
   font-size: var(--st-body);
   color: var(--text-muted);
-  margin-left: auto;
-}
-
-.import-modal__desc-input {
-  width: 100%;
-  padding: 2px 4px;
-  font-size: var(--st-body);
-  color: var(--text-secondary);
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
-  outline: none;
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
-}
-
-.import-modal__desc-input:focus {
-  border-color: var(--border-primary);
-  background: var(--bg-primary);
+  overflow-wrap: anywhere;
 }

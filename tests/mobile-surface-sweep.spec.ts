@@ -16,7 +16,7 @@ import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
  *
  *  1. no horizontal document scroll (`scrollWidth <= innerWidth`), the standing
  *     mobile floor;
- *  2. the split-pane surfaces open their detail as the shared SHEET with
+ *  2. Skills opens its detail as the shared sheet with
  *     "← Back to list", and Back returns to the list — the one mobile
  *     detail contract (`SplitPaneLayout`), never a second mobile layout.
  *
@@ -37,7 +37,7 @@ const ROUTES: readonly string[] = [
   '/customize/tools',
   '/developer',
   '/developer/telemetry',
-  '/guidance',
+  '/skills',
   '/notifications',
   '/apps',
   '/profile',
@@ -46,19 +46,6 @@ const ROUTES: readonly string[] = [
   '/standing-agents',
   '/station',
   '/station/fleet',
-];
-
-/**
- * Registry routes that resolve to a `SplitPaneLayout`, with a seed that
- * guarantees the list is non-empty. An empty list has no detail to open, and a
- * sweep that skipped empty lists would pass on a surface whose rows stopped
- * rendering entirely.
- */
-const SPLIT_PANE_ROUTES: ReadonlyArray<{ path: string; item: string }> = [
-  { path: '/agents', item: 'E2E Sweep Agent' },
-  { path: '/guidance?tab=skills', item: 'e2e-sweep-skill' },
-  // The built-in tool server every runtime registers, so no seed is needed.
-  { path: '/customize/tools', item: 'Station Control' },
 ];
 
 const SWEEP_AGENT_SLUG = 'e2e-sweep-agent';
@@ -174,13 +161,6 @@ test.describe('Mobile surface sweep at 390x844', () => {
   });
 
   test('the swept route list is exactly what the surface registry declares', () => {
-    // Membership, not order: the guarantee this test exists for (see the
-    // header comment) is that every DECLARED route gets swept, which is a
-    // set-equality question. The registry set sorts alphabetically while
-    // `ROUTES` is ordered to match the nav for readability, so the two lists
-    // legitimately disagree on position while agreeing on membership —
-    // compare sorted copies so the sweep's own iteration order can't fail a
-    // check it was never testing.
     expect(
       [
         ...new Set(
@@ -194,21 +174,24 @@ test.describe('Mobile surface sweep at 390x844', () => {
 
   test('every registered route fits the phone', async ({ page }) => {
     test.setTimeout(180_000);
-    await page.route('**/api/feature-previews', (route) =>
-      route.fulfill({
+    // Follow the shipped catalog as destinations move in and out of preview.
+    // This exercises client routing. Settings separately verifies real writes.
+    await page.route('**/api/feature-previews', async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      const catalog = await response.json();
+      expect(catalog.data.length).toBeGreaterThan(0);
+      await route.fulfill({
+        response,
         json: {
-          success: true,
-          data: [
-            { id: 'standing-agents', label: 'Standing Agents', enabled: true },
-            {
-              id: 'station-fleet-dashboard',
-              label: 'Stations (Execution hosts)',
-              enabled: true,
-            },
-          ],
+          ...catalog,
+          data: catalog.data.map((item: { id: string }) => ({
+            ...item,
+            enabled: true,
+          })),
         },
-      }),
-    );
+      });
+    });
     for (const route of [...ROUTES, '/registry/agents']) {
       await page.goto(route);
       if (route === '/registry/agents') {
@@ -225,12 +208,9 @@ test.describe('Mobile surface sweep at 390x844', () => {
           page.getByRole('region', { name: 'Execution hosts', exact: true }),
         ).toBeVisible();
       }
-      // The shell paints its own frame before a lazy route chunk resolves, so
-      // wait for the route's own heading before measuring. Activity opens as
-      // a dock pane titled by an h2, and Home's h1 stays in the DOM under it,
-      // hidden; every other route is a page with its own h1.
+      // Measure after the route replaces the shell.
       const heading = page.locator('h1').filter({ visible: true }).first();
-      await expect(heading).toBeVisible({
+      await expect(heading, route).toBeVisible({
         timeout: 30_000,
       });
       await assertNoHorizontalScroll(page, route);
@@ -346,47 +326,67 @@ test.describe('Mobile surface sweep at 390x844', () => {
     await assertNoHorizontalScroll(page, `/projects/${SWEEP_PROJECT_SLUG}`);
   });
 
-  test('split-pane surfaces open the shared detail sheet and come back', async ({
+  test('Agents and tool servers open a detail page and return to the same list', async ({
     page,
   }) => {
-    test.setTimeout(120_000);
-    for (const surface of SPLIT_PANE_ROUTES) {
-      await page.goto(surface.path);
-      await page.waitForSelector('.split-pane', { timeout: 30_000 });
-
-      const left = page.locator('.split-pane__left');
-      const item = page
-        .locator('.split-pane__item')
-        .filter({ hasText: surface.item })
-        .first();
-      await expect(item).toBeVisible({ timeout: 30_000 });
-      // The rendered row, not its computed min-height: a clipped or
-      // `display: contents` row can declare 44px and still paint smaller.
-      const row = await item.boundingBox();
-      expect(
-        row?.height ?? 0,
-        `${surface.path} list row is below the touch floor`,
-      ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      await item.click();
-
-      const back = page.locator('.split-pane__back');
+    for (const { path, action, title, back } of [
+      {
+        path: '/agents',
+        action: page.getByRole('link', {
+          name: 'E2E Sweep Agent',
+          exact: true,
+        }),
+        title: /^E2E Sweep Agent/,
+        back: '‹ Agents',
+      },
+      {
+        path: '/customize/tools',
+        action: page.getByRole('button', {
+          name: 'Station Control',
+          exact: true,
+        }),
+        title: /^Station Control/,
+        back: 'Tool servers',
+      },
+    ]) {
+      await page.goto(path);
+      const row = page.locator('.page-row').filter({ has: action });
+      await expect(row).toBeVisible();
+      expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      await action.tap();
       await expect(
-        back,
-        `${surface.path} did not open the shared mobile detail sheet`,
+        page.getByRole('heading', { name: title, level: 1 }),
       ).toBeVisible();
-      await expect(back).toHaveText('← Back to list');
-      await expect(page.locator('.split-pane__right--sheet')).toBeVisible();
-      expect(
-        await left.evaluate((el) => getComputedStyle(el).display !== 'none'),
-      ).toBe(false);
-
-      await assertNoHorizontalScroll(page, `${surface.path} (detail sheet)`);
-
-      await back.click();
-      await expect(page.locator('.split-pane__right--sheet')).toHaveCount(0);
-      expect(
-        await left.evaluate((el) => getComputedStyle(el).display !== 'none'),
-      ).toBe(true);
+      await assertNoHorizontalScroll(page, `${path} detail`);
+      await page.getByRole('link', { name: back, exact: true }).tap();
+      await expect(page).toHaveURL((url) => url.pathname === path);
+      await expect(action).toBeVisible();
     }
+  });
+
+  test('Skills opens the shared detail sheet from the row edge and comes back', async ({
+    page,
+  }) => {
+    await page.goto('/skills');
+    const action = page.getByRole('button', { name: SWEEP_SKILL, exact: true });
+    const row = page.locator('.split-pane__item').filter({ has: action });
+    await expect(action).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    const box = await row.boundingBox();
+    if (!box) throw new Error('Missing skill row');
+    expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    await page.touchscreen.tap(box.x + box.width - 3, box.y + box.height / 2);
+    await expect(page.locator('.split-pane__left')).toBeHidden();
+    await expect(
+      page
+        .locator('.split-pane__right--sheet')
+        .getByRole('heading', { name: SWEEP_SKILL, exact: true }),
+    ).toBeVisible();
+    await assertNoHorizontalScroll(page, 'Skill detail');
+    await page.getByRole('button', { name: '← Back to list' }).tap();
+    await expect(page.locator('.split-pane__right--sheet')).toHaveCount(0);
+    await expect(action).toBeVisible();
   });
 });

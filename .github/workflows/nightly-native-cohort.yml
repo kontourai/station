@@ -660,7 +660,7 @@ jobs:
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && ((needs.protected-finalize.result == 'success' && needs.protected-finalize-retry.result == 'skipped') || (needs.protected-finalize.result == 'cancelled' && needs.protected-finalize-retry.result == 'success')) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
-    permissions: { contents: write, attestations: read }
+    permissions: { contents: write, attestations: read, actions: read }
     outputs:
       final_attestation: ${{ steps.final_attestation.outcome }}
       app_token: ${{ steps.ledger_token.outcome }}
@@ -711,6 +711,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify cohort/final-cohort-receipt.json --repo "$GITHUB_REPOSITORY" --source-ref refs/heads/main --source-digest "${{ inputs.source_sha }}" --cert-identity "https://github.com/${{ github.repository }}/.github/workflows/nightly-native-cohort.yml@refs/heads/main" --cert-oidc-issuer https://token.actions.githubusercontent.com --deny-self-hosted-runners
+      # Give a nearly finished queue head one chance to land before main
+      # moves. Never delay the fallback writers or hold the release app token.
+      - name: Check for a finishing merge group before the Nightly ledger push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/nightly-ledger-window.mjs || echo "::warning::Queue timing unavailable. Recording the ledger now."
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: ledger_token
         with:

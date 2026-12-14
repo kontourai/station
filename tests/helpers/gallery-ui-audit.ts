@@ -226,6 +226,11 @@ export async function auditGalleryScreen(
     });
 
   const overflow = (await page.evaluate(LAYOUT_AUDIT)) as LayoutAudit;
+  for (const { anchor, pixels } of overflow.smallFieldText)
+    findings.push({
+      identity: `field-text:small:${anchor}`,
+      detail: `${pixels}px text, under the 16px phone minimum`,
+    });
   if (overflow.documentOverflow > 1)
     findings.push({
       identity: 'overflow:document',

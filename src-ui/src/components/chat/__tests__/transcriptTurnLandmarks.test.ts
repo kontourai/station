@@ -3,10 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { compactTurnText } from '../../../hooks/orchestration/replay/timeline';
 import type { ChatMessage } from '../../../types';
 import { turnStepTarget } from '../TranscriptTurnRail';
-import {
-  projectTranscriptChildRows,
-  type TranscriptChild,
-} from '../transcript-child-work';
+import type { TranscriptChild } from '../transcript-child-work';
+import { projectTranscriptChildRows } from '../transcriptChildProjection';
 import { projectTranscriptMessages } from '../transcriptProjection';
 import {
   transcriptTurnLandmarks,

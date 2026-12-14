@@ -430,6 +430,7 @@ jobs:
           BASE_SHA: ${{ steps.compose.outputs.base }}
           CAPTURE: ${{ steps.capture.outcome }}
           NODE_BIN: ${{ steps.compose.outputs.node }}
+          SCREENS: ${{ steps.capture.outputs.screens }}
         run: |
           set -euo pipefail
           decide() {
@@ -451,7 +452,7 @@ jobs:
           plan="$RUNNER_TEMP/gallery-attribution-plan.json"
           if ! decision=$("$NODE_BIN" "$attribution" plan --gallery=gallery \
               --allowlist=tests/gallery-ui-findings.allowlist.json \
-              --base-root="$base_root" --out="$plan"); then
+              --base-root="$base_root" --out="$plan" ${SCREENS:+--screens="$SCREENS"}); then
             echo "::warning::The attribution plan failed; the failure is not attributed."
             decide pr
           fi

@@ -1624,6 +1624,15 @@ function ProjectRoomSession({
               <RoomCoordinatorCard
                 messageId={message.messageId}
                 ports={coordinatorPorts}
+                answer={room.agents.find(
+                  (request) =>
+                    request.state === 'published' &&
+                    request.actor.id === me.id &&
+                    request.publishedMessageId === message.messageId &&
+                    request.agentId === message.actor.id,
+                )}
+                answerText={message.text}
+                agentName={name}
               />
             )}
         </>

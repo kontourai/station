@@ -1718,6 +1718,33 @@ describe('NotificationHistory Mark done offers Undo', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
+  test('the Activity tab omits both folded failure notices and keeps unrelated activity', () => {
+    attention.items = [
+      {
+        ...failure,
+        earlierFailureCount: 1,
+        earlierFailureThreadIds: ['previous'],
+      },
+    ];
+    notifications = [
+      turnFailed,
+      { ...turnFailed, id: 'earlier', metadata: { threadId: 'previous' } },
+      {
+        ...turnFailed,
+        id: 'other',
+        title: 'Other chat failed',
+        metadata: { threadId: 'other' },
+      },
+    ];
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(screen.queryByText('Your agent needs attention')).toBeNull();
+    expect(screen.getByText('Other chat failed')).toBeTruthy();
+  });
+
   test('when the notice closes, the failed run and its notification are marked done together', async () => {
     render(
       <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,

@@ -35,7 +35,7 @@ interface PageRowProps {
   /**
    * Makes the whole row a button that runs this, for a choice that does not
    * leave the page. It is the same row as `to`: the title is the control and is
-   * stretched over the row.
+   * stretched over the content when a separate action is present.
    */
   onSelect?: () => void;
 }
@@ -66,12 +66,17 @@ export function PageRow({
   const rich = Boolean(icon || tag || linked);
   const classes = [
     'page-row',
-    linked ? 'page-row--linked' : '',
-    className ?? '',
+    linked && 'page-row--linked',
+    onSelect && control && 'page-row--separate-action',
+    className,
   ]
     .filter(Boolean)
     .join(' ');
   const chevron = linked && !control;
+  const statusElement = status && (
+    <div className="page-row__status">{status}</div>
+  );
+  const asideStatus = statusPlacement === 'aside' && statusElement;
   return (
     <Row
       id={id}
@@ -108,23 +113,16 @@ export function PageRow({
             )}
             {tag}
           </div>
-          {statusPlacement === 'label' && status && (
-            <div className="page-row__status">{status}</div>
-          )}
+          {statusPlacement === 'label' && statusElement}
         </div>
         {description && (
           <div className="page-row__description">{description}</div>
         )}
         {children}
       </div>
-      {((statusPlacement === 'aside' && status) ||
-        control ||
-        outcome ||
-        chevron) && (
+      {(asideStatus || control || outcome || chevron) && (
         <div className="page-row__aside">
-          {statusPlacement === 'aside' && status && (
-            <div className="page-row__status">{status}</div>
-          )}
+          {asideStatus}
           {outcome && <div className="page-row__outcome">{outcome}</div>}
           {control && <div className="page-row__control">{control}</div>}
           {chevron && (
