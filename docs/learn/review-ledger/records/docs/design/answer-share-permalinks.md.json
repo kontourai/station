@@ -42,6 +42,10 @@
 
     "src-ui/src/views/share/share-token.ts",
 
+    "src-ui/src/views/share/SharedAnswerBoundary.tsx",
+
+    "src-ui/src/__tests__/SharedAnswerBoundary.test.tsx",
+
     "src-ui/src/components/chat/ShareAnswerButton.css",
 
     "src-ui/src/views/settings/AnswerSharesSection.css",

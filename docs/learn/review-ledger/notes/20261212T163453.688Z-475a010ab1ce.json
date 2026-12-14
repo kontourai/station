@@ -1,0 +1,21 @@
+{
+  "revision": "0c8421c2a0f0bfab7f44deb5119e20faadd4d34f",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the two dated Task and Project frames to Plan, the Brief heading, the original autosave evidence and the current editor. The image contains no visible revision history and the former hint does not prove publication. No image, manifest provenance or current release claim changed.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the architecture assessment and dated layout evidence. The corrected caption distinguishes saved text from proof of history, publication, external editing, responsive layout or a resolved usability issue. The original capture is unchanged.","inputs":["docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the editor, Plan tab, account access and autosave tests and viewed shared-task-document.png. This historical capture at 5bd968d7 retains its old shared plan hint. The current editor now gives an autosave hint only when writable and editing. Saving, revision ownership, co-editing, delivery and publication authority are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the editor, Plan tab, account access and autosave tests and viewed shared-task-document.png. This historical capture at 5bd968d7 retains its old shared plan hint. The current editor now gives an autosave hint only when writable and editing. Saving, revision ownership, co-editing, delivery and publication authority are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the editor, Plan tab, account access and autosave tests and viewed shared-task-document.png. This historical capture at 5bd968d7 retains its old shared plan hint. The current editor now gives an autosave hint only when writable and editing. Saving, revision ownership, co-editing, delivery and publication authority are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the editor, Plan tab, account access and autosave tests and viewed shared-task-document.png. This historical capture at 5bd968d7 retains its old shared plan hint. The current editor now gives an autosave hint only when writable and editing. Saving, revision ownership, co-editing, delivery and publication authority are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the editor, Plan tab, account access and autosave tests and viewed shared-task-document.png. This historical capture at 5bd968d7 retains its old shared plan hint. The current editor now gives an autosave hint only when writable and editing. Saving, revision ownership, co-editing, delivery and publication authority are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked two real route callers behind one peer, the last available attempt and another excess read. Successful within-limit checks refund their own original reservation. Excess, failed and pending checks can exhaust the shared allowance. No new account, provider or public integration was enabled.","inputs":["src-server/services/identity/__tests__/deployment-authentication-http.test.ts"]}
+  ]
+}

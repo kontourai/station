@@ -1215,6 +1215,14 @@ instructs clients to replay a failed or indeterminate action automatically.
 false until that condition changes. Generic failures stay `provider_error`
 unless structured engine evidence supports a narrower kind.
 
+`sessionFailureClassification` reads the known `kind` and optional ISO
+`retryAfter` with a time zone from a terminal `runtime.error`. It omits
+unrecognized kinds and ignores invalid or local retry times. When that event
+supplies the failure reason, `OrchestrationSessionSummary.terminalFailure`
+and `SessionFailedAttentionItem.failure` carry this
+`SessionFailureClassification`. A process exit or another source of
+`blockedReason` supplies no classification.
+
 Two startup diagnostics carry fixed, sanitized guidance rather than raw engine
 output. `sandbox_unavailable` maps an explicit Codex bubblewrap user-namespace
 permission denial to `permission_denied`. `provider_model_unavailable` maps
@@ -3096,6 +3104,14 @@ authority. The implementation remains default-off pending AWS acceptance.
 root whose metadata is invalid for that adapter before an adapter is returned,
 including when an instance is cached. It is an internal validation hook, not a
 grant or a public plugin admission policy.
+
+For a read-only Markdown folder, `KnowledgeRootValidation.folderIdentity`
+identifies the directory that passed validation. The caller echoes this
+value as `expectedFolderIdentity` on registration. The stored
+`KnowledgeStoreRoot.folderIdentity` participates in the root identity key.
+`KnowledgeStoreAdapter.supportsIndexing: false` excludes the adapter from
+the derived vector index and graph sync. `readRecordBatch` can report an
+incomplete scan even when it returns matches.
 
 `KnowledgeStoreRoot.projectId` is an optional durable Project binding. Older
 registrations omit it; member access never infers it from `scope.projectSlug`.

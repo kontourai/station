@@ -3042,12 +3042,6 @@ button:hover:where(:not(:disabled)) {
   overflow-wrap: anywhere;
 }
 
-/* The dock's "No chat open" card keeps the dock's gutter instead of
-   drawing its dashed edge flush against the screen. */
-.chat-dock__no-chat {
-  margin: var(--k-space-4);
-}
-
 /* Header icon button (settings, collapse) */
 .chat-dock__icon-btn {
   background: none;
@@ -5768,18 +5762,20 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      receives focus. Keep browser/user pinch zoom enabled and prevent only
      that focus-triggered jump. Attribute/not selectors intentionally outrank
      compact component classes without an !important override. */
-  :is(
-    input:not([type]),
-    input[type="text"],
-    input[type="search"],
-    input[type="email"],
-    input[type="password"],
-    input[type="url"],
-    input[type="tel"],
-    input[type="number"],
-    textarea:not([readonly]),
-    select:not([multiple])
-  ) {
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 

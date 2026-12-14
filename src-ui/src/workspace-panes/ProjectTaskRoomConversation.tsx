@@ -28,7 +28,7 @@ import {
 import { createTaskConversationActions } from '../components/conversation/task-conversation-actions';
 import { taskHistoryReadDenied } from '../components/conversation/task-history-policy';
 import { IconButton } from '../components/IconButton';
-import { CloseGlyph } from '../components/icons/Glyph';
+import { CloseGlyph, MessageGlyph } from '../components/icons/Glyph';
 import { RoomAgentProfile } from '../components/room/RoomAgentProfile';
 import { RoomAvatar } from '../components/room/RoomAvatar';
 import { RoomComposer } from '../components/room/RoomComposer';
@@ -40,7 +40,7 @@ import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
 import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
 import { SplitPaneCompanion } from '../components/SplitPaneLayout';
-import { SkeletonBlock } from '../components/state';
+import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useElapsedClock } from '../hooks/useElapsedClock';
@@ -721,6 +721,7 @@ export function ProjectTaskRoomConversation({
       else setLocalThread(next);
     });
   };
+  const canCompose = writable && !!projectSlug && !!taskCreatedAt;
   const canReply =
     writable &&
     (!!reply.trim() || replyAttachments.files.length > 0) &&
@@ -840,7 +841,7 @@ export function ProjectTaskRoomConversation({
               : history.refetch())
           }
           label="Task room history"
-          emptyLabel="Start the conversation"
+          emptyLabel="No messages yet"
           renderList={(list) => (
             <RoomConversation
               label={list.label}
@@ -849,7 +850,19 @@ export function ProjectTaskRoomConversation({
               rows={list.records.map((record) => toRow(record))}
               loading={list.pending}
               status={list.status}
-              empty={list.empty}
+              empty={
+                !runningRows && list.empty && canCompose ? (
+                  <Empty
+                    variant="prominent"
+                    className="task-room-welcome"
+                    icon={<MessageGlyph />}
+                    label="What’s next for this Task?"
+                    description="Leave a note for the room or ask an agent to work on this Task."
+                  />
+                ) : runningRows ? undefined : (
+                  list.empty
+                )
+              }
               hasOlder={list.hasEarlier}
               loadingOlder={list.loadingEarlier}
               onLoadOlder={list.onLoadEarlier}
@@ -901,7 +914,7 @@ export function ProjectTaskRoomConversation({
           taskId={taskId}
           projectSlug={projectSlug ?? ''}
           taskCreatedAt={taskCreatedAt ?? ''}
-          writable={writable && !!projectSlug && !!taskCreatedAt}
+          writable={canCompose}
           readable={capabilities?.historyRead === true}
         />
       </SplitPaneCompanion>

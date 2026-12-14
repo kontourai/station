@@ -23,6 +23,9 @@ test('shared human pages preserve every message and skip private presence-only p
   const store = new EventStore(
     join(makeTempDir('shared-room-pages-'), 'events.sqlite'),
   );
+  const request = new Request('http://station');
+  const author = new Request('http://station');
+  const reader = new Request('http://station');
   const runtime = new ProjectTaskRoomRuntime({
     taskGraph: { readTaskView: () => task },
     projectForId: (id) => ({ id, slug: id }),
@@ -36,19 +39,22 @@ test('shared human pages preserve every message and skip private presence-only p
       };
     },
     requestAuthority: {
-      resolve: async () => ({
+      // An operator with the same display name and ID must remain anonymous.
+      // A member reading on a second device still sees their own messages.
+      resolve: async (source) => ({
         kind: 'granted',
+        ...(source !== request ? { member: true as const } : {}),
+        displayName: 'You',
         operatorId: 'owner',
-        deviceId: 'device',
+        deviceId: source === reader ? 'second-device' : 'device',
         policyRevision: 'pairing-v1',
       }),
     },
   });
-  const request = new Request('http://station');
   const read = (cursor?: string) =>
     runtime.sharedHistory({
       taskId: task.id,
-      request,
+      request: reader,
       current: async () => true,
       ...(cursor
         ? {
@@ -77,7 +83,7 @@ test('shared human pages preserve every message and skip private presence-only p
         (
           await runtime.message({
             taskId: task.id,
-            request,
+            request: i % 2 === 0 ? author : request,
             proposalId: `note-${i}`,
             text: `Human note ${i}`,
           })
@@ -101,6 +107,13 @@ test('shared human pages preserve every message and skip private presence-only p
       throw new Error('Missing second shared page');
     expect(second.hasMore).toBe(false);
     const records = [...first.records, ...second.records];
+    expect(records.map((record) => record.actor.label)).toEqual(
+      Array.from({ length: 105 }, (_, i) =>
+        i % 2 === 0
+          ? 'You'
+          : expect.stringMatching(/^Participant [a-f0-9]{12}$/),
+      ),
+    );
     expect(
       records.map((record) =>
         record.body.kind === 'human-message' ? record.body.text : 'private',

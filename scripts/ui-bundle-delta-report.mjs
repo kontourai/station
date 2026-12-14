@@ -3,8 +3,9 @@
  *
  * Attributes normalized gzip growth by comparing the candidate's entry bundle
  * with its merge base. Runs on same-repository PRs in the report-only
- * ui-bundle-delta job. Reuse both builds to preview cold Home requests and
- * bytes before the authoritative queue comparison (station#6061).
+ * ui-bundle-delta job. The cold Home probe reuses those builds and writes
+ * regression=true for fast-checks to enforce before the authoritative
+ * queue comparison (station#6061).
  *
  * Scoping runs before dependency installation. If a measurement fails,
  * the job reports why in a notice.
@@ -279,7 +280,7 @@ function measureMergeBase(baseSha) {
         );
       } catch (error) {
         console.log(
-          '::warning title=Cold Home preflight::Check the probe log for a startup regression or measurement error before queueing. ' +
+          '::warning title=Cold Home preflight::Confirmed growth blocks admission without owner approval. Check the probe log for a regression or measurement error. ' +
             escapeCommandData(errorMessage(error)),
         );
       }

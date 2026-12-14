@@ -97,7 +97,9 @@ composer could send, and otherwise says why in a toast
 
 Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
-Choose **Chat inventory** from the chat header's **⋯** menu on desktop and
+In Chats with **Chat workspace** on, choose **More → Work** for an editable
+chat on this Station. The inspector shows recorded outputs and observed file
+changes. In the classic header, choose **⋯ → Chat inventory** on desktop and
 phone. On desktop, the **This chat** card's footer opens the compact inventory
 beside the transcript. On phones, the menu keeps the header on one row (#4192).
 Select **View details** on an item to read its authored
@@ -310,13 +312,15 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   could not be opened keeps its recovery prompt in its place, and a session
   a link names (a notification, or an older Activity link) opens its reader:
   the dock does not open its own draft while that session is on its way in.
-  A phone (which
-  shows its Chats list) and a full-screen layout keep their own no-chat
-  state, and with no Agents the card remains and says so
+  An idle, visible full-screen desktop layout uses the same draft in its
+  Project. Its resting draft takes no Back entry and Escape leaves it in
+  place. It cannot fold the separate dock. A hidden layout waits until it
+  is shown. The draft owns setup when no Agents are available. Phones
+  open the Chats list first
   ([`ChatDock`](../../src-ui/src/components/chat-dock/ChatDock.tsx),
   [`ChatDockContentArea`](../../src-ui/src/components/chat-dock/ChatDockContentArea.tsx)).
-- **Leaving.** Escape, Back or **Cancel return** dismisses the
-  draft and hands back its text; on a phone this restores the dock size the
+- **Leaving.** Escape, Back or **Cancel return** dismisses an explicitly
+  opened draft and hands back its text. On a phone this restores the dock size the
   draft replaced. Start closes it as started before
   navigating, opening the chat at the size the dock had, as `focusSession`
   does. Going to another chat (tab, inbox, toast, `?chat=`, history),
@@ -2078,7 +2082,8 @@ description gives the source and explains when selection is unavailable.
 
 **Effort** lists the levels the selected model reports. **Speed** appears
 when there are multiple service tiers. If the model reports a Fast mode
-toggle instead, it is available with either preview setting.
+toggle instead, it is available with either preview setting. Choices apply to
+the next reply even when the engine keeps its current model.
 
 ## Inbox shelves and conversation resolution
 

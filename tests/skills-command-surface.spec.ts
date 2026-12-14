@@ -86,14 +86,14 @@ async function seedChatAgent(
 }
 
 async function openSkill(page: Page): Promise<void> {
-  await page.goto('/guidance?tab=skills');
+  await page.goto('/skills');
   await page.waitForSelector('.split-pane', { timeout: 20_000 });
   await page
     .locator('.split-pane__item')
     .filter({ hasText: SKILL })
     .first()
     .click();
-  await page.getByRole('button', { name: 'Edit skill', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(
     page.getByRole('textbox', { name: 'Body', exact: true }),
   ).toHaveValue(BODY, {
@@ -153,9 +153,7 @@ test.describe('Skill commands', () => {
     try {
       await seedChatAgent(authenticatedRequest, model.origin);
       await page.goto(`/agents/${CHAT_AGENT_SLUG}`);
-      const launch = page
-        .locator('.agent-inline-editor')
-        .getByRole('button', { name: 'Chat', exact: true });
+      const launch = page.getByRole('button', { name: 'Chat', exact: true });
       await expect(launch).toBeVisible({ timeout: 20_000 });
       await launch.click();
 
@@ -294,4 +292,143 @@ test.describe('Skill commands at 390x844', () => {
       )
       .toBe(true);
   });
+});
+
+test('phone import keeps files after a refusal and replaces the preview with per-file results', async ({
+  page,
+  authenticatedRequest,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const name = 'e2e-release-readiness-with-a-long-name-and-a-source-badge';
+  const filename = `${name}.md`;
+  const files = [
+    {
+      name: filename,
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('Review this release'),
+    },
+    { name: 'empty.md', mimeType: 'text/markdown', buffer: Buffer.from('\n') },
+  ];
+  const endpoint = '/api/skills/import';
+  const attempts: unknown[] = [];
+  page.on('request', (request) => {
+    if (
+      new URL(request.url()).pathname === endpoint &&
+      request.method() === 'POST'
+    )
+      attempts.push(request.postDataJSON());
+  });
+  await page.route(
+    `**${endpoint}`,
+    (route) =>
+      route.fulfill({
+        status: 400,
+        json: {
+          success: false,
+          error: 'Validation failed',
+          details: {
+            formErrors: [],
+            fieldErrors: { files: ['Try importing your files again.'] },
+          },
+        },
+      }),
+    { times: 1 },
+  );
+  await page.goto('/skills');
+  await page.getByRole('button', { name: 'New skill' }).click();
+  await page.getByRole('menuitem', { name: 'Import a .md file' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import skills' });
+  await dialog.locator('input[type=file]').setInputFiles(files);
+  const submit = dialog.getByRole('button', { name: 'Import 2' });
+  await submit.click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Try importing your files again.',
+  );
+  await expect(dialog.getByText(filename, { exact: true })).toBeVisible();
+  expect(attempts).toHaveLength(1);
+  try {
+    const response = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === endpoint &&
+        response.request().method() === 'POST',
+    );
+    await submit.click();
+    const result = await response;
+    expect(result.status(), await result.text()).toBe(207);
+    await expect(dialog.getByText('empty.md — File has no body')).toBeVisible();
+    await expect(
+      dialog.getByText(`${filename} — imported as ${name}`),
+    ).toBeVisible();
+    expect(
+      await dialog.evaluate((panel) =>
+        Array.from(panel.querySelectorAll('.import-modal__preview-list')).every(
+          (list) => list.scrollWidth <= list.clientWidth,
+        ),
+      ),
+    ).toBe(true);
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    expect(attempts).toEqual([attempts[0], attempts[0]]);
+    await expect(submit).toHaveCount(0);
+    await expect(dialog.getByText('2 files to import')).toHaveCount(0);
+    await dialog.getByRole('button', { name: `Open ${name}` }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.getByRole('region', { name: 'Rendered Markdown preview' }),
+    ).toHaveText('Review this release');
+    await page.getByRole('button', { name: /Back to list/ }).click();
+    await page.reload();
+    const row = page.getByRole('button', { name, exact: true });
+    await expect(row).toHaveText(name);
+    await row.press('Enter');
+    await expect(
+      page.getByRole('region', { name: 'Rendered Markdown preview' }),
+    ).toHaveText('Review this release');
+    await expect(
+      page.getByRole('button', { name: 'Edit', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Back to list/ }).click();
+    await expect(row).toBeVisible();
+  } finally {
+    const cleanup = await authenticatedRequest.delete(`/api/skills/${name}`);
+    expect.soft(cleanup.ok()).toBe(true);
+  }
+});
+
+test('an imported skill named new opens its saved body separately from Write one', async ({
+  page,
+  authenticatedRequest,
+}) => {
+  await page.goto('/skills');
+  const create = page.getByRole('button', { name: 'New skill' });
+  await create.click();
+  await page.getByRole('menuitem', { name: 'Import a .md file' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import skills' });
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'new.MD',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('Instructions for new'),
+  });
+  await dialog.getByRole('button', { name: 'Import 1' }).click();
+  const open = dialog.getByRole('button', { name: 'Open new', exact: true });
+  await expect(open).toBeVisible();
+  try {
+    await open.click();
+    const body = page.getByRole('region', {
+      name: 'Rendered Markdown preview',
+    });
+    await expect(body).toHaveText('Instructions for new');
+    await page.reload();
+    await expect(body).toHaveText('Instructions for new');
+    await create.click();
+    await page.getByRole('menuitem', { name: 'Write one' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Create', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: 'Body', exact: true }),
+    ).toHaveValue('');
+  } finally {
+    const cleanup = await authenticatedRequest.delete('/api/skills/new');
+    expect.soft(cleanup.ok()).toBe(true);
+  }
 });

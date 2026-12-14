@@ -1,4 +1,7 @@
-import type { TurnChangedFiles } from '@kontourai/station-contracts/turn-changed-files';
+import type {
+  TurnChangedFile,
+  TurnChangedFiles,
+} from '@kontourai/station-contracts/turn-changed-files';
 import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRequestRows';
 import type { ChildTranscriptRow } from './transcript-child-work';
 import type { TranscriptTurnLandmark } from './transcriptTurnLandmarks';
@@ -100,6 +103,7 @@ export function fileHistories(items: readonly WorkItem[]) {
   type History = {
     id: string;
     path: string;
+    status: TurnChangedFile['status'];
     names: Set<string>;
     items: Set<WorkItem>;
   };
@@ -114,11 +118,14 @@ export function fileHistories(items: readonly WorkItem[]) {
         history = {
           id: JSON.stringify([item.mark.rowId, old, file.path]),
           path: file.path,
+          status: file.status,
           names: new Set(),
           items: new Set(),
         };
         histories.push(history);
       }
+      // Show the last observed operation, never infer the current Git state.
+      history.status = file.status;
       history.items.add(item);
       history.names.add(old);
       history.names.add(file.path);

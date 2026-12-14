@@ -11,12 +11,20 @@ import {
   updateProjectMemoryNote,
 } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { EditGlyph, TrashGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
-import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  FilteredEmpty,
+  SkeletonList,
+} from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 
@@ -37,65 +45,107 @@ function authorLine(note: ProjectMemoryNoteSummary, now: number): string {
  */
 export function MemorySection({ slug }: { slug: string }) {
   const authority = useHostRequestAuthorityScope();
+  if (!authority)
+    return (
+      <PageSection
+        id="section-memory"
+        title="Memory"
+        className="project-settings__section"
+      >
+        <Empty label="Connect to this Station to see Project notes" />
+      </PageSection>
+    );
+  return (
+    <ProjectNotes
+      key={JSON.stringify([authority.apiBase, authority.authorityKey, slug])}
+      slug={slug}
+      authority={authority}
+    />
+  );
+}
+
+function ProjectNotes({
+  slug,
+  authority,
+}: {
+  slug: string;
+  authority: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+}) {
   const client = useQueryClient();
+  const [filter, setFilter] = useState('');
+  const titleInput = useRef<HTMLInputElement>(null);
+  const initial = useRef<Draft | null>(null);
   const titleId = useId();
   const bodyId = useId();
   const key = [
     'project-memory',
-    authority?.apiBase,
-    authority?.authorityKey,
+    authority.apiBase,
+    authority.authorityKey,
     slug,
   ];
   const list = useQuery({
     queryKey: key,
-    enabled: !!authority,
     retry: false,
     queryFn: ({ signal }) =>
-      listProjectMemory(authority!.apiBase, slug, {
-        requestScope: authority!,
+      listProjectMemory(authority.apiBase, slug, {
+        requestScope: authority,
         signal,
       }),
   });
   const [draft, setDraft] = useState<Draft | null>(null);
+  const editing = !!draft;
+  useEffect(() => {
+    if (editing) titleInput.current?.focus();
+  }, [editing]);
+  const { guard, DiscardModal } = useUnsavedGuard(
+    !!draft &&
+      (draft.title !== initial.current?.title ||
+        draft.body !== initial.current?.body),
+  );
+  function startEditing(value: Draft) {
+    initial.current = value;
+    setDraft(value);
+  }
   const [forgetting, setForgetting] = useState<ProjectMemoryNoteSummary | null>(
     null,
   );
   const open = useMutation({
     retry: false,
     mutationFn: (id: string) =>
-      getProjectMemoryNote(authority!.apiBase, slug, id, {
-        requestScope: authority!,
+      getProjectMemoryNote(authority.apiBase, slug, id, {
+        requestScope: authority,
       }),
     onSuccess: (note) =>
-      setDraft({ id: note.id, title: note.title, body: note.body }),
+      startEditing({ id: note.id, title: note.title, body: note.body }),
   });
   const save = useMutation({
     retry: false,
     mutationFn: (value: Draft) =>
       value.id
         ? updateProjectMemoryNote(
-            authority!.apiBase,
+            authority.apiBase,
             slug,
             value.id,
             { title: value.title, body: value.body },
-            { requestScope: authority! },
+            { requestScope: authority },
           )
         : createProjectMemoryNote(
-            authority!.apiBase,
+            authority.apiBase,
             slug,
             { title: value.title, body: value.body },
-            { requestScope: authority! },
+            { requestScope: authority },
           ),
     onSuccess: () => {
       setDraft(null);
+      setFilter('');
       void client.invalidateQueries({ queryKey: key });
     },
   });
   const forget = useMutation({
     retry: false,
     mutationFn: (id: string) =>
-      deleteProjectMemoryNote(authority!.apiBase, slug, id, {
-        requestScope: authority!,
+      deleteProjectMemoryNote(authority.apiBase, slug, id, {
+        requestScope: authority,
       }),
     onSuccess: () => {
       setForgetting(null);
@@ -103,6 +153,12 @@ export function MemorySection({ slug }: { slug: string }) {
     },
   });
   const notes = list.data?.notes ?? [];
+  const query = filter.trim().toLowerCase();
+  const visible = notes.filter(
+    (note) =>
+      note.title.toLowerCase().includes(query) ||
+      note.updatedBy.label.toLowerCase().includes(query),
+  );
   const now = Date.now();
 
   return (
@@ -110,30 +166,37 @@ export function MemorySection({ slug }: { slug: string }) {
       id="section-memory"
       className="project-settings__section"
       title="Memory"
-      description="Notes agents save when you ask them to remember something. New Sessions read them as background."
+      description="New chats see note titles. Agents open notes as needed."
       actions={
         draft ? undefined : (
           <Button
-            onClick={() => setDraft({ title: '', body: '' })}
-            disabled={!list.data}
+            onClick={() => {
+              open.reset();
+              save.reset();
+              startEditing({ title: '', body: '' });
+            }}
+            disabled={!list.data || list.isError || open.isPending}
           >
             Add note
           </Button>
         )
       }
     >
+      <DiscardModal />
       {draft && (
         <form
           className="project-settings__memory-editor content-stack"
           onSubmit={(event) => {
             event.preventDefault();
-            save.mutate(draft);
+            if (draft.title.trim() && !save.isPending) save.mutate(draft);
           }}
         >
           <label htmlFor={titleId} className="page-row__label">
             Title
           </label>
           <input
+            ref={titleInput}
+            disabled={save.isPending}
             id={titleId}
             className="editor-input"
             type="text"
@@ -148,6 +211,7 @@ export function MemorySection({ slug }: { slug: string }) {
             Note
           </label>
           <textarea
+            disabled={save.isPending}
             id={bodyId}
             className="editor-input project-settings__memory-textarea"
             rows={5}
@@ -172,13 +236,33 @@ export function MemorySection({ slug }: { slug: string }) {
             >
               {save.isPending ? 'Saving…' : 'Save note'}
             </Button>
-            <Button onClick={() => setDraft(null)} disabled={save.isPending}>
+            <Button
+              onClick={() => guard(() => setDraft(null))}
+              disabled={save.isPending}
+            >
               Cancel
             </Button>
           </div>
         </form>
       )}
-      {list.isLoading ? (
+      {!editing && !list.isError && (notes.length > 1 || filter) && (
+        <div className="page__search-row project-settings__memory-filter">
+          <input
+            type="search"
+            className="editor-input"
+            aria-label="Filter notes by title or author"
+            placeholder="Filter by title or author"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+          <span role="status" className="project-settings__memory-meta">
+            {query
+              ? `${visible.length} of ${notes.length}`
+              : `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`}
+          </span>
+        </div>
+      )}
+      {editing ? null : list.isLoading ? (
         <SkeletonList count={3} label="Loading memory" />
       ) : list.isError ? (
         <ErrorState
@@ -192,35 +276,47 @@ export function MemorySection({ slug }: { slug: string }) {
           label="Nothing saved yet"
           description="Ask an agent in this Project to remember a decision, requirement or pitfall."
         />
+      ) : !visible.length ? (
+        <FilteredEmpty
+          query={filter}
+          noun="notes"
+          onClear={() => setFilter('')}
+        />
       ) : (
         <ul className="project-settings__memory-list">
-          {notes.map((note) => (
-            <li key={note.id} className="project-settings__memory-item">
-              <div className="project-settings__memory-text">
-                <span className="project-settings__memory-title">
-                  {note.title}
-                </span>
-                <span className="project-settings__memory-meta">
-                  {authorLine(note, now)}
-                </span>
-              </div>
-              <div className="project-settings__memory-actions">
-                <Button
-                  onClick={() => open.mutate(note.id)}
-                  disabled={open.isPending}
-                  aria-label={`Edit note: ${note.title}`}
-                >
-                  Edit
-                </Button>
-                <Button
-                  variant="danger"
-                  onClick={() => setForgetting(note)}
-                  aria-label={`Delete note: ${note.title}`}
-                >
-                  Delete
-                </Button>
-              </div>
-            </li>
+          {visible.map((note) => (
+            <PageRow
+              as="li"
+              key={note.id}
+              className="page-row--control-inline"
+              label={note.title}
+              description={authorLine(note, now)}
+              control={
+                <>
+                  <Button
+                    variant="ghost"
+                    title="Edit note"
+                    onClick={() => {
+                      save.reset();
+                      open.mutate(note.id);
+                    }}
+                    disabled={open.isPending}
+                    aria-label={`Edit note: ${note.title}`}
+                  >
+                    <EditGlyph />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    title="Delete note"
+                    disabled={open.isPending}
+                    onClick={() => setForgetting(note)}
+                    aria-label={`Delete note: ${note.title}`}
+                  >
+                    <TrashGlyph />
+                  </Button>
+                </>
+              }
+            />
           ))}
         </ul>
       )}
@@ -229,6 +325,9 @@ export function MemorySection({ slug }: { slug: string }) {
           variant="compact"
           title="Couldn't open the note"
           description={userFacingErrorMessage(open.error)}
+          action={
+            <Button onClick={() => open.mutate(open.variables!)}>Retry</Button>
+          }
         />
       )}
       <ConfirmModal

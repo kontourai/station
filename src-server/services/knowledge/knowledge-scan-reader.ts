@@ -14,7 +14,7 @@ import { isAbsolute, relative, sep } from 'node:path';
 /** The walked entry's identity and change time, since a file number can be reused. */
 export type ScanFileIdentity = Pick<
   BigIntStats,
-  'dev' | 'ino' | 'ctimeNs' | 'size'
+  'dev' | 'ino' | 'ctimeNs' | 'size' | 'birthtime' | 'mtime' | 'nlink'
 >;
 
 /** Whether `candidate` is `root` or lies below it. Both must be real paths. */
@@ -42,6 +42,9 @@ export async function scanFileIdentity(
       ino: info.ino,
       ctimeNs: info.ctimeNs,
       size: info.size,
+      nlink: info.nlink,
+      birthtime: info.birthtime,
+      mtime: info.mtime,
     };
   } catch {
     return null;
@@ -86,6 +89,7 @@ function sameFile(info: BigIntStats, expected: ScanFileIdentity): boolean {
     info.dev === expected.dev &&
     info.ino === expected.ino &&
     info.ctimeNs === expected.ctimeNs &&
+    info.nlink === expected.nlink &&
     info.size === expected.size
   );
 }
