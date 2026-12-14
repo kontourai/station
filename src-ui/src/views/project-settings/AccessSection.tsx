@@ -1,9 +1,6 @@
 import './project-access.css';
 import { useAttentionQuery } from '@kontourai/station-sdk';
-import {
-  type ApiRequestScope,
-  StationHttpError,
-} from '@kontourai/station-sdk/client';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   getProjectSharingStepUpStatus,
   type ProjectAccessCommand,
@@ -158,7 +155,7 @@ function AccessPanel({
   slug: string;
   projectId: string;
   stationRoutes: boolean;
-  authority?: ApiRequestScope;
+  authority: ReturnType<typeof useHostRequestAuthorityScope>;
   allowEnableSharing: boolean;
   writeDisabledReason?: string;
   invitationShareId?: string;

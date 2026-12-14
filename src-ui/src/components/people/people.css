@@ -307,6 +307,7 @@
 }
 
 .invitation-link p {
+  text-wrap: balance;
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
