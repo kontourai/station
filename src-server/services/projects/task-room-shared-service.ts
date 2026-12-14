@@ -381,10 +381,12 @@ export function sharedTaskRequester(
                 reference.conversationId,
           );
           // A pending successor may have reached the room before its journal receipt.
-          const latest = thread.findLast(
-            (turn) =>
-              !turn.disposition || turn.disposition.kind === 'published',
-          );
+          const latest = thread
+            .reverse()
+            .find(
+              (turn) =>
+                !turn.disposition || turn.disposition.kind === 'published',
+            );
           if (
             latest?.disposition?.kind !== 'published' ||
             !isDeepStrictEqual(latest.disposition.reference, reference)

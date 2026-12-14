@@ -1587,15 +1587,22 @@ test('two paired contributors publish and refine an approved agent answer throug
     canApprove: true,
     accepted: [],
   });
-  const [a, b] = await Promise.all([approve(revised), approve(revised)]);
-  expect([a.status, b.status]).toEqual([200, 200]);
-  const receipt = (await a.json()).data;
+  const acceptRevision = () =>
+    read(
+      bob,
+      decisions,
+      post({ expectedActorId: bob.principal.id, reference: revised }),
+    );
+  const [receipt, replay] = await Promise.all([
+    acceptRevision(),
+    acceptRevision(),
+  ]);
   expect(receipt).toEqual({
     reference: revised,
     approverId: bob.principal.id,
     acceptedAt: expect.any(String),
   });
-  expect((await b.json()).data).toEqual(receipt);
+  expect(replay).toEqual(receipt);
   expect(await read(alice, decisions)).toEqual({
     canApprove: false,
     accepted: [receipt],
