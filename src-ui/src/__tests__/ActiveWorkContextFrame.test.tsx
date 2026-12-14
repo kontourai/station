@@ -6,10 +6,8 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import {
-  ActiveWorkContextFrame,
-  ActiveWorkModalBoundary,
-} from '../components/chat-dock/ActiveWorkContextFrame';
+import { ActiveWorkBackground } from '../components/chat-dock/ActiveWorkBackground';
+import { ActiveWorkContextFrame } from '../components/chat-dock/ActiveWorkContextFrame';
 import type { ChatSession } from '../types';
 
 afterEach(cleanup);
@@ -346,12 +344,12 @@ describe('ActiveWorkContextFrame', () => {
   test('mobile modal isolates the complete dock background without hiding the sheet', () => {
     const { rerender } = render(
       <>
-        <ActiveWorkModalBoundary active>
+        <ActiveWorkBackground active>
           <header>Dock header</header>
           <nav>Session tabs</nav>
           <div>Project context triggers</div>
           <main>Conversation</main>
-        </ActiveWorkModalBoundary>
+        </ActiveWorkBackground>
         <ActiveWorkContextFrame
           panel="context"
           isMobile
@@ -379,9 +377,9 @@ describe('ActiveWorkContextFrame', () => {
     expect(dialog.getAttribute('aria-hidden')).toBeNull();
 
     rerender(
-      <ActiveWorkModalBoundary active={false}>
+      <ActiveWorkBackground active={false}>
         <header>Dock header</header>
-      </ActiveWorkModalBoundary>,
+      </ActiveWorkBackground>,
     );
     const restored = screen.getByText('Dock header').parentElement;
     expect(restored?.hasAttribute('inert')).toBe(false);
