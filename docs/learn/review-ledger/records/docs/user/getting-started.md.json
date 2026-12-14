@@ -372,7 +372,11 @@
 
     "src-ui/src/views/project-page/IssueRefinement.tsx",
 
-    "src-ui/src/__tests__/TaskProposalFlow.test.tsx"
+    "src-ui/src/__tests__/TaskProposalFlow.test.tsx",
+
+    "src-ui/src/components/home/HomeWorkRow.tsx",
+
+    "src-ui/src/components/home/__tests__/HomeWorkRow.planProgress.test.tsx"
   ],
 
   "checks": [
