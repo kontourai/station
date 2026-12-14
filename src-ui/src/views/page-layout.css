@@ -217,11 +217,24 @@
   margin-block-start: var(--k-space-2);
 }
 
-/* A short sequence reads in one row or one column, without a lone last step.
-   The section body supplies the inline-size container. */
+/* Keep a three-step sequence together. Stack each icon over its caption
+   in a narrow section, then fall back to a list in very small panes. */
 .page-section__steps {
   display: grid;
   gap: var(--k-space-3);
+}
+
+@container (min-width: 18rem) and (max-width: 41.99rem) {
+  .page-section__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--k-space-2);
+  }
+  .page-section__steps > li {
+    flex-direction: column;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
 }
 
 @container (min-width: 42rem) {

@@ -797,7 +797,7 @@ reach the chosen address before sending a fresh link.
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.
-Under **Project members**, choose **Sharing setup** to open **Accounts and sign-in**.
+Below the invitation, choose **Sharing setup** to open **Accounts and sign-in**.
 Opening either shortcut leaves settings unchanged. **Show setup** enables the
 setup preview. Applying the change requires separate operator confirmation.
 
@@ -841,9 +841,14 @@ shows its actual expiry and **Copy link**, with the link available behind
 a disclosure for manual selection. Send it privately. In **People and access**,
 **Invite another** hides that link and starts a fresh Viewer invitation.
 It leaves the first invitation active. The recipient signs in
-and explicitly accepts, then requests browser access. The Station operator
-uses **Browser requests** to open Notifications and review the request.
-Check the account name and select **Use …’s Project access**. Browser
+and explicitly accepts, then requests browser access.
+
+In **People and access**, **Review** opens the one pending browser request
+you can decide. If there are several, it opens Notifications. The count
+covers the entire Station. Check which guest is waiting before approving.
+You can also open Notifications through **Browser requests** when the
+shortcut is absent.
+Select **Use …’s Project access** for the intended account. Browser
 approval requires an [owner passkey](operator-passkeys.md). Enter the number
 from the guest's screen on the consent page. If the Station has no trusted
 consent origin, use the command shown in the review dialog on the Station
@@ -857,8 +862,10 @@ Confirm the intended browser and account before entering the number. The
 browser starts read-only even for a Commenter. See [reply access](#browser-invitation-entry)
 below. Account sign-in and Project membership alone do not approve a Device.
 
-Use **Project members** to change roles or revoke membership, and **Invitations**
-to inspect acceptance or cancel a pending link. Account recovery and session
+**Pending invitations** lists the links expiring soonest first. Choose
+**Cancel** beside a link to revoke it. Open **Invitation history** to see
+accepted, expired and revoked links. Use **Project members** to change
+roles or revoke membership. Account recovery and session
 revocation remain in **Settings → System**. A guest Project admin needs
 **Participate in shared Projects** on their browser to change members or
 invitations. Only the Station operator can approve that browser. Account

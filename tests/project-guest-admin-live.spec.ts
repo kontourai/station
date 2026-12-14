@@ -13,6 +13,7 @@ import { test } from './helpers/fixture-audit';
 import { guestHttps } from './helpers/guest-https';
 import {
   allocateLiveStation,
+  approveGuestBrowserOnHost,
   prepareLiveStationBuild,
   requestGuestBrowserAccess,
   startStation,
@@ -244,40 +245,33 @@ test.describe
         expect(new URL(guest.url()).origin).toBe(https.alternate);
         const pairingRequest = await requestGuestBrowserAccess(guest);
 
-        const deadline = Date.now() + 15_000;
-        let requestId = '';
-        while (!requestId && Date.now() < deadline) {
-          const pending = await fetch(`${live.api}/api/pairing/requests`, {
-            headers: { Authorization: `Bearer ${operatorCredential}` },
-          });
-          expect(pending.status).toBe(200);
-          const body = (await pending.json()) as {
-            requests?: Array<{
-              requestId: string;
-              requireAccountBinding?: true;
-              accountCandidate?: unknown;
-            }>;
-          };
-          const candidate = body.requests?.find(
-            (value) => value.requireAccountBinding && value.accountCandidate,
-          );
-          requestId = candidate?.requestId ?? '';
-          if (!requestId)
-            await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        expect(requestId).toBe(pairingRequest.requestId);
-        const confirmation = await fetch(
-          `${live.api}/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-          {
-            method: 'POST',
-            headers: operatorHeaders,
-            body: JSON.stringify({
-              bindAccountIdentity: true,
-              matchNumber: pairingRequest.matchNumber,
-            }),
-          },
-        );
-        expect(confirmation.status).toBe(200);
+        const digits = guest.getByText(/^\d{3} \d{3}$/);
+        await expect(digits).toBeVisible();
+        const shown = (await digits.innerText()).replaceAll(' ', '');
+        expect(shown).toBe(pairingRequest.matchNumber);
+
+        // Stay with the invitation. Station surfaces only requests the
+        // current operator can review and forwards the exact request id.
+        const access = operator.locator('#section-access');
+        await expect(access.getByText('1 browser request')).toBeVisible({
+          timeout: 20_000,
+        });
+        await access
+          .getByRole('button', { name: 'Review', exact: true })
+          .click();
+        await operator
+          .getByRole('radio', { name: /Use guest\.admin’s Project access/ })
+          .check();
+        await operator
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+        await expect(
+          operator.getByText(
+            `station environment access approve ${pairingRequest.requestId} --bind-account`,
+            { exact: true },
+          ),
+        ).toBeVisible();
+        await approveGuestBrowserOnHost(live, pairingRequest.requestId, shown);
 
         await expect(
           guest.getByRole('button', { name: 'All shared Projects' }),

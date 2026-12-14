@@ -45,12 +45,16 @@ right inset and 44-pixel touch target in both states. Enable Routes, choose an
 alternate and verify the URL uses that hostname. With a verified-email
 restriction, **Use default** must retain the email and create nothing.
 
-The [admin journey](../../tests/project-guest-admin-live.spec.ts) uses a
-second test origin. It checks the production HTTPS probe with pinned test
-DNS and the fixture certificate, then opens an SDK-created invitation on
-that origin. Account creation and approval must work, and the admitted guest
-must have no access to the operator’s route list. Check production DNS and
-the complete operator-to-guest flow separately on a deployed Station.
+In the [admin journey](../../tests/project-guest-admin-live.spec.ts), add
+the second test address in **Settings → Devices** from a fresh browser.
+Reopen **People and access**. Choose the saved address and **Project admin**.
+Check the same-Station response and follow the generated link in a separate
+browser. **Review** must open the right account and request. Confirm the
+number on the host. The admitted admin can cancel a pending link and inspect
+**Invitation history**, but cannot read the operator’s route list. The
+[DNS fixture](../../tests/helpers/guest-dns.cjs) and temporary certificate
+apply to the isolated Station process tree. Verify public DNS, certificate
+trust and access from a separate network on a deployed Station.
 
 The waiting Commenter must see **Can reply** and an editable composer
 without a reload or another click.

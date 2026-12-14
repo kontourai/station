@@ -159,16 +159,3 @@
 .project-access__requests svg {
   color: var(--st-accent);
 }
-
-@container (min-width: 18rem) and (max-width: 41.99rem) {
-  .project-access__journey {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--k-space-2);
-  }
-  .project-access__journey li {
-    flex-direction: column;
-    text-align: center;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
-  }
-}
