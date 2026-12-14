@@ -105,6 +105,9 @@ importers:
       '@aws-sdk/client-bedrock-runtime':
         specifier: ^3.1176.0
         version: 3.1176.0
+      '@aws-sdk/client-device-farm':
+        specifier: 3.1176.0
+        version: 3.1176.0
       '@aws-sdk/client-pricing':
         specifier: ^3.1176.0
         version: 3.1176.0
@@ -1291,6 +1294,10 @@ packages:
 
   '@aws-sdk/client-bedrock@3.1176.0':
     resolution: {integrity: sha512-jjte1NeFunG9AyPGdHdcB8bFMHIApm56F7m3lQv4kZaHrazf1nns9gkD1KySuUCXWAPdO7JROdbQzPvyPtuHDQ==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-device-farm@3.1176.0':
+    resolution: {integrity: sha512-fhgWCsVUDu+J2J6cf/cVXeBV7vJSs+IPMdPnwvPCqv45sn+ZZHiR7YaBf9YUfsfk8bWnh+Sg9+X41AR2DDi1xw==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-pricing@3.1176.0':
@@ -9301,6 +9308,17 @@ snapshots:
       '@aws-sdk/core': 3.981.1
       '@aws-sdk/credential-provider-node': 3.972.98
       '@aws-sdk/token-providers': 3.1176.0
+      '@aws-sdk/types': 3.975.1
+      '@smithy/core': 3.40.0
+      '@smithy/fetch-http-handler': 5.8.1
+      '@smithy/node-http-handler': 4.14.2
+      '@smithy/types': 4.20.0
+      tslib: 2.8.1
+
+  '@aws-sdk/client-device-farm@3.1176.0':
+    dependencies:
+      '@aws-sdk/core': 3.981.1
+      '@aws-sdk/credential-provider-node': 3.972.98
       '@aws-sdk/types': 3.975.1
       '@smithy/core': 3.40.0
       '@smithy/fetch-http-handler': 5.8.1

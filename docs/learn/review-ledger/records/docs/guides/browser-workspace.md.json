@@ -158,6 +158,8 @@
 
     "src-ui/src/components/chat/BrowserTurnActivity.tsx",
 
+    "src-ui/src/float-over-chat/EndSession.tsx",
+
     "src-ui/src/workspace-panes/browser-pane/BrowserAnnotation.tsx",
 
     "src-ui/src/workspace-panes/browser-pane/BrowserAnnotationFlow.tsx",

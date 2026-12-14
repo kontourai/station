@@ -1,0 +1,14 @@
+.device-thumbnail {
+  align-items: center;
+  display: grid;
+  gap: var(--k-space-3);
+  grid-template-columns: auto minmax(0, 1fr);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.device-thumbnail__detail {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  margin-top: var(--k-space-1);
+}

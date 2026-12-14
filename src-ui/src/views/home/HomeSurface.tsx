@@ -117,7 +117,7 @@ export function HomeSurface({
   // First run: what Station found on the computer stands where the action
   // cards do, and its lede sits under the heading. Read only on a first
   // session, so a Home with work asks nothing about engines.
-  const found = useFoundEngines(model.firstSession);
+  const found = useFoundEngines(model.firstSession, hasRunnableAgent);
   const awaitingFirstRun =
     !hasEstablishedWork &&
     (model.workLoading ||

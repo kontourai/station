@@ -6,7 +6,7 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
@@ -40,7 +40,7 @@ import './FoundEngines.css';
 import './HomeSlotNarrow.css';
 
 /** What Station found, read once for the lede and the list beside it. */
-export function useFoundEngines(enabled = true) {
+export function useFoundEngines(enabled = true, canStart = false) {
   const connections = useEngineConnectionsQuery({ enabled });
   const systemStatus = useSystemStatus();
   const recheckEngines = useEngineRecheck();
@@ -86,7 +86,7 @@ export function useFoundEngines(enabled = true) {
       await connections.refetch();
       return seen;
     },
-    lede: foundEnginesLede(rows, hostName),
+    lede: foundEnginesLede(rows, hostName, canStart),
   };
 }
 
@@ -238,50 +238,18 @@ export function FoundEngines({
   const defaultConnectionId = useNewChatDefaultEngineId();
 
   const { rows } = found;
-  // The tag marks the default on its found-engine row. A default with no such
-  // row (Station's own engine, or an Agent on a connection Station did not
-  // find) has nowhere to carry it, so Home says it under the links instead.
-  // The list is on screen only when it is neither loading nor failed (a failed
-  // refresh hides cached rows too), so only then can a row carry the tag.
-  const listShown = !found.loading && !found.error && rows.length > 0;
-  const defaultHasRow =
-    listShown &&
-    rows.some((row) => row.step !== 'add' && row.id === defaultConnectionId);
-  // The sentence waits for the list to settle: while it loads, the row is not
-  // there to carry the tag yet, and when it fails Station does not know
-  // whether the default can start, so it says nothing it cannot back.
+  const isDefault = (row: FoundEngine) =>
+    row.step !== 'add' && row.id === defaultConnectionId;
+  const offerUse = firstRun && installedButNoneSignedIn(rows);
+  // Explain a default without a row only after discovery succeeds. A failed
+  // refresh hides cached rows and cannot confirm the default is available.
   const sayDefault =
     !nothingInstalled &&
     !found.loading &&
     !found.error &&
-    !defaultHasRow &&
-    sentence !== null;
-  // The plain ways on, in order. "Change default" is offered by the same rule
-  // as Customize's "Change": a default is stored and something can be chosen.
-  const links = nothingInstalled
-    ? [
-        {
-          label: nothingInstalled.checking
-            ? 'Checking…'
-            : 'Already installed one? Check again',
-          onSelect: nothingInstalled.onCheckAgain,
-          disabled: nothingInstalled.checking,
-        },
-        { label: 'See every engine Station supports', onSelect: onConnectElse },
-      ]
-    : [
-        ...(choice.canChange
-          ? [
-              {
-                label: 'Change default',
-                onSelect: () => setChangingDefault((open) => !open),
-                expanded: changingDefault,
-              },
-            ]
-          : []),
-        { label: 'Add a project', onSelect: onAddProject },
-        { label: 'Connect something else', onSelect: onConnectElse },
-      ];
+    sentence !== null &&
+    !rows.some(isDefault);
+  const canChange = !nothingInstalled && choice.canChange;
   return (
     <section
       className="home-found"
@@ -299,21 +267,17 @@ export function FoundEngines({
           description="Try again, or open Customize."
           action={<Button onClick={found.refetch}>Retry</Button>}
         />
-      ) : listShown ? (
+      ) : rows.length ? (
         <ul className="home-found__list">
           {rows.map((row) => (
             <FoundEngineRow
               key={`${row.step === 'add' ? 'add' : 'connection'}:${row.id}`}
               row={row}
-              isDefault={row.step !== 'add' && row.id === defaultConnectionId}
+              isDefault={isDefault(row)}
               onSignIn={() => firstRun?.signIn(row)}
               // With nothing verified signed in, an engine Station cannot check
               // is offered as a way to start; otherwise the pill says so.
-              onUse={
-                firstRun && installedButNoneSignedIn(rows)
-                  ? () => firstRun.chooseEngine(row)
-                  : undefined
-              }
+              onUse={offerUse ? () => firstRun.chooseEngine(row) : undefined}
               adding={addingId === row.id}
               onAdd={() => {
                 if (row.addOnEnginePage) return onSetUpEngine(row.id);
@@ -340,32 +304,52 @@ export function FoundEngines({
         </p>
       ) : null}
       <nav className="home-found__links" aria-label="Next steps">
-        {links.map((link, index) => (
-          <Fragment key={link.label}>
-            {index > 0 && (
-              <span className="home-found__dot" aria-hidden="true">
-                ·
-              </span>
-            )}
-            <Button
-              variant="link"
-              onClick={link.onSelect}
-              disabled={'disabled' in link ? link.disabled : undefined}
-              {...('expanded' in link
-                ? { 'aria-expanded': link.expanded, ref: changeDefault }
-                : {})}
-            >
-              {link.label}
-            </Button>
-          </Fragment>
-        ))}
+        {nothingInstalled ? (
+          <Button
+            variant="ghost"
+            tone="link"
+            onClick={nothingInstalled.onCheckAgain}
+            disabled={nothingInstalled.checking}
+          >
+            {nothingInstalled.checking
+              ? 'Checking…'
+              : 'Already installed one? Check again'}
+          </Button>
+        ) : (
+          <Button variant="ghost" tone="link" onClick={onAddProject}>
+            Add a project
+          </Button>
+        )}
+        <span className="home-found__dot" aria-hidden="true">
+          ·
+        </span>
+        <Button variant="ghost" tone="link" onClick={onConnectElse}>
+          {nothingInstalled
+            ? 'See every engine Station supports'
+            : 'Connect something else'}
+        </Button>
       </nav>
-      {sayDefault && (
-        <p className="home-found__default" data-testid="home-found-default">
-          <NewChatDefaultWords segments={sentence} />
-        </p>
+      {(sayDefault || canChange) && (
+        <div className="home-found__default">
+          {sayDefault && (
+            <span data-testid="home-found-default">
+              <NewChatDefaultWords segments={sentence} />
+            </span>
+          )}
+          {canChange && (
+            <Button
+              variant="ghost"
+              tone="link"
+              ref={changeDefault}
+              aria-expanded={changingDefault}
+              onClick={() => setChangingDefault((open) => !open)}
+            >
+              Change default
+            </Button>
+          )}
+        </div>
       )}
-      {changingDefault && choice.canChange && (
+      {changingDefault && canChange && (
         <div className="home-found__chooser">
           <NewChatDefaultChooser
             onClose={() => setChangingDefault(false)}

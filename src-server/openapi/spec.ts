@@ -1,3 +1,4 @@
+import { STATION_READINESS_STATUSES } from '@kontourai/station-contracts/environment-security';
 import { z } from 'zod/v3';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import {
@@ -34,6 +35,8 @@ type Operation = {
   parameters?: {
     name: string;
     in: 'query';
+    required?: boolean;
+    description?: string;
     schema:
       | { type: 'string' }
       | { type: 'integer'; minimum: number; maximum: number };
@@ -125,6 +128,20 @@ const engineInventoryResponseSchema = z
     ),
   })
   .passthrough();
+
+const peerReadinessResponse = z.object({
+  success: z.literal(true),
+  data: z.object({
+    environmentId: z.string(),
+    apiBase: z.string(),
+    updatedAt: z.number().int(),
+    readiness: z.object({
+      status: z.enum(STATION_READINESS_STATUSES),
+      reason: z.literal('identity-mismatch').optional(),
+      checkedAt: z.number().int().describe('Unix time in milliseconds'),
+    }),
+  }),
+});
 
 const updateStateSchema = z
   .object({
@@ -264,6 +281,43 @@ const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
       operationId: 'listPeers',
       summary: 'List paired Stations',
       tags: ['fleet and remote work'],
+    },
+  },
+  '/api/environments/peers/readiness': {
+    get: {
+      operationId: 'checkPeerReadiness',
+      summary: 'Check a saved Station connection (Station Fleet preview)',
+      description:
+        'With Station Fleet enabled, use both values from the same entry in `GET /api/environments/peers`. The sending Station checks the saved address without forwarding credentials. A successful check reports reachability, even if the peer is offline. If the identity changed, verify the address with its owner.',
+      tags: ['fleet and remote work'],
+      parameters: [
+        {
+          name: 'environmentId',
+          in: 'query',
+          required: true,
+          description: 'Saved Station identifier',
+          schema: { type: 'string' },
+        },
+        {
+          name: 'updatedAt',
+          in: 'query',
+          required: true,
+          description:
+            'Saved connection timestamp in milliseconds, copied from the peer list',
+          schema: {
+            type: 'integer',
+            minimum: 0,
+            maximum: Number.MAX_SAFE_INTEGER,
+          },
+        },
+      ],
+      responseBodySchema: peerReadinessResponse,
+      responses: {
+        403: 'Managing connections requires access:manage.',
+        404: 'Station Fleet is disabled or this server lacks connection checks.',
+        409: 'The connection changed. Read the peer list again.',
+        429: 'Other checks are running. Wait for Retry-After before checking again.',
+      },
     },
   },
   '/api/projects/{slug}/room': {
@@ -742,6 +796,7 @@ function pathParameters(path: string): PathParameter[] {
 }
 
 const schemaEntries = {
+  PeerReadinessResponse: peerReadinessResponse,
   ServerIdentity: identitySchema,
   ServerUpdateState: updateStateSchema,
   AppConfigResponse: appConfigResponseSchema,

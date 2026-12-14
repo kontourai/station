@@ -116,14 +116,31 @@ On a phone: Same as the Usage tab.
 
 ### `chat-07` Work tab, whole chat
 
-The **Chat workspace** preview starts in **Jump to a turn…** (#6303, #6304).
-`ChatMessageList` owns the last focused event in the current reader window.
-`TranscriptTurnBrowser` links replies and checkpoint paths to their source
-rows, and sends open decisions to the existing review sheet. It fetches
-checkpoint lists on opening Files and a single patch on demand with
-**Parallel worktree changes**. Off keeps ordinary turn navigation. The
-whole-chat Work tab below remains planned. Keep the current entry until the
-replacement covers partial history, handoffs and review by revision.
+In the **Chat workspace** preview, **More → Work** in Chats replaces the
+whole-chat inventory command for an active, editable chat on this Station
+(#5447, #3416). Work is a top-level inspector tab beside Details so it is
+one selection away while reviewing a patch. On phones, returning to a
+message closes the inspector. Elsewhere, and with the preview off, the
+existing inventory still opens. Keep the answer's Basis entry for its
+assessment and sources until the answer-specific design lands.
+
+**Work** and **Jump to a turn…** share one reader window, decision sheet
+and checkpoint viewer (#6303, #6304). Keep the jump command for turn
+navigation and loading older pages. Use the latest observed file status,
+including D for deletion. Expanding a path opens each turn’s review actions
+in place, so a second Review link would repeat the path control. The
+checkpoint endpoint can report unavailable turns. Count only known changes
+and show the gap separately.
+
+Tool outcomes and activity counts use the loaded event window. A lower bound
+uses **4+**, matching the inventory reader because Station’s bundled fonts
+lack the greater-than-or-equal sign. A dash means no loaded examples in
+incomplete history.
+GitHub items and declared outputs use the bounded inventory reader. Earlier
+executions' results open by handoff to
+avoid reading every execution just to open Work. Expand a produced item for
+its supported actions. Only declared outputs can be kept in a Task. A link
+to a GitHub issue alone does not declare an output.
 
 On a phone: A pushed screen with the same tabs.
 
@@ -131,7 +148,7 @@ On a phone: A pushed screen with the same tabs.
 2. **A "Running now" row (Load test, a delegated task).** Live work comes first because it changes. _(layout; slice 4.7)_
 3. **"Produced" comes first: a pull request, a declared file, a created GitHub issue. Its ⋯ holds Inspect and Keep in Task.** This answers the agreed "what did it produce". Outputs and Work items are merged. _(layout; slice 4.7)_
 4. **"Changed files · 5" with A, M and R badges and a Review link.** It comes from each turn's changed files, with no line counts. The whole-chat union is new aggregation in the UI. Checkpoints marked unavailable need a backend check. _(new screen state, backend check first; slice 4.7)_
-5. **A "Tool calls · 63" status strip: succeeded, failed, cancelled, no result, each with icon, label and count.** Status colours are used for status only. Counts carry a "≥" prefix when only some pages are loaded. _(layout; slice 4.7)_
+5. **A "Tool calls · 63" status strip: succeeded, failed, cancelled, no result, each with icon, label and count.** Status colours are used for status only. Counts carry a "+" suffix when only some pages are loaded. _(layout; slice 4.7)_
 6. **Count chips for the remaining groups: Messages, Files sent, Approvals, Plans, Checks.** Each opens its list, so no row reading is needed. Sources is not shown for the whole chat, because it is a gap there. Resources moves to Usage. Attention, when present, becomes a notice above Produced. _(layout; slice 4.7)_
 
 ### `chat-08` Work tab, one answer (not assessed)

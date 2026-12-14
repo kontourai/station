@@ -100,6 +100,19 @@ beforeEach(() => {
 });
 
 describe('the one chat action list', () => {
+  test('eligible chats replace the inventory command with Work on both surfaces', () => {
+    const actions = buildChatActions(
+      fullInput({
+        workspacePreview: true,
+        inventory: { work: true, ready: true, open: false, onSelect: vi.fn() },
+      }),
+    );
+    for (const names of [desktopNames(actions), phoneNames(actions)]) {
+      expect(names.filter((name) => name === 'Work')).toEqual(['Work']);
+      expect(names).not.toContain('Chat inventory');
+    }
+  });
+
   test('the rows both surfaces share are the same rows in both, in the same order', () => {
     const actions = buildChatActions(fullInput());
     // The provenance note is a note on the sheet, not a menu row, so it is
