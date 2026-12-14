@@ -13,7 +13,6 @@ import { installPluginSharedRuntime } from './core/pluginSharedRuntime';
 import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
-import { installFoldGeometry } from './platform/fold/foldSources';
 import { hasTauriRuntime } from './platform/native';
 import { DesktopWindowShortcuts } from './platform/native/DesktopWindowShortcuts';
 import { NativeRelayEntryBoundary } from './platform/native/NativeRelayEntryBoundary';
@@ -38,9 +37,26 @@ installAndroidSafeArea();
 // The visible-viewport bottom inset, on the document element, so every fixed
 // surface reads one value instead of the one its own subtree happens to carry.
 installVisualViewportInset();
-// A foldable display's crease (iOS shell plugin, else CSS Viewport Segments),
-// published once for every layout that has to keep text off it.
-installFoldGeometry();
+// A flat browser can acquire a second segment without resizing. Load the
+// platform readers once, when the shell or a segmented window needs them.
+function startFoldReader() {
+  const viewport = (window as Window & { viewport?: { segments?: DOMRect[] } })
+    .viewport;
+  if (!hasTauriRuntime() && viewport?.segments?.length !== 2) return;
+  window.removeEventListener('resize', startFoldReader);
+  document.removeEventListener('visibilitychange', startFoldReader);
+  folded.removeEventListener('change', startFoldReader);
+  void import('./platform/fold/foldSources')
+    .then(({ installFoldGeometry }) => installFoldGeometry())
+    .catch((error) => console.warn('Fold geometry unavailable', error));
+}
+const folded = window.matchMedia(
+  '(device-posture: folded), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2)',
+);
+window.addEventListener('resize', startFoldReader);
+document.addEventListener('visibilitychange', startFoldReader);
+folded.addEventListener('change', startFoldReader);
+startFoldReader();
 
 import App from './App';
 import { NativeConnectionStartup } from './components/NativeConnectionStartup';

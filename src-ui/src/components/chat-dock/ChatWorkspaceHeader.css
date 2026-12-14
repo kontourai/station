@@ -201,3 +201,7 @@
   flex: 0 1 auto;
   font-weight: 600;
 }
+
+.chat-workspace-header__title-zone[data-fold-split="vertical"] > * {
+  max-inline-size: var(--fold-split-start);
+}

@@ -24,7 +24,10 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 /**
  * The phone chat's Chat Settings dialog keeps Done reachable, and a
@@ -962,4 +965,95 @@ test('replay working chat selection focuses its transcript', async ({
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toBeFocused();
+});
+
+test.describe('foldable chat workspace', () => {
+  test.use({
+    viewport: { width: 382, height: 580 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test('keeps the same focused draft and turn through Book, Laptop and cover transitions', async ({
+    page,
+  }) => {
+    await seedChat(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open&maximize=true&chat=conv-1');
+    const transcript = page.getByRole('log', {
+      name: 'Conversation transcript',
+    });
+    await expect(transcript).toContainText(
+      'Started the captures in the background.',
+    );
+    const draft = page.locator('#chat-dock .chat-input textarea');
+    const text = 'Check the profile on a narrow display';
+    await draft.fill(text);
+    await draft.press('ArrowLeft');
+    const cdp = await page.context().newCDPSession(page);
+    const change = async (
+      width: number,
+      height: number,
+      orientation?: 'horizontal' | 'vertical',
+    ) => {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: true,
+        ...(orientation
+          ? { displayFeature: { orientation, offset: 456, maskLength: 40 } }
+          : {}),
+      });
+      await cdp.send('Emulation.setDevicePostureOverride', {
+        posture: { type: orientation ? 'folded' : 'continuous' },
+      });
+      await expect
+        .poll(() => page.evaluate(() => window.innerWidth))
+        .toBe(width);
+      await expect
+        .poll(() =>
+          page.evaluate(() => document.documentElement.dataset.foldAxis),
+        )
+        .toBe(orientation);
+      await expect(draft).toBeFocused();
+      await expect(draft).toHaveValue(text);
+      await expect(draft).toHaveJSProperty('selectionStart', text.length - 1);
+      await expect(transcript).toContainText(
+        'Started the captures in the background.',
+      );
+    };
+    await change(951, 669, 'vertical');
+    const inbox = page.locator('#chat-dock .chat-dock-inbox');
+    await expect(inbox).toBeVisible();
+    await expect
+      .poll(() => inbox.evaluate((el) => el.getBoundingClientRect().right))
+      .toBeCloseTo(456, 0);
+    await expect
+      .poll(() => draft.evaluate((el) => el.getBoundingClientRect().left))
+      .toBeGreaterThanOrEqual(496);
+    await expect
+      .poll(() =>
+        draft.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      )
+      .toBeGreaterThanOrEqual(16);
+    await change(669, 951, 'horizontal');
+    await expect
+      .poll(() =>
+        transcript.evaluate((el) => el.getBoundingClientRect().bottom),
+      )
+      .toBeCloseTo(456, 0);
+    await expect
+      .poll(() => draft.evaluate((el) => el.getBoundingClientRect().top))
+      .toBeGreaterThanOrEqual(496);
+    await change(669, 951);
+    await expect
+      .poll(() =>
+        transcript.evaluate((el) => el.getBoundingClientRect().bottom),
+      )
+      .toBeGreaterThan(496);
+    await change(385, 571);
+    await change(382, 580);
+    await draft.press('!');
+    await expect(draft).toHaveValue(`${text.slice(0, -1)}!y`);
+  });
 });

@@ -272,6 +272,12 @@ createRoot(document.getElementById('root')).render(
 `;
 
 test.each([
+  // Safari on the cover, in each multitasking window and on the inner display.
+  { width: 382, height: 580, touch: true, sideBySide: false },
+  { width: 594, height: 368, touch: true, sideBySide: false },
+  { width: 385, height: 571, touch: true, sideBySide: false },
+  { width: 669, height: 867, touch: true, sideBySide: true },
+  { width: 951, height: 585, touch: true, sideBySide: true },
   // A foldable open flat in portrait: a phone shell with room for both panes.
   { width: 669, height: 951, touch: true, sideBySide: true },
   // Narrower than 641px the split's own container rule shows list OR detail
@@ -323,13 +329,14 @@ test.each([
 );
 
 const SHELL = `
+import './src-ui/src/components/control-surfaces.css';
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 document.head.insertAdjacentHTML('beforeend', '<meta name="viewport" content="width=device-width, initial-scale=1">');
 createRoot(document.getElementById('root')).render(
   <div className="app__main" style={{height:'100vh'}}>
-    <header className="app-toolbar"><button type="button" className="tap-target" style={{minHeight:44, minWidth:44}}>Menu</button></header>
-    <main className="main-content"><div className="content-view"><p data-probe="heading">What would you like to do? A long first line of the page.</p></div></main>
+    <header className="app-toolbar"><button type="button" className="app-toolbar__icon-btn">Menu</button></header>
+    <main className="main-content"><div className="content-view"><input type="search" aria-label="Search" /><p data-probe="heading">What would you like to do? A long first line of the page.</p></div></main>
   </div>);
 `;
 
@@ -356,6 +363,7 @@ test('the route outlet stays inside a side safe area (a cover display’s vertic
 });
 
 test.each([
+  { width: 951, height: 585, compact: false },
   // Tent posture's cover display, and a phone held sideways: compact chrome.
   { width: 678, height: 466, compact: true },
   // The same device upright keeps the roomier bar.
@@ -379,6 +387,11 @@ test.each([
           .getBoundingClientRect().height,
       }));
       expect(control).toBeGreaterThanOrEqual(44);
+      expect(
+        await page
+          .getByRole('searchbox')
+          .evaluate((field) => parseFloat(getComputedStyle(field).fontSize)),
+      ).toBeGreaterThanOrEqual(16);
       if (compact) expect(bar).toBeLessThanOrEqual(45);
       else expect(bar).toBeGreaterThan(45);
       expect(errors).toEqual([]);
@@ -474,6 +487,60 @@ test('a cold launch into Book reaches the split when the first reply is empty an
     const book = await geometry(page);
     expect(Math.abs(book.list!.right - crease.x)).toBeLessThanOrEqual(1);
     expect(book.textLeft).toBeGreaterThanOrEqual(crease.x + crease.width - 1);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+const OVERLAYS = `
+import 'fold-test-shell';
+import React, {useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {installFoldGeometry} from './src-ui/src/platform/fold/foldSources';
+import {ActionOverflowMenu} from './src-ui/src/components/ActionOverflowMenu';
+import {ResponsiveDialogSurface} from './src-ui/src/components/ResponsiveDialogSurface';
+installFoldGeometry();
+function Actions(){
+  const [open, setOpen] = useState(false);
+  return <div style={{position:'fixed',left:510,top:100}}>
+    <ActionOverflowMenu label="Actions" actions={[
+      {key:'review',label:'Review changes',onSelect:()=>setOpen(true)},
+      {key:'copy',label:'Copy link',onSelect:()=>{}},
+    ]}/>
+    {open && <ResponsiveDialogSurface ariaLabel="Review" layer="dialog"
+      overlayClassName="modal-overlay" panelStyle={{width:600}}
+      onClose={()=>setOpen(false)}><button>Continue</button></ResponsiveDialogSurface>}
+  </div>
+}
+createRoot(document.getElementById('root')).render(<Actions/>);
+`;
+
+test('a Book menu stays on the trigger side and its dialog keeps a full scrim', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    OVERLAYS,
+    [testShell(NATIVE_SETUP)],
+    { viewport: { width: 951, height: 669 }, hasTouch: true },
+  );
+  try {
+    await page.addStyleTag({ content: CSS });
+    await page.waitForSelector('html[data-fold-posture="folded"]');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    const menu = page.getByRole('menu');
+    await menu.waitFor();
+    expect((await menu.boundingBox())!.x).toBeGreaterThanOrEqual(495);
+    await page.getByRole('menuitem', { name: 'Review changes' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Review' });
+    await dialog.waitFor();
+    await settle(page);
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(495);
+    expect(box.x + box.width).toBeLessThanOrEqual(951);
+    expect((await page.locator('.modal-overlay').boundingBox())!.width).toBe(
+      951,
+    );
+    await page.mouse.click(100, 200);
+    await dialog.waitFor({ state: 'detached' });
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

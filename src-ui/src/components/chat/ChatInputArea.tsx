@@ -511,7 +511,9 @@ function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
     ':scope > .chat-messages[data-surface="transcript"]',
   );
   let floats =
-    transcript !== null && !body.hasAttribute('data-composer-priority');
+    transcript !== null &&
+    !body.hasAttribute('data-composer-priority') &&
+    !body.hasAttribute('data-laptop');
   for (
     let node = transcript?.nextElementSibling;
     floats && node && node !== composer;
@@ -1656,6 +1658,7 @@ export function ChatInputArea({
     <div
       className="chat-input"
       data-surface="composer"
+      data-touch={coarsePointer ? (isMobile ? 'phone' : 'wide') : undefined}
       data-rest-while-reading={
         (isMobile && chatWorkspace && !editingQueue) || undefined
       }
@@ -2277,7 +2280,7 @@ export function ChatInputArea({
             <React.Suspense fallback={null}>
               <PortableDraftsMenu
                 textOnly={!!childReply}
-                hideTrigger={isMobile}
+                hideTrigger={isMobile || coarsePointer}
                 input={input}
                 quotes={quoteContext}
                 attachments={attachments}
@@ -2293,7 +2296,7 @@ export function ChatInputArea({
               />
             </React.Suspense>
           )}
-          {!startPending && isMobile && (
+          {!startPending && (isMobile || coarsePointer) && (
             <ActionOverflowMenu
               label="More draft options"
               actions={[
@@ -2314,7 +2317,7 @@ export function ChatInputArea({
               ]}
             />
           )}
-          {!startPending && input && !isMobile && (
+          {!startPending && input && !isMobile && !coarsePointer && (
             <ComposerIconAction
               label="Clear message"
               className="chat-input__clear"

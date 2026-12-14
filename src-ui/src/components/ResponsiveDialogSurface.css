@@ -18,3 +18,11 @@
   > .station-dialog__footer.responsive-surface-actions {
   padding-bottom: max(0px, var(--safe-bottom, 0px));
 }
+
+/* Keep the scrim full width while the dialog fits the unobstructed side. */
+.responsive-surface-overlay[data-fold-split="vertical"]
+  > .responsive-surface-panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
