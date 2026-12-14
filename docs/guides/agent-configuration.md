@@ -461,7 +461,10 @@ option, choose several where the harness supports it, or choose Other to
 enter a custom answer (`cursor/ask_question` and `_x.ai/ask_user_question`
 offer no Other: the engine takes back only the options it offered). Send checks every question first; an unanswered one is
 marked on its own field with its reason, and focus moves to the first.
-Ctrl/Cmd+Enter sends. Decline and Cancel return that action to the engine
+Ctrl/Cmd+Enter activates the primary action. In a [guided visual skill
+round](../user/getting-started.md#prepare-a-visual-skill), this advances
+through grouped questions until the review step, where it sends. Other
+forms send directly. Decline and Cancel return that action to the engine
 instead of an answer. Answering a question never grants permission to later
 tool calls, including under wildcard auto-approval.
 

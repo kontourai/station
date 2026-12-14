@@ -534,9 +534,21 @@ epoch and preserves message sequence, receipts and read markers. See the
 [two-process test](../../../src-server/services/projects/__tests__/project-room-writer.process.test.ts).
 
 Run one Station per home on local storage. Stop the old version before upgrading.
-An older server refuses a version 3 database. All writers must see the same
-file and host process identities. Copies on other machines have independent
-locks. Moving a room between hosts needs [separate transfer authority](../../design/channel-home-authority.md).
+Version 4 adds [Project-wide fences](../../../src-server/services/projects/project-room-replica.ts).
+Older servers reject that version. Every local writer must see the same file
+and host process identities. A copied database cannot establish a second writer.
+
+The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-project-room)
+adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
+and a [write protocol](../../../src-server/services/projects/project-room-continuity.ts).
+The target stages a validated snapshot before the source protects every
+channel. Once protected, the source requires a fresh standby grant per write.
+The [journal](../../../src-server/services/projects/project-room-mirror-journal.ts)
+and channel records share one SQLite file per Station. Admission checks that
+the exact ticket is still outstanding inside the room mutation transaction.
+Recovery consumes an ambiguous grant before republishing stored bytes. It
+never reruns the mutation. Promotion and grant issuance compete for the same
+ready version. Only the promoted target can accept subsequent writes.
 
 The [access adapter](../../../src-server/runtime/routes/project-room-access.ts)
 composes Project membership with current transport grants and checks again at

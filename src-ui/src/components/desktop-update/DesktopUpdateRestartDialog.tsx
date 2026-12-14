@@ -125,10 +125,9 @@ function DesktopUpdateRestartDialogView({
             ? 'Station update failed'
             : 'Restart Station to update?'
       }
-      closeLabel="Close update dialog"
+      closeLabel={installing ? undefined : 'Close update dialog'}
       onClose={onClose}
       dismissible={!installing}
-      hideClose={installing}
       historyMode="none"
       returnFocusTarget={returnFocusTarget}
       size="sm"

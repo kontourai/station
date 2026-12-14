@@ -34,9 +34,10 @@ able to discover an offered preview before enabling it.
 
 Built-in UI-only previews such as `task-collaboration` are registered as UI
 consumers in the registry and read through `useSurfaceVisibilityFlags`. That
-preview reveals member presentation in the Task workspace; room admission and
-its server routes remain governed by their independent authority checks. It does
-not turn membership or a Task share on or off.
+preview shows members in the Task workspace and adds an audience review before
+sharing a private Task. The host rechecks a submitted review before publishing.
+Room admission and server routes retain their independent authority checks.
+Toggling the preview leaves membership and existing Task shares unchanged.
 
 ```ts
 const preview = featurePreviews.bind({
@@ -189,8 +190,11 @@ contracts rather than fabricate HTTP responses.
   across non-test `src-server` TypeScript source, including typed/renamed
   receivers, and requires an inline string literal ID. Comments, source strings,
   and unrelated binds do not count. Spreads and indirect definition objects
-  fail rather than hide IDs. The check rejects both missing and stale rows,
-  and checks each preview's [lifecycle record](#lifecycle-review-by-and-outcomes);
+  fail rather than hide IDs. The check rejects missing and stale rows and
+  compares the Name column with each label TypeScript resolves to a single
+  string literal. Check labels flagged for manual review against the binding
+  or its imported constant. The check also validates each preview's
+  [lifecycle record](#lifecycle-review-by-and-outcomes).
   `ci:fast` and `docs:truth:gate` run it. Its CLI rejection tests live in
   [`scripts/__tests__/feature-preview-docs-check.test.ts`](../../scripts/__tests__/feature-preview-docs-check.test.ts).
   This proves catalog/documentation consistency, not that feature entry points

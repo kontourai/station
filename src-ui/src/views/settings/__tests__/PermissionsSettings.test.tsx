@@ -12,6 +12,7 @@ import { PermissionsSettings } from '../PermissionsSettings';
 
 const fixture = vi.hoisted(() => ({
   preview: true,
+  codexPreview: false,
   projectRefetch: vi.fn(),
   projectError: false,
   projectRead: vi.fn(),
@@ -34,6 +35,20 @@ const fixture = vi.hoisted(() => ({
       },
     },
     {
+      slug: 'codex-rules',
+      name: 'Codex agent',
+      execution: { agentConnectionId: 'codex' },
+      toolsConfig: {
+        autoApprove: [
+          'mcp/station-browser/browser_status',
+          'station-control_device_*',
+          'mcp__station-control__list_agents',
+          'Bash',
+          'mcp/github/read',
+        ],
+      },
+    },
+    {
       slug: 'three',
       name: 'Three',
       toolsConfig: { autoApprove: ['Read'] },
@@ -52,7 +67,10 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useACPConnectionsQuery: () => ({ data: [] }),
   useEngineConnectionsQuery: () => ({ data: fixture.engines }),
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'permissions-preview', enabled: fixture.preview }],
+    data: [
+      { id: 'permissions-preview', enabled: fixture.preview },
+      { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
+    ],
   }),
   usePairedDevicesQuery: () => ({ data: [] }),
 }));
@@ -121,6 +139,7 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 
 beforeEach(() => {
   fixture.preview = true;
+  fixture.codexPreview = false;
   fixture.projectError = false;
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
@@ -288,6 +307,31 @@ test('agent rule coverage follows the bound adapter, including custom connection
     'Rules apply when the engine asks for approval and names the tool.',
   );
 });
+
+test.each([false, true])(
+  'Codex chips reflect bound tool coverage with preview enabled=%s',
+  async (enabled) => {
+    fixture.codexPreview = enabled;
+    await setup();
+    const rules = screen.getByText('Rules by agent').closest('details')!;
+    rules.open = true;
+    const list = screen.getByRole('list', {
+      name: 'Codex agent always-allowed tools',
+    });
+    const bound = enabled ? 'Partial' : 'Not supported';
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((row) => Array.from(row.children, (cell) => cell.textContent)),
+    ).toEqual([
+      ['mcp/station-browser/browser_status', bound],
+      ['station-control_device_*', bound],
+      ['mcp__station-control__list_agents', bound],
+      ['Bash', 'Not supported'],
+      ['mcp/github/read', 'Not supported'],
+    ]);
+  },
+);
 
 test('a Member with previews off sees no empty grant headings', async () => {
   fixture.preview = false;

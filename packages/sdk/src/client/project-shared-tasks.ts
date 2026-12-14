@@ -5,6 +5,7 @@ import {
   type ProjectSharedTaskPublication,
   type ProjectSharedTaskPublicationExpectation,
   type ProjectSharedTaskSummary,
+  type ProjectTaskShareExpectation,
 } from '@kontourai/station-contracts/project-shared-task';
 import { z } from 'zod/v3';
 import {
@@ -56,6 +57,27 @@ const expectation = z
     task: z.object({ id, createdAt: z.string().datetime() }).strict(),
   })
   .strict();
+const shareExpectation = expectation.extend({
+  review: z
+    .object({
+      title: z.string().min(1).max(240),
+      actorId: z.string().min(1).max(1024),
+      viewers: z
+        .array(
+          z
+            .object({
+              id: z.string().min(1).max(1024),
+              revision: z.number().int().positive(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(4096),
+      pendingInvitationIds: z.array(z.string().min(1).max(256)).max(4096),
+    })
+    .strict()
+    .optional(),
+});
 const publication = z.union([
   z.object({ kind: z.literal('shared'), publication: summary }).strict(),
   z
@@ -180,10 +202,10 @@ export const getProjectSharedTaskPublication = (
 export async function shareProjectTask(
   apiBase: string,
   slug: string,
-  expected: ProjectSharedTaskPublicationExpectation,
+  expected: ProjectTaskShareExpectation,
   options?: ClientRequestOptions,
 ): Promise<ProjectSharedTaskPublication> {
-  const captured = expectation.parse(structuredClone(expected));
+  const captured = shareExpectation.parse(structuredClone(expected));
   if (
     captured.project.localProjectSlug !== slug ||
     captured.task.id !== expected.task.id

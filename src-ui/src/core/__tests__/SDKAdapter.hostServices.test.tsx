@@ -721,7 +721,11 @@ describe('useHost through the real adapter', () => {
     // Modal chrome: the registry's modal guard keys on this attribute.
     expect(document.querySelector('[aria-modal="true"]')).not.toBeNull();
     // Kernel chrome names who asked, and offers the same close as confirm.
-    expect(screen.getByText('From acme-tools')).toBeTruthy();
+    expect(
+      screen.getByText('From acme-tools', {
+        selector: '.station-dialog__subtitle',
+      }),
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Close Rename file' }),
     ).toBeTruthy();
@@ -771,7 +775,11 @@ describe('useHost through the real adapter', () => {
       decision = host!.confirm({ title: 'Delete branch?', message: 'Gone.' });
     });
     await screen.findByText('Delete branch?');
-    expect(screen.getByText('From acme-tools')).toBeTruthy();
+    expect(
+      screen.getByText('From acme-tools', {
+        selector: '.station-dialog__subtitle',
+      }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await expect(decision).resolves.toBe('confirmed');
   });

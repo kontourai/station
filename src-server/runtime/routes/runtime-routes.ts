@@ -348,6 +348,10 @@ import {
 } from '../request-read-authority-context.js';
 import { createProjectRoomAccess } from './project-room-access.js';
 import { projectRoomAgentExecution } from './project-room-agent-runtime.js';
+import {
+  createProjectRoomContinuity,
+  createProjectRoomContinuityRoutes,
+} from './project-room-continuity.js';
 import { composeProjectRoomCoordinatorRuntime } from './project-room-coordinator-runtime.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
@@ -3498,7 +3502,10 @@ export function configureRuntimeRoutes(
         context.configLoader.getProjectHomeDir(),
         process.env[HOME_AUTHORITY_DATABASE_ENV],
       ),
-      { peers: peerCredentialStore },
+      {
+        peers: peerCredentialStore,
+        preview: context.featurePreviews.stationFleet,
+      },
     ),
   );
   // Shared resolver keeps project and Registry catalog projections identical.
@@ -7718,6 +7725,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/home-authority/rooms',
     createHomeTransferRoomRoutes({
+      preview: context.featurePreviews.stationFleet,
       security: context.environmentSecurityService,
       roomRuntime: projectTaskRoomRuntime,
     }),
@@ -11059,6 +11067,8 @@ export function configureRuntimeRoutes(
           principalId: (await membership.current()).principal.id,
         }),
         operator: () => membership.operator(),
+        administration: (slug: string) =>
+          context.projectMembership!.administration(slug, membership),
         requireProjectRead: (
           scope: import('@kontourai/station-contracts/project-membership').ProjectMembershipScope,
         ) =>
@@ -11492,7 +11502,27 @@ export function configureRuntimeRoutes(
   const roomHome = context.configLoader.getProjectHomeDir();
   const roomStore = createProjectRoomRuntime(roomHome);
   let roomClosed = false;
+  const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
+  const roomMirror =
+    mirrorPath &&
+    !sharedProjectRooms &&
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired()
+      ? createProjectRoomContinuity({
+          path: mirrorPath,
+          home: roomHome,
+          rooms: roomStore.store,
+          storage: context.storageAdapter,
+          manifests: contributionResolution.manifests as ProjectManifestStore,
+          peers: peerCredentialStore,
+          security: context.environmentSecurityService,
+          preview: context.featurePreviews.stationFleet,
+        })
+      : undefined;
+  if (roomMirror)
+    context.app.route('/', createProjectRoomContinuityRoutes(roomMirror));
   const roomAccess = createProjectRoomAccess({
+    mirrorWrite: roomMirror?.write,
     stationId: context.environmentSecurityService.devicePairing.environmentId(),
     storage: context.storageAdapter,
     manifests: contributionResolution.manifests as ProjectManifestStore,
@@ -11622,6 +11652,7 @@ export function configureRuntimeRoutes(
       contextEfficiency?.close();
       if (roomClose) return roomClose;
       roomClosed = true;
+      roomMirror?.close();
       projectRoomService.close();
       roomClose = (async () => {
         try {

@@ -1,6 +1,7 @@
 import type {
   ProjectAccessAdministrationView,
   ProjectMembershipScope,
+  ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
 import { listProjectSharedTasks } from '@kontourai/station-sdk/project-shared-tasks';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +12,10 @@ import { ArrowDownGlyph, ChecklistGlyph, PeopleGlyph } from '../icons/Glyph';
 import { ErrorState, SkeletonBlock } from '../state';
 import { ROLE_NAMES } from './projectRoles';
 
-function sameProject(a: ProjectMembershipScope, b: ProjectMembershipScope) {
+export function sameProject(
+  a: ProjectMembershipScope,
+  b: ProjectMembershipScope,
+) {
   return (
     a.stationId === b.stationId &&
     a.localProjectId === b.localProjectId &&
@@ -140,14 +144,7 @@ export function InvitationScope({
               {members.length === 1 ? 'member' : 'members'}
               <ArrowDownGlyph />
             </summary>
-            <ul aria-label="Current Project members">
-              {members.map((member) => (
-                <li key={member.principal.id}>
-                  <bdi>{member.principal.display}</bdi>
-                  <small>{ROLE_NAMES[member.role]}</small>
-                </li>
-              ))}
-            </ul>
+            <CurrentProjectMembers members={members} />
           </details>
         </div>
       )}
@@ -156,5 +153,22 @@ export function InvitationScope({
         confirm: recheckPublications,
       })}
     </>
+  );
+}
+
+export function CurrentProjectMembers({
+  members,
+}: {
+  members: readonly Pick<ProjectMemberView, 'principal' | 'role'>[];
+}) {
+  return (
+    <ul aria-label="Current Project members">
+      {members.map((member) => (
+        <li key={member.principal.id}>
+          <bdi>{member.principal.display}</bdi>
+          <small>{ROLE_NAMES[member.role]}</small>
+        </li>
+      ))}
+    </ul>
   );
 }
