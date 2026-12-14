@@ -60,7 +60,17 @@ export function startRoomHost(
       );
       if (!response.ok)
         throw new Error(`Room discovery failed (${response.status})`);
-      return (await response.json()).data;
+      const reply = await response.json();
+      if (!reply || typeof reply !== 'object' || !('data' in reply))
+        throw new Error('Missing room');
+      return reply.data as {
+        roomId: string;
+        continuity: {
+          operationId: string;
+          targetStationId: string;
+          targetLocalProjectId: string;
+        };
+      };
     },
     close,
     store: runtime.store,

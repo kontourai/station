@@ -51,8 +51,8 @@ export async function directoryDiskUsage(path: string): Promise<number> {
 export const CHECKPOINT_REF_ROOT = 'STATION_CHECKPOINTS';
 
 /**
- * One path segment of a checkpoint ref name. Station-generated ids (uuids,
- * slugs) always match; anything failing this (path separators, `..`,
+ * One plain path segment of a checkpoint ref name. Anything failing this
+ * (path separators, `..`,
  * traversal, control characters, over-long ids) is rejected before it can
  * reach the filesystem or a git argv.
  */
@@ -60,6 +60,25 @@ const REF_SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 export function isSafeCheckpointRefSegment(segment: string): boolean {
   return REF_SEGMENT_PATTERN.test(segment);
+}
+
+/**
+ * The UI uses Session ids like `agent:timestamp`. Colons are illegal in Git
+ * refs and Windows filenames. A plus is valid in both and absent from the
+ * plain segment alphabet, so this encoding is disjoint and reversible.
+ * Keep the original id in records, requests and audit events.
+ */
+export function checkpointThreadSegment(threadId: string): string | null {
+  if (typeof threadId !== 'string' || threadId.length > 128) return null;
+  return threadId.split(':').every(isSafeCheckpointRefSegment)
+    ? threadId.replaceAll(':', '+')
+    : null;
+}
+
+function requireThreadSegment(threadId: string): string {
+  const segment = checkpointThreadSegment(threadId);
+  if (!segment) throw new Error('Invalid checkpoint thread id');
+  return segment;
 }
 
 export const CHECKPOINT_RETENTION_DETAIL_MAX_LENGTH = 2_048;
@@ -104,7 +123,7 @@ export function isCheckpointRetentionAudit(
       typeof event.id === 'string' &&
       isSafeCheckpointRefSegment(event.id) &&
       typeof event.threadId === 'string' &&
-      isSafeCheckpointRefSegment(event.threadId) &&
+      checkpointThreadSegment(event.threadId) !== null &&
       typeof event.status === 'string' &&
       ['no_op', 'reclaimed', 'deferred', 'failed'].includes(event.status) &&
       Number.isSafeInteger(event.removed) &&
@@ -147,9 +166,10 @@ export function checkpointRefName(
   threadId: string,
   checkpointId: string,
 ): string | null {
-  if (!isSafeCheckpointRefSegment(threadId)) return null;
+  const segment = checkpointThreadSegment(threadId);
+  if (!segment) return null;
   if (!isSafeCheckpointRefSegment(checkpointId)) return null;
-  return `${CHECKPOINT_REF_ROOT}/${threadId}/${checkpointId}`;
+  return `${CHECKPOINT_REF_ROOT}/${segment}/${checkpointId}`;
 }
 
 /** Absolute path of a checkpoint ref file inside the git common dir. */
@@ -165,7 +185,7 @@ export function threadCheckpointRefsDir(
   commonDir: string,
   threadId: string,
 ): string {
-  return join(commonDir, CHECKPOINT_REF_ROOT, threadId);
+  return join(commonDir, CHECKPOINT_REF_ROOT, requireThreadSegment(threadId));
 }
 
 /** Directory holding one thread's checkpoint reflogs (`<commonDir>/logs/<root>/<threadId>`). */
@@ -173,7 +193,12 @@ export function threadCheckpointReflogsDir(
   commonDir: string,
   threadId: string,
 ): string {
-  return join(commonDir, 'logs', CHECKPOINT_REF_ROOT, threadId);
+  return join(
+    commonDir,
+    'logs',
+    CHECKPOINT_REF_ROOT,
+    requireThreadSegment(threadId),
+  );
 }
 
 /** Checkpoint ids (ref file names) recorded for a thread, unsorted. */
@@ -181,7 +206,7 @@ export async function enumerateThreadCheckpointRefs(
   commonDir: string,
   threadId: string,
 ): Promise<string[]> {
-  if (!isSafeCheckpointRefSegment(threadId)) return [];
+  if (!checkpointThreadSegment(threadId)) return [];
   const dir = threadCheckpointRefsDir(commonDir, threadId);
   if (!existsSync(dir)) return [];
   const entries = await readdir(dir, { withFileTypes: true });
@@ -203,7 +228,7 @@ export async function removeThreadCheckpointRefs(
   commonDir: string,
   threadId: string,
 ): Promise<number> {
-  if (!isSafeCheckpointRefSegment(threadId)) return 0;
+  if (!checkpointThreadSegment(threadId)) return 0;
   const refsDir = threadCheckpointRefsDir(commonDir, threadId);
   if (!existsSync(refsDir)) return 0;
   const entries = await readdir(refsDir, { withFileTypes: true });

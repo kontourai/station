@@ -75,13 +75,15 @@ export async function readStationHandoffSource(
     authority,
   );
   if (!isCurrent()) busy();
-  const last = detail.events.findLast(
-    (event) =>
-      event.method === 'turn.started' ||
-      event.method === 'turn.completed' ||
-      event.method === 'turn.aborted' ||
-      event.method === 'runtime.error',
-  );
+  const last = [...detail.events]
+    .reverse()
+    .find(
+      (event) =>
+        event.method === 'turn.started' ||
+        event.method === 'turn.completed' ||
+        event.method === 'turn.aborted' ||
+        event.method === 'runtime.error',
+    );
   return {
     ...(last?.method === 'turn.completed' &&
     last.finishReason !== 'cancelled' &&

@@ -332,7 +332,7 @@ test.skipIf(process.platform === 'win32')(
         request = new Request(input, {
           ...init,
           body: JSON.stringify({
-            ...(await request.json()),
+            ...((await request.json()) as Record<string, string>),
             packetDigest: '0'.repeat(64),
           }),
         });
@@ -340,7 +340,12 @@ test.skipIf(process.platform === 'win32')(
       const response = await target.app.fetch(request);
       if (dropActivationReply && url.pathname.endsWith('/replica-activate')) {
         const reply = await response.json();
-        if (reply.kind !== 'activated')
+        if (
+          !reply ||
+          typeof reply !== 'object' ||
+          !('kind' in reply) ||
+          reply.kind !== 'activated'
+        )
           throw new Error('Expected an activation receipt');
         throw new Error('Lost after commit');
       }

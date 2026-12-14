@@ -481,7 +481,11 @@ export function ConversationStationHandoff({
           code !== CONVERSATION_CHECKPOINT_MISSING_CODE
         ) {
           setState('indeterminate');
-          setFeedback(userFacingErrorMessage(error));
+          setFeedback(
+            code === 'feature_preview_disabled'
+              ? 'Enable Parallel worktree changes to retry this handoff.'
+              : userFacingErrorMessage(error),
+          );
           return;
         }
         clearPendingStationHandoff(apiBase, conversationId);

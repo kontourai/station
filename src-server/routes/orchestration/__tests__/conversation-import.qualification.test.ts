@@ -437,7 +437,8 @@ describe('a conversation imported from a paired Station', () => {
     await f.execute('codex', FIRST_MESSAGE);
     await vi.waitFor(() => expect(f.codex.turns).toHaveLength(1));
     expect(f.codex.turns[0]?.ambientContext).toContain('> +WORKSPACE-TEXT');
-    expect(f.codex.turns[0]?.input).not.toContain('WORKSPACE-TEXT');
+    expect(f.codex.turns[0]?.input.match(/WORKSPACE-TEXT/g)).toHaveLength(1);
+    expect(f.codex.turns[0]?.input).toContain(FIRST_MESSAGE);
     await vi.waitFor(async () => {
       const history = await f.service.readConversationCarriedHistory(
         f.conversationId,
