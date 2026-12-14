@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect } from '@playwright/test';
+import { type Response as BrowserResponse, expect } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -540,15 +540,26 @@ test.describe('Meeting Notes plugin', () => {
         const invocation = page.waitForResponse('**/agents/compile/invoke', {
           timeout: real ? 90000 : 30000,
         });
-        const uploaded = page.waitForRequest('**/api/transcription');
+        const uploads: BrowserResponse[] = [];
+        page.on('response', (response) => {
+          if (new URL(response.url()).pathname === '/api/transcription')
+            uploads.push(response);
+        });
         await presence(false);
         await expect(
           page.getByRole('button', { name: 'Keep recording' }),
         ).toBeVisible();
-        const audio = await uploaded;
-        expect(audio.headers()['content-type']).toContain('audio/webm');
-        expect(audio.postDataBuffer()?.length).toBeGreaterThan(100);
         const response = await invocation;
+        expect(uploads).toHaveLength(2);
+        for (const upload of uploads) {
+          expect(upload.ok()).toBe(true);
+          const audio = upload.request();
+          expect(audio.headers()['content-type']).toContain('audio/webm');
+          // Chromium exposes Blob bytes to routed fixtures. For real uploads
+          // verify the distinct decoded speech in the stored record below.
+          if (!real)
+            expect(audio.postDataBuffer()?.length).toBeGreaterThan(100);
+        }
         expect(response.ok(), await response.text()).toBe(true);
         expect(response.request().postDataJSON().input).toContain(
           'technical decisions',

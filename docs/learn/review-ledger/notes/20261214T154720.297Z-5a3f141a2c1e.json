@@ -1,0 +1,9 @@
+{
+  "revision": "a4e5cff79933efe14a795a3c58fd745e3244f406",
+
+  "notes": [
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked the installed Capture startup wait against the trace showing unfinished bundle requests and the loading status. It separates the shell tabs from the mounted plugin without changing the graph, transcript or provider assertions.","inputs":["tests/meeting-notes.spec.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the installed Capture startup wait against the trace showing unfinished bundle requests and the loading status. It separates the shell tabs from the mounted plugin without changing the graph, transcript or provider assertions.","inputs":["tests/meeting-notes.spec.ts"]}
+  ]
+}
