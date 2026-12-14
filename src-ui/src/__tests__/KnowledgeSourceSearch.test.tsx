@@ -426,6 +426,9 @@ test('one local search pins every eligible source and identifies matching record
   expect(titles[1].closest('summary')?.textContent).toContain(
     'atlas · Release',
   );
+  expect(titles[1].closest('summary')?.querySelector('mark')?.textContent).toBe(
+    'Original',
+  );
   fireEvent.click(titles[1]);
   state.copy.mockResolvedValueOnce(true);
   const detail = within(titles[1].closest('details')!);

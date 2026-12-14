@@ -71,8 +71,9 @@ matches. Live folders stay out of the index. If the model is unavailable
 or the index is empty, look for the text-only notice. The results reflect
 your access. A particular agent can have narrower access.
 
-Expand a match and choose **Source IDs** or **Copy citation**. An
-empty or outdated index can miss records. Try **Text** on a file store or
+Scan the highlighted matches. Expand a result for the full excerpt,
+**Source IDs** and **Copy citation**. An empty or outdated index can
+miss records. Try **Text** on a file store or
 run `./station knowledge reindex --root <id>`. After reconnecting a source,
 choose **Refresh** and select it again. The file picker excludes conversation
 records, author-private roots and older stores without registration IDs.
@@ -395,8 +396,9 @@ Proposals submitted through this route are attributed to the operator; Corpus
 refuses that same person as an approver. Corpus permits the proposer to reject a
 proposal, but rejection retains its content. Proposal content remains in the
 store until erased through a separately authorized flow.
-With the preview enabled, **Your knowledge** lists proposals for lookup and
-can look up a record or proposal by ID. The preview identifies the target; affected claims are
+With the preview enabled, open **Your knowledge → Look up a memory or
+proposal by ID**. Choose a proposal or enter an ID. The preview identifies
+the target. Affected claims are
 unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
 Corpus provides a cascade preview, but Station does not show it yet.
 Erasure remains unavailable until index cleanup and recovery are fenced
@@ -455,7 +457,9 @@ Settings. Repeating an approved routine in a fresh message can offer
 before choosing **Download SKILL.md**. The file is a separate copy.
 Downloading it neither installs the skill nor shares it with other people.
 
-On an answer with a recorded context receipt, expand **Added context**.
+On an answer with a recorded context receipt, the lock indicates private
+memory and the folder indicates project sources. Expand **Added context**
+to see what Station included.
 **Manage memories** opens your current settings. **Search sources** opens
 Knowledge. The receipt describes the material Station supplied on that
 turn. Search shows what you can access now. Neither proves which passage

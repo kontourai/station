@@ -1076,8 +1076,11 @@ describe('TurnProvenanceCard', () => {
       );
 
       const summary = screen.getByRole('button', {
-        name: /Added context · 9 items/,
+        name: /Added context · 9 items.*Private memory.*Project sources/,
       });
+      expect(
+        screen.queryByRole('group', { name: 'Context controls' }),
+      ).toBeNull();
       expect(summary.tagName).toBe('BUTTON');
       expect(summary.getAttribute('aria-expanded')).toBe('false');
       const detailsId = summary.getAttribute('aria-controls');
@@ -1092,7 +1095,11 @@ describe('TurnProvenanceCard', () => {
       expect(summary.getAttribute('aria-expanded')).toBe('true');
       expect(document.getElementById(detailsId!)).toBeTruthy();
       expect(screen.getAllByRole('term')).toHaveLength(9);
-      expect(summary.textContent).toContain('Private memory · Project sources');
+      expect(
+        screen
+          .getByRole('group', { name: 'Context controls' })
+          .querySelectorAll('button'),
+      ).toHaveLength(2);
       fireEvent.click(screen.getByRole('button', { name: 'Manage memories' }));
       expect(navigate).toHaveBeenCalledWith('/settings', { view: 'knowledge' });
       fireEvent.click(screen.getByRole('button', { name: 'Search sources' }));

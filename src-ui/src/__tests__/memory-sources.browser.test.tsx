@@ -10,6 +10,7 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
     import {KnowledgeSearchPanel,useKnowledgeSources} from './src-ui/src/views/KnowledgeSearchPanel';
     import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+    import {ContextInjectionDisclosure} from './src-ui/src/components/chat/ContextInjectionDisclosure';
     import './src-ui/src/views/KnowledgeConnectionView.css';
     import {StandingAgentInspector} from './src-ui/src/views/standing-agents/StandingAgentInspector';
     import './src-ui/src/views/standing-agents/standing-agents.css';
@@ -31,6 +32,12 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
           <div id="agent" style={{maxWidth:350}}>
             <StandingAgentInspector scope={scope} agent={agent} peers={[]} onDirty={()=>{}} onDelete={()=>{}} />
           </div>
+          <div style={{maxWidth:350}}><NavigationProvider>
+            <ContextInjectionDisclosure contextInjection={{
+              memoryBrief:{entries:2,approxTokens:32},
+              knowledge:{sources:['guide.md'],chunkCount:1,omittedSources:0,approxTokens:46},
+            }}/>
+          </NavigationProvider></div>
         </main>
       </QueryClientProvider>);
   `);
@@ -66,6 +73,8 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
         },
       }),
     );
+    const excerpt =
+      'Review prerequisites before a release. Verify approvals, the recovery plan and rollback ticket ATLAS-1187 before release.';
     await page.route('**/api/knowledge/index/search', (route) =>
       route.fulfill({
         json: {
@@ -76,7 +85,7 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
               rootId,
               recordId: 'rollback-steps',
               title: 'Deployment checklist',
-              excerpt: 'Check rollback ticket ATLAS-1187 before release.',
+              excerpt,
             },
           ],
         },
@@ -176,7 +185,46 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
       localRegistrationId: ['project-revision', 'personal-revision'],
       topK: 10,
     });
-    await page.getByText('Deployment checklist').click();
+    const result = page
+      .locator('summary')
+      .filter({ hasText: 'Deployment checklist' });
+    await result.waitFor();
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const preview = result.locator('p');
+      expect(await preview.getByText(/Review prerequisites/).isVisible()).toBe(
+        false,
+      );
+      const line = (await preview.boundingBox())!;
+      const match = (await preview.locator('mark').boundingBox())!;
+      expect(match.x + match.width).toBeLessThanOrEqual(line.x + line.width);
+      expect(line.height).toBeLessThan(match.height * 2);
+      expect(line.x + line.width).toBeLessThanOrEqual(width);
+    }
+    const context = page.getByRole('button', {
+      name: /Added context · 2 items.*Private memory.*Project sources/,
+    });
+    await page.setViewportSize({ width: 320, height: 1100 });
+    await context.press('Enter');
+    const controls = page.getByRole('group', { name: 'Context controls' });
+    for (const name of ['Manage memories', 'Search sources']) {
+      const link = controls.getByRole('button', { name });
+      await link.click({ trial: true });
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    await context.press('Space');
+    expect(await controls.count()).toBe(0);
+    await page.setViewportSize({ width: 390, height: 1100 });
+    await page.screenshot({
+      path: resolve('.surface/memory-sources/compact-390.png'),
+    });
+    await result.press('Enter');
+    expect(await result.getByText(/Review prerequisites/).isVisible()).toBe(
+      true,
+    );
+    expect(await result.locator('p').textContent()).toBe(excerpt);
     expect(await page.locator('summary').textContent()).toContain(
       'atlas · Release notes and rollout checklists',
     );

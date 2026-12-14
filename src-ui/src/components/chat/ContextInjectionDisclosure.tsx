@@ -4,7 +4,9 @@ import type {
 } from '@kontourai/station-contracts/turn-provenance-context';
 import { useId, useState } from 'react';
 import { useNavigationOptional } from '../../contexts/NavigationContext';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { FolderGlyph, LockGlyph } from '../icons/Glyph';
 import './ContextInjectionDisclosure.css';
 
 interface ContextBlock {
@@ -186,9 +188,19 @@ export function ContextInjectionDisclosure({
       >
         <span>
           Added context · {count} {count === 1 ? 'item' : 'items'}
-          {contextInjection.memoryBrief && ' · Private memory'}
-          {contextInjection.knowledge && ' · Project sources'}
         </span>
+        {contextInjection.memoryBrief && (
+          <span title="Private memory">
+            <LockGlyph />
+            <span className="sr-only">Private memory</span>
+          </span>
+        )}
+        {contextInjection.knowledge && (
+          <span title="Project sources">
+            <FolderGlyph />
+            <span className="sr-only">Project sources</span>
+          </span>
+        )}
         <span aria-hidden="true" className="context-injection__chevron">
           {open ? '⌄' : '›'}
         </span>
@@ -221,10 +233,13 @@ export function ContextInjectionDisclosure({
               </div>
             ))}
           </dl>
-          {navigate &&
-            (contextInjection.memoryBrief || contextInjection.knowledge) && (
-              <div className="context-injection__actions">
-                {contextInjection.memoryBrief && (
+          {navigate && (
+            <ActionRow
+              label="Context controls"
+              overflowLabel="More context controls"
+              primaryFirst
+              primary={
+                contextInjection.memoryBrief && (
                   <Button
                     variant="ghost"
                     tone="link"
@@ -232,8 +247,10 @@ export function ContextInjectionDisclosure({
                   >
                     Manage memories
                   </Button>
-                )}
-                {contextInjection.knowledge && (
+                )
+              }
+              secondary={
+                contextInjection.knowledge && (
                   <Button
                     variant="ghost"
                     tone="link"
@@ -241,9 +258,10 @@ export function ContextInjectionDisclosure({
                   >
                     Search sources
                   </Button>
-                )}
-              </div>
-            )}
+                )
+              }
+            />
+          )}
           {/* Two caveats, and the second matters more: without it a reader
               takes "N blocks" for everything Station sent the model. The
               record covers only what Station composed for this turn — the

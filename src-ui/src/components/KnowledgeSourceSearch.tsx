@@ -18,7 +18,13 @@ import { userFacingErrorMessage } from '../utils/errorText';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { DisclosureToggle } from './DisclosureToggle';
-import { CopyGlyph, SearchGlyph } from './icons/Glyph';
+import {
+  ArrowRightGlyph,
+  CopyGlyph,
+  DocumentGlyph,
+  FolderGlyph,
+  SearchGlyph,
+} from './icons/Glyph';
 import { LazyBoundary } from './LazyBoundary';
 import { PersonalRecordEditor } from './PersonalRecordEditor';
 import { ErrorState, FilteredEmpty, SkeletonBlock } from './state';
@@ -71,6 +77,7 @@ export function KnowledgeSourceSearch({ root }: { root: KnowledgeStoreRoot }) {
       targets={[
         {
           rootId: root.id,
+          scope: root.scope.kind,
           registrationId: root.registrationId,
           label: root.displayName,
           canAddNote: canAddPersonalNote(root),
@@ -85,6 +92,7 @@ type SearchMode = 'local' | 'indexed' | 'hybrid';
 
 type Target = {
   rootId: string;
+  scope: KnowledgeStoreRoot['scope']['kind'];
   registrationId: string;
   label: string;
   canAddNote: boolean;
@@ -305,7 +313,7 @@ function ScopedSearch({
   const multiple = targets.length > 1;
   const destinations = targets.filter((item) => item.canAddNote);
   const destination = destinations.length === 1 ? destinations[0] : undefined;
-  const labels = new Map(targets.map((item) => [item.rootId, item.label]));
+  const sources = new Map(targets.map((item) => [item.rootId, item]));
   const search = useMutation({
     retry: false,
     gcTime: 0,
@@ -326,7 +334,7 @@ function ScopedSearch({
   const warnings = [
     report?.semanticUnavailable && 'Model unavailable. Showing text matches.',
     report?.skippedRoots?.length &&
-      `Couldn’t search ${report.skippedRoots.map((id) => labels.get(id)).join(', ')}.`,
+      `Couldn’t search ${report.skippedRoots.map((id) => sources.get(id)?.label).join(', ')}.`,
     report?.emptyIndex &&
       (report.mode === 'local'
         ? 'Nothing indexed yet. Searched by text.'
@@ -455,7 +463,7 @@ function ScopedSearch({
                   key={JSON.stringify([hit.rootId, hit.recordId, index])}
                   hit={hit}
                   text={text}
-                  source={multiple ? labels.get(hit.rootId) : undefined}
+                  source={multiple ? sources.get(hit.rootId) : undefined}
                 />
               ))}
             </>
@@ -472,25 +480,40 @@ function SearchHit({
   text,
 }: {
   hit: KnowledgeSearchResult;
-  source?: string;
+  source?: Target;
   text: string;
 }) {
   const [copied, setCopied] = useState<boolean>();
   const [showIds, setShowIds] = useState(false);
   const start = hit.excerpt.toLowerCase().indexOf(text.toLowerCase());
+  // Show a few words before a late match, restoring the full text on expand.
+  const prefix = hit.excerpt.slice(0, Math.max(0, start));
+  const previewStart =
+    start > 14 ? prefix.indexOf(' ', start - 14) + 1 || start : 0;
   return (
     <details>
       <summary>
-        <strong>{hit.title}</strong>
-        {source && (
-          <span className="knowledge-source-search__source"> · {source}</span>
-        )}
+        <span className="knowledge-source-search__headline">
+          <strong>{hit.title}</strong>
+          {source && (
+            <span className="knowledge-source-search__source">
+              {source.scope === 'project' ? <FolderGlyph /> : <DocumentGlyph />}
+              <span>{source.label}</span>
+            </span>
+          )}
+          <ArrowRightGlyph className="knowledge-source-search__arrow" />
+        </span>
         <p>
           {start === -1 ? (
             hit.excerpt
           ) : (
             <>
-              {hit.excerpt.slice(0, start)}
+              {previewStart > 0 && (
+                <span className="knowledge-source-search__prefix">
+                  {prefix.slice(0, previewStart)}
+                </span>
+              )}
+              {prefix.slice(previewStart)}
               <mark>{hit.excerpt.slice(start, start + text.length)}</mark>
               {hit.excerpt.slice(start + text.length)}
             </>

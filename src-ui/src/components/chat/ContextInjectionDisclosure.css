@@ -67,12 +67,6 @@
   word-break: break-word;
 }
 
-.context-injection__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-2);
-}
-
 .context-injection__size {
   color: var(--k-text-muted);
   white-space: nowrap;

@@ -206,6 +206,7 @@ function SourcePicker({
           }
           targets={targets.map((item) => ({
             rootId: item.id,
+            scope: item.scope.kind,
             registrationId: item.registrationId,
             label: sourceName(item),
             canAddNote: canAddPersonalNote(item),
