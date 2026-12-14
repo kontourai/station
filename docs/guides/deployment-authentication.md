@@ -789,7 +789,7 @@ Choose the link based on who will open the Task.
 The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
 access fails, select and copy the address in the dialog. If you see **This
-computer only**, choose **Sign-in address**. Station opens **Accounts and
+computer only** or **HTTPS required**, choose **Sign-in address**. Station opens **Accounts and
 sign-in** in System settings. Select **Show setup** if available. A deployment
 can fix the address in server configuration. Verify that the teammate can
 reach the chosen address before sending a fresh link.
@@ -797,7 +797,7 @@ reach the chosen address before sending a fresh link.
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.
-Choose **Sharing setup** to open the same **Accounts and sign-in** section.
+Under **Project members**, choose **Sharing setup** to open **Accounts and sign-in**.
 Opening either shortcut leaves settings unchanged. **Show setup** enables the
 setup preview. Applying the change requires separate operator confirmation.
 

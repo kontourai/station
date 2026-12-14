@@ -135,7 +135,7 @@ export function InviteFlow({
       >
         {!fromTask && (
           <div className="invite-flow__heading">
-            <h3 ref={headingRef} tabIndex={-1}>
+            <h3 className="page-section__title" ref={headingRef} tabIndex={-1}>
               Invite a person
             </h3>
             <Popover
@@ -229,7 +229,7 @@ export function InvitationLinkReveal({
   }, []);
   return (
     <section className="invitation-link" aria-label="Share this invitation">
-      <h3>Share this invitation</h3>
+      <h3 className="page-section__title">Share this invitation</h3>
       <p role="status">
         <strong>{roleName}</strong> · Single-use
         {expiresAt && <> · Expires {formatDateTime(expiresAt)}</>}

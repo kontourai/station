@@ -201,12 +201,6 @@
   gap: var(--k-space-2);
 }
 
-.invite-flow__heading h3,
-.invitation-link h3 {
-  margin: 0;
-  font-size: var(--st-heading);
-  font-weight: 650;
-}
 .invite-flow__help {
   min-width: 44px;
   min-height: 44px;
