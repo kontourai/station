@@ -85,7 +85,7 @@
 
 /* Devices with access. */
 .page__header:has(.station-devices__connect) {
-  container: station-devices-header / inline-size;
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -93,11 +93,9 @@
   margin-block-end: var(--k-space-4);
 }
 
-@container station-devices-header (max-width: 26rem) {
-  .page__title {
-    font-size: var(--st-title);
-    text-wrap: balance;
-  }
+.page__header:has(.station-devices__connect) .page__title {
+  font-size: clamp(var(--st-title), 5cqi, var(--st-hero));
+  text-wrap: balance;
 }
 
 .page__header:has(.station-devices__connect) .page__header-text {
@@ -333,19 +331,9 @@
   background: color-mix(in srgb, var(--st-accent) 6%, var(--k-panel));
 }
 
-.station-access-option:has(input:focus-visible) {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-space-1);
-}
-
 .station-access-option input {
   margin: var(--k-space-1) 0 0;
   accent-color: var(--st-accent);
-}
-
-.station-access-option input:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 
 .station-access-option:has(input:disabled) {
