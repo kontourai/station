@@ -5,10 +5,7 @@ import { expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
 import { WorkFollowUp } from '../../../services/projects/work-follow-up.js';
-import {
-  createWorkFollowUpRoutes,
-  WORK_MAP_PATH,
-} from '../work-follow-up.js';
+import { createWorkFollowUpRoutes, WORK_MAP_PATH } from '../work-follow-up.js';
 
 async function data(response: Response) {
   expect(response.status).toBe(200);
