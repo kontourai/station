@@ -793,6 +793,7 @@ describe('#2316 inline approval card', () => {
   test('the session grant is labelled with its tool and its session scope, never "Always Allow"', async () => {
     stubFetch(() => Response.json({ success: true, data: {} }));
     renderCard();
+    await screen.findByRole('button', { name: MORE });
     expect(await grantLabels()).toEqual([
       'Allow all Bash commands for this session',
     ]);
@@ -1098,6 +1099,7 @@ describe('#2316 inline approval card', () => {
       const calls = stubFetch(() => Response.json({ success: true, data: {} }));
       useMarkedRequest(true);
       renderCard();
+      await screen.findByRole('button', { name: MORE });
       expect(await grantLabels()).toEqual([
         'Allow all Bash commands for this session',
         LABEL,
