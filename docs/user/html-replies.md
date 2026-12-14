@@ -42,9 +42,13 @@ the current file bytes and are not retained published pages.
 ## Draft references
 
 Turn on **Draft references** under **Settings → Advanced → Feature previews**.
-In an editable chat with **Visual reply actions** enabled, choose **More visual
-reply actions → Add page to draft** to reference a published page. Describe
-what you want to explore, change or build before sending.
+To reference a published page, also turn on **Visual reply actions**. Open the
+chat on the Station that hosts it. When you can edit the draft, choose **More
+visual reply actions → Add page to draft** below the page. This action is
+unavailable when you view the chat through a paired Station.
+
+Station appends the page and Session IDs to your draft and leaves it unsent.
+Add what you want to explore, change or build before sending.
 
 In a Task conversation, choose **Ask an agent**, select an Agent and open
 **Task references** beside the message. The menu also holds **Discard draft**.
