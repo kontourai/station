@@ -273,20 +273,23 @@ whatever is missing yourself — you have to verify the claims regardless.
 
 ### Cancelled is not failed — read `counts`, not the verdict
 
-A `full:regression` receipt reporting `"terminal": "failed"` may mean nothing
-failed:
+A failed `full:regression` run can end before a test reports a failure.
+This excerpt comes from a run that missed its four-minute deadline under
+host contention (§4).
 
 ```json
-"counts": { "executed": 1, "passed": 0, "failed": 0, "infrastructureErrors": 1 },
-"finalTally": "process-exclusive: Vitest corpus process-exclusive cancelled: SIGTERM"
+{
+  "counts": { "executed": 1, "passed": 0, "failed": 0, "infrastructureErrors": 1 },
+  "finalTally": "process-exclusive: Vitest corpus process-exclusive cancelled: SIGTERM"
+}
 ```
 
-`failed: 0` with `infrastructureErrors: 1` is a **cancellation**, not a test
-failure — here the process-exclusive phase missed its 4-minute deadline under
-host contention (§4). The two demand opposite responses: a real failure gets
-diagnosed and must not be re-run to green; a cancellation gets re-run *after*
-establishing the host was the cause, and disclosed either way. Conflating them
-guarantees one of those responses is wrong.
+Here the tally identifies a cancellation. The counts alone cannot tell you
+why the run stopped. The [verification coordinator](../../scripts/lib/verification-coordinator.mjs)
+also records an infrastructure error for a timeout or a process that could
+not start. Check the terminal status, signal and log before retrying. Diagnose
+test failures and address the cause of any interruption. Report the interrupted
+attempt alongside any later result.
 
 Earlier verification summaries sometimes attributed a failure or cancellation
 to a warning from a passing step (archive#1871, #1069). Read `counts` and the

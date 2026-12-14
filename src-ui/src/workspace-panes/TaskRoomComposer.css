@@ -158,3 +158,30 @@
   margin: var(--k-space-1) 0 var(--k-space-3);
   font-family: var(--k-font-mono);
 }
+
+.task-room-recipient {
+  flex: 0 1 auto;
+  min-inline-size: 44px;
+  max-inline-size: min(36%, 14rem);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.task-room-recipient .button {
+  max-inline-size: 100%;
+  padding-inline: var(--k-space-1);
+  gap: var(--k-space-1);
+}
+.task-room-recipient strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--k-text);
+}
+.task-room-recipient svg {
+  flex-shrink: 0;
+}
+
+.task-room-composer .room-composer__bar:has(.task-room-recipient) {
+  flex-wrap: nowrap;
+}

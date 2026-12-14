@@ -473,10 +473,9 @@ function ManageModelsDialog({
         title="Shared Task models"
         eyebrow={agent.name}
         subtitle="Changes cancel queued requests. Active requests may finish."
-        closeLabel="Close shared models"
+        closeLabel={pending ? undefined : 'Close shared models'}
         onClose={close}
         dismissible={!pending}
-        hideClose={pending}
         footer={
           <>
             <Button variant="ghost" disabled={pending} onClick={close}>
@@ -600,10 +599,9 @@ function ManageModelsDialog({
       </Dialog>
       <ConfirmModal
         isOpen={confirm}
-        eyebrow={agent.name}
         variant="danger"
         title="Turn off shared requests?"
-        message="This stops new and waiting requests. Work in progress may continue."
+        message={`New and waiting requests for ${agent.name} will stop. Work in progress may continue.`}
         details="The agent, its audience and past answers stay in place."
         confirmLabel="Turn off"
         onCancel={() => {
@@ -796,10 +794,9 @@ function SetupDialog({
       <Dialog
         title="Shared Task agent"
         subtitle={`Contributors in ${project.name} can ask and refine answers on shared Tasks.`}
-        closeLabel="Close shared Task agent setup"
+        closeLabel={pending ? undefined : 'Close shared Task agent setup'}
         onClose={close}
         dismissible={!pending}
-        hideClose={pending}
         footer={
           <>
             <Button variant="ghost" disabled={pending} onClick={close}>

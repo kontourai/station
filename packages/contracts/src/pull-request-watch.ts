@@ -15,6 +15,81 @@ import {
   type PullRequestFeedbackObservation,
 } from './pull-request-feedback.js';
 
+export const PR_WAIT_GOALS = ['checks', 'review', 'ready', 'merged'] as const;
+export const PR_WAIT_EVENTS = [
+  'failure',
+  'review',
+  'conflict',
+  'queue-removal',
+] as const;
+export interface PullRequestWaitOptions {
+  until?: (typeof PR_WAIT_GOALS)[number];
+  notifyOn?: readonly (typeof PR_WAIT_EVENTS)[number][];
+}
+
+/** A status subscription never grants permission to fix or merge. */
+export function pullRequestWaitStatus(
+  observation: PullRequestFeedbackObservation,
+) {
+  const current = observation.checks.filter(
+    (check) => check.conclusion !== 'STALE',
+  );
+  const required = current.filter((check) => check.required);
+  const gate = required.length ? required : current;
+  const failed = gate.some(
+    (check) =>
+      !check.approvalRequired &&
+      check.completed &&
+      check.conclusion !== null &&
+      !['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(check.conclusion),
+  );
+  const approvalRequired = gate.some((check) => check.approvalRequired);
+  const passed =
+    !approvalRequired &&
+    !observation.checksTruncated &&
+    (gate.length > 0 || observation.snapshot?.reviewGateSatisfied === true) &&
+    gate.every((check) => check.completed && check.conclusion !== null) &&
+    !failed;
+  const decision = observation.reviewDecision?.toUpperCase();
+  const review =
+    decision === 'APPROVED' || decision === 'CHANGES_REQUESTED'
+      ? decision
+      : undefined;
+  return {
+    state: observation.state,
+    head: observation.headSha,
+    incomplete: observation.checksTruncated,
+    approvalRequired,
+    conflict: observation.mergeable === 'conflicting',
+    landing: observation.snapshot?.landing?.state,
+    checks: failed
+      ? ('failed' as const)
+      : passed
+        ? ('passed' as const)
+        : ('pending' as const),
+    required: required.length > 0,
+    review,
+    ready:
+      passed &&
+      current.every(
+        (check) =>
+          check.completed &&
+          !check.approvalRequired &&
+          ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(check.conclusion ?? ''),
+      ) &&
+      observation.mergeable === 'mergeable' &&
+      (review === 'APPROVED' ||
+        observation.snapshot?.reviewGateSatisfied === true) &&
+      pullRequestReadyForPerson(observation),
+  };
+}
+
+export interface PullRequestWaitResult {
+  id: string;
+  status: 'armed' | 'already-armed' | 'capacity' | 'settled' | 'conflict';
+  baseline?: ReturnType<typeof pullRequestWaitStatus>;
+}
+
 /** Fix attempts a watched pull request gets when the Project names none. */
 export const DEFAULT_PULL_REQUEST_FIX_ATTEMPTS = 3;
 /** The most fix attempts a Project may give one pull request. */

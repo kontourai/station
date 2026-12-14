@@ -15,8 +15,22 @@ import {
 } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../components/Button';
+import { IconButton } from '../components/IconButton';
+import {
+  CloseGlyph,
+  DocumentGlyph,
+  WarningGlyph,
+} from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -24,8 +38,10 @@ import {
   RoomMentionPicker,
   useRoomMention,
 } from '../components/room/RoomMentionPicker';
+import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -38,6 +54,10 @@ import {
   type TaskRoomDraftRecovery,
 } from './task-room-draft-recovery';
 import './TaskRoomComposer.css';
+
+const TaskReferenceMenu = lazy(
+  () => import('../components/task-references/TaskReferenceMenu'),
+);
 
 /** What a recorded saved request means for retrying it, in the user's words. */
 export function savedRequestStateNotice(
@@ -142,6 +162,7 @@ export function TaskRoomComposer({
     taskCreatedAt,
   });
   const [draft, setDraft] = useState('');
+  const flags = useSurfaceVisibilityFlags();
   const [recipient, setRecipient] = useState<{ id: string; name: string }>();
   const [leadingPerson, setLeadingPerson] = useState<string>();
   const [composing, setComposing] = useState(false);
@@ -309,13 +330,21 @@ export function TaskRoomComposer({
     preparing || request.isPending || message.isPending || attachments.busy;
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
-  const locked =
-    pending ||
-    checkingBrief ||
-    !!unconfirmed ||
-    !!unconfirmedMessage ||
-    connectionChanged ||
-    recoveryHeld;
+  const recoveryLocked =
+    !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
+  const locked = pending || checkingBrief || recoveryLocked;
+  const showReferences =
+    flags.has('draft-references') &&
+    readable &&
+    writable &&
+    !!recipient &&
+    !recoveryLocked &&
+    scope?.isCurrent();
+  const removeRecipient = () => {
+    briefSelection.current += 1;
+    setRecipient(undefined);
+    setReviewedBriefDigest(undefined);
+  };
   useLayoutEffect(() => {
     if (!returnToMessage) return;
     if (
@@ -412,6 +441,12 @@ export function TaskRoomComposer({
     reviewedBriefDigest &&
     visibleBrief &&
     reviewedBriefDigest !== visibleBrief.digest;
+
+  const previewLabel = checkingBrief
+    ? 'Loading…'
+    : briefChanged
+      ? 'Brief changed'
+      : 'Preview brief';
 
   const refreshBrief = async () => {
     const selection = ++briefSelection.current;
@@ -944,7 +979,7 @@ export function TaskRoomComposer({
           onKeyDown: mention.onKeyDown,
         }}
         above={
-          recipient ? (
+          recipient && !showReferences ? (
             <fieldset
               className="room-composer__chip"
               aria-label="Agent recipient"
@@ -955,11 +990,7 @@ export function TaskRoomComposer({
                 size="sm"
                 disabled={locked}
                 aria-label={`Remove ${recipient.name}`}
-                onClick={() => {
-                  briefSelection.current += 1;
-                  setRecipient(undefined);
-                  setReviewedBriefDigest(undefined);
-                }}
+                onClick={removeRecipient}
               >
                 Remove
               </Button>
@@ -982,6 +1013,51 @@ export function TaskRoomComposer({
                 Ask an agent
               </Button>
             )}
+            {showReferences && recipient && (
+              <fieldset
+                className="task-room-recipient"
+                aria-label="Agent recipient"
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={locked}
+                  title={`Remove ${recipient.name}`}
+                  aria-label={`Remove ${recipient.name}`}
+                  onClick={removeRecipient}
+                >
+                  <strong>@{recipient.name}</strong>
+                  <CloseGlyph />
+                </Button>
+              </fieldset>
+            )}
+            {showReferences && (
+              <Suspense
+                fallback={<SkeletonBlock label="Loading Task references" />}
+              >
+                <TaskReferenceMenu
+                  key={owner}
+                  disabled={locked}
+                  onDiscard={() => setShowDiscardRecovery(true)}
+                  taskId={taskId}
+                  taskCreatedAt={taskCreatedAt}
+                  projectSlug={projectSlug}
+                  context={
+                    !requests.isError ? requests.data?.context : undefined
+                  }
+                  draft={draft}
+                  onAdd={(request) => {
+                    if (!scope?.isCurrent() || currentOwner.current !== owner)
+                      return;
+                    setDraftOwner(owner);
+                    setDraft((current) =>
+                      current ? `${current}\n\n${request}` : request,
+                    );
+                    textarea.current?.focus();
+                  }}
+                />
+              </Suspense>
+            )}
             <label className="task-room-brief-choice">
               <input
                 type="checkbox"
@@ -995,7 +1071,11 @@ export function TaskRoomComposer({
                 }
               />
               {recipient ? (
-                'Include brief'
+                showReferences ? (
+                  'Brief'
+                ) : (
+                  'Include brief'
+                )
               ) : (
                 <>
                   <span className="task-room-brief-long">
@@ -1005,21 +1085,28 @@ export function TaskRoomComposer({
                 </>
               )}
             </label>
-            {canReviewBrief && (
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-haspopup="dialog"
-                disabled={locked}
-                onClick={() => void previewBrief()}
-              >
-                {checkingBrief
-                  ? 'Loading…'
-                  : briefChanged
-                    ? 'Brief changed'
-                    : 'Preview brief'}
-              </Button>
-            )}
+            {canReviewBrief &&
+              (showReferences && compact ? (
+                <IconButton
+                  className="room-composer__tool"
+                  aria-label={previewLabel}
+                  aria-haspopup="dialog"
+                  disabled={locked}
+                  onClick={() => void previewBrief()}
+                >
+                  {briefChanged ? <WarningGlyph /> : <DocumentGlyph />}
+                </IconButton>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-haspopup="dialog"
+                  disabled={locked}
+                  onClick={() => void previewBrief()}
+                >
+                  {previewLabel}
+                </Button>
+              ))}
           </>
         }
         below={
@@ -1063,7 +1150,8 @@ export function TaskRoomComposer({
           Task to resolve it.
         </p>
       ) : null}
-      {(draft || recipient || unconfirmed || unconfirmedMessage) &&
+      {!showReferences &&
+        (draft || recipient || unconfirmed || unconfirmedMessage) &&
         !recoveryHeld && (
           <Button
             variant="secondary"

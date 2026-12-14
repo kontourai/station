@@ -88,6 +88,7 @@ import { useBrowserArtifactIntake } from '../workspace-panes/browser-pane/useBro
 const CHAT = 'codex:browser-intake';
 const provenance = {
   kind: 'browser-annotation',
+  requestedChange: 'Keep the date visible when I scroll.',
   browserSessionId: 'bs_acceptance',
   generation: 2,
   viewport: { width: 390, height: 844 },

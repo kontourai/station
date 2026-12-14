@@ -78,6 +78,13 @@ confirmed answer. A same-key retry returns the same conversation with
 leaf to the returned conversation. Both Stations advertise the
 `conversationStationHandoff` capability; hosted deployments withdraw it.
 
+The sender checks the public handshake without sending the peer credential.
+A **409** with `conversation_handoff_predecessor_busy` means the source has
+unsettled work or changed during the destination check. Wait for the turn to
+finish, then retry with the same key. This refusal cannot resolve a previous
+unconfirmed import. The destination starts a new Session on the next turn.
+No running provider process, files or credentials move.
+
 ## Session Goals
 
 While the default-off **Session goals** Feature Preview is enabled,
@@ -1772,6 +1779,18 @@ and `project_room_writer_unavailable`. Reconnect to the Station hosting the room
 and retry the same message intent. The next writer continues the existing
 sequence. Clients supply no writer identity.
 
+Version 4 adds durable Project-wide writer fences. The optional
+[personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
+requires separate operator enrollment on both Stations and Station Fleet.
+`GET /api/home-authority/project-rooms/status` returns the operator's local
+`slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
+null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+protocol. Clients continue using the normal room routes. An unconfirmed send
+can have committed on the source. Check status before retrying it and never
+repost it as a new message on another Station without checking history.
+The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
+has separate approvals and never grants a writer.
+
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current
 host execution permission and the selected Project execution root. Membership
@@ -2269,6 +2288,24 @@ index, so downgrade requires an explicit migration. Task deletion clears its
 retained identity reservations only while the Task remains absent under the
 output lock. This module contract has no current mounted cascade caller and
 does not establish a joint transaction with TaskGraph.
+
+### Pull request workspace
+
+`GET /api/pull-requests/:provider/:host/:owner/:repo/:ref/review` takes
+`project` and optional `thread` and `workingDirectory` for checkout resolution.
+Choose `part=checks`, `part=conversation` or `part=files` for a section of
+the [review snapshot](contracts.md). Omit `part` for a full read. For a
+supported GitHub Actions job, the current operator with the workspace
+preview enabled can add `job`, `head` and a zero-based `page` to the checks
+request for a log page counted from the end. The server verifies the job on
+the PR head. Responses are private and carry `no-store`. The provider keeps
+at most one completed redacted log in memory for up to a minute for paging.
+
+`POST /api/pull-requests/:provider/:host/:owner/:repo/open` requires the
+operator and a title, with optional body, base and head. When the preview
+is enabled and the request names a readable thread in the Project, Station
+tries to link the returned PR to its conversation. Check `linkStatus`
+separately from creation. If the link failed, link the PR that was created.
 
 ### Pull request agent feedback
 

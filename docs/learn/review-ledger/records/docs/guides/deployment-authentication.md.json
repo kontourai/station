@@ -134,6 +134,14 @@
 
     "src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx",
 
+    "src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx",
+
+    "src-ui/src/components/people/__tests__/InviteFlow.test.tsx",
+
+    "src-ui/src/__tests__/project-settings.browser.test.tsx",
+
+    "src-ui/src/views/station/__tests__/StationDevices.test.tsx",
+
     "src-server/services/projects/task-room-shared-admission.ts",
 
     "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
@@ -149,14 +157,6 @@
     "src-ui/src/views/account/guest-task-presence.ts",
 
     "src-ui/src/views/account/GuestTaskPresence.tsx",
-
-    "src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx",
-
-    "src-ui/src/components/people/__tests__/InviteFlow.test.tsx",
-
-    "src-ui/src/__tests__/project-settings.browser.test.tsx",
-
-    "src-ui/src/views/station/__tests__/StationDevices.test.tsx",
 
     "src-ui/src/views/account/GuestReviewLink.tsx",
 
