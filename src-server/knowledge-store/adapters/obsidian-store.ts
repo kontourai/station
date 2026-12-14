@@ -57,6 +57,7 @@ import {
   registerAliases,
   resolveRecordId,
 } from './shared/identity.js';
+import { readRecordBatch } from './shared/record-batch.js';
 import {
   assertKitRecord,
   VALID_STATUS_TRANSITIONS,
@@ -1779,6 +1780,16 @@ export class KitObsidianStoreAdapter implements KnowledgeStoreAdapter {
         );
       }
       return records.filter((r) => r.category === category && keep(r));
+    });
+  }
+
+  async readRecordBatch(limit: number) {
+    return this.files.read(() => {
+      const index = this.loadPathIndex();
+      const ids = Object.keys(index.by_id).filter(
+        (id) => !index.by_id[id].archived,
+      );
+      return readRecordBatch(ids, limit, (id) => this.readRecord(id, index));
     });
   }
 

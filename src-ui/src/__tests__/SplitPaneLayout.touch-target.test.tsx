@@ -281,6 +281,9 @@ describe.skipIf(!chromiumAvailable)(
             ),
           ];
           for (const element of probes) {
+            const target = element.matches('.split-pane__item')
+              ? element.querySelector('button')
+              : element;
             const r = element.getBoundingClientRect();
             const cx = r.left + r.width / 2;
             const cy = r.top + r.height / 2;
@@ -293,7 +296,7 @@ describe.skipIf(!chromiumAvailable)(
                 [cx, r.bottom - inset, 'bottom'],
               ] as const) {
                 const hit = document.elementFromPoint(x, y);
-                if (!hit || !(hit === element || element.contains(hit))) {
+                if (!hit || !target?.contains(hit)) {
                   const name =
                     element.dataset.probe ?? element.textContent?.trim() ?? '?';
                   const thief =

@@ -1,0 +1,7 @@
+{
+  "revision": "657347738fb81aee0c53e218b4a738df2ae8d7c6",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Inspected the regenerated 141-topic bundle. Only the Task room architecture section changes. It now describes receipt-backed recovery after an unavailable turn read. Topic IDs, manual content and retrieval behavior remain unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

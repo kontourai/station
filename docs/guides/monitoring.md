@@ -939,7 +939,14 @@ Station, and re-pairing preserves them.
 
 Monitoring → Usage summarizes tokens, costs and the busiest project for the
 selected period and project filter. Choose **Engine** under **Split by** to
-stack the bars by engine. The table identifies the source of each cost.
+stack the bars by engine. Token shares describe reported tokens in the selected
+window. The outside-engine breakdown below the chart keeps reported costs and
+Station estimates separate. Its subscription column shows a provider-reported
+current plan when the engine's usage in that window can be attributed to one
+signed-in saved profile. Claude Code and Codex use the account's enabled
+provider allowance read. Muse Code uses its native account read. The plan
+describes the account today. Recorded costs and estimates describe usage in
+the selected period.
 
 Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
 Settings → This device → Chat to hide estimated amounts on this device. Engine
@@ -1117,7 +1124,10 @@ turn-duration record closes its known parent turn
 without clearing a newer turn's usage. Unknown or evicted ancestry does not
 close the current turn. A person prompt or a background task notice that starts
 a new turn flushes any remaining usage for the previous turn. Consecutive notices
-reuse a provider turn that is still waiting for content.
+reuse a provider turn that is still waiting for content. A person prompt closes
+a waiting provider turn without recording usage for it. The bounded cursor
+remembers that displacement so a late duration for that turn cannot complete
+it again.
 The bounded per-turn conversation window retains all Claude and Muse usage
 observations, including split observations already persisted before this fix.
 Codex session-cumulative observations still use the latest snapshot. This

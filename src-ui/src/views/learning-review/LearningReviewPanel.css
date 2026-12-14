@@ -46,6 +46,7 @@
   resize: vertical;
 }
 .learning-review__proposal {
+  margin-top: var(--k-space-3);
   padding: var(--k-space-4);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
@@ -80,4 +81,14 @@
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
+}
+.learning-review__proposal dl {
+  margin: 0;
+}
+.learning-review__wording {
+  display: grid;
+  gap: var(--k-space-3);
+}
+.learning-review__proposal dt {
+  color: var(--k-text-muted);
 }

@@ -2,10 +2,7 @@
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
-import {
-  STATUS_GLYPH_BY_STATE,
-  StatusGlyph,
-} from '../components/status/StatusGlyph';
+import { StatusGlyph } from '../components/status/StatusGlyph';
 
 describe('StatusGlyph', () => {
   test('pins the accessible glyph and color for every lifecycle state', () => {
@@ -13,23 +10,26 @@ describe('StatusGlyph', () => {
     // archive#1783): 'Unanswerable' is the system's internal term and must
     // never be spoken to a screen reader.
     const cases = [
-      ['Needs attention', 'Needs you', '!', 'attention'],
-      ['Failed', 'Failed', '×', 'danger'],
-      ['Stopped', 'Canceled', '■', 'muted'],
-      ['Running', 'Working', '●', 'active'],
-      ['Ready', 'Idle', '○', 'muted'],
+      ['Needs attention', 'Needs you', 'needs-you', 'attention'],
+      ['Failed', 'Failed', 'failed', 'danger'],
+      ['Stopped', 'Canceled', 'canceled', 'muted'],
+      ['Running', 'Working', 'working', 'active'],
+      ['Ready', 'Idle', 'idle', 'muted'],
       ['Draft', 'Draft', '◇', 'muted'],
       ['Unanswerable', 'Read only', '?', 'warning'],
-      ['Completed', 'Idle', '○', 'muted'],
+      ['Completed', 'Idle', 'idle', 'muted'],
     ] as const;
-    expect(Object.keys(STATUS_GLYPH_BY_STATE)).toEqual(
-      cases.map(([state]) => state),
-    );
-
     for (const [state, accessibleName, glyphText, color] of cases) {
       const rendered = render(<StatusGlyph state={state} />);
       const glyph = screen.getByRole('img', { name: accessibleName });
-      expect(glyph.textContent).toBe(glyphText);
+      const workGlyph = glyph.querySelector('[data-kind]');
+      if (state === 'Draft' || state === 'Unanswerable') {
+        expect(glyph.textContent).toBe(glyphText);
+        expect(workGlyph).toBeNull();
+      } else {
+        expect(workGlyph?.getAttribute('data-kind')).toBe(glyphText);
+        expect(workGlyph?.getAttribute('data-animate')).toBe('false');
+      }
       expect(glyph.classList.contains(`status-glyph--${color}`)).toBe(true);
       expect(glyph.getAttribute('data-lifecycle-state')).toBe(state);
       rendered.unmount();

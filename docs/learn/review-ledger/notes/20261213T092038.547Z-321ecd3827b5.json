@@ -1,0 +1,41 @@
+{
+  "revision": "b80c21b90196e43ac1ec455cccaf00faada25af8",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"At b80c21b901 checked the 120-per-minute peer and verified-person buckets in deployment-authentication-routes and the separate browser checks in guest-account-authority. Documented concurrent reads and the fresh check after protected delivery. Added tests for Station and account separation, sign-out during an earlier request and independent cancellation.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx","src-ui/src/views/account/guest-account-authority.ts","src-ui/src/views/account/__tests__/guest-account-authority.test.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"At b80c21b901 the removed debug listener only copied the current and previous URL fragments and its conditional was empty. Checked the reader's own hashchange and token recovery, account path and provider selection, navigation, appearance and native boot. None depend on that listener.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"At b80c21b901 only the html-reply block now loads PublishedHtmlReply on demand through LazyBoundary. The shared transcript still uses the original reference and renderer, connected authority, UI block dispatch, action handling and composer boundaries. Checked the live and settled HTML reply integration tests.","inputs":["src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"At b80c21b901 only the html-reply block now loads PublishedHtmlReply on demand through LazyBoundary. The shared transcript still uses the original reference and renderer, connected authority, UI block dispatch, action handling and composer boundaries. Checked the live and settled HTML reply integration tests.","inputs":["src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"At b80c21b901 the browser batches only queued checks with identical Station and principal. Reviewed GuestDeviceOnboarding, GuestProjectAccessView, GuestSharedTaskView and GuestTaskReply. The queue closes before the session request starts. Each later read checks afresh. A mismatch still refuses the result and a 401 still distinguishes missing sign-in from browser approval. Server limits, membership and Device enforcement are unchanged.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"At b80c21b901 the browser batches only queued checks with identical Station and principal. Reviewed GuestDeviceOnboarding, GuestProjectAccessView, GuestSharedTaskView and GuestTaskReply. The queue closes before the session request starts. Each later read checks afresh. A mismatch still refuses the result and a 401 still distinguishes missing sign-in from browser approval. Server limits, membership and Device enforcement are unchanged.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"At b80c21b901 the browser batches only queued checks with identical Station and principal. Reviewed GuestDeviceOnboarding, GuestProjectAccessView, GuestSharedTaskView and GuestTaskReply. The queue closes before the session request starts. Each later read checks afresh. A mismatch still refuses the result and a 401 still distinguishes missing sign-in from browser approval. Server limits, membership and Device enforcement are unchanged.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"At b80c21b901 the browser batches only queued checks with identical Station and principal. Reviewed GuestDeviceOnboarding, GuestProjectAccessView, GuestSharedTaskView and GuestTaskReply. The queue closes before the session request starts. Each later read checks afresh. A mismatch still refuses the result and a 401 still distinguishes missing sign-in from browser approval. Server limits, membership and Device enforcement are unchanged.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"At b80c21b901 the mounted Task test observes one preflight for Chat, Brief and room discovery, then replaces the account before responding. The view closes without displaying the protected message or enabling replies. This preserves the documented account and SDK boundaries.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"At b80c21b901 the mounted Task test observes one preflight for Chat, Brief and room discovery, then replaces the account before responding. The view closes without displaying the protected message or enabling replies. This preserves the documented account and SDK boundaries.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]}
+  ]
+}

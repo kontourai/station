@@ -34,9 +34,10 @@ able to discover an offered preview before enabling it.
 
 Built-in UI-only previews such as `task-collaboration` are registered as UI
 consumers in the registry and read through `useSurfaceVisibilityFlags`. That
-preview reveals member presentation in the Task workspace; room admission and
-its server routes remain governed by their independent authority checks. It does
-not turn membership or a Task share on or off.
+preview shows members in the Task workspace and adds an audience review before
+sharing a private Task. The host rechecks a submitted review before publishing.
+Room admission and server routes retain their independent authority checks.
+Toggling the preview leaves membership and existing Task shares unchanged.
 
 ```ts
 const preview = featurePreviews.bind({
@@ -155,9 +156,10 @@ also uses 404 for an ID that is not offered, with `persisted: false` (no other
 answer of that route carries the marker). The discriminant distinguishes an
 off offered preview from an unknown route or a not-offered update.
 
-This is the convention for **new preview-only routes**; the current fleet
-consumer does not expose such a route. Construct the response from authored
-metadata rather than forwarding a caught exception's message:
+The [Station Fleet connection check](../../src-server/routes/environments/peer-readiness-routes.ts)
+uses this convention for a preview-only route. The separate inference fleet
+probe augments an existing operation. Build the response from authored metadata
+and leave caught exceptions private.
 
 ```ts
 type PreviewDisabled = {

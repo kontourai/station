@@ -1,0 +1,9 @@
+{
+  "revision": "77be170c52f5d47c8425eff1f2f918100ba86e36",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Checked the real UI proxy transport test cited by the OAuth reference and R3 evidence. Its literal and encoded exclusions, zero backend hits and Station discovery control are unchanged. Only the refused-backend test keeps its port reserved until the proxy binds. No route, OAuth or MCP behavior changed.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the real UI proxy transport test cited by the OAuth reference and R3 evidence. Its literal and encoded exclusions, zero backend hits and Station discovery control are unchanged. Only the refused-backend test keeps its port reserved until the proxy binds. No route, OAuth or MCP behavior changed.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]}
+  ]
+}

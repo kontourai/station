@@ -1,0 +1,106 @@
+name: "Main: Daily-driver baseline"
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-driver-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  baseline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - run: npm run dependencies:ci
+      - run: npm run build:connect && npm run build:sdk
+      - run: npm run typecheck:e2e && npm run test:fixtures:check
+      - run: npm run install:playwright
+      - name: Measure the first reply and qualify browser conversations
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/daily-driver"
+          mkdir -p "$out"
+          PW_REPORTER=list npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts | tee "$RUNNER_TEMP/first-run.log"
+          sed -n 's/^\[first-run-journey\] //p' "$RUNNER_TEMP/first-run.log" |
+            jq -es --arg sha "$GITHUB_SHA" '
+              select(length == 1) | .[0] |
+              select(.sourceRevision == $sha and .trackedFilesDirty == false and
+                (.firstReplyMs | type == "number" and . > 0))' > "$out/first-reply.json"
+          for lane in deterministic ui scenarios; do
+            npm run "dogfood:daily-driver:$lane" -- --json | tee "$RUNNER_TEMP/$lane.log"
+            tail -n 1 "$RUNNER_TEMP/$lane.log" > "$out/$lane.json"
+            jq -e --arg lane "$lane" '
+              .run.harnessStatus == "PASS" and all(.rows[]; .status != "FAIL") and
+              (if $lane == "deterministic" then any(.rows[]; .status == "PASS")
+               else any(.rows[]; .surface == "ui" and .status == "PASS") end)
+            ' "$out/$lane.json"
+          done
+      - name: Check phone settings with defaults and all offered previews
+        run: npm run test:e2e:product -- --spec=tests/settings.spec.ts --grep='phone text size|combined previews'
+      - name: Check mobile navigation, skill imports, automation saves and plugin recovery
+        run: >-
+          npm run test:e2e:product --
+          --spec=tests/skills-command-surface.spec.ts
+          --spec=tests/monitoring.spec.ts
+          --spec=tests/schedule.spec.ts
+          --spec=tests/schedule-runs.spec.ts
+          --spec=tests/plugin-update.spec.ts
+          --spec=tests/mobile-surface-sweep.spec.ts
+      - name: Check connections, device access and history recovery
+        run: >-
+          npm run test:e2e:product --
+          --spec=tests/skills.spec.ts
+          --spec=tests/connection-lost-access-request.spec.ts
+          --spec=tests/device-pairing-mobile.spec.ts
+          --spec=tests/connections-crud.spec.ts
+          --spec=tests/monitoring-and-chrome.spec.ts
+          --spec=tests/orchestration-recovery.spec.ts
+          --spec=tests/chat-history-reopen.spec.ts
+          --spec=tests/connect-reconnect-banner.spec.ts
+          --spec=tests/paired-device-presentation.spec.ts
+      - name: Check message delivery, draft recovery and Task restart
+        run: >-
+          npm run test:e2e:smoke-live --
+          --spec=tests/message-delivery-recovery.spec.ts
+          --spec=tests/task-room-reload-recovery.spec.ts
+          --spec=tests/task-workspace.spec.ts
+      - name: Check code review, comments and the walkthrough player
+        env:
+          STATION_TASK_CODE_REVIEW_SHOTS: ${{ runner.temp }}/daily-driver/code-review
+          STATION_REVIEW_SHOTS_DIR: ${{ runner.temp }}/daily-driver/review
+        run: >-
+          npm run test:e2e:extended --
+          --spec=tests/task-code-review.spec.ts
+          --spec=tests/task-review.spec.ts
+          --grep='task-code-review.spec.ts|comments, relocates|renders a seeded Task|captures a real Browser'
+      - name: Require walkthrough and Browser capture evidence
+        run: |
+          for view in clip-player timeline; do
+            for theme in light dark; do
+              for width in 390 1440; do
+                test -s "$RUNNER_TEMP/daily-driver/review/$view-$theme-$width.png"
+              done
+            done
+          done
+      - name: Retain completed measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: daily-driver-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/daily-driver/
+          retention-days: 30
+          if-no-files-found: error

@@ -1,0 +1,21 @@
+{
+  "revision": "c8d71dfc902e8c05d10e5e185ba068f37d9190d0",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the first-run engine list, onboarding and Starter Work guidance. A ready provider makes adding another engine optional. Detection, explicit Add, sign-in and the setup links retain their documented behavior.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the first-run engine list, onboarding and Starter Work guidance. A ready provider makes adding another engine optional. Detection, explicit Add, sign-in and the setup links retain their documented behavior.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the first-run engine list, onboarding and Starter Work guidance. A ready provider makes adding another engine optional. Detection, explicit Add, sign-in and the setup links retain their documented behavior.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the first-run composer still names the host. Its note follows the same runnable agent check as Home. Engine choice, sign-in and draft handling have not moved.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the first-run composer still names the host. Its note follows the same runnable agent check as Home. Engine choice, sign-in and draft handling have not moved.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Home slot and onboarding examples. The mounted first-run test now derives its sentence from two unconnected engines and a runnable default Agent. The slot API, plugin and recovery coverage, integration contracts and navigation are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the Home slot and onboarding examples. The mounted first-run test now derives its sentence from two unconnected engines and a runnable default Agent. The slot API, plugin and recovery coverage, integration contracts and navigation are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the Home slot and onboarding examples. The mounted first-run test now derives its sentence from two unconnected engines and a runnable default Agent. The slot API, plugin and recovery coverage, integration contracts and navigation are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]}
+  ]
+}

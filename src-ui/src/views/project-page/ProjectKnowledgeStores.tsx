@@ -1,6 +1,7 @@
 import {
   isProjectKnowledgeRoot,
   type KnowledgeStoreRoot,
+  MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
 import {
   KnowledgeRecallBrowser,
@@ -16,6 +17,7 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { InfoTip } from '../../components/InfoTip';
+import { KnowledgeSourceSearch } from '../../components/KnowledgeSourceSearch';
 import { PageRow } from '../../components/PageRow';
 import { ErrorState, Skeleton, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -82,7 +84,10 @@ function Store({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{root.displayName}</summary>
-      {open && <StoreRecords root={root} authority={authority} />}
+      {open && <KnowledgeSourceSearch root={root} />}
+      {open && root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID && (
+        <StoreRecords root={root} authority={authority} />
+      )}
     </details>
   );
 }

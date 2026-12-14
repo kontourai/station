@@ -37,6 +37,16 @@ export async function exerciseGuestAgentHandoff(input: {
     operatorOptions,
     capture,
   } = input;
+  const throttled: string[] = [];
+  for (const page of [guest, viewer]) {
+    page.on('response', (response) => {
+      if (
+        response.status() === 429 &&
+        new URL(response.url()).pathname === '/api/account-auth/session'
+      )
+        throttled.push(page === guest ? 'writer' : 'reviewer');
+    });
+  }
   const room = `/api/tasks/${encodeURIComponent(taskId)}/room`;
   const publication = `?share=${encodeURIComponent(shareId)}`;
   const capability = `${room}/agent-requests/shared-capabilities${publication}`;
@@ -175,6 +185,7 @@ export async function exerciseGuestAgentHandoff(input: {
   const first = await role(guest, 'contributor');
   const second = await role(viewer, 'contributor');
   expect(first).not.toEqual(second);
+  const reviewedDefinitions = new Map<Page, string>();
   const ask = (page: Page) =>
     page.getByRole('button', { name: 'Ask agent', exact: true });
   for (const page of [guest, viewer]) {
@@ -189,29 +200,75 @@ export async function exerciseGuestAgentHandoff(input: {
         },
       },
     });
+    const fingerprint = allowed.body.data.agents[0].definitionFingerprint;
+    expect(fingerprint).toMatch(/^sha256:[0-9a-f]{64}$/);
+    reviewedDefinitions.set(page, fingerprint);
     await page.reload();
     await ask(page).click({ timeout: 20000 });
+    expect(throttled).toEqual([]);
+    await expect(
+      page
+        .getByRole('tabpanel')
+        .getByText('The rollout is now scheduled for Friday at 11 am.', {
+          exact: true,
+        }),
+    ).toBeVisible();
   }
   const send = async (page: Page, text: string, review = false) => {
-    await page
-      .getByRole('textbox', {
-        name: review ? 'Instructions for agent' : 'Ask about this Task',
-      })
-      .fill(text);
+    const field = page.getByRole('textbox', {
+      name: review ? 'Instructions for agent' : 'Ask about this Task',
+    });
+    await field.fill(text);
+    const sendButton = page.getByRole('button', {
+      name: review ? 'Send feedback' : 'Send to agent',
+      exact: true,
+    });
+    await expect(sendButton).toBeEnabled();
+    if (!review)
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await expect(field).toHaveValue(text);
+        await expect
+          .poll(() =>
+            field.evaluate(
+              (node) => node.scrollHeight <= node.clientHeight + 1,
+            ),
+          )
+          .toBe(true);
+        expect(throttled).toEqual([]);
+        const inputBox = await field.boundingBox();
+        const sendBox = await sendButton.boundingBox();
+        if (!inputBox || !sendBox)
+          throw Error('Missing shared request controls');
+        const rightInset =
+          inputBox.x + inputBox.width - (sendBox.x + sendBox.width);
+        expect(rightInset).toBeGreaterThanOrEqual(-1);
+        expect(rightInset).toBeLessThanOrEqual(16);
+        if (width === 390) {
+          expect(sendBox.width).toBeGreaterThanOrEqual(44);
+          expect(sendBox.height).toBeGreaterThanOrEqual(44);
+        }
+        expect(sendBox.x + sendBox.width).toBeLessThanOrEqual(width);
+        await capture(
+          `shared-agent-${page === guest ? 'ask' : 'refine'}-${width}.png`,
+          page,
+        );
+      }
     const submitted = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         new URL(response.url()).pathname === `${room}/agent-requests/shared`,
     );
-    await page
-      .getByRole('button', {
-        name: review ? 'Send feedback' : 'Send to agent',
-        exact: true,
-      })
-      .click();
+    await sendButton.click();
     const response = await submitted;
+    const input = response.request().postDataJSON();
+    expect(input.expectedDefinitionFingerprint).toBe(
+      reviewedDefinitions.get(page),
+    );
     if (review) {
-      const input = response.request().postDataJSON();
       expect(input.review).toEqual([
         {
           threadId: expect.any(String),
@@ -502,21 +559,48 @@ export async function exerciseGuestAgentHandoff(input: {
   } finally {
     await settings.close();
   }
+  expect(throttled).toEqual([]);
   await role(guest, 'commenter');
   await configure('/api/feature-previews/task-review', 'PUT', {
     enabled: false,
   });
   await choice(false);
+  const brief = 'The rollout is now scheduled for Friday at 11 am.';
+  const documentPath = `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(taskId)}/document`;
   for (const page of [guest, viewer]) {
-    await page.reload();
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (reply) => {
+          const url = new URL(reply.url());
+          return (
+            reply.request().method() === 'GET' &&
+            url.pathname === documentPath &&
+            url.searchParams.get('share') === shareId
+          );
+        },
+        { timeout: 15_000 },
+      ),
+      page.reload(),
+    ]);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: {
+        kind: 'snapshot',
+        project: { slug },
+        task: { id: taskId },
+        text: brief,
+      },
+    });
     await expect(
-      page.getByText('The rollout is now scheduled for Friday at 11 am.', {
-        exact: true,
-      }),
+      page
+        .getByRole('tabpanel', { name: 'Brief' })
+        .getByText(brief, { exact: true }),
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Past answers' }),
     ).toHaveCount(0);
   }
+  expect(throttled).toEqual([]);
 }

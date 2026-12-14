@@ -1,0 +1,9 @@
+{
+  "revision": "3e85957d0ec09260766ec3f1c68c039028b1dafc",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Feature previews catalog against the scoped settings edit. The only changed entry describes the kept-worktree size limits. The guide's Agent features and shared preview rules stay current.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the resource-use preview classification, default-off registration and the settings catalog after updating the kept-worktree size limits. The existing preview controls and off-state refusal govern both the walk and the optional listing reuse.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

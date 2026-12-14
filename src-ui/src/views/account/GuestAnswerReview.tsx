@@ -409,37 +409,40 @@ export function GuestAnswerReview({
                   <MessageGlyph /> Add comment
                 </Button>
               )}
-              {agent && threads.some((thread) => thread.state === 'open') && (
-                <Button
-                  variant="secondary"
-                  disabled={busy || agent.locked}
-                  onClick={() => setChoosing(true)}
-                >
-                  <SparkleGlyph /> Select feedback
-                </Button>
-              )}
+              {agent &&
+                !agent.threadClosed &&
+                threads.some((thread) => thread.state === 'open') && (
+                  <Button
+                    variant="secondary"
+                    disabled={busy || agent.locked}
+                    onClick={() => setChoosing(true)}
+                  >
+                    <SparkleGlyph /> Select feedback
+                  </Button>
+                )}
             </div>
           )}
         </section>
       )}
-      {!readOnly && choosing && agent && open && (
-        <GuestReviewSelection
-          key={JSON.stringify([
-            agent.key,
-            agent.brief.digest,
-            agent.brief.documentRevision,
-          ])}
-          agent={agent}
-          principalId={principalId}
-          threads={threads ?? []}
-          text={text}
-          refresh={async () => {
-            const checked = await reviews.refetch();
-            return checked.isSuccess ? checked.data : undefined;
-          }}
-          close={() => setChoosing(false)}
-        />
-      )}
+      {!readOnly &&
+        agent &&
+        open &&
+        (choosing || (agent.recovery && threads)) && (
+          <GuestReviewSelection
+            agent={agent}
+            principalId={principalId}
+            threads={threads ?? []}
+            text={text}
+            refresh={async () => {
+              const checked = await reviews.refetch();
+              return checked.isSuccess ? checked.data : undefined;
+            }}
+            close={() => {
+              agent.recovery?.clear();
+              setChoosing(false);
+            }}
+          />
+        )}
     </>
   );
 }

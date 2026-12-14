@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
@@ -27,6 +27,7 @@ export function GuestTypingStatus({ view }: { view?: GuestPresenceView }) {
 }
 
 export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
+  const description = useId();
   const [open, setOpen] = useState(false);
   const [typing, setTyping] = useState(false);
   const {
@@ -74,7 +75,14 @@ export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
           title="Here now"
           closeLabel="Close presence"
           onClose={() => setOpen(false)}
-          subtitle="Visible to people who can open this shared Task."
+          ariaDescribedBy={description}
+          subtitle={
+            <span id={description}>
+              {canPublish
+                ? 'Choose whether this tab shares your label with guests in this Task.'
+                : 'These guests chose to appear in this Task.'}
+            </span>
+          }
           footer={
             canPublish ? (
               <Button
@@ -109,6 +117,7 @@ export function GuestTaskPresence({ view }: { view: GuestPresenceView }) {
                 <RoomAvatar name={selfLabel} />
                 <span>{selfLabel} · You</span>
                 <StatusChip
+                  className="guest-presence__status"
                   role="status"
                   tone={visible ? 'positive' : 'neutral'}
                 >

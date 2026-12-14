@@ -121,6 +121,8 @@ export interface SharedReviewSelectionItem {
 }
 
 export interface SharedAgentRequest {
+  /** Required on new submissions. Earlier v1 journal entries omit this field. */
+  expectedDefinitionFingerprint?: string;
   /** Only selected comments on a single exact published answer. */
   review?: readonly SharedReviewSelectionItem[];
   version: typeof TASK_ROOM_SHARED_WORK_VERSION;
@@ -148,6 +150,8 @@ export interface SharedWorkRefusalReply extends SharedWithdrawalCommand {
     | 'input'
     | 'context'
     | 'capacity'
+    | 'definition'
+    | 'thread'
     | 'conflict'
     | 'unavailable';
 }
@@ -159,6 +163,7 @@ export type SharedWorkCapability =
       resultVersion: typeof TASK_ROOM_SHARED_RESULT_VERSION;
       mode: 'model-only';
       nextTurn: 'durable';
+      definitionBinding: 'required';
       agents: readonly {
         agentId: string;
         definitionFingerprint: string;
@@ -277,6 +282,8 @@ export function isSharedWorkRefusalReply(
       value.reason === 'input' ||
       value.reason === 'context' ||
       value.reason === 'capacity' ||
+      value.reason === 'definition' ||
+      value.reason === 'thread' ||
       value.reason === 'conflict' ||
       value.reason === 'unavailable') &&
     sharedText(value.expectedActorId, 512) &&
@@ -361,6 +368,9 @@ export function isSharedAgentRequest(
     !sharedObject(value) ||
     !closed(value, [
       ...('review' in value ? ['review'] : []),
+      ...('expectedDefinitionFingerprint' in value
+        ? ['expectedDefinitionFingerprint']
+        : []),
       'version',
       'expectedActorId',
       'taskCreatedAt',
@@ -376,6 +386,9 @@ export function isSharedAgentRequest(
     !timestamp(value.taskCreatedAt) ||
     !sharedText(value.operationId, 160) ||
     !sharedText(value.agentId, 160) ||
+    ('expectedDefinitionFingerprint' in value &&
+      (typeof value.expectedDefinitionFingerprint !== 'string' ||
+        !/^sha256:[0-9a-f]{64}$/.test(value.expectedDefinitionFingerprint))) ||
     !sharedText(value.modelId, 512) ||
     !boundedText(value.prompt, 12000) ||
     !isSharedContextSelection(value.context)

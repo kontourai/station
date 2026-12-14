@@ -391,7 +391,7 @@ describe('the desktop dock after a failed orchestration session read', () => {
     const inbox = await waitFor(() => {
       const el = document.querySelector('.chat-dock-inbox') as HTMLElement;
       if (!el) throw new Error('no inbox');
-      within(el).getByText('Couldn’t refresh the chats.');
+      within(el).getByText("Couldn't load your chats");
       return el;
     });
     return { reads, inbox };
@@ -427,7 +427,7 @@ describe('the phone dock after a failed orchestration session read', () => {
     const list = await waitFor(() => {
       const el = document.querySelector('.mobile-inbox__list') as HTMLElement;
       if (!el) throw new Error('no phone inbox');
-      within(el).getByText("Couldn't load chats");
+      within(el).getByText("Couldn't load your chats");
       return el;
     });
     return { reads, list };

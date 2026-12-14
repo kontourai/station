@@ -1,0 +1,11 @@
+{
+  "revision": "415d78ff7f49d1bb875b6c12edaa1377bad0eb41",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified the saved rule scope and the separate review of single commands against the Agent tool schema and approval delivery guide. Moving this guidance below grant durations preserves the adjacent Settings summaries and Codex coverage.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The tool name and command review guidance leaves the Settings link, Feature previews anchor and scope unchanged for the UX and contributor guides. The change introduces no saved argument matcher.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The tool name and command review guidance leaves the Settings link, Feature previews anchor and scope unchanged for the UX and contributor guides. The change introduces no saved argument matcher.","inputs":["docs/user/settings.md"]}
+  ]
+}

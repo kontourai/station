@@ -1,0 +1,19 @@
+{
+  "revision": "c309b352dcde81e677b89d7ba4a4de7d997d1583",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task header menu inside the existing mobile breakpoint. Same anchor and bounds, still scoped to the Share control. Document, workspace, connection and closed menu layouts are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the Task header menu inside the existing mobile breakpoint. Same anchor and bounds, still scoped to the Share control. Document, workspace, connection and closed menu layouts are unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the shorter dialog wording against the operator guide. The audience, future access and sensitive history disclosures remain, and the renamed click handler still submits only the reviewed snapshot.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InvitationScope.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Task header menu inside the existing mobile breakpoint. Same anchor and bounds, still scoped to the Share control. Document, workspace, connection and closed menu layouts are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Task header menu inside the existing mobile breakpoint. Same anchor and bounds, still scoped to the Share control. Document, workspace, connection and closed menu layouts are unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Task header menu inside the existing mobile breakpoint. Same anchor and bounds, still scoped to the Share control. Document, workspace, connection and closed menu layouts are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the Task header menu inside the existing mobile breakpoint. Same anchor and bounds, still scoped to the Share control. Document, workspace, connection and closed menu layouts are unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

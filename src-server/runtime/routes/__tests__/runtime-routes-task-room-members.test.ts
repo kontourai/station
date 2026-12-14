@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import {
   cpSync,
   mkdirSync,
@@ -7,6 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { canonicalJson } from '@kontourai/relay';
 import {
   AGENT_AUDIENCE_VERSION,
   AGENT_SHARED_TURNS_VERSION,
@@ -1418,6 +1420,7 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(offered).toMatchObject({
     kind: 'available',
     mode: 'model-only',
+    definitionBinding: 'required',
     agents: [{ agentId, modelIds: [modelId] }],
     context: { title: f.task.title },
   });
@@ -1431,6 +1434,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     agentId,
     modelId,
     expectedActorId: alice.principal.id,
+    expectedDefinitionFingerprint: offered.agents[0]!.definitionFingerprint,
     prompt: 'First private scheduling request',
     target: { kind: 'new-thread' },
     context: {
@@ -1454,6 +1458,38 @@ test('two paired contributors publish and refine an approved agent answer throug
       .status,
   ).toBe(404);
   expect(sent).toEqual([]);
+  const stale = {
+    ...input,
+    context: {
+      ...input.context,
+      brief: { documentRevision, digest: '0'.repeat(64) },
+    },
+  };
+  // This prompt fits the wire limit but exceeds the compact journal limit.
+  const oversized = { ...input, prompt: '\u0001'.repeat(12000) };
+  const { expectedDefinitionFingerprint: _choice, ...legacy } = input;
+  for (const [reason, intent] of [
+    [
+      'definition',
+      { ...input, expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}` },
+    ],
+    ['definition', legacy],
+    ['context', stale],
+    ['capacity', oversized],
+  ] as const)
+    expect(await read(alice, requests, post(intent))).toEqual({
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      kind: 'not-sent',
+      reason,
+      expectedActorId: alice.principal.id,
+      projectId: f.project.id,
+      taskId: f.task.id,
+      taskCreatedAt: f.task.createdAt,
+      operationId: intent.operationId,
+      inputDigest: hash('sha256', canonicalJson(intent)),
+    });
+  expect(await read(alice, requests)).toMatchObject({ records: [] });
+  expect(sent).toEqual([]);
   const accepted = await read<{ record: SharedWorkRecord }>(
     alice,
     requests,
@@ -1464,6 +1500,18 @@ test('two paired contributors publish and refine an approved agent answer throug
     replayed: false,
     record: { requesterId: alice.principal.id },
   });
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({
+          ...input,
+          expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+        }),
+      )
+    ).status,
+  ).toBe(404);
   expect(await read(bob, requests)).toMatchObject({ records: [] });
   const published = async (
     reader: typeof alice,
@@ -1493,6 +1541,13 @@ test('two paired contributors publish and refine an approved agent answer throug
     return ref;
   };
   const first = await published(bob, alice, 1);
+  // A different payload for a reserved operation cannot attest non-acceptance.
+  expect((await f.request(alice, requests, post(stale))).status).toBe(404);
+  expect(await read(alice, requests, post(input))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+    record: { inputDigest: accepted.record.inputDigest },
+  });
   expect(await read(bob, result(first))).toEqual({
     reference: first,
     markdown: 'Friday at 10.',
@@ -1504,7 +1559,7 @@ test('two paired contributors publish and refine an approved agent answer throug
   const reviewPath = (reference: SharedResultRef, id?: string) =>
     result(reference).replace(
       '?',
-      `/review${id ? '/' + encodeURIComponent(id) : ''}?`,
+      `/review${id ? `/${encodeURIComponent(id)}` : ''}?`,
     );
   const options = (person: typeof alice, body?: object) => ({
     ...(body ? post(body) : {}),
@@ -1598,6 +1653,33 @@ test('two paired contributors publish and refine an approved agent answer throug
       }),
     ),
   ).toMatchObject({ thread: { state: 'resolved' } });
+  const selected = {
+    threadId: opened.thread.threadId,
+    ordinal: 1,
+    body: comment.body,
+  };
+  const requestReview = {
+    ...input,
+    operationId: 'review-zone',
+    prompt: 'Address the selected feedback.',
+    target: { kind: 'thread', thread: accepted.record.thread },
+    context: { ...input.context, results: [first] },
+    review: [selected],
+  };
+  expect(await read(alice, requests, post(requestReview))).toEqual({
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    kind: 'not-sent',
+    reason: 'context',
+    expectedActorId: alice.principal.id,
+    projectId: f.project.id,
+    taskId: f.task.id,
+    taskCreatedAt: f.task.createdAt,
+    operationId: requestReview.operationId,
+    inputDigest: hash('sha256', canonicalJson(requestReview)),
+  });
+  expect(await read(alice, requests)).toMatchObject({
+    records: [{ operationId: input.operationId }],
+  });
   const reopened = await read(
     alice,
     thread,
@@ -1651,19 +1733,6 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(sent[1]).toContain('Friday at 10.');
   expect(sent[1]).toContain('Add am or pm.');
   expect(sent[1]).not.toContain(input.prompt);
-  const selected = {
-    threadId: opened.thread.threadId,
-    ordinal: 1,
-    body: comment.body,
-  };
-  const requestReview = {
-    ...input,
-    operationId: 'review-zone',
-    prompt: 'Address the selected feedback.',
-    target: { kind: 'thread', thread: accepted.record.thread },
-    context: { ...input.context, results: [first] },
-    review: [selected],
-  };
   for (const candidate of [
     { ...requestReview, review: [{ ...selected, body: 'forged' }] },
     { ...requestReview, context: { ...input.context, results: [revised] } },
@@ -1728,6 +1797,20 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
     reference: revised,
     threads: [],
+  });
+  await read(
+    bob,
+    thread,
+    options(bob, {
+      kind: 'resolved',
+      operationId: 'after-publication',
+      reason: 'Time updated',
+    }),
+  );
+  expect(await read(alice, requests, post(requestReview))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+    record: { state: 'placed' },
   });
   const history = {
     version: TASK_ROOM_SHARED_WORK_VERSION,

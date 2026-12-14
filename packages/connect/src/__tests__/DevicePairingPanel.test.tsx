@@ -19,10 +19,16 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   encodeDevicePairingPayload,
   loadPendingExchange,
+  observePendingPairingApproval,
   type PendingPairingExchange,
   savePendingExchange,
   setNativePairingExchangeTransport,
 } from '../core/devicePairing';
+import {
+  claimPendingPairingExchange,
+  restoreHeldPairingExchanges,
+  settlePendingPairingExchange,
+} from '../core/pendingPairingExchangeJournal';
 import {
   HostDevicePairingPanel,
   JoinDevicePairingPanel,
@@ -499,43 +505,99 @@ describe('device pairing panels', () => {
     expect(document.body.textContent).not.toContain('pending-proof');
   });
 
-  test('hands a submitted request to persistent connection chrome without exposing a credential', async () => {
-    const onApprovalPending = vi.fn();
-    mockRequesterFetch().mockResolvedValueOnce(
-      response(
-        {
-          environmentId: 'environment-direct',
-          offerId: 'offer-direct',
-          proof: 'proof-direct',
-          requestId: 'request-direct',
-          expiresAt: Date.now() + 60_000,
-        },
-        202,
-      ),
-    );
+  test.each([
+    { replacement: false, outcome: 'clears the waiting number' },
+    { replacement: true, outcome: 'keeps a newer waiting number' },
+  ])(
+    'Stop waiting $outcome and preserves the in-flight exchange for review',
+    async ({ replacement }) => {
+      const endpoint = window.location.origin;
+      const approval = () =>
+        observePendingPairingApproval(endpoint, Date.now());
+      const onApprovalPending = vi.fn(
+        (pending: PendingPairingExchange) => pending,
+      );
+      mockRequesterFetch().mockResolvedValueOnce(
+        response(
+          {
+            environmentId: 'environment-direct',
+            offerId: 'offer-direct',
+            proof: 'proof-direct',
+            requestId: 'request-direct',
+            expiresAt: Date.now() + 60_000,
+          },
+          202,
+        ),
+      );
 
-    render(
-      <JoinDevicePairingPanel
-        initialMode="direct"
-        onPaired={vi.fn()}
-        onCancel={vi.fn()}
-        onApprovalPending={onApprovalPending}
-      />,
-    );
+      render(
+        <JoinDevicePairingPanel
+          initialMode="direct"
+          onPaired={vi.fn()}
+          onCancel={vi.fn()}
+          onApprovalPending={onApprovalPending}
+        />,
+      );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
 
-    await waitFor(() =>
-      expect(onApprovalPending).toHaveBeenCalledWith(
-        expect.objectContaining({
-          endpoint: window.location.origin,
-          requestId: 'request-direct',
-          requestKind: 'direct',
-        }),
-      ),
-    );
-    expect(document.body.textContent).not.toContain('proof-direct');
-  });
+      await waitFor(() =>
+        expect(onApprovalPending).toHaveBeenCalledWith(
+          expect.objectContaining({
+            endpoint: window.location.origin,
+            requestId: 'request-direct',
+            requestKind: 'direct',
+          }),
+        ),
+      );
+      expect(document.body.textContent).not.toContain('proof-direct');
+      expect(approval()?.matchNumber).toBe(MATCH_NUMBER);
+
+      const [pending] = onApprovalPending.mock.calls[0];
+      await act(async () => {
+        expect(await claimPendingPairingExchange(pending)).toBe('claimed');
+      });
+      if (replacement) {
+        // A second tab submitted a new request before the first panel closed.
+        savePendingExchange({
+          ...pending,
+          requestId: 'replacement',
+          offerId: 'replacement-offer',
+          proof: 'replacement-proof',
+          matchNumber: '123456',
+        });
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }));
+
+      if (replacement) {
+        expect(approval()).toMatchObject({
+          requestId: 'replacement',
+          matchNumber: '123456',
+        });
+      } else {
+        expect(approval()).toBeNull();
+      }
+      expect(loadPendingExchange(endpoint, 'direct')).toMatchObject({
+        requestId: pending.requestId,
+        exchangeAttempt: true,
+      });
+      expect(await restoreHeldPairingExchanges()).toEqual({
+        status: 'available',
+        held: [{ ...pending, exchangeAttempt: true }],
+      });
+
+      // A late poll must not revive a cancelled request or hide its replacement.
+      expect(await settlePendingPairingExchange(pending, 'unconsumed')).toBe(
+        true,
+      );
+      expect(approval()?.requestId).toBe(
+        replacement ? 'replacement' : undefined,
+      );
+      expect(loadPendingExchange(endpoint, 'direct')?.requestId).toBe(
+        replacement ? 'replacement' : undefined,
+      );
+    },
+  );
 
   test('exposes the selected pairing method to assistive technology', () => {
     installCamera();
@@ -4493,6 +4555,42 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     expect(created).toEqual([]);
     expect(screen.queryByTestId('pairing-qr')).toBeNull();
   });
+});
+
+test('Stop waiting preserves a newer request before polling starts', async () => {
+  const endpoint = 'https://station.example.test';
+  mockRequesterFetch().mockResolvedValueOnce(
+    response(
+      {
+        environmentId: 'environment-direct',
+        offerId: 'offer-direct',
+        proof: 'proof-direct',
+        requestId: 'request-direct',
+        expiresAt: Date.now() + 60_000,
+      },
+      202,
+    ),
+  );
+  render(
+    <JoinDevicePairingPanel
+      initialMode="direct"
+      directEndpoint={endpoint}
+      directLabel="Kontour"
+      onApprovalPending={(request) => request}
+      onPaired={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+  const stop = await screen.findByRole('button', { name: 'Stop waiting' });
+  const pending = loadPendingExchange(endpoint, 'direct');
+  if (!pending) throw new Error('Expected the direct request to be stored');
+  const approval = () => observePendingPairingApproval(endpoint, Date.now());
+  expect(approval()?.requestId).toBe(pending.requestId);
+
+  savePendingExchange({ ...pending, requestId: 'replacement' });
+  fireEvent.click(stop);
+  expect(approval()?.requestId).toBe('replacement');
 });
 
 test('a pairing code connects, and an approval wait stays in place while the caller owns completion', async () => {

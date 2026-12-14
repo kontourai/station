@@ -1,0 +1,13 @@
+{
+  "revision": "56697fc5c5903af15dc9f87b50beee0867129f7f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the saved default below the two setup actions, chooser visibility and the default tag. Updated the steps. Focused tests cover saving a choice, the new grouping and expansion state. In light and dark production fixtures at 390 and 1440 px, opening the chooser focused its select and Cancel returned focus to Change default with the draft intact.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/home/__tests__/FoundEngines.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked Getting Started, Starter Work and onboarding. Change default is now with the saved default beneath the setup links. Setup actions keep their routes, the same picker still opens in place, and only choosing an Agent saves a default. No change to Starter Work creation. Verified the chooser and focus with local browser fixtures, without live authentication.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Getting Started, Starter Work and onboarding. Change default is now with the saved default beneath the setup links. Setup actions keep their routes, the same picker still opens in place, and only choosing an Agent saves a default. No change to Starter Work creation. Verified the chooser and focus with local browser fixtures, without live authentication.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Getting Started, Starter Work and onboarding. Change default is now with the saved default beneath the setup links. Setup actions keep their routes, the same picker still opens in place, and only choosing an Agent saves a default. No change to Starter Work creation. Verified the chooser and focus with local browser fixtures, without live authentication.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]}
+  ]
+}

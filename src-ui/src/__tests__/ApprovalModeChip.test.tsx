@@ -215,16 +215,14 @@ describe('ApprovalModeChip', () => {
       name: /^approval mode: ask first\./i,
     });
     expect(codexChip.getAttribute('aria-label')).toMatch(
-      /^Approval mode: Ask first\. Station approvals do not apply\./,
+      /^Approval mode: Ask first\. Station approvals depend on tool delivery\./,
     );
     expect(codexChip.getAttribute('title')).toBe(
-      'Approval: Ask first. Station approvals do not apply.',
+      'Approval: Ask first. Station approvals depend on tool delivery.',
     );
     await openSheet();
     expect(
-      screen.getByText(
-        /handles its own approvals; Station's rules aren't used/,
-      ),
+      screen.getByText(/With the Codex browser and device tools preview/),
     ).toBeTruthy();
   });
 

@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { pairingScopePresetString } from '@kontourai/station-contracts';
 import type { AppConfig } from '@kontourai/station-contracts/config';
+import type { ExistingSetupImportPreview } from '@kontourai/station-sdk/setup-imports';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -11,6 +12,9 @@ import {
 } from '@testing-library/react';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+const mobile = vi.hoisted(() => vi.fn());
+vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: mobile }));
 
 const build = vi.hoisted(() => ({ endpoint: '' }));
 vi.mock(
@@ -27,6 +31,23 @@ const bridge = vi.hoisted(() => ({
   config: {} as AppConfig,
 }));
 const imports = vi.hoisted(() => ({
+  preview: vi.fn(),
+  prompts: {
+    id: 'codex-preview',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    expiresAt: '2026-12-01T00:15:00.000Z',
+    entries: ['review', 'ship'].map((skillName) => ({
+      id: skillName,
+      name: `${skillName}.md`,
+      size: 32,
+      digest: 'a'.repeat(64),
+      skillName,
+      collision: false,
+      warnings: [],
+    })),
+    excluded: {},
+    warnings: [],
+  } satisfies ExistingSetupImportPreview,
   result: { data: undefined, isLoading: false } as {
     data: Array<{ id: string; available: boolean }> | undefined;
     isLoading: boolean;
@@ -53,6 +74,13 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 vi.mock('@kontourai/station-sdk/setup-imports-query', () => ({
   useSetupImportSourcesQuery: () => imports.result,
+  useCreateSetupImportPreviewMutation: () => ({
+    mutate: imports.preview,
+    data: imports.prompts,
+  }),
+  useReviewSetupImportTargetsMutation: () => ({ isPending: false }),
+  useApplySetupImportMutation: () => ({ isPending: false }),
+  useRollbackSetupImportMutation: () => ({ isPending: false }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -70,25 +98,6 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 vi.mock('../../../../../src-server/telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
   usageTelemetryOutcomes: { add: vi.fn() },
-}));
-// The dialog has its own tests; here it only has to open and close.
-vi.mock('../../setup/CodexPromptImportDialog', () => ({
-  CodexPromptImportDialog: ({
-    open,
-    onClose,
-    existingSkillNames,
-  }: {
-    open: boolean;
-    onClose: () => void;
-    existingSkillNames: readonly string[];
-  }) =>
-    open ? (
-      <div role="dialog" aria-label="Import" data-names={existingSkillNames}>
-        <button type="button" onClick={onClose}>
-          Close Codex import
-        </button>
-      </div>
-    ) : null,
 }));
 
 // Server owners compile in their own lane; load the real fixture without
@@ -330,7 +339,9 @@ const available = (codexPrompts: boolean) => {
 };
 
 beforeEach(() => {
+  mobile.mockReturnValue(true);
   bridge.request.mockClear();
+  imports.preview.mockClear();
   resetHomeCardDismissals();
   build.endpoint = '';
   available(true);
@@ -387,21 +398,26 @@ test('only one card shows, and closing each one reveals the next, once', async (
   }
 });
 
-test('without Codex prompts the apps tip follows usage sharing', async () => {
-  available(false);
-  const host = await hostFixture();
-  const { view } = mount(host);
-  try {
-    await screen.findByTestId('usage-sharing-card');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss usage sharing' }),
-    );
-    await screen.findByTestId('apps-tip');
-    expect(shown()).toEqual(['apps-tip']);
-  } finally {
-    await finish(host, view);
-  }
-});
+test.each([true, false])(
+  'only phones need the apps tip after usage sharing (mobile %s)',
+  async (isMobile) => {
+    mobile.mockReturnValue(isMobile);
+    available(false);
+    const host = await hostFixture();
+    const { view } = mount(host);
+    try {
+      await screen.findByTestId('usage-sharing-card');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Dismiss usage sharing' }),
+      );
+      await waitFor(() =>
+        expect(shown()).toEqual(isMobile ? ['apps-tip'] : []),
+      );
+    } finally {
+      await finish(host, view);
+    }
+  },
+);
 
 test('a refused Codex prompts check, as for anyone but the operator, offers nothing', async () => {
   imports.result = { data: undefined, isLoading: false };
@@ -682,10 +698,20 @@ test('the Codex offer names the computer, opens the import and is made once', as
       'Station found a Codex prompts folder on Studio Mac. Nothing is imported until you choose.',
     );
 
+    expect(imports.preview).not.toHaveBeenCalled();
     fireEvent.click(within(offer).getByRole('button', { name: 'Import…' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Import' });
-    // The dialog plans skill names against the ones that exist.
-    expect(dialog.getAttribute('data-names')).toBe('Review,ship');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Import your Codex prompts as skills',
+    });
+    expect(imports.preview).toHaveBeenCalledWith('codex-prompts');
+    // Both a saved skill name and a skill with only an id are reserved.
+    await waitFor(() => {
+      for (const name of ['review', 'ship']) {
+        expect(
+          within(dialog).getByRole('textbox', { name: `New name for ${name}` }),
+        ).toHaveProperty('value', `${name}-codex`);
+      }
+    });
 
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Close Codex import' }),
