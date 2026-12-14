@@ -1,5 +1,5 @@
-import { Empty, Skeleton } from '@kontourai/ui/react';
-import React, { type ReactNode, useEffect, useState } from 'react';
+import { Badge, Empty, Input, Skeleton } from '@kontourai/ui/react';
+import React, { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActionControl } from './ActionControl';
 import './AutoSelectModal.css';
 import { PackageDialog } from './PackageDialog';
@@ -22,6 +22,7 @@ interface AutoSelectModalProps<T = any> {
   items: AutoSelectItem<T>[];
   loading?: boolean;
   emptyMessage?: string;
+  error?: ReactNode;
   onSelect: (item: AutoSelectItem<T>) => void;
   onClose: () => void;
   renderIcon?: (item: AutoSelectItem<T>) => ReactNode;
@@ -36,6 +37,7 @@ export function AutoSelectModal<T = any>({
   items,
   loading = false,
   emptyMessage = 'No items found',
+  error,
   onSelect,
   onClose,
   renderIcon,
@@ -43,12 +45,13 @@ export function AutoSelectModal<T = any>({
   showCancel = false,
 }: AutoSelectModalProps<T>) {
   const [search, setSearch] = useState('');
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string>();
+  const selectedRow = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (isOpen) {
       setSearch('');
-      setSelectedIndex(0);
+      setSelectedId(undefined);
     }
   }, [isOpen]);
 
@@ -63,16 +66,28 @@ export function AutoSelectModal<T = any>({
       item.description?.toLowerCase().includes(query),
   );
 
+  const selectedIndex =
+    loading || !filteredItems.length
+      ? -1
+      : Math.max(
+          0,
+          filteredItems.findIndex((item) => item.id === selectedId),
+        );
+  useEffect(() => {
+    if (selectedIndex >= 0)
+      selectedRow.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedIndex]);
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
+    const selected = filteredItems[selectedIndex];
+    if (!selected) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((prev) => Math.min(prev + 1, filteredItems.length - 1));
-    } else if (e.key === 'ArrowUp') {
+      const next = selectedIndex + (e.key === 'ArrowDown' ? 1 : -1);
+      setSelectedId(filteredItems[next]?.id ?? selected.id);
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      setSelectedIndex((prev) => Math.max(prev - 1, 0));
-    } else if (e.key === 'Enter' && filteredItems[selectedIndex]) {
-      e.preventDefault();
-      onSelect(filteredItems[selectedIndex]);
+      onSelect(selected);
     }
   };
 
@@ -91,53 +106,45 @@ export function AutoSelectModal<T = any>({
         )
       }
       headerContent={
-        <input
+        <Input
           type="text"
           aria-label={placeholder || 'Search'}
           placeholder={placeholder}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
-            // A new query is a new list: the highlight returns to its
-            // first row instead of pointing past a shorter list.
-            setSelectedIndex(0);
+            setSelectedId(undefined);
           }}
           onKeyDown={handleKeyDown}
-          className="auto-select-modal__search"
+          className="auto-select__search"
         />
       }
     >
-      <div className="auto-select-modal__content">
+      <div className="auto-select__results">
+        {!loading && error}
         {loading ? (
-          // A non-verbal wait: kit skeleton rows hold the list's shape instead
-          // of a bespoke "Loading..." sentence (the SHELL-13 rule). The
-          // accessible name carries the wait for screen readers without
-          // printing a wait sentence on screen.
           <div
-            className="auto-select-modal__loading"
+            className="auto-select__loading"
             role="status"
             aria-label="Loading items"
           >
             {Array.from({ length: 4 }, (_, i) => (
-              <div className="auto-select-modal__skeleton-row" key={i}>
+              <div className="auto-select__skeleton-row" key={i}>
                 <Skeleton
                   variant="circle"
-                  className="auto-select-modal__skeleton-icon"
+                  className="auto-select__skeleton-icon"
                 />
-                <span className="auto-select-modal__skeleton-lines">
+                <span className="auto-select__skeleton-lines">
                   <Skeleton variant="line" />
                   <Skeleton
                     variant="line"
-                    className="auto-select-modal__skeleton-line--short"
+                    className="auto-select__skeleton-line--short"
                   />
                 </span>
               </div>
             ))}
           </div>
-        ) : filteredItems.length === 0 ? (
-          // Two different facts. A source with nothing in it keeps the
-          // caller's own message; a search that matched nothing in a source
-          // that has items says so and offers the way back.
+        ) : error && !items.length ? null : filteredItems.length === 0 ? (
           <div role="status">
             {items.length > 0 && query ? (
               <Empty
@@ -150,7 +157,7 @@ export function AutoSelectModal<T = any>({
                     size="sm"
                     onClick={() => {
                       setSearch('');
-                      setSelectedIndex(0);
+                      setSelectedId(undefined);
                     }}
                   >
                     Clear search
@@ -167,48 +174,45 @@ export function AutoSelectModal<T = any>({
               type="button"
               key={item.id}
               onClick={() => onSelect(item)}
-              onMouseEnter={() => setSelectedIndex(idx)}
-              className={`auto-select-modal__item ${idx === selectedIndex ? 'auto-select-modal__item--selected' : ''}`}
+              ref={idx === selectedIndex ? selectedRow : undefined}
+              onMouseMove={() => setSelectedId(item.id)}
+              onFocus={() => setSelectedId(item.id)}
+              className="auto-select__item"
+              data-selected={idx === selectedIndex}
             >
               {renderIcon && (
-                <div className="auto-select-modal__icon">
-                  {renderIcon(item)}
-                </div>
+                <div className="auto-select__icon">{renderIcon(item)}</div>
               )}
 
-              <div className="auto-select-modal__item-content">
-                <div className="auto-select-modal__item-header">
-                  <div className="auto-select-modal__item-title">
+              <div className="auto-select__item-content">
+                <div className="auto-select__item-header">
+                  <div className="auto-select__item-title">
                     {item.isActive && (
-                      <span className="auto-select-modal__active-indicator">
-                        ●
-                      </span>
+                      <span className="auto-select__active-indicator">●</span>
                     )}
-                    {item.title}
-                    {item.badge && (
-                      <span className="auto-select-modal__badge">
-                        {item.badge}
-                      </span>
-                    )}
+                    <span>{item.title}</span>
+                    {item.badge && <Badge value={item.badge} />}
                   </div>
                   {item.timestamp && (
-                    <div className="auto-select-modal__timestamp">
+                    <div className="auto-select__timestamp">
                       {item.timestamp}
                     </div>
                   )}
                 </div>
 
                 {item.subtitle && (
-                  <div className="auto-select-modal__subtitle">
-                    {item.subtitle}
-                  </div>
+                  <div className="auto-select__subtitle">{item.subtitle}</div>
                 )}
                 {item.description && (
-                  <div className="auto-select-modal__description">
+                  <div className="auto-select__description">
                     {item.description}
                   </div>
                 )}
-                {renderMetadata?.(item)}
+                {renderMetadata && (
+                  <div className="auto-select__metadata">
+                    {renderMetadata(item)}
+                  </div>
+                )}
               </div>
             </button>
           ))

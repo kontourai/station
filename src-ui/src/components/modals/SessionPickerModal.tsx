@@ -4,8 +4,8 @@ import {
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { relativeTimeFromIso } from '../../utils/relativeTime';
+import { ErrorState } from '../state/ErrorState';
 import { type AutoSelectItem, AutoSelectModal } from './AutoSelectModal';
-import './SessionPickerModal.css';
 
 interface SessionPickerModalProps {
   isOpen: boolean;
@@ -27,7 +27,10 @@ export function SessionPickerModal({
   projects,
   activeConversationIds = [],
 }: SessionPickerModalProps) {
-  const inventoryQuery = useConversationInventoryQuery({ enabled: isOpen });
+  const inventoryQuery = useConversationInventoryQuery({
+    enabled: isOpen,
+    retry: false,
+  });
   const conversations = useMemo(
     () =>
       [...(inventoryQuery.data ?? [])]
@@ -68,21 +71,20 @@ export function SessionPickerModal({
       placeholder="Search chats…"
       items={items}
       loading={inventoryQuery.isLoading}
-      // archive#771: `AutoSelectModal` (published by the SDK) has no error
-      // affordance of its own — only `loading`/`emptyMessage`, both plain
-      // strings, so there is no button slot to wire a real retry into. A
-      // settled read failure used to fall straight through to the SAME "No
-      // conversations found" an actually-empty inventory shows; the smallest
-      // defensible fix within that constraint is honest copy naming the
-      // affordance that actually exists. This modal is conditionally mounted
-      // by its parent (`ChatDockModalStack`: `{showSessionPicker && (...)}`),
-      // so closing and reopening it unmounts/remounts the whole tree —
-      // `useConversationInventoryQuery({ enabled: isOpen })` genuinely
-      // refetches on that remount, not a fabricated "try again."
-      emptyMessage={
-        inventoryQuery.isError
-          ? 'Could not load conversations. Close and reopen to try again.'
-          : 'No conversations found'
+      emptyMessage="No conversations found"
+      error={
+        inventoryQuery.isError && (
+          <ErrorState
+            variant="compact"
+            title={
+              conversations.length
+                ? "Couldn't refresh chats"
+                : "Couldn't load chats"
+            }
+            onRetry={() => void inventoryQuery.refetch()}
+            retrying={inventoryQuery.isFetching}
+          />
+        )
       }
       onSelect={async (item) => {
         const conversation = item.metadata!;
@@ -97,11 +99,7 @@ export function SessionPickerModal({
         const messageCount = item.metadata?.messageCount;
         if (!messageCount) return null;
 
-        return (
-          <div className="session-picker__message-count">
-            {messageCount} {messageCount === 1 ? 'message' : 'messages'}
-          </div>
-        );
+        return `${messageCount} ${messageCount === 1 ? 'message' : 'messages'}`;
       }}
     />
   );

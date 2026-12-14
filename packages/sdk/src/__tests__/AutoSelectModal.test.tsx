@@ -100,6 +100,35 @@ describe('AutoSelectModal', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  test('Enter follows the highlighted item across refreshes and ignores loading rows', () => {
+    installKeyboardViewport();
+    const first = { id: 'one', title: 'First session' };
+    const second = { id: 'two', title: 'Second session' };
+    const props = {
+      isOpen: true,
+      title: 'Open chat',
+      onSelect: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <AutoSelectModal {...props} items={[first, second]} />,
+    );
+    const search = screen.getByRole('textbox');
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    rerender(<AutoSelectModal {...props} items={[second, first]} />);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(props.onSelect).toHaveBeenLastCalledWith(second);
+
+    rerender(<AutoSelectModal {...props} loading items={[first]} />);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(props.onSelect).toHaveBeenCalledOnce();
+    rerender(<AutoSelectModal {...props} items={[]} />);
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    rerender(<AutoSelectModal {...props} items={[first]} />);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(props.onSelect).toHaveBeenLastCalledWith(first);
+  });
+
   test('typing a query returns the keyboard selection to the first match', () => {
     installKeyboardViewport();
     const onSelect = vi.fn();
