@@ -218,7 +218,13 @@
 
     "src-ui/src/components/chat-dock/ChatDock.tsx",
 
-    "src-ui/src/views/HomeView.tsx"
+    "src-ui/src/views/HomeView.tsx",
+
+    "src-desktop/src/plugin_bundle_protocol.rs",
+
+    "src-ui/src/layouts/index.tsx",
+
+    "src-server/routes/plugins/__tests__/plugin-public-routes.test.ts"
   ],
 
   "checks": [
