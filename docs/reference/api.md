@@ -10486,9 +10486,12 @@ exercise the composed runtime and plan editing.
 
 On a personal host, the **Device lab** preview offers
 `GET /api/mobile-devices/toolchain/lab?projectSlug=...` for account labels,
-remaining minutes, queue positions and reservations. The operator can omit
-the Project to manage providers. Project access requires a current admin or
-owner. No regular share is required. The disabled route answers 404 with
+remaining minutes, queue positions and reservations. Each slot can include
+`usage.dailyMinutes` and `usage.projects` with today's requested minutes by
+current Project slug. A Project query includes only that Project's row.
+The operator can omit the Project to see all rows and manage providers.
+Project access requires a current admin or owner. No regular share is
+required. The disabled route answers 404 with
 `feature_preview_disabled`.
 
 `POST` to the same path requires `terminal:operate` and a person. The

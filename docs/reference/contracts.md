@@ -2588,7 +2588,9 @@ ceiling, and the `postcondition-failed` refusal. A foreground result does not
 prove an app handled a URL; a staged artifact is not an installation receipt.
 The mobile-device entry also defines `DeviceLabAccount` for setup,
 `DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
-for display. Only account setup takes a secret. Listing a slot does not
+for display. A slot's optional `usage` contains the daily limit and requested
+minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 

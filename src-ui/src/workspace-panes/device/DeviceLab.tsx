@@ -10,9 +10,11 @@ import { useMobileDeviceInventoryQuery } from '@kontourai/station-sdk/mobile-dev
 import { Select } from '@kontourai/ui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import {
+  ChartGlyph,
   GlobeGlyph,
   LockGlyph,
   PhoneGlyph,
@@ -120,6 +122,12 @@ export default function DeviceLab({ scope, projectSlug, onClose }: Props) {
     </Dialog>
   );
 }
+const views = {
+  Reservations: TimeGlyph,
+  Usage: ChartGlyph,
+  Accounts: LockGlyph,
+  Providers: SettingsGlyph,
+};
 function LabPanel({
   scope,
   project,
@@ -132,9 +140,7 @@ function LabPanel({
   onClose: () => void;
 }) {
   const inputId = useId();
-  const [page, setPage] = useState<'Reservations' | 'Accounts' | 'Providers'>(
-    'Reservations',
-  );
+  const [page, setPage] = useState<keyof typeof views>('Reservations');
   const [confirm, setConfirm] = useState<{
     title: string;
     message: string;
@@ -153,7 +159,7 @@ function LabPanel({
     queryFn: async ({ signal }) =>
       read<DeviceLabView>(await getJson(url, { requestScope: scope, signal })),
     retry: false,
-    refetchInterval: page === 'Reservations' ? 8000 : false,
+    refetchInterval: page === 'Reservations' || page === 'Usage' ? 8000 : false,
   });
   const action = useMutation({
     gcTime: 0,
@@ -222,14 +228,15 @@ function LabPanel({
         </Button>
       </div>
       <fieldset className="device-lab__tabs" aria-label="Device lab views">
-        {(['Reservations', 'Accounts', 'Providers'] as const).map((view) => {
+        {(Object.keys(views) as Array<keyof typeof views>).map((view) => {
           if (view === 'Providers' && !operator) return null;
-          const Icon =
-            view === 'Reservations'
-              ? TimeGlyph
-              : view === 'Accounts'
-                ? LockGlyph
-                : SettingsGlyph;
+          if (
+            view === 'Usage' &&
+            page !== 'Usage' &&
+            !slots.some((slot) => slot.usage)
+          )
+            return null;
+          const Icon = views[view];
           return (
             <Button
               key={view}
@@ -305,7 +312,8 @@ function LabPanel({
             send={send}
           />
         )}
-        {page !== 'Providers' &&
+        {page === 'Usage' && <Usage slots={slots} />}
+        {(page === 'Reservations' || page === 'Accounts') &&
           slots.map((slot) => {
             const mine =
               slot.owner === 'operator' ? operator : slot.granted || operator;
@@ -455,6 +463,53 @@ function LabPanel({
     </div>
   );
 }
+function Usage({ slots }: { slots: Slot[] }) {
+  return (
+    <>
+      <div>
+        <strong>Minutes requested today</strong>
+        <small>Resets at midnight UTC. Provider charges may differ.</small>
+      </div>
+      {!slots.length && <small>No connected accounts or pools.</small>}
+      {slots.map(
+        ({ id, label, platform, provider, usage, remainingMinutes }) => {
+          if (!usage)
+            return <small key={id}>{label} · Usage unavailable</small>;
+          const left = `${remainingMinutes} of ${usage.dailyMinutes} min left`;
+          const other =
+            usage.dailyMinutes -
+            remainingMinutes -
+            usage.projects.reduce((sum, row) => sum + row.minutes, 0);
+          return (
+            <section key={id} aria-label={label}>
+              <DeviceThumbnail device={{ name: label, platform }}>
+                {providers[provider][0]} · {left}
+              </DeviceThumbnail>
+              <AllowanceMeter
+                label={label}
+                leftText={left}
+                left={(100 * remainingMinutes) / usage.dailyMinutes}
+              />
+              {usage.projects.map(({ slug, minutes }) => (
+                <div className="device-lab__row" key={slug}>
+                  <span>{slug}</span>
+                  <strong>{minutes} min</strong>
+                </div>
+              ))}
+              {other > 0 && (
+                <div className="device-lab__row">
+                  <span>Other usage</span>
+                  <strong>{other} min</strong>
+                </div>
+              )}
+            </section>
+          );
+        },
+      )}
+    </>
+  );
+}
+
 function Reservation({
   slot,
   enabled,
