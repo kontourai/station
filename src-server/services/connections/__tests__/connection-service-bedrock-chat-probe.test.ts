@@ -118,19 +118,16 @@ describe('Bedrock chat-probe reasons', () => {
 
     expect(streamTextMock, 'the chat probe never ran').toHaveBeenCalled();
     expect(result.healthy).toBe(false);
-    // The action is kept — it is the whole diagnostic value and identifies
-    // nobody.
-    expect(result.reason).toContain('bedrock:InvokeModelWithResponseStream');
-    expect(result.reason).toContain('arn:[redacted]');
+    expect(result.reason).toBe(
+      'Check the address and the key, then try again.',
+    );
     expect(result.reason).not.toContain('123456789012');
     expect(result.reason).not.toContain('assumed-role/StationRole');
     expect(result.reason).not.toMatch(/arn:aws:/);
 
-    // ...and the receipt the UI renders carries the redacted text, not the
-    // original: this is stored evidence, not a one-off response body.
     const [view] = await service.listModelConnections();
     const reason = view?.readinessEvidence?.check?.reason ?? '';
-    expect(reason).toContain('arn:[redacted]');
+    expect(reason).toBe(result.reason);
     expect(reason).not.toContain('123456789012');
     expect(reason).not.toMatch(/arn:aws:/);
   });

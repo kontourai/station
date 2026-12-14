@@ -4658,6 +4658,9 @@ naming this route.
 
 `POST /api/connections/:id/test` returns `{success: true, data}` with
 `healthy`, `status`, `prerequisites`, and optional `reason`/`checkedAt`.
+For model providers, the test and saved check receipts use fixed failure
+messages selected from the available status, code or failure category.
+Transport error text is excluded from `reason` and the readiness summary.
 This is a readiness/health check, not the separate bounded-turn smoke at
 `POST /api/connections/:id/smoke`. A false `healthy` value remains a successful
 HTTP response describing an unsuccessful check. Unknown connections return 404;
