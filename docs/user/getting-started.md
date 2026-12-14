@@ -683,16 +683,17 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, choose **Agent** in
-**Run settings** and select that Station; the dialog becomes **Continue
-elsewhere**. Pick its engine and
-one of its Projects, then **Continue on <Station>**. A new chat opens there,
-and its Agent gets this chat's messages as context. The new chat shows messages
-from the handoff on; this chat keeps the earlier ones. Its first message is your
-draft or a short catch-up request. Files are not copied: the picker lists uncommitted changes and unpushed
-commits that stay on this machine, so commit and push first if you need them.
-The original chat stays here. If Station can't confirm the move, **Retry
-safely** reuses the same request and never creates a second chat. A Station
+To continue an existing chat on a paired Station, wait for its reply and
+any queued messages to finish. Choose **Agent** in **Run settings** and select
+the other Station. In **Continue elsewhere**, pick an engine and Project,
+then choose **Continue on <Station>**. If the chat changes during the check,
+review the latest reply and try again.
+
+The new chat starts with a text copy of recent messages. Its first request
+is your draft or a short catch-up request. The original chat, files and
+provider credentials stay here. The picker lists uncommitted changes and
+unpushed commits. Commit and push first if you need them on the other machine.
+If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
 you added with a device sign-in can't take a chat: pair it as a Station from
 the Station menu first.
 

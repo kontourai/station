@@ -487,7 +487,7 @@ describe('Project room message activity migration', () => {
     }
     const db = openPrivateSqlite(roomsPath(home), 'Project rooms');
     try {
-      expect(version(db)).toBe(3);
+      expect(version(db)).toBe(4);
       expect(tables(db)).toEqual(
         expect.arrayContaining([
           'project_room_activity',
