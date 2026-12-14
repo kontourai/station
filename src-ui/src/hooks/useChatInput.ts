@@ -270,6 +270,13 @@ export function useChatInput({
     [setDraft],
   );
 
+  const resolvedBindingStatus = useMemo(
+    () =>
+      bindingStatus ??
+      resolveBindingStatus({ agent: currentAgent, chatState: activeChatState }),
+    [bindingStatus, currentAgent, activeChatState],
+  );
+
   // Slash commands
   const { commands: slashCommands } = useSlashCommands(
     agentSlug,
@@ -290,18 +297,7 @@ export function useChatInput({
       const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
-        bindingStatus:
-          bindingStatus ??
-          resolveBindingStatus({
-            agent: currentAgent,
-            chatState: activeChatState,
-            globalModels: availableModels.map((model) => ({
-              id: model.id,
-              name: model.name,
-              originalId: model.originalId ?? model.id,
-              capabilities: model.capabilities,
-            })),
-          }),
+        bindingStatus: resolvedBindingStatus,
         autocomplete: {
           openModel,
           openNewChat: onOpenNewChat,
@@ -330,9 +326,7 @@ export function useChatInput({
       closeAll,
       onInputCleared,
       availableModels,
-      bindingStatus,
-      currentAgent,
-      activeChatState,
+      resolvedBindingStatus,
     ],
   );
 
@@ -405,18 +399,6 @@ export function useChatInput({
     resolvedTurnModel.kind === 'override'
       ? resolvedTurnModel.modelId
       : activeChatState?.model;
-  const resolvedBindingStatus =
-    bindingStatus ??
-    resolveBindingStatus({
-      agent: currentAgent,
-      chatState: activeChatState,
-      globalModels: availableModels.map((model) => ({
-        id: model.id,
-        name: model.name,
-        originalId: model.originalId ?? model.id,
-        capabilities: model.capabilities,
-      })),
-    });
   const support = resolvedBindingStatus.capabilityState;
   const runtimeHasSessionOptions = availableModels.some((model) => {
     const capabilities = model.capabilities;
