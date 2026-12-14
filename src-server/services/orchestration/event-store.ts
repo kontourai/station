@@ -3053,6 +3053,7 @@ export class EventStore {
     slot:
       | 'appendEventInsert'
       | 'appendEventInsertOrIgnore'
+      | 'appendEventWriterReservation'
       | 'appendEventHighWaterUpdate'
       | 'eventContentInsert',
     sql: string,
@@ -3064,6 +3065,9 @@ export class EventStore {
 
   private appendEventInsert?: ReturnType<EventStore['db']['prepare']>;
   private appendEventInsertOrIgnore?: ReturnType<EventStore['db']['prepare']>;
+  private appendEventWriterReservation?: ReturnType<
+    EventStore['db']['prepare']
+  >;
   private appendEventHighWaterUpdate?: ReturnType<EventStore['db']['prepare']>;
   /** Persisted with this store so issued cursors survive a Station restart. */
   private readonly declaredOutputCursorKey: Buffer;
@@ -6127,11 +6131,10 @@ export class EventStore {
     // A read-first savepoint cannot upgrade under a peer writer: SQLite
     // refuses that upgrade without consulting busy_timeout. Acquire the
     // writer first while leaving the cursor and savepoint lifetime unchanged.
-    this.db
-      .prepare(
-        'UPDATE orchestration_stream_identity SET high_water = high_water WHERE singleton = 1',
-      )
-      .run();
+    this.writeStatement(
+      'appendEventWriterReservation',
+      'UPDATE orchestration_stream_identity SET high_water = high_water WHERE singleton = 1',
+    ).run();
   }
 
   private openAppendEventSavepoint(): void {
@@ -6140,12 +6143,10 @@ export class EventStore {
   }
 
   private readPersistedEventObservedAt(eventId: string): string | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT observed_at, typeof(observed_at) AS observed_at_type
+    const row = this.readStatement(
+      `SELECT observed_at, typeof(observed_at) AS observed_at_type
            FROM orchestration_events WHERE id = ?`,
-      )
-      .get(eventId) as
+    ).get(eventId) as
       | { observed_at?: unknown; observed_at_type?: unknown }
       | undefined;
     if (!row) return undefined;
@@ -20813,13 +20814,11 @@ export class EventStore {
   }
 
   private nextSequence(threadId: string): number {
-    const row = this.db
-      .prepare(
-        `SELECT COALESCE(MAX(sequence), 0) AS max_sequence
+    const row = this.readStatement(
+      `SELECT COALESCE(MAX(sequence), 0) AS max_sequence
          FROM orchestration_events
          WHERE thread_id = ?`,
-      )
-      .get(threadId) as { max_sequence: number };
+    ).get(threadId) as { max_sequence: number };
     return row.max_sequence + 1;
   }
 
@@ -20830,12 +20829,10 @@ export class EventStore {
    * insert or rollback leaves it unchanged.
    */
   private nextGlobalSequence(): number {
-    const row = this.db
-      .prepare(
-        `SELECT high_water AS max_sequence
+    const row = this.readStatement(
+      `SELECT high_water AS max_sequence
          FROM orchestration_stream_identity WHERE singleton = 1`,
-      )
-      .get() as { max_sequence: number };
+    ).get() as { max_sequence: number };
     return row.max_sequence + 1;
   }
 }
