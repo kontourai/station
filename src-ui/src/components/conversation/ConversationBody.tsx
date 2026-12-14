@@ -117,16 +117,16 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import { HtmlReplyChoiceDraftContext } from '../chat/ChatInteractionContexts';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
-import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';

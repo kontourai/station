@@ -19,7 +19,7 @@ import { createHtmlReplyRoutes } from '../../../../../src-server/routes/orchestr
 import { BoardStore } from '../../../../../src-server/services/board/board-store.js';
 import { createHtmlReplyPages } from '../../../../../src-server/services/orchestration/html-reply-pages.js';
 import { conversationPartToContentParts } from '../../../hooks/orchestration/conversationTranscriptParts';
-import { HtmlReplyChoiceDraftContext } from '../HtmlReplyActionsContext';
+import { HtmlReplyChoiceDraftContext } from '../ChatInteractionContexts';
 import { MessageContent } from '../message-bubble/MessageContent';
 import { PublishedHtmlReply } from '../PublishedHtmlReply';
 import { StreamingMessageView } from '../StreamingMessage';

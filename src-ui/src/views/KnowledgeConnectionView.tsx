@@ -15,6 +15,7 @@ import {
   CloseGlyph,
   FolderGlyph,
 } from '../components/icons/Glyph';
+import { useScopedRecallAuthority } from '../components/KnowledgeSourceSearch';
 import { PageGroup, PageGroupList } from '../components/PageGroup';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
@@ -32,6 +33,7 @@ import {
   findModelConnectionById,
   getKnowledgeInventory,
 } from './connectionInventory';
+import { KnowledgeSearchPanel } from './KnowledgeSearchPanel';
 import './KnowledgeConnectionView.css';
 import './editor-layout.css';
 
@@ -47,16 +49,10 @@ function projectKnowledgePath(slug: string): string {
   return `${getPathForView({ type: 'project-edit', slug })}?section=knowledge`;
 }
 
-/**
- * Knowledge, as one status page: whether agents can search your files, the
- * model that makes them searchable, what has been indexed and when, and where
- * each kind of knowledge is set up. There is nothing to add here. The store
- * the index lives in is a built-in default nobody changes, so it sits behind
- * Advanced.
- */
 export function KnowledgeConnectionView() {
   const { navigate } = useNavigation();
 
+  const authority = useScopedRecallAuthority();
   const connectionsQuery = useConnectionsQuery();
   const statusQuery = useGlobalKnowledgeStatusQuery();
   const projectsQuery = useScopedProjectsQuery();
@@ -149,8 +145,19 @@ export function KnowledgeConnectionView() {
 
   return (
     <>
-      <div className="knowledge-status page-columns">
+      <div
+        className={
+          authority ? 'knowledge-status' : 'knowledge-status page-columns'
+        }
+      >
         <div className="page-columns__main">
+          {authority && (
+            <KnowledgeSearchPanel
+              key={JSON.stringify([authority.apiBase, authority.authorityKey])}
+              authority={authority}
+              indexReady={!failed && searchOn}
+            />
+          )}
           {loading ? (
             <Skeleton variant="block" />
           ) : failed || !status ? (
@@ -176,18 +183,22 @@ export function KnowledgeConnectionView() {
               headingAs="h2"
               title={
                 <span className="knowledge-status__title">
-                  Agents can search your files
+                  {authority ? 'Agent index' : 'Agents can search your files'}
                   <StatusChip tone={searchOn ? 'positive' : 'neutral'}>
                     {searchOn ? 'On' : 'Off'}
                   </StatusChip>
                 </span>
               }
               description={
-                searchOn
-                  ? 'Station turns project files and your saved notes into a search index agents can look things up in.'
-                  : blocked
-                    ? `No search model is ready, so search is off. ${blocked.name} can't be used until it's fixed.`
-                    : 'Search is off until Station has a model that can make search embeddings.'
+                authority
+                  ? blocked
+                    ? `Check the connection for ${blocked.name}.`
+                    : undefined
+                  : searchOn
+                    ? 'Station turns project files and your saved notes into a search index agents can look things up in.'
+                    : blocked
+                      ? `No search model is ready, so search is off. ${blocked.name} can't be used until it's fixed.`
+                      : 'Search is off until Station has a model that can make search embeddings.'
               }
               actions={
                 <Button onClick={() => navigate(changeSearchModelPath)}>
@@ -426,14 +437,16 @@ export function KnowledgeConnectionView() {
             )}
           </div>
         </div>
-        <aside className="page-columns__aside">
-          <PageSection title="If search is off" headingAs="h2">
-            <p className="knowledge-status__quiet-block">
-              Agents still work but cannot look things up. Turning it on needs a
-              model that makes embeddings, such as Ollama or OpenAI.
-            </p>
-          </PageSection>
-        </aside>
+        {!authority && (
+          <aside className="page-columns__aside">
+            <PageSection title="If search is off" headingAs="h2">
+              <p className="knowledge-status__quiet-block">
+                Agents still work but cannot look things up. Turning it on needs
+                a model that makes embeddings, such as Ollama or OpenAI.
+              </p>
+            </PageSection>
+          </aside>
+        )}
       </div>
       <DiscardModal />
     </>

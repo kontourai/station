@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { chatBelongsToStation } from '../../connections/station-state';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ChatSession } from '../../types';
+import { SkillQuestionContext } from '../chat/ChatInteractionContexts';
 import { LazyBoundary } from '../LazyBoundary';
-import { SkillQuestionContext } from './SkillQuestionContext';
 import './skill-experiences.css';
 
 const loadSkillExperiencePanel = () =>

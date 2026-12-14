@@ -4,10 +4,11 @@ import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { AutopilotGrantSettings } from '../AutopilotGrantSettings';
 import {
-  AutopilotGrantSettings,
   AutopilotPostureControl,
-} from '../AutopilotGrantSettings';
+  DraftAutopilotSection,
+} from '../AutopilotPostureControl';
 
 let previewEnabled = true;
 
@@ -32,6 +33,29 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 beforeEach(() => {
   previewEnabled = true;
   vi.clearAllMocks();
+});
+
+test('the draft shows Autopilot as off only when available with no duration selected', () => {
+  const onPick = vi.fn();
+  const { rerender } = render(
+    <DraftAutopilotSection blocked={false} selection={{ onPick }} />,
+  );
+  expect(screen.getByText('Autopilot · Off')).toBeTruthy();
+
+  rerender(
+    <DraftAutopilotSection
+      blocked={false}
+      selection={{ seconds: 3600, onPick }}
+    />,
+  );
+  expect(screen.queryByText('Autopilot · Off')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: '1 hour', pressed: true }),
+  ).toBeTruthy();
+
+  rerender(<DraftAutopilotSection blocked selection={{ onPick }} />);
+  expect(screen.queryByText('Autopilot · Off')).toBeNull();
+  expect(screen.getByText('Managed by your organization.')).toBeTruthy();
 });
 
 test('renders active autopilot grants in Settings and chat posture control with stop action', async () => {

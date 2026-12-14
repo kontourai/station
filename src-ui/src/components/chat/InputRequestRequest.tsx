@@ -4,7 +4,7 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRequestRows';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
-import { useGuidedQuestion } from '../skill-experiences/SkillQuestionContext';
+import { useGuidedQuestion } from '../skill-experiences/useGuidedQuestion';
 import { InputRequestCard } from './InputRequestCard';
 import { InputRequestUrlCard } from './InputRequestUrlCard';
 

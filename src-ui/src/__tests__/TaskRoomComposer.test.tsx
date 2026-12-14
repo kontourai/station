@@ -396,6 +396,114 @@ test('send attaches the latest saved brief by default and request-only is explic
   expect(mocks.agent.mock.calls[1][0].context).toBeUndefined();
 });
 
+test('a reviewed brief survives reload and changes require a new choice before Send', async () => {
+  mocks.brief.description = 'Release scope';
+  const first = render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+  fireEvent.click(
+    screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
+  );
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'Investigate' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
+  const preview = await screen.findByRole('dialog', { name: 'Task brief' });
+  for (const field of ['Shared objective', 'Release scope', 'Agreed brief.']) {
+    expect(within(preview).getByText(field)).toBeTruthy();
+  }
+  fireEvent.click(within(preview).getByText('Version details'));
+  expect(within(preview).getByText('revision-1')).toBeTruthy();
+  fireEvent.click(within(preview).getByRole('button', { name: 'Done' }));
+  first.unmount();
+  const recovery = window.sessionStorage.getItem(
+    'station-task-room-draft-recovery-v1',
+  );
+  expect(recovery).not.toContain('Agreed brief.');
+  mocks.brief = {
+    ...mocks.brief,
+    digest: 'b'.repeat(64),
+    description: 'Updated scope',
+  };
+  mocks.refetch.mockResolvedValue({
+    data: { context: mocks.brief },
+    isError: false,
+  });
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Restore saved draft' }));
+  attachScreenshot(screen.getByRole('textbox'), 'drop');
+  await screen.findByRole('img', { name: 'screen.png' });
+  const send = screen.getByRole('button', { name: 'Ask Researcher' });
+  await waitFor(() => expect(send.matches(':disabled')).toBe(false));
+  fireEvent.click(send);
+  const update = await screen.findByRole('dialog', { name: 'Brief changed' });
+  expect(within(update).getByText('Updated scope')).toBeTruthy();
+  expect(mocks.upload).not.toHaveBeenCalled();
+  expect(mocks.agent).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(update).getByRole('button', { name: 'Close brief preview' }),
+  );
+  expect(screen.getByDisplayValue('Investigate')).toBeTruthy();
+  fireEvent.click(send);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Use updated brief' }),
+  );
+  expect(mocks.agent).not.toHaveBeenCalled();
+  fireEvent.click(send);
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(mocks.agent.mock.calls[0][0]).toMatchObject({
+    agentId: 'researcher',
+    prompt: 'Investigate',
+    attachments: await mocks.upload.mock.results[0].value,
+    context: {
+      version: 'station.task-room-context/v1',
+      digest: 'b'.repeat(64),
+    },
+  });
+});
+
+test('a failed brief preview cannot show cached text and the request can still omit it', async () => {
+  render(<TaskRoomComposer {...props} />);
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: '@res', selectionStart: 4 },
+  });
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'Check this' },
+  });
+  mocks.refetch.mockResolvedValueOnce({
+    data: { context: mocks.brief },
+    isError: true,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
+  await screen.findByText(/Task brief is unavailable/);
+  expect(screen.queryByText('Agreed brief.')).toBeNull();
+  expect(mocks.agent).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Leave out brief' }),
+  );
+  expect(screen.queryByRole('button', { name: 'Preview brief' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Ask Researcher' }));
+  await waitFor(() => expect(mocks.agent).toHaveBeenCalledOnce());
+  expect(mocks.agent.mock.calls[0][0].context).toBeUndefined();
+});
+
+test('losing room read access hides an open brief and prevents another inspection', async () => {
+  const view = render(<TaskRoomComposer {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Ask an agent' }));
+  fireEvent.click(
+    screen.getByRole('option', { name: /^Researcher Agent @researcher\b/ }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Preview brief' }));
+  expect(await screen.findByText('Agreed brief.')).toBeTruthy();
+  view.rerender(
+    <TaskRoomComposer {...props} readable={false} writable={false} />,
+  );
+  expect(screen.queryByText('Agreed brief.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Preview brief' })).toBeNull();
+  expect(mocks.agent).not.toHaveBeenCalled();
+});
+
 test('an authority change during latest-brief preflight retains the draft and invokes no agent', async () => {
   let release!: (value: unknown) => void;
   mocks.refetch.mockImplementationOnce(

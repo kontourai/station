@@ -11,9 +11,10 @@ const reads: Record<string, string> = {
     export const useAppendProjectTaskRoomHumanMessageMutation = () => ({});
     export const useSubmitTaskRoomAgentRequestMutation = () => ({});
     export const useTaskRoomAgentOptionsQuery = () => ({data:{targets:[{id:'researcher',name:'Researcher',ready:true},{id:'writer',name:'Documentation and accessibility reviewer',ready:true}]}});
-    export const useTaskRoomAgentRequestsQuery = () => ({data:{records:[],context:{
+    const data = {records:[],context:{title:'Booking',
       documentRevision:'rev-3', digest:'abc', text:'## Goal\\nBook an appointment in one step\\n## Done when\\n- [ ] No double bookings\\n- [ ] Rescheduling keeps the original time until confirmed'
-    }}});
+    }};
+    export const useTaskRoomAgentRequestsQuery = () => ({data,refetch:async()=>({data})});
   `,
   ProjectTaskRoomContext:
     'export const useProjectTaskRoomContext=()=>({live:{participants:[]}})',
@@ -130,6 +131,12 @@ test.each([390, 1440])(
             });
         };
         await message.fill('Keep the calendar.');
+        const preview = page.getByRole('button', { name: 'Preview brief' });
+        await preview.click();
+        const brief = page.getByRole('dialog', { name: 'Task brief' });
+        await brief.getByText('Booking', { exact: true }).waitFor();
+        await brief.getByRole('button', { name: 'Done' }).click();
+        expect(await message.inputValue()).toBe('Keep the calendar.');
         await trigger.click();
         const menu = page.getByRole('menu', { name: 'Task references' });
         const action = page.getByRole('menuitem', { name: 'Task context' });
@@ -139,7 +146,7 @@ test.each([390, 1440])(
         expect(box.x).toBeGreaterThanOrEqual(0);
         expect(box.x + box.width).toBeLessThanOrEqual(width);
         if (width === 390)
-          for (const item of [trigger, action, recipient, send])
+          for (const item of [trigger, action, recipient, preview, send])
             expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(
               44,
             );

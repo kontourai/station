@@ -16,9 +16,9 @@ import { useResolvedThemeMode } from '../../hooks/useResolvedThemeMode';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { describeReadFailure, SkeletonBlock } from '../state';
+import { HtmlReplyChoiceDraftContext } from './ChatInteractionContexts';
 import { HtmlReply } from './HtmlReply';
 import { HtmlReplyActions } from './HtmlReplyActions';
-import { HtmlReplyChoiceDraftContext } from './HtmlReplyActionsContext';
 
 export function PublishedHtmlReply({
   reference,

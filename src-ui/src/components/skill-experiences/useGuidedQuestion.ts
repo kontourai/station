@@ -1,10 +1,6 @@
-import type { SkillExperienceSessionInvocationV1 } from '@kontourai/station-contracts/skill-experience';
-import { createContext, useContext } from 'react';
+import { useContext } from 'react';
 import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRequestRows';
-
-// Presentation only. The request card still owns the draft and response.
-export const SkillQuestionContext =
-  createContext<SkillExperienceSessionInvocationV1 | null>(null);
+import { SkillQuestionContext } from '../chat/ChatInteractionContexts';
 
 export function useGuidedQuestion(request: PendingApprovalRequest) {
   const stage = useContext(SkillQuestionContext);

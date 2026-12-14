@@ -1281,9 +1281,12 @@ has answered, is not continued. An Automation's run is never continued or
 replayed: the scheduler records a run whose owner died after invocation as
 `indeterminate` (`reconcileDeadClaims` in
 [`scheduler-ledger.ts`](../../../src-server/services/scheduling/scheduler-ledger.ts)),
-while a turn that run had already queued on the conversation inbox is still
-placed at the next start. `isStationRestartContinuationTurn` marks that turn **Continued after
-restart** in the transcript. Evidence for the continuation:
+while an already queued turn can still reach the conversation inbox at
+the next start. Standing Agent routines also require the original active
+scheduler claim, current home access and matching instructions and notes.
+The inbox refuses a routine whose claim has settled.
+`isStationRestartContinuationTurn` marks a continued Task or delegation
+turn **Continued after restart** in the transcript. Evidence for the continuation:
 `restart-continuation.test.ts` (real service, inbox and production start port
 across two restarts) and `MessageBubble.stationRestartContinuation.test.tsx`. Evidence: `turn-dispatch-origin.test.ts` (real service and event
 store, early engine start), `client-origin-propagation.test.ts`,
