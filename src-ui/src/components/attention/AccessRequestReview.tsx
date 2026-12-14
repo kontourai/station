@@ -212,11 +212,10 @@ export function AccessRequestReview({
           ? request.deviceName + ' asks to send work here'
           : request.deviceName + ' is asking to connect'
       }
-      closeLabel="Close access request"
+      closeLabel={busy ? undefined : 'Close access request'}
       overlayClassName="responsive-sheet"
       onClose={onClose}
       dismissible={!busy}
-      hideClose={busy}
       initialFocusRef={mode === 'here' ? input : undefined}
       initialFocusPolicy={mode === 'here' && !viewResult ? 'always' : 'panel'}
       footer={

@@ -1,7 +1,7 @@
 /**
  * #2093 — incremental re-highlight for growing streamed code blocks.
  *
- * A streamed block arrives flush by flush (~80ms), and every flush used to
+ * A streamed block arrives in batches, and every flush used to
  * re-tokenize the whole block: worker cost per block was O(frames × length),
  * and each intermediate full-code key entered the page-wide LRU (see the
  * cache-flush note on `highlight-client.ts`). This store resumes tokenization

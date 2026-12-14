@@ -2757,6 +2757,17 @@ kinds such as `proposed-change` and `gate-review` refuse acknowledgement.
 eligible pending update whose version matches. The response includes
 `data.saved`. A changed, unavailable or ineligible row returns `saved: false`.
 
+When `currentSessionId` identifies a readable current Session, only that
+Session can contribute a `session-failed` item for the conversation. If it
+failed too, `earlierFailureCount` counts the earlier failure rows it replaces
+and `earlierFailureThreadIds` identifies their stored turn notifications by
+thread. The current Session supplies the item's id, version, link and cause.
+A Session without a readable successor keeps its own item.
+
+The optional `failure` carries the terminal error's classified `kind` and any
+provider-supplied ISO `retryAfter` instant. The readable reason stays in
+`body`. Older hosts can omit all three new fields.
+
 With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
 Feature previews**:
 

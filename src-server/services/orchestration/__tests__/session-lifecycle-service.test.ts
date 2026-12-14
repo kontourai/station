@@ -2283,3 +2283,113 @@ describe('a recovery abort without an invocationId', () => {
     expect(activeTurnIdForEvents([start, engineAbort])).toBe('turn-1');
   });
 });
+
+describe('the terminal runtime.error classifies the failure it names', () => {
+  const base = {
+    provider: 'opencode' as const,
+    threadId: 'thread-classified',
+    sessionId: 'thread-classified',
+  };
+  const session = {
+    provider: 'opencode',
+    threadId: 'thread-classified',
+    status: 'running' as const,
+    createdAt: '2026-12-07T10:00:00.000Z',
+    updatedAt: '2026-12-07T10:00:00.000Z',
+  };
+  const started = {
+    ...base,
+    eventId: 'evt-1',
+    createdAt: '2026-12-07T10:00:01.000Z',
+    method: 'turn.started',
+    turnId: 'turn-1',
+    prompt: 'go',
+  } as CanonicalRuntimeEvent;
+  const failed = (extra: Record<string, unknown>) =>
+    ({
+      ...base,
+      eventId: 'evt-2',
+      createdAt: '2026-12-07T10:00:02.000Z',
+      method: 'runtime.error',
+      severity: 'error',
+      message: 'Usage limit reached for 5 hour.',
+      turnId: 'turn-1',
+      ...extra,
+    }) as CanonicalRuntimeEvent;
+
+  test('a classified error carries its kind and a valid retry instant beside its reason', () => {
+    const projection = projectSessionLifecycle({
+      session,
+      events: [
+        started,
+        failed({
+          kind: 'quota_exhausted',
+          retryable: false,
+          failurePhase: 'refused',
+          retryAfter: '2026-12-08T00:33:59.000Z',
+        }),
+      ],
+    });
+    expect(projection.lifecycleState).toBe('failed');
+    expect(projection.blockedReason).toBe('Usage limit reached for 5 hour.');
+    expect(projection.terminalFailure).toEqual({
+      kind: 'quota_exhausted',
+      retryAfter: '2026-12-08T00:33:59.000Z',
+    });
+  });
+
+  test('an unparseable retry time is dropped, never guessed', () => {
+    const projection = projectSessionLifecycle({
+      session,
+      events: [
+        started,
+        failed({
+          kind: 'rate_limited',
+          retryAfter: '2026-12-07 17:33:59 local',
+        }),
+      ],
+    });
+    expect(projection.terminalFailure).toEqual({ kind: 'rate_limited' });
+  });
+
+  test('a later crash does not inherit the previous turn’s usage limit', () => {
+    const projection = projectSessionLifecycle({
+      session,
+      events: [
+        started,
+        failed({ kind: 'quota_exhausted' }),
+        {
+          ...base,
+          eventId: 'next',
+          createdAt: '2026-12-07T10:01:00.000Z',
+          method: 'turn.started',
+          turnId: 'turn-2',
+        },
+        {
+          ...base,
+          eventId: 'exit',
+          createdAt: '2026-12-07T10:01:01.000Z',
+          method: 'session.exited',
+          exitCode: 1,
+          reason: 'error',
+        },
+      ],
+    });
+    expect(projection.lifecycleState).toBe('failed');
+    expect(projection.blockedReason).toBe(
+      'Session process exited with code 1.',
+    );
+    expect(projection.terminalFailure).toBeUndefined();
+  });
+
+  test('an unclassified error or an unknown kind carries no classification', () => {
+    for (const extra of [{}, { kind: 'made_up_kind' }]) {
+      const projection = projectSessionLifecycle({
+        session,
+        events: [started, failed(extra)],
+      });
+      expect(projection.blockedReason).toBe('Usage limit reached for 5 hour.');
+      expect(projection.terminalFailure).toBeUndefined();
+    }
+  });
+});

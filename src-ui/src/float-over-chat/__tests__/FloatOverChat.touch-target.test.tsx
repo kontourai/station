@@ -218,6 +218,7 @@ test.each([
         'Make floating window smaller',
         'Make floating window larger',
         'Minimize floating browser',
+        'End browser session for everyone',
         'Close floating browser',
       ]);
       const measure = async (state: string) => {

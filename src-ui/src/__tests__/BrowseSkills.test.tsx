@@ -105,8 +105,11 @@ function mount() {
 test('Browse shows catalogue skills, the Added marker and the shared source explanation', async () => {
   mount();
   expect(
-    (await screen.findByRole('button', { name: /Review notes/ })).textContent,
-  ).toContain('Added');
+    await screen.findByRole('button', {
+      name: 'Review notes',
+      description: /Added/,
+    }),
+  ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Check release' })).toBeTruthy();
   expect(
     screen.getByText('Adding a skill doesn’t give it to any agent yet.'),
@@ -156,8 +159,8 @@ test('Remove asks first and Cancel leaves the skill installed', async () => {
   expect(writes).toEqual([]);
   fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
   expect(
-    screen.getByRole('button', { name: /Review notes/ }).textContent,
-  ).toContain('Added');
+    screen.getByRole('button', { name: 'Review notes', description: /Added/ }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   fireEvent.click(
     within(screen.getByRole('alertdialog')).getByRole('button', {

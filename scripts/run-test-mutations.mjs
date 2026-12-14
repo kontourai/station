@@ -41,6 +41,23 @@ export function removeEmptyRender(source) {
 }
 export const MUTATIONS = [
   {
+    id: 'device-agent-activity',
+    test: 'src-server/routes/__tests__/device-agent.routes.test.ts',
+    failure:
+      'key, text and app activity reach the stream without private payloads or fabricated coordinates',
+    files: [
+      {
+        path: 'src-server/services/devices/device-automation.ts',
+        change: (source) =>
+          exactReplace(
+            source,
+            'selected.entry.hub.publishAgentActivity({ generation: 0, kind });',
+            'void kind;',
+          ),
+      },
+    ],
+  },
+  {
     id: 'codex-unbound-workspace',
     test: 'src-server/providers/__tests__/codex-adapter.test.ts',
     failure:

@@ -1,7 +1,7 @@
 .skill-experience-form,
-.skill-experience-panel {
+.skill-experience-panel__details:not([hidden]) {
   display: grid;
-  gap: var(--k-space-4);
+  gap: var(--k-space-2);
   min-width: 0;
 }
 
@@ -77,11 +77,32 @@
 }
 
 .skill-experience-panel {
-  padding: var(--k-space-4);
+  min-width: 0;
+  padding: var(--k-space-1) var(--k-space-3);
+  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--k-line);
   background: var(--k-panel);
 }
 
+.skill-experience-panel__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+.skill-experience-panel__heading h2 {
+  min-width: 0;
+}
+.skill-experience-panel__heading .disclosure-toggle {
+  max-width: 100%;
+  font-weight: 600;
+}
+.skill-experience-panel__details:not([hidden]):not(:empty) {
+  padding-block: var(--k-space-2);
+}
+.skill-experience-panel p {
+  margin: 0;
+}
 .skill-experience-panel h2,
 .skill-experience-panel h3 {
   margin: 0;
@@ -118,26 +139,22 @@
   max-height: 35vh;
   overflow: auto;
 }
-.skill-experience-workspace[data-presentation="alongside"] {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-}
 .skill-experience-workspace[data-presentation="alongside"]
-  > .skill-experience-panel {
+  > .skill-experience-panel:has(
+    .skill-experience-panel__details:not([hidden])
+  ) {
   max-height: none;
   border-right: 1px solid var(--k-line);
 }
 
-.skill-experience-panel__presentation {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-2);
-  border: 0;
-  margin: 0;
-  padding: 0;
+.skill-experience-workspace[data-presentation="alongside"]:has(
+  .skill-experience-panel__details:not([hidden])
+) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  grid-auto-rows: minmax(0, 1fr);
 }
-.skill-experience-panel__mode,
+
 .skill-experience-form__attachment {
   display: flex;
   align-items: center;
@@ -152,4 +169,19 @@
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-sm);
   padding: var(--k-space-2);
+}
+
+.skill-experience-panel__heading select {
+  font: inherit;
+  font-size: var(--k-text-sm);
+  min-width: 0;
+  width: auto;
+  padding-block: var(--k-space-1);
+}
+.skill-experience-panel__heading :is(select, button) {
+  min-height: var(--touch-target-min, var(--st-control-h));
+}
+.skill-experience-panel__heading select:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
 }

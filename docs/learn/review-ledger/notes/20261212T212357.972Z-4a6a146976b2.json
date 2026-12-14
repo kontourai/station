@@ -1,0 +1,27 @@
+{
+  "revision": "d0f5523e0d96799c04d47c02746fa0d2f752c0bd",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Running now and delegated activity paths against the chat, placement and responsive guides. Work and Details still pass the same connection and session to the Agents pane. Deferring that pane until a running list mounts changes startup cost only. The shared loading and retry boundary does not change navigation, commands, layout, settings, plugins or API contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

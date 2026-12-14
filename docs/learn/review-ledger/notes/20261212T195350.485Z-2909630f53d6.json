@@ -1,0 +1,25 @@
+{
+  "revision": "4523de6a2324e3a03acc62a721cbbbcdb1f535d4",
+
+  "notes": [
+    {"path":"README.md","note":"Reviewed the invited Project instructions against the setup link. Sign-in requirements, local hosting and guest onboarding remain unchanged. The operator shortcut now follows the current preview state.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the invited Project instructions against the setup link. Sign-in requirements, local hosting and guest onboarding remain unchanged. The operator shortcut now follows the current preview state.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the invited Project instructions against the setup link. Sign-in requirements, local hosting and guest onboarding remain unchanged. The operator shortcut now follows the current preview state.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared AccessSection and its mounted and browser tests. When the preview is off the operator can open Feature previews. Sharing setup opens System when enabled. A failed preview lookup retains the System fallback. No change to step-up approval or invitation authority.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/people/__tests__/InviteFlow.test.tsx","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared AccessSection and its mounted and browser tests. When the preview is off the operator can open Feature previews. Sharing setup opens System when enabled. A failed preview lookup retains the System fallback. No change to step-up approval or invitation authority.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/project-settings/AccessSection.tsx","src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared AccessSection and its mounted and browser tests. When the preview is off the operator can open Feature previews. Sharing setup opens System when enabled. A failed preview lookup retains the System fallback. No change to step-up approval or invitation authority.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Inspected the updated responsive inventory for account entry, the 390px invitation captures and the operator setup test. These record trailing action placement in the existing Button and wrapping row pattern without changing shared styles, server responsibilities or token contracts.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Inspected the updated responsive inventory for account entry, the 390px invitation captures and the operator setup test. These record trailing action placement in the existing Button and wrapping row pattern without changing shared styles, server responsibilities or token contracts.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Inspected the updated responsive inventory for account entry, the 390px invitation captures and the operator setup test. These record trailing action placement in the existing Button and wrapping row pattern without changing shared styles, server responsibilities or token contracts.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Inspected the updated responsive inventory for account entry, the 390px invitation captures and the operator setup test. These record trailing action placement in the existing Button and wrapping row pattern without changing shared styles, server responsibilities or token contracts.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

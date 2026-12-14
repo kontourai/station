@@ -6,7 +6,10 @@ import type {
 } from './input-request.js';
 import type { NotificationAction } from './notification.js';
 import type { RequestAnswerability } from './orchestration.js';
-import type { ProviderFailureCode } from './provider-failure.js';
+import type {
+  ProviderFailureCode,
+  SessionFailureClassification,
+} from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
@@ -393,6 +396,20 @@ export interface SessionFailedAttentionItem extends AttentionItemBase {
   failureCode?: string;
   /** Delegation target, else the assigned agent slug — whichever the session recorded. */
   agent?: string;
+  /**
+   * The engine's own classification of the failure that ended the session,
+   * from the same terminal `runtime.error` that supplied `body`. Absent when
+   * the engine did not classify it (older records, plugin engines, exits);
+   * `body` stays the readable fallback.
+   */
+  failure?: SessionFailureClassification;
+  /**
+   * Failed earlier Sessions of this item's conversation, folded into this
+   * item rather than listed beside it. Absent (never 0) when there are none.
+   */
+  earlierFailureCount?: number;
+  /** Readable failed threads whose stored turn notifications this row also represents. */
+  earlierFailureThreadIds?: string[];
 }
 
 /**

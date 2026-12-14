@@ -272,3 +272,46 @@ describe('PeerReadinessService', () => {
     expect(peak).toBeLessThanOrEqual(2);
   });
 });
+
+test('overlapping inventories, dispatch and live checks share one limit and coalesce the same target', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let active = 0;
+  let peak = 0;
+  const calls: string[] = [];
+  const service = new PeerReadinessService({
+    concurrency: 2,
+    fetch: async (input) => {
+      const id = new URL(String(input)).hostname.split('.')[0]!;
+      calls.push(id);
+      active += 1;
+      peak = Math.max(peak, active);
+      await held;
+      active -= 1;
+      return Response.json({ schemaVersion: 1, environmentId: id });
+    },
+  });
+  const target = (environmentId: string) => ({
+    environmentId,
+    apiBase: `https://${environmentId}.test`,
+  });
+  const first = service.probeAll([target('a'), target('b')]);
+  const other = service.probeAll([target('c'), target('d')]);
+  const dispatch = service.probe(target('e'), { revalidateFailures: true });
+  const same = service.checkNow(target('a'));
+  const queued = service.checkNow(target('c'));
+  const extra = service.checkNow(target('x'));
+  release();
+  expect(same).toBeDefined();
+  expect(queued).toBeUndefined();
+  expect(extra).toBeUndefined();
+  const [a, b, e, joined] = await Promise.all([first, other, dispatch, same]);
+  expect(joined).toBe(a[0]);
+  expect([...a, ...b, e].map((answer) => answer.status)).toEqual(
+    Array(5).fill('online'),
+  );
+  expect(calls.sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+  expect(peak).toBe(2);
+});

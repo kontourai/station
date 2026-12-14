@@ -126,7 +126,9 @@
 
     "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
 
-    "src-ui/src/components/attention/ExactRequestInline.tsx"
+    "src-ui/src/components/attention/ExactRequestInline.tsx",
+
+    "src-ui/src/utils/approvalModeDescription.ts"
   ],
 
   "checks": [

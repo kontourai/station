@@ -2145,6 +2145,40 @@ test('the explained failure and the redacted scheduler notice offer their own st
   );
 });
 
+test('Mark done includes the earlier failed sessions but leaves another chat alone', async () => {
+  attention.items = [
+    failed('nightly', {
+      earlierFailureCount: 1,
+      earlierFailureThreadIds: ['previous'],
+      failure: { kind: 'quota_exhausted', retryAfter: '2099-01-01T10:00:00Z' },
+    }),
+  ];
+  notifications = ['nightly', 'previous', 'other'].map((threadId) =>
+    stored({
+      id: threadId,
+      title: 'Failure in ' + threadId,
+      category: 'turn-failed',
+      metadata: { threadId },
+    }),
+  );
+  mount();
+  expect(screen.getByText(/^Resets /)).toBeTruthy();
+  expect(screen.getByText('Failure in other')).toBeTruthy();
+  expect(screen.queryByText('Failure in previous')).toBeNull();
+  expect(screen.queryByText('Failure in nightly')).toBeNull();
+  const row = screen
+    .getByText('Failed 2 times in this chat')
+    .closest<HTMLElement>('.notification-history__row');
+  fireEvent.click(within(row!).getByRole('button', { name: 'More actions' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark done' }));
+  await settleUndo();
+  expect(complete.mock.calls.map(([target]) => target.id).sort()).toEqual([
+    'nightly',
+    'previous',
+    'session-failed:nightly',
+  ]);
+});
+
 test('folds the coded failing turn once and leaves an older uncoded failure in the same thread', async () => {
   attention.items = [
     failed('nightly', {

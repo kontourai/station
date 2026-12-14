@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-contracts/managed-model-binding';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
+import { MISSING_PROVIDER_CAPABILITIES } from '../../domain/file-storage-adapter.js';
 import {
   createEmbeddingProvider,
   createLLMProvider,
@@ -528,15 +529,24 @@ function classifyManagedProviderConnection(
       const connection = providerConnections.find(
         (candidate) => candidate.id === binding.declaredConnectionId,
       );
+      const name = connection?.name || binding.declaredConnectionId;
+      let reason: string;
+      if (!connection) {
+        const source = binding.source === 'explicit' ? 'Configured' : 'Default';
+        reason = `${source} LLM provider connection '${name}' is unavailable.`;
+      } else if (connection.enabled === false) {
+        reason = `Provider '${name}' is disabled.`;
+      } else if (MISSING_PROVIDER_CAPABILITIES in connection) {
+        reason = `Provider '${name}' has not reported its capabilities.`;
+      } else if (!connection.capabilities.includes('llm')) {
+        reason = `Provider '${name}' has no language model capability.`;
+      } else {
+        reason = `Provider '${name}' is unavailable.`;
+      }
       return {
         kind: 'invalid',
         declaredConnectionId: binding.declaredConnectionId,
-        reason:
-          connection?.capabilities.length === 0
-            ? `Provider '${connection.name || connection.id}' has not reported its capabilities.`
-            : binding.source === 'explicit'
-              ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
-              : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
+        reason,
       };
     }
     case 'none':

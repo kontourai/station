@@ -53,11 +53,11 @@ import {
   afterInitialStartup,
   initialStartupIsActive,
 } from '../lib/startup-presentation';
+import { isPendingPairingRequest } from '../utils/attention';
 import {
   attentionKindLabel,
-  isPendingPairingRequest,
-} from '../utils/attention';
-import { notificationCategoryLabel } from '../utils/notificationLabels';
+  notificationCategoryLabel,
+} from '../utils/notificationLabels';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,

@@ -53,21 +53,23 @@ import {
   initialStartupIsActive,
 } from '../../lib/startup-presentation';
 import {
-  attentionKindLabel,
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
-  isPeerHostedAttentionItem,
-  peerAttentionElsewhereText,
-  peerRequestDecision,
-  sessionFailedIdentity,
 } from '../../utils/attention';
 import {
   isPlainLeftClick,
   navigateToAttentionTarget,
   openThenAcknowledge,
 } from '../../utils/attentionOpen';
+import { attentionKindLabel } from '../../utils/notificationLabels';
 import { formatNotificationTime } from '../../utils/notifications';
+import {
+  isPeerHostedAttentionItem,
+  peerAttentionElsewhereText,
+  peerRequestDecision,
+} from '../../utils/peerAttention';
+import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
@@ -103,6 +105,7 @@ import {
   ACKNOWLEDGE_ATTENTION_ACTION,
   DISMISS_NOTIFICATION_ACTION,
 } from './notificationRowActions';
+import { SessionFailureFacts } from './SessionFailureFacts';
 
 /** Recorded on a decision taken from the inbox. See `proposedChangeDecision`. */
 const INBOX_DECISION_SURFACE = 'notifications';
@@ -292,6 +295,7 @@ function SessionFailedDetail({
       >
         {cause}
       </div>
+      <SessionFailureFacts item={item} className="attention-item__detail" />
       {details && (
         <details className="attention-item__raw" data-testid="attention-raw">
           <summary>Details</summary>

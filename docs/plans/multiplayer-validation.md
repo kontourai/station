@@ -40,18 +40,18 @@ shared execution, attribution and recovery pass together.
 
 ## Evidence by journey
 
-Read each row independently. The evidence column describes the December
-11, 2026 source review and local checks below. Check the candidate build
+Read each row independently. The evidence column covers December 11–13,
+2026 source review and development builds. Check the candidate build
 again before changing release copy. **No journey here has independent
 first-time user evidence.**
 
 | Journey | Strongest evidence in this assessment | Next observation needed |
 | --- | --- | --- |
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
-| Send one answer | [Browser control](../../src-ui/src/components/chat/ShareAnswerButton.tsx) and [route tests](../../src-server/routes/share/__tests__/answer-share-routes.test.ts) separately | Open an expiring [answer link](../user/sharing-answers.md) from an independent browser. Check what the reader sees, then verify expiry and revocation. This link grants no commenting rights. |
-| Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on one host with API setup and host approval | Start with sharing off. Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
+| Send one answer | At `0b650f7379`, an [unpaired Chromium reader](../../tests/answer-share-live.spec.ts) on the same Mac saw only the answer and limited provenance. Reopening in the same tab after revocation or expiry cleared the answer. | Have a first-time reader open the [link](../user/sharing-answers.md) on another device. Check whether both people understand that it grants no replies and revocation cannot recall a delivered copy. |
+| Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The guest test separately checks an unsent draft. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
-| Withdraw access | Guest history refusal after unsharing and a separate membership removal. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Revoke while idle, typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
+| Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
 | Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). Shared Task execution is unavailable. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
 | Review and approve | [Review and comment work](https://github.com/kontourai/station/issues/4137) and [shared approval plan](https://github.com/kontourai/station/issues/4139) | Bind a review to one version. Two eligible people answer a pending decision. Observe one effect and the same actor and outcome for both. |
@@ -124,6 +124,64 @@ The observations below span several revisions. They do not qualify a release.
   the operator withdrew the linked Task, the other one remained available.
   The email draft, dismissal and offline checks used a controlled transport.
 
+## Three-computer checks on December 12, 2026
+
+The operator used a development build on macOS. Separate Chromium browsers
+on Linux and Windows used different local accounts. Playwright Core 1.65.1
+connected through private SSH forwards. The operator approved the displayed
+numbers with the host CLI. The test used the Device editor for the Commenter
+and the API for the Viewer. This setup measures behavior across machines.
+It cannot measure whether two people understand the flow without coaching.
+
+- At `f8e2f324f9`, the Viewer could read the discussion and the server
+  refused a valid write. After withdrawal, the Windows Brief remained on
+  screen past the 15-second check. The idle heartbeat was 30 seconds.
+  The host now closes the exact publication's streams on withdrawal.
+- At `1c1e66ae03`, both guests received the messages. After the operator
+  closed the invitation, the sharing panel still covered **Edit brief**.
+  The new test uses an ordinary pointer click and checks focus on return.
+- At `411b2b2927`, the three-machine Chromium case passed without retries.
+  The operator closed the invitation and edited the Brief. Both guests
+  saw the change. The Commenter kept a focused draft. Both open views
+  cleared within 15 seconds of withdrawal, both saved links refused the
+  old publication and the other Task stayed published. Removing the
+  Commenter's membership left the account and approved browser intact.
+- At `759cf37abe`, the member link opened the original publication on
+  Windows without another invitation or approval. The Commenter cancelled
+  a voluntary exit and kept their reply. Withdrawal cleared the view with
+  a new draft still open. The guest admin case passed at 390 and 1440
+  pixels, including Device scope changes and self-demotion.
+- At `afae293ca9`, both computers received the operator's message, but a
+  429 on the Commenter's final session check prevented display. The shared
+  network address pooled both guests' successful checks with login attempts.
+  Verified session reads now use a separate allowance per person and peer.
+- At `8a2c39dd1b`, the three-machine case passed without retries in 4.5
+  minutes. The Commenter saw both replies, returned to the Project without
+  triggering an administration read and used the keyboard to reopen the
+  Brief. Both withdrawal checks passed. The fixture now spreads parallel
+  instances across more port blocks after another build claimed a port
+  before startup. Matching boot and shutdown identities are still required.
+- The invited admin test at `8a2c39dd1b` could not find **People and access**.
+  The catalogue returns only `view` even to admins. The Project now uses
+  **My access** to discover administrators and independently verifies the
+  list and browser permission.
+- At `c0cfb22b8d`, the three-computer case passed in 2.5 minutes and the
+  invited admin case in 58 seconds, both without retries. The operator
+  opened **Share** on a private Task in both themes at 390 and 1440 pixels.
+  Enabling sharing created neither a publication nor an invitation. The
+  Commenter saw **Can reply** without reloading after the operator allowed
+  participation. The Viewer still could not write. The admin opened the
+  list read-only, managed invitations after approval and saw the effect
+  of giving up the admin role. Runtime includes setup and teardown.
+  The private forwards made the local address reachable for this test.
+  A separate public address or deployment still needs its own check.
+- In a separate provider check, the Station Codex adapter completed a
+  synthetic checklist request with `gpt-6-luna` in read-only mode without
+  tool calls. Haiku and a free OpenCode provider hit quota limits. This
+  proves only that the tested adapter reached Luna. The shared Task
+  configuration check supports a restricted local Ollama connection and
+  no guest route dispatches a model.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
@@ -139,6 +197,7 @@ npm run test:fixtures:check
 npm run lab:collaboration -- --check=security
 npm run lab:collaboration -- --check=accounts
 npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts
+npm run test:e2e:extended -- --spec=tests/answer-share-live.spec.ts
 npm run test:e2e:smoke-live -- --spec=tests/project-guest-shared-task-live.spec.ts --spec=tests/project-task-room-collaboration.spec.ts --spec=tests/project-guest-admin-live.spec.ts
 ```
 
@@ -150,12 +209,30 @@ running that case again.
 
 For screenshots, set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR` to a fresh,
 private absolute directory before running the guest suite. Inspect the
-invitation, sign-in preview, read-only and reply states and the operator's
+audience review, invitation, sign-in preview, read-only and reply states and the operator's
 saved Device setting at 390 and 1440 pixels in both themes. Compare the
 published list to the guest's actual reads. Use the keyboard and check the actual
 control after a permission change. Keep
 synthetic screenshots separate from real participant evidence. Never
 publish invitation URLs, accounts, credentials or whole Station homes.
+
+### Run the guest journey across computers
+
+By default the [guest journey](../../tests/project-guest-shared-task-live.spec.ts)
+opens two clean local browser contexts. For a network check, run the same
+version of Playwright Core on two trusted computers. Use
+`playwright-core run-server` on each, bound to `127.0.0.1` with a fresh random
+path, a dedicated port and `--max-clients 1`. Forward each port over SSH to a
+different loopback port on the operator computer. Keep both endpoint URLs
+private. Close both servers and tunnels after the run.
+
+Set `STATION_COMMENTER_BROWSER_WS` and `STATION_VIEWER_BROWSER_WS` to the
+forwarded `ws://127.0.0.1:<port>/<path>` endpoints for the guest suite.
+[Guest setup](../../tests/helpers/guest-browser.ts) requires both when either
+is supplied. Playwright forwards only the isolated Station UI port. Verify
+the operating system and host at each end before claiming distinct machines.
+A tunnel supplies reachability for this test. It leaves public link setup,
+independent human use and execution on a second runner unverified.
 
 ## Two-person pilot
 

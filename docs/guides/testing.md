@@ -650,6 +650,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
 | [`ci.yml`](../../.github/workflows/ci.yml) | CI | **PR: CI** | PR events; merge queue; main pushes (heavy lane skipped when the merge queue already verified that exact SHA and base); manual dispatch. |
 | [`container-smoke.yml`](../../.github/workflows/container-smoke.yml) | Container smoke | **Main: Container smoke** | main pushes; manual dispatch. |
+| [`daily-driver.yml`](../../.github/workflows/daily-driver.yml) | Tool: Daily-driver baseline | **Main: Daily-driver baseline** | Tuesdays at 05:17 UTC (`17 5 * * 2`) and manual dispatch. |
 | [`dated-todo-sweep.yml`](../../.github/workflows/dated-todo-sweep.yml) | Dated TODO sweep | **Repo: Dated TODO sweep** | UTC schedule: `41 4 * * 1`; manual dispatch. |
 | [`dependency-advisory.yml`](../../.github/workflows/dependency-advisory.yml) | Scheduled dependency advisory floor | **Repo: Dependency advisory** | UTC schedule: `23 2,8,14,20 * * *`; manual dispatch. |
 | [`delivery-validation.yml`](../../.github/workflows/delivery-validation.yml) | — | **Delivery validation** | selected after PR core checks; all families after scheduled full qualification. |
@@ -668,7 +669,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | issue events: opened, reopened, labeled; new comments on issues (pull-request comments skip at job level). |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -1179,13 +1180,20 @@ The browser step also defers PRs confined to docs, changesets and UI or
 shared test sources. Its base-controlled classifier defaults to running.
 The merge group runs the full smoke before it can pass.
 
-On merge groups alone, a failed shard stops its matrix siblings. Before
-running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
-checks the public jobs API once. A completed failure of first paint, the
+On merge groups alone, a failed shard stops its matrix siblings.
+The shards and statics check the public jobs API with
+`scripts/check-queue-failure.mjs` before setup and again before their main
+work. Statics also checks before browser smoke. A completed failure of first paint, the
 diff, the plan or statics on this run, attempt and commit stops the job
 with an error. Inspect that original failure first. An unavailable result
 continues verification. A stopped job cannot supply a passing receipt.
-Independent workflows keep their own verdicts.
+Only shards that started upload receipts. Any missing required receipt
+still fails verification. Independent workflows keep their own verdicts.
+
+On a merge group, `Merge-queue regression` checks the diff, integration plan
+and aggregate, then uses the trusted queue base to publish source status on
+the same runner. The separate workflow-run reconciler can recover a missed
+publication. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
@@ -1242,9 +1250,10 @@ they are not a total repository or organization capacity reservation.
 The reusable hosted workflow `.github/workflows/full-regression.yml` owns the
 exact-source full qualification receipt. Scheduled main qualification and tagged Stable RC/final
 use it, along with main pushes. Every canonical phase and the Android viewport
-suite must succeed, with bounded exact-source reuse. Pushes that change only
-the two deploy-ledger files are ignored. UI-only pushes qualify their own SHA,
-including the Android viewport job. Qualification completion triggers
+suite must succeed, with bounded exact-source reuse. Pushes limited to the
+generated deploy ledger and What's new page are ignored. UI-only pushes
+qualify their own SHA, including the Android viewport job. Qualification
+completion triggers
 Main: Qualification health, whose result is watched by Main: Health.
 A manual `workflow_dispatch` of `PR: CI` remains the explicit diagnostic escape hatch.
 
@@ -2008,7 +2017,8 @@ composed capture fails, the job captures the failing screens again on the bare
 base, from a worktree of it, and judges both with the base's
 `scripts/gallery-main-attribution.mjs` and findings judge. The job passes with a
 warning naming that `main` commit only when the composed capture is complete
-(a full selection that recorded every expected screen), every failure also fails
+(every expected screen for a full run, or exactly the workflow's requested
+screens in both the selection and the records for a targeted run), every failure also fails
 on `main` the same way, and the screens that rendered still pass the
 report-only comparison's integrity checks. "The same way" is the screen and
 finding identity and, for a screen that did not render or whose audit threw,
@@ -2123,9 +2133,29 @@ Two consequences worth stating plainly:
   config against their content digests. That registry check is separate from
   an actual container/browser run and Gallery pixel review.
 
+#### Combined-preview journey
+
+To repeat the Settings check from the [weekly workflow](../../.github/workflows/daily-driver.yml), run the following after browser setup.
+
+```bash
+npm run test:e2e:product -- --spec=tests/settings.spec.ts --grep='phone text size|combined previews'
+```
+
+The product runner gives this spec exclusive use of a temporary Station.
+The first case checks phone settings with defaults. The second reads the
+current preview catalog, enables every offered switch, checks the server
+and UI, and turns on the device previews under Developer tools. It reloads
+before following Settings search to Text size, changing it, reloading and
+resetting it. The test restores Station switches in cleanup. Device settings
+stay in the temporary browser context.
+
+For a new feature, exercise its own entry, failure, retry, save and return
+in both configurations. A green Settings check only covers that journey.
+Keep an explicit assertion on what persisted and whether the action ran once.
+
 #### Gallery product assertions
 
-Every captured screen also runs three product checks against the state it
+Every captured screen also runs product checks against the state it
 photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
@@ -2156,10 +2186,10 @@ width. Fixed and sticky controls still count as covered if the dock blocks
 them. The browser tests check both a row that scrolls clear and a last row
 whose centre still hits the dock.
 
-At widths up to 600px, Gallery also records editable fields below 16px
-in `uiAudit.measured.smallFieldText`. The findings command prints `REVIEW`
-with the screen, control and computed size. These measurements are advisory.
-They cover text inputs, time inputs, textareas and single selects, including
+At widths up to 600px, Gallery reports editable fields below 16px as
+`field-text:small` findings. New findings fail the product check. The capture
+keeps each computed size in `uiAudit.measured.smallFieldText`.
+This covers text inputs, time inputs, textareas and single selects, including
 controls below the fold. Disabled, read-only and unrendered fields are skipped.
 Open disclosures in a focused test and check the longest selected value fits
 beside the caret. A tall enough control can still clip its text or cause
@@ -3819,9 +3849,9 @@ starts inside the test runner, beginning after checkout, provisioning and
 install. On those assumptions sixteen legs reach receipt upload in about
 2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
 gives 103. The response also includes the downstream tail: the 10-minute
-`fast-checks` aggregate, then the 5-minute final regression and source policy
-jobs in parallel. Charging those fences gives about 105 minutes with measured
-setup and 118 with five minutes of setup, assuming the other prerequisites
+`fast-checks` aggregate, then the 6-minute job that checks final regression
+and publishes source status. Charging those fences gives about 106 minutes
+with measured setup and 119 with five minutes of setup, assuming the other prerequisites
 finish in time. Runner queueing is excluded from every figure, and the
 eight-minute actionlint producer, which runs alongside the planner, can become
 the longer prerequisite. The twenty-minute shard budget, not the 70-minute job

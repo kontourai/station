@@ -116,50 +116,69 @@ function acpAgentConnection(
 }
 
 describe('registry-backed enriched Agent routes', () => {
-  test('lists an Agent when its saved Ollama connection has no reported capabilities', async () => {
-    const home = makeTempDir('station-ollama-agents-');
-    mkdirSync(join(home, 'config'));
-    writeFileSync(
-      join(home, 'config', 'providers.json'),
-      JSON.stringify([
-        {
-          id: 'local-ollama',
-          type: 'ollama',
-          name: 'Local Ollama',
-          enabled: true,
-          config: { defaultModel: 'llama3.2' },
-        },
-      ]),
-    );
-    const providerService = new FileStorageAdapter(home);
-    const connectionService = createConnectionServiceForTest(providerService);
-    const { app } = setup({
-      loadAgent: async () => ({
-        name: 'Writer',
-        prompt: 'Write.',
-        execution: { modelConnectionId: 'local-ollama' },
-      }),
-      resolveAvailability: createStationEngineAvailabilityDiagnosisReader({
-        providerService,
-        connectionService,
-        getLiveAppConfig: () => ({ defaultModel: 'llama3.2' }),
-      }),
-    });
-
-    const response = await app.request('/');
-    expect(response.status).toBe(200);
-    expect(await json(response)).toMatchObject({
-      success: true,
-      data: expect.arrayContaining([
-        expect.objectContaining({
-          slug: 'writer',
-          available: false,
-          unavailableReason:
-            "Provider 'Local Ollama' has not reported its capabilities.",
+  test.each([
+    {
+      savedFields: { enabled: true },
+      reason: "Provider 'Local Ollama' has not reported its capabilities.",
+    },
+    {
+      savedFields: { enabled: true, capabilities: [] },
+      reason: "Provider 'Local Ollama' has no language model capability.",
+    },
+    {
+      savedFields: { enabled: false },
+      reason: "Provider 'Local Ollama' is disabled.",
+    },
+    {
+      savedFields: { enabled: false, capabilities: [] },
+      reason: "Provider 'Local Ollama' is disabled.",
+    },
+  ])(
+    'lists an Agent with the Ollama reason: $reason',
+    async ({ savedFields, reason }) => {
+      const home = makeTempDir('station-ollama-agents-');
+      mkdirSync(join(home, 'config'));
+      writeFileSync(
+        join(home, 'config', 'providers.json'),
+        JSON.stringify([
+          {
+            id: 'local-ollama',
+            type: 'ollama',
+            name: 'Local Ollama',
+            ...savedFields,
+            config: { defaultModel: 'llama3.2' },
+          },
+        ]),
+      );
+      const providerService = new FileStorageAdapter(home);
+      const connectionService = createConnectionServiceForTest(providerService);
+      const { app } = setup({
+        loadAgent: async () => ({
+          name: 'Writer',
+          prompt: 'Write.',
+          execution: { modelConnectionId: 'local-ollama' },
         }),
-      ]),
-    });
-  });
+        resolveAvailability: createStationEngineAvailabilityDiagnosisReader({
+          providerService,
+          connectionService,
+          getLiveAppConfig: () => ({ defaultModel: 'llama3.2' }),
+        }),
+      });
+
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      expect(await json(response)).toMatchObject({
+        success: true,
+        data: expect.arrayContaining([
+          expect.objectContaining({
+            slug: 'writer',
+            available: false,
+            unavailableReason: reason,
+          }),
+        ]),
+      });
+    },
+  );
 
   test('keeps Station fallback prompt distinct from description and supports legacy metadata', async () => {
     const metadata = [

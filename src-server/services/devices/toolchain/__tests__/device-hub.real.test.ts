@@ -31,6 +31,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import WebSocket from 'ws';
+import { allocateFreePortBlock } from '../../../../runtime/bootstrap/allocate-port-block.js';
 import { LocalMobileDeviceHost } from '../../../mobile-device/mobile-device-host.js';
 import {
   deviceHubEndpointFromToolchain,
@@ -410,9 +411,20 @@ describe('real managed hub under the guard (installed only)', () => {
       secret,
       tmpDir: join(runDir, 'tmp'),
     });
+    // serve-sim records the requested port verbatim, even when the OS
+    // selects a different one for port zero. Station needs the actual port.
+    const port = await allocateFreePortBlock('127.0.0.1', 1);
     const helper = spawn(
       process.execPath,
-      [serveSim, udid, '--port', '0', '--host', '127.0.0.1', '--no-preview'],
+      [
+        serveSim,
+        udid,
+        '--port',
+        String(port),
+        '--host',
+        '127.0.0.1',
+        '--no-preview',
+      ],
       { env, detached: true, stdio: 'ignore', windowsHide: true },
     );
     children.push(helper);
@@ -420,7 +432,8 @@ describe('real managed hub under the guard (installed only)', () => {
       .poll(() => readHubHelpers(runDir).length, { timeout: 60_000 })
       .toBeGreaterThan(0);
     const [state] = readHubHelpers(runDir);
-    const helperBase = `http://127.0.0.1:${state?.port}`;
+    expect(state?.port).toBe(port);
+    const helperBase = `http://127.0.0.1:${port}`;
     expect(await status(`${helperBase}/exec`)).toBe(403);
     expect(await status(`${helperBase}/exec`, { [HEADER]: secret })).toBe(403);
     expect(await status(`${helperBase}/`)).toBe(403);

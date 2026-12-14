@@ -2259,11 +2259,6 @@
     max-height: none;
   }
 
-  .chat-settings-modal {
-    min-width: unset;
-    width: 90vw;
-  }
-
   .chat-dock__header-actions button {
     padding: 6px 8px;
     font-size: var(--k-text-sm);

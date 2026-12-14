@@ -192,6 +192,32 @@ function updates(n = 1): Notification[] {
   }));
 }
 
+test('the bell folds earlier failed sessions and keeps other chats visible', () => {
+  attention.items = [
+    {
+      id: 'session-failed:nightly',
+      kind: 'session-failed',
+      title: 'Nightly build',
+      source: { threadId: 'nightly' },
+      openHref: '/?chat=nightly&dock=open',
+      createdAt: time,
+      updatedAt: time,
+      earlierFailureCount: 1,
+      earlierFailureThreadIds: ['previous'],
+    },
+  ];
+  notifications = updates(3).map((notice, index) => ({
+    ...notice,
+    category: 'turn-failed',
+    metadata: { threadId: ['nightly', 'previous', 'other'][index] },
+  }));
+  mount();
+  expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+  expect(screen.queryByText('Report 0 done')).toBeNull();
+  expect(screen.queryByText('Report 1 done')).toBeNull();
+  expect(screen.getByText('Report 2 done')).toBeTruthy();
+});
+
 test('a coded failure in the bell offers provider recovery and keeps the diagnosis under Details', async () => {
   attention.items = [
     {

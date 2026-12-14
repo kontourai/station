@@ -1,0 +1,17 @@
+{
+  "revision": "27bae5cfed447d4d77c7d9de4c5cf87a43a769a3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Skill results use the shared detail path from CommandPalette. The shell remains responsible for navigation and command selection.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the palette search test against the workspace navigation contract. Saved skill selection is still navigation, with no new pane or command group.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The palette routes a selected skill to its saved detail. Desktop tray actions, quit commands and shortcut bindings are unchanged.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The saved skill route preserves the command palette binding, keyboard selection, dismissal and focus conventions. Search now also opens a skill named new.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"No reserved chord or SDK dispatch contract changes. The palette still uses the Station navigator for skill results.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"Confirmed Browse opens an installed item through the same detail path as Your skills. The Added badge is still visible after cancelling Remove and is exposed as the title button description.","inputs":["docs/user/skills.md","src-ui/src/views/skills/BrowseSkills.tsx"]}
+  ]
+}

@@ -65,6 +65,19 @@ updates at the displayed revision. The row menu includes the available
 snooze choices. On phones, drag the shared handle to resize the bell sheet.
 The **Swipe actions** preview exposes available management actions by swipe.
 
+When a chat fails across several Sessions, the bell and Inbox
+show one failure row for its current Session and count the failures together.
+If the chat moves on successfully, the earlier failures leave the Inbox.
+When the provider reports a quota or rate limit with a reset time, the row
+shows that time in the reader's time zone. **Mark done** also dismisses the
+matching failed-turn notifications for the Sessions the row represents.
+
+The bell and the Inbox share the same context line. It names
+the agent, Project and chat when Station has them, using the Agent and Project
+icons when available. A title that already names the chat appears once.
+Approvals keep the projected, redacted tool summary beside the request, with
+full request information available through **Details** when Station has it.
+
 Server-backed silent notifications remain in the Inbox and do not play a
 browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast

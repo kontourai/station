@@ -119,6 +119,37 @@ describe('Project Room explicit agent participation', () => {
       },
     };
   }
+  it('requires the writer before resuming a reservation or recording an Agent failure', async () => {
+    const f = fixture();
+    const started = await f.module.request(f.authority, f.input);
+    const pending = { ...f.input, intentId: randomUUID() };
+    const { scope, requester, assertCurrent, executionRoot } = f.authority;
+    f.room.store.reserveRequest(scope, requester, pending, assertCurrent);
+    const db = new DatabaseSync(
+      join(executionRoot, 'security', 'project-rooms.sqlite'),
+    );
+    try {
+      // A live PID with an unknown birth cannot prove that the writer exited.
+      db.prepare('UPDATE project_room_writers SET owner=?, birth=NULL').run(
+        randomUUID(),
+      );
+      await expect(f.module.request(f.authority, pending)).rejects.toThrow(
+        'writer_unavailable',
+      );
+      expect(f.preparations).toBe(1);
+      expect(f.launches).toBe(1);
+      f.terminalFailure();
+      await expect(
+        f.module.reconcile(f.authority, started.requestId),
+      ).rejects.toThrow('writer_unavailable');
+      expect(
+        f.module.inspect(f.authority, started.requestId).failure,
+      ).toBeUndefined();
+    } finally {
+      db.close();
+    }
+  });
+
   it('refuses an unknown persisted failure code before exposing a handle', async () => {
     const f = fixture();
     const handle = await f.module.request(f.authority, f.input);

@@ -1,4 +1,8 @@
-import type { KeyboardShortcut } from '../contexts/KeyboardShortcutsContext';
+import {
+  type KeyboardShortcut,
+  orderShortcuts,
+  type ShortcutWhen,
+} from '../contexts/KeyboardShortcutsContext';
 
 // Shortcut ids follow a "<group>.<action>" convention (e.g. `dock.toggle`,
 // `app.settings`). The cheatsheet groups by that prefix, but the raw prefix
@@ -56,4 +60,60 @@ export function groupShortcuts(shortcuts: KeyboardShortcut[]): ShortcutGroup[] {
       return a.localeCompare(b);
     })
     .map(([label, items]) => ({ label, items }));
+}
+
+function areDirectComplements(left?: ShortcutWhen, right?: ShortcutWhen) {
+  return (
+    (typeof left === 'string' &&
+      !!right &&
+      typeof right === 'object' &&
+      'not' in right &&
+      right.not === left) ||
+    (typeof right === 'string' &&
+      !!left &&
+      typeof left === 'object' &&
+      'not' in left &&
+      left.not === right)
+  );
+}
+
+/**
+ * Enabled shortcuts sharing a chord, including lower-priority entries whose
+ * suppression should remain explainable (archive#2576).
+ */
+interface ShortcutConflict {
+  chord: string;
+  shortcuts: KeyboardShortcut[];
+  /** True when priorities tie, so which one fires is registration order. */
+  ambiguous: boolean;
+}
+
+export function findShortcutConflicts(
+  shortcuts: Iterable<KeyboardShortcut>,
+): ShortcutConflict[] {
+  const byChord = new Map<string, KeyboardShortcut[]>();
+  for (const shortcut of shortcuts) {
+    if (shortcut.disabled || !shortcut.key) continue;
+    const chord = [
+      ...[...shortcut.modifiers].sort(),
+      shortcut.key.toLowerCase(),
+    ].join('+');
+    const bucket = byChord.get(chord);
+    if (bucket) bucket.push(shortcut);
+    else byChord.set(chord, [shortcut]);
+  }
+  const conflicts: ShortcutConflict[] = [];
+  for (const [chord, bucket] of byChord) {
+    if (bucket.length < 2) continue;
+    const top = Math.max(...bucket.map((s) => s.priority ?? 0));
+    const topShortcuts = bucket.filter((s) => (s.priority ?? 0) === top);
+    const ambiguous =
+      topShortcuts.length > 1 &&
+      !(
+        topShortcuts.length === 2 &&
+        areDirectComplements(topShortcuts[0].when, topShortcuts[1].when)
+      );
+    conflicts.push({ chord, shortcuts: orderShortcuts(bucket), ambiguous });
+  }
+  return conflicts.sort((a, b) => a.chord.localeCompare(b.chord));
 }

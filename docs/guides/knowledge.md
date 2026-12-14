@@ -11,8 +11,9 @@ for the implementation contract.
 Add **Station Knowledge** in an agent’s Tools tab to read and capture records.
 The Station role includes it by default. This small MCP contains
 `list_knowledge_roots`, `list_knowledge_records`, `get_knowledge_record`,
-`add_knowledge_record`, and `search_knowledge`. Search needs an embedding
-connection; listing and reading records do not.
+`add_knowledge_record`, and `search_knowledge`. Search normally needs an embedding
+connection. [Scoped recall](#scoped-recall-preview) adds direct text search.
+Listing and reading records work without embeddings.
 The default-off [S3 feature](#experimental-read-only-s3-prefixes) adds
 `list_project_s3_sources`, `list_project_s3_objects` and `read_project_s3_object`
 when enabled.
@@ -49,6 +50,97 @@ existing support limits, including ACP’s refusal of individual selections.
 The [data tool registrations](../../src-server/tools/station-knowledge-tools.ts)
 and [native caller bridge](../../src-server/runtime/mcp/station-knowledge-native-tools.ts)
 own these paths.
+
+## Scoped recall preview
+
+Turn on **Scoped recall** in Settings → Advanced → Feature previews.
+In **Customize → Knowledge**, choose a personal or Project store under
+**Search sources**. Try a distinctive phrase from a record. **Text** reads
+current file records directly. With a search model, **Agent index** sends
+the query to that model and searches the same index used by the CLI and
+Knowledge tools. The results reflect your access. A particular agent can
+have narrower access.
+
+Expand a match and choose **Source IDs** or **Copy citation**. An
+empty or outdated index can miss records. Try **Text** on a file store or
+run `./station knowledge reindex --root <id>`. After reconnecting a source,
+choose **Refresh** and select it again. The picker excludes conversations,
+author-private roots and older stores without registration IDs.
+
+You can also search a file store directly from **Your knowledge** or an
+expanded Project knowledge store.
+
+In a default personal file store, choose **Add note** to type a note or
+select a Markdown or text file up to 64 KiB. Review and edit the copy before
+saving. Station writes the copy to your personal store and searches for its
+record ID. The original stays unchanged and later edits do not sync. This
+is a searchable reference for agents with access. It does not add a rule
+to future conversations.
+
+The preview also narrows the Knowledge tools. Project agents can list, read,
+search and capture only in stores attached to their recorded Project ID, subject
+to the existing permissions. Start a new chat if the old one only has a slug.
+Agents without a Project can use permitted personal roots. The operator's own
+source list stays unchanged. This restriction covers the registered store tools
+and Project S3 reads. It does not isolate shell tools, external providers,
+earlier transcripts or other context delivered to the model.
+
+Task lesson review offers only stores matching both the Project ID and slug.
+A person can edit a completed Task’s decision or dead end and promote it once
+into a matching store. Agents can find the published text through direct search.
+A draft stays in Task memory until someone promotes it.
+
+Without embeddings, the CLI and agent search use text matching on current
+default-file records, Obsidian Kit records and connected notes folders. An exact ID or alias ranks ahead of
+title and body matches. Direct searches exclude retired and expired records.
+They examine up to 1,000 records using up to 16 distinct query terms, with
+a 1,024-character query limit and no metadata filters. Station lists record IDs and
+reads each candidate file at most once per search. Skipped sources and a
+reached limit mean results are partial. Conversation history and author-private
+records have separate access paths. Plain Markdown in an Obsidian vault
+does not automatically become a Kit record.
+
+With a search model, agents and the CLI use the index for indexed sources
+and read connected Markdown folders directly. A folder-only search stays local.
+A mixed search sends the query to the model and alternates matches from the
+two lists. A whole phrase or exact file ID puts the text match first. Filters
+and queries longer than 1,024 characters skip folders in mixed searches.
+Turning off the preview hides connected folders, keeps their registrations
+and restores the original tool scope and embedding requirement.
+See the [rollout and evidence plan](../plans/memory-and-sources.md).
+
+### Search a live folder or Obsidian vault
+
+With **Scoped recall** on, choose a folder on the Station host. The folder
+can coexist with a store for saved notes. Choose a dedicated notes folder.
+People with access will see future edits and new files in its subfolders.
+
+| Who should find the notes? | Where to connect |
+| --- | --- |
+| You and your personal agents | **Settings → Your knowledge → Markdown folders → Connect folder**. Check the folder, then choose **Connect read only**. |
+| Project members and agents with access to that Project | **Project settings → Sources → Connect an existing library on this Station**. Select **Markdown folder · read only**, check the source, then choose **Share folder**. |
+
+Search for a distinctive phrase in the folder row. Expand a result for its
+relative path and citation. A citation follows edits at the same path.
+Renaming a file changes its ID. A missing or replaced folder requires a new
+connection. **Disconnect** leaves the files in place. Earlier messages can
+still contain excerpts.
+
+Station reads UTF-8 `.md`, `.markdown` and `.txt` files up to 64 KiB each.
+Each folder read stops at 8 MiB or 1,000 files and uses the directory scan's
+entry, depth and local `.gitignore` rules. Hidden entries, links and build
+folders are excluded. Partial results can indicate an unreadable file or
+a scan limit. Narrow the folder or fix the files and search again.
+
+Station checks the folder identity on each read, including after restart.
+It refuses the user home itself and any folder containing or inside Station
+data. The folder adapter never writes files or sends file bodies for indexing.
+Agents can receive matching text through Knowledge tools. A read-only
+connection does not restrict shell access or other tools. Connecting the
+same folder separately to a Project shares those notes with that Project.
+Each registration has its own audience and disconnect action. Disabling
+the preview blocks future folder reads. An open chat may retain its existing
+tools and previous results.
 
 ## Two layers: store vs. index
 
@@ -548,16 +640,23 @@ Scope it to one root with `--root`, same flag as `reindex`:
 
 Each result names the matched record's root, title, category, score, and a text excerpt — the same
 `POST /api/knowledge/index/search` route the Ask tab (below) and the `search_knowledge` station-control
-MCP tool both call. The route re-reads each record through its adapter and
-returns the current title/category with the indexed excerpt and score.
+MCP tool both call. With [Scoped recall](#scoped-recall-preview) and no
+embedder, the CLI reports a local text search on standard error and warns
+when sources were skipped or the record limit was reached.
+
+For an indexed search, the route re-reads each record through its adapter
+and returns the current title and category with the indexed excerpt and score.
+The following rules apply to indexed hits.
 
 - A missing or inaccessible record is omitted.
 - An excerpt is returned only while the re-read record's body still contains it
   as a chunk. A title or category edit keeps the hit; a body edit that removes
   the indexed text withholds it. Withheld records are counted in
   `index.staleRecords`, and the CLI warns about them. Reindex to search them again.
-- A retired record is still returned while its body is unchanged; the route
-  does not check lifecycle status. Open the source record for its lifecycle.
+- With Scoped recall on, Station excludes retired and expired records from
+  indexed results too. With the preview off, an indexed excerpt can still
+  match an unchanged record after retirement or expiry. Open the source
+  record to check its status.
 - Hits the caller may not read, and withheld hits, do not shrink the answer.
   The route reads further down the ranking, up to 1,000 hits, until it has
   `topK` results. If it stops at that bound first, `index.scanLimitReached` is
@@ -604,7 +703,7 @@ Station user actually gets a knowledge store in the first place, without reading
 
 **Your knowledge** in Settings is an operator-managed personal store on
 the connected Station. Settings search and the published registry identify
-this row as personal. The card displays the first ordinary personal root
+this row as personal. The card displays the first ordinary personal store alongside connected [Markdown folders](#search-a-live-folder-or-obsidian-vault)
 returned by the server. It skips author-private memory roots and the read-only
 `root:conversations` root. The registry permits multiple personal roots, and
 the card keeps using the first eligible one. Agent access still depends on
@@ -619,9 +718,9 @@ location to `{dataDir}/knowledge/personal` (typically `<STATION_HOME>/knowledge/
 built-in Kit default-store adapter. Once it exists, the section shows its location, display name, and
 adapter instead of the create action.
 
-**Connecting an existing Obsidian vault.** Instead of creating a fresh store, you can connect a vault
-you already keep in Obsidian, via the "Connect an existing Obsidian vault instead" affordance (only
-offered while there is no personal knowledge store yet — this form stops offering creation once it finds a personal root). Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
+**Connecting an Obsidian Kit store.** For ordinary notes, use [Markdown folders](#search-a-live-folder-or-obsidian-vault). For a writable Kit store, connect a vault
+you already keep in Obsidian, via **Connect a writable Obsidian store** (with Scoped recall off, **Connect an existing Obsidian vault instead**). This is only
+offered until you have a writable personal store. Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
 checks that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
 or an empty directory with no `.obsidian/` marker — is shown as a named error with the real reason
@@ -819,15 +918,14 @@ with a temporary model and no approval hooks cannot receive Project additions;
 a Project with no additions keeps the existing recovery behavior.
 
 Knowledge MCP access retains the session owner's store permissions. Adding it
-because a Project store exists does not restrict it exclusively to that Project;
+because a Project store exists does not itself confine access. With Scoped recall off,
 other stores remain accessible only if the owner is allowed to use them. Project
 MCP choices are delivery defaults, not new approval or credential grants.
 `list_knowledge_roots` returns each Project store's durable Project ID and, when
 the verified session has a recorded Project identity, marks matching stores
 with `isCurrentProject`. The current Project ID and slug accompany that marker.
 For a question about this Project, use its marked store rather than a similarly
-named policy from another accessible Project. This is source orientation, not
-read confinement. Legacy sessions without a recorded Project ID receive no
+named policy from another accessible Project. The marker is a hint. The [Scoped recall preview](#scoped-recall-preview) separately enforces Project scope. Legacy sessions without a recorded Project ID receive no
 current-Project hint. A caller revoked during hint resolution receives a refusal
 instead of the already-read roots.
 
@@ -1158,9 +1256,25 @@ Those require their own configured service or device observation.
 
 ## Reviewed learning lifecycle
 
-Project Sources also offers the **Learning lifecycle review** preview. It uses
-Knowledge Kit's public lifecycle API rather than interpreting a raw record's
-`active` status as approved guidance. Sources, evaluation, decision, activation,
+With **Learning lifecycle review** enabled, open a done Task and find
+**Lessons for the Project**. Choose **Review as learning** on a standing
+decision or dead end. **Promote** writes a separate raw knowledge record.
+
+Edit the title and instructions, describe the expected effect and choose
+**Review proposal**. Check the Task, record key, version, source revision and
+destination Project. Remove private details before choosing **Propose to owner**.
+Only the Station operator can review proposals. If the source changes, close
+the draft and start again from the current record.
+
+In **Project settings → Sources → Learning review**, evaluate the proposal and
+decide whether to approve it. **Activate for Task briefs** makes the edited
+instructions eligible for future briefs in that Project when the reader can
+access the source. To withdraw guidance, choose **retire** and give a reason.
+Earlier briefs keep what they already received. The [sharing guide](deployment-authentication.md#invite-and-manage-people-from-a-project)
+explains the separate controls for sharing a Task.
+
+Knowledge Kit's public lifecycle API tracks review. A raw record marked
+`active` still needs review before it can become approved guidance. Sources, evaluation, decision, activation,
 effects and retirement retain distinct owner receipts. See
 [bounded agent work](agent-efficiency.md#review-and-use-a-learning) for the
 operator flow, current consumer and platform limits.

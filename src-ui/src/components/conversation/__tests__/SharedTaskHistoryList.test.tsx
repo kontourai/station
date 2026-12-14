@@ -99,3 +99,45 @@ test('loading and empty states are explicit', () => {
   view.rerender(<SharedTaskHistoryList {...props} />);
   expect(screen.getByText('No published messages yet.')).toBeTruthy();
 });
+
+test('keeps anonymous authors distinct across pages without renumbering or guessing who sent a message', () => {
+  const message = (sequence: number, label: string) => ({
+    ...record(sequence),
+    actor: { kind: 'human' as const, label },
+  });
+  const recent = [
+    message(3, 'Participant 1abc22223333'),
+    message(4, 'You'),
+    message(5, 'You'),
+    message(6, 'Participant e0ab74a01342'),
+  ];
+  const props = {
+    readable: true,
+    onLoadEarlier: vi.fn(),
+    onRetry: vi.fn(),
+  };
+  const view = render(<SharedTaskHistoryList {...props} records={recent} />);
+  const labels = () =>
+    Array.from(
+      screen.getByRole('list').querySelectorAll('header strong'),
+      (name) => name.textContent,
+    );
+  expect(labels()).toEqual(['Participant 1ABC', 'You', 'Participant E0AB']);
+  view.rerender(
+    <SharedTaskHistoryList
+      {...props}
+      records={[
+        message(1, 'Participant 1abc22223333'),
+        message(2, 'Participant 1abc22223334'),
+        ...recent,
+      ]}
+    />,
+  );
+  expect(labels()).toEqual([
+    'Participant 1abc22223333',
+    'Participant 1abc22223334',
+    'Participant 1abc22223333',
+    'You',
+    'Participant E0AB',
+  ]);
+});

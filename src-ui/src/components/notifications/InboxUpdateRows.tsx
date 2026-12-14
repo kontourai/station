@@ -5,14 +5,12 @@ import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 import { type ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
-import {
-  attentionKindLabel,
-  explainSessionFailure,
-  isFlowGateKind,
-} from '../../utils/attention';
+import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
+import { attentionKindLabel } from '../../utils/notificationLabels';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { GateReEvaluateAction } from '../attention/AttentionCard';
+import { SessionFailureFacts } from '../attention/SessionFailureFacts';
 import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
   usePullRequestFeedbackChange,
@@ -231,6 +229,12 @@ export function InboxUpdateRows({
           >
             {failure?.cause ?? item.body}
           </div>
+        )}
+        {item.kind === 'session-failed' && (
+          <SessionFailureFacts
+            item={item}
+            className="notification-history__detail"
+          />
         )}
         {failure && (failure.details || failure.cause.length > 150) && (
           <details

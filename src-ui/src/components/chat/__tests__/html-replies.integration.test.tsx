@@ -19,7 +19,7 @@ import { createHtmlReplyRoutes } from '../../../../../src-server/routes/orchestr
 import { BoardStore } from '../../../../../src-server/services/board/board-store.js';
 import { createHtmlReplyPages } from '../../../../../src-server/services/orchestration/html-reply-pages.js';
 import { conversationPartToContentParts } from '../../../hooks/orchestration/conversationTranscriptParts';
-import { HtmlReplyChoiceDraftContext } from '../HtmlReplyActionsContext';
+import { HtmlReplyChoiceDraftContext } from '../ChatInteractionContexts';
 import { MessageContent } from '../message-bubble/MessageContent';
 import { PublishedHtmlReply } from '../PublishedHtmlReply';
 import { StreamingMessageView } from '../StreamingMessage';
@@ -171,6 +171,19 @@ test('the frame stays loaded through composer changes and only trusted controls 
       choice,
       expect.objectContaining({ reference }),
     );
+    expect(
+      screen.queryByRole('button', { name: 'More visual reply actions' }),
+    ).toBeNull();
+    view.rerender(content(Object.assign({}, draft, { draftReferences: true })));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More visual reply actions' }),
+    );
+    fireEvent.click(await screen.findByText('Add page to draft'));
+    expect(prefill).toHaveBeenLastCalledWith(
+      `Visual reply ${reference.pageId} from Session ${reference.sessionId}`,
+      expect.objectContaining({ reference }),
+    );
+    expect(screen.getByTitle('Visual reply')).toBe(frame);
     fireEvent.click(screen.getByRole('button', { name: 'Pin to Board' }));
     await screen.findByRole('button', { name: 'Pinned to Board' });
     expect((await boards.read(board)).widgets).toMatchObject([

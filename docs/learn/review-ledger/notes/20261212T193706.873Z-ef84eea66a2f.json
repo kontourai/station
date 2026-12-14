@@ -1,0 +1,27 @@
+{
+  "revision": "6a4278dc03a477ba91e3011072bdb6bb51078a9a",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"The edited Connect and threat model paragraphs describe a guest browser showing the number and the operator reviewing it separately. No change to the names of roles, personal pairing rules, automation identity or execution permissions.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/glossary.md","note":"The edited Connect and threat model paragraphs describe a guest browser showing the number and the operator reviewing it separately. No change to the names of roles, personal pairing rules, automation identity or execution permissions.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared DevicePairingPanel guest and personal branches and the mounted guest onboarding tests. The guest requests a browser grant and sees the six digits. Review stays with the operator and existing consent routes. Personal pairing still offers the host command.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared DevicePairingPanel guest and personal branches and the mounted guest onboarding tests. The guest requests a browser grant and sees the six digits. Review stays with the operator and existing consent routes. Personal pairing still offers the host command.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared DevicePairingPanel guest and personal branches and the mounted guest onboarding tests. The guest requests a browser grant and sees the six digits. Review stays with the operator and existing consent routes. Personal pairing still offers the host command.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Compared DevicePairingPanel guest and personal branches and the mounted guest onboarding tests. The guest requests a browser grant and sees the six digits. Review stays with the operator and existing consent routes. Personal pairing still offers the host command.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked sign-in, explicit invitation acceptance, separate browser approval, guest Project actions and return navigation in the integrated tests. Concise labels and right-aligned controls preserve the SDK, role and Device boundaries. Browser fixtures do not prove independent human onboarding.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx","src-ui/src/views/account/MemberPasskeys.tsx","src-ui/src/views/account/__tests__/GuestDeviceOnboarding.test.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked sign-in, explicit invitation acceptance, separate browser approval, guest Project actions and return navigation in the integrated tests. Concise labels and right-aligned controls preserve the SDK, role and Device boundaries. Browser fixtures do not prove independent human onboarding.","inputs":["docs/guides/local-collaboration-lab.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked sign-in, explicit invitation acceptance, separate browser approval, guest Project actions and return navigation in the integrated tests. Concise labels and right-aligned controls preserve the SDK, role and Device boundaries. Browser fixtures do not prove independent human onboarding.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked sign-in, explicit invitation acceptance, separate browser approval, guest Project actions and return navigation in the integrated tests. Concise labels and right-aligned controls preserve the SDK, role and Device boundaries. Browser fixtures do not prove independent human onboarding.","inputs":["docs/reference/sdk.md","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked sign-in, explicit invitation acceptance, separate browser approval, guest Project actions and return navigation in the integrated tests. Concise labels and right-aligned controls preserve the SDK, role and Device boundaries. Browser fixtures do not prove independent human onboarding.","inputs":["docs/security/remote-access-threat-model.md","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx"]}
+  ]
+}

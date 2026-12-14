@@ -60,11 +60,19 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
-On a phone every `Dialog` is the shared bottom sheet (`responsive-sheet`): it
-rests on the bottom edge with no border under it and stops a little short of
-the top, so the screen underneath still shows. Its body reads at body size in
-the page's ink. A dialog that wants another phone shape owns it in its own
-sheet class.
+On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
+panel. Pane-host text prompts use that sheet. File rename and independent review
+use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
+Chat settings also stays centered with `modal-overlay` and its own compact
+panel. Both placements use shared visual-viewport containment and a scrollable
+body. If a file or pane-host prompt fails to load, its dialog
+offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
+the invoking control when it is still present.
+
+The [modal-family ceiling](../../scripts/state-primitives-baseline.json) is
+three. New Chat, New Project and the Session picker still use modal class
+families. Chat settings, text prompts and independent review use `Dialog`.
+Add machine, Import skills and Editor add also use its shared body classes.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
 height with its footer visible. Its body scrolls within the docked sheet.
@@ -95,6 +103,12 @@ child that grows by its own state while the capped box keeps its size.
 - an overlay context, linked to the surface it was opened from, so a menu
   inside it can take a layer above it (see [Action rows](#action-rows)).
 - the phone-sheet drag handle (see [Sheet drag handle](#sheet-drag-handle)).
+
+Keep `initialFocusPolicy` stable while resizing. Switching between a dialog
+and a sheet preserves the selected control. Change the policy when a new
+step needs a different focus target. For example, device approval uses
+`always` for number entry and `panel` when a mismatch replaces the form.
+Closing still returns focus to the original opener when it remains available.
 
 Compact composer popovers may opt into `preserveComposerFocus`. If a pointer
 press leaves the draft textarea focused, the surface opens without moving focus
@@ -352,7 +366,11 @@ shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
 swipe; approval and pairing cards keep their explicit dismiss.
 
-The chat header's **⋯** menu holds **Chat inventory** (the full reader) and
+With **Chat workspace** on, editable chats on this Station in Chats offer **More →
+Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
+and the same full-height sheet as Usage on phones. A jump closes the sheet.
+
+The classic chat header's **⋯** menu holds **Chat inventory** (the full reader) and
 **Browse turns** on desktop and phones; the **This chat** card's footer link
 opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
 phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
@@ -424,12 +442,13 @@ is known, the slot shows `quiet 5m`. The hover card shows the same durations
 as the row. Screen readers get the durations in words.
 
 With the Chat workspace preview on, Chats rows put the project and run time
-above the title. Another machine, a branch that differs from its recorded
-comparison base, and a failure reason appear below the title when available.
-**Row details** in the list chooses which indicators appear at the lower right.
-The choice is saved on this device. Issues and browser tabs are optional reads
-and start off. The phone layout uses one line for the title and keeps approvals
-and swipe actions in the list.
+above a title that can wrap to two lines. The chat’s recorded Station, a
+branch that differs from its recorded comparison base, and a failure reason
+appear below the title when available. On desktop, open **Row details** from
+the Chats toolbar. On phones, find the same choices under **Actions for
+Chats**. These choices control the indicators at the lower right and are
+saved on this device. Issues and browser tabs are optional reads and start
+off. Approvals and swipe actions remain in the phone list.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
@@ -439,14 +458,15 @@ chat, **Chats** in Chat actions opens the same list. The phone dock centers
 **Chats** when collapsed without a chat selected and aligns it left as the dock opens. **Browse all conversations**
 opens the saved conversation list.
 Project choice belongs to the start composer on phone and desktop; the dock
-header has no project picker, including while empty or showing Chats. Chat creation shares [NewChatAction](../../src-ui/src/components/NewChatAction.tsx)
-across the desktop inbox, the collapsed dock bar (icon only) and
-the open, empty dock on a phone or in a full-screen layout, and while there
-are no Agents. An open desktop dock with no chat otherwise shows the start
-composer itself, ready to type ([no empty pane](../design/chat-composer.md)). The mobile bar composes the same conversation-plus glyph
-with its toolbar button styles. Both forms retain a 44px minimum target and
-an accessible name. It opens the start composer, in the dock as a draft in the
-dock body (full screen on a phone). New-chat and running-chat controls share
+header has no project picker, including while empty or showing Chats.
+The desktop inbox and collapsed dock bar share
+[NewChatAction](../../src-ui/src/components/NewChatAction.tsx).
+An open desktop dock or visible full-screen Chat pane with no conversation
+shows the [start composer](../design/chat-composer.md) directly. The composer
+offers setup if no Agent is ready. Phones open the Chats list first.
+The mobile bar uses the same conversation-plus glyph to open a full-screen
+draft. Both forms retain a 44px minimum target and an accessible name.
+New-chat and running-chat controls share
 [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx): one
 Agent/model trigger opens Agent & model, containing the existing
 [ComposerChoice](../../src-ui/src/components/ComposerChoice.tsx) controls. Long

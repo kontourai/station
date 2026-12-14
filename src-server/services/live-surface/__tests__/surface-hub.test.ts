@@ -68,6 +68,32 @@ async function frameCounter(viewer: LiveSurfaceViewer): Promise<number> {
 }
 
 describe('live surface hub', () => {
+  test('non-spatial activity is bounded, preview-gated and absent from legacy viewers', async () => {
+    const { hub } = build();
+    const opted = hub.attach(PARAMS, undefined, {
+      agentActions: () => true,
+      agentActivity: true,
+    });
+    await opted.next();
+    for (let i = 0; i < 15; i += 1)
+      hub.publishAgentActivity({ generation: 0, kind: 'text' });
+    const record = await opted.next();
+    if (record?.kind !== 'state') throw new Error('Expected activity state');
+    expect(record.state.agentActivity?.events).toHaveLength(12);
+    expect(record.state.agentActivity?.events.at(-1)).toMatchObject({
+      seq: 15,
+      kind: 'text',
+    });
+    expect(hub.state(undefined, () => true)).not.toHaveProperty(
+      'agentActivity',
+    );
+    expect(hub.state(undefined, () => false, false, true)).not.toHaveProperty(
+      'agentActivity',
+    );
+    opted.close();
+    await hub.dispose();
+  });
+
   test('agent actions are bounded and appear only for negotiated viewers', async () => {
     const { hub } = build();
     const legacy = hub.attach(PARAMS);

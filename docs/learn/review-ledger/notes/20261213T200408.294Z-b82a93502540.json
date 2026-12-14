@@ -1,0 +1,9 @@
+{
+  "revision": "47d0d4c0f64b2a2b1c42ac90aabf6b0e076078ae",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the MobileDeviceHost route through DeviceAutomation.input and the live surface hub. Accepted folds remain producer inputs under the existing control fence. The producer reports fold state separately, and the activity contract has no fold kind. The module boundary and documented feedback kinds remain accurate.","inputs":["docs/architecture/module-map.md","src-server/services/devices/device-automation.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Bound agents still send fold through device_input. Capability checks, control lease checks and producer dispatch are unchanged. Only the invalid activity publication after dispatch was removed. A route fixture verified closed posture dispatch to a simulated producer and no activity publication. The guide’s hardware evidence limits still apply.","inputs":["docs/guides/mobile-device-workspace.md","src-server/services/devices/device-automation.ts"]}
+  ]
+}

@@ -733,10 +733,14 @@ export interface SchedulerLedger {
     personId: string,
     key: string,
   ): SchedulerReadOutcome<{ name: string; jobId: string } | undefined>;
-  containsClaimedJob(
-    runId: string,
-    jobNamePrefix: string,
-  ): SchedulerReadOutcome<boolean>;
+  /** Inbox placement rechecks the exact invocation and its successful-run checkpoint. */
+  claimedConversationRun(runId: string): SchedulerReadOutcome<
+    | {
+        job: StoredSchedulerJob;
+        lastSuccessAt: string | undefined;
+      }
+    | undefined
+  >;
   listViews(now?: number): SchedulerReadOutcome<SchedulerJob[]>;
   rowIssues(): SchedulerReadOutcome<SchedulerRowIssue[]>;
   /**
@@ -1649,19 +1653,20 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => this.listUnsafe());
   }
 
-  containsClaimedJob(
-    runId: string,
-    jobNamePrefix: string,
-  ): SchedulerReadOutcome<boolean> {
-    return this.read(
-      () =>
-        this.db
-          .prepare(
-            `SELECT 1 FROM scheduler_claims JOIN scheduler_jobs USING (job_id)
-              WHERE run_id = ? AND instr(job_name, ?) = 1`,
-          )
-          .get(runId, jobNamePrefix) !== undefined,
-    );
+  claimedConversationRun(runId: string) {
+    return this.read(() => {
+      const row = this.db
+        .prepare(
+          `SELECT job_id, job_data FROM scheduler_claims JOIN scheduler_jobs USING (job_id)
+            WHERE run_id = ? AND invocation_started = 1 AND job_name = name`,
+        )
+        .get(runId) as { job_id: string; job_data: string } | undefined;
+      if (!row?.job_data) return;
+      return {
+        job: parseStoredJob(row.job_data),
+        lastSuccessAt: this.lastSuccessUnsafe(row.job_id),
+      };
+    });
   }
 
   private readJobRows() {

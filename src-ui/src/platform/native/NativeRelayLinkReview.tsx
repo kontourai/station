@@ -245,8 +245,7 @@ function Review({
               ? `Connect to ${profile.name}`
               : 'Connect to this Station'
         }
-        closeLabel="Close"
-        hideClose={delivery.kind === 'rejected'}
+        closeLabel={delivery.kind === 'rejected' ? undefined : 'Close'}
         onClose={close}
         historyMode="none"
         size="lg"

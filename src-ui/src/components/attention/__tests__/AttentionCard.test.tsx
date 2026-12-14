@@ -340,6 +340,16 @@ describe('AttentionCard — a failed session says what happened (#3203)', () => 
     );
   });
 
+  test('a chat that failed in earlier Sessions says how many times on the page card too', () => {
+    renderCard(
+      baseFailure({ body: 'Usage limit reached', earlierFailureCount: 2 }),
+    );
+
+    expect(screen.getByTestId('attention-failure-fact').textContent).toBe(
+      'Failed 3 times in this chat',
+    );
+  });
+
   test('a provider this build does not know renders its observed id, not a guess', () => {
     renderCard(baseFailure({ engine: 'acme-engine' }));
 

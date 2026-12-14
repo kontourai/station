@@ -1,3 +1,5 @@
+import type { AttentionItem } from '@kontourai/station-contracts/attention';
+
 /**
  * Human labels for notification categories and attention kinds.  Categories
  * arrive from distinct server projections, so this is deliberately the one
@@ -46,4 +48,8 @@ export function notificationCategoryLabel(category: string): string {
     NOTIFICATION_LABELS[category] ??
     `${words.charAt(0).toUpperCase()}${words.slice(1)}`
   );
+}
+
+export function attentionKindLabel(kind: AttentionItem['kind']): string {
+  return notificationCategoryLabel(kind);
 }

@@ -73,6 +73,7 @@ function stateProblems(value: unknown): string[] {
  */
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
+  readonly pullRequestWorkspace: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -104,6 +105,18 @@ export class FeaturePreviewRegistry {
         'Send from the chat dock and keep a fresh draft open with the same setup.',
     });
     this.rememberConsumer({
+      id: 'draft-references',
+      label: 'Draft references',
+      description:
+        'Add Task context, visual replies and Browser notes to drafts. Save selected references to Task memory.',
+    });
+    this.rememberConsumer({
+      id: 'adaptive-skill-questions',
+      label: 'Adaptive skill questions',
+      description:
+        'Answer one visual skill question at a time and review grouped answers before sending.',
+    });
+    this.rememberConsumer({
       id: 'task-capabilities',
       label: 'Task capabilities',
       description:
@@ -118,7 +131,8 @@ export class FeaturePreviewRegistry {
     this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
-      description: 'Show member names and presence in shared Task rooms.',
+      description:
+        'Review a Task’s audience before sharing, see who’s in the room and open Agent profiles from answers.',
     });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
@@ -144,11 +158,11 @@ export class FeaturePreviewRegistry {
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
-    this.rememberConsumer({
+    this.pullRequestWorkspace = this.bind({
       id: 'pull-request-workspace',
       label: 'Pull request workspace',
       description:
-        'Group and search pull requests in Coding and review them in dedicated tabs.',
+        'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
     });
     this.rememberConsumer({
       id: 'apps-library',

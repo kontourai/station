@@ -1,6 +1,6 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
-import { attentionKindLabel } from '../utils/attention';
+import { attentionKindLabel } from '../utils/notificationLabels';
 
 export interface NotificationHistoryFilters {
   tab: 'all' | 'needs-you' | 'snoozed';

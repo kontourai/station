@@ -102,19 +102,29 @@ preview-managed request. Personal Stations advertise turn-specific results.
 An ordinary Task read can show a later turn. A
 recovered result watch stays open until it has the original accepted turn.
 
+Station checks up to four runners concurrently for missing replies and up
+to four for child results. Each group allows one outstanding read per runner.
+A slow runner can delay its own backlog while the other runners make progress.
+Due local start deadlines take the next free result slot. Neither check sends
+the Task again or moves it to a different runner. See the
+[recovery tests](../../src-server/services/orchestration/__tests__/peer-delegation-recovery.test.ts)
+and [delivery tests](../../src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts).
+
 ### See remote work on the Task
 
 With Remote delegation recovery enabled, open the calling Task's **Overview**
-and expand an entry under **Remote delegations**. Station shows the runner,
-attempt ID and whether the start was confirmed. A confirmed start links the
-attempt to the runner's Task and turn IDs. The result, when retained, is the
-same bounded text Station prepared for delivery from that turn. An unconfirmed
-start can still have effects. This view reads the coordinator's own records
-and is available to the Station operator with access to the Task and its
-calling conversation. It shows up to 20 recent attempts from the Task's lead.
-A prepared attempt with matching evidence shows the Git commit and **Matched
-when checked**. Station shows **Unverified** when the runner supplies no matching
-evidence. The checkout can change after the receiver checks it.
+and expand a runner under **Remote delegations**. A confirmed start can show
+the result prepared for delivery from that turn. An unconfirmed start can
+still have effects. Expand **Run IDs** for the Station and attempt IDs and,
+after a confirmed start, the runner's Task and turn IDs.
+
+**Matched** means the runner verified the resource and Git commit at the time
+shown. The checkout can change after that check. **Unverified** means Station
+has no complete matching evidence for the attempt.
+
+This read-only view shows up to 20 recent attempts tracked by the coordinator
+for the Task's lead. It requires a Station operator with access to both the
+Task and its calling conversation.
 
 ## Lookup
 

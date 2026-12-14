@@ -121,16 +121,16 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import { HtmlReplyChoiceDraftContext } from '../chat/ChatInteractionContexts';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
-import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
@@ -1708,6 +1708,9 @@ function LiveConversationBody({
     return {
       conversationId: activeSession.conversationId ?? activeSession.id,
       sessionId: activeSession.currentSessionId ?? activeSession.id,
+      draftReferences:
+        visibilityFlags.has('draft-references') &&
+        (!station || station.routeKind === 'host'),
       prefill(choice, page) {
         if (
           station?.isCurrent() === false ||
@@ -1719,7 +1722,10 @@ function LiveConversationBody({
           !chatInput.textareaRef.current
         )
           return false;
-        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const selection =
+          typeof choice === 'string'
+            ? choice
+            : `I choose ${choice.label} (${choice.id}).`;
         const draft = inputRef.current;
         chatInput.handleInputChange(
           draft ? `${draft}\n\n${selection}` : selection,
@@ -1732,6 +1738,7 @@ function LiveConversationBody({
     >;
   }, [
     agent,
+    visibilityFlags,
     sendQueuedForUploads,
     callerMayContinue,
     recoveryOpen,
@@ -2507,9 +2514,9 @@ function LiveConversationBody({
       outboxRows ||
       !activeSession.replay ? (
         <LazyBoundary
-          // The chat's own id: a new chat gaining its conversation id is the
-          // same list, not a new one to mount (and replay its rows' entry).
-          key={activeSession.id}
+          // The chat keeps its queue when it gains a conversation id. The
+          // two ids can match, so terminal notes need a separate key space.
+          key={`queue:${activeSession.id}`}
           load={loadConversationInboxMessages}
           pending={null}
           componentProps={{
@@ -2960,7 +2967,7 @@ function LiveConversationBody({
       !activeSession.replay &&
       (!station || station.routeKind === 'host') ? (
         <LazyBoundary
-          key={activeSession.conversationId}
+          key={`terminal:${activeSession.conversationId}`}
           load={loadTerminalRunNotes}
           surface={{ id: 'terminal-run-notes', label: 'terminal requests' }}
           componentProps={{
