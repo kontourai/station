@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "meeting-notes",
+      "displayName": "Meeting Notes",
+      "description": "Review a transcript, save linked notes and create follow-ups. Optional call prompts and recording require setup and consent.",
+      "version": "1.1.0",
+      "source": "https://github.com/kontourai/station-plugins.git#meeting-notes-v1.1.0"
+    },
+    {
+      "id": "drops",
+      "displayName": "Drops",
+      "description": "Prepare for product releases, track availability and get a reminder when it is your turn. Checkout stays manual.",
+      "version": "0.2.0",
+      "source": "https://github.com/kontourai/drops.git#v0.2.0"
+    }
+  ],
+  "tools": []
+}

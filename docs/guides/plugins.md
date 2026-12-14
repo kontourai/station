@@ -643,6 +643,32 @@ and need registry access; a local catalog does not promise a network-free build.
 | `smart-routing` | A provider plugin with no UI entrypoint |
 | `matt-pocock-engineering` | Attributed pinned Skills and five visual entry definitions; agent, project/tracker setup and authority remain prerequisites |
 
+### Kontour plugins
+
+Releases using the default catalog also show **Kontour plugins** in
+**Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/01df65e10fe053f66c9befeaf21d59b95770845e/distributions/kontour-default/manifest.json).
+Browsing the listings works offline. Installing downloads the selected Git
+tag and may need npm access. Review the preview and grant only the permissions
+you want. The source has no bundled trust exemption. Managed registry limits
+still apply. Disable the source under **Manage sources** to hide its listings.
+A configured `registryUrl` replaces both default catalogs.
+
+- [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
+  offers a transcript, linked notes and reviewed follow-ups. Its meeting
+  assistant, local speech and call alerts each require setup. The external
+  plugin shares the older text example's ID. Review an existing installation
+  before replacing it.
+- [Drops](https://github.com/kontourai/drops) helps prepare for timed product
+  releases. Checkout stays manual.
+
+To update the source, compare the upstream catalog with the shipped copy,
+inspect each changed tag, test preview and consent installation, and update
+the snapshot and its source link together. A catalog listing grants no
+permissions and does not install or update code.
+
+### Integrations and custom catalogs
+
 The bundled **Integrations** catalog also offers Exa web search, Context7 and
 Microsoft Learn documentation, Lightpanda browsing and MarkItDown conversion.
 See [starter integration setup and qualification](../../examples/registry/integrations/README.md)

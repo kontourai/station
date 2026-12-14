@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { readRegistryPluginAvailability } from '../../../services/plugins/plugin-install-transaction.js';
 import { JsonManifestRegistryProvider } from '../json-manifest-registry.js';
 import { registerManifestRegistryProvider } from '../register-manifest-registry.js';
@@ -9,8 +10,63 @@ import {
   getIntegrationRegistryProvider,
   getPluginRegistryProviders,
 } from '../registry.js';
+import { RegistrySourceManager } from '../registry-source-manager.js';
 
+const temporary = trackTempDirs();
 describe('registerManifestRegistryProvider', () => {
+  test('the shipped catalogs can be browsed offline and disabled independently across restarts', async () => {
+    const home = temporary('catalog-');
+    const provider = new JsonManifestRegistryProvider(
+      join(process.cwd(), 'examples/registry/default.json'),
+      home,
+      undefined,
+      undefined,
+      { bundled: true },
+    );
+    registerManifestRegistryProvider(provider);
+    const manager = new RegistrySourceManager(home);
+    const source = manager
+      .list()
+      .find((row) => row.displayName === 'Kontour plugins');
+    expect(source).toMatchObject({
+      kind: 'plugins',
+      origin: 'configured',
+      enabled: true,
+    });
+    const items = await manager.catalog('plugins');
+    expect(items.map((item) => item.catalog?.itemId)).toEqual(
+      expect.arrayContaining(['minimal-layout', 'meeting-notes', 'drops']),
+    );
+    expect(
+      items.find((item) => item.catalog?.itemId === 'meeting-notes')?.source,
+    ).toBe(
+      'https://github.com/kontourai/station-plugins.git#meeting-notes-v1.1.0',
+    );
+    expect(items.find((item) => item.catalog?.itemId === 'drops')?.source).toBe(
+      'https://github.com/kontourai/drops.git#v0.2.0',
+    );
+    manager.setEnabled(source!.id, false);
+    const reopened = new RegistrySourceManager(home);
+    const ids = (await reopened.catalog('plugins')).map(
+      (item) => item.catalog?.itemId,
+    );
+    expect(ids).toContain('minimal-layout');
+    expect(ids).not.toContain('meeting-notes');
+    expect(ids).not.toContain('drops');
+    reopened.setEnabled(source!.id, true);
+    expect(
+      (await reopened.catalog('plugins')).map((item) => item.catalog?.itemId),
+    ).toContain('meeting-notes');
+  });
+  test('operator configuration wins even when it points to the starter path', () => {
+    const provider = new JsonManifestRegistryProvider(
+      join(process.cwd(), 'examples/registry/default.json'),
+      temporary('custom-catalog-'),
+    );
+    registerManifestRegistryProvider(provider);
+    expect(getPluginRegistryProviders()).toHaveLength(1);
+    expect(getPluginRegistryProviders()[0]?.source).toBe('Configured registry');
+  });
   afterEach(() => clearAll());
 
   test.each([

@@ -401,6 +401,26 @@ export class JsonManifestRegistryProvider
       : managedCapabilityDenial('this marketplace');
   }
 
+  /** Releases carry an optional, separately managed catalog next to the
+   * offline examples. Only the built-in fallback can opt into that lookup.
+   * Its sibling gets no bundled-source exemption from managed policy. */
+  distributionPlugins(): JsonManifestRegistryProvider | undefined {
+    if (
+      !this.origin.bundled ||
+      !this.isLocalManifest() ||
+      basename(this.manifestUrl) !== 'default.json'
+    )
+      return;
+    const path = join(dirname(this.manifestUrl), 'kontour.json');
+    if (!existsSync(path)) return;
+    return new JsonManifestRegistryProvider(
+      path,
+      this.projectHomeDir,
+      this.manifestFetchTimeoutMs,
+      this.logger,
+    );
+  }
+
   get displayName(): string {
     try {
       return new URL(this.manifestUrl).hostname || basename(this.manifestUrl);

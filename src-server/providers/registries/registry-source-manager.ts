@@ -21,6 +21,7 @@ import { FilesystemSkillRegistryProvider } from './filesystem-skill-registry.js'
 import { GitHubSkillRegistryProvider } from './github-skill-registry.js';
 import { JsonManifestRegistryProvider } from './json-manifest-registry.js';
 import { MultiSourceSkillRegistryProvider } from './multi-source-skill-registry.js';
+import { DISTRIBUTION_PLUGINS } from './register-manifest-registry.js';
 import {
   getRegisteredPluginRegistryProviders,
   getSkillRegistryProviders,
@@ -618,6 +619,7 @@ export class RegistrySourceManager {
           ? 'station'
           : label === 'unknown' ||
               label === 'Configured registry' ||
+              label === DISTRIBUTION_PLUGINS ||
               label === 'Core'
             ? 'configured'
             : 'plugin';
