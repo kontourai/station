@@ -6336,21 +6336,25 @@ export class OrchestrationService {
       threadsConsidered: number;
     } = { threadsConsidered: 0 };
     try {
-      return await this.withListedSessions((sessions, projection) => {
-        // Keep worker wait time out of the synchronous fold measurement.
-        const buildStartedAt = performance.now();
-        try {
-          return this.buildSessionReadModel(
-            authority,
-            options,
-            sample,
-            sessions,
-            projection,
-          );
-        } finally {
-          buildMs += performance.now() - buildStartedAt;
-        }
-      }, options.signal);
+      return await this.withListedSessions(
+        authority,
+        (sessions, canRead, projection) => {
+          // Keep worker wait time out of the synchronous fold measurement.
+          const buildStartedAt = performance.now();
+          try {
+            return this.buildSessionReadModel(
+              canRead,
+              options,
+              sample,
+              sessions,
+              projection,
+            );
+          } finally {
+            buildMs += performance.now() - buildStartedAt;
+          }
+        },
+        options.signal,
+      );
     } finally {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
@@ -6378,7 +6382,7 @@ export class OrchestrationService {
   }
 
   private buildSessionReadModel(
-    authority: SessionReadScope,
+    canRead: (threadId: string) => boolean,
     options: SessionReadModelReadOptions,
     sample: {
       projection?: { refreshed: number; reused: number };
@@ -6388,7 +6392,6 @@ export class OrchestrationService {
     persistedSessions: ProviderSession[],
     projection?: ProjectionSnapshot,
   ): OrchestrationSessionSummary[] | PendingProjection {
-    this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
     );
@@ -6405,7 +6408,7 @@ export class OrchestrationService {
     const canList = (threadId: string): boolean =>
       !this.hasLiveEphemeralMarker(threadId) &&
       !persistedByThread.get(threadId)?.ephemeral &&
-      this.sessionAuthz.canReadSession(threadId, authority);
+      canRead(threadId);
     const selected =
       options.selectThreadIds?.(
         (threadId) => threadIds.has(threadId) && canList(threadId),
@@ -6572,17 +6575,16 @@ export class OrchestrationService {
   async listAgentRuns(authority: SessionReadScope): Promise<AgentRunSummary[]> {
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    return this.withListedSessions((sessions, projection) =>
-      this.buildAgentRuns(authority, sessions, projection),
+    return this.withListedSessions(authority, (sessions, canRead, projection) =>
+      this.buildAgentRuns(canRead, sessions, projection),
     );
   }
 
   private buildAgentRuns(
-    authority: SessionReadScope,
+    canRead: (threadId: string) => boolean,
     persistedSessions: ProviderSession[],
     projection?: ProjectionSnapshot,
   ): AgentRunSummary[] | PendingProjection {
-    this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
     );
@@ -6594,9 +6596,7 @@ export class OrchestrationService {
     // ONE timestamp for the whole read, for the reason `listSessionReadModel`
     // documents.
     const observedAt = new Date().toISOString();
-    const readableThreadIds = [...threadIds].filter((threadId) =>
-      this.sessionAuthz.canReadSession(threadId, authority),
-    );
+    const readableThreadIds = [...threadIds].filter(canRead);
     const eventStore = this.options.eventStore;
     const batch = eventStore?.listingProjections(readableThreadIds, projection);
     if (batch?.waitForProjection) return batch;
@@ -21559,15 +21559,19 @@ export class OrchestrationService {
   }
 
   private async withListedSessions<T extends unknown[]>(
+    authority: SessionReadScope,
     build: (
       sessions: ProviderSession[],
+      canRead: (threadId: string) => boolean,
       projection?: ProjectionSnapshot,
     ) => T | PendingProjection,
     signal?: AbortSignal,
   ): Promise<T> {
     const store = this.options.eventStore;
     if (!store) {
-      const result = build([]);
+      const result = build([], (id) =>
+        this.sessionAuthz.canReadSession(id, authority),
+      );
       if (Array.isArray(result)) return result;
       throw new Error('Cannot read projections without an event store');
     }
@@ -21577,10 +21581,11 @@ export class OrchestrationService {
     do {
       // Recheck aliases and authorization after every asynchronous boundary.
       // Never use the previous thread selection to construct the response.
-      const result = await store.withSessionInventory(
-        (sessions) => {
+      const result = await this.sessionAuthz.withSessionInventory(
+        authority,
+        (sessions, canRead) => {
           const current = this.evictCollidingAttachedAliases(sessions);
-          return current ? build(current, projection) : undefined;
+          return current ? build(current, canRead, projection) : undefined;
         },
         signal,
         listing,

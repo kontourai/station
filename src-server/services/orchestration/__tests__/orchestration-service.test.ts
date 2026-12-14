@@ -16594,6 +16594,7 @@ describe('OrchestrationService', () => {
       const normalize = (sql: string) => sql.replace(/\s+/g, ' ').trim();
       rawDb.prepare = ((sql: string) => {
         observedQueries += 1;
+        expect(sql).not.toContain('owner_or_archived');
         expect(sql).not.toContain('methods(method) AS (VALUES');
         expect(sql).not.toContain('SELECT thread_id AS threadId, COUNT(*) AS c');
         return originalPrepare(sql);
@@ -16675,9 +16676,9 @@ describe('OrchestrationService', () => {
         ),
       ).toBe(1);
 
-      // A cold owner-cache miss still needs a lookup per thread. Visibility
-      // uses the session inventory already read for this build.
-      expect(observedQueries).toBeLessThan(totalSessions * 2);
+      // Cold ownership and session visibility arrive in one worker query.
+      expect(countOfShapeContaining('owner_or_archived')).toBe(1);
+      expect(observedQueries).toBeLessThan(totalSessions);
       console.info(
         `[perf] listSessionReadModel over ${totalSessions} synthetic sessions (2 turns each): ${durationMs.toFixed(1)}ms, ${observedQueries} prepared statements`,
       );

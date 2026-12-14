@@ -153,6 +153,7 @@ describe('SQLite upgrades', () => {
 
   test.each([
     'DROP TRIGGER station_inventory_update',
+    'DROP TRIGGER station_inventory_owner_update',
     'DROP TRIGGER station_inventory_delete; CREATE TRIGGER station_inventory_delete AFTER DELETE ON provider_session_state BEGIN SELECT 1; END',
     'DELETE FROM station_session_inventory',
   ])('refuses a damaged inventory clock on reopen (%s)', (damage) => {
@@ -172,7 +173,7 @@ describe('SQLite upgrades', () => {
             'SELECT version FROM station_schema_upgrades ORDER BY version',
           )
           .all(),
-      ).toEqual([{ version: 1 }, { version: 2 }]);
+      ).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
     } finally {
       db.close();
     }

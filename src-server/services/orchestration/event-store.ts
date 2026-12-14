@@ -444,6 +444,7 @@ import {
   type InventorySnapshot,
   inventoryRevision,
   SESSION_INVENTORY_SQL,
+  SESSION_OWNER_OR_ARCHIVE_SQL,
 } from './session-inventory.js';
 import { SessionInventoryReader } from './session-inventory-reader.js';
 import {
@@ -528,7 +529,6 @@ import {
   messageTenantScopeKey,
   querySessionOwner,
   queryTranscriptMessages,
-  SESSION_OWNER_SQL,
 } from './transcript-search-queries.js';
 import {
   isPersonAuthoredTurn,
@@ -13126,14 +13126,7 @@ export class EventStore extends SessionProjectionReader {
 
   findSessionOwnerUserId(threadId: string): string | undefined {
     // SQLite short-circuits the marker probe when the hot index finds an owner.
-    const row = this.db
-      .prepare(
-        `SELECT COALESCE((${SESSION_OWNER_SQL}), (
-           SELECT 1 FROM orchestration_retention
-           WHERE thread_id = ?1 AND archived_at IS NOT NULL
-         )) AS owner_or_archived`,
-      )
-      .get(threadId);
+    const row = this.db.prepare(SESSION_OWNER_OR_ARCHIVE_SQL).get(threadId);
     const ownerOrArchived = row?.owner_or_archived;
     if (typeof ownerOrArchived === 'string') return ownerOrArchived;
     if (ownerOrArchived !== 1) return undefined;
@@ -14593,17 +14586,41 @@ export class EventStore extends SessionProjectionReader {
   /** Validate the reader snapshot on the owning connection immediately before
    * applying live authorization. A separate await here could reopen the race. */
   async withSessionInventory<T>(
-    consume: (sessions: ProviderSession[]) => T,
+    consume: (
+      sessions: ProviderSession[],
+      owner: (id: string) => string | undefined,
+    ) => T,
     signal?: AbortSignal,
     listing?: object,
   ): Promise<T> {
     signal?.throwIfAborted();
     if (this.isClosed) throw new Error('Session inventory reader closed');
     if (this.databasePath === ':memory:' || this.db.isTransaction)
-      return consume(this.readSessions());
+      return consume(this.readSessions(), (id) =>
+        this.findSessionOwnerUserId(id),
+      );
+    const deliver = (snapshot: InventorySnapshot) => {
+      const owners = new Map<string, string | null>();
+      const sessions = snapshot.rows.map((row) => {
+        const session = mapPersistedSessionRow(row);
+        const owner = row.owner_or_archived;
+        if (owner === null || typeof owner === 'string')
+          owners.set(session.threadId, owner);
+        else if (owner !== 1)
+          throw new Error('Invalid session inventory owner');
+        return session;
+      });
+      // An absent entry is either archived or a live-only session. An explicit
+      // null is an ownerless row and is valid only during this observation.
+      return consume(sessions, (id) =>
+        owners.has(id)
+          ? (owners.get(id) ?? undefined)
+          : this.findSessionOwnerUserId(id),
+      );
+    };
     const previous = listing && this.pendingInventories.get(listing);
     if (previous && previous.revision === inventoryRevision(this.db))
-      return consume(previous.rows.map(mapPersistedSessionRow));
+      return deliver(previous);
     this.sessionInventory ??= new SessionInventoryReader(this.databasePath);
     const deadline = performance.now() + 10_000;
     do {
@@ -14612,7 +14629,7 @@ export class EventStore extends SessionProjectionReader {
       if (this.isClosed) throw new Error('Session inventory reader closed');
       if (snapshot.revision === inventoryRevision(this.db)) {
         if (listing) this.pendingInventories.set(listing, snapshot);
-        return consume(snapshot.rows.map(mapPersistedSessionRow));
+        return deliver(snapshot);
       }
     } while (performance.now() < deadline);
     throw new Error('Session inventory changed throughout the read');

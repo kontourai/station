@@ -22,4 +22,21 @@ export const ORCHESTRATION_UPGRADES = [
       ),
     ],
   },
+  {
+    version: 3,
+    name: 'session-inventory-owners',
+    statements: [
+      ...['INSERT', 'UPDATE', 'DELETE'].map((operation) => {
+        const predicate = (row: string) =>
+          `${row}.method IN ('session.started', 'session.configured')`;
+        const changed =
+          operation === 'UPDATE'
+            ? `${predicate('OLD')} OR ${predicate('NEW')}`
+            : predicate(operation === 'DELETE' ? 'OLD' : 'NEW');
+        return `CREATE TRIGGER station_inventory_owner_${operation.toLowerCase()} AFTER ${operation} ON orchestration_events
+         WHEN ${changed}
+         BEGIN UPDATE station_session_inventory SET revision = revision + 1 WHERE singleton = 1; END`;
+      }),
+    ],
+  },
 ] as const satisfies readonly SqliteUpgrade[];

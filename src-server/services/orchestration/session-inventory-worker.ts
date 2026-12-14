@@ -6,9 +6,9 @@ import {
 } from '@kontourai/station-shared/sqlite-corruption-marker';
 import { watchForSqliteCorruption } from '@kontourai/station-shared/sqlite-corruption-watch';
 import {
+  INVENTORY_WITH_OWNERS_SQL,
   type InventorySnapshot,
   inventoryRevision,
-  SESSION_INVENTORY_SQL,
 } from './session-inventory.js';
 
 import {
@@ -37,7 +37,7 @@ port.on('message', (input: 'read' | readonly string[]) => {
       input === 'read'
         ? {
             revision: inventoryRevision(db),
-            rows: db.prepare(SESSION_INVENTORY_SQL).all(),
+            rows: db.prepare(INVENTORY_WITH_OWNERS_SQL).all(),
           }
         : new WorkerProjectionReader(db).read(input);
   } finally {

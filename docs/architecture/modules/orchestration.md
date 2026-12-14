@@ -156,10 +156,14 @@ uses scoped SDK queries; bodies stay outside inventory descriptors. Other invent
 ### Reading the Session inventory
 
 Session and Agent run lists share a [read-only SQLite worker](../../../src-server/services/orchestration/session-inventory-worker.ts).
-The worker reads the inventory and its revision in one transaction and
-closes the connection before replying. Changes to `provider_session_state`
-advance the revision in the same transaction, including changes from a
-second connection. Each caller checks the revision on the writer before
+The worker reads the inventory, durable owners and revision in one
+transaction and closes the connection before replying. It uses the same
+ownership predicate and ordering as a single Session read. Ownerless rows
+remain invisible to users. Archived and live-only Sessions use the store's
+regular lookup. The inventory's owner facts stay private to that listing.
+Changes to `provider_session_state` and insertion, modification or deletion
+of `session.started` or `session.configured` events advance the revision in
+the same transaction, including changes from a second connection. Each caller checks the revision on the writer before
 using a result. A stale result triggers another read. The service still
 applies its own live permissions and filters.
 

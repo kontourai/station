@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
 import {
+  INVENTORY_WITH_OWNERS_SQL,
   inventoryRevision,
   SESSION_INVENTORY_SQL,
 } from '../session-inventory.js';
@@ -46,6 +47,7 @@ describe('session inventory worker', () => {
       expect(result[0]).toMatchObject(session);
       expect(order).toEqual(['heartbeat', 'rows']);
       expect(prepare).not.toHaveBeenCalledWith(SESSION_INVENTORY_SQL);
+      expect(prepare).not.toHaveBeenCalledWith(INVENTORY_WITH_OWNERS_SQL);
     } finally {
       prepare.mockRestore();
       store.close();
@@ -83,6 +85,65 @@ describe('session inventory worker', () => {
       expect(inventoryRevision(peer)).not.toBe(revision);
       peer.exec('ROLLBACK');
       expect(inventoryRevision(peer)).toBe(revision);
+    } finally {
+      scans.mockRestore();
+      peer.close();
+      store.close();
+    }
+  });
+
+  test('discards owner facts changed by a second connection during a read', async () => {
+    const path = pathForTest();
+    const store = new EventStore(path);
+    const peer = new DatabaseSync(path);
+    const read = SessionInventoryReader.prototype.read;
+    const scans = vi
+      .spyOn(SessionInventoryReader.prototype, 'read')
+      .mockImplementationOnce(async function (
+        this: SessionInventoryReader,
+        signal,
+      ) {
+        const prior = await read.call(this, signal);
+        expect(prior.rows[0]?.owner_or_archived).toBe('first');
+        peer.exec(
+          `UPDATE orchestration_events SET payload=json_set(payload,'$.metadata.userId','second') WHERE id='start'`,
+        );
+        return prior;
+      });
+    try {
+      store.upsertSession(session);
+      store.appendEvent({
+        eventId: 'start',
+        threadId: session.threadId,
+        provider: session.provider,
+        createdAt: session.createdAt,
+        method: 'session.started',
+        sessionId: session.threadId,
+        metadata: { userId: 'first' },
+      });
+      const listing = {};
+      const owner = () =>
+        store.withSessionInventory(
+          (_, getOwner) => getOwner(session.threadId),
+          undefined,
+          listing,
+        );
+      expect(await owner()).toBe('second');
+      expect(scans).toHaveBeenCalledTimes(2);
+      store.appendEvent({
+        eventId: 'turn',
+        threadId: session.threadId,
+        provider: session.provider,
+        createdAt: session.createdAt,
+        method: 'turn.started',
+        turnId: 'a',
+        prompt: 'hello',
+      });
+      expect(await owner()).toBe('second');
+      expect(scans).toHaveBeenCalledTimes(2);
+      peer.exec("DELETE FROM orchestration_events WHERE id='start'");
+      expect(await owner()).toBeUndefined();
+      expect(scans).toHaveBeenCalledTimes(3);
     } finally {
       scans.mockRestore();
       peer.close();

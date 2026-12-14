@@ -1556,12 +1556,15 @@ export function upgradeOrchestrationSchema(
       const triggers = new Set(
         db
           .prepare(
-            "SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name='provider_session_state'",
+            "SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name IN ('provider_session_state','orchestration_events')",
           )
           .all()
           .map((row) => row.sql),
       );
-      for (const sql of ORCHESTRATION_UPGRADES[1].statements) {
+      for (const sql of [
+        ...ORCHESTRATION_UPGRADES[1].statements,
+        ...ORCHESTRATION_UPGRADES[2].statements,
+      ]) {
         if (
           sql.startsWith('CREATE TRIGGER') &&
           !triggers.has(sql.replaceAll('\r\n', '\n').trim())
