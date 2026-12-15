@@ -1,0 +1,57 @@
+{
+  "revision": "bf2653774109b848d1d85440588d0f51c2cd4d35",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked five Git listings and the six local tutorials against both manifests, including the example toggle, agent and Knowledge setup and replacement review.","inputs":["docs/guides/plugins.md","examples/registry/default.json","src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked tag bounds against the source configuration schema and the live catalog route. No package is fetched to classify a remote entry.","inputs":["docs/reference/api.md","src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"examples/README.md","note":"Verified the developer fixtures remain in the checkout and linked their independently maintained public counterparts.","inputs":["examples/README.md"]},
+
+    {"path":"examples/registry/README.md","note":"Compared shipped and development catalogs, the archive staging helper, and installation requirements for reviewed Git packages.","inputs":["examples/registry/README.md","examples/registry/default.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the separate default providers through registration, snapshot validation and Discover. Tags only affect browsing. Placement and consent remain host decisions.","inputs":["docs/architecture/modules/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the six remaining self-contained tutorial sources and example tags. Integrations are unchanged. Only the external catalog now offers the engineering package by default.","inputs":["examples/registry/default.json"]},
+
+    {"path":"examples/registry/README.md","note":"Reviewed the six remaining self-contained tutorial sources and example tags. Integrations are unchanged. Only the external catalog now offers the engineering package by default.","inputs":["examples/registry/default.json"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Reviewed the six remaining self-contained tutorial sources and example tags. Integrations are unchanged. Only the external catalog now offers the engineering package by default.","inputs":["examples/registry/default.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the coverage assertion against the release input globs and the staged minimal pane and Kontour catalog. The test still requires coverage of local packages and distribution inputs.","inputs":["scripts/__tests__/portable-server-archive.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed local realpath confinement and plugin manifest checks on the minimal pane, alongside independent remote listing checks. Archive identity and startup checks remain in place.","inputs":["scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed local realpath confinement and plugin manifest checks on the minimal pane, alongside independent remote listing checks. Archive identity and startup checks remain in place.","inputs":["scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the validated optional tags with the existing live and stored item schema. This metadata does not alter source resolution, trust, registry selection, credentials, grants, app facts or installation.","inputs":["src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Compared the validated optional tags with the existing live and stored item schema. This metadata does not alter source resolution, trust, registry selection, credentials, grants, app facts or installation.","inputs":["src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Compared the validated optional tags with the existing live and stored item schema. This metadata does not alter source resolution, trust, registry selection, credentials, grants, app facts or installation.","inputs":["src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Compared the validated optional tags with the existing live and stored item schema. This metadata does not alter source resolution, trust, registry selection, credentials, grants, app facts or installation.","inputs":["src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the validated optional tags with the existing live and stored item schema. This metadata does not alter source resolution, trust, registry selection, credentials, grants, app facts or installation.","inputs":["src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the validated optional tags with the existing live and stored item schema. This metadata does not alter source resolution, trust, registry selection, credentials, grants, app facts or installation.","inputs":["src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Compared the validated optional tags with the existing live and stored item schema. This metadata does not alter source resolution, trust, registry selection, credentials, grants, app facts or installation.","inputs":["src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped topics after updating plugin distribution and API guidance. Topic lookup and CLI parity remain unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked all six selectable definitions at phone and desktop widths in a short dock. Content-sized rows prevent text overlap and the picker retains its existing draft and explicit start contract.","inputs":["src-ui/src/components/skill-experiences/skill-experiences.css"]},
+
+    {"path":"README.md","note":"Checked five Git listings and the six local tutorials against both manifests, including the example toggle, agent and Knowledge setup and replacement review.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked five Git listings and the six local tutorials against both manifests, including the example toggle, agent and Knowledge setup and replacement review.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked five Git listings and the six local tutorials against both manifests, including the example toggle, agent and Knowledge setup and replacement review.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked five Git listings and the six local tutorials against both manifests, including the example toggle, agent and Knowledge setup and replacement review.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked tag bounds against the source configuration schema and the live catalog route. No package is fetched to classify a remote entry.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked tag bounds against the source configuration schema and the live catalog route. No package is fetched to classify a remote entry.","inputs":["docs/reference/api.md"]}
+  ]
+}
