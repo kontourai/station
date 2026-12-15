@@ -2635,6 +2635,10 @@ The mobile-device entry also defines `DeviceLabAccount` for setup,
 `DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
 for display. A slot's optional `usage` contains the daily limit and requested
 minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+The `physical` provider uses the hardware ID in `model` and requires
+`confirmPersistent` when granting or reserving. The `expo` provider uses
+`model: "auto"` and the EAS project ID in `app`. A connection's optional
+`storage` distinguishes OS keyring credentials from private files.
 Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
