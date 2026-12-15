@@ -29,3 +29,17 @@
   color: var(--k-text);
   font-size: var(--k-text-sm);
 }
+
+/* The terminal keeps its input at the cursor for IME composition. Its key
+   strip remains reachable below the hinge without stretching the grid. */
+[data-chat-workspace]
+  .coding-terminal[data-laptop]
+  > .station-terminal:has(.station-terminal__keys) {
+  flex: none;
+  height: var(--fold-split-start);
+}
+[data-chat-workspace] .coding-terminal[data-laptop] .station-terminal__keys {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + var(--fold-split-gap));
+}

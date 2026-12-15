@@ -1,8 +1,9 @@
 import type React from 'react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../../contexts/ToastContext';
+import { useFoldSplit } from '../../hooks/useFoldSplit';
 import {
   useShortcutDisplay,
   useShortcutDisplayLookup,
@@ -183,6 +184,8 @@ export function ChatDockHeader({
   sessionContextChip,
   backgroundTasksBadgeHidden = false,
 }: ChatDockHeaderProps) {
+  const identity = useRef<HTMLDivElement>(null);
+  useFoldSplit(identity);
   const isDockOpen = regionVisible;
   const childCovered = useIsChildChatCovered();
   const slots = useRegionChromeSlots();
@@ -415,6 +418,7 @@ export function ChatDockHeader({
       {chatIdentity &&
       (!slots?.namesPane || retainIdentityInNamedPane || childCovered) ? (
         <div
+          ref={identity}
           className={`chat-dock__header-identity${slots?.namesPane ? ' chat-dock__header-identity--pane' : ''}`}
         >
           {chatIdentity}
