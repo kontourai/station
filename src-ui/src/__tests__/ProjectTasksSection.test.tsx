@@ -3,7 +3,7 @@
  */
 
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, QueryClient, useMutation } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -253,10 +253,13 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
     mutateAsync: launchStarterTask,
   }),
-  useStartTaskFromWorkItemMutation: () => ({
-    isPending: false,
-    mutateAsync: startTaskFromWorkItem,
-  }),
+  useStartTaskFromWorkItemMutation: () => {
+    const [client] = useState(() => new QueryClient());
+    return useMutation(
+      { mutationFn: (input: unknown) => startTaskFromWorkItem(input) },
+      client,
+    );
+  },
   useWorkflowTasksQuery,
   useWorkItemsQuery,
   useTaskClaimQuery: () => ({ data: taskClaim }),
@@ -1455,6 +1458,29 @@ describe('ProjectTasksSection', () => {
         expect.anything(),
       );
       expect(startTaskFromWorkItem).not.toHaveBeenCalled();
+    });
+    test('keeps the review open while adding an issue and restores Close on failure', async () => {
+      let fail!: (error: Error) => void;
+      startTaskFromWorkItem.mockReturnValueOnce(
+        new Promise<never>((_, reject) => {
+          fail = reject;
+        }),
+      );
+      openImport();
+      fireEvent.click(screen.getByText(item.title));
+      const close = { name: 'Close issue import' };
+      expect(screen.getByRole('button', close)).toBeTruthy();
+      fireEvent.click(screen.getByText('Add to backlog'));
+      await screen.findByText('Adding…');
+      expect(screen.queryByRole('button', close)).toBeNull();
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(screen.getByText(item.body)).toBeTruthy();
+
+      fail(new Error('Import failed'));
+      await screen.findByText('Couldn’t import issue');
+      fireEvent.click(await screen.findByRole('button', close));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
     });
     test('searches and adds a reviewed issue without dispatching an agent', async () => {
       startTaskFromWorkItem.mockResolvedValue({

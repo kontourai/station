@@ -153,11 +153,10 @@ export function GitHubIssueImport({
         </>
       }
       size="lg"
-      closeLabel="Close issue import"
+      closeLabel={pending ? undefined : 'Close issue import'}
       onClose={onClose}
       dismissible={!pending}
       initialFocusRef={field}
-      hideClose={pending}
       footer={
         manual ? (
           <Button variant="primary" onClick={() => shape({ url: manual })}>
