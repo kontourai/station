@@ -432,6 +432,8 @@
 
     "packages/contracts/src/attention-request-instance.ts",
 
+    "packages/contracts/src/work-item-provider.ts",
+
     "src-server/services/pull-requests/github-pull-request-provider.ts",
 
     "src-server/services/pull-requests/pull-request-identity-read.ts",

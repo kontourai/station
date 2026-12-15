@@ -1702,6 +1702,48 @@ is created until acceptance.
 
 To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 
+### Bring an issue into your backlog
+
+On a personal Station, enable **GitHub issue import** in **Settings → Advanced →
+Feature previews**. Open a local **Project → Tasks → Import issue**. The
+Station operator can browse open issues from the Project’s GitHub origin
+using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.
+
+Search by words, issue number, or a plain GitHub issue URL. Try `label:P1` or
+**Assigned to me**. **Save search** keeps the query on this device for this
+Project and account. Choose a result to review its description.
+
+- **Add to backlog** creates a Task with the issue link, description excerpt
+  and recent comments. It starts no agent. **Open Task** returns to work
+  already linked to that issue.
+- **Discuss in chat** opens an editable draft. Keep the opening line to
+  remember the issue in this chat. When you send the draft, the agent
+  checks the issue and Project, recommends a next step and explains why.
+  It can ask a question, check for duplicates, suggest a first slice or
+  recommend dropping the idea. Supply the details if it cannot read the link.
+- **Customize how the agent helps** lets you change those instructions,
+  remove them or add your own. You can reuse short, text-only saved prompts.
+  **Save for this Project** keeps your choices for this account on this device.
+  To undo them, choose **Restore defaults** and save again.
+- Review the goal, checklist and first step. If the proposal omits the
+  original issue or names a different one, choose whether to link the original
+  or create without a link. Ask for a correction if the brief itself is wrong.
+  Only **Create Task** accepts a proposal. One open Task can use the issue
+  as its primary source.
+- To keep a second link, choose **Attach as a reference to an existing Task**.
+  This leaves the Task’s primary issue unchanged.
+
+For another tracker, paste a plain HTTPS link without a query or fragment.
+You can attach it or prepare a draft. Add the issue details yourself.
+Station does not fetch or sync Linear or Jira through this preview.
+
+Import leaves GitHub unchanged. The separate **Task tracker follow-ups**
+preview can bring new comments and check results into the Task brief.
+For multiple proposed Tasks, the [Project coordinator](settings.md#coordinator-in-general)
+can also review a list of work with you in `#general`.
+
+### Work with a linked Task
+
 On a Project's Tasks board, a GitHub issue offers **Start Task**. It copies the
 issue's description and latest comments into a new Task and links back to the
 issue; if the issue already has an open Task, Station opens that Task instead.
@@ -1728,15 +1770,16 @@ Existing guided starter links keep their focused title entry and dispatch receip
 shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
-When a Session reports a plan (ACP engines do), its row in the inbox and on
-Home, and the Tasks board card and Project task row of a Task it runs, show
-**Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
-Session's latest turn, refreshed every few seconds while the Session is
-running or needs you, or while the Task is in progress or blocked.
+When an Agent reports a plan, a full-size local Session row on Home shows
+**Agent plan 3/5** and a thin bar. A running Task also shows progress on its
+board card and Project task row. Home refreshes the plan every few seconds
+while the Session is running or needs you. **Earlier turn** means the latest
+available plan predates the current turn.
+
 **Canceled** or **Failed** follows the count when a turn ends with steps open.
-**Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
-turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
-Station, or on done and canceled Tasks. The count is agent-reported: it never
+**Needs you** appears when the Session is waiting for input or approval.
+Home skips Drafts, one-line **Earlier** rows and rows from another Station.
+Without a plan there is no bar. The count comes from the Agent and never
 marks a Task done or satisfies a gate.
 
 Task status alone does not establish that work passed a gate. Read the run and
