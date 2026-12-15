@@ -738,7 +738,8 @@ enabled, the operator can select **Publish to Project members on activation**
 for a standing Task lesson. After review and approval, **Publish to Project
 members** makes the edited title and instructions available to members with
 view access to both this Project and the source Task. Open a shared item to
-read **Project lessons**. A job title, organization affiliation, Agent identity
+read **Project lessons**. Native relay connections can open the shared Task
+but cannot read Project lessons. A job title, organization affiliation, Agent identity
 or access to a different Project grants no access.
 
 Unsharing the source Task or revoking membership withholds the lesson on the

@@ -40,10 +40,12 @@ export function MemberProjectPage({
   project,
   requestScope,
   accessWriteDisabledReason,
+  supportsPublishedLessons = false,
 }: {
   project: MemberProjectView;
   requestScope: NonNullable<RequestScope>;
   accessWriteDisabledReason?: string;
+  supportsPublishedLessons?: boolean;
 }) {
   const {
     destination,
@@ -241,6 +243,7 @@ export function MemberProjectPage({
                 <SharedWorkDetails
                   project={project}
                   sharedTask={selectedWork}
+                  supportsPublishedLessons={supportsPublishedLessons}
                   requestScope={requestScope}
                 />
               ) : null}
@@ -256,9 +259,11 @@ function SharedWorkDetails({
   project,
   sharedTask,
   requestScope,
+  supportsPublishedLessons,
 }: {
   project: MemberProjectView;
   sharedTask: ProjectSharedTaskSummary;
+  supportsPublishedLessons: boolean;
   requestScope: NonNullable<RequestScope>;
 }) {
   const { publication, publicationIsCurrent, history, document } =
@@ -301,7 +306,7 @@ function SharedWorkDetails({
           <p role="status">This shared item is no longer published.</p>
         )}
       </section>
-      {canDisplaySharedDetails && (
+      {canDisplaySharedDetails && supportsPublishedLessons && (
         <MemberProjectLessons
           key={JSON.stringify([
             requestScope.apiBase,

@@ -1282,7 +1282,8 @@ current access to the Project and the shared source Task.
 
 In a later Task, open **Plan → Read Project lessons**. Members on the Project
 page can open a shared item under **Shared work** and look under **Project
-lessons**. Choose a title to read the listed revision. Match the lesson ID and
+lessons**. Native relay connections do not support Project lessons.
+Choose a title to read the listed revision. Match the lesson ID and
 revision to the citation in a Task brief. The reader shows the source Task,
 record type, version, source digest, author and publisher. An Agent author
 appears as **Agent session**. The original Task memory and transcript stay
