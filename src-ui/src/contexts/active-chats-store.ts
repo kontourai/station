@@ -7,7 +7,6 @@ import {
   type StationStateScope,
   stationStateKey,
 } from '../connections/station-state';
-import { migratePeerChatState } from '../lib/peer-chat';
 import { migrateSnoozeKey } from '../utils/activity-snooze-store';
 import { newerConversationActivity } from '../utils/conversation-activity';
 import { migrateInboxDismissal } from '../utils/inbox-dismissal-store';
@@ -331,7 +330,10 @@ export class ActiveChatsStore {
       );
     const original = this.chats[sessionId];
     if (!original?.peerChat || original.stationBinding) return;
-    const { outboundDispatch } = await import('../lib/outboundQueue');
+    const [{ outboundDispatch }, { migratePeerChatState }] = await Promise.all([
+      import('../lib/outboundQueue'),
+      import('../lib/peer-chat-migration'),
+    ]);
     const updates = await migratePeerChatState(sessionId, original, connection);
     const latest = this.chats[sessionId];
     if (
