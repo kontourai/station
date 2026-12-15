@@ -1903,6 +1903,9 @@ describe('delegated task result delivery (#3158)', () => {
         notifyOn: ['conflict', 'failure'],
       }),
     ).toBe('armed');
+    expect(h.delivery.activePullRequestWaits()).toMatchObject([
+      { key, chat: PARENT, source: 'release-source', until: 'checks' },
+    ]);
     const initial = {
       identity,
       url: 'https://github.com/acme/notes/pull/72',
@@ -1943,6 +1946,7 @@ describe('delegated task result delivery (#3158)', () => {
     expect(h.starts[0]!.text).toContain('merge conflict');
     expect(h.starts[0]!.text).toContain('required checks failed');
     expect(h.delivery.watchedPullRequests()).toHaveLength(0);
+    expect(h.delivery.activePullRequestWaits()).toEqual([]);
   });
 
   test('registration returns a completed baseline once, rejects a different active goal, and withholds revoked reads', async () => {

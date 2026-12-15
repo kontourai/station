@@ -1284,6 +1284,24 @@ updated Tasks within the Project before work-chat, memory, summary and worktree
 enrichment. Omitting `limit` returns the complete list. The canonical store
 read remains a full read; this limit bounds enrichment and response rows.
 
+## Personal Work map
+
+The [Work map routes](../../src-server/routes/orchestration/work-follow-up.ts)
+run on personal Stations for the current human operator. Disabled preview
+requests return 404. Other callers are refused. Reads are private, no-store.
+
+- `GET /api/pull-request-feedback/work-map` returns a snapshot with items,
+  notification preferences, observation time and revision. Pass `?since=`
+  with the previous revision. A delta includes every current key in order
+  and the changed rows. Drop keys absent from the response. A response
+  without keys replaces the entire snapshot.
+- `POST /api/pull-request-feedback/work-map` accepts a strict
+  [WorkEdit](../../packages/contracts/src/work-follow-up.ts), up to 12 KiB.
+  A create requires a UUID and an accessible Task incarnation or session.
+  An exact retry reuses the record. Updates use the current history length
+  as revision. Settings carry their own revision. Invalid input returns 400
+  and a stale edit or changed source returns 409. Refetch after a write.
+
 ## Pull request facts for the Task board
 
 `GET /api/tasks/pull-request-facts?projectId=` answers
@@ -4691,6 +4709,9 @@ naming this route.
 
 `POST /api/connections/:id/test` returns `{success: true, data}` with
 `healthy`, `status`, `prerequisites`, and optional `reason`/`checkedAt`.
+For model providers, the test and saved check receipts use fixed failure
+messages selected from the available status, code or failure category.
+Transport error text is excluded from `reason` and the readiness summary.
 This is a readiness/health check, not the separate bounded-turn smoke at
 `POST /api/connections/:id/smoke`. A false `healthy` value remains a successful
 HTTP response describing an unsuccessful check. Unknown connections return 404;
@@ -7901,8 +7922,10 @@ restart or a revocation reads `failed`. Use the
 The rest of `AUTOMATION_OPERATOR_SURFACE` (#4513) is served from the same
 [source](../../src-server/routes/operations/automations.ts), all `no-store`,
 404 in hosted mode, and under the `access:manage` pairing scope for every
-method. Every mutation also requires the operator in person (the same proof as
-`/api/isolated-repairs`); anything else answers 403 `operator_required`.
+method. Configuration changes, retries and ordinary step answers require the
+operator in person (the same proof as `/api/isolated-repairs`). Team step
+answers require the assigned reviewer in a current direct deployment session.
+A missing proof returns 403.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -7911,7 +7934,7 @@ method. Every mutation also requires the operator in person (the same proof as
 | `PUT /automations/sources/:target/enable` | `{expectedFingerprint}`; 409 `repair_surface_required` for a source granting `isolated-repair` or `publish-branch`. |
 | `PUT /automations/sources/:target/disable` | Optional `{expectedFingerprint}`. |
 | `DELETE /automations/sources/:target` | Only once no rule names the source. |
-| `GET /automations/rules` | `{configurationFingerprint, rules}`. |
+| `GET /automations/rules` | `{configurationFingerprint, rules, teamRuns?}`. The optional map gives current names and limits by verified rule ID. |
 | `POST /automations/rules` | A `dispatch-task` rule with `sourceId`, created in `observe` (201). `action.projectId` is a Project id or slug; the id is stored. |
 | `PUT /automations/rules/:target` | Replaces a `dispatch-task` rule's name, matcher, episode, action and rate limit at `expectedFingerprint`; never its source or mode. |
 | `PUT /automations/rules/:target/enable` | `{expectedFingerprint}`; sets `live` (`dispatch-task` only). |
@@ -7930,6 +7953,12 @@ refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
 `no-intent`, `stale`, `policy-unavailable` or `task-live` (the Task a failed
 start created is still live; cancel it first). See
 [Operator surface](../design/automations.md#operator-surface).
+
+A stepped rule may include [`action.responsibility`](../user/automations.md#assign-recurring-triage-to-a-team)
+under the same preview. Use the local Project ID, portable Project identity
+and current membership revisions. Creating, updating or enabling a rule
+with unverifiable assignments returns 409 `team-access-changed`. Answering
+without the named reviewer can return 403 `reviewer-required`.
 
 A `dispatch-task` rule's `action.steps` is accepted only while the
 `automation-steps` Feature Preview is on; off, it is refused with 400 like

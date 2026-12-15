@@ -978,6 +978,13 @@ hosted shard plan keeps every one. It does not see a path built from several seg
 substitution, a literal inside a longer string, or a suite under `tests/`, which
 a pull-request shard cannot run. For a path that also escalates, such as
 `Dockerfile`, the escalation is still reported and the named tests run beside it.
+Hosted planning also checks [inline browser fixtures](../../scripts/lib/dependency-change-scan.mjs)
+for literal imports starting with `./src-ui/src/` in UI `*.browser.test.ts(x)` files.
+A changed TypeScript component selects a fixture that imports it directly or
+through one intermediate module. Vite sees the fixture program as a string.
+This extra selection preserves normal related discovery and does not follow
+computed paths or longer chains inside the fixture.
+
 A fourth kind is derived per diff, from its base content: when a `package.json`
 dependency section or a `pnpm-lock.yaml` importer's resolved version changes
 for a sibling `@kontourai/*` package that is not a workspace package, the

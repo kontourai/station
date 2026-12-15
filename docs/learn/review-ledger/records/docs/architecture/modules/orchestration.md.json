@@ -36,7 +36,11 @@
 
     "src-server/services/orchestration/conversation-station-handoff.ts",
 
-    "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"
+    "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts",
+
+    "src-server/services/orchestration/session-listing-facts.ts",
+
+    "src-server/services/orchestration/session-draft-methods.ts"
   ],
 
   "checks": []

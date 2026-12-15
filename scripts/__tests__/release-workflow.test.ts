@@ -470,6 +470,7 @@ describe('nightly native product-version propagation', () => {
         '',
       ].join('\n'),
       'stage-windows': 'cohort-windows/*',
+      'stage-linux': 'cohort-linux/*',
       'assemble-desktop': 'cohort/cohort-macos/latest.json',
     };
     const attestations = Object.entries(expectedSubjects).map(
@@ -1589,6 +1590,29 @@ describe('native release workflow topology', () => {
     expect(release).not.toContain('appimagetool');
   });
 
+  it('ships native Linux packages alongside the AppImage in both release paths', () => {
+    const job = workflowJob(nativeCohort, 'stage-linux');
+    const build = namedStep(job, 'Build the exact reserved Linux version');
+    for (const ext of ['rpm', 'deb', 'AppImage']) {
+      expect(release).toContain(
+        `release-assets/station-\${RELEASE_TAG}-linux-x86_64.${ext}"`,
+      );
+      expect(build.run).toContain(`"$base.${ext}"`);
+      expect(
+        readFileSync(
+          resolve(root, '.github/workflows/nightly-native-cohort.yml'),
+          'utf8',
+        ),
+      ).toContain(
+        `linux=station-nightly-desktop-linux-x86_64.${ext}=cohort/cohort-linux/`,
+      );
+    }
+    expect(build.run).toContain('--appimage-extract');
+    expect(build.run).toContain(
+      'verify --source-sha "$GITHUB_SHA" --expected "$RUNNER_TEMP/linux-build.json" --actual "$manifest"',
+    );
+    expect(build.run).toContain('"$base.AppImage.sig"');
+  });
   it('keeps updater mode aligned with the archive assets staged for every desktop', () => {
     const effectiveReleaseConfig = createNativeReleaseConfig({
       tag: 'v0.1.0',

@@ -266,6 +266,22 @@ export interface PullRequestFeedbackRuntime {
     options?: PullRequestWaitOptions,
   ): Promise<PullRequestWaitResult | undefined>;
   mayReadStatusWatch(sourceConversationId: string, prKey: string): boolean;
+  workSnapshots(
+    links: PullRequestLinkIdentity[],
+  ): Map<string, LinkedPullRequestSnapshot>;
+  workLinks(): {
+    conversationId: string;
+    taskId: string;
+    taskCreatedAt: string;
+    identity: PullRequestLinkIdentity;
+    derivedAt: string;
+  }[];
+  activeFeedback(): {
+    key: string;
+    chat: string;
+    since: string;
+    state: 'watching' | 'paused' | 'unavailable';
+  }[];
   linkedSnapshotsEnabled(): boolean;
   /**
    * Every pull request linked to the chat now: what a person linked or kept
@@ -1082,6 +1098,36 @@ export function composePullRequestFeedbackRuntime(
     snapshotFor,
     snapshotsForConversations,
     linkedSnapshotsEnabled: enabled,
+    workLinks: () =>
+      enabled() && taskBranches ? (holder.forRead()?.workMapLinks() ?? []) : [],
+    workSnapshots: (links) => {
+      if (!enabled()) return new Map();
+      const result =
+        holder.forRead()?.workMapSnapshots(links.map(pullRequestFeedbackKey)) ??
+        new Map<string, LinkedPullRequestSnapshot>();
+      for (const link of links) {
+        const key = pullRequestFeedbackKey(link);
+        const fresh = snapshots.peek(link, result.get(key));
+        if (fresh) result.set(key, fresh);
+      }
+      return result;
+    },
+    activeFeedback: () =>
+      enabled()
+        ? (holder.forRead()?.allClaims() ?? []).flatMap((claim) =>
+            claim.condition?.state === 'closed' ||
+            !pullRequestFeedbackActive(claim.settings, headReviewEnabled())
+              ? []
+              : [
+                  {
+                    key: claim.prKey,
+                    chat: claim.conversationId,
+                    since: claim.enabledAt,
+                    state: claim.condition?.state ?? 'watching',
+                  },
+                ],
+          )
+        : [],
     linkedPullRequests: linkedNow,
     recordedMerged: (prKey) =>
       holder.forRead()?.observation(prKey)?.observation.state === 'MERGED',
