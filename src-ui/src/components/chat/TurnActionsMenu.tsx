@@ -28,6 +28,10 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadReplySignatureCustomization = () =>
   import('./ReplySignatureCustomization');
 
+const loadFollowUp = () =>
+  import('../../views/work-follow-up/WorkEditor').then((m) => ({
+    default: m.WorkEditor,
+  }));
 const ANSWER_TASK_LABEL = 'Add to Task';
 const ANSWER_TASK_UNAVAILABLE = 'Add to Task is unavailable.';
 
@@ -94,6 +98,7 @@ const TURN_MENU_PLACEMENT = {
 
 export interface TurnActionsMenuProps {
   taskTarget?: {
+    followUpMessageId?: string;
     sessionId: string;
     turnId: string;
     projectId?: string;
@@ -145,7 +150,13 @@ export default function TurnActionsMenu({
   inline = false,
 }: TurnActionsMenuProps) {
   const [view, setView] = useState<
-    'closed' | 'menu' | 'picker' | 'provenance' | 'reasoning' | 'customize'
+    | 'closed'
+    | 'menu'
+    | 'picker'
+    | 'provenance'
+    | 'reasoning'
+    | 'customize'
+    | 'follow'
   >('closed');
   const open = view === 'menu';
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -157,11 +168,13 @@ export default function TurnActionsMenu({
   const closeSheet = useContext(MessageDetailsCloseContext);
 
   const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
+  const follow = taskTarget?.followUpMessageId;
   const rowCount =
     (customizeSignature ? 1 : 0) +
     (provenance ? 1 : 0) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
+    (follow ? 1 : 0) +
     (onRegenerate ? 1 : 0) +
     (forkSource && onForkFromTurn ? 1 : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
@@ -236,6 +249,9 @@ export default function TurnActionsMenu({
             () => setView('reasoning'),
           )
         : null,
+      follow
+        ? item('follow', 'Keep follow-up…', () => setView('follow'))
+        : null,
       inline && taskAction ? (
         <div key="task" className="message-details__task-row">
           <span aria-hidden="true" className="message-details__task-measure">
@@ -267,6 +283,21 @@ export default function TurnActionsMenu({
 
   const dialogs = (
     <>
+      {view === 'follow' && follow && taskTarget && (
+        <LazyBoundary
+          load={loadFollowUp}
+          pending={null}
+          componentProps={{
+            source: {
+              sessionId: taskTarget.sessionId,
+              turnId: taskTarget.turnId,
+              messageId: follow,
+            },
+            excerpt: taskTarget.excerpt,
+            onClose: closeDialog,
+          }}
+        />
+      )}
       {view === 'customize' && (
         <LazyBoundary
           load={loadReplySignatureCustomization}

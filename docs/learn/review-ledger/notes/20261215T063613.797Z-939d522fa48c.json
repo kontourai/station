@@ -1,0 +1,11 @@
+{
+  "revision": "57e54edb83f9d30cee83eded7b492ba808db1ca0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Compared the four Station Overview references against the hosted Gallery from run 49363730323. All four pixel hashes match at 390 and 1440 in light and dark themes. No other entries changed. The partial capture and comparison instructions still apply.","inputs":["tests/screenshots.baseline.json"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the tray destinations against Station Overview. The full rows now respond on a cold visit through the Station stylesheet. Devices with access, People, Other Stations and Stations you can open keep their destinations. Server updates is unchanged.","inputs":["src-ui/src/views/station/StationOverview.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Station navigation, Devices with access and nearby discovery after moving the layout dependency to station.css. StationPage imports the route stylesheet on direct entry. Operator permissions and the Wi-Fi preview conditions remain unchanged.","inputs":["src-ui/src/views/station/StationPage.tsx"]}
+  ]
+}

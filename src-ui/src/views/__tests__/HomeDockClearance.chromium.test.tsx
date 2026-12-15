@@ -31,6 +31,7 @@ if (chromiumRequired() && !chromiumAvailable)
 const CSS = [
   '../../index.css',
   '../../app-shell/route-transition.css',
+  '../connections-hub/ConnectStationDialog.css',
   '../HomeView.css',
   '../../components/home/EngineChoice.css',
   '../../components/home/FoundEngines.css',
@@ -91,6 +92,13 @@ const MARKUP = `
   </div>
 </div>`;
 
+// The connection owner renders this notice before the app in #root.
+const PEER_NOTICE = `
+<aside class="connect-station-status">
+  <span>Peer Station: Waiting for approval · 482 913</span>
+  <button type="button" class="button">Review Station connection</button>
+</aside>`;
+
 interface Measured {
   dockTop: number;
   dockHeight: number;
@@ -106,6 +114,7 @@ async function measure(
   height: number,
   headingMaxWidth: string | null,
   css: string,
+  notice = '',
 ): Promise<Measured> {
   assertNoImportsSurvive(css);
   const browser = await chromium.launch();
@@ -122,7 +131,7 @@ async function measure(
         headingMaxWidth
           ? `<style>.engine-choice__heading { max-width: ${headingMaxWidth} !important; }</style>`
           : ''
-      }</head><body style="margin:0">${MARKUP}</body></html>`,
+      }</head><body style="margin:0"><div id="root">${notice}${MARKUP}</div></body></html>`,
     );
     // The shell publishes the collapsed bar's height as this variable at run
     // time (`regions/region-clearance.ts`); the bar is the 53px phone header.
@@ -160,6 +169,13 @@ async function measure(
 describe.skipIf(!chromiumAvailable)(
   'first-run Home keeps its last control clear of the collapsed dock on a phone',
   () => {
+    test('a pending peer approval leaves the Home scrollport above Chats', async () => {
+      const result = await measure(390, 844, null, CSS, PEER_NOTICE);
+      expect(result.dockTop).toBe(844 - 53);
+      expect(result.scrollerBottom).toBeLessThanOrEqual(result.dockTop);
+      expect(result.lastControlBottom).toBeLessThanOrEqual(result.dockTop);
+    });
+
     test.each([
       // The gallery's heading width: a two-line heading, so a fractional height.
       [390, 844, '250px'],

@@ -20,6 +20,8 @@ export interface LinkedPullRequestSnapshot {
   title: string;
   pullRequestState: string;
   head?: string;
+  sourceBranch?: string;
+  targetBranch?: string;
   url?: string;
   observedAt?: string;
   isDraft?: boolean;

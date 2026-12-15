@@ -34,6 +34,11 @@ import { useResourcePostureForApiBaseQuery } from '@kontourai/station-sdk/resour
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import {
+  ConnectionGraph,
+  type ConnectionNode,
+  GraphToggle,
+} from '../../components/ConnectionGraph';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
 import { StatusSummary } from '../../components/StatusSummary';
@@ -63,6 +68,7 @@ import {
   StationPeerSetup,
   stationHealthBadges,
 } from './StationPeerSetup';
+import { STATION_SECTION_GLYPHS } from './station-glyphs';
 import { useStationPeers } from './useStationData';
 
 const NOT_REPORTED = 'Not reported';
@@ -231,6 +237,7 @@ function peerGuidance(peer: PeerCredentialSummary, health: Health) {
 }
 
 interface FleetCardProps {
+  cardId: string;
   name: string;
   local?: boolean;
   peer?: PeerCredentialSummary;
@@ -253,6 +260,7 @@ interface FleetCardProps {
 }
 
 function FleetCard({
+  cardId,
   name,
   local,
   peer,
@@ -279,6 +287,8 @@ function FleetCard({
   const [expanded, setExpanded] = useState(false);
   return (
     <article
+      id={cardId}
+      tabIndex={-1}
       className="station-fleet__card content-stack"
       aria-labelledby={title}
     >
@@ -491,13 +501,17 @@ function BootedDevices({
   );
 }
 
-function ThisStationCard({ health }: { health: Health }) {
+function ThisStationCard({
+  identity,
+}: {
+  identity: Pick<FleetCardProps, 'name' | 'cardId' | 'health' | 'transport'>;
+}) {
   const { apiBase } = useApiBase();
   const scope = useHostRequestAuthorityScope();
-  const { activeConnection } = useConnections();
+
   const { observation } = useAuthorityPersistence();
-  const name = useThisStationName();
-  const online = health === 'connected' && Boolean(scope?.isCurrent());
+
+  const online = identity.health === 'connected' && Boolean(scope?.isCurrent());
   const status = useSystemStatusForApiBaseQuery(apiBase, TELEMETRY_POLL_MS, {
     enabled: online,
   });
@@ -569,16 +583,6 @@ function ThisStationCard({ health }: { health: Health }) {
   const browserSessions = online ? fresh(browser) : undefined;
   const taskList = online ? fresh(tasks) : undefined;
   const runList = online ? fresh(runs) : undefined;
-  const endpoint =
-    activeConnection?.endpoints.find(
-      (candidate) => candidate.id === activeConnection.selectedEndpointId,
-    ) ?? activeConnection?.endpoints[0];
-  const transport =
-    activeConnection?.brokerRoute || activeConnection?.nativeBrokerRoute
-      ? 'relay'
-      : activeConnection?.sshForward
-        ? 'ssh'
-        : connectionRouteKind(endpoint ?? { url: apiBase, kind: 'manual' });
   const grant = observation?.grant;
   const platform =
     online && workloads.isSuccess
@@ -595,10 +599,8 @@ function ThisStationCard({ health }: { health: Health }) {
 
   return (
     <FleetCard
-      name={name ?? 'This Station'}
+      {...identity}
       local
-      health={health}
-      transport={CONNECTION_ROUTE_LABELS[transport]}
       trust={
         grant?.kind === 'operator'
           ? 'Owner'
@@ -655,6 +657,18 @@ function ThisStationCard({ health }: { health: Health }) {
   );
 }
 
+function hostNode(host: FleetCardProps): ConnectionNode {
+  const { label, tone } = stationHealthBadges[host.health];
+  return {
+    key: host.cardId,
+    name: host.name,
+    icon: STATION_SECTION_GLYPHS[host.local ? 'overview' : 'stations'],
+    detail: [label, host.transport, host.trust].filter(Boolean).join(' · '),
+    tone,
+    open: () => document.getElementById(host.cardId)?.focus(),
+  };
+}
+
 export default function StationFleet() {
   const { observation } = useAuthorityPersistence();
   const {
@@ -703,6 +717,63 @@ export default function StationFleet() {
       .map((peer) => [peer.environmentId, peer]),
   );
   const ids = new Set([...peerById.keys(), ...sshById.keys()]);
+  const [graph, setGraph] = useState(false);
+  const prefix = useId();
+  const { apiBase } = useApiBase();
+  const { activeConnection } = useConnections();
+  const endpoint =
+    activeConnection?.endpoints.find(
+      (candidate) => candidate.id === activeConnection.selectedEndpointId,
+    ) ?? activeConnection?.endpoints[0];
+  const transport =
+    activeConnection?.brokerRoute || activeConnection?.nativeBrokerRoute
+      ? 'relay'
+      : activeConnection?.sshForward
+        ? 'ssh'
+        : connectionRouteKind(endpoint ?? { url: apiBase, kind: 'manual' });
+  const local = {
+    cardId: `${prefix}-local`,
+    name: useThisStationName() ?? 'This Station',
+    health,
+    transport: CONNECTION_ROUTE_LABELS[transport],
+  } satisfies FleetCardProps;
+  const hosts = Array.from(ids, (id): FleetCardProps => {
+    const peer = peerById.get(id);
+    const tunnel = sshById.get(id);
+    const scopes = peer?.scope.split(/\s+/) ?? [];
+    const directHealth = peerHealth(peer?.readiness);
+    const tunnelHealth = tunnel ? sshHealth(tunnel) : undefined;
+    const useTunnel =
+      tunnelHealth === 'connected' || (tunnel && directHealth !== 'reachable');
+    const hostHealth =
+      health === 'connected'
+        ? ((useTunnel ? tunnelHealth : directHealth) ?? 'unknown')
+        : 'unknown';
+    const liveSessions =
+      hostHealth === 'connected' && tunnel?.state.phase === 'connected'
+        ? remoteSessions.get(tunnel.profile.id)
+        : undefined;
+
+    return {
+      cardId: `${prefix}-peer-${encodeURIComponent(id)}`,
+      name: tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id),
+      health: hostHealth,
+      peer,
+      connectionCheck: peer && !useTunnel && (
+        <StationReadinessCheck peer={peer} refresh={peers.refetch} />
+      ),
+      transport: useTunnel
+        ? 'SSH'
+        : peer
+          ? CONNECTION_ROUTE_LABELS[
+              connectionRouteKind({ url: peer.apiBase, kind: 'manual' })
+            ]
+          : NOT_REPORTED,
+      trust: peer && peerTaskAccess(peer),
+      sessions: activeSessions(liveSessions),
+      invokeGranted: scopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE),
+    };
+  });
   return (
     <section className="station-section" aria-label="Execution hosts">
       {canRead && isOperator && peers.isSuccess && health === 'connected' && (
@@ -727,65 +798,29 @@ export default function StationFleet() {
           }
         />
       )}
+      <div>
+        <GraphToggle expanded={graph} toggle={() => setGraph(!graph)} />
+      </div>
+      {graph && (
+        <ConnectionGraph
+          label="Station connections"
+          source={{
+            key: 'device',
+            name: 'This device',
+            detail: local.transport,
+            icon: STATION_SECTION_GLYPHS.devices,
+          }}
+          center={hostNode({ ...local, local: true, transport: '' })}
+          links={hosts.map(hostNode)}
+        />
+      )}
       <div className="station-fleet__grid">
-        <ThisStationCard health={health} />
+        <ThisStationCard identity={local} />
         {ids.size > 0 && (
           <div className="station-fleet__remotes">
-            {Array.from(ids, (id) => {
-              const peer = peerById.get(id);
-              const tunnel = sshById.get(id);
-              const scopes = peer?.scope.split(/\s+/) ?? [];
-              const directHealth = peerHealth(peer?.readiness);
-              const tunnelHealth = tunnel ? sshHealth(tunnel) : undefined;
-              const useTunnel =
-                tunnelHealth === 'connected' ||
-                (tunnel && directHealth !== 'reachable');
-              const hostHealth =
-                health === 'connected'
-                  ? ((useTunnel ? tunnelHealth : directHealth) ?? 'unknown')
-                  : 'unknown';
-              const liveSessions =
-                hostHealth === 'connected' &&
-                tunnel?.state.phase === 'connected'
-                  ? remoteSessions.get(tunnel.profile.id)
-                  : undefined;
-              return (
-                <FleetCard
-                  key={id}
-                  name={
-                    tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id)
-                  }
-                  health={hostHealth}
-                  peer={peer}
-                  connectionCheck={
-                    peer &&
-                    !useTunnel && (
-                      <StationReadinessCheck
-                        peer={peer}
-                        refresh={peers.refetch}
-                      />
-                    )
-                  }
-                  transport={
-                    useTunnel
-                      ? 'SSH'
-                      : peer
-                        ? CONNECTION_ROUTE_LABELS[
-                            connectionRouteKind({
-                              url: peer.apiBase,
-                              kind: 'manual',
-                            })
-                          ]
-                        : NOT_REPORTED
-                  }
-                  trust={peer && peerTaskAccess(peer)}
-                  sessions={activeSessions(liveSessions)}
-                  invokeGranted={scopes.includes(
-                    PAIRING_SCOPE_INFERENCE_INVOKE,
-                  )}
-                />
-              );
-            })}
+            {hosts.map((host) => (
+              <FleetCard key={host.cardId} {...host} />
+            ))}
           </div>
         )}
       </div>
