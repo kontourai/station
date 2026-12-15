@@ -1,11 +1,12 @@
 import { useId } from 'react';
+import './StationLandscape.css';
 
 /** The river in Station's mark continues through the valley. */
 export function StationLandscape() {
   const id = useId();
   const grove = `#${id}-grove`;
   return (
-    <>
+    <span className="station-sky" aria-hidden="true">
       <svg width="100%" height="100%" aria-hidden="true">
         <defs>
           <linearGradient id={`${id}-sky`} x2="0" y2="1">
@@ -15,11 +16,7 @@ export function StationLandscape() {
           </linearGradient>
         </defs>
         <rect width="100%" height="100%" fill={`url(#${id}-sky)`} />
-        <g
-          className="desktop-setup-sky__stars"
-          fill="var(--water)"
-          opacity=".8"
-        >
+        <g className="station-sky__stars" fill="var(--water)" opacity=".8">
           <circle cx="11%" cy="31%" r="1" />
           <circle cx="27%" cy="24%" r=".8" />
           <circle cx="19%" cy="15%" r="1.5" />
@@ -130,6 +127,6 @@ export function StationLandscape() {
           <use href={grove} transform="translate(1090 330) scale(-.75 .75)" />
         </g>
       </svg>
-    </>
+    </span>
   );
 }

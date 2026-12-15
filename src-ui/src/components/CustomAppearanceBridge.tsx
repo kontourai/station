@@ -1,7 +1,13 @@
 import { useCustomAppearanceQuery } from '@kontourai/station-sdk';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { setActiveCustomAppearance } from '../lib/custom-appearance/controller';
+import {
+  getCustomAppearanceSnapshot,
+  subscribePresentation,
+} from '../lib/custom-appearance/presentation';
+import { LazyBoundary } from './LazyBoundary';
+
+const loadLandscape = () => import('./WorkspaceLandscape');
 
 /** A definite answer that this caller has no custom appearance here. */
 function definitelyNone(error: unknown): boolean {
@@ -23,16 +29,44 @@ function definitelyNone(error: unknown): boolean {
  * older Station without the route) turns it off; a network failure keeps
  * what is shown.
  */
-export function CustomAppearanceBridge(): null {
+export function CustomAppearanceBridge() {
   const scope = useHostRequestAuthorityScope();
   const query = useCustomAppearanceQuery(scope ?? undefined);
-  const data = query.data;
-  const error = query.error;
+  const answer = definitelyNone(query.error) ? null : query.data?.active;
   useEffect(() => {
-    if (data) setActiveCustomAppearance(data.active);
-  }, [data]);
-  useEffect(() => {
-    if (definitelyNone(error)) setActiveCustomAppearance(null);
-  }, [error]);
-  return null;
+    if (
+      answer === undefined ||
+      (!answer && !getCustomAppearanceSnapshot().active)
+    )
+      return;
+    let current = true;
+    // A newer query (including a different principal) supersedes this answer.
+    void import('../lib/custom-appearance/controller').then(
+      ({ setActiveCustomAppearance }) => {
+        if (current) setActiveCustomAppearance(answer);
+      },
+      () => {}, // Optional styling must not take the shell down after a deploy.
+    );
+    return () => {
+      current = false;
+    };
+  }, [answer]);
+  return <LandscapeSlot />;
+}
+
+/** The reader gets its own canvas so the page behind a floating dock stays covered. */
+export function LandscapeSlot() {
+  const { active, previewing, safe } = useSyncExternalStore(
+    subscribePresentation,
+    getCustomAppearanceSnapshot,
+  );
+  if (safe || !(previewing ?? active)?.visual?.landscape) return null;
+  return (
+    <LazyBoundary
+      load={loadLandscape}
+      componentProps={{}}
+      pending={null}
+      unavailable={() => null}
+    />
+  );
 }

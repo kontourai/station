@@ -14,6 +14,8 @@ import { Field, Select } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
+import { CheckGlyph, PlusGlyph } from '../components/icons/Glyph';
+import { StationLandscape } from '../components/StationLandscape';
 import {
   Empty,
   ErrorState,
@@ -144,6 +146,7 @@ export function AppearanceVisualControls({
       if (!scope?.isCurrent()) return;
       onChange({
         ...visual,
+        landscape: undefined,
         background: { dataUrl, size: 'cover', position: 'center', dim: 0.35 },
       });
     } catch (error) {
@@ -170,15 +173,74 @@ export function AppearanceVisualControls({
         }}
       >
         <legend>Background</legend>
-        {background && (
-          <img
-            className="appearance-studio__image"
-            src={background.dataUrl}
-            alt="Your background"
+        <div className="appearance-studio__backgrounds">
+          <Button
+            className="appearance-studio__choice"
+            aria-pressed={!background && !visual?.landscape}
+            onClick={() => {
+              setError(null);
+              onChange({
+                ...visual,
+                landscape: undefined,
+                background: undefined,
+              });
+            }}
+          >
+            <span className="appearance-studio__sample" />
+            <span>Plain</span>
+            {!background && !visual?.landscape && <CheckGlyph />}
+          </Button>
+          <Button
+            className="appearance-studio__choice"
+            aria-pressed={!!visual?.landscape}
+            onClick={() => {
+              setError(null);
+              onChange({
+                ...visual,
+                landscape: visual?.landscape ?? 0.65,
+                background: undefined,
+              });
+            }}
+          >
+            <span className="appearance-studio__sample">
+              <StationLandscape />
+            </span>
+            <span>River valley</span>
+            {visual?.landscape && <CheckGlyph />}
+          </Button>
+          <Button
+            className="appearance-studio__choice"
+            aria-pressed={!!background}
+            aria-label={background ? 'Replace image' : 'Choose image'}
+            pending={loading}
+            onClick={() => imageInput.current?.click()}
+          >
+            <span className="appearance-studio__sample">
+              {background ? (
+                <img src={background.dataUrl} alt="Your background" />
+              ) : (
+                <PlusGlyph />
+              )}
+            </span>
+            <span>{background ? 'Replace image' : 'Choose image'}</span>
+            {background && <CheckGlyph />}
+          </Button>
+        </div>
+        {visual?.landscape ? (
+          <RangeField
+            label="Landscape strength"
+            value={visual.landscape}
+            min={0.05}
+            max={1}
+            step={0.05}
+            unit="%"
+            onChange={(landscape) => onChange({ ...visual, landscape })}
           />
-        )}
+        ) : null}
         <p className="appearance-custom__note">
-          Choose or drop a background image. It stays inside your theme pack.
+          {visual?.landscape
+            ? 'The valley follows your theme and changes with light and dark mode.'
+            : 'Choose or drop a PNG, JPEG or WebP image. It stays inside your theme pack.'}
         </p>
         <input
           ref={imageInput}
@@ -190,27 +252,6 @@ export function AppearanceVisualControls({
             void upload(event.target.files?.[0]);
             event.target.value = '';
           }}
-        />
-        <ActionRow
-          overflowLabel="More background actions"
-          primary={
-            <Button
-              pending={loading}
-              onClick={() => imageInput.current?.click()}
-            >
-              {background ? 'Replace image' : 'Choose image'}
-            </Button>
-          }
-          secondary={
-            background ? (
-              <Button
-                disabled={loading}
-                onClick={() => onChange({ ...visual, background: undefined })}
-              >
-                Remove image
-              </Button>
-            ) : undefined
-          }
         />
       </fieldset>
       {error && (
@@ -324,6 +365,7 @@ function ThemeThumbnail({ appearance }: { appearance: CustomAppearance }) {
         color: palette?.roles?.['--k-text'],
       }}
     >
+      {appearance.visual?.landscape && <StationLandscape />}
       {appearance.visual?.background && (
         <img src={appearance.visual.background.dataUrl} alt="" />
       )}

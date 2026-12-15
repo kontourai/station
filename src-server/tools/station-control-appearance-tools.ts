@@ -65,6 +65,7 @@ export function registerAppearanceTools(server: StationControlToolRegistry) {
             })
             .strict()
             .optional(),
+          landscape: z.number().min(0.05).max(1).optional(),
           panelOpacity: z.number().min(0.5).max(1).optional(),
           radius: z.number().min(0).max(24).optional(),
           fontSize: z.number().min(12).max(20).optional(),

@@ -254,6 +254,7 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import { LandscapeSlot } from '../CustomAppearanceBridge';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
@@ -7462,6 +7463,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 />
                               </div>
                             ) : null}
+                            {workspaceShown && <LandscapeSlot />}
                           </SplitPaneCompanion>
                         </div>
                       </div>

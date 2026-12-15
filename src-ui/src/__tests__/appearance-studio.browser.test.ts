@@ -9,6 +9,14 @@ import { createCustomAppearanceRoutes } from '../../../src-server/routes/me/cust
 import { CustomAppearanceStore } from '../../../src-server/services/identity/custom-appearance.js';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
+type FixtureWindow = typeof window & {
+  appearanceFixture: {
+    decision(): () => void;
+    studio(value: boolean): void;
+    bar(): { blocked: string | null; x: number; y: number } | null;
+  };
+};
+
 const makeTempDir = trackTempDirs();
 const screenshotDir = resolve('.kontourai/appearance-studio/screenshots');
 
@@ -21,37 +29,28 @@ import { CustomAppearanceSection } from '@/pages/CustomAppearanceSection';
 import { AppearanceProposalCard } from '@/components/chat/AppearanceProposalCard';
 import { ConversationConnectionProvider } from '@/components/conversation/ConversationConnectionContext';
 import { customAppearancePreviewBar } from '@/lib/custom-appearance/preview';
-import { getCustomAppearanceSnapshot, subscribeCustomAppearance, setActiveCustomAppearance } from '@/lib/custom-appearance/controller';
-import { useCustomAppearanceQuery } from '@kontourai/station-sdk';
+import { applyCachedCustomAppearance, getCustomAppearanceSnapshot } from '@/lib/custom-appearance/controller';
+import { CustomAppearanceBridge } from '@/components/CustomAppearanceBridge';
+import { holdDecisionSurface } from '@/lib/custom-appearance/decision-surfaces';
 import '@/index.css';
 import '@/pages/AppearancePage.css';
 const scope = {apiBase:'http://station.test',authorityKey:'appearance-fixture',isCurrent:()=>true};
 setClientCredentialResolver(()=>({origin:scope.apiBase,credential:'fixture',requestAuthority:scope}));
 const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0,staleTime:0}}});
-function Bridge(){const query=useCustomAppearanceQuery(scope);React.useEffect(()=>{if(query.data)setActiveCustomAppearance(query.data.active);},[query.data]);return null;}
 let chooseStudio;
-function App(){const [studio,setStudio]=React.useState(false);chooseStudio=setStudio;const [proposal,setProposal]=React.useState(null);React.useEffect(()=>{fetch('/fixture-proposal').then(r=>r.json()).then(setProposal)},[]);return <QueryClientProvider client={client}><Bridge/><main className="main-content fixture-main"><h1>Appearance</h1><p>Make this Station feel like yours.</p><div className="fixture-layout"><div aria-label="Appearance settings"><CustomAppearanceSection key={studio ? "studio" : "legacy"} studioEnabled={studio}/></div><section aria-label="Conversation" className="fixture-chat"><h2>Design conversation</h2><p data-surface="message" data-message-role="user">A warm paper workspace with an illustrated background.</p>{studio && proposal && <ConversationConnectionProvider value={{apiBase:scope.apiBase,requestScope:scope}}><AppearanceProposalCard proposal={proposal} sessionId="appearance-session"/></ConversationConnectionProvider>}<div data-surface="composer">Message your agent…</div></section></div></main></QueryClientProvider>}
+function App(){const [studio,setStudio]=React.useState(false);chooseStudio=setStudio;const [proposal,setProposal]=React.useState(null);React.useEffect(()=>{fetch('/fixture-proposal').then(r=>r.json()).then(setProposal)},[]);return <QueryClientProvider client={client}><CustomAppearanceBridge/><main className="main-content fixture-main"><h1>Appearance</h1><p>Make this Station feel like yours.</p><div className="fixture-layout"><div aria-label="Appearance settings"><CustomAppearanceSection key={studio ? "studio" : "legacy"} studioEnabled={studio}/></div><section aria-label="Conversation" className="fixture-chat"><h2>Design conversation</h2><p data-surface="message" data-message-role="user">A warm paper workspace with an illustrated background.</p>{studio && proposal && <ConversationConnectionProvider value={{apiBase:scope.apiBase,requestScope:scope}}><AppearanceProposalCard proposal={proposal} sessionId="appearance-session"/></ConversationConnectionProvider>}<div data-surface="composer">Message your agent…</div></section></div></main></QueryClientProvider>}
+applyCachedCustomAppearance();
 createRoot(document.getElementById('root')).render(<App/>);
-window.appearanceFixture={studio:(value)=>chooseStudio(value),snapshot:getCustomAppearanceSnapshot,bar:()=>{const bar=customAppearancePreviewBar();if(!bar)return null;const r=bar.keepRect();return {blocked:bar.keepBlockedReason(),x:r.x+r.width/2,y:r.y+r.height/2};}};
+window.appearanceFixture={decision:()=>holdDecisionSurface('device-pairing-review'),studio:(value)=>chooseStudio(value),snapshot:getCustomAppearanceSnapshot,bar:()=>{const bar=customAppearancePreviewBar();if(!bar)return null;const r=bar.keepRect();return {blocked:bar.keepBlockedReason(),x:r.x+r.width/2,y:r.y+r.height/2};}};
 `;
 
 async function clickKeep(page: Page) {
   await page.waitForFunction(
-    () =>
-      !!(
-        window as unknown as { appearanceFixture: { bar(): unknown } }
-      ).appearanceFixture.bar(),
+    () => !!(window as FixtureWindow).appearanceFixture.bar(),
   );
-  const point = await page.evaluate(() => {
-    const fixture = (
-      window as unknown as {
-        appearanceFixture: {
-          bar(): { blocked: string | null; x: number; y: number } | null;
-        };
-      }
-    ).appearanceFixture;
-    return fixture.bar();
-  });
+  const point = await page.evaluate(() =>
+    (window as FixtureWindow).appearanceFixture.bar(),
+  );
   expect(point).not.toBeNull();
   expect(point!.blocked).toBeNull();
   await page.mouse.click(point!.x, point!.y);
@@ -117,7 +116,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
             },
           },
           css: '',
-          visual: { radius: 16, fontSize: 15 },
+          visual: { landscape: 0.55, radius: 16, fontSize: 15 },
         },
       }),
     })
@@ -206,11 +205,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
         });
       }
     await page.evaluate(() =>
-      (
-        window as unknown as {
-          appearanceFixture: { studio(value: boolean): void };
-        }
-      ).appearanceFixture.studio(true),
+      (window as FixtureWindow).appearanceFixture.studio(true),
     );
     const conversation = page.getByRole('region', { name: 'Conversation' });
     await conversation
@@ -231,15 +226,94 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     await conversation
       .getByRole('button', { name: 'Preview', exact: true })
       .click();
+    const scene = page.locator('.workspace-landscape');
+    await scene.waitFor();
+    expect(await scene.evaluate((el) => getComputedStyle(el).opacity)).toBe(
+      '0.55',
+    );
+    const suspension = await page.evaluate(() => {
+      const fixture = (window as FixtureWindow).appearanceFixture;
+      const layer = document.querySelector('.workspace-landscape')!;
+      const release = fixture.decision();
+      const hidden = getComputedStyle(layer).display === 'none';
+      const blocked = fixture.bar()?.blocked;
+      release();
+      return {
+        hidden,
+        blocked,
+        restored: getComputedStyle(layer).display === 'block',
+      };
+    });
+    expect(suspension).toMatchObject({
+      hidden: true,
+      blocked: expect.stringContaining('approval'),
+      restored: true,
+    });
     await clickKeep(page);
     await conversation.getByText('Kept', { exact: true }).waitFor();
     const kept = await (await api.request('/api/me/appearance')).json();
     expect(kept.data.active.name).toBe('Warm paper');
+    expect(kept.data.active.visual.landscape).toBe(0.55);
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(await scene.isVisible()).toBe(false);
+    await page.emulateMedia({ forcedColors: 'none', contrast: 'more' });
+    expect(await scene.isVisible()).toBe(false);
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await scene.waitFor();
+    const editor = page.getByLabel('Appearance settings');
+    const preview = editor.getByRole('button', {
+      name: 'Preview',
+      exact: true,
+    });
     await page
       .getByRole('button', { name: 'More theme library actions' })
       .click();
     await page.getByRole('menuitem', { name: 'Edit current theme' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Illustrated paper');
+    const plain = editor.getByRole('button', { name: 'Plain', exact: true });
+    const valley = editor.getByRole('button', {
+      name: 'River valley',
+      exact: true,
+    });
+    expect(await valley.getAttribute('aria-pressed')).toBe('true');
+    await plain.click();
+    await preview.click();
+    await scene.waitFor({ state: 'detached' });
+    await page.keyboard.press('Escape');
+    await scene.waitFor();
+    await valley.click();
+    const strength = editor.getByRole('slider', { name: /Landscape strength/ });
+    await strength.press('ArrowRight');
+    expect(await strength.inputValue()).toBe('0.7');
+    await preview.click();
+    await page.waitForFunction(
+      () =>
+        getComputedStyle(document.querySelector('.workspace-landscape')!)
+          .opacity === '0.7',
+    );
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(
+      () =>
+        getComputedStyle(document.querySelector('.workspace-landscape')!)
+          .opacity === '0.55',
+    );
+    for (const width of [390, 1440]) {
+      for (const theme of ['light', 'dark']) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate((mode) => {
+          document.documentElement.dataset.theme = mode;
+        }, theme);
+        await valley.scrollIntoViewIfNeeded();
+        await valley.click({ trial: true });
+        const gallery = page.locator('.appearance-studio__upload');
+        expect(
+          await gallery.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        await gallery.screenshot({
+          path: join(screenshotDir, `valley-${theme}-${width}.png`),
+        });
+      }
+    }
     const png = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
       canvas.width = 640;
@@ -294,6 +368,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
       await api.request('/api/me/appearance/library')
     ).json();
     expect(library.data.themes).toHaveLength(1);
+    expect(library.data.themes[0].appearance.visual.landscape).toBeUndefined();
     expect(library.data.themes[0].appearance.visual.background.dataUrl).toBe(
       upload,
     );
@@ -356,6 +431,32 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     expect(
       (await (await api.request('/api/me/appearance')).json()).data.active.name,
     ).toBe('Warm paper');
+    // A transient failure keeps a saved scene. A refusal clears it, including
+    // the copy that would otherwise show up on the next account's first paint.
+    const appearanceUrl = 'http://station.test/api/me/appearance';
+    await page.route(appearanceUrl, (route) =>
+      route.fulfill({ status: 503, json: { success: false } }),
+    );
+    const offline = page.waitForResponse(appearanceUrl);
+    await page.reload();
+    expect((await offline).status()).toBe(503);
+    await scene.waitFor();
+    await page.route(appearanceUrl, (route) =>
+      route.fulfill({ status: 403, json: { success: false } }),
+    );
+    const refusal = page.waitForResponse(appearanceUrl);
+    await page.reload();
+    expect((await refusal).status()).toBe(403);
+    await page.waitForFunction(
+      () => localStorage.getItem('station-custom-appearance-v1') === null,
+    );
+    await scene.waitFor({ state: 'detached' });
+    await page.unroute(appearanceUrl);
+    await page.goto('http://station.test/?appearance=safe');
+    await page.waitForFunction(
+      () => localStorage.getItem('station-custom-appearance-v1') !== null,
+    );
+    expect(await scene.count()).toBe(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

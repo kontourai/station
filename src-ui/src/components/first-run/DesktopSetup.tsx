@@ -15,9 +15,9 @@ import {
   MonitorGlyph,
 } from '../icons/Glyph';
 import { StationMarkGlyph } from '../icons/StationMarkGlyph';
+import { StationLandscape } from '../StationLandscape';
 import { ErrorState } from '../state/ErrorState';
 import { Toggle } from '../Toggle';
-import { StationLandscape } from './StationLandscape';
 import './DesktopSetup.css';
 
 interface Props {

@@ -9,7 +9,8 @@ export function customAppearanceVisualCss(
 ): string {
   const parsed = parseCustomAppearance(appearance);
   if (!parsed.ok || !parsed.value.visual) return '';
-  const { radius, fontSize, background, panelOpacity } = parsed.value.visual;
+  const { radius, fontSize, background, landscape, panelOpacity } =
+    parsed.value.visual;
   const rules: string[] = [];
   if (radius !== undefined) {
     const size = `${radius}px !important`;
@@ -32,6 +33,21 @@ export function customAppearanceVisualCss(
       :root { --st-body: ${size}; --k-text-md: ${size}; }
       [data-surface="transcript"] { font-size: ${size}; }
     `);
+  }
+  if (landscape) {
+    // This sheet is suspended synchronously during decisions and contrast checks.
+    rules.push(
+      '@media not (forced-colors: active) {',
+      '@media not (prefers-contrast: more) {',
+      `.workspace-landscape { display: block; opacity: ${landscape}; }`,
+      '.main-content, .app-toolbar, [data-region] .chat-dock__content-area,',
+      '[data-region] .new-chat-modal, [data-region] .start-composer--draft,',
+      '[data-region] [data-surface="transcript"] { background-color: transparent !important; }',
+      '@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {',
+      ':where(.app) > [data-surface="sidebar"] {',
+      'background-color: color-mix(in srgb, var(--k-panel) 55%, transparent) !important;',
+      '}}}}',
+    );
   }
   if (background) {
     const { size, position, dim, dataUrl } = background;
