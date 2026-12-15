@@ -195,6 +195,88 @@ describe('session inventory worker', () => {
     }
   });
 
+  test('a fresh store initializes schedules and reads new receipts on a warm listing without an event append', async () => {
+    const path = pathForTest();
+    const store = new EventStore(path);
+    const peer = new DatabaseSync(path);
+    const ids = [session.threadId];
+    const read = async () => {
+      const { waitForProjection } = store.listingProjections(
+        ids,
+        undefined,
+        undefined,
+        [],
+      );
+      expect(waitForProjection).toBeDefined();
+      return store.listingProjections(
+        ids,
+        await waitForProjection,
+        undefined,
+        [],
+      );
+    };
+    try {
+      store.upsertSession(session);
+      const first = await read();
+      expect(first.listing?.wakeUps).toEqual(new Map());
+      expect(first.listing?.drafts.get(session.threadId)?.sendAccepted).toBe(
+        false,
+      );
+      peer
+        .prepare(`INSERT INTO orchestration_command_receipts
+        (command_id, thread_id, command_type, status, created_at)
+        VALUES ('command', ?, 'sendTurn', 'accepted', ?)`)
+        .run(session.threadId, session.createdAt);
+      peer.exec(`INSERT INTO agent_wake_ups
+        (id, conversation_id, session_id, actor_user_id, actor_attribution, note, due_at, state, created_at, updated_at)
+        VALUES ('wake','thread','thread','user','user','follow up',1000,'pending',0,0)`);
+      const next = await read();
+      expect(next.listing?.drafts.get(session.threadId)?.sendAccepted).toBe(
+        true,
+      );
+      expect(next.listing?.wakeUps.get(session.threadId)).toBe(
+        new Date(1000).toISOString(),
+      );
+      expect(next.counts).toEqual(first.counts);
+    } finally {
+      peer.close();
+      store.close();
+    }
+  });
+
+  test('keeps listing facts request-local and discards a stale selection after a wait', async () => {
+    const store = new EventStore(pathForTest());
+    const send = vi.spyOn(Worker.prototype, 'postMessage');
+    try {
+      store.upsertSession(session);
+      const read = (signal?: AbortSignal) =>
+        store.listingProjections(['thread'], undefined, signal, ['thread'])
+          .waitForProjection;
+      const controller = new AbortController();
+      const first = read(controller.signal);
+      const second = read();
+      controller.abort();
+      await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+      const snapshot = await second;
+      expect(snapshot?.listing?.drafts.has('thread')).toBe(true);
+      expect(
+        send.mock.calls.filter(([request]) => request.selection),
+      ).toHaveLength(2);
+      const changed = store.listingProjections(
+        ['other'],
+        snapshot,
+        undefined,
+        [],
+      );
+      expect(changed.waitForProjection).toBeDefined();
+      const fresh = await changed.waitForProjection;
+      expect([...fresh!.listing!.drafts.keys()]).toEqual(['other']);
+    } finally {
+      send.mockRestore();
+      store.close();
+    }
+  });
+
   test('reuses raw rows only during one listing and invalidates them for a peer visibility change', async () => {
     const path = pathForTest();
     const store = new EventStore(path);

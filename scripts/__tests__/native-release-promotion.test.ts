@@ -399,6 +399,7 @@ process.stdout.write(String(response.status));
       'stage-android',
       'stage-macos',
       'stage-ios',
+      'stage-linux',
       'stage-windows',
       'assemble-desktop',
     ]);
@@ -518,7 +519,7 @@ process.stdout.write(String(response.status));
       expect(record.run).not.toContain('release-cohort.mjs finalize');
       if (platform === 'macos') {
         expect(record.run).toContain(
-          'group-desktop-states promotion-macos-state.json promotion-windows-state.json > promotion-desktop-state.pending.json',
+          'group-desktop-states promotion-macos-state.json promotion-windows-state.json promotion-linux-state.json > promotion-desktop-state.pending.json',
         );
         expect(record.run).toContain(
           'mv promotion-desktop-state.pending.json promotion-desktop-state.json',
@@ -765,7 +766,7 @@ process.stdout.write(String(response.status));
       macosSteps.indexOf(
         namedStep(
           cohort.jobs?.['promote-macos'] ?? {},
-          'Upload both desktops, then publish latest.json last',
+          'Upload all desktop packages, then publish latest.json last',
         ),
       ),
     );
@@ -928,7 +929,7 @@ process.stdout.write(String(response.status));
     const cohort = workflow('nightly-native-cohort.yml');
     const macos = namedStep(
       cohort.jobs?.['promote-macos'] ?? {},
-      'Upload both desktops, then publish latest.json last',
+      'Upload all desktop packages, then publish latest.json last',
     );
     expect(macos.run).toContain('--json isDraft,isPrerelease');
     expect(macos.run).toContain(

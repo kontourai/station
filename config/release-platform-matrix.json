@@ -166,7 +166,7 @@
         "updateAuthority": "signed Tauri Nightly updater feed",
         "rollbackSource": "previous version-specific desktop downloads retained beside the shared manifest",
         "requiredForPromotion": true,
-        "availabilityPolicy": "per-platform-native-cohort; macOS and Windows share one manifest publication; fleet completion remains NOT_VERIFIED",
+        "availabilityPolicy": "per-platform-native-cohort; macOS, Windows and Linux share one manifest publication; fleet completion remains NOT_VERIFIED",
         "evidence": {
           "kind": "not-verified",
           "owner": "#1045",
@@ -174,16 +174,18 @@
         }
       },
       "linux": {
-        "state": "gated",
-        "buildJob": null,
-        "testLane": "Linux package layout checks",
-        "publicationTarget": "not configured",
-        "updateAuthority": "not configured",
-        "rollbackSource": "last stable Linux release",
+        "state": "configured",
+        "buildJob": "nightly-native-stage.yml#stage-linux",
+        "testLane": "Extract x86_64 AppImage, deb and rpm, verify provenance and sign the AppImage updater",
+        "publicationTarget": "shared rolling GitHub prerelease nightly-desktop",
+        "updateAuthority": "AppImage only: signed Nightly Tauri feed; deb/rpm have no in-app updater",
+        "rollbackSource": "previous version-specific desktop downloads",
+        "requiredForPromotion": true,
+        "availabilityPolicy": "per-platform-native-cohort; shared desktop publication; fleet completion remains NOT_VERIFIED",
         "evidence": {
           "kind": "not-verified",
           "owner": "#844",
-          "reason": "Nightly Linux artifacts are not configured."
+          "reason": "Linux installation and delivery need a current release receipt."
         }
       },
       "android": {

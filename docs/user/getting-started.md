@@ -404,7 +404,7 @@ the signed portable release rings used by the installer below.
 | --- | --- | --- |
 | Run from source | macOS, Linux | You want the current `main` branch and are comfortable with a Node.js checkout. Follow the [developer guide](https://github.com/kontourai/station/blob/main/docs/guides/development.md#local-runtime). |
 | Nightly server install | macOS, Linux, Windows (x64) | You want the newest signed `main` build as a local server you open in a browser. Use the one-line [Nightly install](#install-nightly). |
-| Nightly desktop build | macOS (Apple silicon), Windows (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
+| Nightly desktop build | macOS (Apple silicon), Windows (x64), Linux (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
 
 When a signed Stable portable release is available,
 [Install Or Upgrade](#install-or-upgrade) is the macOS/Linux installer path.
@@ -472,6 +472,13 @@ after a failed upload until the next build, can briefly find nothing):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-macos-aarch64.dmg`
 - Windows (x64):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-windows-x86_64-setup.exe`
+- Ubuntu or Debian (x64) uses the [DEB package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.deb).
+- Fedora and other RPM distributions (x64) use the [RPM package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.rpm).
+- For a portable Linux download (x64), get the [AppImage](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.AppImage).
+  Make it executable with `chmod +x station-nightly-linux-x86_64.AppImage` and run it.
+
+To update a DEB or RPM installation, install the newer package.
+The AppImage uses the signed in-app updater.
 
 The release also carries the same builds under versioned names
 (`station-<version>-…`), and versioned downloads of earlier builds; older
@@ -1201,6 +1208,19 @@ right. Click a task row to open it, or expand its work-chat count to see the lin
 conversations. Hover an agent icon to read its name. To browse
 chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
+
+With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
+Project first and explain what needs your attention. Choose **View questions**
+to load the open questions, then **Reply** or **Review choices** to go to that
+question in **Plan**. With **Task review** on, choose **View reviews** to
+open a specific thread or the Task's **Review** tab. Otherwise, **Review**
+opens the Task overview. Opening a request leaves it in **Needs you** until
+the Task reports a change.
+
+Choose **Snooze** to come back later. On a phone, swipe left for the same
+buttons. **Mark reviewed** hides the current failed pull request checks on
+this device. A new failure brings the Task back. Neither action changes the
+Task's status or history.
 
 Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,

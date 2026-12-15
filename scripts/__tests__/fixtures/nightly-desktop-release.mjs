@@ -104,6 +104,10 @@ export function manifestBody(version, referenced = version) {
         signature: 'sig',
         url: `${DOWNLOAD}station-${referenced}-macos-aarch64.app.tar.gz`,
       },
+      'linux-x86_64': {
+        signature: 'sig',
+        url: `${DOWNLOAD}station-${referenced}-linux-x86_64.AppImage`,
+      },
       'windows-x86_64': {
         signature: 'sig',
         url: `${DOWNLOAD}station-${referenced}-windows-x86_64-setup.exe`,
@@ -157,6 +161,9 @@ export function realisticListing({ manifestVersion = CURRENT } = {}) {
     asset('station-0.1.11-nightly.2451.2-macos-aarch64.app.tar.gz', {
       state: 'starter',
     }),
+    ...['AppImage', 'AppImage.sig', 'deb', 'rpm'].map((ext) =>
+      asset(`station-${CURRENT}-linux-x86_64.${ext}`),
+    ),
     ...cohort(late, { at: '2026-11-16T04:00:00Z' }),
     asset('station-nightly-macos-aarch64.dmg'),
     asset('station-nightly-windows-x86_64-setup.exe'),
