@@ -2094,22 +2094,31 @@ describe.skipIf(process.platform === 'win32')(
       writeFileSync(publicKey, keyTable.keys[0].publicKeySpkiPem);
       expect(createPrivateKey(privateKeyPem).asymmetricKeyType).toBe('ed25519');
       const manifest = join(dir, 'station-portable-stable-manifest.json');
-      // Signed as the publish job signs: the pinned release key id, no
-      // --allow-unpinned-key.
+      // Exercise the release key ID with a fixture pin. The same ID alone
+      // never lets this temporary private key sign for the real table.
+      const create = [
+        'create',
+        '--payload',
+        localPayload,
+        '--key-id',
+        RELEASE_SIGNING_KEY_ID,
+        '--private-key',
+        join(dir, 'release-key.pem'),
+        '--output',
+        manifest,
+      ];
+      const testEnv = { STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS: '1' };
+      const refused = runNode(
+        'scripts/ecosystem-manifest.mjs',
+        create,
+        testEnv,
+      );
+      expect(refused.status).toBe(1);
+      expect(refused.stderr).toContain('manifest signature did not verify');
       const signed = runNode(
         'scripts/ecosystem-manifest.mjs',
-        [
-          'create',
-          '--payload',
-          localPayload,
-          '--key-id',
-          RELEASE_SIGNING_KEY_ID,
-          '--private-key',
-          join(dir, 'release-key.pem'),
-          '--output',
-          manifest,
-        ],
-        { STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS: '1' },
+        [...create, '--test-public-key', publicKey],
+        testEnv,
       );
       expect(signed.status, signed.stderr).toBe(0);
       const fakeBin = join(dir, 'bin');

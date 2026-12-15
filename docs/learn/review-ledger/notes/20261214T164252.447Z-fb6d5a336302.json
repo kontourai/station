@@ -1,0 +1,7 @@
+{
+  "revision": "47bb364b5556f36db2b2537e373510ce594c5671",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Rechecked the resource failure exclusions against isExpectedAbort. The helper still recognizes Chromium aborts and only treats WebKit cancelled fetches as aborts for GET requests. Other WebKit cancellations remain failures. The smoke selections, console injection and response checks are unchanged.","inputs":["docs/testing/browser-smoke.md","tests/helpers/browser-health.ts"]}
+  ]
+}

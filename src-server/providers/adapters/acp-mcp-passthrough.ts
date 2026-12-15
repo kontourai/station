@@ -19,11 +19,8 @@
  * stdio-only, deliberately and still: an authored http/sse tool server is
  * skipped `unsupported-transport`, exactly as before.
  *
- * archive#1684 adds ONE http entry, and it is not authored passthrough: the
- * canonical BUILT-IN `station-control` server, delivered on its own reviewed
- * mechanism (`builtinStationControlDelivery: 'http-header-token'` on the
- * `acp` matrix cell). It is not a relaxation of the rule above — it is a
- * different server reached a different way, and the two do not interact.
+ * Station-owned HTTP endpoints receive session credentials through ACP
+ * headers. Installed plugin gateways expose only the reviewed tool set.
  *
  * Security boundary (repo review, 2026-07-26): a tool server whose `ToolDef`
  * declares ANY `env` entries is never passed through, full stop — those
@@ -105,6 +102,9 @@ interface ResolveAcpPassthroughMcpServersInput {
   findAbsoluteBinary?: (command: string) => string | null;
   /** Injectable for tests; defaults to `node:fs`'s `existsSync`. */
   commandExists?: (absolutePath: string) => boolean;
+  gatewayIds?: readonly string[];
+  gatewayUnavailableReason?: 'engine-capability-absent' | 'delivery-failed';
+  gateways?: import('../../services/plugins/plugin-tool-gateway.js').PluginGatewayAuth;
   /**
    * archive#1684: the already-minted header-channel credential for the
    * canonical built-in station-control server — the bare endpoint URL
@@ -236,6 +236,24 @@ export async function resolveAcpPassthroughMcpServers(
   }
 
   for (const id of toolServerIds) {
+    const gateway = input.gateways?.get(id);
+    if (gateway) {
+      servers.push({
+        type: 'http',
+        name: id,
+        url: gateway.url,
+        headers: [{ name: 'Authorization', value: `Bearer ${gateway.token}` }],
+      });
+      continue;
+    }
+    if (input.gatewayIds?.includes(id)) {
+      // A withheld credential must never fall through to a local command.
+      skipped.push({
+        id,
+        reason: input.gatewayUnavailableReason ?? 'delivery-failed',
+      });
+      continue;
+    }
     const toolDef = await resolveToolServer(id);
     if (!toolDef) {
       skipped.push({ id, reason: 'not-found' });
@@ -253,7 +271,7 @@ export async function resolveAcpPassthroughMcpServers(
       continue;
     }
 
-    // archive#1684: the ONE http entry, and the only branch that may reach
+    // archive#1684: built-in HTTP delivery is the only branch that may reach
     // a server declaring `env` — see this module's header comment for why
     // that is not an env exemption. Placed above the env gate deliberately:
     // the built-in server's persisted `STATION_API_BASE`/`STATION_PORT` is
