@@ -366,7 +366,11 @@
 
     "src-ui/src/__tests__/ConversationStationHandoff.test.tsx",
 
-    "tests/station-conversation-handoff.spec.ts"
+    "tests/station-conversation-handoff.spec.ts",
+
+    "src-ui/src/components/first-run/DesktopSetup.tsx",
+
+    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx"
   ],
 
   "checks": [
