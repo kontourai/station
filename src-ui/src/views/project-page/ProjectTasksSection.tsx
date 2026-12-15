@@ -74,6 +74,7 @@ import {
   ProjectPullRequestRollup,
   TaskPullRequestRollup,
 } from './TaskPullRequestRollup';
+import { TrackerButton } from './TrackerButton';
 import { dispatchTarget } from './taskDispatch';
 import {
   TASK_TONE,
@@ -770,6 +771,15 @@ export function ProjectTasksSection({
             >
               <RefreshGlyph />
             </IconButton>
+          )}
+          {active && hasLocalWorkspace && flags.has('tracker-issues') && (
+            <TrackerButton
+              slug={slug}
+              onOpen={(id) => {
+                void invalidateTasks(id);
+                navigate(`/tasks/${encodeURIComponent(id)}`);
+              }}
+            />
           )}
           {canImport && (
             <Button

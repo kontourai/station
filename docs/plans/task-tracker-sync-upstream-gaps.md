@@ -11,11 +11,12 @@ The Task keeps its existing opt-in, read bounds and final check under the
 Task graph lock. Unsupported providers retain the exact detail path.
 Conversation refresh, checks and reviews continue through Station's PR provider.
 
-[Station #3703](https://github.com/kontourai/station/issues/3703) still needs
-a verified person and Project binding for Linear and Jira, explicit consent
-for tracker writes, and a record of outcomes including conflicts and lost
-replies. A rendered mutation is only a proposal. This integration makes no
-tracker changes.
+The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+adds verified account binding, issue import and reviewed changes for
+[Station #3703](https://github.com/kontourai/station/issues/3703).
+The [route tests](../../src-server/services/projects/__tests__/tracker-work.test.ts)
+exercise the published package with simulated provider responses. Live
+provider and physical device qualification remain separate.
 
 ## Historical investigation, October 2026
 

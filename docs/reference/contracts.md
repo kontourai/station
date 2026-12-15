@@ -610,6 +610,12 @@ with at most 100 distinct connections. This vocabulary describes status, not
 an authorization grant. Delivery entries may retain an `approval` reference
 `{sessionId, requestId}`. An `unlinked-sender` refusal cannot name a principal.
 
+The [work-item provider contract](../../packages/contracts/src/work-item-provider.ts)
+defines `TrackerCommand` and `TrackerReply` for Jira Cloud and Linear. Only
+connect carries a secret. A verified import adds `workItemNativeId` to the
+Task alongside `workItemProvenance` and the scoped `workItemRef`. A supplied
+reference alone cannot authorize writes.
+
 `parseTaskWriteBackLog` accepts at most 256 ordered entries for one Task
 incarnation. Each retry names the original attempt, keeps its target and may
 follow only a failed latest attempt. Pending entries have no settlement or

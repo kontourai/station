@@ -2676,6 +2676,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Only the personal operator may use either route. Binding or changing a
+  // credential requires account management, even on an owner device.
+  {
+    id: '/api/projects/:slug/work-items/tracker:operate',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/projects/:slug/work-items/tracker/account:manage',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker/account',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // Quota reports account data and can start the engine with a stored credential.
   {
     id: '/api/connections/:id/quota:manage',
