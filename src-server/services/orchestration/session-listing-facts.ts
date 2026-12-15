@@ -1,12 +1,13 @@
 import type { OwnedSessionActivity } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
+import { PROVIDER_TURN_TRIGGER } from '@kontourai/station-contracts/runtime-events';
 import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
 import { z } from 'zod';
 import {
   isCascadeStopSettled,
   readCascadeSessionFacts,
 } from './cancellation-fence.js';
-import type { PersistedRuntimeEvent } from './event-store.js';
+import type { PersistedRuntimeEvent, TurnActivitySeed } from './event-store.js';
 import type { ConversationDraftFacts } from './orchestration-session-state.js';
 import {
   DRAFT_ENDING_METHOD_PREFIXES,
@@ -16,6 +17,7 @@ import { inventoryRevision } from './session-inventory.js';
 import {
   activeTurnIdForEvents,
   projectSessionLifecycle,
+  turnIdentityAnchorForEvents,
 } from './session-lifecycle-service.js';
 import {
   EVENT_STORE_BATCH_CHUNK_SIZE,
@@ -28,6 +30,7 @@ import type { SqliteDatabase } from './sqlite-database.js';
 export interface ListingSelection {
   ids: readonly string[];
   cold: readonly string[];
+  activity: readonly string[];
 }
 
 // Both readers use the same queries. Only the live store can resolve local
@@ -540,6 +543,150 @@ export abstract class SessionListingReader extends SessionProjectionReader {
     return { result, bindingDependent };
   }
 
+  /**
+   * #2309: the FIRST `turn.started` of `turnId` (a steer re-emits
+   * `turn.started` under the same id and must not move the start), and the tool starts/terminals after it in order, bounded
+   * by `toolLimit` (`toolsTruncated` says the bound fired).
+   */
+  readOpenTurnActivitySeed(
+    threadId: string,
+    turnId: string,
+    toolLimit = 2_000,
+    invocationId?: string,
+  ): Pick<TurnActivitySeed, 'openTurn' | 'tools' | 'toolsTruncated'> {
+    const started = this.db
+      .prepare(
+        `SELECT sequence, created_at,
+                json_extract(payload, '$.metadata.trigger') AS turn_trigger,
+                json_extract(payload, '$.invocationId') AS invocation_id
+         FROM orchestration_events
+         WHERE thread_id = ? AND turn_id = ? AND method = 'turn.started'
+           ${invocationId === undefined ? '' : "AND json_extract(payload, '$.invocationId') = ?"}
+         ORDER BY sequence ASC LIMIT 1`,
+      )
+      .get(
+        threadId,
+        turnId,
+        ...(invocationId === undefined ? [] : [invocationId]),
+      ) as
+      | {
+          sequence: number;
+          created_at: string;
+          turn_trigger: unknown;
+          invocation_id: unknown;
+        }
+      | undefined;
+    if (!started) return { tools: [], toolsTruncated: false };
+    const rows = this.db
+      .prepare(
+        `SELECT method,
+                json_extract(payload, '$.toolCallId') AS call_id,
+                json_extract(payload, '$.toolName') AS tool_name,
+                json_extract(payload, '$.status') AS status,
+                created_at
+         FROM orchestration_events
+         WHERE thread_id = ? AND method IN ('tool.started', 'tool.completed')
+           AND sequence > ?
+           ${invocationId === undefined ? '' : "AND json_extract(payload, '$.invocationId') = ?"}
+         ORDER BY sequence ASC LIMIT ?`,
+      )
+      .all(
+        threadId,
+        started.sequence,
+        ...(invocationId === undefined ? [] : [invocationId]),
+        toolLimit + 1,
+      ) as Array<{
+      method: 'tool.started' | 'tool.completed';
+      call_id: unknown;
+      tool_name: unknown;
+      status: unknown;
+      created_at: string;
+    }>;
+    const tools: TurnActivitySeed['tools'] = [];
+    for (const row of rows.slice(0, toolLimit)) {
+      if (typeof row.call_id !== 'string' || typeof row.tool_name !== 'string')
+        continue;
+      tools.push({
+        method: row.method,
+        callId: row.call_id,
+        name: row.tool_name,
+        ...(typeof row.status === 'string' ? { status: row.status } : {}),
+        createdAt: row.created_at,
+      });
+    }
+    return {
+      openTurn: {
+        startedAt: started.created_at,
+        ...(typeof started.invocation_id === 'string'
+          ? { invocationId: started.invocation_id }
+          : {}),
+        ...(started.turn_trigger === PROVIDER_TURN_TRIGGER
+          ? { trigger: PROVIDER_TURN_TRIGGER }
+          : {}),
+      },
+      tools,
+      toolsTruncated: rows.length > toolLimit,
+    };
+  }
+
+  /**
+   * #2309: each thread's newest `tool.completed` identity, batched: one
+   * statement per chunk, each thread resolved by an indexed backward seek.
+   */
+  latestToolTerminalsForThreads(
+    threadIds: readonly string[],
+  ): Map<string, NonNullable<TurnActivitySeed['lastTool']>> {
+    const result = new Map<string, NonNullable<TurnActivitySeed['lastTool']>>();
+    for (
+      let offset = 0;
+      offset < threadIds.length;
+      offset += EVENT_STORE_BATCH_CHUNK_SIZE
+    ) {
+      const chunk = threadIds.slice(
+        offset,
+        offset + EVENT_STORE_BATCH_CHUNK_SIZE,
+      );
+      if (chunk.length === 0) continue;
+      const rows = this.db
+        .prepare(
+          `WITH tool_threads(thread_id) AS (VALUES ${chunk.map(() => '(?)').join(', ')})
+           SELECT event.thread_id AS thread_id,
+                  json_extract(event.payload, '$.toolCallId') AS call_id,
+                  json_extract(event.payload, '$.toolName') AS tool_name,
+                  json_extract(event.payload, '$.status') AS status,
+                  event.created_at AS created_at
+           FROM tool_threads
+           JOIN orchestration_events AS event ON event.id = (
+             SELECT latest.id FROM orchestration_events AS latest
+             WHERE latest.thread_id = tool_threads.thread_id
+               AND latest.method = 'tool.completed'
+             ORDER BY latest.sequence DESC LIMIT 1
+           )`,
+        )
+        .all(...chunk) as Array<{
+        thread_id: string;
+        call_id: unknown;
+        tool_name: unknown;
+        status: unknown;
+        created_at: string;
+      }>;
+      for (const row of rows) {
+        if (
+          typeof row.call_id !== 'string' ||
+          typeof row.tool_name !== 'string'
+        )
+          continue;
+        result.set(row.thread_id, {
+          callId: row.call_id,
+          name: row.tool_name,
+          ...(typeof row.status === 'string' ? { status: row.status } : {}),
+          createdAt: row.created_at,
+        });
+      }
+    }
+    return result;
+  }
+
   nextArmedWakeUps(): Map<string, string> {
     const rows = this.db
       .prepare(
@@ -585,10 +732,39 @@ export class WorkerProjectionReader extends SessionListingReader {
     return this.projected;
   }
 
-  readListing({ ids, cold }: ListingSelection, marks: Map<string, number>) {
+  private activitySeeds(ids: readonly string[]) {
+    const activity = new Map<string, TurnActivitySeed>();
+    if (!ids.length) return activity;
+    const lastTools = this.latestToolTerminalsForThreads(ids);
+    const events = this.listSessionProjectionEventsForThreads(ids);
+    for (const id of ids) {
+      const payloads = (events.get(id) ?? []).map((event) => event.payload);
+      const open = activeTurnIdForEvents(payloads);
+      const anchor = turnIdentityAnchorForEvents(payloads);
+      const lastTool = lastTools.get(id);
+      activity.set(id, {
+        ...(open
+          ? this.readOpenTurnActivitySeed(
+              id,
+              open,
+              2000,
+              typeof anchor === 'object' ? anchor.invocationId : undefined,
+            )
+          : { tools: [], toolsTruncated: false }),
+        ...(lastTool ? { lastTool } : {}),
+      });
+    }
+    return activity;
+  }
+
+  readListing(
+    { ids, cold, activity }: ListingSelection,
+    marks: Map<string, number>,
+  ) {
     return {
       revision: inventoryRevision(this.db),
       marks,
+      activity: this.activitySeeds(activity),
       seeded: new Set(cold),
       history: this.listChildWorkHistoryForThreads(cold),
       owned: this.readOwnedActivities(ids),

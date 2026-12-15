@@ -16590,6 +16590,7 @@ describe('OrchestrationService', () => {
         'WITH asked(thread_id, conversation_id) AS',
         'SELECT thread_id, request_id FROM orchestration_request_state',
         'ORDER BY conversation_id ASC, ordinal ASC',
+        'WITH tool_threads(thread_id) AS (VALUES',
         'MIN(due_at) AS due_at FROM agent_wake_ups',
       ];
       const shapeCounts = new Map<string, number>();
@@ -23021,7 +23022,9 @@ describe('OrchestrationService', () => {
       updatedAt: '2026-07-22T00:00:01.000Z',
     });
 
-    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
+    // Count physical reads. Rechecking authorization after a worker
+    // response can reuse the inventory within this listing.
+    const readInventory = vi.spyOn(SessionInventoryReader.prototype, 'read');
     vi.spyOn(eventStore, 'deleteThread').mockImplementationOnce(() => {
       throw new Error('fixture deletion failed');
     });
@@ -23038,6 +23041,7 @@ describe('OrchestrationService', () => {
     expect(
       eventStore.readSessions().map((item) => item.threadId),
     ).not.toContain(aliasThreadId);
+    readInventory.mockRestore();
   });
 
   test('keeps a same-id attached alias when the owned cursor proves another home', async () => {
@@ -23080,7 +23084,9 @@ describe('OrchestrationService', () => {
     service.initialize();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
+    // Count physical reads. Rechecking authorization after a worker
+    // response can reuse the inventory within this listing.
+    const readInventory = vi.spyOn(SessionInventoryReader.prototype, 'read');
     expect(
       (await service.listSessionReadModel()).map((item) => item.threadId),
     ).toContain(aliasThreadId);
@@ -23097,6 +23103,7 @@ describe('OrchestrationService', () => {
     const runs = await service.listAgentRuns();
     expect(runs.map((run) => run.sessionId)).toContain('new-inventory-run');
     expect(readInventory).toHaveBeenCalledTimes(1);
+    readInventory.mockRestore();
   });
 
   // archive#1867: `listSessionReadModel` feeds the SSE `/events` snapshot and

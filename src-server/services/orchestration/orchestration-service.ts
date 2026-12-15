@@ -6443,6 +6443,7 @@ export class OrchestrationService {
       projection,
       options.signal,
       this.childWork.threadsNeedingHistoricalSeed(readableThreadIds),
+      this.conversationActivity?.threadsNeedingSeed(readableThreadIds),
     );
     if (batch?.waitForProjection) return batch;
     const listing = batch?.listing;
@@ -6469,7 +6470,7 @@ export class OrchestrationService {
       new Map<string, PersistedRuntimeEvent>();
     // #2309: seed unseen threads from the batched read above instead of a
     // second per-thread read, and fold each conversation once per request.
-    this.conversationActivity?.primeThreads(eventsByThread);
+    this.conversationActivity?.primeThreads(eventsByThread, listing);
     const activityByConversation = new Map<
       string,
       ReturnType<ConversationTurnActivityProjection['readConversation']>
