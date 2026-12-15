@@ -1,0 +1,11 @@
+{
+  "revision": "4580b0c356ea3495f6da0798cd8a77c173b67ce4",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the shared snapshot reader after the work graph merge. Search supplies saved observations to peek, which compares the timestamps and returns only fresh status without registering a refresh. The branch names added to snapshots do not change title matching or the history and result limits.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/pull-requests/linked-pull-request-snapshots.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the linked pull request row and shared matcher against the merged conversation link contract. Optional source and target branch names do not affect which chat matches or which link leads the row. Search and inventory still combine rows by conversation ID.","inputs":["docs/design/chat-composer.md","packages/contracts/src/conversation-pull-request-links.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the preview description against the merged contract. Checks apply to open pull requests, closed and merged links keep their final state, and branch names do not participate in title matching. Also checked the new issue triage example against validation. Its dispatch has no responsibility field, so the distinct team owner and reviewer rules do not apply to that example.","inputs":["docs/user/settings.md","packages/contracts/src/conversation-pull-request-links.ts","src-server/services/automation/automation-config-validation.ts"]}
+  ]
+}
