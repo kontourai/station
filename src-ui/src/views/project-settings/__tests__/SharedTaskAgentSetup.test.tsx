@@ -375,8 +375,9 @@ test('an unexpected shared turn version cannot confirm the requested policy', as
   mount({ returnedVersion: 'station.agent-shared-turns/v2' });
   await choose();
   fireEvent.click(create());
+  expect(await screen.findByText('Check setup')).toBeTruthy();
   expect(
-    await screen.findByText('Check the agent list before trying again.'),
+    screen.getByRole('link', { name: 'Task helper for Scout' }),
   ).toBeTruthy();
   expect(screen.queryByText('Saved')).toBeNull();
 });

@@ -405,7 +405,14 @@ test('an explicit context refusal is not sent while a lost acknowledgement stays
   ).rejects.not.toBeInstanceOf(TaskRoomWorkNotSentError);
 });
 
-test.each(['', 'publication', `${shareId}&share=other`])(
+test.each([
+  '',
+  'publication',
+  `${shareId}&share=other`,
+  shareId.replace('-', '_'),
+  `g${shareId.slice(1)}`,
+  { toString: () => shareId } as unknown as string,
+])(
   'a shared request with invalid publication %j sends no request',
   async (invalid) => {
     sharedAuthority();

@@ -28,6 +28,7 @@ export type SetupProject = Pick<ProjectConfig, 'id' | 'slug' | 'name'>;
 type SavedAgent = { name: string; slug: string; warnings?: string[] };
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
+const sharedTurnsVersion = 'station.agent-shared-turns/v1';
 const defaultPrompt =
   'Use the task brief and selected answers as context only. Flag gaps and suggest a next step.';
 
@@ -192,22 +193,28 @@ function OperatorSetup({
   if (rows.length)
     return (
       <>
-        {rows.map((agent) => (
-          <PageRow
-            key={agent.slug}
-            title={agent.name}
-            description="Shared Task agent"
-            to={`/agents/${encodeURIComponent(agent.slug)}`}
-            status={
-              <StatusChip
-                role="status"
-                tone={saved?.warnings?.length ? 'caution' : 'neutral'}
-              >
-                {saved?.warnings?.length ? 'Check setup' : 'Saved'}
-              </StatusChip>
-            }
-          />
-        ))}
+        {rows.map((agent) => {
+          const needsReview =
+            (saved?.slug === agent.slug && !!saved.warnings?.length) ||
+            ('execution' in agent &&
+              agent.execution?.sharedTurns?.version !== sharedTurnsVersion);
+          return (
+            <PageRow
+              key={agent.slug}
+              title={agent.name}
+              description="Shared Task agent"
+              to={`/agents/${encodeURIComponent(agent.slug)}`}
+              status={
+                <StatusChip
+                  role="status"
+                  tone={needsReview ? 'caution' : 'neutral'}
+                >
+                  {needsReview ? 'Check setup' : 'Saved'}
+                </StatusChip>
+              }
+            />
+          );
+        })}
         {saved?.warnings?.map((warning) => (
           <p key={warning} role="status">
             {warning}
@@ -346,7 +353,7 @@ function SetupDialog({
           modelConnectionId: connection,
           modelId: model,
           sharedTurns: {
-            version: 'station.agent-shared-turns/v1',
+            version: sharedTurnsVersion,
             mode: 'model-only',
             allowedModelIds: [model],
           },
