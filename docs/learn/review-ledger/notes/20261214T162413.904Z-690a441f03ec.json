@@ -1,0 +1,7 @@
+{
+  "revision": "c9237c70153f55d660ee3152b752c82b9395eed1",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked both Gallery workflow names and artifact paths, the screenshot project, axe result grouping and tag selection, and the base judge's exact selection requirement. Local and full coverage runs retain failure traces. This is a source review, without a hosted timing claim.","inputs":["docs/guides/testing.md","playwright.config.ts","tests/helpers/accessibility.ts"]}
+  ]
+}
