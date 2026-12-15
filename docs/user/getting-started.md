@@ -788,8 +788,10 @@ refused at **Start** with the message kept, so you can choose another.
 Project settings keeps workspace details and chat defaults together. Use
 **Save** to apply workspace, identity, model, new-chat, execution, Agent, and
 tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. Background refreshes preserve
-unsaved edits. Clearing the working directory removes the configured folder;
+have their own actions, which apply immediately. With the
+[Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
+**Create agent** saves a separate Project Agent immediately and leaves your
+default Agent unchanged. Background refreshes preserve unsaved edits. Clearing the working directory removes the configured folder;
 a Project that requires worktree isolation still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
 back on its own so you can start the chat in a separate folder.
