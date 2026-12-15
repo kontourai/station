@@ -2,6 +2,7 @@ import type { TaskWriteBackEntry } from '@kontourai/station-contracts/task-write
 import { useTaskWriteBackQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { TrackerBrand } from '../../components/icons/TrackerBrand';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatDateTime } from '../../utils/relativeTime';
@@ -17,6 +18,34 @@ const stateLabels = {
 
 function attemptAnchor(ordinal: number) {
   return `task-write-back-attempt-${ordinal}`;
+}
+
+function AttemptTarget({ target }: Pick<TaskWriteBackEntry, 'target'>) {
+  const { system, destination, action } = target;
+  if (target.kind !== 'tracker')
+    return (
+      <p>
+        {system} · {action} · {destination}
+      </p>
+    );
+  const vendor =
+    system === 'github'
+      ? 'GitHub'
+      : system === 'linear'
+        ? 'Linear'
+        : system === 'jira'
+          ? 'Jira'
+          : undefined;
+  const reference =
+    vendor && destination.startsWith(`${system}:`)
+      ? destination.slice(system.length + 1)
+      : destination;
+  return (
+    <p>
+      {vendor ? <TrackerBrand name={vendor} /> : system} · {reference} ·{' '}
+      {action.replace(/^Skipped · /, '').replace(/ · [a-f0-9]{64}$/, '')}
+    </p>
+  );
 }
 
 function WriteBackEntries({
@@ -48,13 +77,7 @@ function WriteBackEntries({
                 {formatDateTime(entry.attemptedAt, entry.attemptedAt)}
               </time>
             </div>
-            <p>
-              {entry.target.system} ·{' '}
-              {entry.target.kind === 'tracker'
-                ? entry.target.action.replace(/ · [a-f0-9]{64}$/, '')
-                : entry.target.action}{' '}
-              · {entry.target.destination}
-            </p>
+            <AttemptTarget target={entry.target} />
             {entry.failureReason && <p>{entry.failureReason}</p>}
             {original && (
               <p>

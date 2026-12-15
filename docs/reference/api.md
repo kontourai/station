@@ -1234,8 +1234,10 @@ See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-The **Chat apps** Feature Preview gates the UI surfaces; it does not replace
-the routes' own authority checks or gate these reads.
+**Chat apps** exposes the history in Task Details. **GitHub Task updates**
+also exposes it for Tasks created from verified GitHub issues and adds the
+review and send controls. The read route checks Task authority independently
+of both previews.
 
 ## Create a Task from a chat proposal
 

@@ -145,6 +145,28 @@ describe('TaskWriteBackSection', () => {
     expect(fixture.refetch).toHaveBeenCalledOnce();
   });
 
+  test('shows the vendor once and keeps skip metadata out of the history description', async () => {
+    fixture.result.data.entries = [
+      entry({
+        target: {
+          kind: 'tracker',
+          system: 'github',
+          destination: 'github:demo/app#4',
+          action: `Skipped · Move to ready as @sam · ${'a'.repeat(64)}`,
+        },
+        failureReason: 'No matching status label.',
+      }),
+    ];
+    render(<TaskWriteBackSection taskId="task-1" taskCreatedAt={createdAt} />);
+    await openSection();
+    const item = screen.getByRole('listitem');
+    expect(within(item).getByText('Skipped')).toBeTruthy();
+    expect(within(item).getByText('GitHub').closest('p')?.textContent).toBe(
+      'GitHub · demo/app#4 · Move to ready as @sam',
+    );
+    expect(within(item).getByText('No matching status label.')).toBeTruthy();
+  });
+
   test('loads only on expansion and links the failed attempt to its retry', async () => {
     fixture.result.data.entries = [
       entry(),

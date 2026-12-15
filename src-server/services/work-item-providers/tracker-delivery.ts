@@ -54,7 +54,10 @@ export interface DeliverySource {
 function commentFor(source: DeliverySource, task: TaskRecord, input: Input) {
   if (input.action === 'task') {
     const url = new URL(input.comment);
-    if (url.origin !== input.comment || url.protocol !== 'https:')
+    if (
+      url.protocol !== 'https:' ||
+      (input.comment !== url.origin && input.comment !== `${url.origin}/`)
+    )
       throw new Error('Expected an HTTPS Station origin.');
     return `Station Task: ${url.origin}/tasks/${encodeURIComponent(task.id)}`;
   }

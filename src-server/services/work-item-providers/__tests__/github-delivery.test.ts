@@ -315,7 +315,10 @@ test('a Task link uses only a reviewed HTTPS origin and the actual Task id', asy
     (await f.post(undefined, 'https://viewer.example/secret?key=x', 'task'))
       .status,
   ).toBe(422);
-  const preview = await f.post(undefined, 'https://viewer.example', 'task');
+  expect(
+    (await f.post(undefined, 'https://user@viewer.example/', 'task')).status,
+  ).toBe(422);
+  const preview = await f.post(undefined, 'https://viewer.example/', 'task');
   expect(preview.data!.content).toBe(
     `Station Task: https://viewer.example/tasks/${f.task.id}`,
   );
