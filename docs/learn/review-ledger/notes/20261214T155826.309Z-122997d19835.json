@@ -1,0 +1,25 @@
+{
+  "revision": "cda7b51246816fada02b223f632c3e1cd1270ddf",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The operations context assigns verification membership to the scripts. The weekly jobs now exercise browser journeys, with no change to telemetry ownership, release policy or how verification is selected.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the Gallery assertion, test evidence and host slot references. The phone sweep shares Gallery layout measurement. The browser command delegates execution to the existing E2E runner and does not change the pre-push gates or their budgets.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Settings row now points to the default settings spec and mobile surface sweep. Both call the same text size and reload assertions. The sweep also checks all registered phone destinations and the Skills interaction after a single live preview setup.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified the focused command selects both spec files after consolidation. The text size assertions run in Settings with defaults and the mobile sweep with previews. The latter now enables and restores the catalog once while exercising navigation, Skills and search.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The campaign routes verification planning through the manifest and coverage matrix. The added mobile surface sweep reference in the Settings row identifies the combined preview owner without changing campaign scope, workstream assignments or the distinction between browser and native evidence.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The health helper takes only the Page operations needed to register listeners and read the browser engine. Moving WebKit detection to setup preserves the GET fetch cancellation classification and keeps the existing policy for HTTP, script and application errors.","inputs":["docs/testing/browser-smoke.md","tests/helpers/browser-health.ts"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide changes the browser image inventory and combined preview instructions. Its host pressure, verification schedule, fixture and mutation guidance linked from the scripts instructions is unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the testing guide additions for browser execution. They run against temporary Station instances and do not change server request scope, read batching rules or server verification guidance.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The combined-preview section linked by the UI instructions now explains how to repeat the browser jobs. Defaults, isolation, restored Station preferences and the distinction between browser and native evidence still apply.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The testing guide still requires the focused browser prerequisites and real observable outcomes. The added weekly command uses those prerequisites and the same suite runner. Fixture audit, failure handling and mutation obligations are unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
