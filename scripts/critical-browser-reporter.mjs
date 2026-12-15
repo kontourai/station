@@ -58,7 +58,7 @@ export function evaluateCriticalBrowserEvidence(
   };
 }
 
-function sourceIdentity() {
+export function sourceIdentity() {
   const options = { encoding: 'utf8', windowsHide: true };
   const head = execFileSyncBounded(
     'git',
@@ -82,18 +82,23 @@ function sourceIdentity() {
   };
 }
 
+export function browserObservations(suite) {
+  return suite.allTests().map((test) => ({
+    file: relative(process.cwd(), test.location.file).replaceAll('\\', '/'),
+    title: test.title,
+    browser: test.parent.project().use.browserName,
+    expectedStatus: test.expectedStatus,
+    results: test.results.map((entry) => entry.status),
+  }));
+}
+
 export default class CriticalBrowserReporter {
   onBegin(_config, suite) {
     this.suite = suite;
     this.source = sourceIdentity();
   }
   async onEnd(result) {
-    const observations = this.suite.allTests().map((test) => ({
-      file: relative(process.cwd(), test.location.file).replaceAll('\\', '/'),
-      title: test.title,
-      expectedStatus: test.expectedStatus,
-      results: test.results.map((entry) => entry.status),
-    }));
+    const observations = browserObservations(this.suite);
     const after = sourceIdentity();
     const expectedSource =
       process.env.STATION_REQUIRED_SOURCE_SHA ||

@@ -2128,11 +2128,11 @@ Two consequences worth stating plainly:
 
   What is enforced, and what is not: `ci-workflow-contract.test.ts` asserts the
   **version** in every Playwright image reference under `.github/workflows/`
-  (the nightly workflow and the PR Gallery workflow, `gallery-pr-check.yml`)
+  (both Gallery workflows and the weekly daily-driver workflow)
   equals the `@playwright/test` and `playwright-core` version resolved in
   `pnpm-lock.yaml` (the lockfile, not the caret range in
   `package.json`, so a resolved minor bump cannot slip past). A dependency bump
-  that leaves either image behind fails that test, instead of failing every PR
+  that leaves an image behind fails that test, instead of failing every PR
   Gallery with `Executable doesn't exist at /ms-playwright/chromium_headless_shell-…`. The local test
   checks the **digest** syntax, not its registry contents. Before updating the
   pin, verify the published tag's OCI index and selected platform manifest and
@@ -2141,18 +2141,32 @@ Two consequences worth stating plainly:
 
 #### Combined-preview journey
 
-To repeat the Settings check from the [weekly workflow](../../.github/workflows/daily-driver.yml), run the following after browser setup.
+The [weekly workflow](../../.github/workflows/daily-driver.yml) runs the
+[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and touch-enabled
+WebKit. After dependency setup and the Connect and SDK builds, run both
+locally or select one with `-- --browser=webkit` or `-- --browser=chromium`.
 
 ```bash
-npm run test:e2e:product -- --spec=tests/settings.spec.ts --grep='phone text size|combined previews'
+PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit
+npm run typecheck:e2e && npm run test:fixtures:check
+npm run test:ui:journeys
 ```
 
-The product runner gives this spec exclusive use of a temporary Station.
+Each invocation writes new JSON reports under
+`.kontourai/browser-evidence/ui-journeys/`. Require a pass for each suite
+and browser on the same revision. Missing, skipped, duplicated, retried or
+expected-failing cases cannot qualify. Add a new critical outcome to the
+journey list with its spec path and exact title. Use the full command to
+verify selection and execution.
+
+To repeat the default text size check and the combined preview journey, run
+`npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
+
+The product runner gives these specs exclusive use of a temporary Station.
 The first case checks phone settings with defaults. The second reads the
 current preview catalog, enables every offered switch, checks the server
-and UI, and turns on the device previews under Developer tools. It reloads
-before following Settings search to Text size, changing it, reloading and
-resetting it. The test restores Station switches in cleanup. Device settings
+and UI, and turns on the device previews under Developer tools. After reload it visits each registered route, opens a skill by touch and
+keyboard, searches for Text size, changes it, reloads and resets it. The test restores Station switches in cleanup. Device settings
 stay in the temporary browser context.
 
 For a new feature, exercise its own entry, failure, retry, save and return

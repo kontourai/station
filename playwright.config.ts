@@ -7,6 +7,8 @@ installNodeHttpCompatibility();
 
 const baseURL = process.env.PW_BASE_URL || 'http://localhost:3000';
 const runnerOwned = process.env.STATION_E2E_RUNNER === '1';
+const browserName =
+  process.env.STATION_UI_JOURNEY_BROWSER === 'webkit' ? 'webkit' : 'chromium';
 const galleryWorkflow =
   process.env.GITHUB_WORKFLOW === 'PR: Gallery' ||
   process.env.GITHUB_WORKFLOW === 'Nightly: Gallery';
@@ -40,9 +42,12 @@ export default defineConfig({
   },
   projects: [
     {
-      name: 'chromium',
+      name: browserName,
       testIgnore: ['**/android/**', 'screenshots.spec.ts'],
-      use: { browserName: 'chromium' },
+      use: {
+        browserName,
+        ...(browserName === 'webkit' ? { isMobile: true, hasTouch: true } : {}),
+      },
     },
     {
       // station#4464: deterministic-rendering Chromium flags scoped to the
