@@ -1,0 +1,15 @@
+{
+  "revision": "0cf3fb129ca3e102555aac61d42ab144b70643e8",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Traced SettingsView through the Advanced page to BrowserDevicesSection after the sign-in changes. Project JavaScript and shared local servers remain there. The mounted section tests covered admin grants, refused reads and operator-only controls with stubbed requests. No browser launch or real device test.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Compared the updated tool descriptions and handlers with the PNG and interactive page instructions. Traced MessageContent into PublishedHtmlReply and HtmlReply. The page read checks session and page identity before display. Storage alone cannot prove delivery. Server and chat integration tests exercised publication, reopening, deletion, frame continuity and choice drafts. No live provider or cross-device delivery check.","inputs":["docs/user/html-replies.md","src-server/tools/station-control-html-reply-tools.ts","src-ui/src/components/chat/PublishedHtmlReply.tsx","src-ui/src/components/chat/HtmlReply.tsx"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Traced proposed notes and remaining changes through the shared freshness evaluator before writing. Checked the CLI report against the strict check for generated release pages, a renderer edit and other pending inputs. The refusal fixture checks that a mismatched page leaves the note set unchanged. This review covers recording and reporting only.","inputs":["docs/guides/documentation-review-ledger.md","scripts/record-documentation-review.mjs","scripts/__tests__/documentation-review-notes.test.ts"]},
+
+    {"path":"docs/guides/documentation.md","note":"Checked the review instructions and their linked ledger section against the recorder. Commit-first ordering, per-document notes and exact input coverage still apply. The closing report now validates generated pages and identifies outstanding reviews across the repository.","inputs":["docs/guides/documentation.md","docs/guides/documentation-review-ledger.md","scripts/record-documentation-review.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Checked the review and media instructions against the recorder. The same evidence, capture identity and input checks apply before writing. The reporting change does not change capture authority or claim a human review of generated releases.","inputs":["docs/learn/README.md","scripts/record-documentation-review.mjs"]}
+  ]
+}

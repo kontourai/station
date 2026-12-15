@@ -239,6 +239,29 @@ test('the workspace preview groups observed branches and searches the loaded row
   expect(screen.queryByText('Checks pending')).toBeNull();
 });
 
+test('filtering the rail keeps the same review mounted through a list reload', async () => {
+  workspacePreview = true;
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: /Ship repository PR actions/ }),
+  );
+  const review = await screen.findByRole('region', {
+    name: 'Pull request review',
+  });
+  const filter = screen.getByRole('combobox', { name: 'Pull request state' });
+  contextQuery = { isLoading: true, refetch };
+  fireEvent.change(filter, { target: { value: 'ALL' } });
+  expect(screen.getByRole('region', { name: 'Pull request review' })).toBe(
+    review,
+  );
+  expect(review.textContent).toContain('/repos/station');
+  contextQuery = { error: Error('offline'), refetch };
+  fireEvent.click(
+    within(review).getByRole('button', { name: 'Back to pull requests' }),
+  );
+  expect(screen.getByRole('alert')).toBeTruthy();
+});
+
 test('shows Closed for a formerly draft pull request', () => {
   workspacePreview = true;
   listQuery.data = result([pullRequest({ state: 'CLOSED', draft: true })]);

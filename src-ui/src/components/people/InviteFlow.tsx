@@ -1,13 +1,24 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
 import { Popover } from '@kontourai/ui/react';
-import { type ReactNode, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
-import { ArrowDownGlyph, InfoGlyph, LockGlyph } from '../icons/Glyph';
+import {
+  ArrowDownGlyph,
+  CopyGlyph,
+  InfoGlyph,
+  LockGlyph,
+} from '../icons/Glyph';
 import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
 import { InvitationAccess } from './InvitationAccess';
@@ -46,12 +57,19 @@ function InvitationAddress({
         <>
           <span>Recipients sign in at</span>
           <code>{invitationOrigin}</code>
-          <p>
-            {isLoopbackOrigin(invitationOrigin)
-              ? 'This address only works on this computer. For remote guests, change the sign-in address.'
-              : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
-          </p>
-          {isLoopbackOrigin(invitationOrigin) && addressAction}
+          {isLoopbackOrigin(invitationOrigin) ? (
+            (addressAction ?? (
+              <p>
+                This address only works on this computer. Change it for remote
+                guests.
+              </p>
+            ))
+          ) : (
+            <p>
+              Guests must be able to reach this address. Creating a link does
+              not make this Station public.
+            </p>
+          )}
         </>
       ) : (
         <p>Configure account sign-in on this Station before creating a link.</p>
@@ -63,6 +81,7 @@ function InvitationAddress({
 export function InviteFlow({
   invitationOrigin,
   fromTask = false,
+  headingRef,
   addressAction,
   busy,
   writeDisabledReason,
@@ -71,6 +90,7 @@ export function InviteFlow({
 }: {
   invitationOrigin?: string;
   fromTask?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
   addressAction?: ReactNode;
   busy: boolean;
   /** Disables every control and is each control's title. */
@@ -135,7 +155,9 @@ export function InviteFlow({
       >
         {!fromTask && (
           <div className="invite-flow__heading">
-            <h3>Invite a person</h3>
+            <h3 ref={headingRef} tabIndex={-1}>
+              Invite a person
+            </h3>
             <Popover
               ariaLabel="About Project invitations"
               placement="bottom-end"
@@ -206,9 +228,9 @@ export function InviteFlow({
           pending={busy}
           disabled={!canInvite || (restrictEmail && !email.trim())}
           title={readOnly ? writeDisabledReason : undefined}
-          pendingLabel="Creating invitation…"
+          pendingLabel="Creating link…"
         >
-          Create invitation
+          Create link
         </Button>
       </form>
       <DiscardModal />
@@ -218,38 +240,63 @@ export function InviteFlow({
 
 export function InvitationLinkReveal({
   link,
-  onCopied,
+  roleName,
+  onAnother,
   expiresAt,
 }: {
   link: string;
+  roleName: string;
   expiresAt?: string;
-  onCopied: (copied: boolean) => void;
+  onAnother?: () => void;
 }) {
+  const [copied, setCopied] = useState<boolean>();
+  const copy = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    copy.current?.focus();
+  }, []);
   return (
     <section className="invitation-link" aria-label="Share this invitation">
       <h3>Share this invitation</h3>
-      {expiresAt && <p>Single-use · Expires {formatDateTime(expiresAt)}</p>}
-      <Button
-        variant="primary"
-        onClick={() => void copyToClipboard(link).then(onCopied)}
-      >
-        Copy invitation
-      </Button>
+      <p role="status">
+        <strong>{roleName}</strong> · Single-use
+        {expiresAt && <> · Expires {formatDateTime(expiresAt)}</>}
+      </p>
+      {isLoopbackOrigin(link) && <strong>This computer only</strong>}
+      <p>
+        {onAnother
+          ? 'Copy this private link before starting another invitation.'
+          : 'Send privately. Your guest signs in, accepts and requests browser access.'}
+      </p>
       <details>
         <summary>Invitation link</summary>
-        <label>
-          Invitation link
-          <input
-            readOnly
-            value={link}
-            onFocus={(event) => event.target.select()}
-          />
-        </label>
+        <input
+          aria-label="Invitation link"
+          readOnly
+          value={link}
+          onFocus={(event) => event.target.select()}
+        />
       </details>
-      <p>
-        Send the link privately. They sign in, accept, then request browser
-        access.
-      </p>
+      <div className="invitation-link__actions">
+        {onAnother && (
+          <Button variant="ghost" onClick={onAnother}>
+            Invite another
+          </Button>
+        )}
+        <Button
+          ref={copy}
+          variant="primary"
+          onClick={() => void copyToClipboard(link).then(setCopied)}
+        >
+          <CopyGlyph /> Copy link
+        </Button>
+      </div>
+      {copied !== undefined && (
+        <p role="status">
+          {copied
+            ? 'Invitation copied.'
+            : 'Open the invitation link to copy it manually.'}
+        </p>
+      )}
     </section>
   );
 }
