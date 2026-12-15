@@ -106,8 +106,8 @@ const loadConnectedAnswerBasisAffordance = () =>
   }));
 
 const loadAgentProfile = () =>
-  import('../room/RoomAgentProfile').then(({ RoomAgentProfile }) => ({
-    default: RoomAgentProfile,
+  import('../room/AgentProfileTrigger').then(({ AgentProfileTrigger }) => ({
+    default: AgentProfileTrigger,
   }));
 
 const loadTaskProposalCard = () =>
