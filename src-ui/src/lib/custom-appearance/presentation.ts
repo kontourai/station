@@ -2,7 +2,7 @@ import type { CustomAppearance } from '@kontourai/station-contracts/custom-appea
 
 // The shell can observe a preview without loading the CSS parser and painter
 // on every plain Home visit. The controller owns all writes to this snapshot.
-export interface CustomAppearanceSnapshot {
+interface CustomAppearanceSnapshot {
   active: CustomAppearance | null;
   previewing: CustomAppearance | null;
   safe: boolean;

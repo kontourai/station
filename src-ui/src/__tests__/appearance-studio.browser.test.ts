@@ -191,7 +191,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     });
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     for (const width of [390, 1440])
-      for (const mode of ['light', 'dark']) {
+      for (const mode of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 1000 });
         await page.evaluate(
           (theme) => (document.documentElement.dataset.theme = theme),
@@ -397,12 +397,23 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     await page.getByRole('button', { name: 'More appearance actions' }).click();
     await page.getByRole('menuitem', { name: 'Cancel editing' }).click();
     for (const width of [390, 1440])
-      for (const mode of ['light', 'dark']) {
+      for (const mode of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 1000 });
         await page.evaluate(
           (theme) => (document.documentElement.dataset.theme = theme),
           mode,
         );
+        await page.emulateMedia({ colorScheme: mode });
+        const accent = mode === 'light' ? '#005577' : '#99ddff';
+        await page.waitForFunction((expected) => {
+          const sample = document.querySelector(
+            '.appearance-studio__thumbnail',
+          );
+          return (
+            sample instanceof HTMLElement &&
+            sample.style.getPropertyValue('--k-action') === expected
+          );
+        }, accent);
         await page.getByRole('region', { name: 'Theme library' }).screenshot({
           path: join(screenshotDir, `library-${mode}-${width}.png`),
         });

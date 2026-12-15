@@ -193,7 +193,6 @@ export function endCustomAppearancePreview(): void {
   render();
 }
 
-export type { CustomAppearanceSnapshot } from './presentation';
 export { getCustomAppearanceSnapshot };
 
 function notify() {

@@ -23,6 +23,8 @@ import {
   SkeletonBlock,
 } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { useResolvedThemeMode } from '../hooks/useResolvedThemeMode';
+import type { ResolvedThemeMode } from '../lib/theme-mode';
 import './AppearanceStudio.css';
 
 const failureText = (error: unknown) =>
@@ -120,6 +122,91 @@ function RangeField({
   );
 }
 
+function BackgroundChoices({
+  visual,
+  onChange,
+  chooseImage,
+  loading,
+}: {
+  visual: CustomAppearanceVisual | undefined;
+  onChange(visual: CustomAppearanceVisual): void;
+  chooseImage(): void;
+  loading: boolean;
+}) {
+  const background = visual?.background;
+  return (
+    <>
+      <div className="appearance-studio__backgrounds">
+        <Button
+          className="appearance-studio__choice"
+          aria-pressed={!background && !visual?.landscape}
+          onClick={() => {
+            onChange({
+              ...visual,
+              landscape: undefined,
+              background: undefined,
+            });
+          }}
+        >
+          <span className="appearance-studio__sample" />
+          <span>Plain</span>
+          {!background && !visual?.landscape && <CheckGlyph />}
+        </Button>
+        <Button
+          className="appearance-studio__choice"
+          aria-pressed={!!visual?.landscape}
+          onClick={() => {
+            onChange({
+              ...visual,
+              landscape: visual?.landscape ?? 0.65,
+              background: undefined,
+            });
+          }}
+        >
+          <span className="appearance-studio__sample">
+            <StationLandscape />
+          </span>
+          <span>River valley</span>
+          {visual?.landscape && <CheckGlyph />}
+        </Button>
+        <Button
+          className="appearance-studio__choice"
+          aria-pressed={!!background}
+          aria-label={background ? 'Replace image' : 'Choose image'}
+          pending={loading}
+          onClick={chooseImage}
+        >
+          <span className="appearance-studio__sample">
+            {background ? (
+              <img src={background.dataUrl} alt="Your background" />
+            ) : (
+              <PlusGlyph />
+            )}
+          </span>
+          <span>{background ? 'Replace image' : 'Choose image'}</span>
+          {background && <CheckGlyph />}
+        </Button>
+      </div>
+      {visual?.landscape ? (
+        <RangeField
+          label="Landscape strength"
+          value={visual.landscape}
+          min={0.05}
+          max={1}
+          step={0.05}
+          unit="%"
+          onChange={(landscape) => onChange({ ...visual, landscape })}
+        />
+      ) : null}
+      <p className="appearance-custom__note">
+        {visual?.landscape
+          ? 'The valley follows your theme and changes with light and dark mode.'
+          : 'Choose or drop a PNG, JPEG or WebP image. It stays inside your theme pack.'}
+      </p>
+    </>
+  );
+}
+
 export function AppearanceVisualControls({
   visual,
   onChange,
@@ -173,75 +260,15 @@ export function AppearanceVisualControls({
         }}
       >
         <legend>Background</legend>
-        <div className="appearance-studio__backgrounds">
-          <Button
-            className="appearance-studio__choice"
-            aria-pressed={!background && !visual?.landscape}
-            onClick={() => {
-              setError(null);
-              onChange({
-                ...visual,
-                landscape: undefined,
-                background: undefined,
-              });
-            }}
-          >
-            <span className="appearance-studio__sample" />
-            <span>Plain</span>
-            {!background && !visual?.landscape && <CheckGlyph />}
-          </Button>
-          <Button
-            className="appearance-studio__choice"
-            aria-pressed={!!visual?.landscape}
-            onClick={() => {
-              setError(null);
-              onChange({
-                ...visual,
-                landscape: visual?.landscape ?? 0.65,
-                background: undefined,
-              });
-            }}
-          >
-            <span className="appearance-studio__sample">
-              <StationLandscape />
-            </span>
-            <span>River valley</span>
-            {visual?.landscape && <CheckGlyph />}
-          </Button>
-          <Button
-            className="appearance-studio__choice"
-            aria-pressed={!!background}
-            aria-label={background ? 'Replace image' : 'Choose image'}
-            pending={loading}
-            onClick={() => imageInput.current?.click()}
-          >
-            <span className="appearance-studio__sample">
-              {background ? (
-                <img src={background.dataUrl} alt="Your background" />
-              ) : (
-                <PlusGlyph />
-              )}
-            </span>
-            <span>{background ? 'Replace image' : 'Choose image'}</span>
-            {background && <CheckGlyph />}
-          </Button>
-        </div>
-        {visual?.landscape ? (
-          <RangeField
-            label="Landscape strength"
-            value={visual.landscape}
-            min={0.05}
-            max={1}
-            step={0.05}
-            unit="%"
-            onChange={(landscape) => onChange({ ...visual, landscape })}
-          />
-        ) : null}
-        <p className="appearance-custom__note">
-          {visual?.landscape
-            ? 'The valley follows your theme and changes with light and dark mode.'
-            : 'Choose or drop a PNG, JPEG or WebP image. It stays inside your theme pack.'}
-        </p>
+        <BackgroundChoices
+          visual={visual}
+          loading={loading}
+          chooseImage={() => imageInput.current?.click()}
+          onChange={(next) => {
+            setError(null);
+            onChange(next);
+          }}
+        />
         <input
           ref={imageInput}
           type="file"
@@ -354,16 +381,28 @@ export function AppearanceVisualControls({
   );
 }
 
-function ThemeThumbnail({ appearance }: { appearance: CustomAppearance }) {
-  const palette = appearance.palette.dark ?? appearance.palette.light;
+function ThemeThumbnail({
+  appearance,
+  mode,
+}: {
+  appearance: CustomAppearance;
+  mode: ResolvedThemeMode;
+}) {
+  const palette =
+    appearance.palette[mode] ??
+    appearance.palette.dark ??
+    appearance.palette.light;
+  const colors = {
+    ...palette?.roles,
+    '--k-action': palette?.accent,
+    backgroundColor: 'var(--k-bg)',
+    color: 'var(--k-text)',
+  };
   return (
     <div
       className="appearance-studio__thumbnail"
       aria-hidden="true"
-      style={{
-        backgroundColor: palette?.roles?.['--k-bg'],
-        color: palette?.roles?.['--k-text'],
-      }}
+      style={colors}
     >
       {appearance.visual?.landscape && <StationLandscape />}
       {appearance.visual?.background && (
@@ -371,10 +410,7 @@ function ThemeThumbnail({ appearance }: { appearance: CustomAppearance }) {
       )}
       <div
         className="appearance-studio__thumbnail-panel"
-        style={{
-          backgroundColor: palette?.roles?.['--k-panel'],
-          borderRadius: appearance.visual?.radius,
-        }}
+        style={{ borderRadius: appearance.visual?.radius }}
       >
         <span
           className="appearance-studio__thumbnail-line"
@@ -403,6 +439,7 @@ export function AppearanceLibrary({
   onApply(appearance: CustomAppearance): void;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const mode = useResolvedThemeMode();
   const query = useCustomAppearanceLibraryQuery(scope ?? undefined);
   const mutation = useCustomAppearanceLibraryMutation(scope ?? undefined);
   const [error, setError] = useState<string | null>(null);
@@ -514,7 +551,7 @@ export function AppearanceLibrary({
                   className="appearance-studio__card content-stack"
                   key={theme.id}
                 >
-                  <ThemeThumbnail appearance={theme.appearance} />
+                  <ThemeThumbnail appearance={theme.appearance} mode={mode} />
                   <h4>
                     {theme.name}
                     {theme.favorite && (
