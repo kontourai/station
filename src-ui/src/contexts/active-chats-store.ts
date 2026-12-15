@@ -664,8 +664,7 @@ export class ActiveChatsStore {
     station?: StationStateScope,
   ) {
     const targetSessionId =
-      this.chats[sessionId] &&
-      (!station || chatBelongsToStation(this.chats[sessionId], station))
+      !station && this.chats[sessionId]
         ? sessionId
         : this.getChatKeyForExecutionSession(sessionId, station);
     const current = targetSessionId ? this.chats[targetSessionId] : undefined;
