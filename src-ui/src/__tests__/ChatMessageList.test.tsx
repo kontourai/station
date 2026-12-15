@@ -1127,7 +1127,9 @@ describe('ChatMessageList', () => {
     previewFlags.add('task-collaboration');
     try {
       mounted.rerender(tree());
-      const triggers = screen.getAllByRole('button', { name: /View profile/ });
+      const triggers = await screen.findAllByRole('button', {
+        name: /View profile/,
+      });
       expect(triggers).toHaveLength(1);
       fireEvent.click(
         screen.getByRole('button', { name: 'View profile for Investigator' }),

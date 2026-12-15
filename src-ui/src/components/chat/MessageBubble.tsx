@@ -41,7 +41,6 @@ import {
 } from '../icons/Glyph';
 import { UserIcon } from '../icons/UserIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { RoomAgentProfile } from '../room/RoomAgentProfile';
 import { Skeleton } from '../state';
 import { agentAccentStyle } from './agent-message/agentSenderAccent';
 import {
@@ -104,6 +103,11 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadConnectedAnswerBasisAffordance = () =>
   import('./ConnectedAnswerBasisAffordance').then((module) => ({
     default: module.ConnectedAnswerBasisAffordance,
+  }));
+
+const loadAgentProfile = () =>
+  import('../room/RoomAgentProfile').then(({ RoomAgentProfile }) => ({
+    default: RoomAgentProfile,
   }));
 
 const loadTurnActionsMenu = () => import('./TurnActionsMenu');
@@ -1229,21 +1233,37 @@ function MessageBubbleComponent({
         <BranchGlyph />
       </Button>
     ) : null;
+  const profileName = msg.agentDisplayName ?? registeredRowAgent?.name;
   const profileAvatar =
     profileScope && msg.agentSlug && activeSession.projectSlug ? (
-      <RoomAgentProfile
+      <LazyBoundary
+        load={loadAgentProfile}
         key={JSON.stringify([
           profileScope.authorityKey,
           activeSession.projectSlug,
           msg.agentSlug,
         ])}
-        scope={profileScope}
-        projectSlug={activeSession.projectSlug}
-        agentId={msg.agentSlug}
-        name={msg.agentDisplayName ?? registeredRowAgent?.name ?? msg.agentSlug}
-      >
-        {avatarContent}
-      </RoomAgentProfile>
+        componentProps={{
+          scope: profileScope,
+          projectSlug: activeSession.projectSlug,
+          agentId: msg.agentSlug,
+          name: profileName ?? msg.agentSlug,
+          children: avatarContent,
+        }}
+        pending={avatarContent}
+        unavailable={(retry) => (
+          <Button
+            variant="ghost"
+            className="message-details__copy"
+            aria-label={`Retry loading profile for ${profileName ?? msg.agentSlug}`}
+            title="Retry loading agent profile"
+            onClick={retry}
+          >
+            {avatarContent}
+          </Button>
+        )}
+        shareAcrossMounts
+      />
     ) : null;
   // An answer's copy and ⋯ share one quiet row with the turn's settle time;
   // the user's bubble keeps its controls beside it.
