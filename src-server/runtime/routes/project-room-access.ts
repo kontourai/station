@@ -18,8 +18,15 @@ import type {
   ProjectRoomCapabilities,
 } from '../../services/projects/project-room-service.js';
 
+import { ProjectRoomRefusal } from '../../services/projects/project-room-store.js';
+
 interface Dependencies {
   stationId: string;
+  mirrorWrite?<T>(
+    scope: ProjectMembershipScope,
+    current: () => void,
+    operation: () => T,
+  ): Promise<T>;
   storage: IStorageAdapter;
   manifests: Pick<ProjectManifestStore, 'readRecord'>;
   membership?: ProjectMembershipService;
@@ -105,17 +112,25 @@ export function createProjectRoomAccess(
             throw new ProjectMembershipRefusal('forbidden');
         };
         assertCurrent();
-        return {
-          ok: true as const,
-          value: await operation(
+        const run = () =>
+          operation(
             scope,
             finalActor,
             caps(request, slug, ['view', 'discuss', 'edit', 'execute']),
             assertCurrent,
-          ),
+          );
+        return {
+          ok: true as const,
+          value:
+            deps.mirrorWrite && action !== 'view'
+              ? await deps.mirrorWrite(scope, assertCurrent, run)
+              : await run(),
         };
       } catch (error) {
-        if (error instanceof ProjectMembershipRefusal)
+        if (
+          error instanceof ProjectMembershipRefusal ||
+          error instanceof ProjectRoomRefusal
+        )
           return { ok: false as const, error };
         throw error;
       }

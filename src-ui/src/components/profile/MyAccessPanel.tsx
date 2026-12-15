@@ -28,7 +28,13 @@ export function MyAccessPanel({
         label="Checking your access"
       />
     );
-  if (access.isError || !access.data)
+  if (
+    access.isError ||
+    !access.data ||
+    (client.principalId &&
+      (access.data.principalId !== client.principalId ||
+        access.data.station.operator))
+  )
     return <p role="status">Access unavailable</p>;
   const view = access.data;
   if (compact)

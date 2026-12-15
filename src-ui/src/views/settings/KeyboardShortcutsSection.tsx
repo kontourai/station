@@ -131,6 +131,7 @@ export function KeyboardShortcutsSection() {
     const condition = shortcut.when;
     const warning = shortcut.disabled ? null : browserReservedReason(shortcut);
     const isCapturing = capturingId === shortcut.id;
+    const display = isCapturing ? 'Press keys…' : getDisplay(shortcut.id);
     return (
       <article key={shortcut.id} className="shortcut-editor__row">
         <div className="shortcut-editor__command">
@@ -160,7 +161,7 @@ export function KeyboardShortcutsSection() {
               isCapturing ? ' shortcut-editor__capture--active' : ''
             }`}
             disabled={isMobile}
-            aria-label={`Shortcut for ${shortcut.description}`}
+            aria-label={`Shortcut for ${shortcut.description} — ${display}`}
             onClick={() =>
               setCapturingId((current) =>
                 current === shortcut.id ? null : shortcut.id,
@@ -180,7 +181,7 @@ export function KeyboardShortcutsSection() {
               applyCapture(shortcut, binding);
             }}
           >
-            {isCapturing ? 'Press keys…' : getDisplay(shortcut.id)}
+            {display}
           </button>
           {!isMobile && (
             <div className="shortcut-editor__actions">

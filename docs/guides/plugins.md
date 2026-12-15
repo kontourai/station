@@ -2172,6 +2172,18 @@ disabling the plugin in recovery, withdrawing consent, or removing the plugin
 blocks new sends and catalog discovery for that plugin. The host can still
 revoke existing identity links for configured adapters. A send already handed
 to the transport can finish and record its result.
+
+For a worked example, run the [offline Buzz thread experiment](integrating-station.md#offline-buzz-thread-experiment).
+The [version 1 adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
+receives only the workspace, channel, optional thread and text. The host must
+verify identity, membership and the exact reviewed thread separately. A
+channel binding can otherwise cover a thread without its own binding. Review
+changed package bytes, renew `chat.channels.register` and configure the host
+with the new digest before resuming. To disconnect a person, revoke the link
+and have the host check it on each send. To stop the entire adapter, set its
+kill switch or withdraw the grant. Installing a manifest alone cannot send
+a Buzz message.
+
 See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 
 ## Agent Config (agent.json)

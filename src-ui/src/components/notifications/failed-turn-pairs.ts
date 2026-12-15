@@ -2,23 +2,21 @@ import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 
 /**
- * One failed run, one row. A Session that fails raises both a failed-Session
- * attention item and a stored failed-turn notification for the same thread
- * (`turn-completion-notifications.ts` writes `threadId` into its metadata).
- * Where the attention row is listed it stands for both: the notification is
- * left out of the list, and marking the row done marks the notification done
- * too, so it cannot come back as a second row.
- *
- * Answers, by attention item id, the notifications that row stands for.
+ * Match stored failed-turn notifications to the row for the current Session
+ * and any earlier failures it represents. Both inbox surfaces use the same
+ * ids to suppress duplicate rows and dismiss them together on Mark done.
  */
 export function failedTurnPairs(
   items: readonly AttentionItem[],
   notifications: readonly Notification[],
 ): ReadonlyMap<string, readonly string[]> {
   const byThread = new Map<string, string>();
-  for (const item of items)
-    if (item.kind === 'session-failed')
-      byThread.set(item.source.threadId, item.id);
+  for (const item of items) {
+    if (item.kind !== 'session-failed') continue;
+    byThread.set(item.source.threadId, item.id);
+    for (const id of item.earlierFailureThreadIds ?? [])
+      byThread.set(id, item.id);
+  }
   const pairs = new Map<string, string[]>();
   if (byThread.size === 0) return pairs;
   for (const notification of notifications) {
@@ -27,7 +25,9 @@ export function failedTurnPairs(
     const itemId =
       typeof threadId === 'string' ? byThread.get(threadId) : undefined;
     if (!itemId) continue;
-    pairs.set(itemId, [...(pairs.get(itemId) ?? []), notification.id]);
+    const ids = pairs.get(itemId) ?? [];
+    ids.push(notification.id);
+    pairs.set(itemId, ids);
   }
   return pairs;
 }

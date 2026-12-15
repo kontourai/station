@@ -390,7 +390,10 @@ interface ChatInputAreaProps {
   onReplaceAttachmentFile?: (id: string, files: File[]) => void | Promise<void>;
   onRemoveAttachment: (id: string) => void;
   onClearAttachments: () => void;
-  modelAgentControl?: React.ReactNode;
+  modelAgentChoices?: NonNullable<
+    React.ComponentProps<typeof SessionModelPicker>['agentPicker']
+  >['choices'];
+  modelAgentSlug?: string;
   modelFavoriteCatalog?: readonly SelectableModel[];
   newChatDefaultModel?: string;
   onModelOpenEngines?: () => void;
@@ -570,7 +573,16 @@ function sizeDraft(
   mirror.setAttribute('aria-hidden', 'true');
   mirror.tabIndex = -1;
   mirror.value = textarea.value;
+  // Computed style is live. Read all of it before changing the DOM so
+  // removing the mirror does not force another style pass on every key.
   const style = getComputedStyle(textarea);
+  const fontSize = Number.parseFloat(style.fontSize) || 16;
+  const line = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
+  const chrome =
+    (Number.parseFloat(style.paddingTop) || 0) +
+    (Number.parseFloat(style.paddingBottom) || 0) +
+    (Number.parseFloat(style.borderTopWidth) || 0) +
+    (Number.parseFloat(style.borderBottomWidth) || 0);
   Object.assign(mirror.style, {
     position: 'fixed',
     visibility: 'hidden',
@@ -582,20 +594,18 @@ function sizeDraft(
   });
   textarea.parentElement?.appendChild(mirror);
   const draftHeight = mirror.scrollHeight;
-  mirror.rows = 1;
-  const contentHeight = mirror.scrollHeight;
+  // Overflow already tells us the full text height. A shorter mirror only
+  // distinguishes a short draft from the textarea's default two-row floor.
+  let contentHeight = draftHeight;
+  if (draftHeight <= mirror.clientHeight) {
+    mirror.rows = 1;
+    contentHeight = mirror.scrollHeight;
+  }
   mirror.remove();
   // Not laid out (the composer mounted hidden, e.g. behind a phone's inbox):
   // a measurement of 0 would pin the draft at zero height until the next
   // keystroke. Leave it alone and let the caller measure again once shown.
   if (draftHeight === 0) return null;
-  const fontSize = Number.parseFloat(style.fontSize) || 16;
-  const line = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
-  const chrome =
-    (Number.parseFloat(style.paddingTop) || 0) +
-    (Number.parseFloat(style.paddingBottom) || 0) +
-    (Number.parseFloat(style.borderTopWidth) || 0) +
-    (Number.parseFloat(style.borderBottomWidth) || 0);
   const maxHeight = resting
     ? Math.ceil(line + chrome)
     : Math.min(160, Math.max(88, availableHeight * 0.3));
@@ -770,7 +780,8 @@ export function ChatInputArea({
   onReplaceAttachmentFile,
   onRemoveAttachment,
   onClearAttachments,
-  modelAgentControl,
+  modelAgentChoices,
+  modelAgentSlug,
   modelFavoriteCatalog,
   newChatDefaultModel,
   onModelOpenEngines,
@@ -1201,6 +1212,56 @@ export function ChatInputArea({
   // The draft could not be measured yet (the composer was hidden).
   const draftUnsizedRef = useRef(false);
 
+  // Size before setting up the reservation so its first measurement can use
+  // this floor without creating a second mirror on every conversation open.
+  useLayoutEffect(() => {
+    // A replacement reservation clears the previous minimum height.
+    void layoutReservationRef;
+    // Value changes are a resize trigger even though the measurement reads DOM.
+    void input;
+    // So are the rows around the draft: they change what the composer needs.
+    void attachments.length;
+    void attachmentStages.length;
+    void sendBlockedReason;
+    void attachmentError;
+    void attachmentNotice;
+    void sendFailureNotice;
+    void queuedRetryText;
+    const textarea = textareaRef.current;
+    const root = composerRootRef.current;
+    if (!textarea || !root) return;
+    const { style } = textarea;
+    const { height, minHeight, overflowY } = style;
+    const previousFloor = draftFloorRef.current;
+    const floor = sizeDraft(
+      textarea,
+      visualViewport.height || dockHeight,
+      draftIsResting(root, textarea),
+    );
+    draftUnsizedRef.current = floor === null;
+    if (floor !== null) draftFloorRef.current = floor;
+    if (
+      style.height !== height ||
+      style.minHeight !== minHeight ||
+      style.overflowY !== overflowY ||
+      draftFloorRef.current !== previousFloor
+    )
+      scheduleReserveRef.current?.();
+  }, [
+    attachmentError,
+    attachmentNotice,
+    attachmentStages.length,
+    attachments.length,
+    dockHeight,
+    input,
+    layoutReservationRef,
+    sendBlockedReason,
+    sendFailureNotice,
+    queuedRetryText,
+    textareaRef,
+    visualViewport.height,
+  ]);
+
   // Owns the observers and the dock-level reservation. It must not depend on
   // `input`: a keystroke would otherwise rebuild both observers and re-run
   // the forced-reflow measurement for every character.
@@ -1218,7 +1279,6 @@ export function ChatInputArea({
       draftUnsizedRef.current = floor === null;
       if (floor !== null) draftFloorRef.current = floor;
     };
-    sizeIfShown();
     let draftWidth = textarea.clientWidth;
     const body = root.parentElement;
     // The composer reserves room for that floor plus every row that does not
@@ -1294,6 +1354,7 @@ export function ChatInputArea({
       // transcript and the banner still occupy once shrunk to their frame.
       let others = 0;
       let yielding = 0;
+      let closedFailure = 0;
       for (const child of body.children) {
         if (child === root || !(child instanceof HTMLElement)) continue;
         const style = getComputedStyle(child);
@@ -1308,10 +1369,12 @@ export function ChatInputArea({
         const edge = (name: string) =>
           Number.parseFloat(style.getPropertyValue(name)) || 0;
         const margins = edge('margin-top') + edge('margin-bottom');
-        if (
-          child.classList.contains('chat-messages') ||
-          child.classList.contains('chat-dock__session-failure')
-        ) {
+        const isFailure = child.classList.contains(
+          'chat-dock__session-failure',
+        );
+        if (isFailure && style.flexShrink === '0') {
+          closedFailure += child.getBoundingClientRect().height + margins;
+        } else if (child.classList.contains('chat-messages') || isFailure) {
           yielding +=
             margins +
             edge('padding-top') +
@@ -1331,7 +1394,8 @@ export function ChatInputArea({
           others += child.getBoundingClientRect().height + margins;
         }
       }
-      const transcriptSpace = body.clientHeight - (needed + others + yielding);
+      const available = body.clientHeight - others;
+      const transcriptSpace = available - (needed + closedFailure + yielding);
       const priority = transcriptSpace < -0.5;
       body.toggleAttribute(
         'data-composer-retry-action',
@@ -1340,14 +1404,21 @@ export function ChatInputArea({
           root.querySelector('.chat-input__queued-retry-actions') !== null,
       );
       if (priority) {
+        // Measure with the send-failure line visible before reserving room
+        // for the closed banner. The draft keeps its floor ahead of Details.
         body.setAttribute('data-composer-priority', '');
-        // The send-failure line shows only now, and it is part of what the
-        // composer needs.
         needed = measure();
       }
+      const keepFailure =
+        closedFailure > 0 && available >= needed + closedFailure;
+      if (priority && keepFailure)
+        body.setAttribute('data-composer-priority', 'keep-failure');
       // The reservation never exceeds what the dock can give: past that point
       // Send staying on screen outranks the draft's two-line floor.
-      const granted = Math.max(0, Math.min(needed, body.clientHeight - others));
+      const granted = Math.max(
+        0,
+        Math.min(needed, available - (keepFailure ? closedFailure : 0)),
+      );
       // A shortfall comes out of the draft's floor, so it scrolls rather than
       // overflowing onto the controls row.
       textarea.style.minHeight = `${Math.max(0, floor - (needed - granted))}px`;
@@ -1448,60 +1519,17 @@ export function ChatInputArea({
       scheduleReserve();
     });
     mutations.observe(root, { childList: true, subtree: true });
-    if (body) mutations.observe(body, { childList: true });
+    if (body) {
+      mutations.observe(body, { childList: true });
+      body.addEventListener('toggle', scheduleReserve, true);
+    }
     return () => {
       observer.disconnect();
       mutations.disconnect();
+      body?.removeEventListener('toggle', scheduleReserve, true);
       cleanup();
     };
   }, [dockHeight, layoutReservationRef, textareaRef]);
-
-  // Per keystroke (and per row that changes what the composer needs): the
-  // textarea's own auto-height, then one coalesced reservation.
-  useLayoutEffect(() => {
-    // Value changes are a resize trigger even though the measurement reads DOM.
-    void input;
-    // So are the rows around the draft: they change what the composer needs.
-    void attachments.length;
-    void attachmentStages.length;
-    void sendBlockedReason;
-    void attachmentError;
-    void attachmentNotice;
-    void sendFailureNotice;
-    void queuedRetryText;
-    const textarea = textareaRef.current;
-    const root = composerRootRef.current;
-    if (!textarea || !root) return;
-    const { style } = textarea;
-    const { height, minHeight, overflowY } = style;
-    const previousFloor = draftFloorRef.current;
-    const floor = sizeDraft(
-      textarea,
-      visualViewport.height || dockHeight,
-      draftIsResting(root, textarea),
-    );
-    draftUnsizedRef.current = floor === null;
-    if (floor !== null) draftFloorRef.current = floor;
-    if (
-      style.height !== height ||
-      style.minHeight !== minHeight ||
-      style.overflowY !== overflowY ||
-      draftFloorRef.current !== previousFloor
-    )
-      scheduleReserveRef.current?.();
-  }, [
-    attachmentError,
-    attachmentNotice,
-    attachmentStages.length,
-    attachments.length,
-    dockHeight,
-    input,
-    sendBlockedReason,
-    sendFailureNotice,
-    queuedRetryText,
-    textareaRef,
-    visualViewport.height,
-  ]);
 
   useLayoutEffect(() => {
     void attachmentError;
@@ -1570,7 +1598,15 @@ export function ChatInputArea({
       >
         <SessionModelPicker
           hostTitleId={modelPickerTitleId}
-          agentControl={modelAgentControl}
+          agentPicker={
+            chatWorkspace && agentLabel
+              ? {
+                  choices: modelAgentChoices,
+                  slug: modelAgentSlug,
+                  name: agentLabel,
+                }
+              : undefined
+          }
           favoriteCatalog={modelFavoriteCatalog}
           agentEngineScoped={chatWorkspace && Boolean(agentLabel)}
           models={pickerModels ?? availableModels}
@@ -1605,34 +1641,10 @@ export function ChatInputArea({
           resetDisabledReason={modelResetDisabledReason}
           onRuntimeOptionChange={onModelRuntimeOptionChange}
           onClose={closeModel}
-          pickerFooter={
-            chatWorkspace && (
-              <footer className="chat-model-popover__footer">
-                <span>
-                  {newChatDefaultModel
-                    ? `Default for new chats · ${newChatDefaultModel}`
-                    : 'New chats use the Agent default'}
-                </span>
-                <a
-                  href="/customize/engines"
-                  onClick={(event) => {
-                    if (
-                      !onModelOpenEngines ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.altKey ||
-                      event.shiftKey
-                    )
-                      return;
-                    event.preventDefault();
-                    closeModel();
-                    onModelOpenEngines();
-                  }}
-                >
-                  Engines
-                </a>
-              </footer>
-            )
+          conversationFooter={
+            chatWorkspace
+              ? { newChatDefaultModel, onOpenEngines: onModelOpenEngines }
+              : undefined
           }
         />
       </React.Suspense>

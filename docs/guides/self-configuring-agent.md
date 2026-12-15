@@ -572,8 +572,26 @@ Session by its `sessionId`, without creating a task.
   and keep `schedule_wake_up` as a long fallback heartbeat.
 - `watch_pull_request_status` watches a pull request already linked to a
   readable Session in the caller's Project. With Pull request agent feedback
-  enabled, it delivers merge, closure, queue-removal, and required-check
-  changes without taking ownership of the pull request's feedback.
+  enabled on a personal Station, pass the source `sessionId` and an
+  unambiguous linked PR number as `ref`. The parent owns the wait. A child
+  reports the URL, head, checks and reviews to its parent.
+  - Finish pushes, then choose `until`. Use `checks` for required checks
+    (all reported checks when none are marked required), `review` for a
+    decision or new review activity, `ready` for a review handoff, or
+    `merged` to wait through the queue. Merge or closure ends any wait.
+    Without a goal, Station continues reporting required-check changes and
+    queue removal until the PR merges or closes.
+  - With a goal, Station also reports new failures or approval holds,
+    review activity, conflicts and queue removal. Set `notifyOn` to a
+    subset of `failure`, `review`, `conflict`, and `queue-removal`, or
+    `[]` for the goal and terminal events alone.
+  - Read the returned `baseline` when available. Handle `settled` immediately.
+    For `armed` or `already-armed`, end the turn when waiting is all that
+    remains. Station checks across pushes and wakes the parent. A
+    `conflict` or `capacity` result means the requested wait did not start.
+    If the baseline reports `incomplete`, inspect the forge before relying on
+    a checks or ready wait. Recheck the current head before acting. A status watch grants no right
+    to fix, approve or merge.
 - `cancel_coordination_subscription` closes a subscription owned by the
   calling conversation. A delivery already in flight can still arrive.
 - `interrupt_session` stops the running turn of the Session (optionally a named
@@ -1442,6 +1460,12 @@ reads it: a session you can't read makes your total partial only when its
 link to your conversation was derived or attested, never for a claim.
 
 ### Forwarding to a saved Environment
+
+To require a Git commit on a paired Station, use the
+[prepared request](delegation-attempt-claims.md#recover-a-paired-delegation-after-restart)
+with **Remote delegation recovery** enabled. A verified operator session can
+name one offered repository and a full commit in `preparedProject`. After
+a lost reply, check **Remote delegations** before starting different work.
 
 When `delegate_task` or `send_message` targets another Station, this Station
 requires a bound operator caller, derives the child's context, and forwards it

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const BASE_EVENTS = [
   {
@@ -68,8 +69,7 @@ const BASE_EVENTS = [
     'gen_ai.operation.name': 'chat',
     'span.kind': 'event',
     'station.agent.slug': 'historical-agent',
-    'station.reasoning.text':
-      'Need to verify the monitoring lane before closing coverage. Bearer [REDACTED]',
+    'station.reasoning.text': `Need to verify the monitoring lane before closing coverage. Bearer [REDACTED] ${'Checking history. '.repeat(100)}End of long record`,
   },
 ];
 
@@ -329,6 +329,19 @@ test.describe('Monitoring', () => {
     await expect(logEntries).toHaveCount(1);
     await expect(logEntries.filter({ hasText: 'REASONING' })).toHaveCount(1);
 
+    const live = page.getByRole('button', { name: 'LIVE', exact: true });
+    await expect(live).toHaveAttribute('aria-pressed', 'true');
+    await live.click();
+    await expect(live).toHaveAttribute('aria-pressed', 'false');
+    await page.getByPlaceholder(/Search logs/i).fill('End of long record');
+    await expect(logEntries).toHaveCount(1);
+    await live.click();
+    await expect(live).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByPlaceholder(/Search logs/i)).toHaveValue(
+      'End of long record',
+    );
+    await expect(logEntries.filter({ hasText: 'REASONING' })).toHaveCount(1);
+
     await page.getByTitle('Clear search').click();
     await expect(logEntries).toHaveCount(5);
 
@@ -336,11 +349,17 @@ test.describe('Monitoring', () => {
     await expect(page.getByText('agent:planner-agent')).toBeVisible();
     await expect(logEntries).toHaveCount(3);
 
-    await page
-      .locator('.filter-badge-inline')
-      .filter({ hasText: 'agent:planner-agent' })
-      .getByRole('button')
-      .click();
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const remove = page.getByRole('button', {
+      name: 'Remove agent:planner-agent filter',
+    });
+    await expect(remove).toBeVisible();
+    const box = await remove.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    await remove.getByText('agent:planner-agent').click();
+    await expect(remove).toBeHidden();
+    await page.setViewportSize(viewport);
     await expect(logEntries).toHaveCount(5);
 
     await logEntries
@@ -369,10 +388,9 @@ test.describe('Monitoring', () => {
     await expect(logEntries).toHaveCount(1);
 
     await page
-      .locator('.filter-badge-inline')
-      .filter({ hasText: 'trace:...lth-0004' })
-      .getByRole('button')
+      .getByRole('button', { name: 'Remove trace:...lth-0004 filter' })
       .click();
+    await expect(logEntries).toHaveCount(5);
 
     const initialHistoryCount = historyRequests.length;
     await page.getByRole('button', { name: /Last 5 min/i }).click();

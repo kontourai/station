@@ -82,6 +82,11 @@
       "description": "Pull requests that update GitHub Actions code"
     },
     {
+      "name": "go",
+      "color": "16e2e2",
+      "description": "Pull requests that update go code"
+    },
+    {
       "name": "good first issue",
       "color": "7057ff",
       "description": "Good for newcomers"
@@ -150,6 +155,11 @@
       "name": "stage:stable",
       "color": "0E8A16",
       "description": "Available through the stable delivery stage"
+    },
+    {
+      "name": "ui-refresh",
+      "color": "5319E7",
+      "description": "UI refresh v1 and follow-ups"
     },
     {
       "name": "wontfix",

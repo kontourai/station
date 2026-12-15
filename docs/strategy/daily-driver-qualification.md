@@ -1,12 +1,26 @@
 # Daily-driver qualification
 
-> **Unwired machinery.** No CI lane, hook or release gate runs these commands.
-> They are kept for the open epic
-> [#419](https://github.com/kontourai/station/issues/419) (one durable
-> conversation across turns, models, Agents and engines). Its acceptance asks
-> for automated qualification that fails when a build accepts turn 1 and then
-> refuses turn 2. A deterministic report from these commands never claims
-> promotion: see [What it proves](#what-it-proves).
+[Daily-driver baseline](../../.github/workflows/daily-driver.yml) runs weekly
+on Tuesdays at 05:17 UTC. Run it manually in Actions to check one revision.
+The workflow retains the three qualification reports, first-run measurement
+and completed review screenshots for 30 days. It also checks the
+[combined-preview journey](../guides/testing.md#combined-preview-journey),
+mobile navigation, skill import, monitoring, automation saves, plugin recovery,
+connection setup, browser pairing, access decisions, history, held messages,
+Task restart and review. The capture step requires walkthrough player and
+Timeline images at both widths in both themes. It runs independently of
+release promotion. Missing observations or failed scenarios need investigation.
+The browser scenarios exercise the second turn required by
+[#419](https://github.com/kontourai/station/issues/419) with engine fixtures.
+
+The [UI journeys](../guides/testing.md#combined-preview-journey) run in
+separate Chromium and touch-enabled WebKit jobs. The workflow keeps each
+browser's revision and test outcomes for 30 days. It checks Settings with
+defaults and all offered previews, the registered phone routes, keyboard
+and touch controls, pairing through revocation, and streamed replies
+across two clients after a disconnect. Dictation uses controlled microphone
+permission and Web Speech events. The chat fixture serves the local model
+protocol over HTTP. Neither test requires a provider account.
 
 The daily-driver qualification asks whether one person could use Station all
 day with each supported engine profile. It answers as a matrix of
@@ -45,6 +59,18 @@ Timing budgets are versioned as `daily-driver-v1`
 
 The report carries the sampled aggregates, never a figure for a measure it
 did not sample.
+
+## First reply on a fresh Station
+
+Run `npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts`.
+The phone-width test prints `[first-run-journey]` with the source revision,
+working-tree state and `firstReplyMs`. The interval starts just before the
+first Home navigation. It includes creating a Project from a folder, setting
+up a local provider and sending the request. It ends when the expected
+streamed reply becomes visible. The test checks the request, model and
+conversation before emitting the sample. Keep only successful runs on clean
+revisions. Installation time, human reading time and real provider latency
+remain unmeasured.
 
 ## Browser action timings
 

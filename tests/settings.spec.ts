@@ -5,6 +5,7 @@ import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
+import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
 
 async function goToSettings(page: import('@playwright/test').Page) {
@@ -824,15 +825,25 @@ test.describe('Settings', () => {
     await expect(page.locator('#section-system')).toHaveCount(0);
   });
 
+  test('phone text size choices stay separate and persist after reload', async ({
+    page,
+  }) => {
+    await checkPhoneTextSize(page);
+  });
+
   test('accent color picker applies color', async ({ page }) => {
     await page.getByRole('link', { name: 'Appearance', exact: true }).click();
     await page
       .getByRole('button', {
-        name: 'Open Appearance for Accent color',
+        name: 'Choose accent',
         exact: true,
       })
       .click();
-    await expect(page).toHaveURL(/\/appearance$/);
+    await expect(page).toHaveURL(/\/appearance\?section=accent$/);
+    const focusedAccent = page.locator('#appearance-accent :focus');
+    await expect(focusedAccent).toBeVisible();
+    await page.reload();
+    await expect(focusedAccent).toBeVisible();
     const swatch = page.getByRole('button', {
       name: 'Accent color #6366f1',
       exact: true,

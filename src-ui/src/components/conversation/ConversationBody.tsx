@@ -62,6 +62,7 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
+import { useOverflows } from '../../hooks/useOverflows';
 import { useShareReceiver } from '../../hooks/useShareReceiver';
 import { useSTT } from '../../hooks/useSTT';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -116,16 +117,16 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import { HtmlReplyChoiceDraftContext } from '../chat/ChatInteractionContexts';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
-import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
@@ -145,10 +146,6 @@ import {
   retryAttachmentsFromParts,
 } from '../chat-dock/retry-attachments';
 import { latestSideChatSource } from '../chat-dock/sideChat';
-import {
-  TerminalRunNotes,
-  terminalRunRefreshKey,
-} from '../chat-dock/TerminalRunNotes';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
@@ -184,7 +181,31 @@ import {
 } from './SettledConversationNotes';
 import { useConversationController } from './useConversationController';
 
+function EmptyTranscriptStatus({
+  children,
+  loadingLabel,
+}: {
+  children: React.ReactNode;
+  loadingLabel?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const scrollable = useOverflows(ref);
+  return (
+    <div
+      ref={ref}
+      className="chat-messages chat-messages--empty"
+      role="status"
+      tabIndex={scrollable ? 0 : undefined}
+      aria-busy={loadingLabel ? true : undefined}
+      aria-label={loadingLabel}
+    >
+      {children}
+    </div>
+  );
+}
+
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
+const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
 const loadChatMessageList = () =>
   import('../chat/ChatMessageList').then(({ ChatMessageList }) => ({
@@ -200,13 +221,9 @@ const loadChatMessageList = () =>
  * tests/transcript-load-stability.spec.ts).
  */
 const CHAT_MESSAGE_LIST_PENDING = (
-  <div
-    className="chat-messages chat-messages--empty"
-    role="status"
-    aria-label="Loading chat"
-  >
+  <EmptyTranscriptStatus loadingLabel="Loading chat">
     <ConversationLoadingStage step="rendering" />
-  </div>
+  </EmptyTranscriptStatus>
 );
 
 const loadOutboundQueuedMessages = () =>
@@ -936,6 +953,7 @@ function LiveConversationBody({
   const {
     pill: statusPill,
     statusInPill,
+    resyncInPill,
     stopInPill,
   } = useChatStatusPill({
     activeSession,
@@ -1685,6 +1703,9 @@ function LiveConversationBody({
     return {
       conversationId: activeSession.conversationId ?? activeSession.id,
       sessionId: activeSession.currentSessionId ?? activeSession.id,
+      draftReferences:
+        visibilityFlags.has('draft-references') &&
+        (!station || station.routeKind === 'host'),
       prefill(choice, page) {
         if (
           station?.isCurrent() === false ||
@@ -1696,7 +1717,10 @@ function LiveConversationBody({
           !chatInput.textareaRef.current
         )
           return false;
-        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const selection =
+          typeof choice === 'string'
+            ? choice
+            : `I choose ${choice.label} (${choice.id}).`;
         const draft = inputRef.current;
         chatInput.handleInputChange(
           draft ? `${draft}\n\n${selection}` : selection,
@@ -1709,6 +1733,7 @@ function LiveConversationBody({
     >;
   }, [
     agent,
+    visibilityFlags,
     sendQueuedForUploads,
     callerMayContinue,
     recoveryOpen,
@@ -2306,16 +2331,8 @@ function LiveConversationBody({
          * and read "No messages yet" instead — a true sentence that is not
          * the reason nothing can be sent.
          */
-        <div
-          className="chat-messages chat-messages--empty"
-          // One status region for the filler's whole life: it exists before
-          // the empty state or notice it later announces (a region created
-          // together with its text is often not read), and while loading it
-          // carries the wait itself, so the skeleton inside is not a second,
-          // nested region.
-          role="status"
-          aria-busy={showLoadingSkeleton || undefined}
-          aria-label={showLoadingSkeleton ? loadingLabel : undefined}
+        <EmptyTranscriptStatus
+          loadingLabel={showLoadingSkeleton ? loadingLabel : undefined}
         >
           {historyElisionNotice}
           {historyFailureNotice ??
@@ -2339,7 +2356,7 @@ function LiveConversationBody({
                 canSend={callerMayContinue}
               />
             ))}
-        </div>
+        </EmptyTranscriptStatus>
       )}
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
@@ -2492,9 +2509,9 @@ function LiveConversationBody({
       outboxRows ||
       !activeSession.replay ? (
         <LazyBoundary
-          // The chat's own id: a new chat gaining its conversation id is the
-          // same list, not a new one to mount (and replay its rows' entry).
-          key={activeSession.id}
+          // The chat keeps its queue when it gains a conversation id. The
+          // two ids can match, so terminal notes need a separate key space.
+          key={`queue:${activeSession.id}`}
           load={loadConversationInboxMessages}
           pending={null}
           componentProps={{
@@ -2936,12 +2953,16 @@ function LiveConversationBody({
       {activeSession.conversationId &&
       !activeSession.replay &&
       (!station || station.routeKind === 'host') ? (
-        <TerminalRunNotes
-          conversationId={activeSession.conversationId}
-          refreshKey={terminalRunRefreshKey(
-            activeSession.conversationActivity?.openTurn?.turnId,
-            activeSession.streamingMessage?.contentParts,
-          )}
+        <LazyBoundary
+          key={`terminal:${activeSession.conversationId}`}
+          load={loadTerminalRunNotes}
+          surface={{ id: 'terminal-run-notes', label: 'terminal requests' }}
+          componentProps={{
+            conversationId: activeSession.conversationId,
+            openTurnId: activeSession.conversationActivity?.openTurn?.turnId,
+            parts: activeSession.streamingMessage?.contentParts,
+          }}
+          pending={null}
         />
       ) : null}
       {agent?.available === false &&
@@ -3091,8 +3112,8 @@ function LiveConversationBody({
         A slow load offers no "Start new chat": the user opened THIS chat, the
         inbox and new-chat controls stay reachable throughout, and the draft
         stays editable (`allowDraftWhileDisabled`). The exits belong to a load
-        that actually failed: the recovery notice below (Retry + Start new
-        chat) and the history-failure notice (Retry).
+        that actually failed: Resync or the recovery notice below for a failed
+        check, and the history-failure notice for a failed transcript read.
       */}
       {recoveryOpen ? (
         <LazyBoundary
@@ -3119,9 +3140,10 @@ function LiveConversationBody({
             // the read this client already makes to see the chat. Start new
             // chat follows the server's `callerAccess.startChat` (`onNewChat`
             // is already withheld when it refused).
-            onRetry: onRetryConversationOpen
-              ? () => void onRetryConversationOpen()
-              : undefined,
+            onRetry:
+              onRetryConversationOpen && !(unverifiedOpen && resyncInPill)
+                ? () => void onRetryConversationOpen()
+                : undefined,
             // The draft typed while the chat was opening goes with it, so a
             // read-only verdict does not strand that text in a dead composer.
             onStartNew: onNewChat
@@ -3502,42 +3524,9 @@ function LiveConversationBody({
               stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
             modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
-            modelAgentControl={
-              chatWorkspace && (
-                <fieldset className="chat-model-popover__agents">
-                  <legend className="sr-only">Agent</legend>
-                  {modelAgentChoices?.agents.length ? (
-                    modelAgentChoices.agents.map((candidate) => (
-                      <Button
-                        key={candidate.slug}
-                        variant="secondary"
-                        aria-pressed={
-                          candidate.slug ===
-                          (stagedSelection?.agent.slug ??
-                            activeSession.agentSlug)
-                        }
-                        onClick={() => {
-                          if (
-                            candidate.slug ===
-                            (stagedSelection?.agent.slug ??
-                              activeSession.agentSlug)
-                          )
-                            return;
-                          modelAgentChoices.onSelect(candidate);
-                        }}
-                      >
-                        {candidate.name}
-                      </Button>
-                    ))
-                  ) : (
-                    <span>
-                      {agent?.name ??
-                        activeSession.agentName ??
-                        activeSession.agentSlug}
-                    </span>
-                  )}
-                </fieldset>
-              )
+            modelAgentChoices={modelAgentChoices}
+            modelAgentSlug={
+              stagedSelection?.agent.slug ?? activeSession.agentSlug
             }
             onModelOpenEngines={() => navigate('/customize/engines')}
             currentExecutionAgentId={

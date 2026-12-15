@@ -946,6 +946,14 @@ conversation here. The sending side is the
 [peer chat routes](../../../src-server/routes/environments/peer-chat-routes.ts)'
 `conversation-handoffs` leaf, which reads history through
 `ConversationLineage.readConversationCarriedMessages`.
+The [source check](../../../src-server/services/orchestration/conversation-station-handoff.ts)
+requires a settled Session eligible for another turn. Pending sends, uncertain
+provider starts and queued follow-ups hold the handoff. The source checks the
+destination's public handshake without a credential, then rechecks read access,
+the ordered Session IDs and each Session's event sequence before sending the
+copy. A new turn invalidates the copy even if it finished during the handshake.
+The original conversation remains independent. The destination starts a new
+provider Session only when the client sends the first message.
 
 Native-fork persistence has a separate, fail-closed recovery boundary. Its
 [private SQLite intent](../../../src-server/services/orchestration/event-store.ts)
@@ -1074,10 +1082,28 @@ task. The park is the idle park
 with that grace as its threshold, so every refusal above still applies under
 the lifecycle lock. An engine event after the settle restarts the grace. A
 delegator's follow-up or a queued inbox entry starts a turn, which the park
-never stops, and that turn's own settle decides again. A refused park is left
-to the sweep, which never reads `earlyParkRefusal`. Everything else, a
-person's chat included, keeps the ordinary threshold.
-`idleSessionParkAfterMs: 0` turns both parks off.
+never stops, and that turn's own settle decides again. A refusal leaves the
+engine for the idle sweep.
+
+On a personal Station, the five-minute sweep keeps the four most recently
+active eligible chats warm until ordinary idle expiry (30 minutes) or memory
+recycling. It can park older chats after two minutes without activity. A
+burst of replies can therefore leave more than four engines running. The
+next message in a parked chat pays the cost of restarting Claude.
+
+Only persisted Claude Sessions whose latest sent turn was interactive qualify.
+Station excludes delegated children and Task-bound Sessions. It requires a
+cursor the adapter recognizes, the same complete work reporting and
+`earlyParkRefusal` check as a finished run, and no pending provider or
+inbox follow-up. Before stopping each engine, the sweep checks activity and
+eligibility again under the Session lifecycle lock. The
+[parking tests](../../../src-server/services/orchestration/__tests__/finished-session-parking.test.ts)
+exercise selection and in-place resume.
+
+An explicit `idleSessionParkAfterMs` disables the warm chat limit. Zero
+also disables the idle sweep and finished-session park. Ordinary idle expiry,
+memory recycling and recovery keep their existing checks.
+
 `isSessionLifecycleStateAtRest` answers "is this session doing anything";
 `sessionLifecycleOutcome` is the one lifecycle-to-outcome mapping.
 
@@ -1263,9 +1289,12 @@ has answered, is not continued. An Automation's run is never continued or
 replayed: the scheduler records a run whose owner died after invocation as
 `indeterminate` (`reconcileDeadClaims` in
 [`scheduler-ledger.ts`](../../../src-server/services/scheduling/scheduler-ledger.ts)),
-while a turn that run had already queued on the conversation inbox is still
-placed at the next start. `isStationRestartContinuationTurn` marks that turn **Continued after
-restart** in the transcript. Evidence for the continuation:
+while an already queued turn can still reach the conversation inbox at
+the next start. Standing Agent routines also require the original active
+scheduler claim, current home access and matching instructions and notes.
+The inbox refuses a routine whose claim has settled.
+`isStationRestartContinuationTurn` marks a continued Task or delegation
+turn **Continued after restart** in the transcript. Evidence for the continuation:
 `restart-continuation.test.ts` (real service, inbox and production start port
 across two restarts) and `MessageBubble.stationRestartContinuation.test.tsx`. Evidence: `turn-dispatch-origin.test.ts` (real service and event
 store, early engine start), `client-origin-propagation.test.ts`,
@@ -1856,7 +1885,12 @@ binds each comment to a Session, turn, observed checkpoint pair, file, diff side
 and line. Creation rechecks the current principal and Session authority before
 saving the authenticated author. The composer carries the comment as removable
 context. The local foreground send records the outgoing request key on the
-author's comment after accepting the message or queuing it in the Session inbox.
+author's matching comments after accepting the message or queuing it in the
+conversation inbox. It checks each Session in persisted lineage independently,
+including earlier Sessions after a handoff, and rechecks membership and
+authority while holding the comment store lock. After Session deletion commits,
+cleanup takes the same lock and removes the Session's comment file and recovery
+copy for its tenant. A refused deletion preserves both.
 
 **Restore boundary.** `CheckpointRestoreService.preview` binds a short-lived
 preview to the caller, Session/turn/phase, checkpoint identity, and current

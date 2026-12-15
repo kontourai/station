@@ -36,7 +36,9 @@
 
     "scripts/lib/release-versioning-review.mjs",
 
-    "scripts/lib/changeset-note-commits.mjs"
+    "scripts/lib/changeset-note-commits.mjs",
+
+    "scripts/__tests__/documentation-review-notes.test.ts"
   ],
 
   "checks": [

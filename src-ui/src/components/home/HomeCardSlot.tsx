@@ -1,32 +1,30 @@
-import { useSkillsQuery } from '@kontourai/station-sdk';
 import { useSetupImportSourcesQuery } from '@kontourai/station-sdk/setup-imports-query';
 import { useEffect, useRef, useState } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
 import { useHomeCardDismissals } from '../../utils/home-card-dismissals';
-import { Button } from '../Button';
-import { hostLabel } from '../host-action/host-action-copy';
-import { DashboardGlyph, DocumentGlyph } from '../icons/Glyph';
-import { CodexPromptImportDialog } from '../setup/CodexPromptImportDialog';
+import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import { UsageSharingPrompt } from '../UsageSharingPrompt';
 import {
   USAGE_TELEMETRY_SNOOZE_DURATION_MS,
   type UsageTelemetryDisclosureState,
   useUsageTelemetryDisclosureState,
 } from '../UsageTelemetryDisclosure';
-import { HomeCard } from './HomeCard';
+
+const loadSuggestion = () => import('./HomeSuggestion');
 
 /**
  * Home's one card under the composer, and never more than one. In order:
  * the usage-sharing choice, the offer to import Codex prompts (only when
- * Station finds them), then the tip about apps. Closing a card shows the
+ * Station finds them), then the tip about apps on phones. Closing a card shows the
  * next one; a card that was closed does not come back, except the
  * usage-sharing card, which returns once a week later while its choice is
  * unconfirmed.
  *
- * On a fresh Home every card is in play. A Home that already has work or a
+ * A Home that already has work or a
  * project is asked only for a usage-sharing choice Station still needs, the
  * way it always was, because the offer and the tip are for a first visit.
  *
@@ -45,6 +43,7 @@ export function HomeCardSlot({
   onNavigate: (view: NavigationView) => void;
 }) {
   const { namespace } = useAuthorityPersistence();
+  const isMobile = useIsMobile();
   const { isDismissed, dismiss, returnScheduledAt, scheduleReturn } =
     useHomeCardDismissals(namespace);
   // When this visit began. The returned card is judged against it once, so the
@@ -101,23 +100,29 @@ export function HomeCardSlot({
     );
   if (!fresh || sources.isLoading) return null;
 
-  const codexPrompts =
+  const offerCodex =
+    !isDismissed('codex-import') &&
     sources.data?.some(
       (source) => source.id === 'codex-prompts' && source.available,
-    ) ?? false;
-  if (codexPrompts && !isDismissed('codex-import'))
-    return <CodexImportOffer onSettled={() => settle('codex-import')} />;
-  if (!isDismissed('apps-tip') && (seenBefore.current || settledThisVisit))
-    return (
-      <AppsTip
-        onDiscover={() => {
-          dismiss('apps-tip');
-          onNavigate({ type: 'apps', tab: 'discover' });
-        }}
-        onSettled={() => dismiss('apps-tip')}
-      />
     );
-  return null;
+  const showTip =
+    isMobile &&
+    !isDismissed('apps-tip') &&
+    (seenBefore.current || settledThisVisit);
+  if (!offerCodex && !showTip) return null;
+
+  const kind = offerCodex ? 'codex-import' : 'apps-tip';
+  return (
+    <LazyBoundary
+      load={loadSuggestion}
+      surface={{
+        id: kind,
+        label: offerCodex ? 'the Codex import offer' : 'the apps tip',
+      }}
+      pending={<SkeletonBlock count={1} label="Loading suggestion" />}
+      componentProps={{ kind, onNavigate, onSettled: () => settle(kind) }}
+    />
+  );
 }
 
 /**
@@ -145,78 +150,5 @@ function UsageSharingCard({
       onClose={onClose}
       onDecided={onSettled}
     />
-  );
-}
-
-function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
-  const [importing, setImporting] = useState(false);
-  const hostName = hostLabel(useDevicePresentation());
-  // Read ahead of the dialog, which plans names against what already exists.
-  const skills = useSkillsQuery();
-  const existing = (skills.data ?? []).map(
-    (skill: { name?: string; id: string }) => skill.name || skill.id,
-  );
-  return (
-    <>
-      <HomeCard
-        testId="codex-import-offer"
-        title="Import your Codex prompts as skills"
-        icon={<DocumentGlyph />}
-        dismissLabel="Dismiss the Codex prompts offer"
-        onDismiss={onSettled}
-        action={
-          <Button
-            onClick={() => setImporting(true)}
-            disabled={skills.isLoading}
-          >
-            Import…
-          </Button>
-        }
-      >
-        <p>
-          Station found a Codex prompts folder on {hostName}. Nothing is
-          imported until you choose.
-        </p>
-      </HomeCard>
-      <CodexPromptImportDialog
-        open={importing}
-        // The offer is made once: closing the dialog, with or without an
-        // import, ends it. Skills › Import from Codex… stays available.
-        onClose={() => {
-          setImporting(false);
-          onSettled();
-        }}
-        existingSkillNames={existing}
-      />
-    </>
-  );
-}
-
-function AppsTip({
-  onDiscover,
-  onSettled,
-}: {
-  onDiscover: () => void;
-  onSettled: () => void;
-}) {
-  return (
-    <HomeCard
-      testId="apps-tip"
-      title="Apps give Station a screen for one job"
-      icon={<DashboardGlyph />}
-      iconTone="accent"
-      dismissLabel="Dismiss the apps tip"
-      onDismiss={onSettled}
-      action={
-        <Button variant="secondary" onClick={onDiscover}>
-          Discover apps
-        </Button>
-      }
-    >
-      <p>
-        Each app adds a screen of its own to Station. They use your projects,
-        chats and agents.
-      </p>
-    </HomeCard>
   );
 }

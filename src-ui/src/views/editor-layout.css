@@ -793,12 +793,12 @@
 /* ═══ Agent Editor — Add Modal ═══
    Overlay, panel, header and footer are the shared `Dialog`'s now (SHELL-02).
    What is left is this list's own body/search layout. */
-.editor-add-modal__body {
+.agent-skill-picker > .station-dialog__body {
   display: flex;
   flex-direction: column;
 }
-.editor-add-modal__search {
-  margin-bottom: 8px;
+.agent-skill-picker > .station-dialog__body > .editor-input {
+  margin-bottom: var(--k-space-2);
   position: sticky;
   top: 0;
   z-index: 1;

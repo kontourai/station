@@ -424,7 +424,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /^Search or run a command/ }),
     );
-    const legend = screen.getByRole('list', { name: 'Palette keys' });
+    const legend = await screen.findByRole('list', { name: 'Palette keys' });
     expect(legend.textContent).toContain('Move');
     expect(legend.textContent).toContain('Open beside');
     expect(legend.textContent).toContain('for actions only');

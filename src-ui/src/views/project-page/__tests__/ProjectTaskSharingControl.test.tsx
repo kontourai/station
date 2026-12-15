@@ -2,15 +2,38 @@
 
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { getPublication, share, unshare } = vi.hoisted(() => ({
-  getPublication: vi.fn(),
-  share: vi.fn(),
-  unshare: vi.fn(),
+const { getPublication, share, unshare, access, enablement, copy } = vi.hoisted(
+  () => ({
+    access: vi.fn(),
+    enablement: vi.fn(),
+    copy: vi.fn(),
+    getPublication: vi.fn(),
+    share: vi.fn(),
+    unshare: vi.fn(),
+  }),
+);
+const preview = vi.hoisted(() => ({ enabled: false, access: vi.fn() }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () =>
+    new Set(preview.enabled ? ['task-collaboration'] : []),
 }));
+vi.mock('@kontourai/station-sdk/project-access', async (actual) => ({
+  ...(await actual<typeof import('@kontourai/station-sdk/project-access')>()),
+  getProjectAccess: preview.access,
+  useProjectAccess: access,
+  useProjectSharingEnablement: enablement,
+}));
+vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: copy }));
 const authorityState = vi.hoisted(() => ({ current: undefined as unknown }));
 const authority = {
   apiBase: 'http://station.test',
@@ -34,8 +57,9 @@ const project = {
   localProjectSlug: 'example',
   portableProjectId: 'portable-1',
 };
-const task = { id: 'task-1', createdAt: '2026-09-20T00:00:00.000Z' };
-const unshared = { kind: 'unshared' as const, project, task };
+const identity = { id: 'task-1', createdAt: '2026-09-20T00:00:00.000Z' };
+const task = { ...identity, title: 'Review the launch checklist' };
+const unshared = { kind: 'unshared' as const, project, task: identity };
 
 function wrapper() {
   const client = new QueryClient({
@@ -48,7 +72,14 @@ function wrapper() {
 
 describe('ProjectTaskSharingControl', () => {
   beforeEach(() => {
+    preview.enabled = false;
+    preview.access.mockReset();
     getPublication.mockReset();
+    access.mockReset();
+    enablement
+      .mockReset()
+      .mockReturnValue({ isSuccess: true, data: { enable: 'unavailable' } });
+    copy.mockReset();
     share.mockReset();
     unshare.mockReset();
     authorityState.current = authority;
@@ -85,9 +116,182 @@ describe('ProjectTaskSharingControl', () => {
     expect(share).toHaveBeenCalledWith(
       authority.apiBase,
       'example',
-      { project, task },
+      { project, task: identity },
       expect.objectContaining({ requestScope: authority }),
     );
+  });
+
+  const owner = { id: 'owner', display: 'Ada' };
+  const audience = {
+    actingPrincipal: owner,
+    scope: project,
+    members: [
+      {
+        principal: owner,
+        status: 'active',
+        role: 'owner',
+        actions: ['view', 'manage-members'],
+        revision: 1,
+      },
+      {
+        principal: { id: 'commenter', display: 'Lin' },
+        status: 'active',
+        role: 'commenter',
+        actions: ['view', 'discuss'],
+        revision: 3,
+      },
+      {
+        principal: { id: 'old', display: 'Former member' },
+        status: 'revoked',
+        role: 'viewer',
+        actions: ['view'],
+        revision: 2,
+      },
+    ],
+    invitations: [
+      {
+        id: 'pending',
+        status: 'pending',
+        recipientEmail: 'private@example.com',
+      },
+      { id: 'cancelled', status: 'revoked' },
+    ],
+  };
+
+  test.each([true, false])(
+    'reviews active viewers before publishing without disclosing invitations (compact=%s)',
+    async (compact) => {
+      preview.enabled = true;
+      preview.access.mockResolvedValue(audience);
+      getPublication.mockResolvedValue(unshared);
+      render(
+        <ProjectTaskSharingControl
+          slug="example"
+          projectId="project-1"
+          task={task}
+          compact={compact}
+        />,
+        { wrapper: wrapper() },
+      );
+      if (compact) {
+        const trigger = await waitFor(() => {
+          const button = screen.getByRole('button', { name: 'Share' });
+          expect(button.getAttribute('aria-description')).toBe('Private Task');
+          return button;
+        });
+        fireEvent.click(trigger);
+      }
+      const review = await screen.findByRole('button', {
+        name: 'Review audience',
+      });
+      expect(preview.access).not.toHaveBeenCalled();
+      fireEvent.click(review);
+      const dialog = within(
+        await screen.findByRole('dialog', { name: 'Review audience' }),
+      );
+      expect(await dialog.findByText('Lin')).toBeTruthy();
+      expect(dialog.getByText('Commenter')).toBeTruthy();
+      expect(dialog.getByText(task.title)).toBeTruthy();
+      expect(
+        dialog.getByText(/Pending Project invitations \(1\)/),
+      ).toBeTruthy();
+      expect(dialog.queryByText('Former member')).toBeNull();
+      expect(dialog.queryByText(/private@example/)).toBeNull();
+      expect(share).not.toHaveBeenCalled();
+      expect(preview.access).toHaveBeenCalledWith(
+        authority.apiBase,
+        'example',
+        expect.objectContaining({ requestScope: authority }),
+      );
+      fireEvent.click(dialog.getByRole('button', { name: 'Share Task' }));
+      await waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(share).toHaveBeenCalledWith(
+        authority.apiBase,
+        'example',
+        {
+          project,
+          task: identity,
+          review: {
+            title: task.title,
+            actorId: 'owner',
+            viewers: [
+              { id: 'commenter', revision: 3 },
+              { id: 'owner', revision: 1 },
+            ],
+            pendingInvitationIds: ['pending'],
+          },
+        },
+        expect.objectContaining({ requestScope: authority }),
+      );
+    },
+  );
+
+  test('blocks a replaced Project, retries the review, and drops the audience on authority change', async () => {
+    preview.enabled = true;
+    preview.access
+      .mockResolvedValueOnce({
+        ...audience,
+        scope: { ...project, portableProjectId: 'replacement' },
+      })
+      .mockResolvedValue(audience);
+    getPublication.mockResolvedValue(unshared);
+    const control = (
+      <ProjectTaskSharingControl
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />
+    );
+    const view = render(control, { wrapper: wrapper() });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review audience' }),
+    );
+    await screen.findByText('Couldn’t confirm the audience');
+    expect(
+      screen
+        .getByRole('button', { name: 'Share Task' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.queryByText('Lin')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await screen.findByText('Lin');
+    authorityState.current = { ...authority, authorityKey: 'second' };
+    view.rerender(
+      <ProjectTaskSharingControl
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+    );
+    await screen.findByRole('button', { name: 'Review audience' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  test('never falls back to an unreviewed share when the host refuses the review', async () => {
+    preview.enabled = true;
+    preview.access.mockResolvedValue(audience);
+    getPublication.mockResolvedValue(unshared);
+    share.mockRejectedValueOnce(
+      new StationHttpError(404, 'Shared Task not found'),
+    );
+    render(
+      <ProjectTaskSharingControl
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Review audience' }),
+    );
+    await screen.findByText('Lin');
+    fireEvent.click(screen.getByRole('button', { name: 'Share Task' }));
+    await screen.findByText(/Couldn’t confirm sharing/);
+    expect(share).toHaveBeenCalledOnce();
+    expect(share.mock.calls[0]![2].review).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('does not expose management when the operator-only read is denied', async () => {
@@ -104,7 +308,7 @@ describe('ProjectTaskSharingControl', () => {
     expect(screen.queryByRole('button', { name: /Share|Revoke/ })).toBeNull();
   });
 
-  test('the room Share control stays disabled with a reason when sharing is off', async () => {
+  test('an opaque 404 with no operator enablement keeps Share disabled', async () => {
     getPublication.mockRejectedValue(new StationHttpError(404, 'not found'));
     render(
       <ProjectTaskSharingControl
@@ -125,9 +329,74 @@ describe('ProjectTaskSharingControl', () => {
     const control = screen.getByRole('button', { name: 'Share' });
     expect(control.hasAttribute('disabled')).toBe(true);
     fireEvent.click(control);
+    expect(enablement).toHaveBeenCalledWith('example', authority, true);
+    expect(access).not.toHaveBeenCalled();
     expect(screen.queryByText('Not shared with Project viewers')).toBeNull();
     expect(share).not.toHaveBeenCalled();
   });
+
+  test.each([false, true])(
+    'enabling Project sharing keeps the Task private (audience review=%s)',
+    async (review) => {
+      preview.enabled = review;
+      getPublication
+        .mockRejectedValueOnce(new StationHttpError(404, 'not found'))
+        .mockResolvedValue(unshared);
+      enablement.mockReturnValue({
+        isSuccess: true,
+        data: { enable: 'direct' },
+      });
+      const change = vi
+        .fn()
+        .mockResolvedValue({ kind: 'enabled', view: { scope: project } });
+      access.mockReturnValue({
+        query: {
+          isError: true,
+          error: new StationHttpError(403, 'forbidden', {
+            code: 'project_access_forbidden',
+            details: { sharing: 'off', canEnable: true },
+          }),
+        },
+        mutation: { isPending: false },
+        change,
+      });
+      render(
+        <ProjectTaskSharingControl
+          compact
+          slug="example"
+          projectId="project-1"
+          task={task}
+        />,
+        { wrapper: wrapper() },
+      );
+      const trigger = await waitFor(() => {
+        const button = screen.getByRole('button', { name: 'Share' });
+        expect(button.hasAttribute('disabled')).toBe(false);
+        return button;
+      });
+      expect(access).not.toHaveBeenCalled();
+      fireEvent.click(trigger);
+      expect(await screen.findByText(/This Task stays private/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
+      expect(change).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Enable sharing' }));
+      expect(
+        await screen.findByRole('button', {
+          name: review ? 'Review audience' : 'Share Task',
+        }),
+      ).toBeTruthy();
+      if (review)
+        expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
+      expect(preview.access).not.toHaveBeenCalled();
+      expect(change).toHaveBeenCalledWith({
+        kind: 'enable',
+        localProjectId: 'project-1',
+      });
+      expect(getPublication).toHaveBeenCalledTimes(2);
+      expect(share).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+    },
+  );
 
   test.each([false, true])(
     'recovers a temporary sharing read failure (compact=%s)',
@@ -148,9 +417,7 @@ describe('ProjectTaskSharingControl', () => {
       );
       if (compact)
         fireEvent.click(
-          await screen.findByText('Sharing unavailable', {
-            selector: 'summary',
-          }),
+          await screen.findByRole('button', { name: 'Sharing unavailable' }),
         );
       expect(
         await screen.findByText('Unable to check Task sharing'),
@@ -158,10 +425,6 @@ describe('ProjectTaskSharingControl', () => {
       expect(screen.queryByText('Task sharing is unavailable here')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Share Task' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      if (compact)
-        fireEvent.click(
-          await screen.findByText('Share · Private', { selector: 'summary' }),
-        );
       expect(
         await screen.findByRole('button', { name: 'Share Task' }),
       ).toBeTruthy();
@@ -169,6 +432,118 @@ describe('ProjectTaskSharingControl', () => {
       expect(share).not.toHaveBeenCalled();
     },
   );
+
+  test('copies just the published destination for members, with no invitation or personal URL', async () => {
+    const shareId = '11111111-1111-4111-8111-111111111111';
+    getPublication.mockResolvedValue({
+      kind: 'shared',
+      publication: { project, task: { ...task, title: 'Task' }, shareId },
+    });
+    access.mockReturnValue({
+      query: {
+        isSuccess: true,
+        data: { scope: project, invitationOrigin: 'https://guest.example' },
+      },
+    });
+    copy.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    render(
+      <ProjectTaskSharingControl
+        compact
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    const trigger = await screen.findByRole('button', {
+      name: 'Shared',
+    });
+    expect(access).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    const button = await screen.findByRole('button', {
+      name: 'Copy link',
+    });
+    fireEvent.click(button);
+    expect(await screen.findByText('Member link copied.')).toBeTruthy();
+    const href = `https://guest.example/account#project=project-1&share=${shareId}`;
+    expect(copy).toHaveBeenCalledWith(href);
+    fireEvent.click(button);
+    const manual = await screen.findByRole('textbox', {
+      name: 'Copy member link manually',
+    });
+    expect((manual as HTMLInputElement).value).toBe(href);
+    expect(share).not.toHaveBeenCalled();
+    expect(unshare).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    {
+      scope: { ...project, stationId: 'other' },
+      invitationOrigin: 'https://guest.example',
+    },
+    {
+      scope: { ...project, localProjectId: 'other' },
+      invitationOrigin: 'https://guest.example',
+    },
+    { scope: project, invitationOrigin: undefined },
+    { scope: project, invitationOrigin: 'https://user@guest.example/path' },
+  ])(
+    'omits the member link when the current Project or configured origin is unavailable (%#)',
+    async (data) => {
+      getPublication.mockResolvedValue({
+        kind: 'shared',
+        publication: {
+          project,
+          task: { ...task, title: 'Task' },
+          shareId: '11111111-1111-4111-8111-111111111111',
+        },
+      });
+      access.mockReturnValue({ query: { isSuccess: true, data } });
+      render(
+        <ProjectTaskSharingControl
+          compact
+          slug="example"
+          projectId="project-1"
+          task={task}
+        />,
+        { wrapper: wrapper() },
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Shared' }));
+      expect(
+        await screen.findByRole('button', { name: 'Invite' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+      expect(copy).not.toHaveBeenCalled();
+    },
+  );
+
+  test('closing the sharing review returns to the Task without publishing', async () => {
+    getPublication.mockResolvedValue(unshared);
+    render(
+      <ProjectTaskSharingControl
+        compact
+        slug="example"
+        projectId="project-1"
+        task={task}
+      />,
+      { wrapper: wrapper() },
+    );
+    const trigger = await waitFor(() => {
+      const button = screen.getByRole('button', { name: 'Share' });
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(button.getAttribute('aria-description')).toBe('Private Task');
+      return button;
+    });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const review = await screen.findByRole('dialog', { name: 'Task sharing' });
+    expect(screen.getByRole('button', { name: 'Share Task' })).toBeTruthy();
+    fireEvent.keyDown(review, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(share).not.toHaveBeenCalled();
+    expect(unshare).not.toHaveBeenCalled();
+  });
 
   test('missing request authority cannot read or mutate through an ambient target', () => {
     authorityState.current = undefined;
@@ -211,7 +586,7 @@ describe('ProjectTaskSharingControl', () => {
       authority.apiBase,
       'example',
       publication.shareId,
-      { project, task },
+      { project, task: identity },
       expect.objectContaining({ requestScope: authority }),
     );
   });
@@ -351,6 +726,7 @@ describe('ProjectTaskSharingControl', () => {
       authorityKey: 'operator:2',
     };
     const nextTask = {
+      title: 'Another Task',
       id: 'task-2',
       createdAt: '2026-09-20T02:00:00.000Z',
     };

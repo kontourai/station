@@ -51,7 +51,8 @@ host shares one reader across subscribed panes and stops its reads and polling
 when the last subscriber unmounts. Pass a Project slug to narrow the selected
 Station's inventory. The host uses the
 same `workStatus` and lane partition as Home, including device-local snoozes
-and the caller's settlement records when **Open and Settled inbox** is on.
+and, with **Open and Settled inbox** on, the caller's synced chat snoozes and
+settlement records.
 The inventory includes local sessions, durable Tasks, and sessions reached
 through the selected Station's remote execution environments.
 `WORK_LANE_LABELS` provides the ordered Needs you, Running, Idle, Snoozed and
@@ -646,6 +647,13 @@ This source addition requires a published version that exports `/agent`.
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
 | Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
+
+When the receiver reports the initial provider turn, `delegateTask` exposes
+its ID as `DelegatedTaskHandle.turnId`. Match it to the `turn.completed`
+event for that Task and Session in `observeDelegatedTaskEvents`. A later
+turn can change the latest answer. The caller's `clientTurnId` identifies
+the request and cannot substitute for a missing provider turn ID.
+For prepared peer work, see [the revision check and its limits](../design/remote-execution-preparation.md#review-a-published-commit-on-a-paired-station).
 
 When `observeDelegatedTask` reports `pendingRequest.singleCallApproval: true`,
 offer approval for the current call only.
@@ -1246,6 +1254,14 @@ route answers `feature_preview_disabled`. See the
 [client](../../packages/sdk/src/client/project-room-coordinator.ts) and
 [hooks](../../packages/sdk/src/query-domains/projectRoomCoordinator.ts).
 
+When the view has `answerProposals: true`, use
+`proposeProjectRoomAnswer(scope, slug, guard, input)` or
+`useProposeProjectRoomAnswer(scope, slug, guard)`. Pass the published
+`requestId`, its `messageId` and the reviewed `title` and `prompt`. The SDK
+sends that same `requestId` as the HTTP `requestKey` on every attempt.
+It checks that the returned card matches the message and text before updating
+the Project's coordinator query. Saving never sends a Start request.
+
 ### Task room agent requests
 
 `@kontourai/station-sdk/client` exports `fetchTaskRoomAgentRequests`,
@@ -1304,10 +1320,17 @@ omitting config still use the ambient API base; other room read/edit hooks
 retain their existing contracts. An old receiver that rejects the additive
 message field cannot silently accept it for a different Task.
 
-While the recipient reads Chat, `watchProjectSharedTaskHistory` requests an
-event stream from the selected publication’s history endpoint. A change frame
-contains only `{}`. The client re-reads the authorized human history for text.
-Older hosts can still serve the ordinary history read and manual refresh.
+`watchProjectSharedTaskHistory` watches one publication while the recipient
+reads its Brief or Chat. Pass a history callback and, optionally,
+`options.onDocumentChanged` for saved Brief edits. The host sends an initial
+notification for each on connection and reconnection, then coalesces changes
+to each independently. Each notification carries only `{}`. Read the relevant
+projection again with the same `expectedShareId`. Close the watch on exit or
+publication change. A stream error or unexpected end calls the history
+callback. Recheck access using the original publication before showing
+more content. An ended stream alone cannot tell a disconnect from a
+withdrawal. Older hosts may require manual refresh for the Brief.
+See [shared Task updates](api.md#shared-task-updates).
 
 For a human reply from account entry, `appendProjectTaskRoomHumanMessage`
 accepts `expectedMember: { principalId, shareId }` alongside
@@ -2090,9 +2113,9 @@ const decision = await host.confirm({ title: 'Delete?', message: 'This cannot be
   `'cancelled'`, with the [pane-host contract](../design/pane-host-contract.md)'s
   semantics; a call after the pane has gone resolves `'cancelled'`.
 
-Both dialogs are Station's standard modal chrome with a close button, drawn by
-the host rather than the plugin, and headed "From <plugin>" (or "From an
-unverified layout"). They are not trust or approval prompts, and an
+The host uses Station's standard modal and close button for both dialogs.
+The subtitle reads `From <plugin>` or `From an unverified layout` below
+the title. These dialogs are not trust or approval prompts, and an
 in-process plugin can draw lookalike dialogs.
 
 #### `useHostFacts(): PaneHostFacts`
@@ -2968,6 +2991,11 @@ Accepts `{ projectSlug, workingDir }`, not a bare path. Disabled unless both
 fields are nonempty. The request carries both to `/api/coding/git/status`;
 the server owns Project/path admission. A response with `success: false`
 currently becomes `null`, so that value is not proof of a clean repository.
+The status endpoint accepts `compareProjectBase=1` for an optional
+`projectBase` comparison to the Project repository's locally recorded
+`origin` default branch. The response identifies the exact ref and reports
+ahead and behind separately from the upstream counts. An unresolved comparison
+returns `projectBase: null`. The standard hook leaves this comparison off.
 
 ### `useGitLogQuery(location, count?, config?)`
 
@@ -3830,6 +3858,16 @@ any refusal instead of retrying stale review data. Older operator integrations
 may still issue the original bodyless PUT; UI management uses the review-bound
 form.
 
+To review the audience before publishing, read `getProjectAccess` under the
+same authority and verify its full Project scope. Show the active viewers,
+pending invitation count and Task title. Pass `review: projectTaskShareReview(title, access)`
+from `@kontourai/station-contracts/project-shared-task` alongside the Project
+and Task identities to `shareProjectTask`. The host checks the actor, title,
+active viewer IDs and revisions and pending invitation IDs before writing.
+This requires member administration access as well as operator authority.
+An older host can refuse this form. Never retry by dropping the review.
+The share still follows future Project membership and Task updates.
+
 `@kontourai/station-sdk/relay-management` exposes
 `getRelayManagementCapabilities`, `getRelayManagement`, `approveRelaySetup`,
 `revokeRelaySetup`, `createRelayInvitation`, `approveRelayDevice`, and
@@ -4510,9 +4548,12 @@ an Agent turn without that host callback.
 
 ### `AuthStatusBadge`
 
-Reads `useAuth()` and displays that provider's status, with a confirmation UI
-for its `renew` callback. It renders nothing while loading or when the provider
-is missing/`none`. This is the configured provider's auth status, not a Device
+Reads `useAuth()` and displays that provider's status. Activating the badge
+loads the confirmation dialog. Cancel and Escape close the dialog and return
+focus to the badge. **Open terminal** invokes the provider's `renew` callback.
+If the dialog fails to load, the badge shows a reload instruction. It renders
+nothing while provider status is loading or when the provider is missing or
+`none`. This is the configured provider's auth status, not a Device
 grant, account session or Project-membership verdict.
 
 ### `FullScreenError`
@@ -5669,6 +5710,32 @@ agentQueries.agent(agentSlug)                        // GET /api/agents/:slug
 agentQueries.tools(agentSlug)                        // GET /agents/:slug/tools
 agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conversations/:id/stats
 ```
+
+### Search a registered file source
+
+With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
+`searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
+ID in `rootIds` for a direct record search. Check that the current Station offers
+and enables the preview before sending this option. Older hosts can ignore
+unknown options and use an embedding connection. A direct response reports
+`index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+For `markdown-folder`, pass `validateKnowledgeRoot`’s `folderIdentity` back
+as `expectedFolderIdentity` to `createKnowledgeRoot` with the same path.
+If the folder changes, check it again before connecting. Use direct search. Show `index.incompleteRoots` when
+some files could not be read. Unpinned searches can include both live
+folders and indexed stores. Preserve server order in combined results.
+Display partial coverage separately from an empty result. Scores are local
+ranking weights and cannot be compared with vector distances.
+
+For indexed search, use `indexedRegistrationId` in place of
+`localRegistrationId` with one root. Verify `index.mode === 'indexed'`.
+Show `index.emptyIndex`, stale roots or stale records separately from
+a search with no matches. This option never falls back to direct search.
+
+On a host supporting Scoped recall, pass the selected root’s registration ID
+as `expectedRegistrationId` to `createKnowledgeRecord`. A changed registration
+returns HTTP 409. Reload the sources and ask the user to select a destination
+again before saving. Older hosts can ignore this option.
 
 ### `knowledgeQueries`
 
@@ -6974,6 +7041,21 @@ Station API base, a `PullRequestReviewTarget` (provider, host, repository owner
 and name, native ref, and resolving Project context), and the host-captured
 `requestScope`. Repository identity never comes from a display URL.
 
+Pass `checks`, `conversation` or `files` as the fourth argument to
+`getPullRequestReview` for a section read. An omitted section requests
+the complete snapshot. Older servers may return that snapshot even for a
+section request. Combine sections only for the same authority, target,
+head and base. The workspace may expose a GitHub Actions `jobId` to the
+operator. `getPullRequestCheckDetails(base, target, { jobId, headSha, page },
+options)` reads one log page and checks the job, revision and page in
+the response. Page zero is the tail. Increase the page while `earlier`
+is true. Keep these reads out of persistent caches.
+
+With the workspace preview enabled and a resolving thread,
+`useOpenPullRequestMutation` can return `linkStatus` of `linked` or
+`unlinked` alongside the provider result. A failed chat link after
+successful creation calls for linking the existing PR.
+
 Review reads validate the returned exact target and revision. Approvals and
 review-origin merges carry the inspected head SHA to the provider. The provider
 CLI owns forge authentication; Station does not store forge credentials.
@@ -8020,6 +8102,11 @@ a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.
+When `ConversationWorkState.snoozes` is present, the third argument of
+`setConversationWorkState` can also be `{snoozeUntil, expectedRevision, snapshot}`.
+Pass a future time in epoch milliseconds within 30 days, or `null` to wake.
+Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
+`expectedRevision`, defaulting to zero for a missing entry. On 409, refresh and use the newer state.
 `ConversationWorkState.autoSettled` is, per chat, when the host settled it
 because its pull requests merged (the `settle-when-done` preview); that
 settlement stands while the value equals the chat's `settled` time. It is
@@ -8050,8 +8137,11 @@ an older host's preview refusal does not enable the feature. Working configurati
 needs no preview on current personal hosts. Apply saves defaults only.
 
 `@kontourai/station-sdk/client/learning-review` exports
-`fetchProjectLearning`, `fetchProjectLearningDetail`, `proposeProjectLearning`
-and `applyProjectLearningIntent`. Every options object carries `requestScope`
+`fetchProjectLearning`, `fetchProjectLearningDetail`, `prepareProjectLearningSource`,
+`proposeProjectLearning` and `applyProjectLearningIntent`. Before proposing,
+prepare the source and review the available result. Pass its `ref` as
+`expectedSourceRef` with the original selection. This field is now required
+for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
 

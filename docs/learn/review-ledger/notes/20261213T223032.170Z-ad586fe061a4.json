@@ -1,0 +1,9 @@
+{
+  "revision": "18b4eaecb55ec430df1019b9524e54b817ce9b91",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked BrowserTabs, the live keyboard guard and the imported dock integration. Keyboard and desktop close requests prompt for the focused Browser session. Cancel restores page focus, confirmation closes only the selected tab, and moving focus to Chat routes the same chord there.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/__tests__/useChatDockKeyboardShortcuts.imported.test.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the revised Browser shortcut evidence and guide against the shortcut audit. The test now exercises cancellation and confirmation through the existing registry. It leaves rule explanations, modal suppression, Space normalization and the Chromium fixture scope unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md"]}
+  ]
+}

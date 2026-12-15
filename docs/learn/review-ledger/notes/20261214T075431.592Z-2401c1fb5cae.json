@@ -1,0 +1,9 @@
+{
+  "revision": "e2e725383e5f9a431e3ee0abd93797d3c8529a93",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the New Chat visual skill picker against the two installed example definitions. Explicit module-relative fixture URLs restore changed-test discovery without changing the picker, retained draft or Start interaction. Both the picker suite and path boundary passed.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"examples/product-workshop/README.md","note":"Checked the workshop selection and Focus option against the actual plugin definition. The mounted picker still retains the original idea until explicit Start. The selector now schedules this test for changes to either example definition.","inputs":["examples/product-workshop/README.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

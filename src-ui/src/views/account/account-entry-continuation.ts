@@ -10,6 +10,21 @@ function boundedId(value: unknown): string | undefined {
     : undefined;
 }
 
+export function sharedWorkDestination(
+  fragment: URLSearchParams,
+): SharedWorkDestination | undefined {
+  const projectId = boundedId(fragment.get('project'));
+  const shareId = boundedId(fragment.get('share'));
+  if (
+    !projectId ||
+    fragment.getAll('project').length !== 1 ||
+    (fragment.has('share') &&
+      (!shareId || fragment.getAll('share').length !== 1))
+  )
+    return undefined;
+  return { projectId, shareId };
+}
+
 export function rememberSharedWork(destination?: SharedWorkDestination) {
   const fragment = new URLSearchParams();
   if (destination) fragment.set('project', destination.projectId);
@@ -32,6 +47,11 @@ export function readAccountEntryContinuation() {
     query.delete('error_uri');
   }
   const provided = fragment.get('invitation');
+  const memberLink =
+    provided === null &&
+    window.location.pathname === '/account' &&
+    (fragment.has('project') || fragment.has('share'));
+  const destination = memberLink ? sharedWorkDestination(fragment) : undefined;
   let invitation: string | undefined;
   let shareId = boundedId(fragment.get('share'));
   if (provided && /^[A-Za-z0-9_-]{43}$/.test(provided)) {
@@ -48,8 +68,8 @@ export function readAccountEntryContinuation() {
     } catch {
       /* The open page still carries this in memory. */
     }
-  } else if (provided !== null) {
-    // An invalid new link must never silently select a previous invitation.
+  } else if (provided !== null || memberLink) {
+    // Explicit member links and invalid invitations both supersede a pending invite.
     try {
       sessionStorage.removeItem(INVITATION_STATE_KEY);
     } catch {
@@ -91,13 +111,9 @@ export function readAccountEntryContinuation() {
       '',
       window.location.pathname + (query.toString() ? `?${query}` : ''),
     );
-  const projectId =
-    !invitation && provided === null && window.location.pathname === '/account'
-      ? boundedId(fragment.get('project'))
-      : undefined;
   return {
     ...(invitation && shareId ? { invitationShareId: shareId } : {}),
-    ...(projectId ? { destination: { projectId, shareId } } : {}),
+    ...(destination ? { destination } : {}),
     invitation,
     resetToken,
     ...(authenticationError ? { authenticationError: true } : {}),

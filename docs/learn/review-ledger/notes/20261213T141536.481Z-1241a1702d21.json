@@ -1,0 +1,7 @@
+{
+  "revision": "c4b5440cfe096e54c7dd95417c82a19da0556ee5",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Verified the session API against the merged Codex adapter, transport and simulated stream tests. Item and turn completion cancel matching bound approvals, retry keeps them pending, a retired channel refuses a stale answer, and an independent native request stays answerable. All 21 catalog tests passed before fault injection. The preview cases use the staged evaluator while lifecycle tests observe the default policy. No live Codex session was exercised.","inputs":["src-server/providers/__tests__/codex-bound-catalog.test.ts"]}
+  ]
+}

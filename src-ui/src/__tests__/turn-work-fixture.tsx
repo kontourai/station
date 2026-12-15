@@ -13,6 +13,9 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
     import {ChatWorkspacePreviewContext,DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
     import {ConversationConnectionProvider} from './src-ui/src/components/conversation/ConversationConnectionContext';
     import {AuthorityPersistenceContext} from './src-ui/src/contexts/AuthorityPersistenceContext';
+    import {SessionReaderBindingProvider} from './src-ui/src/components/conversation/SessionReaderBinding';
+    import {ChatInspectorPanel} from './src-ui/src/components/coding-layout/ChatCodingInspectorPanel';
+    import {SESSION_INVENTORY_V2_GROUP_IDS} from '@kontourai/station-contracts/session-inventory';
     import {ChatMessageList} from './src-ui/src/components/chat/ChatMessageList';
     import {useSessionEventWindow} from './src-ui/src/hooks/orchestration/useSessionEventWindow';
     import {requestTurnBrowser} from './src-ui/src/components/chat/transcript-turn-browser-events';
@@ -26,6 +29,7 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
     const files=[{path:'src/Search.tsx',status:'modified'},{path:'src/Filter.tsx',previousPath:'src/Search.tsx',status:'renamed'},{path:'src/Empty.tsx',status:'added'}];
     const data=Array.from({length:83},(_,i)=>({turnId:'turn-'+i,sessionId:i<81?'first':'second',request:prompts[i-80]??'Check project settings '+(i+1),outcome:'completed',startedAt:'2026-01-01T00:00:00Z'}));
     const events=data.flatMap(({turnId,sessionId,request},i)=>['turn.started','content.text-delta'].map((method,j)=>({event:{method,threadId:sessionId,turnId,eventId:i+'-'+j,provider:'claude',createdAt:'2026-01-01T00:00:00Z',prompt:request,delta:answers[i-80]??'A recorded result.'}})));
+    const operations=['success','error','cancelled','unresolved'].map((status,index)=>({event:{method:'tool.completed',threadId:'second',turnId:'turn-82',eventId:'tool-'+index,toolName:['Apply patch','Run tests','Read file','List folders'][index],status}}));
     const messages=data.flatMap(({turnId,sessionId,request},i)=>['user','assistant'].map((role,j)=>({id:i+'-'+j,role,turnId,sessionId,content:j?answers[i-80]??'A recorded result.':request,timestamp:1000+i*2+j})));
     const session={id:'work',conversationId:'chat',agentSlug:'dev-agent',agentName:'Dev Agent',title:'Settings',input:'',attachments:[],queuedMessages:[],inputHistory:[],status:'idle',createdAt:1,updatedAt:1,source:'manual'};
     const history=events.slice(-10).map((entry,i)=>({...entry,sequence:i+1}));
@@ -41,8 +45,14 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
         if(older && window.pageCursors.length===1)return Response.json({success:false,error:'History unavailable'},{status:503});
         result={protocolVersion:1,conversationId:'chat',watermark:history.length,events:older?history.slice(0,4):history.slice(4),nextCursor:older?undefined:'earlier'};
       }
+      else if(url.pathname.endsWith('/inventory')){
+        const sessionId=url.pathname.split('/').at(-2);
+        const owner={owner:'station.session-outputs',id:'outputs'};
+        const row={kind:'station-session-output',key:'output',owner,relations:['produced-by'],output:{ref:{sessionId,eventId:'out-1'},turnId:'turn-82',toolCallId:'tool-1',declaredAt:'2026-01-01T00:00:00Z',label:sessionId==='second'?'Settings review.md':'Search notes.md',descriptor:{kind:'workspace-file',relativePath:'review.md',digest:'a'.repeat(64),length:60}}};
+        result={version:'station.session-inventory/v2',scope:{kind:'whole-session',sessionId},groups:SESSION_INVENTORY_V2_GROUP_IDS.map(id=>({id,owner,state:id==='outputs'?'available':'empty',count:{kind:'exact',value:id==='outputs'?1:0},items:id==='outputs'?[row]:[],gaps:[]}))};
+      }
       else if(url.pathname.endsWith('/feature-previews'))result=[{id:'parallel-worktree',enabled:true},{id:'chat-workspace',enabled:true}];
-      else if(url.searchParams.has('diff'))result={patch:'',revision:'r1',comments:[]};
+      else if(url.searchParams.has('diff'))result={patch:window.patch??'',revision:'r1',comments:[]};
       else if(url.pathname.endsWith('/checkpoints'))result=data.flatMap((t,i)=>url.pathname.includes('/'+t.sessionId+'/')?[{turnId:t.turnId,changedFiles:{status:'available',files:files[i-80]?[files[i-80]]:[]}}]:[]);
       else return new Response('{}',{status:404});
       return Response.json({success:true,data:result});
@@ -61,6 +71,11 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
       </>;
     }
     function App(){
+      const [tab,setTab]=useState(null);
+      const anchor=React.useRef(null);
+      const inline=innerWidth>900;
+      const close=()=>setTab(null);
+      window.work=()=>setTab('work');
       const [mode,setMode]=useState('before');
       const [count,setCount]=useState(161);
       const [tail,setTail]=useState('');
@@ -71,9 +86,14 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
        <AuthorityPersistenceContext.Provider value={{namespace:'reader',status:'verified'}}>
        <ConversationConnectionProvider value={connection}>
        <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW,enabled:mode!=='before'}}>
-        {mode!=='left'&&<div data-mode={mode} className="chat-dock__body" style={{height:'100dvh',display:'flex',flexDirection:'column'}}>
-          {mode==='paged'?<PagedReader/>:<ChatMessageList activeSession={{...session,messages:messages.slice(0,count).map((m,i)=>i===165?{...m,content:m.content+tail}:m)}} readerHistory="ready" readerPositionKey="reader-one" approvalEvents={events.slice(0,count)} approvalEventsSettled={true} fontSize={14} showReasoning={false} showToolDetails={false} hasOlderMessages={true}/>}
+        <SessionReaderBindingProvider binding={{apiBase:scope.apiBase}} work={tab==='work'?{conversationId:'chat',sessionId:'second',requestScope:scope,inline,close}:undefined}>
+        <div style={{display:'flex',height:'100dvh'}}>
+        {mode!=='left'&&<div data-mode={mode} className="chat-dock__body" style={{position:'relative',flex:1,minWidth:0,height:'100dvh',display:'flex',flexDirection:'column'}}>
+          {mode==='paged'?<PagedReader/>:<ChatMessageList activeSession={{...session,messages:messages.slice(0,count).map((m,i)=>i===165?{...m,content:m.content+tail,answerEligible:mode==='review'}:m)}} readerHistory="ready" readerPositionKey="reader-one" approvalEvents={mode==='review'?[...events.slice(0,count),...operations]:events.slice(0,count)} approvalEventsSettled={true} fontSize={14} showReasoning={false} showToolDetails={false} hasOlderMessages={true}/>}
         </div>}
+        {tab&&<ChatInspectorPanel id="work-panel" tab={tab} onSelect={setTab} chatWorkspace canOpenWork details={{}} data={{apiBase:scope.apiBase,station,requestScope:scope,conversationId:'chat'}} onClearPatch={()=>{}} project={null} inline={inline} anchorRef={anchor} onClose={close}/>}
+        </div>
+        </SessionReaderBindingProvider>
        </ChatWorkspacePreviewContext.Provider>
        </ConversationConnectionProvider>
        </AuthorityPersistenceContext.Provider>
@@ -94,6 +114,14 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
       appCss() +
       [
         '../components/chat/TranscriptTurnBrowser.css',
+        '../components/ResponsiveDialogSurface.css',
+        '../components/chat-dock/SessionContextCard.css',
+        '../views/page-layout.css',
+        '../components/coding-layout/ChatCodingInspectorPanel.css',
+        '../components/Tag.css',
+        '../components/chat/MessageActionBar.css',
+        '../components/coding-layout/DiffPanel.css',
+        '../components/chat/ChatWork.css',
         '../components/state/state-family.css',
         '../../../packages/sdk/src/components/ErrorState.css',
       ]

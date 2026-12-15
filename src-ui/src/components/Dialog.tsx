@@ -1,11 +1,5 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, useId, useRef } from 'react';
+import { useOverflows } from '../hooks/useOverflows';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
@@ -13,62 +7,27 @@ import {
   ResponsiveSurfaceActions,
 } from './ResponsiveDialogSurface';
 
-/**
- * Whether the element's content overflows it. The dialog body is a keyboard
- * stop only while there is something to scroll: a short confirmation has
- * nothing to scroll, so the Tab order is its own controls.
- */
-function useOverflows(ref: RefObject<HTMLElement | null>): boolean {
-  const [overflows, setOverflows] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    const measure = () =>
-      setOverflows(element.scrollHeight > element.clientHeight + 1);
-    measure();
-    // A box that is capped (the viewport limit) keeps its size while its
-    // content grows, so resizes alone miss that. A child that updates below
-    // this component also never re-renders it. The subtree's own changes
-    // are the signal for both.
-    const mutations =
-      typeof MutationObserver === 'undefined'
-        ? null
-        : new MutationObserver(measure);
-    mutations?.observe(element, {
-      childList: true,
-      subtree: true,
-      characterData: true,
-      attributes: true,
-    });
-    const resizes =
-      typeof ResizeObserver === 'undefined'
-        ? null
-        : new ResizeObserver(measure);
-    if (resizes) {
-      resizes.observe(element);
-      for (const child of Array.from(element.children)) resizes.observe(child);
-    }
-    return () => {
-      mutations?.disconnect();
-      resizes?.disconnect();
-    };
-  });
-  return overflows;
-}
-
-interface DialogProps {
-  open?: boolean;
+interface DialogProps
+  extends Pick<
+    ResponsiveDialogSurfaceProps,
+    | 'open'
+    | 'onClose'
+    | 'role'
+    | 'ariaDescribedBy'
+    | 'dismissible'
+    | 'historyMode'
+    | 'startFull'
+    | 'initialFocusRef'
+    | 'initialFocusPolicy'
+    | 'returnFocusTarget'
+  > {
   /** Small uppercase line above the title (New Project's `PROJECT SETUP`). */
   eyebrow?: ReactNode;
   title: ReactNode;
   /** Optional second line under the title, muted. */
   subtitle?: ReactNode;
-  /**
-   * Accessible name for the close affordance ("Close new project"). Required
-   * because "Close" alone is ambiguous once two dialogs can stack.
-   */
-  closeLabel: string;
-  onClose: () => void;
+  /** Accessible name for the header close button. Omit when the footer closes the dialog. */
+  closeLabel?: string;
   /**
    * Footer controls, rendered in a `ResponsiveSurfaceActions` row. Omit for a
    * dialog whose body commits (the New Chat picker: clicking a row starts the
@@ -78,32 +37,11 @@ interface DialogProps {
    */
   footer?: ReactNode;
   children: ReactNode;
-  /**
-   * `alertdialog` for a prompt that interrupts with something the user must
-   * act on. Forwarded to `ResponsiveDialogSurface`, which is where the ARIA
-   * contract lives.
-   */
-  role?: ResponsiveDialogSurfaceProps['role'];
-  ariaDescribedBy?: string;
-  dismissible?: boolean;
-  historyMode?: ResponsiveDialogSurfaceProps['historyMode'];
-  startFull?: boolean;
-  initialFocusRef?: RefObject<HTMLElement | null>;
-  initialFocusPolicy?: ResponsiveDialogSurfaceProps['initialFocusPolicy'];
-  returnFocusTarget?: ResponsiveDialogSurfaceProps['returnFocusTarget'];
   /** Panel width. `md` (560px) is the default; `lg` for form-heavy dialogs. */
   size?: 'sm' | 'md' | 'lg';
   /** Extra classes on the panel, for a surface that owns unusual geometry. */
   panelClassName?: string;
   overlayClassName?: string;
-  /**
-   * Hide the header close button. Escape and the backdrop still dismiss (that
-   * is `dismissible`), so this is only for a surface whose header has no room
-   * — never as a way to make a dialog harder to leave. Delete Job shipped
-   * without an X while the Add Job dialog beside it had one; that
-   * inconsistency is the reason this defaults to `false`.
-   */
-  hideClose?: boolean;
 }
 
 /**
@@ -128,9 +66,8 @@ interface DialogProps {
  * whichever consumer opens first, which is exactly the bug
  * `ResponsiveDialogHeader` was created to fix.
  *
- * On a phone every dialog is the shared bottom sheet (`responsive-sheet`,
- * `index.css`): docked to the bottom edge, edge to edge, with a rounded top.
- * A dialog that wants another phone shape owns it in its own sheet class.
+ * On a phone dialogs default to the shared bottom sheet (`index.css`).
+ * Centered dialogs use the same chrome and visual-viewport containment.
  *
  * The classes are `station-dialog__*`, not `dialog__*`: @kontourai/ui already
  * owns a `.dialog` contract for its own Dialog primitive — one built on the
@@ -142,26 +79,16 @@ interface DialogProps {
  * index.css.
  */
 export function Dialog({
-  open,
   eyebrow,
   title,
   subtitle,
   closeLabel,
-  onClose,
   footer,
   children,
-  role,
-  ariaDescribedBy,
-  dismissible,
-  historyMode,
-  startFull,
-  initialFocusRef,
-  initialFocusPolicy,
-  returnFocusTarget,
   size = 'md',
   panelClassName = '',
   overlayClassName = '',
-  hideClose = false,
+  ...surface
 }: DialogProps) {
   const titleId = useId();
   const bodyRef = useRef<HTMLElement>(null);
@@ -169,18 +96,9 @@ export function Dialog({
 
   return (
     <ResponsiveDialogSurface
-      open={open}
+      {...surface}
       layer="dialog"
-      role={role}
-      onClose={onClose}
       ariaLabelledBy={titleId}
-      ariaDescribedBy={ariaDescribedBy}
-      dismissible={dismissible}
-      historyMode={historyMode}
-      startFull={startFull}
-      initialFocusRef={initialFocusRef}
-      initialFocusPolicy={initialFocusPolicy}
-      returnFocusTarget={returnFocusTarget}
       overlayClassName={`station-dialog__overlay responsive-sheet ${overlayClassName}`.trim()}
       panelClassName={`station-dialog station-dialog--${size} ${panelClassName}`.trim()}
     >
@@ -192,8 +110,11 @@ export function Dialog({
           </h2>
           {subtitle && <p className="station-dialog__subtitle">{subtitle}</p>}
         </div>
-        {!hideClose && (
-          <ResponsiveDialogCloseButton label={closeLabel} onClick={onClose} />
+        {closeLabel && (
+          <ResponsiveDialogCloseButton
+            label={closeLabel}
+            onClick={surface.onClose}
+          />
         )}
       </div>
       <section

@@ -1,5 +1,6 @@
 import type { AgentEngineValidationFinding } from '@kontourai/station-contracts/agent-validation';
 import { resolveSkillCommandName } from '@kontourai/station-contracts/skill-command';
+import { skillDetailPath } from '../../app-shell/skill-routes';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { PageGroupList } from '../../components/PageGroup';
@@ -97,16 +98,14 @@ export function AgentEditorSkillsTab({
           {global.map((name, index) => (
             <span key={name}>
               {index > 0 ? (index === global.length - 1 ? ' and ' : ', ') : ''}
-              <InlineLink to={`/customize/skills/${encodeURIComponent(name)}`}>
-                {name}
-              </InlineLink>
+              <InlineLink to={skillDetailPath(name)}>{name}</InlineLink>
             </span>
           ))}
           .
         </p>
       )}
       <p className="editor-hint">
-        <InlineLink to="/customize/skills">
+        <InlineLink to="/skills">
           Write new skills in Customize › Skills
         </InlineLink>
       </p>

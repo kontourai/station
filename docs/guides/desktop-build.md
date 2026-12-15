@@ -108,6 +108,39 @@ An HTTP-successful release feed or a fixture-driven test does not prove
 download, installation and restart of a packaged app; retain that runtime
 verification separately.
 
+## Client-only build preview
+
+For an installation that connects to another Station, apply the
+[client overlay](../../src-desktop/tauri.client.conf.json) last. On macOS
+you can build an unsigned development app with this command.
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.client.conf.json
+```
+
+The overlay selects `build:native-client` and the Rust `remote-client`
+feature together. The build rejects the Cargo feature alone and checks the
+merged platform configuration for host resources. The preview disables
+updates until a separate client update feed is available. The overlay removes the Node executable, server files, server
+dependencies, examples and schemas. It also removes the AppImage host file
+map and the Windows NSIS host cleanup hook. The normal desktop build below
+still includes its local runtime.
+
+The client initializes saved profiles and uses the usual connection and
+pairing flow. It skips local home preparation, registry claims, sidecar
+launch and tray service controls. Profile locking still shares the CLI's
+PID and process start fingerprint format. The
+[native lookup](../../src-desktop/src/profile_process_identity.rs) works
+without a host installation. If a live owner's identity is uncertain the
+lock remains protected.
+
+This developer preview uses the selected channel's app identity. Test it
+with an isolated Station root and instance. Keep existing installations
+that start a local Station on the normal build. This preview has no local
+host installer or background service setup. Packaging configuration tests
+cover macOS, Windows and Linux. Exercise the built app on each platform
+before making a release claim.
+
 ## Packaged runtime
 
 Desktop releases include a private `station-node` executable beside the app
@@ -375,7 +408,11 @@ use instead, because an idle server needs none of them and each costs memory
 once loaded. The server build fails if the bundle statically imports any of
 those packages, or any subpath of one, again
 ([deny list](../../scripts/lib/server-static-imports.mjs)).
-The build also fails on a static import of the `@kontourai/flow-agents` root,
+The build also rejects static imports of `@kontourai/flow` and
+`@kontourai/flow/gate-evaluation-reader`. Both load the Flow run engine.
+Station loads them when a Flow operation needs them. Routes can still import
+`@kontourai/flow/gate-evaluation-contract` at startup to validate references.
+The same check rejects a static import of the `@kontourai/flow-agents` root,
 which re-exports the whole package. Its narrow subpaths may still be imported
 statically; the ones only async callers need are loaded on first use
 ([loaders](../../src-server/services/evidence/load-flow-agents.ts)).

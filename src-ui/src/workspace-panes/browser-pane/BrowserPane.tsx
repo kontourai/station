@@ -52,6 +52,7 @@ import {
   useOptionalKeyboardShortcuts,
 } from '../../contexts/KeyboardShortcutsContext';
 import { navigationStore } from '../../contexts/navigation-store';
+import { useSessionEnd } from '../../float-over-chat/EndSession';
 import {
   browserFloatSourceKey,
   browserShownSourceKey,
@@ -384,6 +385,7 @@ export default function BrowserPane({
   );
   const queryClient = useQueryClient();
   const visibility = useSurfaceVisibilityFlags();
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const [browserFocused, setBrowserFocused] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -491,14 +493,20 @@ export default function BrowserPane({
         />
       </div>
     );
-  if (target.kind === 'new')
+  if (
+    target.kind === 'new' ||
+    (target.kind === 'session' && target.browserSessionId === dismissed)
+  )
     return (
       <div className="browser-pane">
         <BrowserNewSession
           apiBase={apiBase}
           api={api}
           projectSlug={projectSlug}
-          onAttach={onAttach}
+          onAttach={(id) => {
+            setDismissed(null);
+            onAttach(id);
+          }}
           canDrive={access.data.canDrive !== false}
         />
       </div>
@@ -559,6 +567,7 @@ export default function BrowserPane({
       ) : null}
       <BrowserSessionPane
         key={target.browserSessionId}
+        onDismiss={() => setDismissed(target.browserSessionId)}
         apiBase={apiBase}
         api={api}
         projectSlug={projectSlug}
@@ -782,6 +791,7 @@ function BrowserNewSession({
 }
 
 function BrowserSessionPane({
+  onDismiss,
   apiBase,
   api,
   projectSlug,
@@ -797,6 +807,7 @@ function BrowserSessionPane({
   api: BrowserPaneApi;
   projectSlug: string;
   browserSessionId: string;
+  onDismiss: () => void;
   canDrive: boolean;
   browserFocused: boolean;
   experienceEnabled: boolean;
@@ -832,7 +843,8 @@ function BrowserSessionPane({
     'none' | 'sessions' | 'console' | 'network'
   >('none');
   const [addressFocused, setAddressFocused] = useState(false);
-  const artifactsEnabled = useSurfaceVisibilityFlags().has('browser-artifacts');
+  const flags = useSurfaceVisibilityFlags();
+  const artifactsEnabled = flags.has('browser-artifacts');
   const paneRef = useRef<HTMLDivElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const shortcutStore = useOptionalKeyboardShortcuts();
@@ -851,6 +863,7 @@ function BrowserSessionPane({
   }, [floating, browserSessionId, floatVersion]);
   const floatAvailable = useFloatHostAvailable();
   const [draft, setDraft] = useState<string | null>(null);
+  const draftRevision = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const record = session.data;
   const generation = record?.generation;
@@ -935,11 +948,11 @@ function BrowserSessionPane({
     });
   };
   const navigate = useMutation({
-    mutationFn: (url: string) =>
+    mutationFn: ({ url }: { url: string; revision: number }) =>
       api.navigate(browserSessionId, browserAddressInput(url), generation),
-    onSuccess: (result) => {
+    onSuccess: (result, { revision }) => {
       apply(result.session);
-      setDraft(null);
+      if (draftRevision.current === revision) setDraft(null);
       setNotice(
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
@@ -948,7 +961,7 @@ function BrowserSessionPane({
             : null,
       );
     },
-    onError: (error, url) => setNotice(describeBrowserFailure(error, url)),
+    onError: (error, { url }) => setNotice(describeBrowserFailure(error, url)),
   });
   const history = useMutation({
     mutationFn: (
@@ -999,6 +1012,7 @@ function BrowserSessionPane({
     onSuccess: apply,
     onError: (error) => setNotice(describeBrowserFailure(error)),
   });
+  const end = useSessionEnd();
   const close = useMutation({
     mutationFn: () => api.close(browserSessionId),
     onSuccess: apply,
@@ -1165,6 +1179,11 @@ function BrowserSessionPane({
       view: 'advanced',
       highlight: 'browser-project-settings',
       project: projectSlug,
+    });
+  const openCaptureSetup = () =>
+    navigationStore.navigate('/settings', {
+      view: 'advanced',
+      highlight: 'feature-previews',
     });
   const changeZoom = (direction: -1 | 0 | 1) => {
     if (!canDriveLive || zoom.isPending) return;
@@ -1481,7 +1500,7 @@ function BrowserSessionPane({
     // Put a phone's keyboard away: it covers the page being opened.
     addressRef.current?.blur();
     const value = (draft ?? record?.url ?? '').trim();
-    navigate.mutate(value);
+    navigate.mutate({ url: value, revision: draftRevision.current });
   };
 
   /**
@@ -1709,8 +1728,7 @@ function BrowserSessionPane({
   // touch-first tablet with a hardware keyboard loses the hint too.
   const shortcutHint = (shortcut: { label: string; aria: string }) =>
     coarsePointer ? {} : { hint: shortcut.label, hintKeys: shortcut.aria };
-  const menuItems: PaneMenuItem[] = [
-    { kind: 'heading', id: 'capture', label: 'Capture' },
+  const captureItems: PaneMenuItem[] = [
     {
       kind: 'action',
       id: 'screenshot',
@@ -1739,7 +1757,26 @@ function BrowserSessionPane({
             onSelect: recording.toggle,
           },
         ]
-      : []),
+      : [
+          {
+            kind: 'action' as const,
+            id: 'annotation-setup',
+            label: 'Set up annotation…',
+            glyph: <EditGlyph />,
+            hint: 'Browser artifacts',
+            onSelect: openCaptureSetup,
+          },
+          {
+            kind: 'action' as const,
+            id: 'recording-setup',
+            label: 'Set up recording…',
+            glyph: <RecordGlyph />,
+            hint: 'Browser artifacts',
+            onSelect: openCaptureSetup,
+          },
+        ]),
+  ];
+  const menuItems: PaneMenuItem[] = [
     // Zoom, appearance and viewport are the page's, not this pane's: one
     // page is streamed to every viewer and read by agents. Each viewer's own
     // fit and pinch zoom live in the live view and change nothing shared.
@@ -1885,6 +1922,13 @@ function BrowserSessionPane({
       disabled: !canDrive,
       onSelect: openBrowserSettings,
     },
+    {
+      kind: 'action',
+      id: 'dismiss',
+      label: 'Close view',
+      glyph: <CloseGlyph />,
+      onSelect: onDismiss,
+    },
     ...(canDriveLive
       ? [
           // The destructive row stands alone, last, in a group of its own.
@@ -1892,10 +1936,10 @@ function BrowserSessionPane({
           {
             kind: 'danger' as const,
             id: 'close',
-            label: 'Close session',
+            label: 'End for everyone',
             glyph: <CloseGlyph />,
             disabled: close.isPending,
-            onSelect: () => close.mutate(),
+            onSelect: () => end.ask('browser', () => close.mutate()),
           },
         ]
       : []),
@@ -1940,17 +1984,24 @@ function BrowserSessionPane({
               title={record?.url}
               value={draft ?? (blank ? '' : (record?.url ?? ''))}
               placeholder="Search or enter an address"
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                draftRevision.current += 1;
+                setDraft(event.target.value);
+              }}
               onFocus={(event) => {
                 setAddressFocused(true);
                 const input = event.currentTarget;
-                requestAnimationFrame(() => input.select());
+                requestAnimationFrame(() => {
+                  if (input.ownerDocument.activeElement === input)
+                    input.select();
+                });
               }}
               onBlur={() => setAddressFocused(false)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.preventDefault();
                   event.stopPropagation();
+                  draftRevision.current += 1;
                   setDraft(null);
                   event.currentTarget.blur();
                 }
@@ -2026,6 +2077,13 @@ function BrowserSessionPane({
           </IconButton>
         )}
         <PaneOverflowMenu
+          label="Capture page"
+          triggerLabel="Capture"
+          items={captureItems}
+        >
+          <CameraGlyph />
+        </PaneOverflowMenu>
+        <PaneOverflowMenu
           label={
             errors > 0
               ? `More browser actions, ${errors} new console ${errors === 1 ? 'error' : 'errors'}`
@@ -2065,6 +2123,7 @@ function BrowserSessionPane({
         />
       ) : null}
       <div className="browser-pane__stage" ref={stageRef}>
+        {end.dialog}
         {floating ? (
           <Empty
             label="This Browser is floating over chat"
@@ -2089,6 +2148,7 @@ function BrowserSessionPane({
         record &&
         generation !== undefined ? (
           <BrowserAnnotationFlow
+            feedbackEnabled={artifactsEnabled && flags.has('draft-references')}
             key={`${browserSessionId}:${generation}:${record.url}:${record.viewport.width}:${record.viewport.height}:${record.zoomFactor ?? 1}`}
             stageRef={stageRef}
             record={record}

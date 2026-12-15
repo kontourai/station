@@ -497,6 +497,7 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   // and where they are, and carries no stored value, so it does not belong
   // on the tier that reads and writes configuration.
   '/api/settings',
+  '/api/security',
   '/api/coding',
   '/api/templates',
   '/config',
@@ -682,6 +683,40 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Live security posture and tamper-evident security audit log: operator-only
+  // (`access:manage` floor across the whole family plus `isOperatorInPersonNotAgent`
+  // in the handler, so any future `/api/security/*` leaf fails closed).
+  {
+    id: '/api/security:operator-default',
+    method: '*',
+    prefix: '/api/security',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/posture:operator-read',
+    method: 'GET',
+    prefix: '/api/security/posture',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/audit/events:operator-read',
+    method: 'GET',
+    prefix: '/api/security/audit/events',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/security/audit/verify:operator-read',
+    method: 'GET',
+    prefix: '/api/security/audit/verify',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // #4305: the route itself also requires the Station operator; the scope
   // only decides which paired devices may reach that check.
   {
@@ -797,6 +832,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     }),
   ),
   ...[
+    '/api/home-authority/rooms/:taskId/replica-approval',
     '/api/home-authority/channels/:channelId/bindings',
     '/api/home-authority/channels/:channelId/bindings/:controllerDeviceId/inspect',
   ].map(
@@ -837,6 +873,15 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     exact: true,
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
+  },
+  {
+    id: '/api/home-authority/project-rooms/status:administration',
+    method: 'GET',
+    prefix: '/api/home-authority/project-rooms/status',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
   },
   // Home-authority preparation and transfer participation is a separate,
   // explicitly granted capability. Every present and future method beneath
@@ -3763,18 +3808,47 @@ export interface RuntimeHttpRouteRegistration {
 // PROPFIND) instead of treating `ALL` as a broad authorization grant.
 const HonoAllMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
+// Most mounts share /api, so include the next literal segment there.
+// Parameterized prefixes ignore empty segments. Keep the original path for
+// the actual match, including exact rules where empty segments matter.
+function coverageFamily(path: string): string {
+  const [first, second] = path.split('/').filter(Boolean);
+  if (!first || first.startsWith(':')) return '';
+  if (first !== 'api') return first;
+  return second && !second.startsWith(':') ? `api/${second}` : '';
+}
+
+function indexHttpCoverageRules() {
+  const families = new Map<string, ExternalSurfaceCapabilityRule[]>();
+  for (const rule of EXTERNAL_SURFACE_CAPABILITY_TABLE) {
+    if (rule.transport !== 'http') continue;
+    const family = coverageFamily(rule.prefix);
+    const rules = families.get(family);
+    if (rules) rules.push(rule);
+    else families.set(family, [rule]);
+  }
+  return families;
+}
+
 /** Returns every registered Hono route method that lacks a table entry. */
 export function findUnclassifiedRuntimeHttpRoutes(
   routes: readonly RuntimeHttpRouteRegistration[],
 ): string[] {
+  // Coverage needs any matching rule. Live authorization still resolves the
+  // most specific rule across the entire table, including method tie-breaks.
+  const families = indexHttpCoverageRules();
+  const general = families.get('');
   const uncovered = new Set<string>();
   for (const route of routes) {
+    const rules = families.get(coverageFamily(route.path));
     const methods =
       route.method.toUpperCase() === 'ALL'
         ? HonoAllMethods
         : [route.method.toUpperCase()];
     for (const method of methods) {
-      if (!requiredExternalSurfaceCapability('http', method, route.path)) {
+      const matches = (rule: ExternalSurfaceCapabilityRule) =>
+        ruleMatchesExternalSurface(rule, method, route.path);
+      if (!rules?.some(matches) && !general?.some(matches)) {
         uncovered.add(`${method} ${route.path}`);
       }
     }
@@ -5496,6 +5570,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // cards. Start and the status sweep compose the room's execute tier,
     // exactly as an agent request does; the view is the room's read.
     { method: 'GET', path: '/api/projects/:slug/room/coordinator' },
+    { method: 'POST', path: '/api/projects/:slug/room/coordinator/proposals' },
     {
       method: 'POST',
       path: '/api/projects/:slug/room/coordinator/proposals/:proposalId/start',

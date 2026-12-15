@@ -1,0 +1,15 @@
+{
+  "revision": "eb6e33a11fddd8fa626afba51e405506672a7de5",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Traced device number entry through AccessRequestReview, Dialog and ResponsiveDialogSurface. A policy change focuses the refusal panel while resize preserves the selected control and closure retains the opener. Updated the responsive guide. Tested refusal, sheet changes and pending controls. Layering, theming, host ownership, backend boundaries and contributor routing remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Traced device number entry through AccessRequestReview, Dialog and ResponsiveDialogSurface. A policy change focuses the refusal panel while resize preserves the selected control and closure retains the opener. Updated the responsive guide. Tested refusal, sheet changes and pending controls. Layering, theming, host ownership, backend boundaries and contributor routing remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced device number entry through AccessRequestReview, Dialog and ResponsiveDialogSurface. A policy change focuses the refusal panel while resize preserves the selected control and closure retains the opener. Updated the responsive guide. Tested refusal, sheet changes and pending controls. Layering, theming, host ownership, backend boundaries and contributor routing remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Traced device number entry through AccessRequestReview, Dialog and ResponsiveDialogSurface. A policy change focuses the refusal panel while resize preserves the selected control and closure retains the opener. Updated the responsive guide. Tested refusal, sheet changes and pending controls. Layering, theming, host ownership, backend boundaries and contributor routing remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced device number entry through AccessRequestReview, Dialog and ResponsiveDialogSurface. A policy change focuses the refusal panel while resize preserves the selected control and closure retains the opener. Updated the responsive guide. Tested refusal, sheet changes and pending controls. Layering, theming, host ownership, backend boundaries and contributor routing remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

@@ -146,11 +146,8 @@ export function isToolCallAwaitingApproval(part: ToolCallPhaseInput): boolean {
  * text highlight, the batch summary's tense and count, and the batch's live
  * child rows all read this one predicate; none restates it.
  *
- * `state: 'running'` is written by the live stream (`streamHandlers.ts`) and
- * by the durable projection for a call still open in a turn the caller
- * reports live (`runtime-event-projection.ts`'s `liveOpenTurn`). A started
- * call with no outcome in a turn that is NOT live keeps `state: 'call'` and
- * reads "No result recorded" — it is never promoted here.
+ * The live stream and the history projection both require evidence for the
+ * individual call before writing `state: 'running'`.
  */
 export function isToolCallActive(part: ToolCallPhaseInput): boolean {
   if (part.state !== 'running') return false;
@@ -258,6 +255,7 @@ export const TOOL_CALL_OUTCOME_WORDS = {
   failed: 'Failed',
   cancelled: 'Canceled',
   noResult: 'No result recorded',
+  unknown: 'Outcome unknown',
   userDenied: 'User denied',
   blocked: 'Blocked by Station',
   truncated: 'Output truncated',
@@ -303,7 +301,13 @@ export function toolCallOutcomes(
         !cancelled &&
         !sessionUnresolved));
   if (noResult)
-    outcomes.push({ word: TOOL_CALL_OUTCOME_WORDS.noResult, tone: 'neutral' });
+    outcomes.push({
+      word:
+        part.state === 'outcome-unknown'
+          ? TOOL_CALL_OUTCOME_WORDS.unknown
+          : TOOL_CALL_OUTCOME_WORDS.noResult,
+      tone: 'neutral',
+    });
   if (userDenied)
     outcomes.push({
       word: TOOL_CALL_OUTCOME_WORDS.userDenied,
@@ -416,8 +420,7 @@ function tokenize(value: string): string[] {
 /** MCP tool calls are often named `server/tool` or `mcp__server__tool` —
  * classify on the tool half. */
 function baseToolName(toolName: string): string {
-  const slashIndex = toolName.lastIndexOf('/');
-  const tail = slashIndex >= 0 ? toolName.slice(slashIndex + 1) : toolName;
+  const tail = toolName.slice(toolName.lastIndexOf('/') + 1);
   if (!tail.startsWith('mcp__')) return tail;
   const scopeIndex = tail.lastIndexOf('__');
   return scopeIndex > 3 ? tail.slice(scopeIndex + 2) : tail;
@@ -1112,6 +1115,5 @@ export function callLabel(
         : withHiddenLines(truncate(firstLine(toolName)), toolName)
     }`;
   }
-  const fallbackName = formatToolName(toolName);
-  return fallbackName ? `${verb} ${fallbackName}` : verb;
+  return `${verb} ${formatToolName(toolName)}`;
 }

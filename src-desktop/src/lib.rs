@@ -7,6 +7,8 @@ mod android_dns;
 #[cfg(not(mobile))]
 mod bundled_server_state;
 mod channel_ports_generated;
+#[cfg(target_os = "macos")]
+mod chat_close_shortcut;
 #[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -63,6 +65,8 @@ mod pairing_deep_link_channels_generated;
 mod panic_log;
 #[cfg(not(mobile))]
 mod plugin_bundle_protocol;
+#[cfg(all(not(mobile), any(feature = "remote-client", test)))]
+mod profile_process_identity;
 mod relay_grant_vault;
 mod service_state;
 #[cfg(not(mobile))]
@@ -6551,13 +6555,21 @@ fn native_profile_lock_birth<R: Runtime>(
 ) -> Result<Option<String>, String> {
     static CURRENT_BIRTH: std::sync::OnceLock<(u32, String)> = std::sync::OnceLock::new();
     profile_lock_birth_with_current_process_cache(pid, &CURRENT_BIRTH, || {
-        let resource_dir = desktop_runtime_resource_dir(app)
-            .map_err(|error| format!("locate packaged process identity authority: {error}"))?;
-        profile_lock_birth_observation(pid, profile_lock_birth_bridge(&resource_dir, pid))
+        #[cfg(feature = "remote-client")]
+        {
+            let _ = app;
+            return Ok(profile_process_identity::birth(pid));
+        }
+        #[cfg(not(feature = "remote-client"))]
+        {
+            let resource_dir = desktop_runtime_resource_dir(app)
+                .map_err(|error| format!("locate packaged process identity authority: {error}"))?;
+            profile_lock_birth_observation(pid, profile_lock_birth_bridge(&resource_dir, pid))
+        }
     })
 }
 
-#[cfg(not(mobile))]
+#[cfg(all(not(mobile), any(not(feature = "remote-client"), test)))]
 fn profile_lock_birth_observation(
     pid: u32,
     result: Result<String, RegistryBridgeFailure>,
@@ -8087,6 +8099,9 @@ fn station_ensure_bundled_local_profile_blocking(
     authority: NativeProfileAuthority,
     pending: NativePendingPairingCredentials,
 ) -> Result<Option<String>, String> {
+    if cfg!(feature = "remote-client") {
+        return Ok(None);
+    }
     let state = app
         .try_state::<DesktopServerState>()
         .ok_or_else(|| "Desktop startup readiness is not initialized.".to_string())?;
@@ -10146,10 +10161,9 @@ fn ensure_home_schema_and_supervisor_birth(
         .ok_or(RegistryBridgeFailure::SupervisorIdentity)
 }
 
-/// The packaged Node bridge owns the cross-platform process-birth authority.
-/// Native lock code deliberately asks that same authority rather than adding a
-/// second Rust-specific liveness probe with different PID-reuse semantics.
-#[cfg(not(mobile))]
+/// Host bundles keep using the shared process-identity implementation.
+/// The remote client has no Node binary and checks native parity in tests.
+#[cfg(all(not(mobile), not(feature = "remote-client")))]
 fn profile_lock_birth_bridge(
     resource_dir: &Path,
     pid: u32,
@@ -14177,6 +14191,9 @@ pub(crate) fn invalidate_home_ownership<R: tauri::Runtime>(app: &AppHandle<R>) {
 
 #[cfg(not(mobile))]
 fn refresh_home_ownership_if_stale(state: &DesktopServerState) {
+    if cfg!(feature = "remote-client") {
+        return;
+    }
     refresh_home_ownership_with(state, || {
         owner_for_decision(decide_home_ownership_from_runtime(
             &state.supervisor.context.launch.resource_dir,
@@ -14267,6 +14284,13 @@ pub(crate) fn desktop_owner_snapshot(app: &AppHandle) -> DesktopOwnerSnapshot {
 
 #[cfg(not(mobile))]
 fn unified_server_status(app: &AppHandle) -> BundledServerStatus {
+    if cfg!(feature = "remote-client") {
+        return unowned_home_status(
+            app,
+            "Connect to a Station.".into(),
+            "This client does not start a local Station.".into(),
+        );
+    }
     let Some(state) = app.try_state::<DesktopServerState>() else {
         return unavailable_status(
             app,
@@ -15668,6 +15692,11 @@ If a stable instance is running, this launch will focus its window and exit.",
 
     let app = builder
         .setup(move |app| {
+            #[cfg(target_os = "macos")]
+            chat_close_shortcut::install(
+                app.handle().clone(),
+                objc2::MainThreadMarker::new().expect("Tauri setup runs on the main thread"),
+            );
             {
                 let app = app.handle().clone();
                 let _ = tauri::async_runtime::spawn_blocking(move || {
@@ -15768,63 +15797,80 @@ If a stable instance is running, this launch will focus its window and exit.",
                     station_root.display(),
                     station_home.display()
                 );
-                let mut supervisor_birth = None;
-                let mut supervisor_identity_failed = false;
-                let prepared_home = prepare_desktop_station_storage(
-                    &app.config().identifier,
-                    cfg!(debug_assertions),
-                    station_home.clone(),
-                    &station_root,
-                    |home| {
-                        ensure_home_schema_and_supervisor_birth(&resource_dir, home)
-                            .map(|birth| { supervisor_birth = Some(birth); })
-                            .map_err(|error| match error {
-                                RegistryBridgeFailure::SupervisorIdentity => {
-                                    supervisor_identity_failed = true;
-                                    "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
-                                },
-                                RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
-                                RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
-                                RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
-                                _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
-                            })
-                    },
-                    |fresh_schema| ensure_station_profile_store_genesis_after_schema(&app.handle(), &station_root, fresh_schema),
-                );
-                let station_home = match prepared_home {
-                    Ok(home) => home,
-                    Err(error) => {
+                // Profiles are shared with the CLI. A remote client needs only
+                // this store, even when an unrelated local home already exists.
+                let (station_home, preparation_kind, supervisor_birth) = if cfg!(feature = "remote-client") {
+                    if let Err(error) = ensure_station_profile_store_genesis(app.handle(), &station_root) {
                         if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
                             offer_legacy_profile_store_recovery(app.handle(), station_root.clone());
+                        } else {
+                            let (title, message) = desktop_home_preparation_failure_copy(&error);
+                            exit_desktop_home_preparation_failure(app.handle(), title, message, &error);
+                        }
+                        return Ok(());
+                    }
+                    let birth = native_profile_lock_birth(app.handle(), std::process::id())?;
+                    (station_home, None, birth)
+                } else {
+                    let mut supervisor_birth = None;
+                    let mut supervisor_identity_failed = false;
+                    let prepared_home = prepare_desktop_station_storage(
+                        &app.config().identifier,
+                        cfg!(debug_assertions),
+                        station_home.clone(),
+                        &station_root,
+                        |home| {
+                            ensure_home_schema_and_supervisor_birth(&resource_dir, home)
+                                .map(|birth| { supervisor_birth = Some(birth); })
+                                .map_err(|error| match error {
+                                    RegistryBridgeFailure::SupervisorIdentity => {
+                                        supervisor_identity_failed = true;
+                                        "The local process helper could not establish this desktop process's birth identity. Check the desktop logs and relaunch Station.".to_string()
+                                    },
+                                    RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
+                                    RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
+                                    RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
+                                    _ => "The local storage helper did not return a valid result. Check the desktop logs before changing this folder.".to_string(),
+                                })
+                        },
+                        |fresh_schema| ensure_station_profile_store_genesis_after_schema(&app.handle(), &station_root, fresh_schema),
+                    );
+                    let station_home = match prepared_home {
+                        Ok(home) => home,
+                        Err(error) => {
+                            if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
+                                offer_legacy_profile_store_recovery(app.handle(), station_root.clone());
+                                return Ok(());
+                            }
+                            let (title, message) = desktop_home_preparation_failure_copy(&error);
+                            exit_desktop_home_preparation_failure(
+                                app.handle(),
+                                if supervisor_identity_failed { "Station could not establish supervisor identity" } else { title },
+                                if supervisor_identity_failed { "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station." } else { message },
+                                &error,
+                            );
                             return Ok(());
                         }
-                        let (title, message) = desktop_home_preparation_failure_copy(&error);
-                        exit_desktop_home_preparation_failure(
-                            app.handle(),
-                            if supervisor_identity_failed { "Station could not establish supervisor identity" } else { title },
-                            if supervisor_identity_failed { "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station." } else { message },
-                            &error,
-                        );
-                        return Ok(());
-                    }
+                    };
+                    let preparation_kind = match prepare_runtime_registry_bridge(
+                        &resource_dir,
+                        &station_root,
+                        &station_home,
+                    ) {
+                        Ok(kind) => kind,
+                        Err(error) => {
+                            let detail = runtime_bridge_failure_detail(&error);
+                            let (title, message) = desktop_home_preparation_failure_copy(detail);
+                            exit_desktop_home_preparation_failure(app.handle(), title, message, detail);
+                            return Ok(());
+                        }
+                    };
+                    log::info!(
+                        "desktop runtime preparation completed: kind={}",
+                        preparation_kind.as_str()
+                    );
+                    (station_home, Some(preparation_kind), supervisor_birth)
                 };
-                let preparation_kind = match prepare_runtime_registry_bridge(
-                    &resource_dir,
-                    &station_root,
-                    &station_home,
-                ) {
-                    Ok(kind) => kind,
-                    Err(error) => {
-                        let detail = runtime_bridge_failure_detail(&error);
-                        let (title, message) = desktop_home_preparation_failure_copy(detail);
-                        exit_desktop_home_preparation_failure(app.handle(), title, message, detail);
-                        return Ok(());
-                    }
-                };
-                log::info!(
-                    "desktop runtime preparation completed: kind={}",
-                    preparation_kind.as_str()
-                );
                 let home = std::env::var("HOME").unwrap_or_default();
                 let log_dir = app.path().app_log_dir().unwrap_or_else(|_| std::env::temp_dir());
                 let stdout_log = log_dir.join("station-sidecar.log").to_string_lossy().to_string();
@@ -15832,11 +15878,14 @@ If a stable instance is running, this launch will focus its window and exit.",
                 let (tx, rx) = channel();
                 let mut status = BundledServerStatus::initial(stdout_log, stderr_log);
                 status.desktop_log_path = app.path().app_log_dir().ok().map(|dir| desktop_log_file_path_within(&dir));
-                let pinned_port = resolve_pinned_desktop_port(
-                    std::env::var("STATION_DESKTOP_PORT").ok().as_deref(),
-                    packaged_channel,
-                )
-                .map_err(|error| format!("invalid desktop sidecar port: {error}"))?;
+                let pinned_port = if preparation_kind.is_some() {
+                    resolve_pinned_desktop_port(
+                        std::env::var("STATION_DESKTOP_PORT").ok().as_deref(),
+                        packaged_channel,
+                    ).map_err(|error| format!("invalid desktop sidecar port: {error}"))?
+                } else {
+                    None
+                };
                 let supervisor_birth = supervisor_birth.ok_or("Desktop could not establish supervisor identity.")?;
                 let supervisor = Arc::new(ServerSupervisor {
                     child: Mutex::new(None), status: Arc::new(Mutex::new(status)), stderr_reader: Mutex::new(None), shutting_down: AtomicBool::new(false), tx, thread: Mutex::new(None),
@@ -15845,7 +15894,7 @@ If a stable instance is running, this launch will focus its window and exit.",
                         // it owns one live child claim. `instance_id` is the
                         // server's public identity and therefore remains stable
                         // across that child's supervised boot rotations.
-                        launch: SidecarLaunchContext { resource_dir: resource_dir.clone(), station_root: station_root.clone(), station_home: station_home.clone(), home, shell_path: resolve_login_shell_path(), channel: packaged_channel.map(str::to_owned), pinned_port, supervisor_birth, instance_id: desktop_sidecar_instance_id(packaged_channel, &app.config().identifier) },
+                        launch: SidecarLaunchContext { resource_dir: resource_dir.clone(), station_root: station_root.clone(), station_home: station_home.clone(), home, shell_path: preparation_kind.map(|_| resolve_login_shell_path()).unwrap_or_default(), channel: packaged_channel.map(str::to_owned), pinned_port, supervisor_birth, instance_id: desktop_sidecar_instance_id(packaged_channel, &app.config().identifier) },
                         registry_id: format!("desktop-sidecar-{}", std::process::id()),
                     },
                 });
@@ -15854,9 +15903,13 @@ If a stable instance is running, this launch will focus its window and exit.",
                 // lock — refusing any other live sidecar or service — and
                 // returns the winner, so there is no separate ownership read
                 // for a service to slip past (#2961).
-                let owner = launch_owner(
-                    preparation_kind, &resource_dir, &station_home, &supervisor.context.registry_id,
-                );
+                let owner = if let Some(preparation_kind) = preparation_kind {
+                    launch_owner(
+                        preparation_kind, &resource_dir, &station_home, &supervisor.context.registry_id,
+                    )
+                } else {
+                    DesktopOwner::Unowned
+                };
                 log::info!("desktop atomic host claim selected {owner:?}");
                 let (readiness, effects) = startup_readiness::transition(
                     &startup_readiness::StartupReadiness::default(),
@@ -17828,7 +17881,7 @@ mod tests {
             .map(|offset| recovery + offset)
             .expect("recovery exits setup successfully instead of returning a Tauri setup error");
         let ownership = source[preparation..]
-            .find("let owner = launch_owner(")
+            .find("launch_owner(")
             .map(|offset| preparation + offset)
             .expect("setup selects ownership only on the prepared path");
         let supervisor = source[preparation..]
@@ -18085,7 +18138,7 @@ mod tests {
             .expect("setup prepares the admitted runtime home");
         let call = &source[preparation
             ..source[preparation..]
-                .find("};\n                log::info!(")
+                .find("desktop runtime preparation completed: kind=")
                 .map(|offset| preparation + offset)
                 .expect("runtime preparation match ends before setup continues")];
         assert!(root < preparation);
@@ -20263,7 +20316,8 @@ mod tests {
             "the sidecar's only bind address is loopback"
         );
         assert!(
-            !env.iter().any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
+            !env.iter()
+                .any(|(name, _)| name.contains("LAN") || name.contains("LISTEN")),
             "the desktop passes no Wi-Fi listener preference; the server reads its own setting"
         );
     }

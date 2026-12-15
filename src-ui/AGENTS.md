@@ -1,12 +1,11 @@
 # UI scope
 
-Before changing a surface, read the [module map](../docs/architecture/module-map.md) and relevant design. Use contract fields for UI state and canonical navigation and state primitives. Guard dirty views and make only claims the runtime can prove.
+Read the [module map](../docs/architecture/module-map.md) and relevant design. Use contract fields and canonical navigation and state primitives. Guard dirty views. Claim only what the runtime proves.
 
-Fetch remote data through existing React Query SDK hooks. Reuse contract fields or shared selectors for counts, status, eligibility and labels, and name filtered or actionable subsets. Use canonical `setLayout` for layout navigation and `setProject` for Project entries without a layout. `useUnsavedGuard` registers dirty state with the navigation store. Call canonical `navigate` for route changes and reserve `guard` for local state changes. Guarding a registered route twice can lose the pending action.
+Use React Query SDK hooks and shared selectors. Label filtered or actionable counts. Use `setLayout` for layouts, `setProject` for Projects without one. Register dirty state with `useUnsavedGuard`. Use `navigate` for routes and `guard` only for local changes. Double guards can lose pending actions.
 
 Cover changed user-visible behavior at the narrowest appropriate layer.
-For cold Home loading changes before composer paint, pass the merge queue's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) check. Measure with `npm run ui:first-paint`.
-Entry JS size is a report. Follow the guide's owner-approved path for an intended increase.
+Before arming UI changes, check the PR bundle report's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) deltas. Use `npm run ui:first-paint` if missing. The queue permits no extra requests or normalized bytes without owner approval.
 
 ## Conversation boundaries
 
@@ -35,7 +34,7 @@ structural rules: keep real consumer/action and two-Station isolation tests.
 The syntax/file baseline may only shrink with `--update`; never add an exception
 for a new surface or move inherited debt to another filename.
 
-For performance and test cleanup, use [journey profiling and mutation](../docs/guides/testing.md#fixture-fidelity-and-test-effectiveness). Measure mounted behavior before memoizing or caching. Use canonical identity keys, bounded collections and batched I/O. Preserve snapshot authority and freshness. Use browser evidence for CSS layout, hit testing and writability.
+Follow [journey profiling and mutation](../docs/guides/testing.md#fixture-fidelity-and-test-effectiveness). Measure mounted behavior before caching. Use canonical keys, bounded collections and batched I/O. Preserve snapshot authority and freshness. Verify layout, hit testing and writability in-browser.
 
 Reuse `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph` for compact pickers. Keep picker behavior in its owner. `ResponsiveDialogSurface` supplies behavior and geometry. Consumers own overlay, background and foreground styles. Preserve visible keyboard focus and 44px mobile targets. Check every affected caller at narrow widths and in both themes.
 
@@ -53,10 +52,14 @@ In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sect
 
 ## UI definition of done
 
-Applies to `src-ui`, `packages/basis-pane` and `packages/board-pane`.
+For `src-ui`, `packages/basis-pane` and `packages/board-pane`:
 
-- Render loading, empty, error with retry/refetch, and partial (failed or pending reads) states.
-- Render at 390px and 1440px in both themes. Inspect the PNGs at native size for clipped values, uneven insets and crowded actions. Check keyboard focus in context.
+- Render loading, empty, failed with retry and partial reads. Inspect native-size PNGs at 390px and 1440px in both themes. Check clipping, alignment, hit targets and focus.
+- Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back. Cut duplicate choices, wrappers and copy.
+- In a temporary home, test defaults then [combined previews](../docs/guides/testing.md#combined-preview-journey). Reload, verify switches and record paths tested.
+- Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. Review [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).
+- Use [test-audit](../.agents/skills/test-audit/SKILL.md) for behavior regressions. Record before, after and gaps. Run [deslop](../.agents/skills/deslop/SKILL.md) on the staged diff.
+
 - Use these owners. Pane packages import published packages (`@kontourai/station-sdk` and its subpaths, `@kontourai/ui/react`, `@kontourai/station-contracts`), never `src-ui` modules.
 
 | Pattern | Shell (`src-ui`) | Pane packages |
@@ -78,10 +81,9 @@ Layout, touch targets and dialogs: [responsive UI](../docs/guides/responsive-ui.
 
 See the [UI copy guide](../docs/guides/ui-copy.md) and [glossary](../docs/glossary.md#user-facing-labels).
 
-- Outcome first, in the user's nouns, plus at most one next action. State each fact once; show status as a badge, not a sentence. Aim for at most 100 characters per description.
-- No internal vocabulary (authority, receipt, durable, reconcile, legacy, …) or issue numbers. No defensive negations: say what is true, and put detail in a Details disclosure.
-- Don't repeat what is on screen: no restating subtitles or hints, no `title` equal to the visible text. Sentence case, `…`, no filler.
-- Run `npm run ui-copy-length:ratchet` and `npm run ui-copy-style:ratchet` (`npm run ui-css-slop:ratchet` for CSS). Fix a failure by rewriting; regenerate a baseline with `--update` only for shrinkage or a reviewed exception.
+- Lead with the outcome in user language and at most one action. Prefer status badges. Aim for descriptions under 100 characters.
+- Use sentence case and `…`. Cut internal terms, issue numbers, defensive negations, filler and repeated subtitles, hints or titles. Put detail in Details.
+- Run `npm run ui-copy-length:ratchet`, `npm run ui-copy-style:ratchet` and for CSS `npm run ui-css-slop:ratchet`. Rewrite failures. Use `--update` only for shrinkage or reviewed exceptions.
 
 ## Design system
 

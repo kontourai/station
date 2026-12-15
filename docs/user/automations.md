@@ -343,7 +343,7 @@ completion when the rule also owns remediation or review.
 ## Run a GitHub rule in steps and answer between them
 
 With the **Automation steps** feature preview enabled (and **GitHub
-automation Tasks**), a GitHub rule can run in up to four steps and wait for
+automation Tasks**), a GitHub rule can run in two to four steps and wait for
 your answer between them.
 
 A rule in steps needs an Agent that runs on Station's own engine with a
@@ -363,32 +363,46 @@ For an engine that can act, Station cannot yet show that a later step is
 allowed nothing the first step was not, after a wait that may last days.
 Those engines will be added one at a time.
 
-A step has its own instructions. Every step but the last also has a question
-and up to four choices; each choice either continues to the next step or
-stops. Add `steps` to the rule's `action` in the rule file and create or
-update it with `station automation rule-create` or `rule-update`:
+Give each step a unique ID and its own instructions. Every step except the
+last asks a question with one to four choices. At least one choice must
+continue to the next step. The others can stop the run. The last step
+finishes without asking a question.
+
+Use this example as the `action` in a GitHub rule. Replace the Project and
+Agent IDs with your own. The Agent drafts text for you to review. It cannot
+post the reply to GitHub.
 
 ```json
-"steps": [
-  {
-    "id": "look",
-    "instructions": "Find the cause and report it. Change nothing.",
-    "ask": {
-      "question": "Open a pull request with the fix?",
-      "choices": [
-        { "id": "yes", "label": "Open it", "next": "continue" },
-        { "id": "no", "label": "Leave it", "next": "stop" }
-      ]
-    }
-  },
-  { "id": "act", "instructions": "Open a pull request with the fix." }
-]
+{
+  "kind": "dispatch-task",
+  "projectId": "my-project",
+  "agentId": "triage",
+  "instructions": "Review the GitHub event in the Task brief.",
+  "budget": { "maxTurns": 2, "maxTokens": 4000, "maxWallRuntimeMs": 120000 },
+  "steps": [
+    {
+      "id": "summarize",
+      "instructions": "Summarize the report and list any missing details.",
+      "ask": {
+        "question": "Draft a reply asking for more information?",
+        "choices": [
+          { "id": "yes", "label": "Draft reply", "next": "continue" },
+          { "id": "no", "label": "Stop here", "next": "stop" }
+        ]
+      }
+    },
+    { "id": "draft", "instructions": "Draft a reply asking for the missing details." }
+  ]
+}
 ```
 
-The rule's turn budget (`budget.maxTurns`) must be at least the number of
-steps. An agent can also propose a rule with steps; its card shows them.
+Set `budget.maxTurns` to at least the number of steps. Omit `approvalMode`
+for a rule with steps. Save the complete rule with
+`station automation rule-create --file=rule.json` or
+`station automation rule-update <rule-id> --file=rule.json`. An Agent can
+also propose a rule with steps. Its card shows them.
 
-When a step ends, the Task shows in **Needs you** with the question. Open
+When a step asks a question, the Task shows in **Needs you** with the question. Open
 the Task and choose an answer under **Plan → Open questions** or
 **Details → Started by automation**. The Station operator answers, in
 person. `station automation answer-step <run-id> <wait-id> <choice-id>`
@@ -406,6 +420,9 @@ does the same; the run id, the question's wait id and the choice ids are
   ask for approval. A rule that states one is refused when you save it.
 - All steps run in the same Task and chat, under the rule's one budget.
   Waiting for your answer does not use the time budget.
+- If Station sees the same GitHub workflow run and attempt again while
+  the question is open, the rule keeps one Task and one question. A GitHub
+  rerun is a new attempt.
 - Write each step's instructions so they stand on their own. If Station
   restarts while a run waits, the model is sent only the next step's
   instructions, not what it wrote in the step before. The chat still shows
@@ -424,8 +441,11 @@ does the same; the run id, the question's wait id and the choice ids are
   episode, and you can retry it after answering or ending one.
 - The Task keeps each answer: what was chosen, by whom and when.
 - Changing the rule's steps, turning the rule off, or turning the preview
-  off stops a run that is waiting. Changing only its instructions or budget
-  does not.
+  off stops a run that is waiting. Editing the instructions keeps the
+  question open. If you lower a limit to what the run has already used or
+  less, Station closes the question on its next check. An answer sent
+  before that check also triggers it. The chat shows why the run stopped
+  and the Task moves to **Review**.
 - Finished steps are not run again after a restart.
 
 When a run in steps stops early, its Task shows in **Needs you**, and after
@@ -437,6 +457,6 @@ yet: Station keeps it with the run. It is one of these:
 | `step_engine_unsupported` | The rule's Agent cannot run steps: it is not on Station's own engine with a model from an Ollama or Amazon Bedrock provider, Station could not tell, or the provider the run started on was edited, turned off or removed. | Give the Agent such a model and retry the episode, or remove the steps. |
 | `step_wait_ceiling` | Nobody answered within 7 days, or the next step could not start in that time. | Retry the episode if the work is still wanted. |
 | `step_session_ended` | The Task's chat moved to another Session or its Session ended. | Start the work again. |
-| `step_budget_exhausted` | The rule's turn, token or time budget was used up before the next step. | Raise the budget in the rule. |
+| `step_budget_exhausted` | The run reached its turn, token or working time limit before the next step. | Review the work in the Task. Raising the limit won't resume a failed run. If you still want the work, adjust the rule and retry an eligible episode. A retry can incur new model costs. |
 | `step_mandate_damaged` | The steps stored with the run are not the steps the rule states. | Retry the episode; if it repeats, check the Station's data folder. |
 | `step-wait-limit` | Too many runs in steps are open (5 for a rule, 20 for the Station). | Answer or end one, then retry. |

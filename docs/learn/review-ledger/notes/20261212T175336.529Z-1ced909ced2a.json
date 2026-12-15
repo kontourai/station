@@ -1,0 +1,7 @@
+{
+  "revision": "2fe5fc6848c8ba90e7963700da812fc73b8a3aed",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Settings Overview scope and links through the catalog, active and saved Station authority, named paired devices, and daily usage rollups. Reviewed Permissions through saved Station config, the shared new-chat resolver, guarded grant endpoints, and the account, Project and Agent editors. Members can read saved guardian state. Autopilot and delegation grant details require operator access. Source review only for native device identity and remote Station behavior.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -22,6 +22,7 @@ import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
   type LiveStation,
+  prepareLiveStationBuild,
   requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
@@ -36,7 +37,7 @@ import { pairBrowser } from './live/helpers/station-instance.mjs';
  * person and opens the exact message, and an Agent request's state from its
  * record. The operator uses the room UI in a paired browser; an invited
  * contributor acts through their own account-bound session's API, because a
- * browser guest is shown Available Projects, not the room.
+ * browser guest is shown the invited Project, without the room.
  */
 
 let live: LiveStation;
@@ -145,7 +146,8 @@ test.describe
     test.beforeAll(async ({ browser }, testInfo) => {
       testInfo.setTimeout(240_000);
       live = await allocateLiveStation('station-room-live-', 'room-live');
-      await startStation(live, true, {
+      await prepareLiveStationBuild(live, localLabEnvironment());
+      await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
@@ -194,6 +196,63 @@ test.describe
           recursive: true,
           force: true,
         });
+    });
+
+    test('the operator can add and reopen a Library file while a contributor cannot read it', async () => {
+      const preview = '/api/feature-previews/project-library';
+      const library = `/api/projects/${SLUG}/library`;
+      const catalog = await operatorJson('/api/feature-previews');
+      expect(catalog.status).toBe(200);
+      const original = catalog.body.data.find(
+        (flag: { id: string }) => flag.id === 'project-library',
+      );
+      expect(typeof original?.enabled).toBe('boolean');
+      const enabled = await operatorJson(preview, {
+        method: 'PUT',
+        body: { enabled: true },
+      });
+      expect(enabled.status, JSON.stringify(enabled.body)).toBe(200);
+      try {
+        const page = operator.page;
+        await page.goto(`${live.ui}/projects/${SLUG}?section=sources`);
+        const section = page.locator('#section-library');
+        await expect(section.getByText('This Library is empty')).toBeVisible();
+        const chooser = page.waitForEvent('filechooser');
+        await section
+          .getByRole('button', { name: 'Add files', exact: true })
+          .click();
+        await (await chooser).setFiles({
+          name: 'notes.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('Notes for the next meeting'),
+        });
+        const previewFile = page.getByRole('button', {
+          name: 'Preview notes.txt',
+        });
+        await expect(previewFile).toBeVisible();
+        await page.reload();
+        await previewFile.click();
+        await expect(
+          page.getByText('Notes for the next meeting'),
+        ).toBeVisible();
+        await guestGuards();
+        for (const path of [
+          library,
+          `${library}/uploads/content?path=notes.txt`,
+        ]) {
+          const denied = await asGuest(path);
+          expect(denied.status, denied.text).toBe(403);
+          expect(JSON.parse(denied.text)).toEqual({
+            error: { code: 'account_bound_device_route_forbidden' },
+          });
+        }
+      } finally {
+        const restored = await operatorJson(preview, {
+          method: 'PUT',
+          body: { enabled: original.enabled },
+        });
+        expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+      }
     });
 
     test('ten channels ride one connection, and a message in the tenth marks its row without a reload', async () => {
@@ -624,13 +683,10 @@ async function inviteContributor(browser: Browser) {
   await guest.getByRole('button', { name: 'Create an account' }).click();
   await guest.getByLabel('Username').fill('lin.contributor');
   await guest.getByLabel('Password').fill('Room-live-Aa1!234567');
-  await guest.getByRole('button', { name: 'Create account' }).click();
-  await guest.getByLabel('Password').fill('Room-live-Aa1!234567');
-  await guest.getByRole('button', { name: 'Sign in' }).click();
-  await guest.getByRole('button', { name: 'Accept invitation' }).click();
   await guest
-    .getByRole('button', { name: 'Request access for this browser' })
+    .getByRole('button', { name: 'Create account and sign in' })
     .click();
+  await guest.getByRole('button', { name: 'Accept invitation' }).click();
   const pairingRequest = await requestGuestBrowserAccess(guest);
   let requestId = '';
   const deadline = Date.now() + 15_000;
@@ -657,7 +713,7 @@ async function inviteContributor(browser: Browser) {
   );
   expect(confirmed.status).toBe(200);
   await expect(
-    guest.getByRole('heading', { name: 'Available Projects' }),
+    guest.getByRole('button', { name: 'All shared Projects' }),
   ).toBeVisible({ timeout: 15_000 });
   // Account binding starts read-only; typing and posting need operate.
   const devices = await operatorJson('/api/pairing/devices');

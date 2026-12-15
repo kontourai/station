@@ -1005,6 +1005,39 @@ test('rich actions bind the exact invocation and fresh plugin grant while ordina
   }
 });
 
+test('the optional workshop supplies its own instructions and rejects undeclared focus choices', async () => {
+  const fixture = await experienceRuntime(
+    undefined,
+    undefined,
+    'examples/product-workshop',
+  );
+  try {
+    const inventory = await fixture.inventory();
+    expect(inventory.diagnostics).toEqual([]);
+    expect(inventory.experiences).toHaveLength(1);
+    expect(inventory.experiences[0]?.definition.title).toBe('Product workshop');
+    const invalid = await selectedTurn(fixture, { focus: 'unlisted' });
+    expect(invalid.status).toBe(400);
+    expect(fixture.adapter.turns).toHaveLength(0);
+    const accepted = await selectedTurn(fixture, { focus: 'prototype' });
+    expect(
+      accepted.status,
+      JSON.stringify(await readJson(accepted.clone())),
+    ).toBe(200);
+    expect(fixture.adapter.turns).toHaveLength(1);
+    const input = fixture.adapter.turns[0]!.input;
+    expect(input).toContain(
+      readFileSync(
+        'examples/product-workshop/skills/product-workshop/SKILL.md',
+        'utf8',
+      ),
+    );
+    expect(input).toMatch(/"focus"\s*:\s*"prototype"/);
+  } finally {
+    await fixture.service.shutdown();
+  }
+});
+
 test('the actual curated package loads explicit stages and delivers its pinned grilling source through real foreground execution', async () => {
   const fixture = await experienceRuntime(
     undefined,

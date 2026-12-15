@@ -11,22 +11,18 @@ import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
+import { ChatRowDetailsMenu } from '../inbox-row/ChatRowDetails';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
-import {
-  ErrorState,
-  FilteredEmpty,
-  HeldReadNote,
-  SkeletonList,
-} from '../state';
+import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import {
   type CollapsibleInboxSectionId,
   InboxGroupList,
   type InboxGroupListProps,
 } from './ChatDockInboxRows';
-import { InboxEmpty } from './InboxEmpty';
+import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
   type InboxPanelControllerOptions,
@@ -211,6 +207,7 @@ function ChatDockInboxPanelImpl({
             onClick={(event) => onNewChat(event.currentTarget)}
           />
         )}
+        <ChatRowDetailsMenu />
         {sync && (
           <ListRefreshStatus
             compact
@@ -231,7 +228,11 @@ function ChatDockInboxPanelImpl({
         {sync && online && (sync.failed || sync.refresh?.recovering) ? (
           <ErrorState
             variant="compact"
-            title="Couldn’t refresh the chats."
+            title={
+              items.length || sync.heldSince
+                ? "Couldn't refresh your chats"
+                : "Couldn't load your chats"
+            }
             onRetry={
               sync.refresh && sync.retryable !== false
                 ? () => sync.refresh?.run(true)
@@ -257,11 +258,7 @@ function ChatDockInboxPanelImpl({
           <SkeletonList count={3} label="Loading chats and tasks" />
         ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
           query.trim() ? (
-          <FilteredEmpty
-            query={query}
-            noun="chats"
-            onClear={() => setQuery('')}
-          />
+          <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
         ) : (
           !hasAnyItems && (
             <InboxEmpty
