@@ -390,6 +390,7 @@
     "registry": [
       "src-ui/src/views/apps/AppsView.tsx",
       "src-ui/src/views/apps/DiscoverView.tsx",
+      "src-ui/src/views/apps/AppShowcase.tsx",
       "src-ui/src/views/apps/AppsLoadFailure.tsx"
     ],
     "connections": [

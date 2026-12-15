@@ -84,7 +84,8 @@
   gap: var(--k-space-1);
   min-inline-size: 0;
   padding-inline: var(--k-space-1);
-  font-weight: 600;
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-strong);
 }
 
 .chat-workspace-header[data-mobile] .chat-workspace-header__title {

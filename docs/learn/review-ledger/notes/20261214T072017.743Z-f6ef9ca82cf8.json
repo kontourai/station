@@ -1,0 +1,9 @@
+{
+  "revision": "895106d404757933a2174689e20bbba7c02ae38a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the graph in Work map and Stations. When a refresh removes the last links, the compact empty state replaces the branches while the current item remains available. Navigation, direct peer checks, read-only access, eight initial links and Show more are unchanged. The graph and mounted Fleet tests cover these paths.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the graph in Work map and Stations. When a refresh removes the last links, the compact empty state replaces the branches while the current item remains available. Navigation, direct peer checks, read-only access, eight initial links and Show more are unchanged. The graph and mounted Fleet tests cover these paths.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]}
+  ]
+}

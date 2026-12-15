@@ -177,7 +177,7 @@ it('never selects the current cohort, the manifest cohort, fixed names, sums, ma
     'station-0.1.11-nightly.02449-macos-aarch64.dmg',
     'station-0.1.11-nightly.2449.0-macos-aarch64.dmg',
     'station-0.1.11-nightly.2449.100-macos-aarch64.dmg',
-    'station-0.1.11-nightly.2449.7-linux-x86_64.AppImage',
+    'station-0.1.11-nightly.2449.7-linux-arm64.AppImage',
     'station-0.1.11-nightly.2449.7-macos-aarch64.dmg.bak',
     'station-0.1.11-beta.2449-macos-aarch64.dmg',
     'notes-station-0.1.11-nightly.2449.7-macos-aarch64.dmg',

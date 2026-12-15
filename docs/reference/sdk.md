@@ -4557,7 +4557,15 @@ frame.
 
 ### `AutoSelectModal`
 
-Keyboard-navigable search/select modal.
+The picker keeps focus in the search field as you use the arrow keys. Enter
+chooses the highlighted result. Give each item a stable, unique `id` so the
+highlight follows that item when the results change order. If the item
+disappears, the picker highlights the first match. Loading disables selection.
+
+Pass an `error` element with a retry action for a failed read. Once loading
+finishes, the picker shows it above any retained results or in place of the
+empty message when there are no items. A search that hides every retained
+result still offers **Clear search**.
 
 ```tsx
 interface AutoSelectItem<T = any> {
@@ -4578,6 +4586,7 @@ interface AutoSelectModalProps<T = any> {
   items: AutoSelectItem<T>[];
   loading?: boolean;
   emptyMessage?: string;
+  error?: ReactNode;
   onSelect: (item: AutoSelectItem<T>) => void;
   onClose: () => void;
   renderIcon?: (item: AutoSelectItem<T>) => ReactNode;
@@ -5636,6 +5645,18 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
+- With the personal **GitHub issue import** preview enabled, pass
+  `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
+  The separate query key returns `githubIssues` with up to 20 open issues,
+  `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent
+  `githubIssues` means the host did not offer import. Ordinary provider reads
+  keep their original response and polling behavior.
+- Pass `githubIssueImport: true` with the exact `workItemRef` on direct import
+  or when accepting a shaping proposal. Check `useSessionRelationsQuery` for
+  `shapingIssueRef` first. When the proposal omits or changes that source,
+  ask whether to link the original or omit both import fields. The host rechecks
+  the Project origin and current open issue. Normal board starts still require
+  ready queue membership.
 - `startTaskFromWorkItem` and `useStartTaskFromWorkItemMutation` call
   `POST /api/tasks/from-work-item` and resolve `{ task, existing, briefSaved }`;
   when the open Task is in another Project, `task` is only `{ id, projectId }`
@@ -8146,8 +8167,13 @@ update functions name. Rule functions take `AutomationDispatchRuleInput`
 (`dispatch-task` only); sources are disabled `github-poll` sources
 (`AutomationPollSourceInput`).
 
-Reads need a management caller; every change is refused unless the operator
-makes it in person (never an agent session). Everything except the disable and
+Use the local Project ID for an assigned
+[team rule](../user/automations.md#assign-recurring-triage-to-a-team).
+The optional `teamRuns` map on the rule list gives current names and limits
+by rule ID. All calls need management access. For a stepped rule with
+`action.responsibility`, only the assigned reviewer can answer from a
+current direct deployment session. The operator must make every other
+change in person. Everything except the disable and
 delete functions needs **GitHub automation observations** in Feature previews.
 A `StationHttpError` preserves the server's code: `feature_preview_disabled`
 with its Settings link, `automation_not_found` for a missing rule, source or

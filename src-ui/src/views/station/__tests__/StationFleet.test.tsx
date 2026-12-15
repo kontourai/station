@@ -488,6 +488,13 @@ test('a fresh direct check updates the shared inventory while task access stays 
   const card = within(
     await screen.findByRole('article', { name: 'Remote VPS' }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
+  const graph = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  expect(
+    graph.getByRole('button', { name: /Remote VPS.*Offline.*Read-only/ }),
+  ).toBeTruthy();
   expect(card.getByText('Offline')).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
   expect(state.checkPeer).not.toHaveBeenCalled();
@@ -499,6 +506,9 @@ test('a fresh direct check updates the shared inventory while task access stays 
   ).toBe(true);
   release();
   await card.findByText('Reachable');
+  expect(
+    graph.getByRole('button', { name: /Remote VPS.*Reachable.*Read-only/ }),
+  ).toBeTruthy();
   expect(card.getByText('Connection checked')).toBeTruthy();
   expect(card.getByText('Read-only')).toBeTruthy();
   expect(state.checkPeer).toHaveBeenCalledExactlyOnceWith(
@@ -652,6 +662,18 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(peer).getByText('Reachable')).toBeTruthy();
   expect(within(peer).getByText('Task access granted')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
+  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+  const graph = within(fleet).getByRole('region', {
+    name: 'Station connections',
+  });
+  expect(within(graph).getByText('This device')).toBeTruthy();
+  fireEvent.click(
+    within(graph).getByRole('button', {
+      name: /Linux Studio.*Reachable.*Tailscale HTTPS.*Task access granted/,
+    }),
+  );
+  expect(document.activeElement).toBe(peer);
+  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
   expect(
     within(peer).getByText('Active sessions').nextElementSibling?.textContent,
   ).toBe('Not reported');
@@ -927,6 +949,7 @@ test.skipIf(!browserAvailable)(
         await within(fleet).findByRole('article', { name: 'Linux Studio' }),
       ).getByRole('button', { name: 'Connection details' }),
     );
+    fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
     const fleetMarkup = fleet.outerHTML;
     view.go('/station/other-stations');
     await screen.findByText('Linux Studio');
@@ -934,8 +957,8 @@ test.skipIf(!browserAvailable)(
     const css = [
       '../../../index.css',
       '../station.css',
-      '../../page-layout.css',
       '../../../components/PageGroup.css',
+      '../../../components/ConnectionGraph.css',
       '../../../components/DisclosureToggle.css',
       '../../../components/StatusSummary.css',
       '../../../components/StatusChip.css',
@@ -1010,6 +1033,21 @@ test.skipIf(!browserAvailable)(
                 fullPage: true,
               });
           }
+          const graphButtons = await page
+            .getByRole('region', { name: 'Station connections' })
+            .getByRole('button')
+            .evaluateAll((nodes) =>
+              nodes.map((node) => ({
+                height: node.getBoundingClientRect().height,
+                overflow: node.scrollWidth > node.clientWidth,
+              })),
+            );
+          expect(graphButtons).toHaveLength(4);
+          expect(
+            graphButtons.every(
+              ({ height, overflow }) => height >= 44 && !overflow,
+            ),
+          ).toBe(true);
           const cards = await page.getByRole('article').evaluateAll((items) =>
             items.map((item) => {
               const { x, y, right } = item.getBoundingClientRect();

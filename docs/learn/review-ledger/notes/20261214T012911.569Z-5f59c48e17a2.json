@@ -1,0 +1,63 @@
+{
+  "revision": "9b2fa967de641dde6e05db408e451b93d33bada4",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Project, Task and Notifications entry points against the common lazy map and its UI journey. Grouped existing map citations beside the Project page to avoid a competing append with issue import. All 172 sources retained.","inputs":["docs/user/getting-started.md","src-ui/src/pages/NotificationsPage.tsx","src-ui/src/views/ProjectPage.tsx","src-ui/src/views/work-follow-up/WorkDetail.tsx","src-ui/src/views/work-follow-up/WorkFollowUp.tsx","tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Work map and pull request preview entries against the gated callers. Grouped existing sources with the visibility hook. All 92 sources retained with no change to preview defaults.","inputs":["docs/user/settings.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified that the deferred UI entry has no effect on pull request query keys or review clients. Grouped the query and review test citations beside the review client. All 462 sources retained.","inputs":["docs/reference/sdk.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Task Overview preview gate, exact Task identity and its lazy entry against the Task page, room navigation and SDK callers. The shared loader leaves tabs, sharing and dispatch unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Project Overview still gates the deferred Work map by the same preview and destination and passes the Project slug. Project navigation, task creation, Starter Work and membership are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The global Work map entry still takes no Project or Task scope. The shared loader preserves notification history, preferences and attention handling.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The global Work map entry still takes no Project or Task scope. The shared loader preserves notification history, preferences and attention handling.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The global Work map entry still takes no Project or Task scope. The shared loader preserves notification history, preferences and attention handling.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The global Work map entry still takes no Project or Task scope. The shared loader preserves notification history, preferences and attention handling.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The global Work map entry still takes no Project or Task scope. The shared loader preserves notification history, preferences and attention handling.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the exact parent link and subtask count against the Task room example. Detail and list both show 0 of 1 subtask done for mobile sign-in. The parent keeps its own status.","inputs":["src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the exact parent link and subtask count against the Task room example. Detail and list both show 0 of 1 subtask done for mobile sign-in. The parent keeps its own status.","inputs":["src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the unfiltered Task grouping and related child rows. A Task grouped by its own key does not count itself as a child. The count is hidden under search or a status filter.","inputs":["src-ui/src/views/work-follow-up/WorkFollowUp.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The fixture now mounts the same deferred entry as the three callers. Confirmed the singular count failed before the correction. All four Chromium journeys passed at 390 and 1440 pixels in both themes, including the list, detail, reminder reload and room navigation. These use fixture responses.","inputs":["tests/work-follow-up.spec.ts"]}
+  ]
+}
