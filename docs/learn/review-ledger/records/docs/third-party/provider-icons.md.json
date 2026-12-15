@@ -28,7 +28,13 @@
 
     "src-ui/public/provider-icons/linear.svg",
 
-    "src-ui/public/provider-icons/jira.svg"
+    "src-ui/public/provider-icons/jira.svg",
+
+    "src-ui/public/provider-icons/tailscale.svg",
+
+    "src-ui/public/provider-icons/caddy.svg",
+
+    "src-ui/public/provider-icons/cloudflare.svg"
   ],
 
   "checks": [
