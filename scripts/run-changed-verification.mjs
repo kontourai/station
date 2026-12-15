@@ -33,7 +33,10 @@ import {
   CHANGED_DIAGNOSTIC_ERROR_LIMIT_BYTES,
   incompleteDiagnosticReasons,
 } from './lib/changed-verification-diagnostics.mjs';
-import { directUiComponentImporterTests } from './lib/dependency-change-scan.mjs';
+import {
+  browserFixtureEdges,
+  directUiComponentImporterTests,
+} from './lib/dependency-change-scan.mjs';
 import {
   FAST_CHECKS_PLAN_KIND,
   FAST_CHECKS_SHARD_COUNT,
@@ -2205,6 +2208,7 @@ export function prepareChangedSelection(
   // edges (#3149) need the diff's base content, so they are built here.
   const manifest = [
     ...buildTestImpactManifest({ root }),
+    ...(preserveMappedTargets ? browserFixtureEdges(root, changed.paths) : []),
     ...dependencyChangeEdges({
       root,
       paths: changed.paths,

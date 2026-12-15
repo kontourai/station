@@ -1000,7 +1000,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
     // that never happened — and desktop has no rebuild input to recover
     // with, so a hand-deleted tag would be the only fix.
     const publish = desktopReleasePath.indexOf(
-      'name: Upload both desktops, then publish latest.json last',
+      'name: Upload all desktop packages, then publish latest.json last',
     );
     const advance = desktopReleasePath.indexOf(
       'name: Record only a reported-success macOS provider state',
@@ -1016,7 +1016,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
   it('refuses draft and unbootstrapped rolling releases rather than asking GITHUB_TOKEN to create a workflow-changing ref', () => {
     const publish = desktopReleasePath.slice(
       desktopReleasePath.indexOf(
-        'name: Upload both desktops, then publish latest.json last',
+        'name: Upload all desktop packages, then publish latest.json last',
       ),
       desktopReleasePath.indexOf(
         'name: Record only a reported-success macOS provider state',
@@ -1033,7 +1033,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
   it('delegates desktop uploads to the manifest-last publisher (station#575 MED-3)', () => {
     const publish = desktopReleasePath.slice(
       desktopReleasePath.indexOf(
-        'name: Upload both desktops, then publish latest.json last',
+        'name: Upload all desktop packages, then publish latest.json last',
       ),
       desktopReleasePath.indexOf(
         'name: Record only a reported-success macOS provider state',
@@ -1070,7 +1070,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
     );
     const publish = desktopReleasePath.slice(
       desktopReleasePath.indexOf(
-        'name: Upload both desktops, then publish latest.json last',
+        'name: Upload all desktop packages, then publish latest.json last',
       ),
       desktopReleasePath.indexOf(
         'name: Record only a reported-success macOS provider state',
@@ -1078,6 +1078,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
     );
     expect(publish).toContain('scripts/publish-nightly-desktop.mjs');
     expect(desktopReleasePath).toContain('cohort/windows-stage-receipt.json');
+    expect(desktopReleasePath).toContain('cohort/linux-stage-receipt.json');
   });
 
   it('verifies the nightly product name and bundle id on the notarized app (station#575 L6)', () => {
@@ -1121,7 +1122,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
 
   it('records the desktop ship in the deploy ledger after publish, at the decided SHA', () => {
     const publish = desktopReleasePath.indexOf(
-      'name: Upload both desktops, then publish latest.json last',
+      'name: Upload all desktop packages, then publish latest.json last',
     );
     const ledger = desktopReleasePath.indexOf(
       'name: Record durable completion only after the verified final receipt',

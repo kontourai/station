@@ -301,6 +301,7 @@ async function clientGraph(
       useActiveChatTranscript(apiBase, session),
     { initialProps: buildSession() },
   );
+  await until(caughtUp);
   /**
    * Rerenders with the store's current snapshot and waits past any
    * catching-up reload before reading the transcript — the quiesce point
@@ -564,10 +565,10 @@ async function assertClientsConverged(
     await vi.waitFor(
       () => {
         expect(client.caughtUp(), label).toBe(true);
-        const activity =
-          client.activeChatsStore.getSnapshot()[conversationId]
-            ?.conversationActivity;
-        expect(activity?.asOfSequence, label).toBe(expectedHead);
+        const chat = client.activeChatsStore.getSnapshot()[conversationId];
+        expect(chat?.conversationActivity?.asOfSequence, label).toBe(
+          expectedHead,
+        );
       },
       { timeout: 5_000 },
     );
@@ -756,20 +757,16 @@ async function seededConvergence(aAway: boolean) {
   } as CanonicalRuntimeEvent);
   const a = await clientGraph(conversationId);
   if (aAway) a.setReaderPlace({ away: true });
-  await until(
-    () =>
-      a.caughtUp() &&
-      Boolean(
-        a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
-      ),
+  await until(() =>
+    Boolean(
+      a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
+    ),
   );
   let b = await clientGraph(conversationId);
-  await until(
-    () =>
-      b.caughtUp() &&
-      Boolean(
-        b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
-      ),
+  await until(() =>
+    Boolean(
+      b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
+    ),
   );
   expect(
     b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,

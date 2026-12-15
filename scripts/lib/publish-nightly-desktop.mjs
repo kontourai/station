@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSyncBounded } from './bounded-capture.mjs';
+import { LINUX_DOWNLOADS } from './linux-nightly.mjs';
 import { desktopPublishedAssetName } from './windows-nightly.mjs';
 
 const repository = 'kontourai/station';
@@ -55,6 +56,12 @@ function compareNightlyDesktopVersions(left, right) {
  * published assets under those names, and they remain on the release.
  */
 export const NIGHTLY_DESKTOP_ALIASES = Object.freeze({
+  'station-nightly-desktop-linux-x86_64.AppImage':
+    'station-nightly-linux-x86_64.AppImage',
+  'station-nightly-desktop-linux-x86_64.deb':
+    'station-nightly-linux-x86_64.deb',
+  'station-nightly-desktop-linux-x86_64.rpm':
+    'station-nightly-linux-x86_64.rpm',
   'station-nightly-desktop-macos-aarch64.dmg':
     'station-nightly-macos-aarch64.dmg',
   'station-nightly-desktop-windows-x86_64-setup.exe':
@@ -78,11 +85,11 @@ export function publishNightlyDesktop({
   if (
     plan.versionIdentities.desktop.releaseTag !== 'nightly-desktop' ||
     !/^[a-f0-9]{40}$/.test(plan.sourceSha) ||
-    receipts.length !== 2 ||
+    receipts.length !== 3 ||
     receipts
       .map((r) => r.platform)
       .sort()
-      .join(',') !== 'macos,windows'
+      .join(',') !== 'linux,macos,windows'
   ) {
     throw new Error('Expected one exact-source desktop cohort');
   }
@@ -119,7 +126,13 @@ export function publishNightlyDesktop({
       else assets.push(asset);
     }
   }
-  if (!manifest || assets.length !== 5)
+  if (
+    !manifest ||
+    assets.length !== VERSIONED_DOWNLOADS.length ||
+    !VERSIONED_DOWNLOADS.every((name) =>
+      assets.some((asset) => asset.stagedName === name),
+    )
+  )
     throw new Error('Incomplete desktop publication inventory');
   const query = () =>
     JSON.parse(
@@ -291,9 +304,9 @@ export function publishNightlyDesktop({
 }
 
 /**
- * Retention (#3593). Every cohort adds five versioned downloads to the one
+ * Retention (#3593). Every cohort adds versioned downloads to the one
  * rolling release, and GitHub refuses uploads past 1,000 assets. Only these
- * five exact shapes, with a canonical Nightly version, are ever candidates;
+ * exact shapes, with a canonical Nightly version, are ever candidates;
  * the fixed names, SHA256SUMS, latest.json, the legacy
  * `station-nightly-desktop-*` assets and anything else are kept untouched.
  * A cohort with any asset that is not `uploaded` is kept whole, indefinitely:
@@ -302,7 +315,7 @@ export function publishNightlyDesktop({
  * therefore stay on the release.
  */
 export const NIGHTLY_DESKTOP_RETAINED_COHORTS = 30;
-/** Five cohorts; a larger backlog is worked off oldest first over later runs. */
+/** Keep the deletion bound independent of how many files a cohort contains. */
 export const NIGHTLY_DESKTOP_MAX_DELETIONS_PER_RUN = 25;
 /**
  * Read as `vars.<name>` in the native-release job, so an environment-level
@@ -322,6 +335,7 @@ const MAX_ASSET_PAGES =
 const RETENTION_REQUEST_TIMEOUT_MS = 15_000;
 export const NIGHTLY_DESKTOP_RETENTION_BUDGET_MS = 180_000;
 const VERSIONED_DOWNLOADS = Object.freeze([
+  ...LINUX_DOWNLOADS,
   'station-nightly-desktop-macos-aarch64.app.tar.gz',
   'station-nightly-desktop-macos-aarch64.app.tar.gz.sig',
   'station-nightly-desktop-macos-aarch64.dmg',

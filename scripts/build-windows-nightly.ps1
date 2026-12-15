@@ -82,6 +82,10 @@ try {
   if ((Get-FileHash $manifests[0].FullName -Algorithm SHA256).Hash -ne $expectedHash) { throw 'Packaged build identity differs from staged source' }
   $packagedNode = @(Get-ChildItem $extracted -Depth 2 -File -Filter station-node.exe)
   if ($packagedNode.Count -ne 1) { throw 'Expected one packaged private Node executable' }
+  $runtimeHeader = Get-Content -Raw 'dist-desktop-wix-resources/installer-path-budget.nsh'
+  if ($runtimeHeader -notmatch '!define STATION_RUNTIME_SHA256 "([0-9a-f]{64})"') { throw 'Missing NSIS runtime digest' }
+  node scripts/lib/windows-runtime-check.cjs (Join-Path $packagedNode[0].DirectoryName 'node_modules') $Matches[1]
+  if ($LASTEXITCODE -ne 0) { throw 'Packaged dependencies differ from the staged runtime' }
   $nodeHash = (Get-FileHash src-desktop/binaries/station-node-x86_64-pc-windows-msvc.exe -Algorithm SHA256).Hash
   if ((Get-FileHash $packagedNode[0].FullName -Algorithm SHA256).Hash -ne $nodeHash) { throw 'Packaged private Node differs from the pinned staged executable' }
   if ($updaterSigned) {

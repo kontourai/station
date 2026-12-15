@@ -41,14 +41,30 @@ export interface WorkItemProviderResultVM {
 
 export interface WorkItemsListResponseVM {
   providers: WorkItemProviderResultVM[];
+  githubIssues?: WorkItemsListResponse['githubIssues'];
+}
+
+interface IssueSearch {
+  query: string;
+  page: number;
 }
 
 async function fetchWorkItemsJson(
   projectSlug: string,
+  issues?: IssueSearch,
+  signal?: AbortSignal,
 ): Promise<WorkItemsListResponse> {
   const apiBase = await _getApiBase();
+  const search = issues
+    ? '?' +
+      new URLSearchParams({
+        githubIssues: issues.query,
+        page: String(issues.page),
+      })
+    : '';
   const response = await authenticatedFetch(
-    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/work-items`,
+    `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/work-items${search}`,
+    { signal },
   );
   return readResult<WorkItemsListResponse>(
     response,
@@ -59,15 +75,16 @@ async function fetchWorkItemsJson(
 export function useWorkItemsQuery(
   projectSlug: string | null | undefined,
   config?: QueryConfig<WorkItemsListResponseVM>,
+  issues?: IssueSearch,
 ) {
   return useApiQuery<WorkItemsListResponseVM>(
-    ['work-items', projectSlug ?? ''],
-    async () => fetchWorkItemsJson(projectSlug!),
+    ['work-items', projectSlug ?? '', ...(issues ? [issues] : [])],
+    (signal) => fetchWorkItemsJson(projectSlug!, issues, signal),
     {
       ...config,
       enabled: !!projectSlug && (config?.enabled ?? true),
       staleTime: config?.staleTime ?? 15_000,
-      refetchInterval: config?.refetchInterval ?? 30_000,
+      refetchInterval: config?.refetchInterval ?? (issues ? undefined : 30_000),
     },
   );
 }
@@ -114,6 +131,7 @@ export function useWorkItemClaimQuery(
 // is re-read when the header mounts; nothing polls it.
 
 export interface StartTaskFromWorkItemInput {
+  githubIssueImport?: true;
   projectId: string;
   workItemRef: string;
   agentId?: string;

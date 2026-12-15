@@ -347,7 +347,16 @@ describe('release artifact inventory', () => {
     expect(inventory.variants.map((variant) => variant.id)).toEqual(
       releaseVariants(TAG).map((variant) => variant.id),
     );
-    expect(inventory.assets).toHaveLength(32);
+    expect(inventory.assets).toHaveLength(34);
+    for (const ext of ['deb', 'rpm']) {
+      expect(inventory.assets).toContainEqual(
+        expect.objectContaining({
+          name: `station-${TAG}-linux-x86_64.${ext}`,
+          role: 'primary',
+          variantId: `linux-x86_64-${ext}`,
+        }),
+      );
+    }
     expect(inventory.assets).toContainEqual(
       expect.objectContaining({
         name: 'station-updater-public-key.txt',

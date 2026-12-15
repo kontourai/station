@@ -1,0 +1,229 @@
+{
+  "revision": "3ae0fb042bfab8122f6dc275245ee7ce0830d2f1",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked Session relations and create handlers for access checks, optional shapingIssueRef, the stored selection and the fallback Source line. Accepted answer and open-issue checks still run.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts","src-server/routes/orchestration/github-issue-import.ts","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/chat/TaskProposalCard.tsx","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional SessionRelations field against its real readers. A selected issue takes precedence over model text and remains subject to GitHub admission.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the Session relations query return and proposal mutation. Callers omit the import pair when choosing an unlinked Task.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the editable default instructions through local, account-scoped saves and into the unsent draft. Reviewed omitted and changed sources and confirmation on the proposal card.","inputs":["docs/user/getting-started.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/components/chat/TaskProposalCard.tsx","src-ui/src/views/project-page/GitHubIssueImport.tsx","src-ui/src/views/project-page/IssueRefinement.tsx","src-ui/src/__tests__/TaskProposalFlow.test.tsx"]},
+
+    {"path":"docs/third-party/provider-icons.md","note":"Checked the three local masks against the cited Simple Icons commit, the importer and Task links. Reviewed plain-text fallbacks and domain checks in light and dark presentation.","inputs":["docs/third-party/provider-icons.md","src-ui/src/components/icons/TrackerBrand.tsx","src-ui/src/components/icons/TrackerBrand.css","src-ui/public/provider-icons/github.svg","src-ui/public/provider-icons/linear.svg","src-ui/public/provider-icons/jira.svg"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map against the new optional shaping preference and relation read. Existing Task graph, Project and room ownership is unchanged.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked citing API claims. The added optional issue field appears on already authorized Session relations only. Existing API envelope, Project, reference and chat access rules are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked citing API claims. The added optional issue field appears on already authorized Session relations only. Existing API envelope, Project, reference and chat access rules are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed references to the Task contracts. No required fields or new authority, only the operator-visible issue hint on Session relations.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed references to the Task contracts. No required fields or new authority, only the operator-visible issue hint on Session relations.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed references to the Task contracts. No required fields or new authority, only the operator-visible issue hint on Session relations.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified existing hook signatures and imports. The issue selection can be read through the existing typed Session relations response.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Verified existing hook signatures and imports. The issue selection can be read through the existing typed Session relations response.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the optional shapingIssueRef addition against readers and the documented Task graph. The Task lifecycle, link shape, room and dispatch rules remain unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the optional shapingIssueRef addition against readers and the documented Task graph. The Task lifecycle, link shape, room and dispatch rules remain unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional shapingIssueRef addition against readers and the documented Task graph. The Task lifecycle, link shape, room and dispatch rules remain unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional shapingIssueRef addition against readers and the documented Task graph. The Task lifecycle, link shape, room and dispatch rules remain unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the optional shapingIssueRef addition against readers and the documented Task graph. The Task lifecycle, link shape, room and dispatch rules remain unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the optional shapingIssueRef addition against readers and the documented Task graph. The Task lifecycle, link shape, room and dispatch rules remain unchanged.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed import validation against authenticated answer and first-person prompt. Existing routes, proposal verification, link identity and duplicate checks continue to apply.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed import validation against authenticated answer and first-person prompt. Existing routes, proposal verification, link identity and duplicate checks continue to apply.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed import validation against authenticated answer and first-person prompt. Existing routes, proposal verification, link identity and duplicate checks continue to apply.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed import validation against authenticated answer and first-person prompt. Existing routes, proposal verification, link identity and duplicate checks continue to apply.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Reviewed import validation against authenticated answer and first-person prompt. Existing routes, proposal verification, link identity and duplicate checks continue to apply.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed import validation against authenticated answer and first-person prompt. Existing routes, proposal verification, link identity and duplicate checks continue to apply.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed import validation against authenticated answer and first-person prompt. Existing routes, proposal verification, link identity and duplicate checks continue to apply.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the narrow optional runtime binding for the personal Station issue preview. It reads the first prompt prefix locally. Other route registrations, credential, device, hosting and delegation claims remain unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the new bounded first person prompt projection. The indexed lookup uses existing authorship and spilled text rules. It changes neither writes, schema, replay, task history, retention nor ledger migration.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped documentation from canonical changes. The retrieval and attribution interface remains intact.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked search and Project fixtures, source branding, the new unsent prompt and saved instructions. Start Task and starter work remain separate.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked search and Project fixtures, source branding, the new unsent prompt and saved instructions. Start Task and starter work remain separate.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked that Plan header coverage still verifies the exact link and now its GitHub mark. No change to history, room actions or work-chat navigation.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked that Plan header coverage still verifies the exact link and now its GitHub mark. No change to history, room actions or work-chat navigation.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed explicit link choices for mismatches and the unchanged acceptance and saved-brief path. The person still chooses whether to create a Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed explicit link choices for mismatches and the unchanged acceptance and saved-brief path. The person still chooses whether to create a Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed explicit link choices for mismatches and the unchanged acceptance and saved-brief path. The person still chooses whether to create a Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed explicit link choices for mismatches and the unchanged acceptance and saved-brief path. The person still chooses whether to create a Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed explicit link choices for mismatches and the unchanged acceptance and saved-brief path. The person still chooses whether to create a Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed explicit link choices for mismatches and the unchanged acceptance and saved-brief path. The person still chooses whether to create a Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Inspected the additional decorative vendor icon in the existing work item link. Plan placement, accessible link text, target, review and room controls are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the branding, customizable chat draft, direct add and secondary reference paths against the Project guide. No automated agent dispatch or remote writes.","inputs":["src-ui/src/views/project-page/GitHubIssueImport.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The personal operator can recover a GitHub reference from the first prompt line before acceptance. Search and live exact issue verification remain separate from this suggestion.","inputs":["src-server/routes/orchestration/github-issue-import.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The personal operator can recover a GitHub reference from the first prompt line before acceptance. Search and live exact issue verification remain separate from this suggestion.","inputs":["src-server/routes/orchestration/github-issue-import.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the exact issue rejection and the original ref accepted without an assistant Source line, alongside the existing answer access and brief saving assertions.","inputs":["src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts"]}
+  ]
+}
