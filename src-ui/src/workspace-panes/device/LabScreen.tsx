@@ -7,7 +7,7 @@ import { ErrorState } from '../../components/state';
 import { playVideo } from './lab-video';
 
 type Point = { x: number; y: number };
-export function LabScreen({
+export default function LabScreen({
   slot,
   scope,
   url,

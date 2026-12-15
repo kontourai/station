@@ -21,12 +21,14 @@ import {
   TimeGlyph,
   TrashGlyph,
 } from '../../components/icons/Glyph';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { Empty, ErrorState } from '../../components/state';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { DeviceThumbnail } from './DeviceThumbnail';
-import { LabScreen } from './LabScreen';
 import './DeviceLab.css';
+
+const loadLabScreen = () => import('./LabScreen');
 
 const providers = {
   local: [
@@ -435,12 +437,16 @@ function LabPanel({
                       viewing &&
                       viewing === slot.reservation?.id &&
                       slot.state === 'active' && (
-                        <LabScreen
+                        <LazyBoundary
                           key={viewing}
-                          scope={scope}
-                          url={url}
-                          slot={slot}
-                          onClose={() => setViewing(null)}
+                          load={loadLabScreen}
+                          pending={<small role="status">Opening screen…</small>}
+                          componentProps={{
+                            scope,
+                            url,
+                            slot,
+                            onClose: () => setViewing(null),
+                          }}
                         />
                       )}
                   </>
