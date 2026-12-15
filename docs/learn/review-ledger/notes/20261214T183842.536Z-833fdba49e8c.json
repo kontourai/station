@@ -1,0 +1,7 @@
+{
+  "revision": "eef2ab8d13ebf6d6b04a1ceb8e1ad452d494dd59",
+
+  "notes": [
+    {"path":"examples/headless-agent/README.md","note":"Checked the reviewer directory selection against the observed Muse process. Resolving the temporary root before dispatch handles the macOS /var symlink and keeps the exact launch-directory check.","inputs":["tests/helpers/independent-task-review.ts"]}
+  ]
+}

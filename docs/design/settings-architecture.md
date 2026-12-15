@@ -97,7 +97,7 @@ and compact switch sit beneath them.
 
 ## Experimental project tools
 
-Advanced → Developer tools reveals independent Flow delivery, Veritas readiness,
+Advanced → Developer tools reveals independent Account and usage, Flow delivery, Veritas readiness,
 Trust, Swipe actions, Station routes, Station updates, and Inbox row actions
 preview switches. Each starts off on this device and needs its own opt-in.
 Disabling Developer tools withdraws previews

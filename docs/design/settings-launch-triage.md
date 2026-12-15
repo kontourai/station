@@ -79,6 +79,7 @@ changed. No inventory item below is silently marked launch-hardened.
 | Restore device defaults (`reset-device-defaults`) | Keep | Resets the declared preference subset, not all local state; preserve account exclusions. | [source](../../src-ui/src/views/settings/station-reset.ts) |
 | Feature previews (`feature-previews`) | Simplify | Server-wide previews and device UI previews are separate stores; explain scope, avoid two competing catalogs. | [source](../../src-ui/src/views/settings/FeaturePreviewsSection.tsx) |
 | Enable developer tools (`enable-developer-tools`) | Keep | Reveals navigation and preview choices; turning it on enables no preview by itself. | [source](../../src-ui/src/views/SettingsView.tsx) |
+| Account and usage preview (`experimental-account`) | Gate (implemented) | Device opt-in separates identity, Station analytics and access without changing grants. | [source](../../src-ui/src/hooks/useAccountPreview.ts) |
 | Flow delivery preview (`experimental-flow`) | Gate (implemented) | Independent device opt-in; no live complete delivery/value qualification claimed. | [source](../../src-ui/src/hooks/useDeveloperFeatures.ts) |
 | Veritas readiness preview (`experimental-readiness`) | Gate (implemented) | Independent device opt-in; readiness output is not merge approval. | [source](../../src-ui/src/hooks/useDeveloperFeatures.ts) |
 | Trust preview (`experimental-trust`) | Gate (implemented) | Independent device opt-in; evidence display is not an independent trust verdict. | [source](../../src-ui/src/hooks/useDeveloperFeatures.ts) |

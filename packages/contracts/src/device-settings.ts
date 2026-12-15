@@ -515,7 +515,9 @@ export interface DeviceSettings {
    * /developer deep links keep working when off. Never had a prior key: Developer was previously always visible.
    */
   developerToolsEnabled: boolean;
+  accountDisplay?: Record<string, string>;
   /** Developer-only UI previews, independently opted in on this device. */
+  experimentalAccountEnabled?: boolean;
   experimentalFlowEnabled?: boolean;
   experimentalReadinessEnabled?: boolean;
   experimentalTrustEnabled?: boolean;
@@ -1366,6 +1368,24 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
+    key: 'accountDisplay',
+    scope: 'device',
+    descriptor: { kind: 'composite' },
+    label: 'Account appearance and usage views',
+    help: 'Keep display preferences and saved usage views on this device.',
+    description: 'Local account appearance and saved usage views.',
+    defaultValue: {},
+  }),
+  defineDeviceSetting({
+    key: 'experimentalAccountEnabled',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Account and usage preview',
+    help: 'Try separate account, usage and access pages on this device.',
+    description: 'Open your account menu to browse usage and manage access.',
+    defaultValue: false,
+  }),
+  defineDeviceSetting({
     key: 'experimentalFlowEnabled',
     scope: 'device',
     descriptor: { kind: 'boolean' },
@@ -1605,6 +1625,8 @@ export const PREFERENCE_DEVICE_KEYS = [
   'openLastStationOnLaunch',
   'terminalScreenReader',
   'developerToolsEnabled',
+  'accountDisplay',
+  'experimentalAccountEnabled',
   'experimentalFlowEnabled',
   'experimentalReadinessEnabled',
   'experimentalTrustEnabled',

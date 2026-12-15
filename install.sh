@@ -1524,8 +1524,11 @@ if [ -n "$public_manifest_url" ]; then
       if (!plainUrl(a.url)) refuse("portable artifact url is not a canonical HTTPS URL",5);
       Object.assign(values,{kind:"source",url:a.url,sha256:a.sha256});
     };
-    const verifyV2=(p)=>{
-      if (!exact(p,["artifacts","channel","launcherProtocol","nodeVersion","publishedAt","releaseTag","schemaVersion","sourceSha","version"])) refuse("manifest payload has an unexpected shape");
+    const verifyHost=(p)=>{
+      const keys=["artifacts","channel","launcherProtocol","nodeVersion","publishedAt","releaseTag","schemaVersion","sourceSha","version"];
+      if (p.schemaVersion===3) keys.splice(3,0,"minClientProtocol");
+      if (!exact(p,keys)) refuse("manifest payload has an unexpected shape");
+      if (p.schemaVersion===3&&(!Number.isSafeInteger(p.minClientProtocol)||p.minClientProtocol<1||p.minClientProtocol>9999)) refuse("invalid minimum client protocol");
       if (typeof p.channel!=="string"||!Object.hasOwn(shapes,p.channel)) refuse("invalid manifest channel");
       if (typeof p.version!=="string") refuse("invalid manifest version");
       if (!shapes[p.channel].test(p.version)) refuse("manifest channel does not match version");
@@ -1577,12 +1580,12 @@ if [ -n "$public_manifest_url" ]; then
       if (!crypto.verify(null,Buffer.from(canonical(p)),key,Buffer.from(envelope.signature,"base64"))) refuse("manifest signature did not verify",4);
       if (!isObject(p)) refuse("manifest payload has an unexpected shape");
       if (p.schemaVersion===1) verifyV1(p);
-      else if (p.schemaVersion===2) verifyV2(p);
+      else if (p.schemaVersion===2||p.schemaVersion===3) verifyHost(p);
       else refuse("unsupported manifest schema");
       if (p.channel!==expectedChannel) refuse(`manifest channel ${p.channel} does not match the expected channel ${expectedChannel}`,8);
       Object.assign(values,{channel:p.channel,releaseTag:p.releaseTag,version:p.version,sourceSha:p.sourceSha});
       process.stdout.write(`Verified the signed release manifest for Station ${p.releaseTag} (${p.channel}).\n`);
-      if (p.schemaVersion===2) {
+      if (p.schemaVersion===2||p.schemaVersion===3) {
         const artifact=p.artifacts.find((a)=>`${a.os}-${a.arch}`===hostTarget);
         if (!artifact) refuse(`the release manifest has no server archive for ${hostTarget}`,6);
         const protocol=Number(launcherProtocolText);

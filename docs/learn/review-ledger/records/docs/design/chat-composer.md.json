@@ -400,6 +400,10 @@
 
     "src-ui/src/hooks/useStationModelCatalog.ts",
 
+    "src-ui/src/components/chat/TaskProposalDetails.tsx",
+
+    "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx",
+
     "src-ui/src/components/voice/ChatVoiceCall.tsx",
 
     "src-ui/src/providers/voice/voicePlayback.ts"

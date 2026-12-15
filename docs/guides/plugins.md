@@ -1571,6 +1571,33 @@ an independently installed dependency merely by referencing it.
 
 ## Installation Flow
 
+### Diagnose a missing plugin screen
+
+Start with the [pane check](build-your-first-plugin.md#verify-the-pane-in-station)
+on the affected device. An Agent helping with setup should give the person
+the package path, intended Station, requested permissions, where to open the
+pane and one safe action with an expected result. Use `validate_plugin` and
+`propose_plugin_install` when available. Keep approvals with the person.
+Report package readiness, visible controls and any Chat handoff separately.
+
+| What you see | What to check |
+| --- | --- |
+| The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
+| No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
+| **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
+| **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
+| Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
+| The pane opens but Chat does nothing | Check the contributed Agent and model are available. Use the Agent's catalog slug or qualified plugin reference with `useSendToChat`. Confirm a conversation actually opens. |
+
+For a supervised local desktop app, check the authenticated responses from
+`GET /api/plugins/<name>/bundle.js` and `bundle.css` on that Station. Expect
+HTTP 200 with `application/javascript` and `text/css` respectively. A plugin
+without styles can return empty CSS. Desktop refuses JavaScript served as
+`text/plain`, even with a successful status. Record the status and media type
+only. Keep credentials, signed URLs and private input out of diagnostics.
+If the host serves the wrong type, update it and retest the same package.
+Keep the [desktop asset checks](#bundle-origins-and-csp) in place.
+
 ### CLI
 
 ```bash
@@ -1607,6 +1634,25 @@ need not, and cannot portably, name a connection id. A registry install
 **Engine** row and takes the same `agentEngines`, behind the
 `pluginRegistryAgentEngines` capability; see
 [registry install](../reference/api.md#install-plugin-from-registry).
+
+On a personal Station, enable **Plugin tools for external engines** in
+**Settings → Feature Previews** to let an installed Agent use its plugin's
+local stdio tools through Codex, OpenCode, Claude or an ACP engine that
+advertises HTTP MCP. Approve each tool for unattended use and start a new
+session. The preview is off by default. A wildcard or an approval for
+interactive chat alone gives no access through this gateway. Agents with
+**Ask me first** rules, delegated sessions, restricted networks and tenant
+sessions are excluded.
+
+Station runs the plugin and keeps its launch command and environment private.
+The engine receives tool descriptions and results, which may contain private
+data. Codex, OpenCode and compatible ACP engines receive a temporary loopback
+credential for one server and session. Treat these engines as trusted with
+that credential. Claude uses the SDK inside Station. Calls require an active
+turn and remain subject to Station policy. Removing a grant or disabling the
+preview blocks further calls. Start a new session after adding a grant,
+replacing a plugin or re-enabling the preview. A scheduled run can finish
+even if the engine refused a tool, so check the tool result in the conversation.
 
 Echo the preview's `grantRevision` for the parent and each dependency approval,
 as the [CLI installer](../../packages/cli/src/commands/install.ts) does. These
@@ -2174,15 +2220,19 @@ revoke existing identity links for configured adapters. A send already handed
 to the transport can finish and record its result.
 
 For a worked example, run the [offline Buzz thread experiment](integrating-station.md#offline-buzz-thread-experiment).
-The [version 1 adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
-receives only the workspace, channel, optional thread and text. The host must
-verify identity, membership and the exact reviewed thread separately. A
-channel binding can otherwise cover a thread without its own binding. Review
-changed package bytes, renew `chat.channels.register` and configure the host
-with the new digest before resuming. To disconnect a person, revoke the link
-and have the host check it on each send. To stop the entire adapter, set its
-kill switch or withdraw the grant. Installing a manifest alone cannot send
-a Buzz message.
+A reviewed-only [version 1 host adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
+supplies `readBuzzThread()` in place of the ordinary text sender. The host
+must verify the live viewer, complete audience and thread root and provide
+fresh, authorized Task facts to `runtime.chatApps.reviewBuzzTask`. Show the
+returned review before explicit confirmation. The core requires the linked
+operator's exact Project thread binding, rechecks the selection, and waits
+for acceptance or a verified echo. An enqueue ID alone leaves delivery
+unconfirmed. Ordinary custom adapters still own their receipt validation.
+
+Revoke the person’s link to disconnect them. Use the kill switch or withdraw
+the grant to stop the adapter. Review changed package bytes, renew
+`chat.channels.register` and configure the host with the new digest before
+resuming. Installing a manifest alone cannot send a Buzz message.
 
 See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 

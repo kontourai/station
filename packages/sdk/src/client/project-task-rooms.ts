@@ -343,9 +343,7 @@ export async function discoverProjectTaskRoom(
   opts?: ClientRequestOptions,
 ) {
   return parseOpen(
-    await envelope(
-      await authenticatedFetch(`${apiBase}${roomPath(taskId)}`, opts),
-    ),
+    await envelope(await getJson(`${apiBase}${roomPath(taskId)}`, opts)),
     taskId,
   );
 }
@@ -366,10 +364,7 @@ export async function fetchProjectTaskRoomHistory(
   const query = params.size ? `?${params}` : '';
   return parseProjectTaskRoomHistoryResponse(
     await envelope(
-      await authenticatedFetch(
-        `${apiBase}${roomPath(taskId, `/history${query}`)}`,
-        opts,
-      ),
+      await getJson(`${apiBase}${roomPath(taskId, `/history${query}`)}`, opts),
     ),
   );
 }
@@ -382,10 +377,7 @@ export async function fetchProjectTaskRoomDocument(
   const query = after ? `?after=${encodeURIComponent(after)}` : '';
   return parseDocument(
     await envelope(
-      await authenticatedFetch(
-        `${apiBase}${roomPath(taskId, `/document${query}`)}`,
-        opts,
-      ),
+      await getJson(`${apiBase}${roomPath(taskId, `/document${query}`)}`, opts),
     ),
   );
 }
@@ -485,12 +477,12 @@ export async function planProjectTaskRoomEdit(
 ) {
   return parseEditPlan(
     await envelope(
-      await authenticatedFetch(`${apiBase}${roomPath(taskId, '/edit-plan')}`, {
-        ...opts,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...opts?.headers },
-        body: JSON.stringify(input),
-      }),
+      await mutateJson(
+        `${apiBase}${roomPath(taskId, '/edit-plan')}`,
+        'POST',
+        opts,
+        input,
+      ),
     ),
   );
 }
@@ -502,12 +494,12 @@ export async function submitProjectTaskRoomBatch(
 ) {
   return parseBatch(
     await envelope(
-      await authenticatedFetch(`${apiBase}${roomPath(taskId, '/batches')}`, {
-        ...opts,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...opts?.headers },
-        body: JSON.stringify(input),
-      }),
+      await mutateJson(
+        `${apiBase}${roomPath(taskId, '/batches')}`,
+        'POST',
+        opts,
+        input,
+      ),
     ),
   );
 }
