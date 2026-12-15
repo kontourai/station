@@ -245,7 +245,7 @@ describe('the nightly workflow records what it ships', () => {
 describe('the desktop nightly workflow records what it ships (station#575)', () => {
   it('records desktop only after the desktop provider receipts and protected final receipt', () => {
     const publish = nightly.indexOf(
-      'name: Upload both desktops, then publish latest.json last',
+      'name: Upload all desktop packages, then publish latest.json last',
     );
     const providerReceipt = nightly.indexOf(
       'name: Record only a reported-success macOS provider state',
@@ -255,7 +255,10 @@ describe('the desktop nightly workflow records what it ships (station#575)', () 
     expect(providerReceipt).toBeGreaterThan(publish);
     expect(ledger).toBeGreaterThan(providerReceipt);
     expect(
-      stepBlock(nightly, 'Upload both desktops, then publish latest.json last'),
+      stepBlock(
+        nightly,
+        'Upload all desktop packages, then publish latest.json last',
+      ),
     ).toContain('node scripts/publish-nightly-desktop.mjs');
     const provider = stepBlock(
       nightly,
