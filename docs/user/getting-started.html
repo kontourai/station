@@ -115,7 +115,7 @@ Station shows the answer, stop, or failure
 <p>Station is open source and under active development. Check the <a href="https://github.com/kontourai/station/releases">release list</a> for current artifacts. Desktop updater channel tags and npm packages are separate from the signed portable release rings used by the installer below.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>Path</th><th>Platforms</th><th>Use it when</th></tr></thead><tbody><tr><td>Run from source</td><td>macOS, Linux</td><td>You want the current <code>main</code> branch and are comfortable with a Node.js checkout. Follow the <a href="https://github.com/kontourai/station/blob/main/docs/guides/development.md#local-runtime">developer guide</a>.</td></tr>
 <tr><td>Nightly server install</td><td>macOS, Linux, Windows (x64)</td><td>You want the newest signed <code>main</code> build as a local server you open in a browser. Use the one-line <a href="#install-nightly">Nightly install</a>.</td></tr>
-<tr><td>Nightly desktop build</td><td>macOS (Apple silicon), Windows (x64)</td><td>You want a native app for testing. Download it from the <a href="https://github.com/kontourai/station/releases/tag/nightly-desktop">Nightly desktop pre-release</a>; see <a href="#nightly-desktop-downloads">Nightly desktop downloads</a>.</td></tr></tbody></table></div>
+<tr><td>Nightly desktop build</td><td>macOS (Apple silicon), Windows (x64), Linux (x64)</td><td>You want a native app for testing. Download it from the <a href="https://github.com/kontourai/station/releases/tag/nightly-desktop">Nightly desktop pre-release</a>; see <a href="#nightly-desktop-downloads">Nightly desktop downloads</a>.</td></tr></tbody></table></div>
 <p>When a signed Stable portable release is available, <a href="#install-or-upgrade">Install Or Upgrade</a> is the macOS/Linux installer path. The remaining sections cover that install and the first-run UI.</p>
 <h2 id="install-nightly">Install Nightly</h2>
 <p>Nightly is built from <code>main</code> and published as signed prebuilt server archives. On macOS or Linux:</p>
@@ -144,7 +144,14 @@ $env:STATION_CHANNEL = 'nightly'; irm https://raw.githubusercontent.com/kontoura
 </li>
 <li>Windows (x64): <code>https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-windows-x86_64-setup.exe</code>
 </li>
+<li>Ubuntu or Debian (x64) uses the <a href="https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.deb">DEB package</a>.
+</li>
+<li>Fedora and other RPM distributions (x64) use the <a href="https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.rpm">RPM package</a>.
+</li>
+<li>For a portable Linux download (x64), get the <a href="https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.AppImage">AppImage</a>. Make it executable with <code>chmod +x station-nightly-linux-x86_64.AppImage</code> and run it.
+</li>
 </ul>
+<p>To update a DEB or RPM installation, install the newer package. The AppImage uses the signed in-app updater.</p>
 <p>The release also carries the same builds under versioned names (<code>station-&lt;version&gt;-…</code>), and versioned downloads of earlier builds; older ones may be removed once 30 newer builds have been published. Its <code>SHA256SUMS</code> lists the newest build's downloads under both names. Download it next to the installer and check it, for example <code>shasum -a 256 --ignore-missing -c SHA256SUMS</code> on macOS, <code>sha256sum --ignore-missing -c SHA256SUMS</code> on Linux, or compare <code>(Get-FileHash &lt;file&gt;).Hash</code> on Windows. A mismatch right after a new build is published means the two files are from different builds; download both again.</p>
 <p>The Windows installer is not publisher-signed yet (<a href="https://github.com/kontourai/station/issues/3591">#3591</a>). This applies to the Nightly installer and to the Windows MSI on tagged <a href="https://github.com/kontourai/station/releases">releases</a> (<code>station-v&lt;version&gt;-windows-x86_64.msi</code>), whose release records it as unsigned. When you run the downloaded installer, Microsoft Defender SmartScreen therefore shows &quot;Windows protected your PC&quot; with an unknown publisher; choose <strong>More info</strong>, then <strong>Run anyway</strong>. On Windows 11 with Smart App Control turned on, Windows can block the unsigned installer with no such option. The app's own updates are verified with Station's updater signing key.</p>
 <h2 id="before-you-install">Before You Install</h2>
