@@ -14446,6 +14446,49 @@ export class EventStore extends SessionListingReader {
     return rows.map((row) => row.thread_id);
   }
 
+  /** Only metadata for the requested sources. Do not read transcripts or wake providers. */
+  workMapSessions(ids: readonly string[]) {
+    const result = new Map<
+      string,
+      {
+        sessionId: string;
+        conversationId: string;
+        project?: string;
+        agent?: string;
+        title?: string;
+        status: string;
+        at: string;
+      }
+    >();
+    const read =
+      this.db.prepare(`SELECT s.thread_id, s.status, s.updated_at, h.title, h.project_slug, h.agent_slug
+      FROM provider_session_state s LEFT JOIN orchestration_conversation_history h ON h.thread_id=s.thread_id
+      WHERE s.thread_id IN (SELECT value FROM json_each(?)) AND COALESCE(s.ephemeral,0)=0`);
+    for (const row of read.all(JSON.stringify(ids))) {
+      const sessionId = String(row.thread_id);
+      result.set(sessionId, {
+        sessionId,
+        conversationId:
+          this.conversationForSession(sessionId)?.conversationId ?? sessionId,
+        project:
+          typeof row.project_slug === 'string' ? row.project_slug : undefined,
+        title: typeof row.title === 'string' ? row.title : undefined,
+        agent: typeof row.agent_slug === 'string' ? row.agent_slug : undefined,
+        status: String(row.status),
+        at: String(row.updated_at),
+      });
+    }
+    return result;
+  }
+
+  hasWorkSourceTurn(sessionId: string, turnId: string) {
+    return !!this.db
+      .prepare(
+        'SELECT 1 FROM orchestration_events WHERE thread_id=? AND turn_id=? LIMIT 1',
+      )
+      .get(sessionId, turnId);
+  }
+
   readSessionByThread(threadId: string): ProviderSession | undefined {
     const row = this.db
       .prepare(
