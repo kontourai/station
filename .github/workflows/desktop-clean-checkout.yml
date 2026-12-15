@@ -3,6 +3,11 @@ name: "PR: Desktop clean checkout"
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      linux_packages:
+        description: Inspect unsigned Linux Nightly packages only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,9 +46,61 @@ jobs:
       - run: npm run dependencies:ci
 
       - name: Verify clean-checkout desktop build
+        if: ${{ !inputs.linux_packages }}
         run: npm run verify:desktop-clean-checkout
 
+      - name: Inspect unsigned Linux packages without publishing
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.linux_packages }}
+        env:
+          STATION_CHANNEL: nightly
+          STATION_BUILD_VERSION: 0.2.0-nightly.20261215.1
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y rpm2cpio cpio
+          trap 'echo "Linux package check stopped at line $LINENO ($BASH_COMMAND)" >&2' ERR
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs';
+          const identity = {version: process.env.STATION_BUILD_VERSION, mainBinaryName: 'station-nightly'};
+          const output = process.env.RUNNER_TEMP;
+          writeFileSync(output + '/packages.json', JSON.stringify(identity));
+          writeFileSync(output + '/appimage.json', JSON.stringify({...identity,build:{beforeBuildCommand:'',features:['native-devtools','appimage-runtime']}}));
+          JS
+          (cd src-desktop && npx tauri build --target x86_64-unknown-linux-gnu --bundles deb,rpm --config tauri.nightly.conf.json --config "$RUNNER_TEMP/packages.json")
+          cp src-desktop/station-client-build.json "$RUNNER_TEMP/linux-build.json"
+          (cd src-desktop && npx tauri build --target x86_64-unknown-linux-gnu --bundles appimage --config tauri.nightly.conf.json --config tauri.linux-appimage.conf.json --config "$RUNNER_TEMP/appimage.json")
+          set -x
+          cmp src-desktop/station-client-build.json "$RUNNER_TEMP/linux-build.json"
+          git diff --exit-code
+          mkdir cohort-linux
+          bundle=src-desktop/target/x86_64-unknown-linux-gnu/release/bundle
+          base=cohort-linux/station-nightly-desktop-linux-x86_64
+          cp "$bundle"/deb/*.deb "$base.deb"
+          cp "$bundle"/rpm/*.rpm "$base.rpm"
+          cp "$bundle"/appimage/*.AppImage "$base.AppImage"
+          dpkg-deb -x "$base.deb" "$RUNNER_TEMP/deb"
+          mkdir "$RUNNER_TEMP/rpm" "$RUNNER_TEMP/appimage"
+          rpm2cpio "$base.rpm" | (cd "$RUNNER_TEMP/rpm" && cpio -idmu --quiet)
+          image="$PWD/$base.AppImage"
+          (cd "$RUNNER_TEMP/appimage" && "$image" --appimage-extract >/dev/null)
+          for root in "$RUNNER_TEMP/deb" "$RUNNER_TEMP/rpm" "$RUNNER_TEMP/appimage/squashfs-root"; do
+            ls -la "$root/usr/bin"
+            find "$root" -name station-build.json -o -name instance-registry-bridge.js -o -name command-station.js
+          done
+          for root in "$RUNNER_TEMP/deb" "$RUNNER_TEMP/rpm" "$RUNNER_TEMP/appimage/squashfs-root"; do
+            test -x "$root/usr/bin/station-node"
+            test -x "$root/usr/bin/station-nightly"
+            manifest=$(find "$root" -type f -name station-build.json)
+            node scripts/release-client-build-provenance.mjs verify --source-sha "$GITHUB_SHA" --expected "$RUNNER_TEMP/linux-build.json" --actual "$manifest"
+            runtime=$(dirname "$(dirname "$manifest")")
+            test -f "$runtime/dist-server/command-station.js"
+            test -f "$runtime/dist-server/instance-registry-bridge.js"
+            test -d "$runtime/node_modules"
+            test -d "$runtime/schemas/agent-plugins"
+          done
+          test "$runtime" = "$RUNNER_TEMP/appimage/squashfs-root/usr/share/Station"
+
   windows-bundle:
+    if: ${{ !inputs.linux_packages }}
     name: Windows NSIS packaging
     runs-on: windows-latest
     timeout-minutes: 120
