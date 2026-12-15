@@ -264,7 +264,17 @@
 
     "src-desktop/tauri.managed.conf.json",
 
-    "config/portable-server-node-runtime.json"
+    "config/portable-server-node-runtime.json",
+
+    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx",
+
+    "src-ui/src/components/first-run/DesktopSetup.tsx",
+
+    "src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx",
+
+    "src-ui/src/platform/native/desktopSetup.ts",
+
+    "src-ui/src/views/settings/SettingsOverview.tsx"
   ],
 
   "checks": [
