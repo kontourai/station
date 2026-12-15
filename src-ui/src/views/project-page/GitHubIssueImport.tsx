@@ -300,7 +300,7 @@ export function GitHubIssueImport({
               />
               <Button
                 type="submit"
-                pending={query.isFetching && !otherTrackerLink(text)}
+                pending={query.isFetching && text.trim() === search.query}
                 pendingLabel="Searching…"
               >
                 {otherTrackerLink(text) ? (

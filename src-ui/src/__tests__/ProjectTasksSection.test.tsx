@@ -12,6 +12,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -1345,9 +1346,10 @@ describe('ProjectTasksSection', () => {
       url: 'https://github.com/acme/widgets/issues/42',
       labels: ['bug'],
     };
-    function openImport(body = item.body) {
+    function openImport(body = item.body, isFetching = false) {
       showIssueImport = true;
       useWorkItemsQuery.mockImplementation((_slug, _options, search) => ({
+        isFetching,
         data: search
           ? {
               providers: [],
@@ -1373,6 +1375,15 @@ describe('ProjectTasksSection', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Import issue' }));
     }
+    test('submits a new search while the open issues are loading', async () => {
+      const user = userEvent.setup();
+      openImport(item.body, true);
+      await user.type(screen.getByRole('searchbox'), '42{Enter}');
+      expect(
+        useWorkItemsQuery.mock.calls.some((args) => args[2]?.query === '42'),
+      ).toBe(true);
+    });
+
     test('renders issue Markdown without fetching images or activating embedded HTML', async () => {
       openImport(
         [
