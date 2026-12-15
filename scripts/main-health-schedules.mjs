@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TRACKER_MARKER } from './main-health-comment-policy.mjs';
 
 /**
  * "The scheduled run never happened" for `main-health.yml` (owner decision:
@@ -239,13 +240,32 @@ export function renderOverdueBody({
     `Overdue after: ${hours(limitMs)} without a scheduled run`,
     ...(lastRunUrl ? [`Last scheduled run: ${lastRunUrl}`] : []),
     '',
-    "GitHub delivers this repository's schedules late and sparsely; this fires only past that tolerance. Check whether the workflow is disabled, its file fails to parse, or schedules have stopped. The next scheduled run closes this issue.",
+    "GitHub delivers this repository's schedules late and sparsely; this fires only past that tolerance. Check whether the workflow is disabled, its file fails to parse, or schedules have stopped. Recovery requires a successful scheduled run.",
   ].join('\n');
 }
 
 /** @param {unknown} body */
 export function isOverdueBody(body) {
   return String(body ?? '').startsWith(OVERDUE_MARKER);
+}
+
+/** @param {string} workflowName */
+export function dependencyAuditOwner(workflowName) {
+  return workflowName === 'Repo: Dependency advisory'
+    ? 'briananderson1222'
+    : null;
+}
+
+/**
+ * A late schedule and a failed scan share one tracker. Each reporter
+ * replaces only its own section, even after repeated manual attempts.
+ * @param {string} notice
+ * @param {string} failure
+ */
+export function withAuditFailure(notice, failure) {
+  const start = failure.indexOf(TRACKER_MARKER);
+  const header = notice.split(TRACKER_MARKER, 1)[0].trimEnd();
+  return start < 0 ? header : [header, failure.slice(start)].join('\n\n');
 }
 
 function workspaceRoot(workspace) {

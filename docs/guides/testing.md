@@ -603,8 +603,12 @@ an unrelated edit to the file does not postpone detection. GitHub fires
 this repository's schedules late and sparsely (largest gaps measured
 2026-10-17..11-16: 10.8 h for hourly crons, 15.8 h for six-hourly, 28.6 h for
 daily, 170 h for weekly), so the tolerance is 20 h, 20 h, 48 h and 14 days.
-Only a successful run triggered by its `schedule` closes a tracker that check opened. The
-check runs only when Main: Health runs, that is when some watched workflow
+Only a successful scheduled run can close a tracker opened for a missed
+schedule. For the [dependency audit](dependency-security.md), the overdue
+notice preserves the last failure. The recovery check verifies that the audit
+step itself succeeded and applies the usual one-day hold after a failure.
+
+The check runs only when Main: Health runs, that is when some watched workflow
 completes on `main`. Hourly `Nightly` and `Repo: Starved PR report` and every
 main push's secret scan normally trigger it many times a day; on a day when
 no watched workflow completes on `main` at all, nothing checks, and the next

@@ -17,8 +17,12 @@ A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
 run and source and asks the owner to separate findings from scan errors and
-coordinate one compatible repair. The next complete successful scan closes the
-tracker. The schedule is nominal, not a detection deadline.
+coordinate one compatible repair. After 20 hours without a scheduled run,
+Main: Health puts a notice above the last failure on the same tracker.
+It assigns the policy owner even if the schedule has never run. Check the
+workflow status and the linked run before dispatching a diagnostic scan.
+A manual run cannot clear a missed schedule. Recovery requires a successful
+scheduled audit of every scope and the usual day without a failed run.
 
 Stable RC/final publication requires a fresh blocking scan of the
 exact candidate graph. [The release gate](../../scripts/release-advisory-gate.mjs)
