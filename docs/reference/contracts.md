@@ -92,6 +92,14 @@ conversation as untrusted, for a new item rule that admits outside authors. A
 workflow-run delivery's failed start still has no reason. A surface should
 still read any `AutomationStartFailure` there.
 
+For stepped `dispatch-task` actions, optional `responsibility` binds a team
+label and portable Project ID to owner and reviewer principal IDs and
+membership revisions. `AutomationRuleList.teamRuns` maps verified rule IDs
+to current names and limits. `AutomationTaskMandate.teamRun` preserves the
+dispatch snapshot. Revocation causes include `team-access-changed` and
+`team-policy-unavailable`. The assigned reviewer is the recorded step answer
+principal. See [Steps](../design/automations.md#steps).
+
 `@kontourai/station-contracts/product-telemetry` owns the pure
 `isTelemetryPublisherId` validator used by config, CLI and receiver boundaries.
 It accepts the built-ins plus bounded legacy and registry-namespaced publisher
@@ -534,6 +542,20 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/workspace-terminal-pane` | Canonical terminal session Pane descriptor (`pane:builtin:workspace-terminal`), `terminal-pane:` plus 32 lowercase hexadecimal occurrence identity bound to one Project, instance constructor and pure canonical-instance check. The session it shows is the occurrence's stored record; nothing here grants terminal access. |
 | `@kontourai/station-contracts/workspace-pane-host-contract` | The transport-independent Pane-host capability interface: navigation, notices, confirmation, device facts, the optional Skill experience and the optional, occurrence-bound related-pane capability (`PaneRelatedPanesHost`, see [Related panes](sdk.md#related-panes)) |
 | `@kontourai/station-contracts/workspace-pane-host-contribution` | Package-level Pane-host actions and explicit owner-relative/default Agent selection |
+
+## Personal Work map
+
+[WorkSnapshot, WorkEdit and workSignal](../../packages/contracts/src/work-follow-up.ts)
+describe an owner-only projection and private reminder edits. Grouping changes
+presentation. A Task keeps its identity and creation time, and a PR keeps its
+provider, host, repository and reference. Several Tasks can refer to the same
+PR. A missing source leaves the saved reminder visible with its source removed
+from the response. Closing a reminder records another revision.
+
+Activity combines available timestamps with reminder history. It is a partial
+view of local evidence. An observed merge, a completed Task and acceptance of a
+particular revision are independent. The projection grants no access, publishes
+no transcript, and cannot assign, execute or accept work.
 
 ## Integration status and Task write-back
 

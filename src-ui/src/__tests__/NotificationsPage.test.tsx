@@ -321,12 +321,22 @@ test('a filter matching only Updates uses the Inbox empty label in Needs you', (
 
 test('an empty inbox says Nothing needs you', () => {
   mount();
+  expect(screen.queryByRole('button', { name: 'Work map' })).toBeNull();
   expect(screen.getByText('Nothing needs you')).toBeTruthy();
   expect(
     screen.getByText(
       'Approvals, questions, and finished or failed work land here.',
     ),
   ).toBeTruthy();
+});
+
+test('the Work map preview stays available when the Inbox has no notifications', async () => {
+  previews = [{ id: 'work-follow-up', enabled: true }];
+  mount();
+  const button = await screen.findByRole('button', { name: 'Work map' });
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByText('No notifications')).toBeTruthy();
+  expect(screen.queryByText('Nothing needs you')).toBeNull();
 });
 
 test('tabs All, Needs you and Snoozed replace category chips and dates', () => {

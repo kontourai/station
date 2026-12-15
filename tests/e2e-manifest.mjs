@@ -397,6 +397,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/model-visibility.spec.ts',
     'tests/pull-request-review.spec.ts',
     'tests/conversation-pull-request-links.spec.ts',
+    'tests/work-follow-up.spec.ts',
     'tests/image-preview-inspection.spec.ts',
     'tests/pdf-canvas-preview.spec.ts',
     'tests/diagnostics-bundle.spec.ts',
@@ -2200,6 +2201,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Production review panel, shared diff renderer, SDK and confirmation dialog; exact provider HTTP fixtures verify revision-bound writes, uncertainty and retained drafts in desktop dark and phone light presentations. No live forge or shared writes.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/work-follow-up.spec.ts',
+    bucket: 'product',
+    surface: 'Personal Work map and Task room navigation',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Production Work map with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
     exceptions: [],
   },
   {

@@ -146,9 +146,19 @@ describe('Bedrock check receipts', () => {
     const result = await service.testConnection('bedrock-1');
 
     expect(result.healthy).toBe(false);
-    expect(result.reason).toContain('security token');
+    const reason = 'The provider refused these settings.';
+    expect(result.reason).toBe(reason);
+    expect(service.getModelConnectionCheck('bedrock-1')).toMatchObject({
+      status: 'failed',
+      source: 'explicit-test',
+      reason,
+    });
     const [view] = await service.listModelConnections();
-    expect(view?.readinessEvidence?.check?.status).toBe('failed');
+    expect(view?.readinessEvidence?.check).toMatchObject({
+      status: 'failed',
+      source: 'catalog-discovery',
+      reason,
+    });
     expect(service.checkGatedModelConnectionIds()).toEqual(
       new Map([['bedrock-1', 'failed']]),
     );

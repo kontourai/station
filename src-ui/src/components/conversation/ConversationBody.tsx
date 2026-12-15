@@ -153,10 +153,7 @@ import { latestSideChatSource } from '../chat-dock/sideChat';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
-import {
-  ContextPercentage,
-  ConversationStats,
-} from '../conversation-stats/ConversationStats';
+import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -209,6 +206,13 @@ function EmptyTranscriptStatus({
   );
 }
 
+// The context meter stays live. Load the panel and its queries together on demand.
+const loadConversationStats = () =>
+  import('../conversation-stats/ConversationStats').then(
+    ({ ConversationStats }) => ({
+      default: ConversationStats,
+    }),
+  );
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
 const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
@@ -885,27 +889,17 @@ function LiveConversationBody({
   );
   // A history or continuation read failed: what the session record last said
   // (Running, background work) is no longer current proof.
-  const workObservation = useWorkObservation(
-    activeSession.conversationId ?? activeSession.id,
-    station,
-  );
+  const conversationKey = activeSession.conversationId ?? activeSession.id;
+  const workObservation = useWorkObservation(conversationKey, station);
   useEffect(() => {
     if (
       unverifiedOpen &&
       !activeSession.replay &&
-      workObservation?.unavailable(
-        activeSession.conversationId ?? activeSession.id,
-      ) === undefined
+      workObservation?.unavailable(conversationKey) === undefined
     ) {
-      workObservation?.failed(activeSession.conversationId ?? activeSession.id);
+      workObservation?.failed(conversationKey);
     }
-  }, [
-    workObservation,
-    unverifiedOpen,
-    activeSession.conversationId,
-    activeSession.id,
-    activeSession.replay,
-  ]);
+  }, [workObservation, unverifiedOpen, conversationKey, activeSession.replay]);
   const observationUnavailable =
     unverifiedOpen ||
     Boolean(
@@ -1028,6 +1022,9 @@ function LiveConversationBody({
     // so its retained rows stay (station#2530).
     stickyTranscriptRef.current.messages = [];
   }
+  const readOnlyTranscript = Boolean(
+    activeSession.replay || connectionRecord?.readOnly,
+  );
   const displayedTranscriptMessages =
     transcript.messages.length > 0
       ? transcript.messages
@@ -1575,10 +1572,7 @@ function LiveConversationBody({
     try {
       if (station && station.routeKind !== 'host')
         throw new MemoryContinuationUnsupportedError();
-      await continueAfterMemoryExhaustion(
-        activeSession.conversationId ?? activeSession.id,
-        apiBase,
-      );
+      await continueAfterMemoryExhaustion(conversationKey, apiBase);
     } catch (error) {
       if (error instanceof MemoryContinuationUnsupportedError) {
         await runRecoveredTurn(
@@ -1590,8 +1584,7 @@ function LiveConversationBody({
       surfaceRecoveryFailure(error);
     }
   }, [
-    activeSession.conversationId,
-    activeSession.id,
+    conversationKey,
     apiBase,
     station,
     runRecoveredTurn,
@@ -1692,6 +1685,9 @@ function LiveConversationBody({
   );
 
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
+  const executionThreadId = readOnlyTranscript
+    ? undefined
+    : (activeSession.currentSessionId ?? activeSession.id);
   const replyDraftTarget = useMemo(() => {
     if (
       !agent ||
@@ -1701,13 +1697,12 @@ function LiveConversationBody({
       resolvingOpen ||
       queueEditing ||
       busyWaitBlocksSend ||
-      connectionRecord?.readOnly ||
-      activeSession.replay
+      executionThreadId === undefined
     )
       return null;
     return {
-      conversationId: activeSession.conversationId ?? activeSession.id,
-      sessionId: activeSession.currentSessionId ?? activeSession.id,
+      conversationId: conversationKey,
+      sessionId: executionThreadId,
       draftReferences:
         visibilityFlags.has('draft-references') &&
         (!station || station.routeKind === 'host'),
@@ -1715,10 +1710,8 @@ function LiveConversationBody({
         if (
           station?.isCurrent() === false ||
           mentionRequestScope?.isCurrent() === false ||
-          (page.conversationId !==
-            (activeSession.conversationId ?? activeSession.id) &&
-            page.reference.sessionId !==
-              (activeSession.currentSessionId ?? activeSession.id)) ||
+          (page.conversationId !== conversationKey &&
+            page.reference.sessionId !== executionThreadId) ||
           !chatInput.textareaRef.current
         )
           return false;
@@ -1745,11 +1738,8 @@ function LiveConversationBody({
     resolvingOpen,
     queueEditing,
     busyWaitBlocksSend,
-    connectionRecord?.readOnly,
-    activeSession.replay,
-    activeSession.conversationId,
-    activeSession.id,
-    activeSession.currentSessionId,
+    conversationKey,
+    executionThreadId,
     station,
     mentionRequestScope,
     chatInput.handleInputChange,
@@ -2246,37 +2236,31 @@ function LiveConversationBody({
     : undefined;
   const content = (
     <SessionRewindProvider
-      executionThreadId={
-        activeSession.replay || connectionRecord?.readOnly
-          ? undefined
-          : (activeSession.currentSessionId ?? activeSession.id)
-      }
+      executionThreadId={executionThreadId}
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
       {!activeSession.replay && (
-        <CoordinatorToolsNotice
-          conversationId={activeSession.conversationId ?? activeSession.id}
-        />
+        <CoordinatorToolsNotice conversationId={conversationKey} />
       )}
       {showStatsPanel && (
-        <ConversationStats
-          agentSlug={activeSession.agentSlug}
-          conversationId={activeSession.conversationId || ''}
-          apiBase={apiBase}
-          isVisible={showStatsPanel}
-          onToggle={() => setShowStatsPanel(!showStatsPanel)}
-          messageCount={activeSession.messages.length}
-          showContextCache={showContextCache}
-          engineMcpServers={activeSession.engineMcpServers}
-          engineMcpReconnect={activeSession.engineMcpReconnect === true}
-          engineMcpComplete={activeSession.engineMcpComplete === true}
-          engineName={activeAcpConnection?.name}
-          executionThreadId={
-            activeSession.replay || connectionRecord?.readOnly
-              ? undefined
-              : (activeSession.currentSessionId ?? activeSession.id)
-          }
+        <LazyBoundary
           key={`${activeSession.conversationId || activeSession.agentSlug}-${activeSession.orchestrationStatus || activeSession.status}`}
+          load={loadConversationStats}
+          pending={null}
+          componentProps={{
+            agentSlug: activeSession.agentSlug,
+            conversationId: activeSession.conversationId || '',
+            apiBase,
+            isVisible: showStatsPanel,
+            onToggle: () => setShowStatsPanel(false),
+            messageCount: activeSession.messages.length,
+            showContextCache,
+            engineMcpServers: activeSession.engineMcpServers,
+            engineMcpReconnect: activeSession.engineMcpReconnect === true,
+            engineMcpComplete: activeSession.engineMcpComplete === true,
+            engineName: activeAcpConnection?.name,
+            executionThreadId,
+          }}
         />
       )}
       {historyFailure &&
@@ -2369,7 +2353,7 @@ function LiveConversationBody({
           apiBase={apiBase}
           requestScope={mentionRequestScope}
           routeKind={station?.routeKind}
-          readOnly={Boolean(activeSession.replay || connectionRecord?.readOnly)}
+          readOnly={readOnlyTranscript}
           session={activeSession}
         >
           <LazyBoundary
@@ -2378,6 +2362,8 @@ function LiveConversationBody({
             shareAcrossMounts
             componentProps={{
               activeSession: renderedSession,
+              followUpEnabled:
+                visibilityFlags.has('work-follow-up') && !readOnlyTranscript,
               recordAgents: agents,
               suppressStreamingRow: transcript.openTurnProjected,
               fontSize: chatFontSize,
@@ -2430,9 +2416,8 @@ function LiveConversationBody({
               onOpenBackgroundTasks,
               liveStatusUnavailable: activeSession.replay
                 ? observationUnavailable
-                : (workObservation?.unavailable(
-                    activeSession.conversationId ?? activeSession.id,
-                  ) ?? observationUnavailable),
+                : (workObservation?.unavailable(conversationKey) ??
+                  observationUnavailable),
               accountableHuman,
               owner,
               onQuote: quoteMessage,
@@ -3297,6 +3282,7 @@ function LiveConversationBody({
           componentProps={{
             sessionId: activeSession.id,
             onForkFromTurn: forkFromTurn,
+            showOutline: visibilityFlags.has('work-follow-up'),
           }}
         />
       ) : activeSession.replay ? (

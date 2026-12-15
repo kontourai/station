@@ -73,8 +73,33 @@ afterEach(() => {
 });
 
 test('mounted history controls seek canonical replay turns, fork with durable identity, and return to the untouched live chat', async () => {
+  const first = turn('turn-1', 'First question', 1);
+  const call = (
+    id: string,
+    second: number,
+    completed: boolean,
+  ): OrchestrationEvent => {
+    const base = {
+      threadId: 'durable-session',
+      turnId: 'turn-1',
+      provider: 'codex' as const,
+      createdAt: `2026-09-20T00:01:${second}Z`,
+      itemId: id,
+      toolCallId: id,
+      toolName: id,
+    };
+    return completed
+      ? { ...base, method: 'tool.completed', status: 'success' }
+      : { ...base, method: 'tool.started' };
+  };
   const events = [
-    ...turn('turn-1', 'First question', 1),
+    first[0]!,
+    call('Search', 10, false),
+    call('Inspect', 12, false),
+    call('Inspect', 15, true),
+    call('Search', 22, true),
+    call('Missing', 24, false),
+    { ...first[1]!, createdAt: '2026-09-20T00:01:30Z' },
     ...turn('turn-2', 'Second question', 2),
   ];
   page.mockResolvedValue({
@@ -143,6 +168,7 @@ test('mounted history controls seek canonical replay turns, fork with durable id
   const onFork = vi.fn();
   render(
     <ConversationTimeline
+      showOutline
       sessionId={replay.replayId}
       onForkFromTurn={onFork}
     />,
@@ -155,6 +181,15 @@ test('mounted history controls seek canonical replay turns, fork with durable id
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Previous turn' }));
   expect(screen.getByText('1 of 2 user turns')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Timing' }));
+  expect(screen.getByRole('button', { name: /Search.*12s/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Missing.*Unknown/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Inspect.*3s/ }));
+  expect(replay.player.lastObservation?.cursor.index).toBe(3);
+  fireEvent.click(screen.getByRole('button', { name: 'Outline' }));
+  fireEvent.click(screen.getByRole('button', { name: /2 Second question/ }));
+  expect(screen.getByText('2 of 2 user turns')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /1 First question/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Fork from here…' }));
   expect(onFork).toHaveBeenCalledWith(
     expect.objectContaining({

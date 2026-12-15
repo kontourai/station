@@ -49,6 +49,7 @@ import { useProjects } from '../contexts/ProjectsContext';
 import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import {
   afterInitialStartup,
   initialStartupIsActive,
@@ -58,6 +59,7 @@ import {
   attentionKindLabel,
   notificationCategoryLabel,
 } from '../utils/notificationLabels';
+import { LazyWorkMap } from '../views/work-follow-up/LazyWorkMap';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,
@@ -76,6 +78,7 @@ export function NotificationsPage() {
   const { projects } = useProjects();
   const mobile = useIsMobile();
   const inbox = useAttentionInbox();
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const current = inbox.authority?.isCurrent();
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
@@ -240,6 +243,7 @@ export function NotificationsPage() {
           <SettingsGlyph />
         </IconButton>
       </PageFrameActions>
+      {workMap && <LazyWorkMap />}
       <div
         className={`notifications-page__filter-row${mobile ? ' notifications-page__filter-row--mobile' : ''}`}
       >
@@ -383,8 +387,14 @@ export function NotificationsPage() {
                       showEmpty && !narrowed && !snoozedCount ? (
                         <Empty
                           variant="prominent"
-                          label="Nothing needs you"
-                          description={INBOX_EMPTY_DESCRIPTION}
+                          label={
+                            workMap ? 'No notifications' : 'Nothing needs you'
+                          }
+                          description={
+                            workMap
+                              ? 'No pending notifications or requests.'
+                              : INBOX_EMPTY_DESCRIPTION
+                          }
                         />
                       ) : undefined
                     }
