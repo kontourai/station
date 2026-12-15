@@ -20369,7 +20369,7 @@ export function configureDevicePairingHostRoutes(
       !currentDeviceAccessApproval(c, request) &&
       !operatorSession(request)
     )
-      return c.json({ error: 'authentication_required' }, 401);
+      return operatorRequired(c, 'operator_session_required');
     const fixed = await fixedAllowedAddresses();
     c.header('Cache-Control', 'no-store');
     return c.json({
