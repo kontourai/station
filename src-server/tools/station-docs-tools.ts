@@ -10,7 +10,7 @@ const STATION_DOCS_TOOLS = [
     name: 'list_station_docs_topics',
     title: 'Browse documentation',
     description:
-      "List topics in Station's SHIPPED DOCUMENTATION, including the architecture learning tree. Filter parentId to manual, architecture, or a branch id returned by this tool. Returns bundled documentation, never live state: it cannot tell you what exists on this Station.",
+      "List manual and architecture learning tree topics in Station's SHIPPED DOCUMENTATION, never live state.",
     group: 'Documentation',
     readOnly: true,
   },
@@ -18,7 +18,7 @@ const STATION_DOCS_TOOLS = [
     name: 'get_station_docs_topic',
     title: 'Read documentation',
     description:
-      "Read one topic of Station's SHIPPED DOCUMENTATION by id (use list_station_docs_topics for the ids). Returns bundled documentation, never live state: it describes how Station works in general, not this Station's agents, runs, or settings.",
+      "Read one topic from Station's SHIPPED DOCUMENTATION, never live state. Get ids from list_station_docs_topics.",
     group: 'Documentation',
     readOnly: true,
   },
@@ -26,7 +26,7 @@ const STATION_DOCS_TOOLS = [
     name: 'search_station_docs',
     title: 'Search documentation',
     description:
-      "Ranked search across Station's SHIPPED DOCUMENTATION, best match first. Returns bundled documentation topics, never live state: it searches Station's manual, not this Station's data.",
+      "Search Station's SHIPPED DOCUMENTATION, never live state. Returns topics ranked best match first.",
     group: 'Documentation',
     readOnly: true,
   },
@@ -73,7 +73,7 @@ export function createStationDocsToolServer(
           .string()
           .optional()
           .describe(
-            'Optional parent topic id, such as architecture or architecture-execution.',
+            'Filter by manual, architecture or a listed branch id such as architecture-execution.',
           ),
       }),
     },

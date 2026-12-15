@@ -6,7 +6,6 @@ import {
 import { Input } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
-import { GlobeGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -157,7 +156,7 @@ export function AllowedAddresses({
           {data.addresses.map((address) => (
             <PageRow
               key={address.origin}
-              icon={<GlobeGlyph />}
+              className="page-row--control-inline"
               title={<code className="station-address">{address.origin}</code>}
               description={describeAddress(address, data.viewerCanChange)}
               control={
@@ -181,7 +180,7 @@ export function AllowedAddresses({
             <div className="station-address-field">
               <form
                 noValidate
-                className="station-address-add"
+                className="page__search-row"
                 onSubmit={(event) => {
                   event.preventDefault();
                   const origin = draft.trim();

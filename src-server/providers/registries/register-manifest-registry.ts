@@ -5,6 +5,7 @@ import {
   registerIntegrationRegistryProvider,
   registerPluginRegistryProvider,
 } from './registry.js';
+import { DISTRIBUTION_PLUGINS } from './registry-source-configuration.js';
 
 const manifestRegistrySourceLabels = {
   bundled: BUNDLED_MANIFEST_REGISTRY_SOURCE,
@@ -40,4 +41,8 @@ export function registerManifestRegistryProvider(
     provider,
     manifestRegistrySourceLabels[origin],
   );
+  // Register only the plugin face. The starter catalog still owns the
+  // integration and Agent providers, which have a single active registration.
+  const plugins = provider.distributionPlugins();
+  if (plugins) registerPluginRegistryProvider(plugins, DISTRIBUTION_PLUGINS);
 }

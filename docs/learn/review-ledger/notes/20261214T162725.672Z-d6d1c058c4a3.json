@@ -1,0 +1,15 @@
+{
+  "revision": "99e0e0082e39e58aa4fbe9cb40ef9651c1aad986",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Compared the toolbar change with the connection and machine identity descriptions, sidebar focus review and Help warm-up behavior. Only the preview avatar moves behind a lazy boundary. The button stays mounted with the same accessible name and click handler. Station switching, Help timing, drawer dismissal and focus targets are unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the toolbar change with the connection and machine identity descriptions, sidebar focus review and Help warm-up behavior. Only the preview avatar moves behind a lazy boundary. The button stays mounted with the same accessible name and click handler. Station switching, Help timing, drawer dismissal and focus targets are unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Compared the toolbar change with the connection and machine identity descriptions, sidebar focus review and Help warm-up behavior. Only the preview avatar moves behind a lazy boundary. The button stays mounted with the same accessible name and click handler. Station switching, Help timing, drawer dismissal and focus targets are unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced the split into SidebarAccountMenu. The same footer button owns open state, active route, trigger ref and dismissal. The settings shortcut, canonical paths, Help return target and navigation callbacks are now loaded with ProfileMenu. No change to settings ownership or pane relationships.","inputs":["src-ui/src/components/project-sidebar/SidebarAccountControl.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced the split into SidebarAccountMenu. The same footer button owns open state, active route, trigger ref and dismissal. The settings shortcut, canonical paths, Help return target and navigation callbacks are now loaded with ProfileMenu. No change to settings ownership or pane relationships.","inputs":["src-ui/src/components/project-sidebar/SidebarAccountControl.tsx"]}
+  ]
+}

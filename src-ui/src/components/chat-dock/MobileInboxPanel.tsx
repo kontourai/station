@@ -22,8 +22,8 @@ import {
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
-import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
+import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 

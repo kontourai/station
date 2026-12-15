@@ -5394,16 +5394,17 @@ export class StationRuntime {
                   memory: () => this.orchestrationEventStore?.taskMemoryStore(),
                   mayReadProject: (projectId, actorId) =>
                     actorId === LOCAL_OPERATOR_PRINCIPAL_ID ||
-                    Boolean(
-                      this.projectMembership?.service
-                        .admissionsForResolvedPrincipal(actorId)
-                        .some(
-                          (entry) =>
-                            entry.scope.localProjectId === projectId &&
-                            entry.member.status === 'active' &&
-                            entry.member.actions.includes('view'),
-                        ),
-                    ),
+                    (isDeploymentAccountPrincipalId(actorId) &&
+                      Boolean(
+                        this.projectMembership?.service
+                          .admissionsForResolvedPrincipal(actorId)
+                          .some(
+                            (entry) =>
+                              entry.scope.localProjectId === projectId &&
+                              entry.member.status === 'active' &&
+                              entry.member.actions.includes('view'),
+                          ),
+                      )),
                   mayReadTask: (taskId, actorId, shares) =>
                     readLearningTaskSource(taskId, actorId, {
                       operatorInPerson: actorId === LOCAL_OPERATOR_PRINCIPAL_ID,

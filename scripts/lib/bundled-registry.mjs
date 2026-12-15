@@ -18,7 +18,9 @@ export function stageBundledRegistry({ projectRoot, outputRoot }) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (manifest.version !== 1)
     throw new Error('Bundled registry must use manifest version 1');
-  const roots = new Set([MANIFEST]);
+  // Ship only reviewed catalog metadata. Remote plugin code is acquired
+  // through the usual preview and consent flow when a person selects it.
+  const roots = new Set([MANIFEST, 'examples/registry/kontour.json']);
   for (const entries of Object.values(manifest).filter(Array.isArray)) {
     for (const entry of entries) {
       if (typeof entry.source !== 'string')

@@ -106,12 +106,11 @@ function producerLayout(tag: string, channel: 'preview' | 'stable'): Layout {
       'msi',
       'msi.zip',
     ),
-    'station-desktop-linux-x86_64': desktop(
-      'linux',
-      'x86_64',
-      'AppImage',
-      'AppImage.tar.gz',
-    ),
+    'station-desktop-linux-x86_64': [
+      ...desktop('linux', 'x86_64', 'AppImage', 'AppImage.tar.gz'),
+      `station-${tag}-linux-x86_64.deb`,
+      `station-${tag}-linux-x86_64.rpm`,
+    ],
     'station-portable': [
       'station-portable.tar.gz',
       'station-portable.tar.gz.sha256',
