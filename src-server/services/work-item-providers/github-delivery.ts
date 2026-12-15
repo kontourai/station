@@ -123,6 +123,13 @@ export async function githubDelivery(
     actorId: String(person.id),
     observed,
     current: scope.current,
+    async hasStatusLabel(to: WorkItemCanonicalStatus) {
+      const label = `status:${to}`;
+      const exact = await get(
+        `repos/${slug}/labels/${encodeURIComponent(label)}`,
+      ).catch(() => undefined);
+      return z.object({ name: z.literal(label) }).safeParse(exact).success;
+    },
     async prepare(input: WorkItemMutationRequest) {
       const rendered = await createGithubMutationRenderer().mutate(input, {
         observed: observed.observed,
@@ -148,6 +155,18 @@ export async function githubDelivery(
       )
         throw new Error('Wrong GitHub target.');
       return async () => {
+        // Flow label plans are advisory. Check the issue again after the
+        // potentially slow gate and kept-PR reads, before invoking gh.
+        const latest = await observe();
+        if (
+          latest.status !== 'observed' ||
+          latest.item.source_provider.state !== 'OPEN' ||
+          latest.item.source_provider.node_id !==
+            observed.item.source_provider.node_id ||
+          latest.observed.status !== observed.observed.status ||
+          !latest.supported_operations.some((op) => op === input.operation)
+        )
+          return 'rejected' as const;
         const viewer = await account().catch(() => undefined);
         if (!viewer || viewer.id !== person.id || viewer.login !== person.login)
           return 'rejected' as const;

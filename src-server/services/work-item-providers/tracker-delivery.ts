@@ -208,6 +208,9 @@ export async function prepareDelivery(
     !(await source.gatesPassed(task, current))
   )
     preview.blocked = 'Review needs current passing Task gates.';
+  else if (moving && to && !(await provider.hasStatusLabel(to)))
+    preview.blocked =
+      'Could not verify the destination status label in this repository.';
   else if (moving && to && from)
     execute = await provider.prepare({
       ...base,
@@ -257,12 +260,13 @@ export async function sendDelivery(
   };
   const previous = store
     .list(admission)
-    .findLast(
+    .filter(
       (row) =>
         row.target.kind === 'tracker' &&
         row.target.destination === target.destination &&
         row.target.action.endsWith(` · ${key}`),
-    );
+    )
+    .at(-1);
   if (
     previous &&
     (previous.state !== 'failed' ||

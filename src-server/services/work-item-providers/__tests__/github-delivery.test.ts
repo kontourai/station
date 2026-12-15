@@ -42,6 +42,7 @@ async function fixture() {
     project: 'demo',
     lost: false,
     stable: true,
+    hasTarget: true,
     receiptAuthor: 0,
     summary: '',
     gates: false,
@@ -56,6 +57,16 @@ async function fixture() {
     if (args[0] === 'api') {
       reads++;
       const path = args.at(-1);
+      if (path?.startsWith('repos/acme/demo/labels/')) {
+        return {
+          stdout: JSON.stringify({
+            name: state.hasTarget
+              ? decodeURIComponent(path.split('/').at(-1)!)
+              : 'blocked',
+          }),
+          stderr: '',
+        };
+      }
       if (path === 'repos/acme/demo/issues/4/comments?per_page=100') {
         return {
           stdout: JSON.stringify([
@@ -396,4 +407,13 @@ test('only readable kept PRs can be posted and an unverified merge blocks a resu
   expect(result.data?.blocked).toContain('Verify all kept');
   expect((await f.post(result.data!.revision, '', 'result')).status).toBe(200);
   expect(f.writes).toHaveLength(1);
+});
+
+test('a missing destination label cannot authorize a swap', async () => {
+  const f = await fixture();
+  f.state.hasTarget = false;
+  const preview = await f.post(undefined, '');
+  expect(preview.data?.blocked).toContain('destination status label');
+  expect((await f.post(preview.data!.revision, '')).status).toBe(200);
+  expect(f.writes).toHaveLength(0);
 });
