@@ -43,7 +43,7 @@ type DrillDownType = 'model' | 'agent' | null;
  * reading as complete when engine sessions exist (see
  * `describeDailyHistoryGap`).
  */
-function UsagePeriodSection({ from, to }: { from: string; to: string }) {
+export function UsagePeriodSection({ from, to }: { from: string; to: string }) {
   const { data, error, refetch } = useActivityUsageQuery(from, to);
   const showEstimates = useShowEstimatedCosts();
 
@@ -156,7 +156,11 @@ function UsagePeriodSection({ from, to }: { from: string; to: string }) {
   );
 }
 
-export function UsageStatsPanel() {
+export function UsageStatsPanel({
+  lifetimeOnly = false,
+}: {
+  lifetimeOnly?: boolean;
+} = {}) {
   const { usageStats, loading, error, refresh } = useAnalytics();
   const models = useModels();
   const agents = useAgents();
@@ -214,7 +218,9 @@ export function UsageStatsPanel() {
       {usageStats?.snapshot?.projection !== 'retained-source-v1' && (
         <p className="usage-period-note">Older summary · rebuild to refresh.</p>
       )}
-      <UsagePeriodSelector value={period} onChange={setPeriod} />
+      {!lifetimeOnly && (
+        <UsagePeriodSelector value={period} onChange={setPeriod} />
+      )}
 
       {range ? (
         <UsagePeriodSection from={range.from} to={range.to} />

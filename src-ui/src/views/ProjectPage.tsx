@@ -186,6 +186,7 @@ export function ProjectPage({ slug }: { slug: string }) {
       <MemberProjectPage
         project={projectQuery.data as MemberProjectView}
         requestScope={requestScope}
+        supportsPublishedLessons={!selectedNativeRelay}
       />
     );
   }

@@ -751,11 +751,38 @@ for requirements, limits and error recovery.
 
 ## Developer tools
 
+**Account and usage preview** is a device-only preview owned by the Station UI team.
+With Developer tools and this switch on, open your initials in the header or
+sidebar. **My account** shows your connected identity. **Usage & insights**
+shows recorded Station activity. **Access & permissions** shows project rights
+and the management controls available to your role. Existing Profile links open
+My account. Select **Edit appearance on this device** to choose a local name,
+initials or emoji, and the time zone for usage refresh times. Turn the switch off to return to Profile and the original menus.
+The preview loads reports on demand and stores saved layouts in this browser.
+It grants no additional permissions.
+
+With more than one saved Station, expand **Switch between Stations** in **Access & permissions**
+or **Usage & insights**. Each saved Station reports its own role when available.
+Choose **Switch** to change the active Station throughout the app and reopen
+the same page there. Check the Station name before managing people, devices,
+projects or requests. Controls follow the permissions confirmed by that Station.
+If a Station needs access, reconnect from the header. Usage views are saved
+separately for each Station.
+
+On a phone, open the sidebar and select
+**Dock** to bring back a hidden panel.
+
+In **Usage & insights**, choose a UTC period, then open **Customize and save views**
+to reorder or hide widgets, compare the previous period, or save a named view.
+**Export JSON** downloads the selected daily metric for recorded dates only.
+The operator breakdown has its own all-time scope. Its row filter leaves the
+Station totals unchanged.
+
 **Enable developer tools** shows the **Developer** page in **Customize** and
 the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
 
-Enabling it also reveals independent previews: **Flow delivery preview**,
+Enabling it also reveals independent previews: **Account and usage preview**, **Flow delivery preview**,
 **Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
 **Station routes preview**, **Station updates preview**, **Inbox row
 actions preview**, and **Linked pull requests preview**. Each starts off

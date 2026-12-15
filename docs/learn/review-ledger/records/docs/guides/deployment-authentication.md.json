@@ -148,7 +148,9 @@
 
     "patches/better-auth-1.7.15.patch",
 
-    "src-server/services/identity/__tests__/local-account-oidc.test.ts"
+    "src-server/services/identity/__tests__/local-account-oidc.test.ts",
+
+    "src-ui/src/views/project-page/TaskAudienceDialog.tsx"
   ],
 
   "checks": [

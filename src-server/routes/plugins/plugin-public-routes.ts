@@ -126,7 +126,8 @@ export function registerPluginPublicRoutes(
     if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
     c.header('Content-Type', 'application/javascript');
     c.header('Cache-Control', 'no-cache');
-    return c.text(bundle);
+    // Hono's text() overwrites the media type. Desktop refuses non-JavaScript responses.
+    return c.body(bundle);
   });
 
   app.get('/:name/bundle.css', async (c) => {
@@ -155,12 +156,11 @@ export function registerPluginPublicRoutes(
       deps.packageMcpJournal,
       expected,
     );
-    if (css === null) return c.text('', 200);
     if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
     c.header('Content-Type', 'text/css');
     c.header('Cache-Control', 'no-cache');
     c.header('Access-Control-Allow-Origin', '*');
-    return c.text(css);
+    return c.body(css ?? '');
   });
 
   app.get('/:name/permissions', async (c) => {

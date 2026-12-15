@@ -519,6 +519,9 @@ test.describe
         await expect(
           audience.getByText('Review the launch checklist', { exact: true }),
         ).toBeVisible();
+        await expect(
+          audience.getByText('Release planning', { exact: true }),
+        ).toBeVisible();
         const viewers = audience.getByRole('list', {
           name: 'Current Project members',
         });
@@ -532,6 +535,12 @@ test.describe
           await operator.setViewportSize({ width, height: 900 });
           await settleSharingDialog(audience);
           await expect(publish).toBeInViewport();
+          const bounds = await audience.boundingBox();
+          const action = await publish.boundingBox();
+          if (!bounds || !action) throw new Error('Missing audience controls');
+          expect(
+            bounds.x + bounds.width - action.x - action.width,
+          ).toBeLessThanOrEqual(32);
           expect(
             await audience.evaluate(
               (node) => node.scrollWidth - node.clientWidth,
