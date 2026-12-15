@@ -73,7 +73,7 @@ export async function prepareStagedAgentSubmission({
   );
   if (!prepared.text.trim() && !attachments.length) return;
   if (prepared.draft.startsWith('/')) {
-    report('Undo the Agent change before sending a command.');
+    report('Undo the agent change before sending a command.');
     return;
   }
   const idempotencyKey = randomCorrelationId();
