@@ -19,6 +19,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 default = []
 # Preview bundle for connecting to remote Stations without a local runtime.
 remote-client = []
+# Preview of app-owned local setup using the signed portable host.
+managed-host = []
 # Test-only embedded WebDriver. Release workflows never enable this feature;
 # a static boundary test pins that absence and the registration cfg below.
 webdriver = ["dep:tauri-plugin-wdio-webdriver"]

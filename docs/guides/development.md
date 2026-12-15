@@ -1152,8 +1152,9 @@ gh api repos/kontourai/station/rules/branches/main
   check or one cancelled at or after the removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
-  Convert the PR to draft to opt out. Automation can wait once for up to
-  90 seconds for another candidate's iOS classification. It skips the retry
+  Convert the PR to draft to opt out. If another candidate is still classifying
+  its iOS changes, automation checks again after 30, 60 and 90 seconds.
+  The two eligibility checks share this three-minute limit. Automation skips the retry
   for that removal if the other iOS build is active, its classification is
   still unresolved, or the app already has a queue entry. Read the report
   before requeuing manually.
@@ -1319,7 +1320,10 @@ locally merely because `main` moved.
 
 For a same-repository UI build change, check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
-the PR head and its merge base using the two existing builds. Look for the
+two builds, the fetched tip of `main` and the PR merged into that tip.
+If the fetched tip is unavailable or does not descend from the event's base,
+the comparison uses the event's base. A merge conflict stops measurement
+before either install. Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.

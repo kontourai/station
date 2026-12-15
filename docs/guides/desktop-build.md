@@ -141,6 +141,49 @@ host installer or background service setup. Packaging configuration tests
 cover macOS, Windows and Linux. Exercise the built app on each platform
 before making a release claim.
 
+## App-only host download preview
+
+To test local startup without putting a server in the app, apply the
+[managed host overlay](../../src-desktop/tauri.managed.conf.json) last.
+Use a separate Station home, instance and OS application data directory.
+On macOS, build the development app with
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.managed.conf.json
+```
+
+Choose one overlay. Both omit the updater, Node and the server. The
+`managed-host` build embeds a small [installer](../../scripts/desktop-host/entry.ts).
+The [native launcher](../../src-desktop/src/managed_host.rs) requests
+confirmation before the first download. It gets Node from the distribution
+in the [runtime pins](../../config/portable-server-node-runtime.json),
+checks its SHA-256 and launches the installer with a clean environment.
+Debug uses Nightly. Packaged builds follow their admitted release channel.
+
+The [installer](../../scripts/desktop-host/installer.ts) checks the signed
+rolling v2 manifest and the signed v3 companion beside the selected
+archive. Both must have the same signing key and describe the same release.
+The launcher range and minimum client protocol must allow this app.
+Station checks the archive size and digest, inspects the extracted layout
+and probes the host identity before making it active. The app then uses
+the usual home claim and sidecar startup proof. Quitting the app stops its
+own host. The preview cannot enroll an existing service.
+
+The first download needs internet access and both published manifests.
+If either is missing, retry when the release is available. A managed policy
+that blocks public downloads or requires a mirror prevents this preview
+from fetching a host. Subsequent launches can run offline with the cached
+runtime and host under `managed-host/<channel>` in the app's local data
+directory. Station rechecks the runtime digest, signed manifests, release
+history, host file contents and identity. The local file digest detects
+damage. A process with the user's full permissions can rewrite both the
+files and their local receipt.
+
+This build is for development only. Before changing release packaging,
+verify clean installation, offline restart, refusal of incompatible hosts,
+ownership conflicts and shutdown on signed builds with published releases.
+An archive exercised with fixture signing keys cannot establish that evidence.
+
 ## Packaged runtime
 
 Desktop releases include a private `station-node` executable beside the app
@@ -175,6 +218,19 @@ WiX/NSIS source aliases alone do not protect installed paths. The NSIS preinstal
 hook enforces the maximum installation-root length computed from all staged
 resource destinations before its runtime cleanup. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
+Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
+passes `/UPDATE` to skip the uninstaller. The installer still downloads in
+full and checks disk space for a complete replacement. After installing the
+new private Node, it checks the previous build's dependency digest. A changed
+or missing digest triggers replacement without a scan. For a matching digest,
+the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`
+in place. Missing, modified or extra files trigger replacement of the whole
+tree. The server, schemas and examples are refreshed each time. Tagged MSI
+packages keep their normal Windows Installer behavior.
+
+Staging omits the Domino test suite and alternate bundler builds of reviewed
+OpenTelemetry packages with an unchanged CommonJS entry point. It retains
+their production code and license files.
 RxJS keeps its Node CommonJS exports (also used by Node ESM imports), metadata
 and license; its browser distributions and TypeScript sources are omitted.
 The OTLP transformer likewise retains its Node `build/src` implementation,
@@ -478,18 +534,25 @@ normal build prerequisite. See `src-desktop/icons/README.md`.
 
 ## Reviewed Tauri versions
 
-Station uses [Tauri 2.13.1](https://github.com/tauri-apps/tauri/releases/tag/tauri-v2.13.1)
-with Wry 0.58.2 and the 2.8.1 build and plugin crates. The JS API starts at
-2.13.0 and the CLI at 2.13.1. Check [Cargo.lock](../../src-desktop/Cargo.lock)
-and [pnpm-lock.yaml](../../pnpm-lock.yaml) for the resolved graph, including
-platform plugins. Keep Rust and JS on compatible minor lines when following
-the [dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
-Update the exact pins in each local plugin too.
+Check the requested Rust core, build tools and plugin versions in
+[Cargo.toml](../../src-desktop/Cargo.toml) and the JavaScript API, CLI and
+plugins in [package.json](../../package.json). For the versions a clean
+build resolves, check [Cargo.lock](../../src-desktop/Cargo.lock) and
+[pnpm-lock.yaml](../../pnpm-lock.yaml).
 
-The test-only WDIO driver uses 2.0.0-next.1 because the older driver requires
-a different GTK binding. Keep `webdriver` out of release builds. Run
-`npm run tauri:context -- --platform all` for toolchain evidence and follow
-[native shell verification](native-shell-verification.md) for runtime evidence.
+Keep the Rust core and JavaScript API on compatible minor releases.
+Compare each Rust plugin with its JavaScript package when updating either
+side. See [Tauri’s dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
+
+Update the exact pins in each local plugin too. The test-only WDIO driver
+uses 2.0.0-next.1 to match the GTK binding used by Wry. Keep `webdriver`
+out of release builds.
+
+Run `npm run tauri:context -- --platform all` to check the toolchain and
+configuration. The report warns when the installed CLI and the pinned Rust
+core differ in major or minor version. Follow
+[native shell verification](native-shell-verification.md) to verify the
+packaged app separately on each target platform.
 
 On Windows, the main window and workspace pop-outs disable WebView2 browser
 accelerators so the system browser shortcuts do not take over Station commands.

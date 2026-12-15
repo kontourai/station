@@ -162,6 +162,7 @@ export const STATION_HOME_ROOTS: Readonly<
   // so it is restored with the conversations it marks.
   'untrusted-conversation-marks.json': 'state',
   vectordb: 'state',
+  'work-follow-up.json': 'state',
   workflows: 'state',
   'workspace-home-role.json': 'state',
 

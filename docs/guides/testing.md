@@ -258,6 +258,26 @@ Commit first, then run `npm run test:journeys:profile -- --samples=3`. `--allow-
 
 The workloads are a 10,000-turn corpus with bounded loaded windows and streaming updates, an authoritative two-conversation round trip, Home with 1,000 session records at desktop and mobile widths, multiline reply typing and clearing over a 400-turn transcript, and desktop files/task-context/editor navigation beside usable chat. Home navigation and subsequent composer typing have separate profiles. The initial Home phase awaits the four parsed session, Task, conversation-inventory and supported remote-session responses inside its measured callback, then checks the visible form and history row; its workload records `authoritativeReads: 4`. This includes those responses, not universal downstream quiescence. Establish a fresh baseline rather than comparing it with historical initial-load captures that could end before all four responses arrived. Reply typing retains the existing frame-by-frame transcript-bottom and composer-seam assertions, 4x CPU throttle, video, and layout tracing. Do not compare that workload directly with unthrottled Home typing. The harness records its actual build mode and host/browser versions, plus observed long tasks and their blocking duration above 50 ms during the measured phase. These are journey diagnostics, not Lighthouse TBT or field INP. CPU profiles include idle time; use script/layout metrics and source maps to locate work. Heap allocation is sampled, not an exact allocation census. Storage counters cover the browser's synchronous Storage calls, not server filesystem I/O. Instrumentation adds overhead; compare like-for-like samples and use the established production reference performance contract for release claims.
 
+For a typing sample under load, run
+`npm run test:journeys:profile -- --ui-only --group=five-stream-typing --samples=3 --trace=off`.
+The 1600×1000 Chromium fixture sends 240 text deltas to each of five open
+conversations over the mock orchestration stream. One reader stays visible.
+Four rounds surround each of 60 keyboard presses, with a repeatable target
+interval of 200–300 ms. The journey checks the entire draft and opens each
+conversation to verify every numbered delta in order.
+
+`composerEchoMs` records the time from each trusted keydown to the first
+captured frame with a change in at least three composer pixel columns.
+That excludes an ordinary caret blink. Each probe retains the most recent
+frame before the browser keydown timestamp and up to six subsequent frames.
+A missing baseline, a moved composer or an echo missing within that window
+and before the next key invalidates the sample. The summary reports the
+median across runs of each run's nearest-rank p50 and p95, plus
+the slowest observed echo. Only the timings persist. Chromium screencasting
+and CPU profiling add overhead, and a captured frame can lag the actual
+paint. Compare matching runs. This measures a browser fixture and cannot
+qualify native display latency or live provider performance.
+
 The long-transcript and conversation-switch profiles opt into a quiet, open legacy `/events` feed. An empty-data `ping` on the orchestration stream must show Catching up before `orchestration:caughtUp` clears recovery through the production event parser. Both measured phases start after reconnecting, catching-up, unavailable and restored status pills disappear; switching checks settlement at each destination. Streaming also requires the rendered Working status before the first content delta. Receipts record `caughtUpMarkers: 1` and `keepaliveFrames: 1`; establish a fresh baseline rather than comparing these workloads with historical reconnect/catch-up captures. These are settled checkpoints, not proof of uninterrupted health between them. The fixture does not qualify real-server replay, multiplexed transport or reconnect behavior. Explicit outage scenarios keep their own recovery fixtures.
 
 Home also records a separate explicit-refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing a Recent work title and adding one Task. The measured action uses **Refresh recent work**, requires successful responses to requests issued after the actual click from all four sources, the new rendered title and Task, success feedback, and retained draft and refresh-control focus. A held Task-read failure checks that both rows and the draft remain usable while pending and after failure; recovery is checked afterward. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
@@ -978,6 +998,13 @@ hosted shard plan keeps every one. It does not see a path built from several seg
 substitution, a literal inside a longer string, or a suite under `tests/`, which
 a pull-request shard cannot run. For a path that also escalates, such as
 `Dockerfile`, the escalation is still reported and the named tests run beside it.
+Hosted planning also checks [inline browser fixtures](../../scripts/lib/dependency-change-scan.mjs)
+for literal imports starting with `./src-ui/src/` in UI `*.browser.test.ts(x)` files.
+A changed TypeScript component selects a fixture that imports it directly or
+through one intermediate module. Vite sees the fixture program as a string.
+This extra selection preserves normal related discovery and does not follow
+computed paths or longer chains inside the fixture.
+
 A fourth kind is derived per diff, from its base content: when a `package.json`
 dependency section or a `pnpm-lock.yaml` importer's resolved version changes
 for a sibling `@kontourai/*` package that is not a workspace package, the
@@ -1113,7 +1140,7 @@ by the `PR source admission` job (`scripts/pr-source-admission.mjs`) before the
 plan, shards and statics run, because it cannot merge and that work would be
 discarded. Only the job's explicit `admitted=false` output defers: mergeability
 still being computed, an API failure or the job failing to start admit the run.
-A deferred run fails `fast-checks` with the annotation naming the conflict. The
+A conflict fails `fast-checks` with an annotation naming the conflict. The
 pre-push hook warns about the same conflict before the push, against the
 `origin/main` the checkout last fetched (`scripts/prepush-main-conflict.mjs`);
 that `main` may be stale, so the warning never refuses a push. Merge `main`
@@ -1121,6 +1148,13 @@ that `main` may be stale, so the warning never refuses a push. Merge `main`
 the conflict without a head change, use "Re-run failed jobs" on the run: the
 source-policy publisher reads each run's newest attempt, so the rerun supersedes
 the deferred verdict. Merge-queue, dispatch and push runs never evaluate it.
+
+For same-repository Dependabot PRs, source admission also reads the lockfile
+and lifecycle approvals at the event's head SHA. A confirmed root version
+mismatch fails admission before the plan, shards and statics. Review the
+[dependency change](dependency-security.md#lifecycle-scripts-are-reviewed-capabilities)
+and push the correction. If the files are unavailable, normal checks run.
+Independent workflows can still start and enforce the frozen install checks.
 
 #### Heavy checks when armed
 

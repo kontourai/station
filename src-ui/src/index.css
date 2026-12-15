@@ -734,6 +734,11 @@ body {
   color: var(--text-primary);
 }
 
+:where(input, select, textarea) {
+  font-family: inherit;
+  font-size: var(--st-body);
+}
+
 button {
   font-family: inherit;
   font-size: inherit;
@@ -764,6 +769,8 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* With overflow: clip, let notices above the app take their share of #root. */
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -814,6 +821,7 @@ button:hover:where(:not(:disabled)) {
 /* Nested content owns scrolling; section focus must not pan the shell frame.
    Keep clipping on older WebViews that do not support the non-scrollable form. */
 @supports (overflow: clip) {
+  .app,
   .app__main {
     overflow: clip;
   }
@@ -873,7 +881,7 @@ button:hover:where(:not(:disabled)) {
   display: inline-grid;
   place-items: center;
   /* The control height on a desktop and the 44px floor on a touch screen
-     (--touch-target-min is set only there). */
+     (--touch-target-min also covers wide touch screens). */
   width: max(var(--st-control-h), var(--touch-target-min, 0px));
   height: max(var(--st-control-h), var(--touch-target-min, 0px));
   min-width: max(var(--st-control-h), var(--touch-target-min, 0px));
@@ -5703,9 +5711,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     /* Mobile toolbar controls are 44px tall with 4px block padding. Keep the
        shared geometry token honest for dock offsets and fixed overlays. */
     --app-toolbar-height: 52px;
-    /* The touch floor, set only here: a compact control sizes itself with
-       `var(--touch-target-min, <desktop size>)` and needs no media query. */
-    --touch-target-min: 44px;
   }
 
   /* End the scrollport at the collapsed bar so controls cannot paint under
@@ -5721,36 +5726,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   /* The drawer and its backdrop own presses until navigation closes. */
   .sidebar-backdrop ~ .app__main > .chat-dock.is-collapsed {
     pointer-events: none;
-  }
-
-  /* Mobile Safari zooms the whole page when an editable control below 16px
-     receives focus. Keep browser/user pinch zoom enabled and prevent only
-     that focus-triggered jump. Attribute/not selectors intentionally outrank
-     compact component classes without an !important override. */
-  :root
-    :is(
-      input:not([type]),
-      input[type="text"],
-      input[type="search"],
-      input[type="email"],
-      input[type="password"],
-      input[type="url"],
-      input[type="tel"],
-      input[type="number"],
-      input[type="time"],
-      select:not([multiple])
-    ),
-  textarea:not([readonly]) {
-    font-size: max(var(--st-field-floor), var(--st-heading));
-  }
-
-  /* Chat text size is user-configurable from 10–24px. Preserve larger choices
-     while applying the iOS focus floor only on phone-sized/short touch views. */
-  .chat-input textarea {
-    font-size: max(
-      var(--st-field-floor),
-      var(--composer-font-size, var(--st-prose))
-    );
   }
 
   /* The collapsed chat dock renders as a bottom bar on mobile. At the desktop
@@ -8656,9 +8631,24 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     );
   }
 
-  .app__main .chat-dock--bottom .chat-input__capsule {
+  .app__main
+    .chat-dock--bottom
+    .chat-input:not([data-stack-actions])
+    .chat-input__capsule {
     flex-direction: row;
     align-items: flex-end;
+  }
+
+  .app__main .chat-dock--bottom .chat-input[data-stack-actions] textarea {
+    max-height: none;
+  }
+
+  /* The single-row cap can be shorter than the measured draft. */
+  .app__main
+    .chat-dock--bottom
+    .chat-input:not([data-stack-actions])
+    textarea:focus {
+    overflow-y: auto !important;
   }
 
   .app__main .chat-dock--bottom .chat-input textarea {

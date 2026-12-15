@@ -1,5 +1,5 @@
 /**
- * What a check before a save may say about why it did not pass.
+ * What a provider check or saved receipt may say about a failure.
  *
  * The check is the operator's own request, but the text of a failure is a
  * stranger's: a transport error carries the host it tried, a file path, a token

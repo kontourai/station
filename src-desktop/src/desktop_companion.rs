@@ -107,14 +107,20 @@ fn service_birth<R: tauri::Runtime>(
     app: &AppHandle<R>,
     home: &Path,
 ) -> Result<Option<String>, String> {
-    #[cfg(test)]
+    // The client bundle has no registry bridge. Only use the runtime
+    // selected by startup after the installer verified it.
+    let resource = if cfg!(feature = "managed-host") {
+        app.try_state::<crate::DesktopServerState>()
+            .map(|state| state.supervisor.context.launch.resource_dir.clone())
+    } else {
+        crate::desktop_runtime_resource_dir(app).ok()
+    };
+    #[cfg(all(test, not(feature = "managed-host")))]
     let resource = app
         .try_state::<tests::RegistryResources>()
         .map(|root| root.0.clone())
-        .map_or_else(|| crate::desktop_runtime_resource_dir(app), Ok);
-    #[cfg(not(test))]
-    let resource = crate::desktop_runtime_resource_dir(app);
-    let resource = resource.map_err(|error| error.to_string())?;
+        .or(resource);
+    let resource = resource.ok_or("Cannot read service ownership")?;
     let entries = crate::read_registry_bridge(&resource, home)
         .map_err(|_| "Cannot read service ownership")?;
     let services = entries
@@ -329,6 +335,7 @@ pub(crate) fn pause<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String>
 mod tests {
     use super::*;
 
+    #[cfg(not(feature = "managed-host"))]
     pub(super) struct RegistryResources(pub(super) PathBuf);
 
     #[cfg(any(target_os = "windows", target_os = "linux"))]
@@ -365,6 +372,7 @@ mod tests {
         // A cargo test binary has no macOS bundle. Record the actual bridge
         // request so a missing executable or resource cannot pass this test.
         let resources = tempfile::tempdir().unwrap();
+        crate::tests::stage_fixture_node(resources.path());
         std::fs::create_dir(resources.path().join("dist-server")).unwrap();
         std::fs::write(
             crate::registry_bridge_script_path(resources.path()),
@@ -379,9 +387,12 @@ mod tests {
             "#,
         )
         .unwrap();
-        let app = tauri::test::mock_builder()
-            .manage(RegistryResources(resources.path().to_owned()))
-            .manage(companion)
+        let builder = tauri::test::mock_builder().manage(companion);
+        #[cfg(feature = "managed-host")]
+        let builder = builder.manage(crate::tests::sidecar_state_fixture(resources.path()));
+        #[cfg(not(feature = "managed-host"))]
+        let builder = builder.manage(RegistryResources(resources.path().to_owned()));
+        let app = builder
             .invoke_handler(tauri::generate_handler![station_desktop_quit])
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();

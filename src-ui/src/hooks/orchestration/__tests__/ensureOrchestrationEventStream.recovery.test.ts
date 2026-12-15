@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
+import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
 import {
   notifyCredentialChanged,
   StationRequestAuthorityError,
@@ -82,6 +83,10 @@ function openSseResponse(body: string, signal?: AbortSignal | null): Response {
 
 const SNAPSHOT =
   'id: 5\nevent: orchestration:snapshot\ndata: {"sessions":[]}\n\n';
+
+const CAUGHT_UP =
+  SNAPSHOT +
+  `id: 5\nevent: ${ORCHESTRATION_STREAM_CAUGHT_UP_EVENT}\ndata: {}\n\n`;
 
 let fetchMock: ReturnType<typeof vi.fn>;
 function requestsTo(apiBase: string) {
@@ -545,6 +550,84 @@ describe('ensureOrchestrationEventStream recovery (station#2301)', () => {
     await settle();
     expect(requestsTo(a)).toHaveLength(2);
     expect(requestsTo(b)).toHaveLength(1);
+  });
+
+  test('a reconnect receiving only keepalives recovers without a Station switch or health transition', async () => {
+    const apiBase = 'http://recovery.test/heartbeat-only';
+    vi.useFakeTimers();
+    let attempt = 0;
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    fetchMock.mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (!String(input).startsWith(apiBase))
+          return openSseResponse(SNAPSHOT, init?.signal);
+        attempt++;
+        const headers = { 'Content-Type': 'text/event-stream' };
+        // The first feed ends after delivering cursor 5. The next feed
+        // never sends a catch-up marker, despite a healthy TCP connection.
+        if (attempt === 1) return new Response(CAUGHT_UP, { headers });
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              if (attempt >= 3) controller.enqueue(encoder.encode(CAUGHT_UP));
+              heartbeat = setInterval(
+                () => controller.enqueue(encoder.encode(': ping\n\n')),
+                15_000,
+              );
+            },
+            cancel() {
+              clearInterval(heartbeat);
+            },
+          }),
+          { headers },
+        );
+      },
+    );
+    const release = ensureOrchestrationEventStream(apiBase);
+    try {
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(requestsTo(apiBase)).toHaveLength(2);
+      expect(getStreamConnectionState(apiBase).phase).toBe('interrupted');
+      await vi.advanceTimersByTimeAsync(75_000);
+      expect(requestsTo(apiBase)).toHaveLength(3);
+      expect(getStreamConnectionState(apiBase).phase).toBe('caught-up');
+      const resumed = requestsTo(apiBase)[2]?.[1];
+      expect(new Headers(resumed?.headers).get('Last-Event-ID')).toBe('5');
+      // Keepalives suffice once the replay has finished.
+      await vi.advanceTimersByTimeAsync(90_000);
+      expect(requestsTo(apiBase)).toHaveLength(3);
+    } finally {
+      clearInterval(heartbeat);
+      release();
+      vi.useRealTimers();
+    }
+  });
+
+  test('health recovery alone replaces an ended stream and clears Reconnecting after catch-up', async () => {
+    const apiBase = 'http://recovery.test/health-ended';
+    script(apiBase, ['network']);
+    const release = ensureOrchestrationEventStream(apiBase);
+    try {
+      await settle();
+      expect(getStreamConnectionState(apiBase).phase).toBe('interrupted');
+      pagehide(false);
+      await settle();
+      expect(requestsTo(apiBase)).toHaveLength(1);
+
+      fetchMock.mockImplementation(
+        async (_input: RequestInfo | URL, init?: RequestInit) =>
+          openSseResponse(CAUGHT_UP, init?.signal),
+      );
+      wakeOrchestrationEventStreams();
+      await settle();
+      expect(requestsTo(apiBase)).toHaveLength(2);
+      expect(getStreamConnectionState(apiBase).phase).toBe('caught-up');
+      wakeOrchestrationEventStreams();
+      await settle();
+      expect(requestsTo(apiBase)).toHaveLength(2);
+    } finally {
+      release();
+    }
   });
 
   test('a health-recovery wake cuts a transient backoff short and leaves a parked stream to its floor', async () => {

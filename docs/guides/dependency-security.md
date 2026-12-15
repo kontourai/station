@@ -348,6 +348,13 @@ an inert install, and validates every installed lifecycle package's locked
 identity and complete hook set before running approved commands. Keep npm for
 script execution and publication; do not use raw npm to install this workspace.
 
+Before a frozen install, Station checks direct root resolutions in the pnpm
+lockfile against approvals for the same root package path. A version mismatch
+stops the install even if a nested dependency still needs the approved version.
+Review the new package and hooks before updating the approval. Intentional
+dependency updates can still regenerate the lockfile. The full installed
+inventory check covers nested copies, aliases and unfamiliar lockfile shapes.
+
 On GitHub Actions, approved native hooks use headers bundled with the running
 Node distribution when available, avoiding a separate header download during
 compilation. An explicit `npm_config_nodedir` takes precedence. Other hosts and
