@@ -40,9 +40,10 @@ import {
   pinnedKeyFor,
   SHA256_HEX,
   validateCommonPayload,
-  validateReleaseManifestPayloadV2,
+  validateHostManifestPayload,
 } from '../packages/shared/src/release-manifest.mjs';
 import { STATION_RELEASE_RINGS } from '../packages/shared/src/release-rings.generated.mjs';
+import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { parseReleaseTag } from './lib/release-tag.mjs';
 
 const RELEASE = '(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)';
@@ -155,9 +156,7 @@ function validatePayload(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload))
     throw new Error('manifest payload has an unexpected shape');
   if (payload.schemaVersion === 1) return validatePayloadV1(payload);
-  if (payload.schemaVersion === 2)
-    return validateReleaseManifestPayloadV2(payload, { isAllowedArtifactUrl });
-  throw new Error('unsupported manifest schema');
+  return validateHostManifestPayload(payload, { isAllowedArtifactUrl });
 }
 
 /**
@@ -459,6 +458,34 @@ function assemblePayload({
   });
 }
 
+// The signing workflow may run from a release-policy checkout newer than
+// the host. Read only the declared constant from the exact host commit,
+// without executing any of the release candidate's code.
+function minimumClientProtocol(sourceSha) {
+  const source = execFileSyncBounded(
+    'git',
+    [
+      '--no-replace-objects',
+      'cat-file',
+      'blob',
+      `${sourceSha}:packages/contracts/src/environment-security.ts`,
+    ],
+    {
+      cwd: resolve(import.meta.dirname, '..'),
+      encoding: 'utf8',
+      maxBuffer: 1024 * 1024,
+    },
+  );
+  const matches = [
+    ...source.matchAll(
+      /^export const STATION_COMPAT_MIN_CLIENT_PROTOCOL = ([1-9][0-9]*);\r?$/gm,
+    ),
+  ];
+  if (matches.length !== 1)
+    throw new Error('cannot identify the host minimum client protocol');
+  return Number(matches[0][1]);
+}
+
 function renderCask(payload) {
   return `cask "station" do\n  version "${payload.version}"\n  sha256 "${payload.artifacts.macos.sha256}"\n\n  url "${payload.artifacts.macos.url}"\n  name "Station"\n  desc "Local-first agent workspace"\n  homepage "https://station.kontour.ai"\n\n  app "Station.app"\nend\n`;
 }
@@ -471,32 +498,57 @@ try {
     if (!KEY_ID.test(keyId)) throw new Error('invalid signing key id');
     // A pinned key id may only sign the channels it is pinned for; refuse to
     // emit an envelope every installer would reject.
+    const testPublicKey = optionalOption('--test-public-key');
+    if (testPublicKey && !allowInsecureTestUrls)
+      throw new Error('a test signing key requires the test URL flag');
     const pinned = parseKeyTable(readJson(DEFAULT_KEY_TABLE));
-    if (pinned.has(keyId)) pinnedKeyFor(pinned, keyId, payload.channel);
+    const channelKey = pinned.has(keyId)
+      ? pinnedKeyFor(pinned, keyId, payload.channel)
+      : undefined;
     // No installer trusts an unpinned key id, so emitting one is only useful
     // for fixtures and dry-runs; make that an explicit choice.
-    else if (!process.argv.includes('--allow-unpinned-key'))
+    if (!channelKey && !process.argv.includes('--allow-unpinned-key'))
       throw new Error(
         `signing key id ${keyId} is not pinned; pass --allow-unpinned-key for a test or dry-run manifest`,
       );
     const privateKey = createPrivateKey(
       readFileSync(resolve(option('--private-key')), 'utf8'),
     );
-    const envelope = {
-      schemaVersion: 1,
-      algorithm: 'ed25519',
-      keyId,
-      payload,
-      signature: sign(
-        null,
-        Buffer.from(canonicalManifestJson(payload)),
-        privateKey,
-      ).toString('base64'),
-    };
-    writeFileSync(
-      resolve(option('--output')),
-      `${JSON.stringify(envelope, null, 2)}\n`,
-    );
+    const verificationKey = testPublicKey
+      ? createPublicKey(readFileSync(resolve(testPublicKey), 'utf8'))
+      : (channelKey ?? createPublicKey(privateKey));
+    function writeSigned(output, value) {
+      const envelope = {
+        schemaVersion: 1,
+        algorithm: 'ed25519',
+        keyId,
+        payload: value,
+        signature: sign(
+          null,
+          Buffer.from(canonicalManifestJson(value)),
+          privateKey,
+        ).toString('base64'),
+      };
+      assertEnvelopeSignature(envelope, verificationKey);
+      writeFileSync(resolve(output), `${JSON.stringify(envelope, null, 2)}\n`);
+    }
+    const output = option('--output');
+    const companion = optionalOption('--client-manifest-output');
+    if (companion) {
+      if (payload.schemaVersion !== 2 || resolve(output) === resolve(companion))
+        throw new Error(
+          'client manifest requires a distinct output and a v2 host payload',
+        );
+      writeSigned(
+        companion,
+        validatePayload({
+          ...payload,
+          schemaVersion: 3,
+          minClientProtocol: minimumClientProtocol(payload.sourceSha),
+        }),
+      );
+    }
+    writeSigned(output, payload);
   } else if (command === 'assemble') {
     // The archive build bundles the Node.js pinned in
     // config/portable-server-node-runtime.json, so the manifest states that

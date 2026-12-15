@@ -1579,12 +1579,8 @@ screenshot bucket replaces stale green evidence truthfully. CI artifacts cannot
 modify a checkout themselves: run `npm run sync:e2e:latest` (or pass
 `-- --run-id <id>` / `-- --status <conclusion>`) to download and validate the
 latest compatible completed Tool: CI extended artifact. Never paste the directory's
-image bytes or broad logs into agent context. For a change that alters rendered
-UI, inspected before/after screenshots belong in the pull request body itself;
-CI artifacts, logs, or local files alone do not establish a visual claim.
-Upload them with the pull request editor's attachment control. Do not commit
-screenshots to the repository, for example under `.github/`: committed images
-stay in every clone's history after the pull request merges.
+image bytes or broad logs into agent context. For changes to rendered UI,
+[attach the screenshots you inspected](#attach-pr-screenshots) to the PR body.
 
 The Windows portable floor is deliberately not named or treated as
 `test:full`. It combines the physically proven pre-push tier with the portable
@@ -2453,8 +2449,34 @@ closure (`scripts/lib/ui-module-graph.mjs`) of each screen's entry modules in
 `tests/gallery-screen-sources.json`; the shell's eager closure counts as every
 screen. A path no screen loads prints "no gallery screen covers this path,
 add one". The capture refuses to start when that map and `SCREENS` disagree.
-Loading a module does not prove it renders on that screen. UI PRs attach the
-before/after PNGs they inspected.
+Loading a module does not prove it renders on that screen.
+
+### Attach PR screenshots
+
+For changes to rendered UI, inspect the before and after PNGs and attach both
+to the PR body. CI artifacts, logs, or local files alone do not establish a
+visual claim. Keep screenshots out of Git because committed images stay in
+every clone's history after the PR merges.
+
+Prefer GitHub CLI. From the PR branch, run this command with your own filenames
+and alt text to append both images while keeping the existing body.
+
+```bash
+gh pr edit --attach './before.png#Picker before the change' \
+           --attach './after.png#Picker after the change'
+```
+
+To place images in a comparison table, pass the complete PR description with
+`--body-file pr.md` and repeat `--attach` for each file. Put the PNGs beside
+`pr.md` and reference them there as `![Picker before the change](./before.png)`
+and `![Picker after the change](./after.png)`. Both `gh pr edit` and
+`gh pr create` replace matching paths with GitHub attachment URLs and keep
+the alt text in the Markdown.
+
+If an upload fails, check the PR body before retrying. GitHub CLI can save
+some images even when the command fails. Retry only the missing files.
+If `gh pr edit --help` lacks `--attach`, upgrade `gh` or use the PR editor's
+attachment control.
 
 ### Region grid parity (`scripts/region-grid-parity.mjs`)
 
