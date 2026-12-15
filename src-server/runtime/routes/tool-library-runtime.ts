@@ -167,6 +167,7 @@ export function runtimeToolLibraryDependencies(
     connectionId: string | undefined,
     project?: { id: string; slug: string },
     needsAsk = true,
+    unchangedToolAgent?: string,
   ): Promise<{ instance: string; name: string }> {
     const home = context.configLoader.getProjectHomeDir();
     const observed = readIntegrationInstanceId(home, id);
@@ -186,6 +187,14 @@ export function runtimeToolLibraryDependencies(
         : undefined;
     const matrix = resolveEngineCapabilityMatrix(connectionId, engine);
     const engineId = matrix.engineId;
+    // An engine-only edit never grants a new source or persists a file
+    // instance id. Installed plugin sources are bound to their generation.
+    const gateway =
+      unchangedToolAgent &&
+      !needsAsk &&
+      ['codex', 'claude', 'acp', 'opencode', 'station'].includes(engineId)
+        ? await context.pluginGatewaySource?.(unchangedToolAgent, id)
+        : undefined;
     const engineName = engine?.name ?? engineDisplayLabel(engineId) ?? 'Engine';
     if (
       (connectionId && connectionId !== 'station' && !engine) ||
@@ -197,7 +206,8 @@ export function runtimeToolLibraryDependencies(
       (needsAsk && engineId !== 'station' && engineId !== 'claude') ||
       (engineId !== 'station' &&
         definition.env &&
-        Object.keys(definition.env).length > 0) ||
+        Object.keys(definition.env).length > 0 &&
+        !gateway) ||
       (engineId !== 'station' &&
         definition.credentialOwnership &&
         (!['claude', 'codex'].includes(engineId) ||
@@ -209,6 +219,8 @@ export function runtimeToolLibraryDependencies(
           ? `${engineName} can't run this tool server with Ask me first.`
           : `${engineName} can't run this tool server.`,
       );
+    if (gateway && !observed)
+      return { instance: gateway.generation, name: source.name };
     const instance =
       observed ?? (await context.configLoader.integrationInstanceId(id));
     if (
@@ -602,6 +614,7 @@ export function runtimeToolLibraryDependencies(
       },
       intent?: AgentToolSourceIntent,
       revalidate?: boolean,
+      unchangedToolAgent?: string,
     ) {
       let effectiveServers = candidate.tools.mcpServers;
       if (revalidate && candidate.project) {
@@ -680,6 +693,7 @@ export function runtimeToolLibraryDependencies(
             connectionId,
             access.project,
             needsAsk,
+            unchangedToolAgent,
           );
           const current = await actor(c, candidate.project);
           if (
