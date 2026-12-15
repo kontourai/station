@@ -63,6 +63,11 @@ const saved = {
   project: project.slug,
   name: 'Scout helper',
   slug: 'scout-helper',
+  audience: {
+    version: AGENT_AUDIENCE_VERSION,
+    kind: 'project-permission',
+    permission: 'execute',
+  },
   execution: {
     sharedTurns: {
       version: AGENT_SHARED_TURNS_VERSION,
@@ -102,7 +107,7 @@ function mount(
     catalogState: string;
     refuseModels: boolean;
     incompleteSave: boolean;
-    returnedVersion: string;
+    returnedPolicy: 'turns' | 'audience' | 'mode';
   }> = {},
 ) {
   const state = {
@@ -131,9 +136,13 @@ function mount(
         writes.push(structuredClone(body));
         const created = { slug: 'scout-helper', ...body };
         if (state.incompleteSave) return ok({ slug: created.slug });
-        if (state.returnedVersion) {
-          created.execution.sharedTurns.version = state.returnedVersion;
-        }
+        if (state.returnedPolicy === 'turns')
+          created.execution.sharedTurns.version =
+            'station.agent-shared-turns/v2';
+        if (state.returnedPolicy === 'audience')
+          created.audience.version = 'station.agent-audience/v2';
+        if (state.returnedPolicy === 'mode')
+          created.execution.sharedTurns.mode = 'unknown';
         state.agents.push(created);
         return ok(created, { warnings: state.warnings });
       }
@@ -307,6 +316,7 @@ test('an existing Project shared agent links to its definition without a second 
   expect(
     await screen.findByRole('link', { name: 'Scout helper' }),
   ).toBeTruthy();
+  expect(screen.getByText('Saved')).toBeTruthy();
   expect(screen.queryByText('Set up')).toBeNull();
   expect(reads).not.toContain('/api/connections/models');
 });
@@ -385,16 +395,19 @@ test.each(['preview', 'project', 'model', 'catalog', 'scope'] as const)(
     expect(writes).toEqual([]);
   },
 );
-test('an unexpected shared turn version cannot confirm the requested policy', async () => {
-  mount({ returnedVersion: 'station.agent-shared-turns/v2' });
-  await choose();
-  fireEvent.click(create());
-  expect(await screen.findByText('Check setup')).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: 'Task helper for Scout' }),
-  ).toBeTruthy();
-  expect(screen.queryByText('Saved')).toBeNull();
-});
+test.each(['turns', 'audience', 'mode'] as const)(
+  'an unsupported %s policy stays flagged after a catalog refresh',
+  async (returnedPolicy) => {
+    mount({ returnedPolicy });
+    await choose();
+    fireEvent.click(create());
+    expect(await screen.findByText('Check setup')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Task helper for Scout' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Saved')).toBeNull();
+  },
+);
 
 test('a save warning stays visible without promising readiness', async () => {
   mount({ warnings: ['Model unavailable'] });
