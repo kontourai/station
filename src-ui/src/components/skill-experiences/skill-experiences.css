@@ -52,12 +52,17 @@
 
 .skill-experience-cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  overflow-wrap: anywhere;
   gap: var(--k-space-3);
   padding: var(--k-space-4);
 }
 
 .skill-experience-card {
   display: grid;
+  height: auto;
+  white-space: normal;
   gap: var(--k-space-2);
   text-align: left;
   min-height: 44px;
@@ -70,7 +75,8 @@
 }
 
 .skill-experience-card[aria-pressed="true"] {
-  border-color: var(--st-accent);
+  border-color: var(--k-action);
+  background: color-mix(in srgb, var(--k-action) 8%, var(--k-panel));
 }
 .skill-experience-card span {
   color: var(--k-text-muted);

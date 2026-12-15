@@ -30,12 +30,17 @@ publisher identity or execution qualification.
   plugin declares dependencies or a host `build` command, and it stays a subset
   of `manifest.json` so the two cannot drift apart.
 
-The default catalog includes the
-[Station-curated engineering collection](../matt-pocock-engineering/README.md).
-It is an ordinary Agent Plugin with pinned attributed Skills and visual
-definitions; choosing an agent, project/tracker setup and concrete action
-authority are still required. A catalog listing alone does not qualify its
-installed model journey.
+The [Kontour AI snapshot](kontour.json) ships alongside the six local examples
+in `default.json`. Its five illustrated listings point at versioned external
+packages. Browse them without downloading code. Use **Show examples** in
+**Apps → Discover** to include the local tutorials, or select **Station** to
+see them alone. A configured `registryUrl` replaces both catalogs.
+
+The checkout [engineering example](../matt-pocock-engineering/README.md)
+remains in the fuller catalog for development. Releases offer Engineering
+Toolkit from [station-plugins](https://github.com/kontourai/station-plugins)
+under the same package ID. Existing installs require a separate review before
+replacement. See [setup and release checks](../../docs/guides/plugins.md#kontour-ai).
 
 The [starter integrations](integrations/README.md) add public web search,
 library and Microsoft documentation, local Lightpanda browsing and local
