@@ -1,0 +1,13 @@
+{
+  "revision": "c892f0c080df1cdb4b2398f5f68cedef385a7984",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Reviewed the Ubuntu clean checkout and manual release verification paths. Manual inspection on the diagnostic branch only builds and extracts Linux packages with no signing or provider writes. The normal clean checkout and Windows paths, native release behavior, port defaults and user installation guidance are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the Ubuntu clean checkout and manual release verification paths. Manual inspection on the diagnostic branch only builds and extracts Linux packages with no signing or provider writes. The normal clean checkout and Windows paths, native release behavior, port defaults and user installation guidance are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the Ubuntu clean checkout and manual release verification paths. Manual inspection on the diagnostic branch only builds and extracts Linux packages with no signing or provider writes. The normal clean checkout and Windows paths, native release behavior, port defaults and user installation guidance are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the Ubuntu clean checkout and manual release verification paths. Manual inspection on the diagnostic branch only builds and extracts Linux packages with no signing or provider writes. The normal clean checkout and Windows paths, native release behavior, port defaults and user installation guidance are unchanged.","inputs":[".github/workflows/desktop-clean-checkout.yml"]}
+  ]
+}
