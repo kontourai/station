@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { build } from 'esbuild';
 import { buildPluginHostFrameDocument } from '../../src-server/runtime/mcp/mcp-ui-frame-server.js';
@@ -6,6 +7,10 @@ import {
   E2E_STATION_CAPABILITIES,
   E2E_STATION_COMPATIBILITY,
 } from '../helpers/current-station-contract.js';
+import {
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+  shellAuthorityObservation,
+} from '../helpers/station-shell-fixtures.js';
 import {
   type DirectWebDriver,
   startTauriShellFixture,
@@ -16,21 +21,30 @@ const PLUGIN_NAME = 'hostile-plugin';
 const DECLARED_SLUG = 'hostile-panel';
 const PWNED_KEY = 'plugin-host-pwned';
 
+// The WebView persists app config by authority across launches. Each pairing
+// needs its own device grant so it cannot restore a previous frame server's port.
+const pairedAuthority = shellAuthorityObservation(
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+  randomUUID(),
+);
+
 const unavailableFixtureRoutes = new Set([
   'GET /acp/connections',
   'GET /acp/registry',
   'GET /api/agents',
   'GET /api/attention',
-  'GET /api/auth/authority',
   'GET /api/boot',
   'GET /api/connections/agents',
   'GET /api/connections/models',
   'GET /api/consent/native-eligibility',
   'GET /api/conversations',
+  'GET /api/environments/peers',
+  'GET /api/environments/ssh',
   'GET /api/environments/ssh/sessions',
   'GET /api/feature-previews',
   'GET /api/me/appearance',
   'GET /api/me/layouts',
+  'GET /api/me/preferences',
   'GET /api/mobile-devices/hosts',
   'GET /api/mobile-devices/hosts/local/devices',
   'GET /api/mobile-devices/hosts/local/sessions',
@@ -41,8 +55,10 @@ const unavailableFixtureRoutes = new Set([
   'GET /api/orchestration/pane-host/hostile/catalog',
   'GET /api/orchestration/sessions/read-model',
   'GET /api/orchestration/work-claims',
+  'GET /api/plugins/home-role',
   'GET /api/projects/hostile/channels',
   'GET /api/projects/hostile/operating-state/availability',
+  'GET /api/projects/run-locations',
   'GET /api/settings/managed-policy',
   'GET /api/system/capabilities',
   'GET /api/system/core-update',
@@ -221,7 +237,7 @@ function remoteResponse(
   if (pathname === '/.well-known/station/v1') {
     return json(response, {
       schemaVersion: 1,
-      environmentId: '11111111-1111-4111-8111-111111111111',
+      environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
       authentication: { scheme: 'bearer', protocolVersion: 1 },
       transports: { http: 1, sse: 1, websocket: 1 },
       compatibility: E2E_STATION_COMPATIBILITY,
@@ -291,6 +307,9 @@ function remoteResponse(
       success: true,
       data: { acknowledged: true, events: {} },
     });
+  }
+  if (request.method === 'GET' && pathname === '/api/auth/authority') {
+    return json(response, pairedAuthority);
   }
   if (pathname === '/api/auth/status') {
     return json(response, { authenticated: true });
@@ -483,11 +502,9 @@ async function runProof() {
   await browser.execute(
     ({
       remoteOrigin,
-      frameOrigin,
       pwnedKey,
     }: {
       remoteOrigin: string;
-      frameOrigin: string;
       pwnedKey: string;
     }) => {
       localStorage.setItem('station:onboarding-setup-dismissed', '1');
@@ -506,11 +523,9 @@ async function runProof() {
         'station:plugin-registry:remote-bundles-allowed:station-profile:remote-plugin-proof',
         remoteOrigin,
       );
-      localStorage.setItem('plugin-host-frame-origin', frameOrigin);
     },
     {
       remoteOrigin: remote.origin,
-      frameOrigin: frame.origin,
       pwnedKey: PWNED_KEY,
     },
   );
@@ -624,12 +639,27 @@ async function runProof() {
       { cause: error },
     );
   }
+  assert.equal(
+    await browser.execute(
+      (selector: string) =>
+        document.querySelector<HTMLIFrameElement>(selector)?.src,
+      outerFrameSelector,
+    ),
+    `${frame.origin}/plugin-host/frame`,
+  );
   await browser.waitUntil(
     async () =>
-      (await browser.execute((selector: string) => {
+      browser.execute((selector: string) => {
         const frame = document.querySelector<HTMLElement>(selector);
-        return frame ? Number.parseInt(getComputedStyle(frame).height, 10) : 0;
-      }, outerFrameSelector)) === 721,
+        const proof = (
+          window as unknown as { __pluginProof?: { height: number }[] }
+        ).__pluginProof;
+        return (
+          !!frame &&
+          Number.parseInt(getComputedStyle(frame).height, 10) === 721 &&
+          proof?.at(-1)?.height === 721
+        );
+      }, outerFrameSelector),
     {
       timeout: 20_000,
       timeoutMsg:
