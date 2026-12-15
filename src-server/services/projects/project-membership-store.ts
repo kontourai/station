@@ -145,6 +145,25 @@ export class ProjectMembershipStore {
     return { ...member, actions: this.actions(member.role) };
   }
 
+  /** Check an assignment in a stored policy. This never authenticates a caller. */
+  assignedHuman(
+    scope: ProjectMembershipScope,
+    principalId: string,
+    revision: number,
+    action: ProjectMemberAction,
+  ) {
+    this.assertScope(scope);
+    const member = this.member(scope, principalId);
+    if (
+      member?.status === 'active' &&
+      member.principal.kind === 'human' &&
+      member.revision === revision &&
+      this.actions(member.role).includes(action)
+    )
+      return member.principal;
+    return undefined;
+  }
+
   /** Historical attribution within an already-authorized Project scope. */
   memberDisplayName(
     scope: ProjectMembershipScope,

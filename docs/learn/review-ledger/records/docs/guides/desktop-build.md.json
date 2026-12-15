@@ -250,7 +250,13 @@
 
     "src-desktop/src/profile_process_identity.rs",
 
-    "scripts/__tests__/desktop-client-package.test.ts"
+    "scripts/__tests__/desktop-client-package.test.ts",
+
+    "scripts/lib/windows-runtime-installer.mjs",
+
+    "scripts/lib/windows-runtime-check.cjs",
+
+    "src-desktop/nsis-hooks.nsh"
   ],
 
   "checks": [

@@ -6,11 +6,13 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { QuestionGlyph, SettingsGlyph, ShieldGlyph } from '../icons/Glyph';
 import { MyAccessPanel } from '../profile/MyAccessPanel';
+import { AccountRows } from './AccountRows';
 import './HeaderMenu.css';
 
 /**
@@ -31,6 +33,7 @@ export function ProfileMenu({
   settingsShortcut,
   userInitials,
   onClose,
+  onNavigate,
   onOpenProfile,
   onOpenHelp,
   onOpenSettings,
@@ -42,12 +45,14 @@ export function ProfileMenu({
   settingsShortcut: string;
   userInitials: string;
   onClose: () => void;
+  onNavigate?: (path: string) => void;
   onOpenProfile: () => void;
   onOpenHelp: () => void;
   onOpenSettings: () => void;
   /** The trigger the menu opens from, in the sidebar footer. */
   anchor: HTMLElement | null;
 }) {
+  const preview = useAccountPreview();
   const menuRef = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<CSSProperties>();
   /**
@@ -133,30 +138,44 @@ export function ProfileMenu({
       backdropLabel="Close profile menu"
       onClose={onClose}
     >
-      <StationToolLibraryProvider>
-        <MyAccessPanel compact />
-      </StationToolLibraryProvider>
-      {row('access', 'My access', <ShieldGlyph />, onOpenProfile)}
-      {row(
-        'profile',
-        'Profile',
-        <span className="app-toolbar__overflow-initials">{userInitials}</span>,
-        onOpenProfile,
-        { checked: isProfileActive },
-      )}
-      {row('help', 'Ask Station for help', <QuestionGlyph />, onOpenHelp)}
-      {row(
-        'settings',
-        'Open settings',
-        <SettingsGlyph />,
-        onOpenSettings,
-        // The chord in the tooltip, not in the label: the row is one route to
-        // Settings and ⌘, is the other, and a keycap printed in a menu row
-        // reads as part of the command's name.
-        {
-          title: `Open settings (${settingsShortcut})`,
-          checked: isSettingsActive,
-        },
+      {preview ? (
+        <AccountRows
+          menu
+          initials={userInitials}
+          close={onClose}
+          help={onOpenHelp}
+          onNavigate={onNavigate}
+        />
+      ) : (
+        <>
+          <StationToolLibraryProvider>
+            <MyAccessPanel compact />
+          </StationToolLibraryProvider>
+          {row('access', 'My access', <ShieldGlyph />, onOpenProfile)}
+          {row(
+            'profile',
+            'Profile',
+            <span className="app-toolbar__overflow-initials">
+              {userInitials}
+            </span>,
+            onOpenProfile,
+            { checked: isProfileActive },
+          )}
+          {row('help', 'Ask Station for help', <QuestionGlyph />, onOpenHelp)}
+          {row(
+            'settings',
+            'Open settings',
+            <SettingsGlyph />,
+            onOpenSettings,
+            // The chord in the tooltip, not in the label: the row is one route to
+            // Settings and ⌘, is the other, and a keycap printed in a menu row
+            // reads as part of the command's name.
+            {
+              title: `Open settings (${settingsShortcut})`,
+              checked: isSettingsActive,
+            },
+          )}
+        </>
       )}
     </AnchoredMenu>
   );

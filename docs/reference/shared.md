@@ -1137,6 +1137,9 @@ enum AgentSwitchState {
 
 ## provider interfaces
 
+For the complete listing, including optional publisher artwork and steps,
+see [the catalog contract](contracts.md) and [listing limits](../guides/plugins.md#kontour-ai).
+
 Provider-facing data shapes. These are not the server provider factory or
 registration interfaces; those remain at the owning server boundary.
 

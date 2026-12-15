@@ -1,0 +1,13 @@
+{
+  "revision": "1d3ee1600000d7ee23d369d929b6d3f8f30c1661",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"The issue filter selector offers Open issues, Assigned to me and Bugs and preserves custom search. Checked saved filter recall, empty copy and the Project guide against the updated dialog.","inputs":["src-ui/src/views/project-page/GitHubIssueImport.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The board refresh icon keeps its accessible name and handler. Checked the two labelled actions and existing starter path against the guide and Project header test.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The saved search test selects Bugs in the filter and recalls its query across reopen. Both Project Tasks and layout suites passed, including ordinary starter and refresh behavior.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The saved search test selects Bugs in the filter and recalls its query across reopen. Both Project Tasks and layout suites passed, including ordinary starter and refresh behavior.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}

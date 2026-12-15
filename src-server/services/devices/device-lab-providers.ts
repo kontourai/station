@@ -2,8 +2,9 @@ import { setTimeout as pause } from 'node:timers/promises';
 import type { DeviceLabAccount } from '@kontourai/station-contracts/mobile-device';
 import { z } from 'zod';
 import type { Allocation, LabDriver } from './device-lab.js';
+import { inspectExpo, startExpo, stopExpo } from './device-lab-expo.js';
+import { identifier, RemoteFailure, request } from './device-lab-http.js';
 
-const identifier = z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,255}$/);
 const mobileSession = z.object({ value: z.object({ sessionId: identifier }) });
 const simRequest = z.object({
   request: z.object({
@@ -18,9 +19,11 @@ const matrix = z.object({
   outcomeSummary: z.string().optional(),
 });
 const sessionURL = (a: DeviceLabAccount) =>
-  a.provider === 'sauce'
-    ? 'https://ondemand.us-west-1.saucelabs.com/wd/hub/session'
-    : 'https://hub-cloud.browserstack.com/wd/hub/session';
+  a.provider === 'physical'
+    ? 'http://127.0.0.1:4723/session'
+    : a.provider === 'sauce'
+      ? 'https://ondemand.us-west-1.saucelabs.com/wd/hub/session'
+      : 'https://hub-cloud.browserstack.com/wd/hub/session';
 const matrixURL = (a: DeviceLabAccount) =>
   'https://testing.googleapis.com/v1/projects/' +
   encodeURIComponent(a.username) +
@@ -34,57 +37,6 @@ const terminal = new Set([
   'CANCELLED',
   'INCOMPATIBLE_ARCHITECTURE',
 ]);
-class RemoteFailure extends Error {
-  constructor(readonly status: number) {
-    super('Device provider request failed');
-  }
-}
-async function request(
-  a: DeviceLabAccount,
-  url: string,
-  method = 'GET',
-  body?: unknown,
-  key?: string,
-  limit = 262144,
-) {
-  const authorization =
-    a.provider === 'firebase' || a.provider === 'simlock'
-      ? `Bearer ${a.secret}`
-      : `Basic ${Buffer.from(`${a.username}:${a.secret}`).toString('base64')}`;
-  const response = await fetch(url, {
-    method,
-    headers: {
-      authorization,
-      'Content-Type': 'application/json',
-      ...(key ? { 'Idempotency-Key': key } : {}),
-    },
-    redirect: 'error',
-    signal: AbortSignal.timeout(45_000),
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new RemoteFailure(response.status);
-  }
-  const reader = response.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > limit) {
-      await reader.cancel();
-      throw new RemoteFailure(502);
-    }
-    chunks.push(value);
-  }
-  return size
-    ? (JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown)
-    : null;
-}
-
 async function farm(
   a: DeviceLabAccount,
   lease: Allocation,
@@ -132,15 +84,21 @@ async function farm(
   }
 }
 
-async function simlockRequest(
+export async function simlockRequest(
   a: DeviceLabAccount,
   lease: Allocation,
   gateway: string,
+  signal?: AbortSignal,
 ) {
   const result = simRequest.parse(
     await request(
       a,
       `${gateway}/v1/lease-requests/${identifier.parse(lease.resource)}`,
+      'GET',
+      undefined,
+      undefined,
+      undefined,
+      signal,
     ),
   );
   const row = result.request;
@@ -161,8 +119,14 @@ export async function appiumScreen(
   a: DeviceLabAccount,
   lease: Allocation,
   tap?: { x: number; y: number },
+  signal?: AbortSignal,
+  check = () => {},
 ) {
-  if (a.provider !== 'sauce' && a.provider !== 'browserstack')
+  if (
+    a.provider !== 'physical' &&
+    a.provider !== 'sauce' &&
+    a.provider !== 'browserstack'
+  )
     throw new RemoteFailure(400);
   const base = `${sessionURL(a)}/${identifier.parse(lease.resource)}`;
   if (tap) {
@@ -174,26 +138,45 @@ export async function appiumScreen(
           height: z.number().int().positive(),
         }),
       })
-      .parse(await request(a, `${base}/window/rect`));
-    await request(a, `${base}/actions`, 'POST', {
-      actions: [
-        {
-          type: 'pointer',
-          id: 'finger',
-          parameters: { pointerType: 'touch' },
-          actions: [
-            {
-              type: 'pointerMove',
-              duration: 0,
-              x: Math.floor(tap.x * window.width),
-              y: Math.floor(tap.y * window.height),
-            },
-            { type: 'pointerDown', button: 0 },
-            { type: 'pointerUp', button: 0 },
-          ],
-        },
-      ],
-    });
+      .parse(
+        await request(
+          a,
+          `${base}/window/rect`,
+          'GET',
+          undefined,
+          undefined,
+          undefined,
+          signal,
+        ),
+      );
+    check();
+    await request(
+      a,
+      `${base}/actions`,
+      'POST',
+      {
+        actions: [
+          {
+            type: 'pointer',
+            id: 'finger',
+            parameters: { pointerType: 'touch' },
+            actions: [
+              {
+                type: 'pointerMove',
+                duration: 0,
+                x: Math.floor(tap.x * window.width),
+                y: Math.floor(tap.y * window.height),
+              },
+              { type: 'pointerDown', button: 0 },
+              { type: 'pointerUp', button: 0 },
+            ],
+          },
+        ],
+      },
+      undefined,
+      undefined,
+      signal,
+    );
   }
   const result = await request(
     a,
@@ -202,6 +185,7 @@ export async function appiumScreen(
     undefined,
     undefined,
     8 * 1024 * 1024,
+    signal,
   );
   const { value } = z
     .object({ value: z.string().regex(/^iVBORw0KGgo[A-Za-z0-9+/=\r\n]+$/) })
@@ -213,6 +197,8 @@ export const remoteLab: LabDriver = {
   async create(a, lease, gateway) {
     const ttlMs = Math.max(1000, lease.expiresAt - Date.now());
     switch (a.provider) {
+      case 'expo':
+        return startExpo(a, lease, ttlMs);
       case 'simlock': {
         const { request: row } = simRequest.parse(
           await request(
@@ -267,30 +253,58 @@ export const remoteLab: LabDriver = {
         lease.status = row.state;
         return row.testMatrixId;
       }
+      case 'physical':
       case 'browserstack':
       case 'sauce': {
         const caps = {
           platformName: a.platform === 'ios' ? 'iOS' : 'Android',
           'appium:automationName':
             a.platform === 'ios' ? 'XCUITest' : 'UiAutomator2',
-          'appium:deviceName': a.model,
-          'appium:app': a.app,
-          'appium:newCommandTimeout': 90,
-          [a.provider === 'sauce' ? 'sauce:options' : 'bstack:options']:
-            a.provider === 'sauce'
-              ? { name: `Station ${lease.id}` }
-              : { sessionName: `Station ${lease.id}` },
+          ...(a.provider === 'physical'
+            ? {
+                'appium:udid': a.model,
+                'appium:noReset': true,
+                'appium:fullReset': false,
+                'appium:newCommandTimeout': Math.ceil(ttlMs / 1000),
+              }
+            : {
+                'appium:deviceName': a.model,
+                'appium:app': a.app,
+                'appium:newCommandTimeout': 90,
+                [a.provider === 'sauce' ? 'sauce:options' : 'bstack:options']:
+                  a.provider === 'sauce'
+                    ? { name: `Station ${lease.id}` }
+                    : { sessionName: `Station ${lease.id}` },
+              }),
         };
         const data = await request(a, sessionURL(a), 'POST', {
           capabilities: { alwaysMatch: caps, firstMatch: [{}] },
         });
-        return mobileSession.parse(data).value.sessionId;
+        const id = mobileSession.parse(data).value.sessionId;
+        if (a.provider === 'physical') {
+          lease.resource = id;
+          const caps = z
+            .object({
+              value: z.object({
+                capabilities: z.record(z.string(), z.unknown()),
+              }),
+            })
+            .parse(data).value.capabilities;
+          const actual = caps.deviceUDID ?? caps.udid ?? caps['appium:udid'];
+          if (
+            typeof actual !== 'string' ||
+            actual.toLowerCase() !== a.model.toLowerCase()
+          )
+            throw new RemoteFailure(409);
+        }
+        return id;
       }
       default:
         throw new RemoteFailure(400);
     }
   },
   async inspect(a, lease, gateway) {
+    if (a.provider === 'expo') await inspectExpo(a, lease);
     if (a.provider === 'simlock') await simlockRequest(a, lease, gateway);
     if (a.provider === 'aws') await farm(a, lease, 'read');
     if (a.provider === 'firebase') await readMatrix(a, lease);
@@ -298,6 +312,8 @@ export const remoteLab: LabDriver = {
   async release(a, lease, gateway) {
     if (!lease.resource) throw new RemoteFailure(409);
     switch (a.provider) {
+      case 'expo':
+        return stopExpo(a, lease);
       case 'aws': {
         await farm(a, lease, 'read');
         if (lease.status === 'COMPLETED') return;
@@ -346,6 +362,7 @@ export const remoteLab: LabDriver = {
           throw new RemoteFailure(409);
         return;
       }
+      case 'physical':
       case 'browserstack':
       case 'sauce': {
         const url = `${sessionURL(a)}/${identifier.parse(lease.resource)}`;

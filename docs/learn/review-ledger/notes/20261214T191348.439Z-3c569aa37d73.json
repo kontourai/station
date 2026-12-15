@@ -1,0 +1,39 @@
+{
+  "revision": "602352d452f2284c2e79e70178cd558db8349fcb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Followed the RegistrySourceManager section through registration and the release snapshot. The catalog has an independent configured source ID and does not register an Agent or integration view. Updated the linked module section.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-manager.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The new selection uses the existing manifest plugin registry. It adds neither a contribution kind nor a new SDK hook, so the audit's capability inventory is unchanged.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced the tagged HTTPS git locator through the same materialization, preview, consent and lifecycle paths as other registries. Listing a package performs no install or permission decision.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Verified the additional provider is created without the bundled exemption and passes through the managed registry check. No trust anchor or claim acceptance is added. The applied policy remains authoritative.","inputs":["docs/design/registry-trust-policy.md","src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The shared registry source files now classify a local plugin catalog. No terminal contribution, access rule, process or workspace surface is changed.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the desktop release staging caller and portability test. One tracked catalog JSON is copied with the existing examples. No remote code enters the archive and the build or launch commands do not change.","inputs":["docs/guides/desktop-build.md","scripts/__tests__/server-build-portability.test.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the guide's public contract boundary against the external package. The new guide section describes version selection and installation through existing preview and consent APIs, without changing the integration contracts.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Updated the catalog section for the separately disabled Kontour source, tag acquisition, approved catalog revision, managed limits and precedence of an explicit registryUrl. The startup registration adds only plugin listings.","inputs":["docs/guides/plugins.md","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-manager.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked GET registry/plugins and registry/sources, per-source selection IDs, and the operator-only management path. The configured source uses the existing enable and disable API. Request shapes and authorization remain intact.","inputs":["docs/reference/api.md","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-manager.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked useRegistrySourcesQuery, source actions, catalog preview and install mutations. They still use opaque selection IDs and existing authenticated calls. There is no plugin-specific export.","inputs":["docs/reference/sdk.md","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-manager.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Generated the shipped topic bundle after reviewing the plugin catalog guide. Only the plugin guidance changed. Search, manual topic definitions and retrieval semantics remain the same.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Verified the snapshot contains public versioned Git references only. The external plugin uses published SDK and contract packages. No sibling implementation or integration credential enters Station.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The added registry supplies Discover metadata only. It creates no Project, installs no plugin, prompts for no grant and does not change first-run setup or the initial chat.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"The existing starter manifest continues to own tool entries and staging of their recipe files. The new provider registers only plugins and leaves the explicit connection enable step intact.","inputs":["examples/registry/integrations/README.md","scripts/lib/bundled-registry.mjs","src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The new provider adds no SDK API. The existing public export and caller testing guidance still applies to independently built plugins.","inputs":["packages/sdk/AGENTS.md"]},
+
+    {"path":"packages/sdk/CLAUDE.md","note":"Checked the paired SDK instructions import. Catalog registration does not change the SDK contributor route.","inputs":["packages/sdk/CLAUDE.md"]},
+
+    {"path":"README.md","note":"Verified the entry point still routes plugin setup through the plugin guide and that shipping an additional catalog does not auto-install external applications or alter installation commands.","inputs":["README.md","docs/guides/plugins.md"]}
+  ]
+}
