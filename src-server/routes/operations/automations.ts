@@ -659,7 +659,9 @@ export function createAutomationRoutes(
           'Automation source not found',
           'automation_not_found',
         );
-      await current(operator, true, type)();
+      // The write lock re-proves the operator, then this stream's preview.
+      await current(operator, true)();
+      assertGitHubNewItemsPreview(type, deps.newItemsPreview);
       if (
         !deps.resetStoppedPollStream({
           sourceId: source.id,
