@@ -30,11 +30,11 @@
 
     "scripts/__tests__/documentation-foundations.test.ts",
 
-    "src-ui/src/components/TeamRunDetails.tsx",
-
     "src-ui/src/views/settings/AutomationsSection.tsx",
 
-    "src-server/services/automation/automation-store.ts"
+    "src-server/services/automation/automation-store.ts",
+
+    "src-ui/src/components/AutomationStepList.tsx"
   ],
 
   "checks": [
