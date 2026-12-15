@@ -12,6 +12,10 @@ import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type {
+  CredentialLocality,
+  CredentialMintKind,
+} from '../../security/runtime-request-security.js';
 import type { StoredPersonalToken } from '../access/personal-token-store.js';
 
 export function holdsSharedTaskScopes(scope: string): boolean {
@@ -29,22 +33,10 @@ export interface StoredDevice extends PairedDevice {
   clientInstanceId?: string;
   /** PRIVATE — never surfaced through publicDevice()/PairedDevice. */
   pushSubscription: WebPushSubscription | null;
-  /**
-   * PRIVATE — mint-time proof that issuance presented the local-grant
-   * secret or a direct-loopback UI-bootstrap (no proxy attestation).
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  locality?: 'home-possession';
-  /**
-   * PRIVATE — WHICH home-possession mint path issued this credential
-   * (archive#3677 PR 3). `local-grant` means the per-boot owner-only secret
-   * FILE was read and presented — a proof no browser/webview JS context can
-   * produce, which is exactly why the native consent broker keys on it:
-   * `locality` alone also covers the UI-bootstrap mint, whose credential
-   * lives IN browser JS on the host, where same-origin plugin code runs.
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  mintKind?: 'local-grant' | 'ui-bootstrap';
+  /** Server-stamped proof of host possession. Never accept or expose it on the wire. */
+  locality?: CredentialLocality;
+  /** Native consent requires the owner-file proof. Browser bootstrap alone is insufficient. */
+  mintKind?: CredentialMintKind;
   /** PRIVATE — changes whenever home-control scope membership changes. */
   homeControlGrantRevision?: number;
   /** PRIVATE — removed in the same write that withdraws room participation. */
