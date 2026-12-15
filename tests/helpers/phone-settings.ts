@@ -67,6 +67,7 @@ async function checkChoices(page: Page, name: string, count: number) {
     const row = track.closest('.page-row')!.getBoundingClientRect();
     const labels = Array.from(track.querySelectorAll('label'), (label) => {
       const { left, right, width, height, top } = label.getBoundingClientRect();
+      const radio = label.querySelector('input')!.getBoundingClientRect();
       const text = document.createRange();
       text.selectNodeContents(label);
       const ink = text.getBoundingClientRect();
@@ -76,6 +77,7 @@ async function checkChoices(page: Page, name: string, count: number) {
         width,
         height,
         top,
+        radioSize: Math.min(radio.width, radio.height),
         fits: ink.left >= left && ink.right <= right,
       };
     });
@@ -92,6 +94,7 @@ async function checkChoices(page: Page, name: string, count: number) {
     expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(
       MIN_TOUCH_TARGET_PX,
     );
+    expect(box.radioSize, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(box.top, name).toEqual(first.top);
     expect(Math.abs(box.width - first.width), name).toBeLessThan(1);
     expect(box.left, name).toBeGreaterThanOrEqual(edge);

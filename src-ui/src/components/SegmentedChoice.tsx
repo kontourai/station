@@ -26,7 +26,6 @@ export function SegmentedChoice<T extends string | number>({
         >
           <input
             type="radio"
-            className="sr-only"
             name={name}
             value={option.value}
             checked={value === option.value}
