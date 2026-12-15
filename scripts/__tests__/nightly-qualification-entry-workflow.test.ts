@@ -211,7 +211,8 @@ it('requests one hosted macOS runner at a time while staging the native cohort',
   ]);
 });
 describe('Nightly publication admission', () => {
-  const publishers = [
+  const gatedJobs = [
+    'station-weight',
     'fleet-staging',
     'native-cohort',
     'portable-nightly',
@@ -241,7 +242,7 @@ describe('Nightly publication admission', () => {
       () => cancelled,
     );
   };
-  it.each(publishers)(
+  it.each(gatedJobs)(
     '%s requires a successful source gate and binds its event SHA',
     (id) => {
       const job = nightly.jobs[id];
