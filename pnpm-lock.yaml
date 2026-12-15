@@ -76,8 +76,8 @@ importers:
   .:
     dependencies:
       '@agentclientprotocol/sdk':
-        specifier: ^2.14.0
-        version: 2.14.0(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
+        specifier: ^2.9.1
+        version: 2.9.1(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)
       '@ai-sdk/amazon-bedrock':
         specifier: ^4.0.225
         version: 4.0.225(zod@4.6.7)
@@ -968,8 +968,8 @@ packages:
     resolution: {integrity: sha512-VTDuRS5V0ATbJ/LkaQlisMnTAeYKXAK6scMguVBstf+KIBQ7HIuKhiXLv+G/hvejkV+THoXzoNifInAkU81P1g==}
     engines: {node: '>=18'}
 
-  '@agentclientprotocol/sdk@2.14.0':
-    resolution: {integrity: sha512-gIfxCVWL2utf8I84YBmQZN69QodUSrgAyaU2rWyd2eNQ+ZXQbue/hPGIAPye4x3zJ4RwAjJpe9qdaRg59xhjyg==}
+  '@agentclientprotocol/sdk@2.9.1':
+    resolution: {integrity: sha512-8iJdxGa3SunLfzqLLb3RfQFmr4hnmWeAyeAK6MbkJiXJbrRlMRgKsVnDl/7Hu48yu/30gAlytNDzh5W77rv5SA==}
     peerDependencies:
       '@modelcontextprotocol/server': ^2.4.0
       zod: ^3.25.76 || ^4.0.0
@@ -9086,7 +9086,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@agentclientprotocol/sdk@2.14.0(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)':
+  '@agentclientprotocol/sdk@2.9.1(@modelcontextprotocol/server@2.4.0)(zod@4.6.7)':
     dependencies:
       zod: 4.6.7
     optionalDependencies:
