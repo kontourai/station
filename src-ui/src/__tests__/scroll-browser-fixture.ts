@@ -20,7 +20,7 @@ export async function scrollBrowserFixture(
     jsx: 'automatic',
     write: false,
     outdir: '/virtual',
-    loader: { '.png': 'dataurl' },
+    loader: { '.png': 'dataurl', '.svg': 'dataurl' },
     alias: {
       '@shared': resolve(ROOT, 'src-shared'),
       '@': resolve(ROOT, 'src-ui/src'),
@@ -31,10 +31,13 @@ export async function scrollBrowserFixture(
     },
     plugins: [
       {
-        name: 'public-favicons',
+        name: 'public-icons',
         setup(builder) {
           builder.onResolve(
-            { filter: /^\/favicon(?:-dev|-nightly)?\.png$/ },
+            {
+              filter:
+                /^\/(?:favicon(?:-dev|-nightly)?\.png|provider-icons\/[a-zA-Z0-9_-]+\.svg)$/,
+            },
             ({ path }) => ({
               path: resolve(ROOT, 'src-ui/public', path.slice(1)),
             }),
