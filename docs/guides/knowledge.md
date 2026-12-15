@@ -1451,12 +1451,38 @@ destination Project. Remove private details before choosing **Propose to owner**
 Only the Station operator can review proposals. If the source changes, close
 the draft and start again from the current record.
 
-In **Project settings → Sources → Learning review**, evaluate the proposal and
-decide whether to approve it. **Activate for Task briefs** makes the edited
-instructions eligible for future briefs in that Project when the reader can
-access the source. To withdraw guidance, choose **retire** and give a reason.
-Earlier briefs keep what they already received. The [sharing guide](deployment-authentication.md#invite-and-manage-people-from-a-project)
-explains the separate controls for sharing a Task.
+Leave **Publish to Project members on activation** off for operator-only
+briefs. This also applies to earlier proposals without an audience choice.
+To publish a standing Task lesson, select it before **Review proposal**.
+Include the decision, alternatives and checks in the edited instructions.
+Members will see the title and instructions exactly as written. Remove any
+private text, including details copied from the original Task. Rated responses
+can only be used for operator guidance.
+
+In **Project settings → Sources → Learning review**, evaluate and approve the
+proposal. Choose **activate**, check the Project and audience again, then
+choose **Publish to Project members**. For operator guidance the button reads
+**Activate for Task briefs**. Publication grants no access. A member needs
+current access to the Project and the shared source Task.
+
+In a later Task, open **Plan → Read Project lessons**. Members on the Project
+page can open a shared item under **Shared work** and look under **Project
+lessons**. Native relay connections do not support Project lessons.
+Choose a title to read the listed revision. Match the lesson ID and
+revision to the citation in a Task brief. The reader shows the source Task,
+record type, version, source digest, author and publisher. An Agent author
+appears as **Agent session**. The original Task memory and transcript stay
+private. The reader does not generate an answer or verify the stated checks.
+
+To correct a lesson, publish a new proposal and choose **supersede** on the
+old lesson with the new revision. The replacement lists prior revisions the
+reader can still trace. To withdraw a lesson, choose **retire** and give a
+reason. Retired and superseded wording leaves the reader and future briefs.
+A changed source needs fresh review. Inspect recorded contributions in Learning
+review for earlier Task turns. Coverage is limited to 100 recent turns and
+does not count every reader or prove the lesson influenced an answer.
+The [sharing guide](deployment-authentication.md#invite-and-manage-people-from-a-project)
+explains how Task access affects delivery.
 
 Knowledge Kit's public lifecycle API tracks review. A raw record marked
 `active` still needs review before it can become approved guidance. Sources, evaluation, decision, activation,

@@ -908,6 +908,7 @@ export abstract class SessionProjectionReader {
 }
 
 export interface ProjectionSnapshot {
+  listing?: import('./session-listing-facts.js').ListingFacts;
   threads: Map<
     string,
     {
@@ -917,41 +918,4 @@ export interface ProjectionSnapshot {
     }
   >;
   mappedRows: number;
-}
-
-export class WorkerProjectionReader extends SessionProjectionReader {
-  protected readonly db: SqliteDatabase;
-  private mappedRows = 0;
-
-  constructor(db: SqliteDatabase) {
-    super();
-    this.db = db;
-  }
-
-  protected readStatement(sql: string) {
-    return this.db.prepare(sql);
-  }
-
-  protected mapEventRow(row: unknown) {
-    this.mappedRows++;
-    return mapPersistedEventRow(row);
-  }
-
-  read(ids: readonly string[]): ProjectionSnapshot {
-    const events = this.foldSessionProjectionEvents(ids);
-    const counts = this.queryEventCountsByThreads(ids);
-    const latest = this.db.prepare(
-      'SELECT MAX(global_sequence) AS highWater FROM orchestration_events WHERE thread_id = ?',
-    );
-    const threads: ProjectionSnapshot['threads'] = new Map();
-    for (const id of ids) {
-      const { highWater } = latest.get(id) as { highWater: number | null };
-      threads.set(id, {
-        highWater: highWater ?? undefined,
-        events: events.get(id) ?? [],
-        eventCount: counts.get(id) ?? 0,
-      });
-    }
-    return { threads, mappedRows: this.mappedRows };
-  }
 }

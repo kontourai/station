@@ -57,3 +57,9 @@
   background: var(--k-panel);
   color: var(--k-text);
 }
+.task-proposal label:has(input) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}

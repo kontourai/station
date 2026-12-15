@@ -234,7 +234,13 @@
 
     "src-server/providers/adapters/opencode-native-mcp.ts",
 
-    "src-server/runtime/bootstrap/runtime-initialize-deps.ts"
+    "src-server/runtime/bootstrap/runtime-initialize-deps.ts",
+
+    "src-desktop/src/plugin_bundle_protocol.rs",
+
+    "src-ui/src/layouts/index.tsx",
+
+    "src-server/routes/plugins/__tests__/plugin-public-routes.test.ts"
   ],
 
   "checks": [

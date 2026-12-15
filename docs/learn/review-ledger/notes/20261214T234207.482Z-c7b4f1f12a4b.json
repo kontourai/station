@@ -1,0 +1,29 @@
+{
+  "revision": "2b848103cbf1c68a143998643d857b551bb8e62c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced the hosted supplemental selection through prepareChangedSelection and the browser harness root. Verified the card through the sheet, an unrelated suite exclusion, and the unchanged local cap with mixed separators. All 227 selector tests and 4 Chromium cases passed on macOS. No native Windows run.","inputs":["docs/guides/testing.md","scripts/__tests__/changed-verification.test.ts","scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the operations, code quality and scoped agent guidance. The new hosted fixture selection leaves verification lanes, evidence requirements, resource slots, fixture ownership and the local cap unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the operations, code quality and scoped agent guidance. The new hosted fixture selection leaves verification lanes, evidence requirements, resource slots, fixture ownership and the local cap unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the operations, code quality and scoped agent guidance. The new hosted fixture selection leaves verification lanes, evidence requirements, resource slots, fixture ownership and the local cap unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the operations, code quality and scoped agent guidance. The new hosted fixture selection leaves verification lanes, evidence requirements, resource slots, fixture ownership and the local cap unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the operations, code quality and scoped agent guidance. The new hosted fixture selection leaves verification lanes, evidence requirements, resource slots, fixture ownership and the local cap unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the operations, code quality and scoped agent guidance. The new hosted fixture selection leaves verification lanes, evidence requirements, resource slots, fixture ownership and the local cap unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the fixture demo, receipt validation and contributor entry points. New supplemental tests only affect hosted selection. The receipt schema, deadlines, demo and local verification commands are unchanged.","inputs":["scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked the fixture demo, receipt validation and contributor entry points. New supplemental tests only affect hosted selection. The receipt schema, deadlines, demo and local verification commands are unchanged.","inputs":["scripts/run-changed-verification.mjs"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"Checked the fixture demo, receipt validation and contributor entry points. New supplemental tests only affect hosted selection. The receipt schema, deadlines, demo and local verification commands are unchanged.","inputs":["scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked fixture README references against the selector suite. The mixed separators and browser regression do not change the narrow-diff fixture, demo or its liveness limit.","inputs":["scripts/__tests__/changed-verification.test.ts"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"Checked fixture README references against the selector suite. The mixed separators and browser regression do not change the narrow-diff fixture, demo or its liveness limit.","inputs":["scripts/__tests__/changed-verification.test.ts"]}
+  ]
+}

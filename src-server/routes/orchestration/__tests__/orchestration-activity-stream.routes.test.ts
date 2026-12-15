@@ -65,10 +65,10 @@ class StreamReader {
     this.reader = body.getReader();
   }
   async until(matcher: (text: string) => boolean, timeoutMs = 20_000) {
-    // A timed-out read still consumes the next frame. Keep one read pending
-    // and cancel the stream only when the whole wait expires.
+    // A read abandoned by a polling timeout can still consume the next
+    // frame. Keep one read in flight and cancel only at the overall deadline.
     let timedOut = false;
-    const timeout = setTimeout(() => {
+    const timer = setTimeout(() => {
       timedOut = true;
       void this.close();
     }, timeoutMs);
@@ -83,7 +83,7 @@ class StreamReader {
       }
       return this.text;
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(timer);
     }
   }
   frames() {

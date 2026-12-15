@@ -734,6 +734,11 @@ body {
   color: var(--text-primary);
 }
 
+:where(input, select, textarea) {
+  font-family: inherit;
+  font-size: var(--st-body);
+}
+
 button {
   font-family: inherit;
   font-size: inherit;
@@ -764,6 +769,8 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* With overflow: clip, let notices above the app take their share of #root. */
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -814,6 +821,7 @@ button:hover:where(:not(:disabled)) {
 /* Nested content owns scrolling; section focus must not pan the shell frame.
    Keep clipping on older WebViews that do not support the non-scrollable form. */
 @supports (overflow: clip) {
+  .app,
   .app__main {
     overflow: clip;
   }

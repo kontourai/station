@@ -34,7 +34,7 @@ function fixture() {
       },
     },
   };
-  const receipts = ['macos', 'windows'].map((platform) => {
+  const receipts = ['macos', 'windows', 'linux'].map((platform) => {
     const directory = join(root, `cohort-${platform}`);
     mkdirSync(directory);
     const names =
@@ -45,11 +45,15 @@ function fixture() {
             'station-nightly-desktop-macos-aarch64.app.tar.gz',
             'station-nightly-desktop-macos-aarch64.app.tar.gz.sig',
           ]
-        : [
-            'station-nightly-desktop-windows-x86_64-setup.exe',
-            'station-nightly-desktop-windows-x86_64-setup.exe.sig',
-            'windows-build-receipt.json',
-          ];
+        : platform === 'linux'
+          ? ['AppImage', 'AppImage.sig', 'deb', 'rpm'].map(
+              (ext) => `station-nightly-desktop-linux-x86_64.${ext}`,
+            )
+          : [
+              'station-nightly-desktop-windows-x86_64-setup.exe',
+              'station-nightly-desktop-windows-x86_64-setup.exe.sig',
+              'windows-build-receipt.json',
+            ];
     const artifacts = names.map((name) => {
       const bytes = Buffer.from(name);
       writeFileSync(join(directory, name), bytes);
@@ -114,6 +118,9 @@ function fixture() {
 }
 // The published fixed names (the Station site and docs link them); pinned
 // literally beside the exported table they are derived from.
+const linuxAliases = ['AppImage', 'deb', 'rpm'].map(
+  (ext) => `station-nightly-linux-x86_64.${ext}`,
+);
 const MACOS_ALIAS = 'station-nightly-macos-aarch64.dmg';
 const WINDOWS_ALIAS = 'station-nightly-windows-x86_64-setup.exe';
 
@@ -122,16 +129,18 @@ it('publishes all immutable downloads, then the fixed names and checksums, then 
   const version = f.plan.versionIdentities.desktop.version;
   publishNightlyDesktop(f);
   expect(Object.values(NIGHTLY_DESKTOP_ALIASES).sort()).toEqual([
+    ...linuxAliases,
     MACOS_ALIAS,
     WINDOWS_ALIAS,
   ]);
-  expect(f.writes).toHaveLength(9);
-  expect(f.writes.slice(0, 5).every((name) => name.includes(version))).toBe(
+  expect(f.writes).toHaveLength(16);
+  expect(f.writes.slice(0, 9).every((name) => name.includes(version))).toBe(
     true,
   );
-  expect(f.writes.slice(5)).toEqual([
+  expect(f.writes.slice(9)).toEqual([
     MACOS_ALIAS,
     WINDOWS_ALIAS,
+    ...linuxAliases,
     'SHA256SUMS',
     'latest.json',
   ]);
@@ -151,7 +160,12 @@ it('publishes all immutable downloads, then the fixed names and checksums, then 
     createHash('sha256')
       .update(readFileSync(join(f.output, name)))
       .digest('hex');
+  for (const name of linuxAliases)
+    expect(published(name)).toBe(published(name.replace('nightly', version)));
   const names = [
+    ...linuxAliases,
+    ...linuxAliases.map((name) => name.replace('nightly', version)),
+    `station-${version}-linux-x86_64.AppImage.sig`,
     `station-${version}-macos-aarch64.app.tar.gz`,
     `station-${version}-macos-aarch64.app.tar.gz.sig`,
     `station-${version}-macos-aarch64.dmg`,
@@ -206,6 +220,15 @@ it('keeps the existing feed and fixed names untouched when upload readback diffe
   for (const name of [MACOS_ALIAS, WINDOWS_ALIAS, 'SHA256SUMS', 'latest.json'])
     expect(f.writes).not.toContain(name);
 });
+it('requires all Linux packages before uploading any assets', () => {
+  const f = fixture();
+  f.receipts[2].artifacts.pop();
+  expect(() => publishNightlyDesktop(f)).toThrow(
+    'Incomplete desktop publication inventory',
+  );
+  expect(f.writes).toEqual([]);
+});
+
 it('refuses changed admitted bytes before any upload', () => {
   const f = fixture();
   writeFileSync(
@@ -249,9 +272,9 @@ it('retries a timed-out upload that landed and skips it on readback', () => {
   publishNightlyDesktop({ ...f, run });
   expect(uploads).toBe(1);
   // The timed-out attempt threw before reaching the mock uploader, so only
-  // the four assets uploaded through the mock, the two fixed names, the
+  // the eight assets uploaded through the mock, the five fixed names, the
   // checksums and the manifest are logged.
-  expect(f.writes).toHaveLength(8);
+  expect(f.writes).toHaveLength(15);
   expect(f.writes.at(-1)).toBe('latest.json');
 });
 it('fails closed when the release already names the asset with other bytes', () => {

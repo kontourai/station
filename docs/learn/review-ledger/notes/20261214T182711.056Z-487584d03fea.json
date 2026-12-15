@@ -1,0 +1,23 @@
+{
+  "revision": "29693d0ab17918ab5468764b94c3850e8ea03be7",
+
+  "notes": [
+    {"path":"examples/headless-agent/README.md","note":"Traced the headless example and SDK Task Plan review entry through the two local credentials, pinned signing identities, exact Plan release, confirmation, first-turn selection and explicit Task-room import. The operator guide distinguishes the client preview from Station permissions and records delivery, funding, revocation and acceptance limits.","inputs":["examples/headless-agent/README.md","examples/headless-agent/src/review-exchange.ts","examples/headless-agent/src/task-review.ts","examples/headless-agent/src/review-exchange.test.ts","tests/helpers/independent-task-review.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Verified the paired Git proof still checks the initial turn, commit, claim conflict and peer revocation. The extra post-revocation exercise uses local Agent dispatch and Task Plan text in the headless example. It does not change paired preparation, add Git transfer or authorize acceptance.","inputs":["docs/design/remote-execution-preparation.md","tests/portable-receiver-live-proof.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Task-room reads and Plan mutations against ClientRequestOptions, getJson, mutateJson and the headless example. Per-call credentials are origin-bound. Presence, event streams and independent output acceptance retain their own contracts.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/project-task-rooms.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the public SDK and headless application routes, authorization, revocation and evidence requirements. The example keeps credentials local. It grants no shared execution, Buzz identity, provider funding or hosting rights.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked personal Task history and document transport and its separation from Agent requests. Preserving per-call authentication changes neither room admission nor the negotiated shared work and SSE paths.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/client/project-task-rooms.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed ProjectTaskRoom ownership and its HTTP and SSE flows. Per-call SDK authentication leaves the runtime, server grants, mounted UI and event handling unchanged.","inputs":["docs/architecture/module-map.md","packages/sdk/src/client/project-task-rooms.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the extension contract routing and historical integration scope. The SDK fetchers keep their signatures and use the origin-bound credential owner. No sibling API or integration availability changes.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked that the SDK reference documents the new headless caller and credential behavior, using published exports and existing room contracts. The authority and consumer test guidance still applies.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/CLAUDE.md","note":"Verified the import still forwards to the SDK guidance covering the credential change, consumer checks and SDK reference.","inputs":["packages/sdk/CLAUDE.md"]}
+  ]
+}

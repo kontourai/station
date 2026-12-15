@@ -912,6 +912,7 @@ export function configureRuntimeSupportServices(
           hosted: false,
           featurePreviews: context.featurePreviews,
           newItemsPreview: options.automationNewItemsPreview,
+          projectMembership: context.projectMembership,
           untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
           store: automationStore,
           projects: context.projectService,
