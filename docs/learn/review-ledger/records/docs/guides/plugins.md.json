@@ -218,7 +218,29 @@
 
     "src-ui/src/components/chat-dock/ChatDock.tsx",
 
-    "src-ui/src/views/HomeView.tsx"
+    "src-ui/src/views/HomeView.tsx",
+
+    "config/feature-previews/plugin-tool-gateway.json",
+
+    "src-server/services/plugins/plugin-tool-gateway.ts",
+
+    "src-server/routes/mcp/plugin-tool-gateway-route.ts",
+
+    "src-server/routes/mcp/__tests__/plugin-tool-gateway.test.ts",
+
+    "src-server/providers/adapters/claude-mcp-passthrough.ts",
+
+    "src-server/providers/adapters/codex-mcp-passthrough.ts",
+
+    "src-server/providers/adapters/opencode-native-mcp.ts",
+
+    "src-server/runtime/bootstrap/runtime-initialize-deps.ts",
+
+    "src-desktop/src/plugin_bundle_protocol.rs",
+
+    "src-ui/src/layouts/index.tsx",
+
+    "src-server/routes/plugins/__tests__/plugin-public-routes.test.ts"
   ],
 
   "checks": [

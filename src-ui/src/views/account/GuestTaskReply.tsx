@@ -8,7 +8,7 @@ import {
 } from '@kontourai/station-sdk/project-task-rooms';
 import { readToolLibrary } from '@kontourai/station-sdk/tool-library';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
@@ -261,8 +261,9 @@ function useGuestRole(
         : null;
     },
     enabled: checkedAt > 0,
-    // Keep the current composer's draft mounted while this same scope rechecks.
-    placeholderData: keepPreviousData,
+    // ScopedReply remounts on account, Station or publication changes.
+    // Preserve the draft only during a recheck in the same scope.
+    placeholderData: (role) => role,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,

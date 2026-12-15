@@ -3,6 +3,7 @@ import {
   runtimeEventContentDisplayText,
 } from '@kontourai/station-contracts/runtime-event-content';
 import type {
+  ChatContentPart,
   ChatMessage,
   ChatUIState,
   StreamingMessage,
@@ -167,32 +168,32 @@ export function derivePlanArtifactFromText(
   };
 }
 
-function derivePlanArtifactFromMessage(
-  message: Pick<ChatMessage, 'role' | 'content' | 'contentParts'>,
-): PlanArtifact | null {
-  if (message.role !== 'assistant') {
-    return null;
+function planText(
+  parts: ChatContentPart[] | undefined,
+  type: 'text' | 'reasoning',
+) {
+  const lines: string[] = [];
+  for (const part of parts ?? []) {
+    if (part.type === type && part.content) lines.push(part.content);
   }
+  return lines.join('\n');
+}
 
-  const reasoningText = message.contentParts
-    ?.filter((part) => part.type === 'reasoning' && part.content)
-    .map((part) => part.content)
-    .join('\n')
-    .trim();
-  const fromReasoning = derivePlanArtifactFromText(reasoningText, 'reasoning');
-  if (fromReasoning) {
-    return fromReasoning;
-  }
-
-  const assistantText = message.contentParts
-    ?.filter((part) => part.type === 'text' && part.content)
-    .map((part) => part.content)
-    .join('\n')
-    .trim();
-
+function planFromParts(
+  parts: ChatContentPart[] | undefined,
+  updatedAt?: string,
+  fallback?: string,
+) {
+  const reasoning = derivePlanArtifactFromText(
+    planText(parts, 'reasoning'),
+    'reasoning',
+    updatedAt,
+  );
+  if (reasoning) return reasoning;
   return derivePlanArtifactFromText(
-    assistantText || message.content,
+    planText(parts, 'text').trim() || fallback,
     'assistant',
+    updatedAt,
   );
 }
 
@@ -200,7 +201,13 @@ export function deriveLatestPlanArtifactFromMessages(
   messages: Array<Pick<ChatMessage, 'role' | 'content' | 'contentParts'>>,
 ): PlanArtifact | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const artifact = derivePlanArtifactFromMessage(messages[index]!);
+    const message = messages[index]!;
+    if (message.role !== 'assistant') continue;
+    const artifact = planFromParts(
+      message.contentParts,
+      undefined,
+      message.content,
+    );
     if (artifact) {
       return artifact;
     }
@@ -213,23 +220,7 @@ export function derivePlanArtifactFromStreamingState(
   chat: Pick<ChatUIState, 'streamingMessage' | 'planArtifact'>,
   updatedAt?: string,
 ): PlanArtifact | null {
-  const reasoningText = chat.streamingMessage?.contentParts
-    ?.filter((part) => part.type === 'reasoning' && part.content)
-    .map((part) => part.content)
-    .join('\n');
-  const fromReasoning = derivePlanArtifactFromText(
-    reasoningText,
-    'reasoning',
-    updatedAt,
-  );
-  const text = fromReasoning
-    ? undefined
-    : chat.streamingMessage?.contentParts
-        ?.filter((part) => part.type === 'text' && part.content)
-        .map((part) => part.content)
-        .join('\n');
-  const next =
-    fromReasoning ?? derivePlanArtifactFromText(text, 'assistant', updatedAt);
+  const next = planFromParts(chat.streamingMessage?.contentParts, updatedAt);
   const previous = chat.planArtifact;
   // rawText is rendered and downloadable; equal steps alone cannot make two
   // artifacts interchangeable (headings and explanatory prose may differ).
@@ -252,6 +243,7 @@ const streamingPlans = new WeakMap<
   StreamingMessage,
   { text: StreamingPlanText; reasoning: StreamingPlanText }
 >();
+
 const PLAN_KEYWORD = /\b(plan|steps?|todo|next)\b/i;
 
 function appendPlanText(scan: StreamingPlanText, delta: string): void {
@@ -276,13 +268,7 @@ function createPlanScan(
     steps: [],
     hasKeyword: false,
   };
-  appendPlanText(
-    scan,
-    message?.contentParts
-      ?.filter((part) => part.type === type && part.content)
-      .map((part) => part.content)
-      .join('\n') ?? '',
-  );
+  appendPlanText(scan, planText(message?.contentParts, type));
   return scan;
 }
 
@@ -295,6 +281,7 @@ export function derivePlanArtifactFromStreamingDelta(
   type: 'text' | 'reasoning',
   delta: string,
   updatedAt: string,
+  tail: ChatContentPart | undefined,
 ): PlanArtifact | null | undefined {
   const previous = chat.streamingMessage;
   const scans = (previous && streamingPlans.get(previous)) ?? {
@@ -303,7 +290,6 @@ export function derivePlanArtifactFromStreamingDelta(
   };
   if (previous) streamingPlans.delete(previous);
   const scan = scans[type];
-  const tail = previous?.contentParts?.at(-1);
   const separator =
     scan.raw && (tail?.type !== type || !tail.content) ? '\n' : '';
   if (delta) appendPlanText(scan, separator + delta);

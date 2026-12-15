@@ -117,6 +117,7 @@ export type AgentToolReview = (
   },
   intent?: AgentToolSourceIntent,
   revalidate?: boolean,
+  unchangedToolAgent?: string,
 ) => Promise<AgentTools>;
 
 export function createAgentRoutes(
@@ -464,6 +465,7 @@ export function createAgentRoutes(
     updates: Record<string, unknown>,
     previous?: AgentSpec,
     intent?: AgentToolSourceIntent,
+    agentSlug?: string,
   ): Promise<AgentTools | undefined> {
     const project = Object.hasOwn(updates, 'project')
       ? (updates.project ?? undefined)
@@ -504,6 +506,15 @@ export function createAgentRoutes(
         'Station Control is provided by Station.',
       );
     if (!reviewAgentTools) return updates.tools ? tools : undefined;
+    const unchangedToolAgent =
+      revalidate &&
+      tools.mcpServers.some((id) => id.startsWith('agent-plugin-')) &&
+      !intent?.sourceReview &&
+      !intent?.sourceConsent &&
+      previous?.project === project &&
+      (!updates.tools || isDeepStrictEqual(updates.tools, previous?.tools))
+        ? agentSlug
+        : undefined;
     const reviewed = await reviewAgentTools(
       c,
       previous,
@@ -518,8 +529,12 @@ export function createAgentRoutes(
       },
       intent,
       revalidate,
+      unchangedToolAgent,
     );
-    return updates.tools ? reviewed : undefined;
+    if (!updates.tools) return undefined;
+    // Never persist a transient plugin generation as a file instance when
+    // the editor echoes the existing tools with an engine-only change.
+    return unchangedToolAgent ? previous?.tools : reviewed;
   }
 
   function toolReviewError(c: Context, error: ToolLibraryRefusal) {
@@ -822,6 +837,7 @@ export function createAgentRoutes(
                 updates,
                 previous,
                 editorSave,
+                slug,
               );
               beginMutation();
               const reviewedUpdate = { ...updates, ...(tools && { tools }) };

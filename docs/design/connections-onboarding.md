@@ -781,6 +781,10 @@ prefers — not only a competing runtime. The mechanisms:
   process, so an env-bearing tool server (API tokens, etc.) would leak across that trust
   boundary. Excluded entirely (not redacted key-by-key) and surfaced as a disabled, reasoned
   option in the tool-server picker — never silently omitted.
+- With the [plugin tool gateway](../guides/plugins.md) preview, Station can
+  keep an installed plugin's stdio server local and expose approved tools
+  over HTTP MCP. ACP must advertise HTTP support. The engine receives a
+  temporary server credential. The plugin's environment stays with Station.
 - **Contract impact:** this deliberately revises "skills and integrations are Station-agent
   capabilities only" — `docs/design/entity-hierarchy.md` and `docs/glossary.md` were both
   updated in the same change that shipped MCP passthrough.

@@ -34,6 +34,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../../constants.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { parseProjectPortableIdentity } from '../../../domain/project-identity-record.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { GitReviewWorkspaceSource } from '../../../services/evidence/git-review-workspace-source.js';
@@ -56,6 +57,8 @@ import { WorktreeProvisioningService } from '../../../services/projects/worktree
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import * as gitProcess from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
+import { composeLearningReviewRuntime } from '../../learning-review-runtime.js';
+import { createCanonicalTaskSourceReader } from '../../task-source-read-authority.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 vi.mock('../runtime-route-support.js', () => {
@@ -106,6 +109,7 @@ async function fixture(
     legacyConversationRead?: () => Promise<unknown[]>;
     keptWorktrees?: boolean;
     sharedAgent?: boolean;
+    learning?: boolean;
   } = {},
 ) {
   const root = realpathSync(makeTempDir('task-room-members-'));
@@ -204,7 +208,45 @@ async function fixture(
         pullRequestProviders: () => [],
       })
     : undefined;
+  const readSource = createCanonicalTaskSourceReader({
+    readTask: (id) => graph.readTaskView(id),
+    projects: () => projects.listProjects(),
+    shares: membership.sharedTasks,
+    membership: membership.service,
+    portableProjectId: (slug) =>
+      parseProjectPortableIdentity(manifests.readRecord(slug)).id,
+  });
+  const learningReview = options.learning
+    ? composeLearningReviewRuntime(featurePreviews, {
+        home,
+        authority: 'station:fixture',
+        projects: () => projects.listProjects(),
+        readTask: (id) => graph.readTaskView(id),
+        memory: () => store.taskMemoryStore(),
+        mayReadProject: (id, actor) =>
+          membership.service
+            .admissionsForResolvedPrincipal(actor)
+            .some(
+              ({ scope, member }) =>
+                scope.localProjectId === id &&
+                member.status === 'active' &&
+                member.actions.includes('view'),
+            ),
+        mayReadTask: (id, actor, shares) =>
+          readSource(id, actor, { operatorInPerson: false, shares }),
+        captureRatingEvidence: () => {
+          throw new Error('Unexpected private rating lookup');
+        },
+        messages: async () => {
+          throw new Error('Unexpected transcript lookup');
+        },
+        contributions: () => [],
+        projectForSession: () => undefined,
+        mayReadSession: () => false,
+      })
+    : undefined;
   const context = deepStub({
+    learningReview,
     app,
     port: 4321,
     host: '127.0.0.1',
@@ -406,6 +448,7 @@ async function fixture(
     runtime,
     loader,
     storage,
+    learningReview,
     membership,
     security,
     projects,
@@ -1852,6 +1895,160 @@ test('two paired contributors publish and refine an approved agent answer throug
   });
   expect(sent).toHaveLength(3);
 }, 60000);
+
+test('a signed-in Project member can open a published lesson until membership or source sharing ends', async () => {
+  const f = await fixture({ learning: true });
+  const [alice, bob] = f.people;
+  if (!alice || !bob || !f.learningReview)
+    throw new Error('Missing lesson fixture');
+  const path = `/api/projects/${f.project.slug}/learning`;
+  const headers = { 'x-station-learning-project-id': f.project.id };
+  const read = (person: typeof alice, query = '') =>
+    f.request(person, `${path}/published/lessons${query}`, { headers });
+  expect((await read(bob)).status).toBe(404);
+  await f.featurePreviews.setEnabled('learning-lifecycle-review', true);
+  await f.graph.updateTaskStatus(f.task.id, 'in_progress');
+  await f.graph.updateTaskStatus(f.task.id, 'done');
+  const source = {
+    kind: 'task-standing',
+    taskId: f.task.id,
+    taskCreatedAt: f.task.createdAt,
+    recordKind: 'decision',
+    key: 'capacity',
+    version: 1,
+  } as const;
+  expect(
+    f.store.taskMemoryStore().writeRecord({
+      projectId: f.project.id,
+      taskId: f.task.id,
+      taskCreatedAt: f.task.createdAt,
+      author: { kind: 'person', principalId: alice.principal.id },
+      write: {
+        kind: 'decision',
+        key: source.key,
+        text: 'Original private wording',
+        importance: 'standing',
+      },
+    }).kind,
+  ).toBe('recorded');
+  const scope = { kind: 'project', id: f.project.id } as const;
+  const { service } = f.learningReview.forProject(
+    scope.id,
+    operator.id,
+    () => {},
+    true,
+  );
+  const prepared = await service.prepare(scope, source);
+  if (prepared.state !== 'available')
+    throw new Error('Standing decision missing');
+  const publish = async (id: string, shared: boolean) => {
+    const audience = shared ? { publishToProject: true as const } : {};
+    await service.propose(scope, {
+      ...audience,
+      intentId: `propose-${id}`,
+      learningId: id,
+      source,
+      expectedSourceRef: prepared.ref,
+      kind: 'guideline',
+      title: id,
+      body: `Guidance for ${id}`,
+      expectedEffect: 'Private evaluation',
+    });
+    await service.apply(scope, id, {
+      action: 'evaluate',
+      status: 'supported',
+      evidence: [prepared.ref],
+      expectedRevision: 1,
+      intentId: `evaluate-${id}`,
+    });
+    await service.apply(scope, id, {
+      action: 'approve',
+      rationale: 'Private rationale',
+      expectedRevision: 2,
+      intentId: `approve-${id}`,
+    });
+    await service.apply(scope, id, {
+      action: 'activate',
+      ...audience,
+      expectedRevision: 3,
+      intentId: `activate-${id}`,
+    });
+  };
+  await publish('operator-only', false);
+  await publish('first', true);
+  expect((await f.request(bob, path, { headers })).status).toBe(403);
+  const minted = await f.request(bob, '/api/access/tokens', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Script', scope: 'orchestration:read' }),
+  });
+  expect(minted.status).toBe(201);
+  const { secret } = (await minted.json()) as { secret: string };
+  const script = await f.app.request(`${origin}${path}/published/lessons`, {
+    headers: { ...headers, Authorization: `Bearer ${secret}` },
+  });
+  expect(script.status).toBe(403);
+  expect(await script.text()).not.toContain('first');
+  const list = await read(bob);
+  expect(list.status, await list.clone().text()).toBe(200);
+  const index = (await list.json()) as {
+    data: { lessons: Array<{ ref: { revision: string } }> };
+  };
+  expect(index.data.lessons).toHaveLength(1);
+  const revision = index.data.lessons[0]!.ref.revision;
+  const exact = `?id=first&revision=${revision}`;
+  const detail = await (await read(bob, exact)).text();
+  expect(detail).toContain('Guidance for first');
+  expect(detail).toContain(alice.principal.id);
+  expect(detail).not.toMatch(
+    /Original private wording|Private evaluation|Private rationale|operator-only/,
+  );
+  await publish('correction', true);
+  const replacement = await service.get(scope, 'correction');
+  if (
+    replacement.state !== 'available' ||
+    replacement.projection.candidate.state !== 'available'
+  )
+    throw new Error('Correction missing');
+  const replacementRevision =
+    replacement.projection.candidate.value.proposedRevisionRef!.revision;
+  await service.apply(scope, 'first', {
+    action: 'supersede',
+    replacementId: 'correction',
+    replacementRevision,
+    expectedRevision: 4,
+    intentId: 'replace',
+  });
+  expect(await (await read(bob, exact)).text()).not.toContain(
+    'Guidance for first',
+  );
+  const corrected = await read(
+    bob,
+    `?id=correction&revision=${replacementRevision}`,
+  );
+  expect(await corrected.json()).toMatchObject({
+    data: {
+      selected: {
+        body: 'Guidance for correction',
+        replaces: [{ id: 'first', revision }],
+      },
+    },
+  });
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    1,
+    { role: 'contributor', status: 'revoked' },
+    authority,
+  );
+  expect((await read(bob)).status).toBe(403);
+  expect(await (await read(alice)).text()).toContain('correction');
+  f.membership.sharedTasks.unshare(f.task.id, f.publication.shareId);
+  expect(await (await read(alice)).json()).toEqual({
+    success: true,
+    data: { projectId: f.project.id, lessons: [] },
+  });
+});
 
 test('shared Task presence starts hidden, requires each guest’s consent and drops revoked people immediately', async () => {
   const f = await fixture();

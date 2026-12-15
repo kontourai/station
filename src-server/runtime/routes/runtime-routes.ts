@@ -76,6 +76,7 @@ import { createDeviceToolsRoutes } from '../../routes/device-tools.js';
 import { createHomeTransferRoomRoutes } from '../../routes/environments/home-transfer-room-routes.js';
 import { createLiveSurfaceRoutes } from '../../routes/live-surface.js';
 import { createEngineOAuthProxyRoutes } from '../../routes/mcp/engine-oauth-proxy-route.js';
+import { createPluginToolGatewayRoutes } from '../../routes/mcp/plugin-tool-gateway-route.js';
 import { createAccountPreferencesRoutes } from '../../routes/me/account-preferences.js';
 import { createCustomAppearanceRoutes } from '../../routes/me/custom-appearance.js';
 import { createPersonNotificationRoutes } from '../../routes/me/person-notifications.js';
@@ -1714,6 +1715,13 @@ export interface ConfigureRuntimeRoutesContext {
   featurePreviews: FeaturePreviewRegistry;
   pluginBrowserRecovery?: PluginBrowserRecovery;
   pluginOperationalContributions?: PluginOperationalContributions;
+  pluginGatewaySource?: (
+    slug: string,
+    id: string,
+  ) => Promise<
+    | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
+    | undefined
+  >;
   localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
@@ -2639,6 +2647,7 @@ export function configureRuntimeRoutes(
       /^\/api\/projects\/[^/]+\/access(?:\/|$)/.test(path) ||
       (read &&
         (path === '/api/projects' ||
+          /^\/api\/projects\/[^/]+\/learning\/published\/lessons$/.test(path) ||
           /^\/api\/projects\/[^/]+(?:\/(?:room|shared-work)(?:\/|$).*)?$/.test(
             path,
           )));
@@ -3872,6 +3881,8 @@ export function configureRuntimeRoutes(
   // acting for no one.
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
+  if (context.pluginGatewaySource)
+    context.app.route('', createPluginToolGatewayRoutes());
   context.app.route('', createEngineOAuthProxyRoutes());
   context.app.route(
     '',
@@ -11275,16 +11286,40 @@ export function configureRuntimeRoutes(
       '/api/projects',
       createProjectLearningReviewRoutes({
         enabled: learning.enabled,
-        authorize: async (request, slug) => {
-          if (isStationInternalRequest(request)) return undefined;
+        authorize: async (request, slug, action) => {
+          const caller = getRuntimeAuthenticatedRequestPrincipal(request);
+          if (
+            isStationInternalRequest(request) ||
+            isPrincipalScopedAgentRequest(request) ||
+            (caller?.authority === 'device-credential' &&
+              isPersonalTokenSecret(caller.credential))
+          )
+            return undefined;
           const project = context.projectService
             .listProjects()
             .find((project) => project.slug === slug);
           if (!project) return undefined;
           const authority = projectMembershipAuthority(request);
           try {
-            await authority.operator();
-            const actor = (await authority.current()).principal.id;
+            const principal = (await authority.current()).principal;
+            const actor = principal.id;
+            const member =
+              action === 'published' && isDeploymentAccountPrincipalId(actor);
+            if (principal.kind !== 'human') return undefined;
+            const checkReader = async () => {
+              if (member) {
+                const scope =
+                  await context.projectMembership?.requireProjectRead(
+                    slug,
+                    authority,
+                  );
+                if (scope?.localProjectId !== project.id)
+                  throw new ProjectMembershipRefusal('forbidden');
+              } else await authority.operator();
+              if ((await authority.current()).principal.id !== actor)
+                throw new ProjectMembershipRefusal('forbidden');
+            };
+            await checkReader();
             const access = learning.forProject(
               project.id,
               actor,
@@ -11298,21 +11333,17 @@ export function configureRuntimeRoutes(
                 )
                   throw new ProjectMembershipRefusal('forbidden');
               },
-              true,
-              async () => {
-                await authority.operator();
-                if ((await authority.current()).principal.id !== actor)
-                  throw new ProjectMembershipRefusal('forbidden');
-              },
+              !member,
+              checkReader,
+              action === 'published',
             );
             return {
               scope: { kind: 'project' as const, id: project.id },
               service: access.service,
+              published: access.published,
               isCurrent: async () => {
                 try {
-                  await authority.operator();
-                  if ((await authority.current()).principal.id !== actor)
-                    return false;
+                  await checkReader();
                   access.assertCurrent();
                   return true;
                 } catch {

@@ -1,0 +1,7 @@
+{
+  "revision": "8d713e272a76ecdd8f6fe573cb271f402ffaeb79",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked device registry defaults and switches, profile navigation, coverage limits, export and saved views against AccountWorkspace and UsageExplorer. Chromium confirmed the three destinations at phone width. No native device or shared Station proof.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

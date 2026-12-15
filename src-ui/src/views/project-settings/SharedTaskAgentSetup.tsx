@@ -1,11 +1,6 @@
-import {
-  AGENT_AUDIENCE_VERSION,
-  AGENT_SHARED_TURNS_VERSION,
-  type AgentSpec,
-} from '@kontourai/station-contracts/agent';
+import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import { isWellFormedUnicode } from '@kontourai/station-contracts/task-graph';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import {
@@ -32,6 +27,8 @@ export type SetupProject = Pick<ProjectConfig, 'id' | 'slug' | 'name'>;
 type SavedAgent = { name: string; slug: string; warnings?: string[] };
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
+const audienceVersion = 'station.agent-audience/v1';
+const sharedTurnsVersion = 'station.agent-shared-turns/v1';
 const defaultPrompt =
   'Use the task brief and selected answers as context only. Flag gaps and suggest a next step.';
 
@@ -54,6 +51,15 @@ function sharedAgents(
 ) {
   return agents.filter(
     (agent) => agent.project === project.slug && agent.execution?.sharedTurns,
+  );
+}
+
+function needsPolicyReview(agent: EnrichedAgentProjection) {
+  const policy = agent.execution?.sharedTurns;
+  return (
+    agent.audience?.version !== audienceVersion ||
+    policy?.version !== sharedTurnsVersion ||
+    policy.mode !== 'model-only'
   );
 }
 
@@ -196,22 +202,27 @@ function OperatorSetup({
   if (rows.length)
     return (
       <>
-        {rows.map((agent) => (
-          <PageRow
-            key={agent.slug}
-            title={agent.name}
-            description="Shared Task agent"
-            to={`/agents/${encodeURIComponent(agent.slug)}`}
-            status={
-              <StatusChip
-                role="status"
-                tone={saved?.warnings?.length ? 'caution' : 'neutral'}
-              >
-                {saved?.warnings?.length ? 'Check setup' : 'Saved'}
-              </StatusChip>
-            }
-          />
-        ))}
+        {rows.map((agent) => {
+          const needsReview =
+            (saved?.slug === agent.slug && !!saved.warnings?.length) ||
+            ('execution' in agent && needsPolicyReview(agent));
+          return (
+            <PageRow
+              key={agent.slug}
+              title={agent.name}
+              description="Shared Task agent"
+              to={`/agents/${encodeURIComponent(agent.slug)}`}
+              status={
+                <StatusChip
+                  role="status"
+                  tone={needsReview ? 'caution' : 'neutral'}
+                >
+                  {needsReview ? 'Check setup' : 'Saved'}
+                </StatusChip>
+              }
+            />
+          );
+        })}
         {saved?.warnings?.map((warning) => (
           <p key={warning} role="status">
             {warning}
@@ -310,8 +321,9 @@ function SetupDialog({
     !!name.trim() &&
     !!prompt.trim() &&
     !tooLong &&
-    isWellFormedUnicode(prompt) &&
-    isWellFormedUnicode(name);
+    // Reject unpaired surrogates before UTF-8 encoding can replace them.
+    !/\p{Cs}/u.test(prompt) &&
+    !/\p{Cs}/u.test(name);
   async function save() {
     if (!valid || submitting.current || !scope.isCurrent()) return;
     submitting.current = true;
@@ -336,12 +348,13 @@ function SetupDialog({
         );
         return;
       }
+      // AgentSpec checks both wire versions without preloading the Agent editor’s contracts.
       const spec = {
         name: name.trim(),
         prompt: prompt.trim(),
         project: project.slug,
         audience: {
-          version: AGENT_AUDIENCE_VERSION,
+          version: audienceVersion,
           kind: 'project-permission',
           permission: 'execute',
         },
@@ -349,7 +362,7 @@ function SetupDialog({
           modelConnectionId: connection,
           modelId: model,
           sharedTurns: {
-            version: AGENT_SHARED_TURNS_VERSION,
+            version: sharedTurnsVersion,
             mode: 'model-only',
             allowedModelIds: [model],
           },
@@ -370,11 +383,12 @@ function SetupDialog({
         typeof created?.slug !== 'string' ||
         !created.slug ||
         created.project !== project.slug ||
-        created.audience?.kind !== 'project-permission' ||
+        created.audience?.version !== spec.audience.version ||
+        created.audience.kind !== 'project-permission' ||
         created.audience.permission !== 'execute' ||
         created.execution?.modelConnectionId !== connection ||
         created.execution.modelId !== model ||
-        policy?.version !== AGENT_SHARED_TURNS_VERSION ||
+        policy?.version !== spec.execution.sharedTurns.version ||
         policy.mode !== 'model-only' ||
         policy.allowedModelIds?.length !== 1 ||
         policy.allowedModelIds[0] !== model

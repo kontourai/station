@@ -408,7 +408,7 @@ The WhoIs exception applies to these exact surfaces:
 - Any method on `/api/account-auth` and its descendants.
 - `POST` to `/.well-known/station/v1/pairing/access-request` and `/.well-known/station/v1/pairing/exchange`.
 - Any method on `/api/projects/:slug/access` and its descendants.
-- `GET` or `HEAD` on `/api/projects`, `/api/projects/:slug`, and the Project's `room` and `shared-work` paths and descendants.
+- `GET` or `HEAD` on `/api/projects`, `/api/projects/:slug`, the Project's `room` and `shared-work` paths and descendants, and `/api/projects/:slug/learning/published/lessons`.
 - `GET` or `HEAD` on `/api/tasks/:id/children`, `/api/tasks/:id/work-chats`, and `/api/tasks/:id/work-chats/:chatId`; `PUT` on `/api/tasks/:id/parent`; `POST` on the children and work-chats paths; and `DELETE` on the work-chats path.
 
 Other leaves retain their existing ingress-agreement behavior. This exception
@@ -567,17 +567,20 @@ after sign-in. Station attaches the verified account candidate and makes this
 intent immutable: approval and exchange cannot issue a personal or Tailnet-bound
 Device for that request. Existing ordinary pairing requests remain available.
 
-The collaborator profile admits account controls, the person's own personal
-access tokens (`GET`/`POST /api/access/tokens`, `DELETE
-/api/access/tokens/:tokenId`), membership-filtered Project
-catalogue/detail reads, and bounded reads of explicitly published shared Tasks:
-the shared-work list, history, document and publication receipt.
-[Guest presence](#let-a-guest-show-who-is-here) has its own GET and POST
-on the exact publication. Only a direct account session with a participating
-Device may change its own visibility. Sending a human reply uses the
-separately authorized Task room message route. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
-admits those specific paths; the
-[shared Task routes](../../src-server/routes/projects/project-shared-tasks.ts)
+The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+allows collaborators to manage their account and their own personal access
+tokens (`GET` and `POST /api/access/tokens`, `DELETE /api/access/tokens/:tokenId`).
+Project lists and details reflect current membership. The shared-work list
+shows only Tasks published to that Project.
+
+| Action | Access required |
+| --- | --- |
+| Read a shared Task, its history, document or publication receipt | Project `view` and the current Task publication. |
+| Use [guest presence](#let-a-guest-show-who-is-here) | Project `view`, direct sign-in and an approved browser for the exact publication. Changing your visibility also requires **Participate in shared Projects**. |
+| Send a human reply | Project `discuss` and browser participation, checked by the Task room message route. |
+| Read reviewed lessons at `GET /api/projects/:slug/learning/published/lessons` | Current Project and source access. Personal access tokens cannot read lessons. |
+
+The [shared Task routes](../../src-server/routes/projects/project-shared-tasks.ts)
 independently require current membership and publication. A member's
 publication read returns the same summary the shared-work list gives for a Task
 currently shared into that Project incarnation. An unshared, stale, unknown or
@@ -746,12 +749,15 @@ who can view the Project. People who join later can read them too. Private
 Sessions, tool events and attachment details stay hidden.
 
 With the **Task collaboration** preview on, choose **Review audience** first.
-Check the Task title, Project, current members, roles and any pending invitation
-count. You need access to the Project member list. Choose **Share Task** to
-confirm. Station checks the title, acting account, membership revisions and
-pending invitations again. If it cannot confirm sharing, check the current
-state and reopen the review. An older host may need an update. The review
-does not freeze the brief, history or future membership.
+Check the Task title and Project. If Station can’t match the Project name,
+it shows the Project slug. Compare **Shared** and **Stays private**, then check
+the current members, roles and pending invitation count. Pending invitations
+grant access once accepted. You need access to the Project member list.
+Choose **Share Task** to confirm. Station checks the title, acting account,
+membership revisions and pending invitations again. If it cannot confirm
+sharing, check the current state and reopen the review. An older host may
+need an update. The review does not freeze the brief, history or future
+membership.
 
 After publishing, choose **Invite**. Expand the published Tasks
 to see which one the link opens.
@@ -761,11 +767,23 @@ participating browser. **Viewer** allows reading. Both roles cover all
 published Tasks, Project Room messages and files shared in those rooms.
 
 Project memory and engine transcripts stay private when you share a Task.
-[Learning review](knowledge.md#reviewed-learning-lifecycle) is available only
-to the Station operator. Activating a lesson grants no access. A future Task
-brief can include the edited instructions only with access to both the Project
-and the source. Retiring the lesson stops future inclusion and leaves earlier
-deliveries in place.
+With [Learning lifecycle review](knowledge.md#reviewed-learning-lifecycle)
+enabled, the operator can select **Publish to Project members on activation**
+for a standing Task lesson. After review and approval, **Publish to Project
+members** makes the edited title and instructions available to members with
+view access to both this Project and the source Task. Open a shared item to
+read **Project lessons**. Native relay connections can open the shared Task
+but cannot read Project lessons. A job title, organization affiliation, Agent identity
+or access to a different Project grants no access.
+
+Unsharing the source Task or revoking membership withholds the lesson on the
+next read and from future member briefs. Sharing it again can restore access
+to a still-active lesson. To withdraw the lesson itself, the operator chooses
+**retire** in Project Sources and records a reason. An open reader rechecks
+on focus and every 30 seconds while visible. Earlier briefs, answers and
+copies already delivered can remain. Publishing creates no search entry or
+notification. **Promote** writes a separate Knowledge record with its own
+access and retention rules.
 
 **Create link** checks the Task list again. If a publication changes,
 review the new list. If the destination disappears, reopen sharing from the

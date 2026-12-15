@@ -1412,11 +1412,13 @@ export interface AttachedSessionSourceMetadata {
 
 /**
  * A Station tool server resolved for delivery to an external engine.
- * Deliberately has NO `env` field: env-bearing tool servers are excluded at
- * resolution (the connections-onboarding.md §5 secret boundary) and recorded
- * as undelivered — the type cannot carry a secret.
+ * Never carries an environment. Ordinary environment-bearing servers are
+ * withheld. A Station-hosted plugin gateway supplies only an identifier
+ * and a tool selection here. Its adapter obtains credentials separately.
  */
 export interface ResolvedAgentToolServer {
+  /** Deliver through Station. No executable, environment or credential in this record. */
+  pluginGateway?: true;
   /** Station tool-server id (`ToolDef.id`, kind 'mcp'). */
   id: string;
   /** Added solely by the coordinator designation, not authored by the Agent or Project. */

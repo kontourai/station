@@ -194,6 +194,27 @@ describe('ecosystem manifest', () => {
         2,
       )}\n`,
     );
+    const refused = run(
+      [
+        'create',
+        '--payload',
+        payloadPath,
+        '--private-key',
+        privatePath,
+        '--key-id',
+        RELEASE_KEY_ID,
+        '--test-public-key',
+        publicPath,
+        '--output',
+        manifestPath,
+      ],
+      { STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS: '0' },
+    );
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain(
+      'a test signing key requires the test URL flag',
+    );
+    expect(existsSync(manifestPath)).toBe(false);
     expect(
       run([
         'create',
@@ -348,6 +369,8 @@ exit 0
             payloadPath,
             '--private-key',
             privatePath,
+            '--test-public-key',
+            publicPath,
             '--key-id',
             RELEASE_KEY_ID,
             '--output',

@@ -47,7 +47,8 @@ instructions. Keep secrets out of them.
 2. Open **Project settings → Agents → Shared Task agent → Set up**.
    Choose the connection and model, review the name and instructions,
    then select **Create agent**. This leaves the default Agent
-   for personal work unchanged.
+   for personal work unchanged. If the row says **Check setup**, open the
+   Agent and review its audience, model and shared Task policy before trying again.
 3. Have a Contributor open the published Task on a participating browser
    and choose **Ask agent**. Enter adds a line. Use the send arrow to submit.
    Another authorized Contributor can choose
@@ -196,6 +197,9 @@ unsupported. See [connecting an OAuth MCP server](connections.md#connect-an-oaut
 for setup, account selection and token-lifetime limits.
 
 Open **Profile → My access** to see Station authority and roles across Projects.
+With the Account and usage preview on, open your initials and choose
+**Access & permissions → My access**. The banner shows your Station role.
+The list below shows each Project role and its available actions.
 Admins and Owners can reach **Agents and tools** there and from their shared
 Project. Shared Project pages load Agent management only when it is opened;
 viewers and contributors do not load the tool catalog. This authoring surface
