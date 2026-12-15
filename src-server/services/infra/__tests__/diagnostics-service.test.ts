@@ -71,6 +71,9 @@ describe('DiagnosticsService', () => {
 
     expect(bundle).toMatchObject({
       schemaVersion: 1,
+      sharingWarning: expect.stringMatching(
+        /before sharing.*host names, file paths and tokens/i,
+      ),
       generatedAt: '2026-07-20T12:34:56.000Z',
       app: {
         version: '0.1.0',
