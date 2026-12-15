@@ -26,6 +26,7 @@ export const INSTALLATION_HTML = `<section id="view-overview" data-panel>
 .rate b{font-size:.94rem;font-weight:600}
 .rate small{color:var(--muted);font-size:.8rem;margin-left:.5rem}
 .rate .track{--series:var(--s3)}
+#plot .missing{fill:var(--grid)!important;opacity:.48}
 #plot .table[open] {max-height:17rem}
 #plot .table[open] th{position:sticky;top:0;background:var(--surface)}
 #plot .table summary{display:none}
@@ -89,7 +90,9 @@ function drawParticipation(data){
         values.set(day,{reports:data.totals[i],turns:data.totals[i]-noTurn[i],fresh:age[i]});
       });
     }
-    function count(day,k){return (values.get(day)||{})[k]||0}
+    function count(day,k){return values.has(day)?values.get(day)[k]:null}
+    function shown(value){return value===null?'No report':C.full(value)}
+    function status(day){return (linked?day>linked.through:data.provisionalDays.includes(day))?'Provisional':'Closed'}
     function total(k){return sum(dates.map(function(day){return count(day,k)}))}
     var current=dates.map(function(d){return count(d,key)});
     var prior=dates.map(function(d){return count(addDays(d,-length),key)});
@@ -98,22 +101,30 @@ function drawParticipation(data){
     q('trend-date').textContent=linked?'A successful turn makes an installation active.':'Grouped by UTC arrival date.';
     var plot=q('plot');
     if(line==='Line')C.lineChart(plot,{labels:dates,series:[{name:'Selected period',values:current,cls:'s1'},{name:'Previous period',values:prior,cls:'s4'}],height:224,ariaLabel:label+' compared with the prior period',titleFormat:function(day){return C.shortDay(day)+' vs '+C.shortDay(addDays(day,-length))}});
-    if(line==='Bars')C.columnChart(plot,{labels:dates,values:current,labelCount:6,height:224,unit:label,ariaLabel:label});
+    if(line==='Bars')C.columnChart(plot,{labels:dates,values:current,markZero:true,labelCount:6,height:224,unit:label,ariaLabel:label});
     if(line==='Table'){
-      C.table(plot,['Day',label,'Comparison day','Prior value'],dates.map(function(d,i){return [d,current[i],addDays(d,-length),prior[i]]}).reverse());
+      C.table(plot,['Day',label,'Status','Comparison day','Prior value','Status'],dates.map(function(d,i){var before=addDays(d,-length);return [d,shown(current[i]),status(d),before,shown(prior[i]),status(before)]}).reverse());
       plot.querySelector('details').open=true;
     }
     var unitName=key==='active'?'active installation-days':label.toLowerCase();
-    C.h('b','',C.full(sum(current))+' '+unitName,q('comparison'));
-    C.h('span','','vs '+C.full(sum(prior))+' in the previous '+length+' days',q('comparison'));
+    var paired=dates.map(function(d,i){return i}).filter(function(i){return current[i]!==null&&prior[i]!==null});
+    var comparison=q('comparison');
+    if(paired.length){
+      var matched=function(series){return C.full(sum(paired.map(function(i){return series[i]})))};
+      C.h('b','',matched(current)+' '+unitName+' vs '+matched(prior),comparison);
+    }else C.h('b','','No paired days to compare',comparison);
+    C.h('span','',paired.length+' of '+length+' days paired · '+current.filter(function(v){return v!==null}).length+' reported in selection',comparison);
+    if(paired.length<length)C.h('span','','Gaps mean no report. Only dates with both values count toward the comparison.',comparison);
     function panel(title,caption){return C.card(grid,title,caption).body}
     if(linked){
       var cohort=linked.cohorts.find(function(c){return c.population===population.value});
+      var observed=current.some(function(v){return v!==null});
       var successes=total('completed'), fail=total('failed'), abort=total('aborted'),all=successes+fail+abort;
-      stat('Weekly active',C.full(cohort.active),'Distinct installations · 7 days');
-      stat('Returning',C.full(cohort.returning),'Active on 2+ days out of 7');
-      stat('Completed turns',C.full(successes),length+' days · '+(all?C.pct(successes/all)+' of turns':'no turns reported'));
-      stat('New enrollments',C.full(total('enrollments')),'First opt-ins · '+length+' days');
+      var weekReported=dates.slice(-7).some(function(day){return values.has(day)});
+      stat('Weekly active',weekReported?C.full(cohort.active):'No report','Distinct installations · 7 days');
+      stat('Returning',weekReported?C.full(cohort.returning):'No report','Active on 2+ days out of 7');
+      stat('Completed turns',observed?C.full(successes):'No report',length+' days · '+(all?C.pct(successes/all)+' of turns':'no turns reported'));
+      stat('New enrollments',observed?C.full(total('enrollments')):'No report','First opt-ins · '+length+' days');
       C.h('h2','','Activation & return',aside);
       C.h('p','sub','Enrollments since '+C.shortDay(linked.from)+' · completed turns',aside);
       rate(aside,'Activated',cohort.activated,cohort.enrolled,'var(--s1)');

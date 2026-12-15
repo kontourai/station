@@ -160,6 +160,7 @@ export class InstallationStore {
       from,
       today,
     );
+    const weeklyRetention: { population: string; offset: number }[] = [];
     const cohorts = INSTALLATION_POPULATIONS.map((population) => {
       const [overview] = this.query(
         `SELECT count(*) enrolled,coalesce(sum(EXISTS(
@@ -178,19 +179,45 @@ export class InstallationStore {
         today,
       );
       const retention = [1, 7, 30].map((offset) => {
-        const [row] = this.query(
-          `SELECT count(*) eligible,count(a.code) returned FROM installation_days e
-          LEFT JOIN installation_days a ON a.code=e.code AND a.day=date(e.day,?) AND a.completed>0
-          WHERE e.population=? AND e.enrollment=1 AND e.day>=? AND e.day<=?`,
+        // The last enrollment day eligible for this exact-day return must
+        // leave the full delivery window after the target day.
+        const eligibleThrough = addUtcDays(through, -offset);
+        const weeks = this.query(
+          `SELECT date(e.day,'-6 days','weekday 1') AS week,
+             count(*) AS enrolled,
+             sum(e.day<=?) AS eligible,
+             sum(CASE WHEN e.day<=? AND a.completed>0 THEN 1 ELSE 0 END) AS returned
+           FROM installation_days e
+           LEFT JOIN installation_days a ON a.code=e.code AND a.day=date(e.day,?)
+           WHERE e.population=? AND e.enrollment=1 AND e.day>=? AND e.day<?
+           GROUP BY week ORDER BY week`,
+          eligibleThrough,
+          eligibleThrough,
           `+${offset} days`,
           population,
           from,
-          addUtcDays(through, -offset),
+          today,
         );
-        return { offset, ...row };
+        weeklyRetention.push(
+          ...weeks.map((row) => ({ population, offset, ...row })),
+        );
+        return {
+          offset,
+          eligible: weeks.reduce((sum, row) => sum + Number(row.eligible), 0),
+          returned: weeks.reduce((sum, row) => sum + Number(row.returned), 0),
+        };
       });
       return { population, ...overview, ...week, retention };
     });
+    // Bound the export even if senders report many distinct versions. Never
+    // silently treat an omitted combination as a zero in a version trend.
+    const versions = this.query(
+      `SELECT population,day,version,count(*) AS reports,sum(completed>0) AS active
+       FROM installation_days WHERE day>=? AND day<? GROUP BY population,day,version
+       ORDER BY day DESC,population,version LIMIT 4097`,
+      from,
+      today,
+    );
     const adoption = this.query(
       `SELECT population,version,channel,platform,count(*) reports FROM installation_days
       WHERE day>=? AND day<? GROUP BY population,version,channel,platform ORDER BY reports DESC LIMIT 201`,
@@ -203,6 +230,9 @@ export class InstallationStore {
       through,
       daily,
       cohorts,
+      weeklyRetention,
+      versions: versions.slice(0, 4096),
+      versionsTruncated: versions.length > 4096,
       adoption: adoption.slice(0, 200),
       truncated: adoption.length > 200,
     };

@@ -740,7 +740,33 @@ test('signed-in participation excludes internal traffic until selected and never
     aborted: 1,
     enrollment: true,
   };
+  vi.setSystemTime(new Date('2026-10-07T12:00:00Z'));
+  expect(
+    (
+      await post(env, '/v1/installation/station', {
+        ...row,
+        day: '2026-10-06',
+        eventId: crypto.randomUUID(),
+        completed: 3,
+        failed: 7,
+        enrollment: false,
+      })
+    ).status,
+  ).toBe(202);
+  vi.setSystemTime(new Date('2026-11-04T12:00:00Z'));
   expect((await post(env, '/v1/installation/station', row)).status).toBe(202);
+  expect(
+    (
+      await post(env, '/v1/installation/station', {
+        ...row,
+        day: '2026-11-01',
+        eventId: crypto.randomUUID(),
+        completed: 0,
+        failed: 0,
+        enrollment: false,
+      })
+    ).status,
+  ).toBe(202);
   const { document, window } = await openPage(
     env,
     '/insights',
@@ -748,7 +774,7 @@ test('signed-in participation excludes internal traffic until selected and never
     OPERATOR_KEY,
   );
   const tiles = document.querySelector('#cohort-stats')!;
-  expect(tiles.querySelectorAll('.value')[0]?.textContent).toBe('0');
+  expect(tiles.querySelectorAll('.value')[0]?.textContent).toBe('No report');
   const choose = (id: string, v: string) => {
     const el = document.querySelector<HTMLSelectElement>(`#${id}`)!;
     el.value = v;
@@ -757,8 +783,32 @@ test('signed-in participation excludes internal traffic until selected and never
   choose('population', 'internal');
   expect(tiles.querySelectorAll('.value')[0]?.textContent).toBe('1');
   expect(document.querySelector('#returning')?.textContent).toContain('1 / 1');
+  const plot = document.querySelector('#plot')!;
+  expect(plot.querySelectorAll('path.line')).toHaveLength(0);
+  expect(plot.querySelectorAll('circle.dot.s1')).toHaveLength(2);
+  expect(document.querySelector('#comparison')?.textContent).toContain(
+    '1 of 28 days paired',
+  );
+  choose('display', 'Bars');
+  expect(plot.querySelectorAll('.missing')).toHaveLength(26);
+  expect(plot.querySelectorAll('.zero')).toHaveLength(1);
   choose('display', 'Table');
+  const values = [...plot.querySelectorAll('tr')]
+    .slice(1, 4)
+    .map((tr) =>
+      [...tr.querySelectorAll('td')].map((cell) => cell.textContent),
+    );
+  expect(values.map((row) => row[1])).toEqual(['1', 'No report', '0']);
+  expect(values[0]?.slice(2, 6)).toEqual([
+    'Provisional',
+    '2026-10-06',
+    '1',
+    'Closed',
+  ]);
   choose('measure', 'failed');
+  expect(document.querySelector('#comparison b')?.textContent).toBe(
+    '2 failed turns vs 7',
+  );
   expect(
     document.querySelector(
       '#cohort-charts table tbody tr, #cohort-charts table tr:nth-child(2)',

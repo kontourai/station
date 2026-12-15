@@ -267,6 +267,10 @@ Access sign-in. It never asks for the operator key.
 - **Overview** compares the last 7, 28 or 42 closed UTC days to the preceding
   period of equal length. Choose a measure and switch between a comparison
   line, bars for the selected period and a table with both periods.
+  A missing activity row leaves a gap. A report with no successful turns
+  counts as zero active installations. Comparison totals include only dates
+  with observations in both periods and show the number of paired days.
+  A closed day may still receive delayed reports.
 - With anonymous reporting alone, Overview counts reports by arrival day.
   It cannot identify use outside the operator's own testing. With the
   installation preview enabled, Overview uses opt-in activity days instead.
@@ -274,7 +278,14 @@ Access sign-in. It never asks for the operator key.
   self-selected. Weekly active and returning installations always cover the
   last seven closed days. Summing the daily active series counts
   installation-days. Return rates show eligible enrollment counts and wait
-  for the retry window to close.
+  for the retry window to close. The signed-in export groups those returns by
+  Monday enrollment week in `installations.weeklyRetention`. Each offset
+  includes enrolled, eligible and observed return counts. A zero denominator
+  means pending. The first week may start before the retained window.
+  `installations.versions` groups reported days by population and base
+  version with report and active counts. If `versionsTruncated` is true,
+  the 4,096-row limit was exceeded. Do not infer a complete version trend.
+  First observed versions do not establish release dates or upgrades.
 - **Anonymous reports** remains separate in either mode. Filter the archive
   to activity or breakdowns. It includes today's partial arrivals, first
   activity flags, new telemetry histories, reported harnesses, versions,

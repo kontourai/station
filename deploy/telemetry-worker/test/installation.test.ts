@@ -120,6 +120,25 @@ test('cohorts exclude immature days and use completed turns across distinct days
       { offset: 30, eligible: 1, returned: 1 },
     ],
   });
+  expect(data.installations.weeklyRetention).toEqual(
+    [1, 7, 30].map((offset) => ({
+      population: 'internal',
+      week: '2026-09-28',
+      enrolled: 1,
+      eligible: 1,
+      offset,
+      returned: offset === 7 ? 0 : 1,
+    })),
+  );
+  expect(data.installations.versions).toHaveLength(6);
+  expect(data.installations.versions).toContainEqual({
+    day: '2026-10-08',
+    population: 'internal',
+    version: '1.2.3',
+    reports: 1,
+    active: 0,
+  });
+  expect(data.installations.versionsTruncated).toBe(false);
   expect(data.installations.cohorts[0]).toMatchObject({
     population: 'external',
     active: 0,

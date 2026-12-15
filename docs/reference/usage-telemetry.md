@@ -439,7 +439,12 @@ Cloudflare Access sign-in. **Overview** compares 7, 28 or 42 closed UTC days
 with the preceding period. Switch between a line, bars and a daily table.
 By default this counts anonymous reports by arrival day. With the separate
 installation preview enabled, Overview shows opt-in activity by activity day
-and self-selected group. Weekly active and returning counts always cover
+and self-selected group. Gaps mean no linked report arrived for the day.
+A zero means a report arrived with none of the selected outcome. Comparison
+totals use only paired dates with a value on both sides. Check the paired
+count and provisional dates before drawing conclusions. The private export
+also includes exact-day returns by enrollment week and daily counts by base
+version. A first sighting does not prove an upgrade. Weekly active and returning counts always cover
 seven days. **Anonymous reports** keeps the original arrival totals separate.
 
 **Methodology** links to [nightly desktop release asset counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
