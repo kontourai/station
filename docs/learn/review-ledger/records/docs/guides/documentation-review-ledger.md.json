@@ -3,11 +3,11 @@
 
   "kind": "policy",
 
-  "state": "classified",
+  "state": "source-reviewed",
 
-  "summary": "Review-ledger machinery split verbatim out of docs/guides/documentation.md: impact and catch-up reporting, freshness modes, record/note commands, ledger layout, append-only guards, migration and merge recipes, and generated-record exceptions.",
+  "summary": "Impact reports, scoped and strict freshness, batch review, append-only notes, nightly sweep and generated release exceptions.",
 
-  "limits": "The moved text was not re-audited line by line against the scripts in the split; it retains the review state it had in documentation.md. A note or passing gate does not certify prose accuracy.",
+  "limits": "No hosted sweep, real release publication or baseline advancement. Review notes describe inspected inputs only.",
 
   "sources": [
     "scripts/lib/documentation-freshness.mjs",
@@ -42,6 +42,8 @@
   ],
 
   "checks": [
-    "Moved from docs/guides/documentation.md; every inbound anchor to the moved sections was repointed and docs:links:check passes."
+    "Moved from docs/guides/documentation.md; every inbound anchor to the moved sections was repointed and docs:links:check passes.",
+
+    "Compared the split guide with recorder argument handling, source bindings, merge-base selection, nightly reporting and the changeset history rules. Exercised impact, freshness, note and value-binding fixtures."
   ]
 }

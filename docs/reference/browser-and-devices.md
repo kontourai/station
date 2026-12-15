@@ -1416,7 +1416,16 @@ use real in-process registration, policy, authorization and read storage.
 The [video integration test](../../src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts)
 skips loudly without host tools; set `STATION_WALKTHROUGH_TEST_FFMPEG_DIR` to
 explicit test binaries to run the real FFmpeg pipeline with a timestamped fake
-transcriber. Its fake transcript does not qualify recognition quality. A real narrated
+transcriber. The same directory must contain both `ffmpeg` and `ffprobe`.
+The [media regression suite](../../src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts)
+also needs the `libaom-av1` encoder to create the AV1 sample. Check the
+selected binary with `ffmpeg -hide_banner -encoders` before running it.
+A different AV1 encoder alone will not create that fixture. Use the
+[pinned media tools](../../src-server/services/media-tools/media-tools-pins.ts)
+when comparing scene detection under a deadline. Other builds can differ
+in when they flush partial results.
+
+The fake transcript does not qualify recognition quality. A real narrated
 Station recording and the shared recognizer are exercised separately during integration;
 unsynthesized human accuracy and released-package behavior remain unverified.
 

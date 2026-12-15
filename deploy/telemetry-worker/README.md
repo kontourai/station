@@ -171,7 +171,7 @@ cost ceilings, not accounting:
 | --- | --- | --- | --- |
 | `LITE_PER_IP_LIMITER` | every `POST /v1/lite/*`, including refused and oversized bodies | IPv4 address or IPv6 /64 | 60 per 60 s |
 | `LITE_GLOBAL_LIMITER` | `POST /v1/lite/*` that passed the per-network limit | one shared key | 1,200 per 60 s |
-| `READ_PER_IP_LIMITER` | public aggregate cache misses and every operator request, checked before the key | IPv4 address or IPv6 /64 | 60 per 60 s |
+| `READ_PER_IP_LIMITER` | public aggregate cache misses, `GET /insights/data` before session verification and every operator request before key verification | IPv4 address or IPv6 /64 | 60 per 60 s |
 
 The limiters' `namespace_id`s (4201–4203) must not collide with other Workers
 on the same account; the push gateway uses 4101–4110.

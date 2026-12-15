@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Seven-day forecast and GitHub rule steps, including the action example, continue and stop choices and text-only engine restrictions.",
+  "summary": "Scheduled work and Project runs, run history, GitHub rule budgets, team responsibility and stepped answers.",
 
-  "limits": "No live GitHub event, credential, provider call or full scheduling UI walkthrough. Other automation journeys need separate review.",
+  "limits": "Fixtures do not establish live GitHub delivery, paid model behavior or the timing of a deployed scheduler.",
 
   "sources": [
     "src-ui/src/views/schedule/nextSevenDays.ts",
@@ -38,6 +38,8 @@
   ],
 
   "checks": [
-    "Ran the forecast, automation routes and runtime suites. Checked the example with isAutomationAction and inspected CLI payload handling."
+    "Ran the forecast, automation routes and runtime suites. Checked the example with isAutomationAction and inspected CLI payload handling.",
+
+    "Checked the schedule views, scheduler routes and Project runs. Traced GitHub rule creation through validation, assignment and dispatch. Tested the documented action with its team assignment and verified the settings location against the page catalog."
   ]
 }

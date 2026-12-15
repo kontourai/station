@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Reviewed the shared Visual reply actions preview, the stored Board widget fields, and their downgrade behavior. The MCP App preview decision owns the App-specific authority rules.",
+  "summary": "Page sandbox decision, publication and read authority, preview isolation and optional host-mediated actions.",
 
-  "limits": "Review covers the action-preview and downgrade amendment. Earlier browser, provider, publication, and Task output evidence remains scoped to its original record.",
+  "limits": "No live Chromium or provider qualification. Dated remote-client observations remain historical.",
 
   "sources": [
     "docs/decisions/mcp-app-transcript-previews.md",
@@ -19,5 +19,7 @@
     "src-ui/src/components/chat/HtmlReplyActions.tsx"
   ],
 
-  "checks": []
+  "checks": [
+    "Traced the preview and render tools into the conversation routes and page store and checked the host controls separately from page scripts. Ran the preview policy, publication, runtime and chat suites."
+  ]
 }

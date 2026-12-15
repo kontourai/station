@@ -5,9 +5,9 @@
 
   "state": "source-reviewed",
 
-  "summary": "User page for the Feature previews, Developer tools, Shared answers and Device hosts settings sections, traced from the settings page and catalog definitions to the feature-preview registry/route, the developer-tools device setting, and the device-host panel and store.",
+  "summary": "Settings navigation, previews and operator controls, including the GitHub automations rule details.",
 
-  "limits": "Source evidence only; the rendered Settings UI and a live device host were not exercised. The listed preview reflects the registry bindings at this revision.",
+  "limits": "Source and component checks only. No live device host, provider or shared deployment was used.",
 
   "sources": [
     "src-ui/src/views/settings/settings-pages.ts",
@@ -234,6 +234,8 @@
   ],
 
   "checks": [
-    "Checked section placement, labels, defaults, persistence scope, operator gating and host limit against source."
+    "Checked section placement, labels, defaults, persistence scope, operator gating and host limit against source.",
+
+    "Matched the Advanced settings route and Team and steps disclosure to AutomationsSection. Verified the stepped rule validator requires different human principals, a deployment reviewer and no automatic completion on recovery."
   ]
 }

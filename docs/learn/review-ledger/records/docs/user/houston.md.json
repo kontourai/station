@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Coordinator preview, designation, Home card and delivery of wake messages.",
+  "summary": "Coordinator designation, tool delivery, wake budgets, recovery, working picture and preview withdrawal.",
 
-  "limits": "UI and orchestration fixtures only. Cross-device use, live tool delivery and every recovery path remain unverified.",
+  "limits": "No live engine or phone was used. Timers and delivery failures were exercised in local fixtures.",
 
   "sources": [
     "src-ui/src/components/home/HomeCoordinatorCard.tsx",
@@ -24,6 +24,8 @@
   ],
 
   "checks": [
-    "Traced the preview and off-state withdrawal route. Ran the coordinator UI, routes and wake-dispatch suites."
+    "Traced the preview and off-state withdrawal route. Ran the coordinator UI, routes and wake-dispatch suites.",
+
+    "Checked the wake constants, persisted retry and picture state, deletion and preview-off handling. Ran coordinator UI, routes, wake dispatch, session and tool successor suites. The off state withdraws coordinator behavior only."
   ]
 }

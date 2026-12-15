@@ -3,13 +3,15 @@
 
   "kind": "policy",
 
-  "state": "classified",
+  "state": "source-reviewed",
 
-  "summary": "Contributor, review, disclosure, or verification instructions; retained as normative guidance.",
+  "summary": "Contributor command entry points, disclosure and private reporting routes.",
 
-  "limits": "Instructions are not a receipt that the described workflow, hosted enforcement, physical-device journey, or store action was executed.",
+  "limits": "The guidance is normative. Recipe generation and tests do not establish package-manager availability or hosted execution on every OS.",
 
   "sources": [],
 
-  "checks": []
+  "checks": [
+    "Matched contribution and security routes to repository guidance and the issue chooser. Checked the generated reference against all nine just recipes and ran the interface fixtures."
+  ]
 }

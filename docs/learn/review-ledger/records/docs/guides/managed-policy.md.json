@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Policy file parsing, managed settings, limit keys, policy CLI commands and platform templates.",
+  "summary": "Managed settings, engine restrictions, network and update controls, policy loading, CLI and platform templates.",
 
-  "limits": "Does not establish actual MDM rollout, Windows or macOS policy installation, or enforcement at every runtime entry point.",
+  "limits": "Source and local fixtures cannot establish enterprise enrollment, native profile deployment or enforcement by external software.",
 
   "sources": [
     "packages/contracts/src/managed-policy.ts",
@@ -24,6 +24,8 @@
   ],
 
   "checks": [
-    "Checked all six policy examples through parseManagedPolicyDocument. Ran the every-key, shared policy, template, macOS and Windows fixture suites."
+    "Checked all six policy examples through parseManagedPolicyDocument. Ran the every-key, shared policy, template, macOS and Windows fixture suites.",
+
+    "Validated the policy examples with the production parser. Checked boot loading, generator output, managed engine launch, network and update restrictions with contract, platform and server fixtures."
   ]
 }

@@ -6,7 +6,7 @@
  * closed port and a stub `npm.cmd`.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { installRecipeForPlatform } from '@kontourai/station-contracts/acp';
 import { describe, expect, test } from 'vitest';
@@ -126,12 +126,10 @@ describe.skipIf(!haveTools)(
   'the POSIX wrapper’s exit codes (stub curl, no network)',
   () => {
     /**
-     * On macOS and Linux the PATH holds the stub and copies of the tools the
-     * wrapper uses, nothing else, so bash can be absent. The shell itself is
-     * one of them: `spawnSync('sh')` searches the PATH it is given, so without
-     * its own copy the spawn fails and the exit status reads null. Git for Windows'
-     * tools need their runtime beside them, so there the stub goes first on the
-     * ordinary PATH and "bash absent" is not tested.
+     * Keep only the curl stub and selected tools on PATH so the missing-bash
+     * case cannot find the host bash. Link the original executables because
+     * macOS can kill copies of system tools before the wrapper even runs.
+     * Git for Windows needs its normal PATH to locate the tools’ runtime.
      */
     function run(mode: string, withBash = true) {
       const bin = stubBin(mode);
@@ -139,17 +137,21 @@ describe.skipIf(!haveTools)(
       if (!windows) {
         for (const [name, found] of coreutils) {
           if (name === 'bash' && !withBash) continue;
-          copyFileSync(found as string, join(bin, name));
+          symlinkSync(found as string, join(bin, name));
         }
         path = bin;
       } else path = bin + delimiter + path;
       const command = recipe('claude', 'linux')?.command ?? '';
-      return spawnSync('sh', ['-c', command], {
+      const result = spawnSync('sh', ['-c', command], {
         env: { PATH: path },
         encoding: 'utf8',
         timeout: 30_000,
         windowsHide: true,
-      }).status;
+      });
+      if (result.error) throw result.error;
+      if (result.signal)
+        throw new Error(`Installer shell received ${result.signal}`);
+      return result.status;
     }
 
     test.each([
@@ -163,7 +165,7 @@ describe.skipIf(!haveTools)(
       ['a captive portal’s HTML page', 'html', 2],
       ['a script that exits 4', 'exit4', 4],
       ['a good script', 'ok', 0],
-    ])('%s exits %i, never a false success', (_label, mode, expected) => {
+    ])('%s (%s) exits %i', (_label, mode, expected) => {
       expect(run(mode as string)).toBe(expected);
     });
 

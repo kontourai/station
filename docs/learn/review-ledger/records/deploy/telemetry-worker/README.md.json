@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Reviewed changed dashboard navigation, metric units and uncertainty, passive report authentication, domain ownership and beacon/CSP guidance.",
+  "summary": "Lite receiver routing, access controls, rate limits, lifecycle, operator dashboards and public aggregates.",
 
-  "limits": "Changed claims reviewed against source and live read-only dashboard/API behavior. Remaining lifecycle/privacy/deployment sections retain their stated evidence limits; no new backup, recovery, rate-limit, packaged sender or collection-coverage qualification.",
+  "limits": "Local tests only. Live Cloudflare configuration, cost, recovery, deployed quotas and real sender activation remain outside the evidence.",
 
   "sources": [
     "deploy/telemetry-worker/src/worker.ts",
@@ -27,5 +27,7 @@
     "deploy/telemetry-worker/src/insights-explorer.ts"
   ],
 
-  "checks": []
+  "checks": [
+    "Compared receiver transactions, salt expiry, access checks and limits with Worker bindings and shared receiver code. Confirmed that the read limiter also covers the private insights endpoint. Ran ingestion, lifecycle, session, dashboard and sender tests."
+  ]
 }

@@ -1,0 +1,61 @@
+{
+  "path": "docs/reference/browser-and-devices.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Browser and device sessions, human and agent authority, captures, Task clips and Project Walkthrough imports.",
+
+  "limits": "Local routes, host fixtures and synthetic recordings do not verify a live remote host, real device lab, native input fidelity or human speech.",
+
+  "sources": [
+    "src-server/services/media-tools/media-tools-pins.ts",
+
+    "src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts",
+
+    "src-server/services/browser/browser-access.ts",
+
+    "src-server/services/browser/browser-agent-authority.ts",
+
+    "src-server/services/browser/browser-session-registry.ts",
+
+    "src-server/routes/device-agent.ts",
+
+    "src-server/routes/device-hosts.ts",
+
+    "src-server/services/devices/device-session-service.ts",
+
+    "src-server/services/projects/task-device-recording.ts",
+
+    "src-server/services/projects/task-browser-recording.ts",
+
+    "src-server/routes/walkthroughs.ts",
+
+    "src-server/services/walkthroughs/walkthrough-service.ts",
+
+    "src-server/services/walkthroughs/task-walkthrough-store.ts",
+
+    "src-server/routes/__tests__/browser.routes.test.ts",
+
+    "src-server/routes/__tests__/browser-agent.routes.test.ts",
+
+    "src-server/routes/__tests__/device-agent.routes.test.ts",
+
+    "src-server/routes/__tests__/mobile-device-sessions.routes.test.ts",
+
+    "src-server/routes/__tests__/device-lab.routes.test.ts",
+
+    "src-server/routes/__tests__/device-agent-capture.test.ts",
+
+    "src-server/services/browser/__tests__/browser-human-recording.test.ts",
+
+    "src-server/services/projects/__tests__/task-device-recording.test.ts",
+
+    "src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts"
+  ],
+
+  "checks": [
+    "Traced the browser session and agent access paths, device session ownership and capture routes, and separate Task and Project storage. Exercised browser and device routes, clip recording, Project import, status, image reads and FFmpeg limits. The pinned macOS arm64 pair passed all 18 media regressions. An alternate FFmpeg 7.1 build missed both partial-cut assertions."
+  ]
+}

@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Default-off Walkthrough imports and Project-scoped manifest/image reads through CLI, HTTP and MCP.",
+  "summary": "Operator and Project membership requirements for import and reads, media acquisition, Project recordings and Task clips.",
 
-  "limits": "Source, contract, route/client fixtures and synthetic-media tests are distinct from live Station composition, unsynthesized narration, hosted and published-package qualification. Preview remains off by default.",
+  "limits": "Local synthetic media tests use controlled transcription. They do not verify human speech accuracy, device capture on hardware or published binaries.",
 
   "sources": [
     "src-server/routes/walkthroughs.ts",
@@ -58,6 +58,8 @@
   ],
 
   "checks": [
-    "Focused contract, importer, route, SDK/CLI and MCP suites; gate mutation catches are separately retained."
+    "Focused contract, importer, route, SDK/CLI and MCP suites; gate mutation catches are separately retained.",
+
+    "Traced caller and Project checks, including the bearer exception, through HTTP and Station Control. Ran CLI, SDK and media fixtures plus real FFmpeg ingestion for an ordinary clip, duration-less WebM and a thirty-minute video."
   ]
 }
