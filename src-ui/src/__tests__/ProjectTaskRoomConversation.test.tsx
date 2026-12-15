@@ -31,11 +31,19 @@ const mocks = vi.hoisted(() => ({
   running: false,
   failedAnswer: false,
   contextText: '',
-  requestRecords: [] as { sessionId: string; prompt: string }[],
+  catalog: vi.fn(),
+  requestRecords: [] as {
+    sessionId: string;
+    prompt: string;
+    agentId?: string;
+    executionAgentId?: string;
+    state?: string;
+  }[],
   markRead: vi.fn(),
   throughSeq: undefined as number | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useAgentsQuery: mocks.catalog,
   useMarkReadMutation: () => ({ mutate: mocks.markRead }),
   useTaskTurnReferencesQuery: () => ({ data: [] }),
   useCreateTaskReferenceMutation: () => ({
@@ -942,4 +950,80 @@ test('raw history disclosure removes cached records when its authority retires',
   expect(
     screen.getByText('History is not shared with this connection.'),
   ).toBeTruthy();
+});
+
+test('Task answer avatar follows the exact dispatched profile, never the participant or execution engine', async () => {
+  mocks.collaboration = true;
+  mocks.records = [
+    {
+      ...record(1, true),
+      actor: { kind: 'agent', id: 'agent:opaque', label: 'Claude' },
+      startedBy: { standing: 'member', principalId: 'one', label: 'Amy' },
+    },
+  ];
+  mocks.requestRecords = [
+    {
+      sessionId: 'other',
+      agentId: 'other',
+      prompt: 'other',
+      state: 'dispatched',
+    },
+    {
+      sessionId: 'session-1',
+      agentId: 'reviewer',
+      executionAgentId: 'claude',
+      prompt: 'Private prompt',
+      state: 'dispatched',
+    },
+  ];
+  mocks.catalog.mockReturnValue({
+    isFetchedAfterMount: true,
+    data: [
+      {
+        slug: 'reviewer',
+        name: 'Reviewer',
+        project: 'project',
+        description: 'Checks updates',
+      },
+      { slug: 'claude', name: 'Execution default' },
+    ],
+  });
+  mount();
+  expect(mocks.catalog).not.toHaveBeenCalled();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'View profile for Claude' }),
+  );
+  const profile = within(
+    await screen.findByRole('dialog', { name: 'Agent profile' }),
+  );
+  await profile.findByText('Checks updates');
+  expect(profile.getByText('Availability unknown')).toBeTruthy();
+  expect(profile.getByText('Amy')).toBeTruthy();
+  expect(
+    profile.queryByText(/Execution default|Private prompt|agent:opaque/),
+  ).toBeNull();
+  expect(mocks.catalog).toHaveBeenCalledWith(
+    expect.objectContaining({
+      readTarget: expect.objectContaining({
+        requestScope: expect.objectContaining({ authorityKey: 'owner' }),
+      }),
+    }),
+  );
+  expect(mocks.continue).not.toHaveBeenCalled();
+});
+
+test('a Task answer with an unmatched session leaves its avatar inert', async () => {
+  mocks.collaboration = true;
+  mocks.records = [record(1, true)];
+  mocks.requestRecords = [
+    {
+      sessionId: 'other',
+      agentId: 'Claude',
+      prompt: 'other',
+      state: 'dispatched',
+    },
+  ];
+  mount();
+  await screen.findByText('Answer in markdown');
+  expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
 });

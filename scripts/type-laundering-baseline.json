@@ -659,12 +659,6 @@
     {
       "file": "src-server/routes/pull-requests/pull-request-routes.ts",
       "rule": "as-any",
-      "fingerprint": "c18d4239b01505c7ef617be17d8c13fce2cbd577f07539480bf5e7f5919eefd5",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/routes/pull-requests/pull-request-routes.ts",
-      "rule": "as-any",
       "fingerprint": "80b7fa04cec62c0b1202f3ad18b5f86d1f95a0d59cff6e33e6a37d51f41af4ae",
       "reason": "legacy-cast"
     },

@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { CheckGlyph, LockGlyph, TimeGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageFrame } from '../../components/page-frame';
 import { InvitationAccess } from '../../components/people/InvitationAccess';
@@ -461,38 +462,35 @@ export function AccountEntryView({
         }}
       />
     ) : undefined;
-  const passkeyChoice =
-    mode === 'sign-in' && passkeyPath('passkey-sign-in') ? (
-      <Button disabled={busy} onClick={() => void passkeyEntry('sign-in')}>
-        Sign in with a passkey
-      </Button>
-    ) : mode === 'register' && invitation && passkeyPath('passkey-register') ? (
-      <Button disabled={busy} onClick={() => void passkeyEntry('register')}>
-        Create account with a passkey
-      </Button>
-    ) : mode === 'reset' && passkeyPath('passkey-recover') ? (
-      <Button disabled={busy} onClick={() => void passkeyEntry('recover')}>
-        Add a passkey instead
-      </Button>
-    ) : undefined;
+  const passkeyMode =
+    mode === 'sign-in' && passkeyPath('passkey-sign-in')
+      ? 'sign-in'
+      : mode === 'register' && invitation && passkeyPath('passkey-register')
+        ? 'register'
+        : mode === 'reset' && passkeyPath('passkey-recover')
+          ? 'recover'
+          : undefined;
+  const passkeyLabels = {
+    'sign-in': 'Sign in with a passkey',
+    register: 'Create account with a passkey',
+    recover: 'Add a passkey instead',
+  };
 
   const stationAddress = (
     <span className="account-entry__address">
       Station address <bdi>{new URL(apiBase).origin}</bdi>
     </span>
   );
+  const signOutButton = endpoint('logout') && (
+    <Button variant="ghost" disabled={busy} onClick={() => void signOut()}>
+      Sign out
+    </Button>
+  );
   const accountControls = (
     <>
       {passkeyPanel}
-      {endpoint('logout') && (
-        <Button
-          variant="ghost"
-          className="account-entry__sign-out"
-          disabled={busy}
-          onClick={() => void signOut()}
-        >
-          Sign out
-        </Button>
+      {signOutButton && (
+        <div className="account-entry__actions">{signOutButton}</div>
       )}
     </>
   );
@@ -548,7 +546,7 @@ export function AccountEntryView({
               </p>
               <InvitationAccess role={invitationView.role} />
               <p className="account-entry__expiry">
-                Expires{' '}
+                <TimeGlyph /> Expires{' '}
                 <time dateTime={invitationView.expiresAt}>
                   {formatDateTime(invitationView.expiresAt)}
                 </time>
@@ -583,21 +581,22 @@ export function AccountEntryView({
               title="Invitation unavailable"
               description="Invitations are single-use. If you haven’t joined yet, ask the sender for a new link."
               action={
-                <div className="account-entry__shared-state">
-                  <Button
-                    variant="primary"
-                    disabled={busy}
-                    onClick={openSharedProjects}
-                  >
-                    Open shared Projects
-                  </Button>
+                <div className="account-entry__actions">
                   <Button
                     variant="ghost"
                     tone="link"
                     disabled={busy}
                     onClick={() => void preview.refetch()}
                   >
-                    Check invitation again
+                    Retry
+                  </Button>
+                  <Button
+                    variant="primary"
+                    aria-label="Open shared Projects"
+                    disabled={busy}
+                    onClick={openSharedProjects}
+                  >
+                    Shared Projects
                   </Button>
                 </div>
               }
@@ -615,61 +614,74 @@ export function AccountEntryView({
           ) : session.data && mode !== 'reset' ? (
             <>
               {(invitation || !destination?.projectId) && (
-                <>
+                <div className="account-entry__identity">
                   <p>
                     Signed in as{' '}
-                    <strong>{session.data.principal.display}</strong>
+                    <strong>
+                      <bdi>{session.data.principal.display}</bdi>
+                    </strong>
                   </p>
                   {session.data.contacts.map((contact) => (
                     <p key={contact.value}>{contact.value}</p>
                   ))}
-                </>
+                </div>
               )}
               {invitation ? (
-                <Button
-                  variant="primary"
-                  pending={busy}
-                  pendingLabel="Joining…"
-                  onClick={() => void join()}
-                >
-                  Accept invitation
-                </Button>
+                <>
+                  <div className="account-entry__actions">
+                    {signOutButton}
+                    <Button
+                      variant="primary"
+                      pending={busy}
+                      pendingLabel="Joining…"
+                      onClick={() => void join()}
+                    >
+                      <CheckGlyph /> Accept invitation
+                    </Button>
+                  </div>
+                  {passkeyPanel}
+                </>
               ) : (
-                <LazyBoundary
-                  key={`${apiBase}:${session.data.principal.id}`}
-                  load={loadGuestDeviceOnboarding}
-                  componentProps={{
-                    apiBase,
-                    principalId: session.data.principal.id,
-                    destination,
-                    onWorkChange: (next?: SharedWorkDestination) => {
-                      setJoined(false);
-                      setDestination(next);
-                    },
-                    onAccountRequired: () => {
-                      setJoined(false);
-                      void client.resetQueries({
-                        queryKey: ['account', apiBase, 'session'],
-                      });
-                    },
-                  }}
-                  pending={
-                    <SkeletonList count={2} label="Opening shared Projects" />
-                  }
-                />
-              )}
-              {destination?.projectId && !invitation ? (
-                <details className="account-entry__task-account">
-                  <summary>Account · {session.data.principal.display}</summary>
-                  {stationAddress}
-                  {accountControls}
-                </details>
-              ) : (
-                accountControls
+                <>
+                  <LazyBoundary
+                    key={`${apiBase}:${session.data.principal.id}`}
+                    load={loadGuestDeviceOnboarding}
+                    componentProps={{
+                      apiBase,
+                      principalId: session.data.principal.id,
+                      destination,
+                      onWorkChange: (next?: SharedWorkDestination) => {
+                        setJoined(false);
+                        setDestination(next);
+                      },
+                      onAccountRequired: () => {
+                        setJoined(false);
+                        void client.resetQueries({
+                          queryKey: ['account', apiBase, 'session'],
+                        });
+                      },
+                    }}
+                    pending={
+                      <SkeletonList count={2} label="Opening shared Projects" />
+                    }
+                  />
+                  {destination?.projectId ? (
+                    <details className="account-entry__account">
+                      <summary>
+                        Account · {session.data.principal.display}
+                      </summary>
+                      {stationAddress}
+                      {accountControls}
+                    </details>
+                  ) : (
+                    accountControls
+                  )}
+                </>
               )}
             </>
           ) : login?.kind === 'redirect' ? (
-            <>
+            <div className="account-entry__actions">
+              {externalChoices}
               <Button
                 variant="primary"
                 onClick={() => {
@@ -680,12 +692,12 @@ export function AccountEntryView({
               >
                 Continue to sign in
               </Button>
-              {externalChoices}
-            </>
+            </div>
           ) : login?.kind === 'email-password' ||
             login?.kind === 'username-password' ? (
             <>
               <form
+                className="account-entry__credentials"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void submit();
@@ -778,35 +790,44 @@ export function AccountEntryView({
                     />
                   </label>
                 )}
-                <Button
-                  variant="primary"
-                  type="submit"
-                  pending={busy}
-                  pendingLabel="Working…"
-                >
-                  {mode === 'register'
-                    ? createAndSignIn
-                      ? 'Create account and sign in'
-                      : 'Create account'
-                    : mode === 'recover'
-                      ? 'Send reset link'
-                      : mode === 'reset'
-                        ? 'Update password'
-                        : 'Sign in'}
-                </Button>
-              </form>
-              {passkeyChoice && (
-                <div className="account-entry__alternative">
-                  {passkeyChoice}
+                <div className="account-entry__actions">
+                  {login.kind === 'username-password' && mode === 'sign-in' && (
+                    <details className="account-entry__help">
+                      <summary>Help</summary>
+                      <p>Ask the Station operator for a recovery link.</p>
+                    </details>
+                  )}
+                  {passkeyMode && (
+                    <Button
+                      aria-label={passkeyLabels[passkeyMode]}
+                      disabled={busy}
+                      onClick={() => void passkeyEntry(passkeyMode)}
+                    >
+                      <LockGlyph /> Passkey
+                    </Button>
+                  )}
+                  <Button
+                    variant="primary"
+                    type="submit"
+                    aria-label={
+                      !busy && mode === 'register' && createAndSignIn
+                        ? 'Create account and sign in'
+                        : undefined
+                    }
+                    pending={busy}
+                    pendingLabel="Working…"
+                  >
+                    {mode === 'register'
+                      ? 'Create account'
+                      : mode === 'recover'
+                        ? 'Send reset link'
+                        : mode === 'reset'
+                          ? 'Update password'
+                          : 'Sign in'}
+                  </Button>
                 </div>
-              )}
-              <div className="account-entry__links">
-                {login.kind === 'username-password' && mode === 'sign-in' && (
-                  <details>
-                    <summary>Need help signing in?</summary>
-                    <p>Ask the Station operator for a recovery link.</p>
-                  </details>
-                )}
+              </form>
+              <div className="account-entry__actions">
                 {mode !== 'sign-in' &&
                   (mode !== 'register' || !invitation || !login.signUpPath) && (
                     <Button
@@ -826,11 +847,11 @@ export function AccountEntryView({
                     Forgot password?
                   </Button>
                 )}
+                {externalChoices}
               </div>
-              {externalChoices}
             </>
           ) : externalChoices?.length ? (
-            externalChoices
+            <div className="account-entry__actions">{externalChoices}</div>
           ) : (
             <p>
               This provider uses its own sign-in interface. Contact the Station

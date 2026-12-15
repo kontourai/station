@@ -5,8 +5,8 @@
  * when the platform's notification stream goes live. A directory created in
  * that gap is lost outright, not delayed: on macOS every `fs.watch` handle in a
  * process shares one libuv FSEvents stream, and such a stream only reports from
- * the moment it starts. Measured on this repo against the production watcher's
- * exact options — same three roots, `depth: 1`, `ignoreInitial: true` — a
+ * the moment it starts. Measured on this repo with the former watch
+ * options — three roots, `depth: 1`, `ignoreInitial: true` — a
  * subdirectory created immediately after `ready`:
  *
  *   30 rounds idle:            1 never reported within 6s
