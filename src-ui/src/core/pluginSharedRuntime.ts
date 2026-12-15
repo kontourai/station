@@ -76,9 +76,6 @@ export function installPluginSharedRuntime(): void {
 
 let onDemandModules: Promise<void> | null = null;
 
-/** Keep the optional voice chunk behind one loader for app and plugin callers. */
-export const loadStationVoiceSdk = () => import('@kontourai/station-sdk/voice');
-
 /**
  * Resolve the shared modules first paint does not need (the SDK barrel and
  * `UserDetailModal`, plus the Agent SDK, SDK client, voice SDK, `zod`, `dompurify`) into
@@ -93,7 +90,7 @@ export function ensurePluginSharedRuntimeReady(): Promise<void> {
         import('../components/modals/UserDetailModal'),
         import('@kontourai/station-sdk/agent'),
         import('@kontourai/station-sdk/client'),
-        loadStationVoiceSdk(),
+        import('@kontourai/station-sdk/voice'),
         import('zod/v3'),
         import('dompurify'),
       ]);

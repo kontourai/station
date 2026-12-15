@@ -11,7 +11,6 @@
 
 import type { STTProvider, TTSProvider } from '@kontourai/station-sdk';
 import { voiceRegistry } from '@kontourai/station-sdk';
-import type { ProviderVoiceSessionAdapter } from '@kontourai/station-sdk/voice';
 import React, {
   createContext,
   useCallback,
@@ -19,7 +18,6 @@ import React, {
   useMemo,
   useSyncExternalStore,
 } from 'react';
-import { loadStationVoiceSdk } from '../core/pluginSharedRuntime';
 import { useServerCapabilities } from '../hooks/useServerCapabilities';
 import { useLocalSpeechProvider } from '../providers/voice/useLocalSpeechProvider';
 import {
@@ -32,8 +30,6 @@ interface VoiceProviderContextValue {
   availableTTS: TTSProvider[];
   activeSTT: STTProvider | null;
   activeTTS: TTSProvider | null;
-  /** Compatibility lifecycle bridge; direct provider methods remain available. */
-  providerVoiceSessionAdapter: ProviderVoiceSessionAdapter | null;
   setSTTProvider: (id: string) => void;
   setTTSProvider: (id: string) => void;
 }
@@ -98,42 +94,17 @@ export function VoiceProviderContext({
     [availableTTS, activeTTSId],
   );
 
-  const [providerVoiceSessionAdapter, setProviderVoiceSessionAdapter] =
-    React.useState<ProviderVoiceSessionAdapter | null>(null);
+  // Readback is shared across composers. Dictation has its own owner in useSTT.
   React.useEffect(() => {
-    // Create from the selected concrete instances inside the effect. This is
-    // deliberate: StrictMode's setup/cleanup rehearsal must dispose one
-    // throwaway adapter, never the adapter retained by the live tree.
-    if (!activeSTT || !activeTTS) {
-      setProviderVoiceSessionAdapter(null);
-      return;
-    }
-    let disposed = false;
-    let adapter: ProviderVoiceSessionAdapter | null = null;
-    setProviderVoiceSessionAdapter(null);
-    void loadStationVoiceSdk()
-      .then(({ createProviderVoiceSessionAdapter }) => {
-        const nextAdapter = createProviderVoiceSessionAdapter(
-          activeSTT,
-          activeTTS,
-        );
-        if (disposed) {
-          void nextAdapter.dispose();
-          return;
-        }
-        adapter = nextAdapter;
-        setProviderVoiceSessionAdapter(nextAdapter);
-      })
-      .catch(() => {
-        // Direct independent providers remain usable if the optional compatibility
-        // chunk cannot be loaded; avoid surfacing a rejected import globally.
-        if (!disposed) setProviderVoiceSessionAdapter(null);
-      });
+    if (!activeTTS) return;
     return () => {
-      disposed = true;
-      void adapter?.dispose();
+      try {
+        activeTTS.cancel();
+      } catch {
+        console.warn('The previous speech provider could not stop playback.');
+      }
     };
-  }, [activeSTT, activeTTS]);
+  }, [activeTTS]);
 
   const value = useMemo(
     () => ({
@@ -141,7 +112,6 @@ export function VoiceProviderContext({
       availableTTS,
       activeSTT,
       activeTTS,
-      providerVoiceSessionAdapter,
       setSTTProvider,
       setTTSProvider,
     }),
@@ -150,7 +120,6 @@ export function VoiceProviderContext({
       availableTTS,
       activeSTT,
       activeTTS,
-      providerVoiceSessionAdapter,
       setSTTProvider,
       setTTSProvider,
     ],
