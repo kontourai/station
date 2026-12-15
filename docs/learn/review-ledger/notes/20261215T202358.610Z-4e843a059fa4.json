@@ -1,0 +1,13 @@
+{
+  "revision": "deb9d5dcb264e6b604d2f569aaf3fb9f09d16042",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Checked the manual Ubuntu package inspection against the desktop release and clean-checkout guides. The unsigned diagnostic now compares rpm2cpio status with RPM digest verification and libarchive extraction, including a truncated control. No change to default builds, launch, tray, port selection or published artifacts.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the manual Ubuntu package inspection against the desktop release and clean-checkout guides. The unsigned diagnostic now compares rpm2cpio status with RPM digest verification and libarchive extraction, including a truncated control. No change to default builds, launch, tray, port selection or published artifacts.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the manual Ubuntu package inspection against the desktop release and clean-checkout guides. The unsigned diagnostic now compares rpm2cpio status with RPM digest verification and libarchive extraction, including a truncated control. No change to default builds, launch, tray, port selection or published artifacts.","inputs":[".github/workflows/desktop-clean-checkout.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the manual Ubuntu package inspection against the desktop release and clean-checkout guides. The unsigned diagnostic now compares rpm2cpio status with RPM digest verification and libarchive extraction, including a truncated control. No change to default builds, launch, tray, port selection or published artifacts.","inputs":[".github/workflows/desktop-clean-checkout.yml"]}
+  ]
+}
