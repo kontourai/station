@@ -77,6 +77,16 @@
   height: var(--st-icon-lg);
 }
 
+/* The traffic lights leave little room for the channel at larger text sizes. */
+:root.is-desktop-mac .sidebar__brand-name {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+:root.is-desktop-mac .sidebar__brand-name > .tag {
+  padding-inline: var(--k-space-1);
+}
+
 :root.is-desktop-mac .sidebar--collapsed .sidebar__header {
   height: auto;
   padding-left: 4px;

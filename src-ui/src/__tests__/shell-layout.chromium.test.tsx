@@ -58,7 +58,7 @@ const rows = renderToStaticMarkup(
   </>,
 );
 
-test('scrolling to a setting keeps both headers in view and sidebar labels aligned', async () => {
+test('the sidebar fits the Nightly label and keeps both headers aligned when scrolling to a setting', async () => {
   assertNoImportsSurvive(css);
   const browser = await chromium.launch();
   try {
@@ -87,18 +87,48 @@ test('scrolling to a setting keeps both headers in view and sidebar labels align
           </div>
         </div>
       </div></div>`);
-    await page.evaluate(async () => {
+    const loaded = await page.evaluate(async () => {
+      const faces = await document.fonts.load(
+        '600 13px "DM Sans"',
+        'Station Nightly',
+      );
       await document.fonts.ready;
+      return faces.length;
     });
-    for (const selector of [
-      '.sidebar__brand-name',
-      '.sidebar__brand-name > span:first-child',
-    ]) {
-      expect(
-        await page
-          .locator(selector)
-          .evaluate((el) => el.scrollWidth <= el.clientWidth),
-      ).toBe(true);
+    expect(loaded).toBeGreaterThan(0);
+    for (const scale of [1.25, 1]) {
+      const measurements = await page
+        .locator('.sidebar__header')
+        .evaluate((header, value) => {
+          document.documentElement.style.setProperty(
+            '--st-font-scale',
+            String(value),
+          );
+          const bounds = header.getBoundingClientRect();
+          return Array.from(
+            header.querySelectorAll(
+              '.sidebar__brand-name, .sidebar__brand-name > span',
+            ),
+            (el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                name: el.textContent,
+                width: el.clientWidth,
+                content: el.scrollWidth,
+                top: rect.top - bounds.top,
+                bottom: bounds.bottom - rect.bottom,
+              };
+            },
+          );
+        }, scale);
+      expect(measurements).toHaveLength(3);
+      for (const { name, width, content, top, bottom } of measurements) {
+        const label = `${name} at ${scale * 100}%`;
+        expect(width, label).toBeGreaterThan(0);
+        expect(content, label).toBeLessThanOrEqual(width);
+        expect(top, label).toBeGreaterThanOrEqual(0);
+        expect(bottom, label).toBeGreaterThanOrEqual(0);
+      }
     }
     await page
       .locator('textarea')
