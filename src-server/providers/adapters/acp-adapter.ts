@@ -691,6 +691,7 @@ export interface AcpAdapterOptions {
   processFactory?: (opts: ACPProcessOptions) => ACPProcess;
   /** Injectable Station home for private unbound-session workspaces. */
   managedWorkspaceHomeDir?: string;
+  resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   /** Resolve Station's shared staged policy for a real resolved agent. */
   resolvePreToolPolicy?: (
     input: ProviderSessionStartInput,
@@ -2304,6 +2305,15 @@ export class AcpAdapter implements ProviderAdapterShape {
       const capabilityUndelivered: CapabilityUndelivered[] = [];
       try {
         const resolved = await resolveAcpPassthroughMcpServers({
+          gatewayIds: agentToolServers
+            ?.filter((s) => s.pluginGateway)
+            .map((s) => s.id),
+          gatewayUnavailableReason:
+            mcpHttp === false ? 'engine-capability-absent' : 'delivery-failed',
+          gateways:
+            mcpHttp === true
+              ? await this.options.resolvePluginGateways?.(input)
+              : undefined,
           toolServerIds: requestedToolServerIds,
           ...(stationControlAuth ? { stationControlAuth } : {}),
           ...(stationKnowledgeAuth ? { stationKnowledgeAuth } : {}),

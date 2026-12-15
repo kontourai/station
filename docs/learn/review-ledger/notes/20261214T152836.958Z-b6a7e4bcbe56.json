@@ -1,0 +1,29 @@
+{
+  "revision": "f5f06cf1c6e4fed316cc9667e260d42ccc7b3ddd",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the shorter Browser hints against the session, approval, target and viewer rules. The MCP listing retains all 19 tools and the same inputs and limits. Browser host, transport, leases and action handlers are unchanged. Focused listing, refusal and forwarding tests passed.","inputs":["src-server/tools/station-control-browser-tools.ts"]}
+  ]
+}

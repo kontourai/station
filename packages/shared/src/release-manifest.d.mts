@@ -15,8 +15,10 @@ export type ReleaseManifestArtifact = {
   format: PortableServerFormat;
 };
 
-export type ReleaseManifestPayload = {
-  schemaVersion: 2;
+export type ReleaseManifestPayload = (
+  | { schemaVersion: 2 }
+  | { schemaVersion: 3; minClientProtocol: number }
+) & {
   channel: string;
   version: string;
   releaseTag: string;
@@ -78,6 +80,10 @@ export function assertEnvelopeSignature(
 ): void;
 export function validateCommonPayload(payload: Record<string, unknown>): void;
 export function validateReleaseManifestPayloadV2(
+  payload: unknown,
+  policy: { isAllowedArtifactUrl: (url: unknown) => boolean },
+): Extract<ReleaseManifestPayload, { schemaVersion: 2 }>;
+export function validateHostManifestPayload(
   payload: unknown,
   policy: { isAllowedArtifactUrl: (url: unknown) => boolean },
 ): ReleaseManifestPayload;

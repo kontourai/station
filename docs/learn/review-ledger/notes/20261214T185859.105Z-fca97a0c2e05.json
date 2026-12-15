@@ -1,0 +1,21 @@
+{
+  "revision": "fcf117a88e113f5d4c271d96ba4fa246f7b683f0",
+
+  "notes": [
+    {"path":".github/pull_request_template.md","note":"Compared the evidence prompt with gh pr edit --help and the testing guide. It keeps the inspected before/after requirement, test duration receipt and handoff fields, and points to repeated --attach flags.","inputs":[".github/pull_request_template.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked gh 2.106.1 edit and create help for path replacement, alt text and partial uploads. PR #6437 used edit with a complete body file and eight PNGs. Verified the gallery reminder with ScheduleView.tsx and its absence for a guide-only change.","inputs":["docs/guides/testing.md","scripts/lib/gallery-screen-coverage.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the verification selection and completion reference. Attaching inspected PNGs changes how contributors share evidence without changing lane selection, artifact provenance or qualification.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the gate:for description against formatGalleryCoverage. The new lines recommend uploading inspected images. The command still only prints guidance and selects the same gallery screens.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the heavy-check slots and test-effectiveness links. The added attachment example changes neither check execution nor the fixture and mutation workflow.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide still covers targeted mutations and diagnostic profiling at the same anchor. Screenshot upload guidance changes no server performance evidence.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the combined preview journey and gallery measurement links. The new upload step follows inspection and leaves the required visual checks and preview matrix intact.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the fixture fidelity route and test isolation guidance. Uploading inspected PNGs affects PR evidence only and changes no test resource or cleanup requirements.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
