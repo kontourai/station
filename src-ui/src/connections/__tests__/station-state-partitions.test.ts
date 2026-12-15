@@ -246,6 +246,58 @@ describe('Station state partitions', () => {
     ).toEqual([]);
   });
 
+  it('checks live ownership only for matching sessions as unrelated chats accumulate', async () => {
+    const { a, b, retire } = await setup();
+    const isCurrent = vi.fn(() => a.isCurrent());
+    const source = { ...a, isCurrent };
+    const deliver = (threadId: string) => {
+      isCurrent.mockClear();
+      handleTextDeltaEvent(
+        {
+          method: 'content.text-delta',
+          provider: 'claude',
+          threadId,
+          turnId: 'live',
+          itemId: 'text',
+          delta: 'arrived',
+          createdAt: '2026-11-04T00:00:00Z',
+        },
+        source,
+      );
+      return isCurrent.mock.calls.length;
+    };
+    const initial = deliver('same-session');
+    expect(
+      activeChatsStore.getSnapshot()['a-tab'].streamingMessage?.content,
+    ).toBe('arrived');
+    expect(
+      activeChatsStore.getSnapshot()['b-tab'].streamingMessage,
+    ).toBeUndefined();
+    for (let i = 0; i < 18; i++) activeChatsStore.initChat(`other-${i}`);
+    activeChatsStore.initChat('later-tab', {
+      agentSlug: 'assistant',
+      agentName: 'Assistant',
+      title: 'Later',
+      currentSessionId: 'later-session',
+      conversationId: 'later',
+      stationBinding: a.binding,
+      orchestrationSessionStarted: true,
+    });
+    const later = deliver('later-session');
+    expect(
+      activeChatsStore.getSnapshot()['later-tab'].streamingMessage?.content,
+    ).toBe('arrived');
+    expect(later).toBeLessThanOrEqual(initial);
+    expect(
+      activeChatsStore.getChatForExecutionSession('later-session', b),
+    ).toBeUndefined();
+    retire();
+    deliver('later-session');
+    expect(
+      activeChatsStore.getSnapshot()['later-tab'].streamingMessage?.content,
+    ).toBe('arrived');
+  });
+
   it('coalesced deltas carry their Station through event cloning instead of reaching a colliding host tab', async () => {
     const { a, b } = await setup();
     activeChatsStore.initChat('same-session');
