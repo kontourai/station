@@ -1,0 +1,67 @@
+{
+  "revision": "8167f36c7629cec4e95b9f58f2146241ed75d78e",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed the Linux staging change against native-releases.md and releasing.md. RPM digest verification and libarchive extraction feed the existing executable, provenance and runtime layout checks. The cohort, signing, updater, mobile and publication contracts are unchanged. A Linux launch remains unverified.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Traced tagged Linux provenance verification through the new RPM digest check and extraction to the same unique manifest and preflight byte comparison. The native release guide's three-package contract still applies. No changes to preflight, build inputs, release assets, promotion or other platforms.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the changed assertions against the tagged and Nightly Linux workflow steps. They require the RPM and libarchive packages and digest verification before direct extraction. Existing source identity and AppImage assertions remain intact. This verifies workflow wiring only and makes no launch or delivery claim.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the changed assertions against the tagged and Nightly Linux workflow steps. They require the RPM and libarchive packages and digest verification before direct extraction. Existing source identity and AppImage assertions remain intact. This verifies workflow wiring only and makes no launch or delivery claim.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the changed assertions against the tagged and Nightly Linux workflow steps. They require the RPM and libarchive packages and digest verification before direct extraction. Existing source identity and AppImage assertions remain intact. This verifies workflow wiring only and makes no launch or delivery claim.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the changed assertions against the tagged and Nightly Linux workflow steps. They require the RPM and libarchive packages and digest verification before direct extraction. Existing source identity and AppImage assertions remain intact. This verifies workflow wiring only and makes no launch or delivery claim.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the changed assertions against the tagged and Nightly Linux workflow steps. They require the RPM and libarchive packages and digest verification before direct extraction. Existing source identity and AppImage assertions remain intact. This verifies workflow wiring only and makes no launch or delivery claim.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the changed assertions against the tagged and Nightly Linux workflow steps. They require the RPM and libarchive packages and digest verification before direct extraction. Existing source identity and AppImage assertions remain intact. This verifies workflow wiring only and makes no launch or delivery claim.","inputs":["scripts/__tests__/release-workflow.test.ts"]}
+  ]
+}
