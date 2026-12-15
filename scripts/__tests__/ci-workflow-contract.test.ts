@@ -3568,7 +3568,42 @@ describe('every pinned Playwright image matches the lockfile', () => {
       }))
       .filter(({ versions }) => versions.length > 0);
 
-  it('pins both Gallery workflows to the resolved playwright-core version', () => {
+  it('runs and retains both weekly browser jobs independently', () => {
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: Record<
+        string,
+        {
+          strategy: unknown;
+          steps: Array<{
+            run?: string;
+            uses?: string;
+            with?: Record<string, unknown>;
+          }>;
+        }
+      >;
+    };
+    const job = jobs['ui-journeys'];
+    expect(job.strategy).toMatchObject({
+      'fail-fast': false,
+      matrix: { browser: ['chromium', 'webkit'] },
+    });
+    expect(job.steps).toContainEqual({
+      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
+    });
+    expect(
+      job.steps.find((step) =>
+        step.uses?.startsWith('actions/upload-artifact@'),
+      ),
+    ).toMatchObject({
+      if: 'always()',
+      with: {
+        path: '.kontourai/browser-evidence/ui-journeys/*/*.json',
+        'if-no-files-found': 'error',
+      },
+    });
+  });
+
+  it('pins each browser workflow to the resolved playwright-core version', () => {
     const lockfile = readPnpmLockfile(root) as {
       importers: Record<
         string,
@@ -3590,6 +3625,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'daily-driver.yml',
       'gallery-pr-check.yml',
       'nightly-gallery.yml',
     ]);

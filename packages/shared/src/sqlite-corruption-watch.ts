@@ -69,8 +69,9 @@ export function watchForSqliteCorruption<T extends WatchableDatabase>(
   const wrapStatement = (statement: unknown): unknown => {
     if (typeof statement !== 'object' || statement === null) return statement;
     return new Proxy(statement, {
-      get(target, property, receiver) {
-        const value = Reflect.get(target, property, receiver);
+      get(target, property) {
+        // StatementSync.sourceSQL also requires its native receiver.
+        const value = Reflect.get(target, property, target);
         if (typeof value !== 'function') return value;
         return (...args: unknown[]) => {
           const startedAt = observer.beginOperation?.();

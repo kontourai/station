@@ -1,0 +1,11 @@
+{
+  "revision": "a37e216659dc24dbc97a66be81ec0b100c0dc23e",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The request test now observes the selected batch on the real worker, the returned facts for all 15 Sessions and zero synchronous projection calls. It does not change the agent smoke coverage or its provider limits.","inputs":["src-server/routes/orchestration/__tests__/orchestration.routes.test.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Checked the active work and Project activity scope guarantees and the R4a evidence limits. Each selection, including the recheck after a worker reply, is constrained to admitted Session IDs. The assertion counts only completed folds for each page. This does not extend the MCP tool or credential surface.","inputs":["src-server/routes/outside-agent/__tests__/mcp-routes.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the active work and Project activity scope guarantees and the R4a evidence limits. Each selection, including the recheck after a worker reply, is constrained to admitted Session IDs. The assertion counts only completed folds for each page. This does not extend the MCP tool or credential surface.","inputs":["src-server/routes/outside-agent/__tests__/mcp-routes.test.ts"]}
+  ]
+}

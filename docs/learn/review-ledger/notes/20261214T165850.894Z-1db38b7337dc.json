@@ -1,0 +1,7 @@
+{
+  "revision": "b4e1855f6e055345e1e3ce2298eb588663622548",
+
+  "notes": [
+    {"path":"packaging/manifest/README.md","note":"Checked the signer against both installer smokes and the macOS dry run. Only the explicit test mode accepts a temporary verification PEM for a pinned ID. All three fixtures pass it, while release callers still check the configured public key and channel.","inputs":["packaging/manifest/README.md"]}
+  ]
+}
