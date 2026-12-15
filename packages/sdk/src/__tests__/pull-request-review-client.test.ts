@@ -9,6 +9,7 @@ vi.mock('../client/http', async (importOriginal) => ({
 }));
 
 import {
+  getPullRequestCheckDetails,
   getPullRequestGuide,
   getPullRequestGuideStatus,
   getPullRequestReview,
@@ -46,7 +47,64 @@ const response = (data: unknown) =>
     status: 200,
     headers: { 'content-type': 'application/json' },
   });
+test('binds a job log page to the requested authority, job and head', async () => {
+  const query = { jobId: '123', headSha: sha, page: 1 };
+  const data = {
+    ...query,
+    log: 'failed',
+    failedSteps: ['Build'],
+    earlier: false,
+  };
+  transport.getJson
+    .mockResolvedValueOnce(response({ available: true, data }))
+    .mockResolvedValueOnce(
+      response({ available: true, data: { ...data, jobId: '444' } }),
+    );
+  expect(
+    await getPullRequestCheckDetails(
+      'http://station.test',
+      target,
+      query,
+      options,
+    ),
+  ).toEqual(data);
+  expect(transport.getJson).toHaveBeenCalledWith(
+    expect.stringContaining(`&part=checks&job=123&head=${sha}&page=1`),
+    options,
+  );
+  await expect(
+    getPullRequestCheckDetails('http://station.test', target, query, options),
+  ).rejects.toThrow('unavailable');
+});
 beforeEach(() => vi.resetAllMocks());
+test('section reads preserve authority and reject another section while accepting older complete responses', async () => {
+  transport.getJson
+    .mockResolvedValueOnce(
+      response({
+        available: true,
+        data: { ...snapshot, part: 'conversation' },
+      }),
+    )
+    .mockResolvedValueOnce(response({ available: true, data: snapshot }));
+  await expect(
+    getPullRequestReview('http://station.test', target, options, 'checks'),
+  ).rejects.toThrow('different or incomplete');
+  expect(transport.getJson).toHaveBeenCalledWith(
+    expect.stringContaining('&part=checks'),
+    options,
+  );
+  expect(
+    (
+      await getPullRequestReview(
+        'http://station.test',
+        target,
+        options,
+        'checks',
+      )
+    ).data,
+  ).toEqual(snapshot);
+});
+
 test('encodes every exact identity segment and forwards captured authority', async () => {
   transport.getJson.mockResolvedValue(
     response({ available: true, data: snapshot }),

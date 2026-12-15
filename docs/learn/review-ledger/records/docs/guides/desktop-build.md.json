@@ -244,7 +244,13 @@
 
     "src-ui/src/platform/native/WindowsCaption.css",
 
-    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx"
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx",
+
+    "src-desktop/tauri.client.conf.json",
+
+    "src-desktop/src/profile_process_identity.rs",
+
+    "scripts/__tests__/desktop-client-package.test.ts"
   ],
 
   "checks": [

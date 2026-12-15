@@ -172,6 +172,7 @@ import { ConnectionSmoke } from '../connection-smoke.js';
 import { canResolveConversationContinuation } from '../conversation-lineage.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
+import { SessionInventoryReader } from '../session-inventory-reader.js';
 import * as nativeMemoryContinuity from '../native-memory-continuity.js';
 import {
   AdoptionContinuationInProgressError,
@@ -198,6 +199,54 @@ import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
 /** Directories for #4992's read-model test; removed after each test. */
 const makeReadModelCacheDir = trackTempDirs();
+
+// Instrument the actual worker connection in the two SQL-shape tests. The
+// preload reports statement execution on the same message as the result,
+// so an empty trace cannot pass merely because a second port was delayed.
+const workerTrace = vi.hoisted(() => ({
+  observe: undefined as undefined | ((sql: string, params: unknown[]) => void),
+}));
+vi.mock('node:worker_threads', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:worker_threads')>();
+  return {
+    ...original,
+    Worker: class extends original.Worker {
+      constructor(filename: string | URL, options?: import('node:worker_threads').WorkerOptions) {
+        const observe = workerTrace.observe;
+        if (!observe || !String(filename).includes('session-inventory-worker')) {
+          super(filename, options);
+          return;
+        }
+        const preload = `
+          import {DatabaseSync} from 'node:sqlite';
+          import {parentPort} from 'node:worker_threads';
+          const queries = [];
+          const prepare = DatabaseSync.prototype.prepare;
+          DatabaseSync.prototype.prepare = function(sql) {
+            const stmt = prepare.call(this, sql);
+            for (const method of ['get', 'all']) {
+              const execute = stmt[method].bind(stmt);
+              stmt[method] = (...args) => {
+                queries.push([sql, args]);
+                return execute(...args);
+              };
+            }
+            return stmt;
+          };
+          const send = parentPort.postMessage.bind(parentPort);
+          parentPort.postMessage = (value) => send({...value, queries: queries.splice(0)});
+        `;
+        super(filename, {
+          ...options,
+          execArgv: [...(options?.execArgv ?? []), '--import', 'data:text/javascript,' + encodeURIComponent(preload)],
+        });
+        this.on('message', ({queries}) => {
+          for (const [sql, params] of queries) observe(sql, params);
+        });
+      }
+    },
+  };
+});
 
 vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../telemetry/metrics.js')>()),
@@ -16537,12 +16586,17 @@ describe('OrchestrationService', () => {
       const rawDb = (perfEventStore as unknown as { db: DatabaseSync }).db;
       let observedQueries = 0;
       const shapeCounts = new Map<string, number>();
+      workerTrace.observe = (sql) => {
+        const shape = normalize(sql);
+        shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
+      };
       const originalPrepare = rawDb.prepare.bind(rawDb);
       const normalize = (sql: string) => sql.replace(/\s+/g, ' ').trim();
       rawDb.prepare = ((sql: string) => {
         observedQueries += 1;
-        const shape = normalize(sql);
-        shapeCounts.set(shape, (shapeCounts.get(shape) ?? 0) + 1);
+        expect(sql).not.toContain('owner_or_archived');
+        expect(sql).not.toContain('methods(method) AS (VALUES');
+        expect(sql).not.toContain('SELECT thread_id AS threadId, COUNT(*) AS c');
         return originalPrepare(sql);
       }) as typeof originalPrepare;
 
@@ -16622,13 +16676,14 @@ describe('OrchestrationService', () => {
         ),
       ).toBe(1);
 
-      // A cold owner-cache miss still needs a lookup per thread. Visibility
-      // uses the session inventory already read for this build.
-      expect(observedQueries).toBeLessThan(totalSessions * 2);
+      // Cold ownership and session visibility arrive in one worker query.
+      expect(countOfShapeContaining('owner_or_archived')).toBe(1);
+      expect(observedQueries).toBeLessThan(totalSessions);
       console.info(
         `[perf] listSessionReadModel over ${totalSessions} synthetic sessions (2 turns each): ${durationMs.toFixed(1)}ms, ${observedQueries} prepared statements`,
       );
     } finally {
+      workerTrace.observe = undefined;
       perfEventStore.close();
       rmSync(perfTmp, { recursive: true, force: true });
     }
@@ -16698,30 +16753,15 @@ describe('OrchestrationService', () => {
 
       // Record the thread ids bound to each fact-join and count statement
       // the store runs, at the database seam the service cannot bypass.
-      const rawDb = (cacheEventStore as unknown as { db: DatabaseSync }).db;
-      const originalPrepare = rawDb.prepare.bind(rawDb);
       const factReads: unknown[][] = [];
       const countReads: unknown[][] = [];
-      rawDb.prepare = ((sql: string) => {
-        const statement = originalPrepare(sql);
+      workerTrace.observe = (sql, params) => {
         const shape = sql.replace(/\s+/g, ' ');
-        const sink = shape.includes(
-          'FROM orchestration_session_projection_facts AS fact',
-        )
-          ? factReads
-          : shape.includes(
-                'SELECT thread_id AS threadId, COUNT(*) AS c FROM orchestration_events WHERE thread_id IN',
-              )
-            ? countReads
-            : undefined;
-        if (!sink) return statement;
-        const all = statement.all.bind(statement);
-        statement.all = ((...params: unknown[]) => {
-          sink.push(params);
-          return all(...(params as []));
-        }) as typeof statement.all;
-        return statement;
-      }) as typeof originalPrepare;
+        if (shape.includes('FROM orchestration_session_projection_facts AS fact'))
+          factReads.push(params);
+        if (shape.includes('SELECT thread_id AS threadId, COUNT(*) AS c FROM orchestration_events WHERE thread_id IN'))
+          countReads.push(params);
+      };
       const authority = personalReadAuthority('owner-user');
       const eventCountOf = (
         sessions: Awaited<ReturnType<typeof cacheService.listSessionReadModel>>,
@@ -16762,8 +16802,8 @@ describe('OrchestrationService', () => {
       expect(countReads.slice(1)).toEqual([[moved]]);
       expect(eventCountOf(after, moved)).toBe((eventCountOf(first, moved) ?? 0) + 1);
       expect(eventCountOf(after, threadIds[8]!)).toBe(eventCountOf(first, threadIds[8]!));
-      rawDb.prepare = originalPrepare;
     } finally {
+      workerTrace.observe = undefined;
       cacheEventStore.close();
     }
   }, 60_000);
@@ -17214,15 +17254,7 @@ describe('OrchestrationService', () => {
       });
     }
 
-    const batchedCalls: Array<readonly string[]> = [];
-    const originalBatched =
-      eventStore.listSessionProjectionEventsForThreads.bind(eventStore);
-    eventStore.listSessionProjectionEventsForThreads = ((
-      ids: readonly string[],
-    ) => {
-      batchedCalls.push(ids);
-      return originalBatched(ids);
-    }) as typeof eventStore.listSessionProjectionEventsForThreads;
+    const project = vi.spyOn(SessionInventoryReader.prototype, 'project');
     let singleThreadCalls = 0;
     const originalSingle =
       eventStore.listSessionProjectionEvents.bind(eventStore);
@@ -17235,7 +17267,8 @@ describe('OrchestrationService', () => {
       personalReadAuthority('owner-user'),
     );
 
-    eventStore.listSessionProjectionEventsForThreads = originalBatched;
+    const batchedCalls = project.mock.calls.map(([ids]) => ids);
+    project.mockRestore();
     eventStore.listSessionProjectionEvents = originalSingle;
 
     expect(runs.map((run) => run.sessionId).sort()).toEqual(
@@ -22976,7 +23009,7 @@ describe('OrchestrationService', () => {
       updatedAt: '2026-07-22T00:00:01.000Z',
     });
 
-    const readInventory = vi.spyOn(eventStore, 'readSessions');
+    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
     vi.spyOn(eventStore, 'deleteThread').mockImplementationOnce(() => {
       throw new Error('fixture deletion failed');
     });
@@ -23035,7 +23068,7 @@ describe('OrchestrationService', () => {
     service.initialize();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const readInventory = vi.spyOn(eventStore, 'readSessions');
+    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
     expect(
       (await service.listSessionReadModel()).map((item) => item.threadId),
     ).toContain(aliasThreadId);
@@ -23142,10 +23175,7 @@ describe('OrchestrationService', () => {
       eventStoreInternals,
       'hydrateAttachments',
     );
-    const projectionSpy = vi.spyOn(
-      eventStore,
-      'listSessionProjectionEventsForThreads',
-    );
+    const projectionSpy = vi.spyOn(SessionInventoryReader.prototype, 'project');
     const countSpy = vi.spyOn(eventStore, 'countEventsByThreads');
 
     const summary = (await service.listSessionReadModel()).find(
@@ -23158,11 +23188,13 @@ describe('OrchestrationService', () => {
     // The unbounded read must NOT be on the snapshot path.
     expect(listEventsSpy).not.toHaveBeenCalled();
     // The complete method-targeted projection + count are the bounded work.
-    expect(projectionSpy).toHaveBeenCalledWith(
-      expect.arrayContaining([threadId]),
-      expect.any(Function),
-    );
-    expect(countSpy).toHaveBeenCalled();
+    expect(projectionSpy).toHaveBeenCalledTimes(1);
+    expect(projectionSpy.mock.calls[0]![0]).toContain(threadId);
+    const snapshot = await projectionSpy.mock.results[0]!.value;
+    expect(snapshot.threads.get(threadId).eventCount).toBe(total + 2);
+    expect(snapshot.mappedRows).toBeGreaterThan(0);
+    expect(snapshot.mappedRows).toBeLessThan(60);
+    expect(countSpy).not.toHaveBeenCalled();
     // THE bounded-work guard: this thread has 5,002 rows, but the fold's
     // reachable rows are bounded by construction, independent of transcript
     // length: at most 2 ranked rows per PROJECTION_FOLD_METHOD (first+last,

@@ -21,6 +21,44 @@ export function createAssistantStreamingMessage(): OrchestrationStreamingMessage
   };
 }
 
+type TextTail = { completed: ChatContentPart[]; tail: ChatContentPart };
+
+// Only an append to the active text tail carries the split forward. A tool,
+// resumed item or replacement snapshot establishes its own split.
+const textTails = new WeakMap<OrchestrationStreamingMessage, TextTail>();
+
+export function streamingTextTail(message: OrchestrationStreamingMessage) {
+  const cached = textTails.get(message);
+  if (cached) return cached;
+  const parts = message.contentParts;
+  if (!parts || parts.length < 2) return;
+  const tail = parts.at(-1)!;
+  if (tail.type !== 'text' || !tail.content) return;
+  const split = { completed: parts.slice(0, -1), tail };
+  textTails.set(message, split);
+  return split;
+}
+
+// Full-array consumers still see a stable snapshot. The getter captures
+// this tail and the shared prefix only, never a previous message.
+export function appendStreamingText(
+  content: string,
+  completed: ChatContentPart[],
+  tail: ChatContentPart,
+): OrchestrationStreamingMessage {
+  let parts: ChatContentPart[] | undefined;
+  const message: OrchestrationStreamingMessage = {
+    role: 'assistant',
+    content,
+    get contentParts() {
+      parts ??= [...completed, tail];
+      return parts;
+    },
+  };
+  textTails.set(message, { completed, tail });
+  return message;
+}
+
 /**
  * Appends `delta` to the TAIL part when the tail is already this type, and
  * starts a new segment otherwise.
@@ -50,28 +88,18 @@ export function upsertTextPart(
   itemId?: string,
 ) {
   const next = [...(parts || [])];
-  const tail = next.length - 1;
-  if (tail >= 0 && next[tail].type === type) {
-    next[tail] = {
-      ...next[tail],
-      content: `${next[tail].content || ''}${delta}`,
-    };
-    return next;
-  }
   // An engine may stream several items at once (OpenCode: one message's reply
   // beside the next step's reasoning). A delta whose item wrote an earlier
   // part, with only other items' text/reasoning after it, rejoins that part
   // instead of splitting it around theirs.
-  const resumed = findInterleavedItemPart(
-    next,
-    type,
-    itemId,
-    (part) => part.itemId,
-  );
-  if (resumed >= 0) {
-    next[resumed] = {
-      ...next[resumed],
-      content: `${next[resumed].content || ''}${delta}`,
+  const index =
+    next.at(-1)?.type === type
+      ? next.length - 1
+      : findInterleavedItemPart(next, type, itemId, (part) => part.itemId);
+  if (index >= 0) {
+    next[index] = {
+      ...next[index],
+      content: `${next[index].content || ''}${delta}`,
     };
     return next;
   }

@@ -1,0 +1,137 @@
+{
+  "revision": "6c66e14a452faafb34ce34b0acf0fdd737e62a80",
+
+  "notes": [
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the v2 rolling default and v3 companion against the ports and installer guides. No change to endpoint ports, instance names, node selection or channel policy.","inputs":["docs/guides/release-channel-ports.md","install.sh"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the companion against tagged promotion, desktop, installer and mobile ring guidance. The archive identity rules and original v2 rolling pointer remain in force.","inputs":["docs/guides/release-rings.md",".github/workflows/publish-release.yml","install.sh","scripts/__tests__/release-artifacts.test.ts","scripts/__tests__/release-manifest-vectors.test.ts","scripts/ecosystem-manifest.mjs","scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the new companion signer requirement against tagged and Nightly publication. The host SHA determines the minimum and installed older clients keep using schema v2.","inputs":["docs/guides/releasing.md",".github/workflows/publish-release.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Checked the v3 minimum range, exact v2 companion fields, source SHA derivation, signer option, gates and installer verifier paths against the shared and inline checks. No signed production publication claim.","inputs":["packaging/manifest/README.md",".github/workflows/portable-nightly-publish.yml","install.sh","packages/shared/src/release-manifest.mjs","scripts/__tests__/release-manifest-vectors.test.ts","scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"README.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/design/cli-product.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"packaging/manifest/README.md","note":"Checked the inline verifier against the shared v2 and v3 field checks. Source v1, pinned Node distribution, channel defaults, archive selection, credential handling, service policy, port and installation instructions stay unchanged.","inputs":["install.sh"]},
+
+    {"path":"docs/user/getting-started.md","note":"Regenerated the Windows core and checked generated bytes. Only host-manifest admission changed. The Windows bootstrap, install root, release order and service behavior are unchanged.","inputs":["install.ps1"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked exact legacy v2 keys and signed v3 minimum, canonical signature and artifact policy. The public pointer and installed archive updater continue receiving v2.","inputs":["packages/shared/src/release-manifest.mjs"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Checked exact legacy v2 keys and signed v3 minimum, canonical signature and artifact policy. The public pointer and installed archive updater continue receiving v2.","inputs":["packages/shared/src/release-manifest.mjs"]},
+
+    {"path":"packaging/homebrew/README.md","note":"Checked exact legacy v2 keys and signed v3 minimum, canonical signature and artifact policy. The public pointer and installed archive updater continue receiving v2.","inputs":["packages/shared/src/release-manifest.mjs"]},
+
+    {"path":"packaging/manifest/README.md","note":"Checked exact legacy v2 keys and signed v3 minimum, canonical signature and artifact policy. The public pointer and installed archive updater continue receiving v2.","inputs":["packages/shared/src/release-manifest.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the signer against the source commit's declared client minimum. The versioned companion signs identical archive facts. Existing v1 cask and v2 output formats and pinned channel checks remain.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Checked the signer against the source commit's declared client minimum. The versioned companion signs identical archive facts. Existing v1 cask and v2 output formats and pinned channel checks remain.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the signer against the source commit's declared client minimum. The versioned companion signs identical archive facts. Existing v1 cask and v2 output formats and pinned channel checks remain.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the signer against the source commit's declared client minimum. The versioned companion signs identical archive facts. Existing v1 cask and v2 output formats and pinned channel checks remain.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"packaging/homebrew/README.md","note":"Checked the signer against the source commit's declared client minimum. The versioned companion signs identical archive facts. Existing v1 cask and v2 output formats and pinned channel checks remain.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"packaging/manifest/README.md","note":"Checked the signer against the source commit's declared client minimum. The versioned companion signs identical archive facts. Existing v1 cask and v2 output formats and pinned channel checks remain.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the new shared vectors for v2 extra keys, v3 missing or malformed minimum, signature tampering, signed companion generation and the legacy v2 rejection. The fixture invokes the shell installer and embedded Windows verifier.","inputs":["scripts/__tests__/release-manifest-vectors.test.ts"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Reviewed the new shared vectors for v2 extra keys, v3 missing or malformed minimum, signature tampering, signed companion generation and the legacy v2 rejection. The fixture invokes the shell installer and embedded Windows verifier.","inputs":["scripts/__tests__/release-manifest-vectors.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the new shared vectors for v2 extra keys, v3 missing or malformed minimum, signature tampering, signed companion generation and the legacy v2 rejection. The fixture invokes the shell installer and embedded Windows verifier.","inputs":["scripts/__tests__/release-manifest-vectors.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the new shared vectors for v2 extra keys, v3 missing or malformed minimum, signature tampering, signed companion generation and the legacy v2 rejection. The fixture invokes the shell installer and embedded Windows verifier.","inputs":["scripts/__tests__/release-manifest-vectors.test.ts"]},
+
+    {"path":"packaging/manifest/README.md","note":"Reviewed the new shared vectors for v2 extra keys, v3 missing or malformed minimum, signature tampering, signed companion generation and the legacy v2 rejection. The fixture invokes the shell installer and embedded Windows verifier.","inputs":["scripts/__tests__/release-manifest-vectors.test.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked signed-release inventory admission for the additional versioned companion. It requires the original v2 payload, a matching signing key, channel, release, launcher and all attested archive fields. Unsigned producer inventory remains closed.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked signed-release inventory admission for the additional versioned companion. It requires the original v2 payload, a matching signing key, channel, release, launcher and all attested archive fields. Unsigned producer inventory remains closed.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked signed-release inventory admission for the additional versioned companion. It requires the original v2 payload, a matching signing key, channel, release, launcher and all attested archive fields. Unsigned producer inventory remains closed.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked signed-release inventory admission for the additional versioned companion. It requires the original v2 payload, a matching signing key, channel, release, launcher and all attested archive fields. Unsigned producer inventory remains closed.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked signed-release inventory admission for the additional versioned companion. It requires the original v2 payload, a matching signing key, channel, release, launcher and all attested archive fields. Unsigned producer inventory remains closed.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked signed-release inventory admission for the additional versioned companion. It requires the original v2 payload, a matching signing key, channel, release, launcher and all attested archive fields. Unsigned producer inventory remains closed.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked signed-release inventory admission for the additional versioned companion. It requires the original v2 payload, a matching signing key, channel, release, launcher and all attested archive fields. Unsigned producer inventory remains closed.","inputs":["scripts/lib/release-artifacts.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed missing host, staged payload binding and validly signed cross-release mismatch fixtures for the companion alongside the existing inventory checks.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed missing host, staged payload binding and validly signed cross-release mismatch fixtures for the companion alongside the existing inventory checks.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed missing host, staged payload binding and validly signed cross-release mismatch fixtures for the companion alongside the existing inventory checks.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed missing host, staged payload binding and validly signed cross-release mismatch fixtures for the companion alongside the existing inventory checks.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed missing host, staged payload binding and validly signed cross-release mismatch fixtures for the companion alongside the existing inventory checks.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed missing host, staged payload binding and validly signed cross-release mismatch fixtures for the companion alongside the existing inventory checks.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed missing host, staged payload binding and validly signed cross-release mismatch fixtures for the companion alongside the existing inventory checks.","inputs":["scripts/__tests__/release-artifacts.test.ts"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Checked that the publisher-created signed companion is excluded from candidate byte transfer alongside the original signed manifest. Promotion still revalidates the producer and every attested asset.","inputs":["scripts/release-promotion.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced signed Nightly companion creation, versioned upload and byte readback before moving the v2 rolling pointer. The existing owner gate, key environment, channels, installer delivery and mobile release policy are unchanged.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Traced signed Nightly companion creation, versioned upload and byte readback before moving the v2 rolling pointer. The existing owner gate, key environment, channels, installer delivery and mobile release policy are unchanged.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced gated host signing, v3 attachment and immutable readback against staged inventory and candidate promotion. The release attestation exception covers the independently signature-checked companion. No app-store or updater pointer change.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"README.md","note":"Reviewed the v2 rolling default and v3 companion against the ports and installer guides. No change to endpoint ports, instance names, node selection or channel policy.","inputs":["docs/guides/release-channel-ports.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the v2 rolling default and v3 companion against the ports and installer guides. No change to endpoint ports, instance names, node selection or channel policy.","inputs":["docs/guides/release-channel-ports.md"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Reviewed the companion against tagged promotion, desktop, installer and mobile ring guidance. The archive identity rules and original v2 rolling pointer remain in force.","inputs":["docs/guides/release-rings.md"]}
+  ]
+}
