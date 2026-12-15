@@ -182,7 +182,17 @@ Choose **Cancel** to keep the tab open or **End session** to close it. To stop
 watching while others continue, choose **⋯ → Close view**. Web browsers
 reserve these shortcuts.
 
-Mod+Shift+S takes a Browser screenshot even with the preview off and while the live page has focus. Screenshot to chat is a separate menu and palette action. The command palette also offers take control and hand back without default bindings. While the live page has focus, the screenshot and Browser close-tab shortcuts still work. Most other Station shortcuts, including Mod+K, are suppressed. Tab moves focus out of the page. Find in page is not available on the streamed host yet.
+Mod+Shift+S takes a Browser screenshot even with the preview off and while the live page has focus. Screenshot to chat is available in the screenshot tray and command palette. The command palette also offers take control and hand back without default bindings. While the live page has focus, Station suppresses shortcuts such as Mod+K. Screenshot and Browser Close Tab can still run. Tab moves focus out of the page. Find in page is not available on the streamed host yet.
+
+## Device commands
+
+With a Device pane focused, Mod+Shift+S saves its screenshot, including while
+the streamed keyboard input has focus. With **Browser experience** enabled,
+the command palette offers the same Capture and more-actions entries as the
+pane, plus Home, Back (Android), Rotate, Take control and Hand control back to
+agent. Actions use the pane's current host, session, permissions and busy state.
+Commands retire when focus leaves the pane or the pane closes. Tab leaves the
+streamed keyboard input before opening the palette with Mod+K.
 
 ## Plugin shortcuts
 

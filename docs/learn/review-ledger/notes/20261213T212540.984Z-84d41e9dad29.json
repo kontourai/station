@@ -1,0 +1,143 @@
+{
+  "revision": "b6b6e1b3305eccbdc5b6e74e79e786eb813667a9",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced watch goals and event filters through Station Control, the runtime and SQLite result delivery. Tested baseline, restart, concurrent subscriptions and instructions for five harnesses. No live engine calls.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/session-agent-control.ts","src-server/services/orchestration/delegation-result-delivery.ts","src-server/tools/station-control-session-tools.ts","src-server/runtime/agents/station-orchestration-instructions.ts","src-server/runtime/routes/runtime-pull-request-feedback.ts","src-server/services/pull-requests/pull-request-feedback-poller.ts","src-server/runtime/routes/__tests__/runtime-pull-request-feedback.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked operator creation, optional linking, preview and identity gates, and job page reads against the mounted PR route and focused tests. Reviewed transport bounds and temporary log retention.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/routes/pull-requests/pull-request-routes.ts","src-server/routes/pull-requests/__tests__/pull-request-routes.test.ts","src-server/services/pull-requests/github-check-details.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked wait baselines, partial observations, paged head checks, section identities and dependency evidence against the contracts, adapters and focused provider tests. Existing Task watch policy is independent.","inputs":["docs/reference/contracts.md","packages/contracts/src/pull-request-provider.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/pull-requests/__tests__/pull-request-review.test.ts","src-server/services/pull-requests/github-pull-request-provider.ts","src-server/services/pull-requests/pull-request-review.ts","packages/contracts/src/pull-request-watch.ts","packages/contracts/src/pull-request-feedback.ts","src-server/services/pull-requests/github-feedback-observation.ts","src-server/services/pull-requests/github-check-details.ts","src-server/services/pull-requests/gitlab-pull-request-provider.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked section argument order, full response compatibility, authority forwarding, job page verification and subgroup creation through the SDK clients and focused tests.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/pull-request-review.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/pull-requests/pull-request-review.ts","packages/sdk/src/query-domains/pullRequests.ts","packages/sdk/src/__tests__/pull-request-review-client.test.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified workspace remains off by default, the operator link depends on a resolving thread and GitHub checks can span several requests. Agent feedback remains a separate personal Station preview.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-server/services/pull-requests/github-feedback-observation.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the PR pane, on-demand logs and files, stack navigation and return focus. Production components exercised with fixture HTTP in Chromium at 390 and 1440 in both themes. No live forge or physical phone test.","inputs":["docs/user/pull-request-guides.md","src-server/routes/pull-requests/pull-request-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/coding-layout/PullRequestsPanel.tsx","src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx","src-ui/src/components/coding-layout/PullRequestChecks.tsx","tests/conversation-pull-request-links.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Status subscriptions reuse result delivery and the existing PR feedback poller. The new routes and options introduce no new service owner or scheduler.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The edited API section covers provider reviews. The terminal routes, shell behavior and access rules are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Work claims retain their session lifetime. A status subscription is separate from the existing Task-owned pull request watch. No Task lane or inbox definition changed.","inputs":["docs/glossary.md","docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The settings edits cover the PR workspace and GitHub reads. Agent efficiency settings and their defaults are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Added delivery tests exercise PR observations only. Portable create claim deduplication and its recovery rules are unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The workspace now binds its existing preview selector at runtime. Persistence, availability, and the disabled default still follow this guide.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The new section reads and optional wait filters do not change integration setup, hosting requirements or service compatibility.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The PR workspace selector retains its disabled default. The campaign remains a plan and makes no release claim about these changes.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The new filters are for Station Control PR subscriptions only. Session wait cursors, turn settlement and public Session API behavior are unchanged.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the GitHub provider changes against the kept change observation contract. Merge observation by identity still uses the same published integration.","inputs":["docs/strategy/kontour-integration-surface.md","src-server/services/pull-requests/github-pull-request-provider.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The new wait and review types extend existing subpaths and preserve the package boundaries in these instructions.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Verified the changed branch in Session control and delivery affects PR status registration only. Monument turn deduplication, message keys and retry boundaries are unchanged.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/session-agent-control.ts","src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Section and job reads extend the existing review client. The SDK package instructions and barrel policy still apply.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the runtime diff against the citing material. Only PR watch arguments, the workspace selector and operator linking at creation changed. No changes to the other mounted routes, authentication flows or sign-in captures. No recapture performed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

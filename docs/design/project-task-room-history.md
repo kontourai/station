@@ -49,6 +49,12 @@ Task, principal, capability, and policy revision. Grant shape is never treated
 as authority; discover, history-read, human write, lifecycle append, resolved
 link, and agent publish remain separate.
 
+In shared Task Chat the server labels a message **You** only when its
+recorded member account matches the verified reader, including on a second
+Device. Other people appear under anonymous participant codes. The list
+shortens unique codes and shows the full code for a collision. Names and
+codes never authorize a read or a reply. The full room keeps its own labels.
+
 The history interface also offers `findByProposal` for exact-proposal reconciliation,
 `readSourceSeal` to inspect a transfer seal, and `sealSource` with a
 `home-transfer` grant. The retained private local-owner adapter can invoke

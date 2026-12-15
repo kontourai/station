@@ -470,13 +470,11 @@ export class AttentionProjectionService {
     const lifecycleCandidates = sessions.filter(
       (session) => !suppressedSessions.has(session.threadId),
     );
-    const lifecycle = (
-      await Promise.all(
-        lifecycleCandidates.map((session) =>
-          this.projectLifecycle(session, readAuthority, viewer),
-        ),
-      )
-    ).filter((item): item is AttentionItem => item !== null);
+    const lifecycle = await Promise.all(
+      lifecycleCandidates.map((session) =>
+        this.projectLifecycle(session, readAuthority, viewer),
+      ),
+    );
 
     const pairingItems = this.projectDevicePairingItems(
       readAuthority,
@@ -501,7 +499,7 @@ export class AttentionProjectionService {
 
     const undecorated = [
       ...approvals,
-      ...lifecycle,
+      ...foldSupersededFailures(lifecycle, sessionsById),
       ...gateItems,
       ...proposedChangeItems,
       ...pluginProposalItems,
@@ -1885,7 +1883,49 @@ export function buildSessionFailedItem(
     source: { threadId: session.threadId },
     engine: session.provider,
     ...(agent ? { agent } : {}),
+    ...(session.blockedReason && session.terminalFailure
+      ? { failure: session.terminalFailure }
+      : {}),
   };
+}
+
+/**
+ * Only a readable current Session can supersede a failure. If it recovered,
+ * the old failure leaves attention. If it failed too, its row also represents
+ * the earlier threads' stored notifications. Keep the current id and version
+ * for acknowledgement and snooze.
+ */
+function foldSupersededFailures(
+  items: readonly (AttentionItem | null)[],
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): AttentionItem[] {
+  const earlier = new Map<string, string[]>();
+  const visible: AttentionItem[] = [];
+  for (const item of items) {
+    if (!item) continue;
+    if (item.kind === 'session-failed') {
+      const { threadId } = item.source;
+      const current = sessionsById.get(threadId)?.currentSessionId;
+      if (current && current !== threadId && sessionsById.has(current)) {
+        const previous = earlier.get(current) ?? [];
+        previous.push(threadId);
+        earlier.set(current, previous);
+        continue;
+      }
+    }
+    visible.push(item);
+  }
+  return visible.map((item) => {
+    if (item.kind !== 'session-failed') return item;
+    const ids = earlier.get(item.source.threadId);
+    return ids
+      ? {
+          ...item,
+          earlierFailureCount: ids.length,
+          earlierFailureThreadIds: ids,
+        }
+      : item;
+  });
 }
 
 /**

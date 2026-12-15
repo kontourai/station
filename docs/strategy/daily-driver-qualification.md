@@ -1,11 +1,26 @@
 # Daily-driver qualification
 
-Run [Daily-driver baseline](../../.github/workflows/daily-driver.yml) manually
-in Actions to check one revision. The workflow saves the three qualification
-reports and the first-run measurement for 30 days. It runs independently of
+[Daily-driver baseline](../../.github/workflows/daily-driver.yml) runs weekly
+on Tuesdays at 05:17 UTC. Run it manually in Actions to check one revision.
+The workflow retains the three qualification reports, first-run measurement
+and completed review screenshots for 30 days. It also checks the
+[combined-preview journey](../guides/testing.md#combined-preview-journey),
+mobile navigation, skill import, monitoring, automation saves, plugin recovery,
+connection setup, browser pairing, access decisions, history, held messages,
+Task restart and review. The capture step requires walkthrough player and
+Timeline images at both widths in both themes. It runs independently of
 release promotion. Missing observations or failed scenarios need investigation.
 The browser scenarios exercise the second turn required by
 [#419](https://github.com/kontourai/station/issues/419) with engine fixtures.
+
+The [UI journeys](../guides/testing.md#combined-preview-journey) run in
+separate Chromium and touch-enabled WebKit jobs. The workflow keeps each
+browser's revision and test outcomes for 30 days. It checks Settings with
+defaults and all offered previews, the registered phone routes, keyboard
+and touch controls, pairing through revocation, and streamed replies
+across two clients after a disconnect. Dictation uses controlled microphone
+permission and Web Speech events. The chat fixture serves the local model
+protocol over HTTP. Neither test requires a provider account.
 
 The daily-driver qualification asks whether one person could use Station all
 day with each supported engine profile. It answers as a matrix of

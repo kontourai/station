@@ -1,0 +1,15 @@
+{
+  "revision": "128ef873adf44ce2f2c6fc203ea311e90e536d65",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Inspected both widths of the four dated before and after invitation captures. They show Project settings and the Viewer form, not a Task setup or invitation sheet. The new setup return, passkey handling and sign-in address shortcut are specific to the Task dialog. Existing images remain dated Project invitation evidence only.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Inspected both widths of the four dated before and after invitation captures. They show Project settings and the Viewer form, not a Task setup or invitation sheet. The new setup return, passkey handling and sign-in address shortcut are specific to the Task dialog. Existing images remain dated Project invitation evidence only.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Inspected both widths of the four dated before and after invitation captures. They show Project settings and the Viewer form, not a Task setup or invitation sheet. The new setup return, passkey handling and sign-in address shortcut are specific to the Task dialog. Existing images remain dated Project invitation evidence only.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Inspected both widths of the four dated before and after invitation captures. They show Project settings and the Viewer form, not a Task setup or invitation sheet. The new setup return, passkey handling and sign-in address shortcut are specific to the Task dialog. Existing images remain dated Project invitation evidence only.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Inspected both widths of the four dated before and after invitation captures. They show Project settings and the Viewer form, not a Task setup or invitation sheet. The new setup return, passkey handling and sign-in address shortcut are specific to the Task dialog. Existing images remain dated Project invitation evidence only.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]}
+  ]
+}

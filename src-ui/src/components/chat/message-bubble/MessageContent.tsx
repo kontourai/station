@@ -6,6 +6,8 @@ import {
   translateChatError,
   translateProjectedRuntimeError,
 } from '../../../utils/chatErrorTranslation';
+import { LazyBoundary } from '../../LazyBoundary';
+import { SkeletonBlock } from '../../state';
 import { ApprovalsHeldContext } from '../approvalsHeld';
 import { useBrowserActivityScope } from '../BrowserActivityContext';
 import {
@@ -17,7 +19,6 @@ import { FilePartPreview } from '../FilePartPreview';
 import { InputRequestRecordRow } from '../InputRequestRecordRow';
 import { LazyMarkdown } from '../LazyMarkdown';
 import { LoadFullContent } from '../LoadFullContent';
-import { PublishedHtmlReply } from '../PublishedHtmlReply';
 import { ReasoningSection } from '../ReasoningSection';
 import {
   SubagentCardsForCalls,
@@ -42,11 +43,20 @@ import {
   useTranscriptChildBlocks,
   useTranscriptChildrenForCalls,
 } from '../transcript-child-work';
-import { UIBlockRenderer } from '../UIBlockRenderer';
 import { uiBlockIdentity } from '../ui-block-identity';
 import { blockHasVisibleContent } from './visibleContent';
 
 type MessageContentPart = NonNullable<ChatMessage['contentParts']>[number];
+
+const loadUIBlock = () =>
+  import('../UIBlockRenderer').then(({ UIBlockRenderer }) => ({
+    default: UIBlockRenderer,
+  }));
+
+const loadVisualReply = () =>
+  import('../PublishedHtmlReply').then(({ PublishedHtmlReply }) => ({
+    default: PublishedHtmlReply,
+  }));
 
 /** Activity runs longer than this collapse to the ToolCallBatch
  * inline summary. 1 means a solo call stays inline; a run with reasoning or 2+ calls
@@ -254,7 +264,14 @@ export function TranscriptParts({
         {blocks.map((block) => {
           if (block.type === 'html-reply')
             return (
-              <PublishedHtmlReply key={block.key} reference={block.reference} />
+              <LazyBoundary
+                key={block.key}
+                load={loadVisualReply}
+                componentProps={{ reference: block.reference }}
+                surface={{ id: 'visual-reply', label: 'visual reply' }}
+                pending={<SkeletonBlock label="Loading visual reply" />}
+                shareAcrossMounts
+              />
             );
           if (block.type === 'subagent')
             return (
@@ -444,10 +461,13 @@ export function TranscriptParts({
           if (part.type === 'ui-block' && part.uiBlock) {
             const identity = uiBlockIdentity(contentParts, index, messageKey);
             return (
-              <UIBlockRenderer
+              <LazyBoundary
                 key={identity}
-                instanceKey={identity}
-                block={part.uiBlock}
+                load={loadUIBlock}
+                componentProps={{ instanceKey: identity, block: part.uiBlock }}
+                surface={{ id: 'ui-block', label: 'interactive content' }}
+                pending={<SkeletonBlock label="Loading interactive content" />}
+                shareAcrossMounts
               />
             );
           }

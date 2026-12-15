@@ -1,7 +1,7 @@
 import { useConnections } from '@kontourai/station-connect';
 import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer-share';
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
-import React, { lazy } from 'react';
+import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
@@ -152,17 +152,6 @@ const loadMobileConnectionStartup = async () => {
 // the startup bundle and notify the mounted tree when registration completes.
 void import('./providers/voice/index');
 
-/**
- * The shared-answer permalink page (archive#1423) is lazy so none of it — nor
- * its CSS — lands in the entry chunk every operator loads. Only the one-line
- * predicate below is paid on first paint.
- */
-const SharedAnswerView = lazy(() =>
-  import('./views/share/SharedAnswerView').then((module) => ({
-    default: module.SharedAnswerView,
-  })),
-);
-
 // The recovery boundary mounts this bootstrap under the authority query
 // client only after plugin admission. Keep its client bundle off first paint.
 const loadPluginRegistryBootstrap = () =>
@@ -199,17 +188,9 @@ function ShellRecovery({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * A share holder is not this Station's operator, so their page is mounted
- * ABOVE the whole provider tree rather than inside it.
- *
- * The share page stays outside the operator provider tree because a share
- * holder must not enter connection-recovery or operator chrome, and because
- * `PersistQueryClientProvider` writes fetched data into the browser's IndexedDB.
- * Mounting it inside would leave a persisted slice of someone else's Station
- * in a stranger's browser. The share page fetches once, holds nothing, and
- * stores nothing.
- */
+// Account entry and shared answers both open outside operator recovery and
+// the persisted query cache. The reader keeps the answer in page memory and
+// checks access again when another share link opens in the same tab.
 const isAccountPath = ['/account', '/account/join', '/account/reset'].includes(
   window.location.pathname.replace(/\/$/, ''),
 );
@@ -278,15 +259,6 @@ const bootstrapQueryClient = new QueryClient({
     queries: stationQueryDefaults(),
     mutations: stationMutationDefaults(),
   },
-});
-
-// Debug: Track all hash changes globally with more detail
-let lastHash = window.location.hash;
-window.addEventListener('hashchange', () => {
-  const newHash = window.location.hash;
-  if (newHash === '' && lastHash !== '') {
-  }
-  lastHash = newHash;
 });
 
 // Base resolution is the connect store's job: ApiBaseProvider seeds the
@@ -373,31 +345,18 @@ function renderApp(): void {
     );
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
-    isAccountPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+    <React.StrictMode>
+      <StartupHandoff />
+      <NativeRendererMountCommit />
+      {isAccountPath ? (
         <LazyBoundary
           load={loadAccountEntry}
           componentProps={{ apiBase: window.location.origin }}
           pending={<SkeletonBlock label="Loading sign-in" />}
         />
-      </React.StrictMode>
-    ) : isSharedAnswerPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
-        {/* The boundary is eager (it must exist to catch the page's own chunk
-          failing to load) and carries no stylesheet, so the entry cost is a
-          few hundred bytes rather than the share page's CSS. */}
-        <SharedAnswerBoundary>
-          <SharedAnswerView />
-        </SharedAnswerBoundary>
-      </React.StrictMode>
-    ) : (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+      ) : isSharedAnswerPath ? (
+        <SharedAnswerBoundary />
+      ) : (
         <PlatformBootstrap>
           <KeyboardShortcutsProvider>
             <WebOfflineShell />
@@ -516,8 +475,8 @@ function renderApp(): void {
           </KeyboardShortcutsProvider>
           <WindowsDesktopCaption />
         </PlatformBootstrap>
-      </React.StrictMode>
-    ),
+      )}
+    </React.StrictMode>,
   );
 }
 

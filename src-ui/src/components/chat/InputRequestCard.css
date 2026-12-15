@@ -239,3 +239,39 @@
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
 }
+
+.request-sheet__body > .input-request-card[data-guided] {
+  padding: 0;
+}
+.input-request-card[data-guided] {
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+  overflow-wrap: anywhere;
+}
+.input-request-card[data-guided] .input-request-card__message,
+.input-request-card[data-guided] .input-request-card__message > :last-child {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.input-request-card[data-guided]
+  :is(legend, .input-request-card__field > label) {
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.input-request-card[data-guided]
+  :is(.input-request-card__options, .input-request-card__group) {
+  gap: var(--k-space-1);
+}
+.input-request-card[data-guided] .input-request-card__option {
+  min-height: var(--touch-target-min, var(--st-control-h));
+  box-sizing: border-box;
+  padding: var(--k-space-1) var(--k-space-2);
+  gap: var(--k-space-2);
+}
+.input-request-card[data-guided] textarea {
+  box-sizing: border-box;
+  field-sizing: content;
+  max-height: 10em;
+  resize: vertical;
+}

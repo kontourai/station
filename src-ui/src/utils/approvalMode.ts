@@ -135,89 +135,22 @@ export const APPROVAL_MODE_OPTIONS: ReadonlyArray<{
   },
 ];
 
-/**
- * Per-engine description, for modes whose real guarantee differs by engine
- * connection (archive#727 for 'auto'; #1545 added 'ask'). The generic copy in
- * `APPROVAL_MODE_OPTIONS` is the fallback for any other mode, or for a runtime
- * the chip doesn't recognize.
- */
-const ACP_FULL_ACCESS_DESCRIPTION =
-  'Approves ordinary requests automatically. Engine rules and required approvals still apply.';
-
-const ENGINE_MODE_DESCRIPTIONS: Partial<
-  Record<ApprovalMode, Partial<Record<string, string>>>
-> = {
-  auto: {
-    codex:
-      "Agent requests approval at its own discretion; Codex's configured reviewer may approve sandbox escalations automatically. File writes stay sandboxed to the workspace.",
-    claude: 'File edits auto-approved; other actions still ask.',
-    antigravity: 'Station allows file edit requests. Other requests still ask.',
-    // #3290: Station answers OpenCode's requests; only edits are allowed.
-    opencode:
-      'File edits run on their own; shell commands, web access and MCP tools still ask.',
-  },
-  never: {
-    acp: ACP_FULL_ACCESS_DESCRIPTION,
-    antigravity: ACP_FULL_ACCESS_DESCRIPTION,
-    // #3290: nothing asks; the built-in subagents may run (their rules cannot
-    // ask either); plan mode's own edit block stays.
-    opencode:
-      'With full access granted, permitted actions run without approval prompts. Questions, plan exits and network-host requests may still ask. Without a grant, Station applies Auto, so some actions still ask. Plan mode still blocks most edits.',
-  },
-  'connection-default': {
-    antigravity: 'Uses Antigravity’s permission settings.',
-    // #3290 (owner decision): Station sends OpenCode no mode until it takes
-    // over, as with Claude and Codex (`resolveDefaultPick`).
-    opencode:
-      "Uses OpenCode's own permission settings until you pick a mode here. After that, Default means Ask first.",
-    // Station sends Codex no mode here, so the user's Codex configuration
-    // decides. With none, Codex (EXECUTED, codex-cli 0.164.0, empty
-    // CODEX_HOME, approval policy `on-request`) reports a read-only sandbox
-    // for a host session in a folder with no trust entry, and workspace-write
-    // without network (temp writable too) for a trusted host folder and
-    // under Station's `station-workspace` profile. The copy is a bound on
-    // which commands run unasked, which holds for all three; it is not
-    // "Codex Auto", which the read-only case is not. It is scoped to
-    // commands: Codex's hosted web search and MCP tool calls are not
-    // sandboxed commands, so they fall outside it.
-    //
-    // #4389: a chat with no project now runs in a private folder of its own
-    // (`no-project-chat-folder.ts`), or in the home folder where Settings
-    // chose that; the start composer names which. The bound is that folder.
-    codex:
-      'Codex settings apply until you pick one. If unset, it asks to go online or write outside temp and the chat’s own folder.',
-  },
-  ask: {
-    codex:
-      'Codex asks about untrusted commands; its configured reviewer may approve sandbox escalations automatically.',
-    // #1545: Station imposes no approval floor over Claude's own permission
-    // flow in this mode, so the copy has to name whose rules can skip an
-    // approval. It says "and this workspace's" because Station sets no
-    // `settingSources` (claude-adapter.ts, accepted gap): a workspace the
-    // operator has trusted in Claude Code has its checked-in
-    // `.claude/settings.json` in the cascade too. An earlier draft said "only
-    // your user-level Claude settings apply", which was true only while the
-    // narrowing was in place — do not restore that wording without it.
-    claude:
-      "Claude asks before tool calls its own rules don't already allow — your Claude settings and a trusted workspace's both count.",
-    // #3290: Station launches OpenCode asking before every action that is
-    // not a read, whatever the user's own OpenCode rules allow.
-    opencode:
-      'Asks before shell commands, file edits, web access, MCP tools and files outside the project. Reads run on their own.',
-  },
-};
-
-export function approvalModeDescription(
-  mode: ApprovalMode,
-  engineId?: string | null,
-): string {
-  const engineCopy = engineId && ENGINE_MODE_DESCRIPTIONS[mode]?.[engineId];
-  if (engineCopy) return engineCopy;
-  return (
-    APPROVAL_MODE_OPTIONS.find((option) => option.value === mode)
-      ?.description ?? ''
-  );
-}
+// Station sends Codex no mode here, so the user's Codex configuration
+// decides. With none, Codex (EXECUTED, codex-cli 0.164.0, empty
+// CODEX_HOME, approval policy `on-request`) reports a read-only sandbox
+// for a host session in a folder with no trust entry, and workspace-write
+// without network (temp writable too) for a trusted host folder and
+// under Station's `station-workspace` profile. The copy is a bound on
+// which commands run unasked, which holds for all three; it is not
+// "Codex Auto", which the read-only case is not. It is scoped to
+// commands: Codex's hosted web search and MCP tool calls are not
+// sandboxed commands, so they fall outside it.
+//
+// #4389: a chat with no project now runs in a private folder of its own
+// (`no-project-chat-folder.ts`), or in the home folder where Settings
+// chose that; the start composer names which. The bound is that folder.
+export const CODEX_DEFAULT_APPROVAL_DESCRIPTION =
+  'Codex settings apply until you pick one. If unset, it asks to go online or write outside temp and the chat’s own folder.';
 
 export function approvalModeLabel(mode: ApprovalMode): string {
   return (

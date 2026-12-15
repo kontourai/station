@@ -1,0 +1,7 @@
+{
+  "revision": "3a4e72e46820b4aa1e6abb1b97fc4917fc35457d",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Rechecked the responsive Usage and Reservations controls with the existing phone and clock icons. The usage calculation, visibility and guide steps are unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceLab.tsx"]}
+  ]
+}

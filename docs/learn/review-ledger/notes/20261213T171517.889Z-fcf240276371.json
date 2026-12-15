@@ -1,0 +1,163 @@
+{
+  "revision": "5666b95eb5d3da1380de8fbdf19998f64189b62f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The timeline assertions read the Task review surface through the existing browser and Task services. Scrolling changes when images load, with no service or ownership change.","inputs":["docs/architecture/module-map.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The new weekly browser checks and Gallery field gate leave the local, hosted and release qualification responsibilities intact.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The Queue trigger, popover, More and Cancel actions match the held-message journey. Existing textarea sizing still respects the composer preference and its phone minimum.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css","tests/message-delivery-recovery.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The phone field selector affects text size. It changes no animation, reduced-motion setting or transition timing.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The list and detail sheet keep their selection, focus and return paths. The title button still owns the row selection and trailing controls remain independent.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the new phone field specificity and separate tool action. Neither changes pane ownership, split sizing or placement controls.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The phone input and select minimum changes no replay event, time control behavior or rendering order.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The phone field floor is presentation only. The combined-preview journey reads Station state separately from device settings and restores the former.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"The button sits inside the same list row. Row minimum height, loading skeletons and split pane slots retain their geometry.","inputs":["docs/design/shell-skeletons.md","src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked Capture a Screen from a real browser session and the keyboard region pin. Timeline thumbnails are verified as they scroll into view.","inputs":["docs/guides/browser-workspace.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The Gallery check now fails on undersized editable fields. The change does not modify source size, duplication or existing code health gate selection.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the tool server name, status, Check now and saved detail flow against the phone test. Provider links and separate actions retain their routes and account boundaries.","inputs":["docs/guides/connections.md","src-ui/src/components/SplitPaneLayout.css","src-ui/src/components/SplitPaneLayout.tsx","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The weekly baseline joins Main Health. Dependency advisory and security analysis retain their exact watched workflow names and tracker handling.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the updated scenario rows with current product specs, including held saves, import retry, installed version refresh, preview restoration and long-record search. Fixture results stay separate from live evidence.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts","tests/monitoring.spec.ts","tests/plugin-update.spec.ts","tests/schedule.spec.ts","tests/settings.spec.ts","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The phone field minimum and tool row targeting leave Knowledge sources, repository browsing and record selection unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The phone field floor now wins over local input and select declarations. Affected 13px and 14px fields clear the Gallery check. Pinch zoom remains available.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the sample backlog, shared document and request inspector. Their workflow and controls are independent of the secondary tool action.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the combined-preview command, weekly trigger, failure reporting, measured field sizes and blocking Gallery identities against the workflow and tests.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The UI instructions retain theme checks. The phone floor uses the existing token and preserves larger settings. Both themes are sampled.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the stored walkthrough images and clips. Task, provider, request and Knowledge flows retain their controls and sample data. Original capture revisions still apply.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/SplitPaneLayout.css","src-ui/src/components/SplitPaneLayout.tsx","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The CSS adjustment changes no server route, error shape or persistence policy. The UI still renders the server response for each import file.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Shared title buttons, separate actions and phone field sizing follow the existing primitives. The updated UI instructions point to the reproducible preview journey.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md","src-ui/src/index.css"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The coverage matrix adds representative recovery cases. It makes no claim of whole-campaign sign-off or native and provider validation.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The provider image illustrates a saved local connection. The row action change does not add evidence for an external provider or a live model call.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/components/SplitPaneLayout.css","src-ui/src/components/SplitPaneLayout.tsx","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the shared document capture and Task recovery checks. Phone input sizing does not alter document versioning or collaborator rights.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked importing standalone Markdown from New skill, partial results and recovery. The saved skill still opens for reading and editing. Task and approval examples remain valid.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/ImportSkillsModal.tsx","src-ui/src/index.css","src-ui/src/views/SkillsView.tsx","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/settings.md","note":"Review and Timeline still depend on Task review. Thumbnail loading near the viewport does not change the preview or image authorization behavior.","inputs":["docs/user/settings.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Matched the steps with the import dialog and tested a refused request followed by a partial import, opening the saved Markdown and returning to the list.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The repository graph and record detail examples retain their source data and paths. The phone field selector adds no setup or content requirement.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the workflow and test guidance against the new scheduled checks. Existing dependency setup and test selection commands still apply.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The index stylesheet change is scoped to form field text on narrow and short touch views. It touches no desktop icons, masks or generation steps.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide adds a browser journey in a temporary home. Server isolation, ownership and verification guidance stay in place.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the linked preview test and Gallery gate. Both use the existing testing scripts and keep device evidence separate from browser runs.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"The paired UI instructions still import the shared agent guidance, including the new preview route.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The new browser cases remain in their registered phases. Fixture, isolation and evidence requirements continue to apply.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The Project backlog still illustrates one saved Task. No changed field or server action participates in that view.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The saved Task plan and its editable document body retain their roles. The new input and select specificity leaves this desktop example intact.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The example local provider still shows the address and check state in details. The separate Check now control is on tool server rows.","inputs":["docs/learn/media/connections-models.png","src-ui/src/components/SplitPaneLayout.css","src-ui/src/components/SplitPaneLayout.tsx","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The inspector shows the request scope and its decision controls. Neither action nor the request identity disclosure changed.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The inspector shows the request scope and its decision controls. Neither action nor the request identity disclosure changed.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the Providers list, detail and Engines frames. The clip never uses the tool server action. Its example connection remains fixture evidence.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The repository graph and record detail still show the saved source. The field minimum and tool action change do not affect that selection.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The repository graph and record detail still show the saved source. The field minimum and tool action change do not affect that selection.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"The account and sign-in comparison remains a historical record of the picker or consent surface. The form minimum does not change its choices.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"The account and sign-in comparison remains a historical record of the picker or consent surface. The form minimum does not change its choices.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The pairing and operator consent example retains the same signed-in or refused state. No pairing controls or account rules changed.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The pairing and operator consent example retains the same signed-in or refused state. No pairing controls or account rules changed.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The pairing and operator consent example retains the same signed-in or refused state. No pairing controls or account rules changed.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The pairing and operator consent example retains the same signed-in or refused state. No pairing controls or account rules changed.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the operator identity and step-up examples. The phone text-size change preserves the decision controls and their sequence.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the operator identity and step-up examples. The phone text-size change preserves the decision controls and their sequence.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the operator identity and step-up examples. The phone text-size change preserves the decision controls and their sequence.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the operator identity and step-up examples. The phone text-size change preserves the decision controls and their sequence.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"The historical goal and chat settings comparison still shows the original state. Composer textarea preferences keep their own sizing rule.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reviewed the recorded agent settings and evidence panels. Their sample values and outcomes remain accurate for the captured revision. Compact fields may now use larger text.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"The historical updates, notes and history controls retain their roles. The phone input floor does not change the reported versions or outcomes.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"The historical updates, notes and history controls retain their roles. The phone input floor does not change the reported versions or outcomes.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"The historical updates, notes and history controls retain their roles. The phone input floor does not change the reported versions or outcomes.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"The historical updates, notes and history controls retain their roles. The phone input floor does not change the reported versions or outcomes.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"The historical updates, notes and history controls retain their roles. The phone input floor does not change the reported versions or outcomes.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"The historical updates, notes and history controls retain their roles. The phone input floor does not change the reported versions or outcomes.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"The comparison records child tool text and conversation state. The new input and select sizing leaves displayed transcript content unchanged.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"The comparison records child tool text and conversation state. The new input and select sizing leaves displayed transcript content unchanged.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"The comparison records child tool text and conversation state. The new input and select sizing leaves displayed transcript content unchanged.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"The comparison records child tool text and conversation state. The new input and select sizing leaves displayed transcript content unchanged.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]}
+  ]
+}

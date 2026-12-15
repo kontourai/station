@@ -9,19 +9,17 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '../components/Button';
-import { Dialog } from '../components/Dialog';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import '../components/modals/PromptModal.css';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
+
+const loadPrompt = () => import('../components/modals/PromptModal');
 
 /**
  * The two contract members whose implementation is the SHELL's own chrome and
@@ -76,7 +74,7 @@ export function usePaneConfirmChrome(
    */
   generation?: number,
   /**
-   * Who asked, shown as the dialog's eyebrow ("From <requester>") so a
+   * Who asked, shown below the title as "From <requester>" so a
    * plugin's question cannot pass as Station's own. Omitted where the
    * transport already names the plugin (the frame prefixes the title).
    */
@@ -165,7 +163,7 @@ export function usePaneConfirmChrome(
       isOpen={confirmRequest !== null}
       title={confirmRequest?.title ?? ''}
       message={confirmRequest?.message ?? ''}
-      {...(requester ? { eyebrow: `From ${requester}` } : {})}
+      requester={requester}
       onConfirm={() => settleConfirm('confirmed')}
       onCancel={() => settleConfirm('cancelled')}
     />
@@ -220,83 +218,6 @@ function stopAtPortal(event: PointerEvent) {
 }
 
 /**
- * The prompt dialog, on the same `Dialog` chrome as the confirm dialog: the
- * requester eyebrow, a close button, Escape and backdrop dismissal.
- */
-function HostPromptDialog({
-  request,
-  requester,
-  onSubmit,
-  onCancel,
-}: {
-  request: PanePromptRequest;
-  requester?: string;
-  onSubmit: (value: string) => void;
-  onCancel: () => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const inputId = useId();
-  const [value, setValue] = useState(request.initial ?? '');
-  useEffect(() => {
-    // Rename-friendly: select the basename, as the shell's PromptModal does.
-    const input = inputRef.current;
-    if (!input) return;
-    const dot = input.value.lastIndexOf('.');
-    input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
-  }, []);
-  const trimmed = value.trim();
-  const submit = () => {
-    if (trimmed) onSubmit(trimmed);
-  };
-  return createPortal(
-    <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
-      <Dialog
-        title={request.title}
-        {...(requester ? { eyebrow: `From ${requester}` } : {})}
-        closeLabel={`Close ${request.title}`}
-        onClose={onCancel}
-        size="sm"
-        initialFocusRef={inputRef}
-        initialFocusPolicy="always"
-        historyMode="none"
-        footer={
-          <>
-            <Button variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={submit} disabled={!trimmed}>
-              OK
-            </Button>
-          </>
-        }
-      >
-        {request.label ? (
-          <label className="prompt-modal__label" htmlFor={inputId}>
-            {request.label}
-          </label>
-        ) : null}
-        <input
-          ref={inputRef}
-          id={inputId}
-          className="prompt-modal__input"
-          type="text"
-          {...(request.label ? {} : { 'aria-label': request.title })}
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
-              event.preventDefault();
-              submit();
-            }
-          }}
-        />
-      </Dialog>
-    </div>,
-    document.body,
-  );
-}
-
-/**
  * The shell's one prompt dialog, the text-input sibling of
  * `usePaneConfirmChrome` with the same lifetime rules: one dialog at a time
  * (a newer request settles the older `null`), a request settles `null` when
@@ -310,10 +231,13 @@ export function usePanePromptChrome(
   /** Shown as "From <requester>"; see `usePaneConfirmChrome`. */
   requester?: string,
 ): PanePromptChrome {
-  const [promptRequest, setPromptRequest] = useState<PanePromptRequest | null>(
-    null,
-  );
-  const resolveRef = useRef<((value: string | null) => void) | null>(null);
+  const [promptRequest, setPromptRequest] = useState<
+    (PanePromptRequest & { id: number; origin: HTMLElement | null }) | null
+  >(null);
+  const pending = useRef<{
+    id: number;
+    resolve: ((value: string | null) => void) | null;
+  }>({ id: 0, resolve: null });
   const live = usePlacementLiveness(active);
 
   const prompt = useCallback(
@@ -323,44 +247,75 @@ export function usePanePromptChrome(
           resolve(null);
           return;
         }
-        resolveRef.current?.(null);
-        resolveRef.current = resolve;
-        setPromptRequest(request);
+        pending.current.resolve?.(null);
+        const id = ++pending.current.id;
+        pending.current.resolve = resolve;
+        const origin =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        setPromptRequest({ ...request, id, origin });
       }),
     [live],
   );
 
-  const settle = useCallback((value: string | null) => {
-    resolveRef.current?.(value);
-    resolveRef.current = null;
+  const settle = (id: number, value: string | null) => {
+    if (pending.current.id !== id) return;
+    pending.current.resolve?.(value);
+    pending.current.resolve = null;
     setPromptRequest(null);
-  }, []);
+  };
 
   useEffect(() => {
     if (active) return;
-    resolveRef.current?.(null);
-    resolveRef.current = null;
+    pending.current.resolve?.(null);
+    pending.current.resolve = null;
     setPromptRequest(null);
   }, [active]);
   // Unmount only: a cleanup on every re-run would cancel an open prompt.
   useEffect(
     () => () => {
-      resolveRef.current?.(null);
-      resolveRef.current = null;
+      pending.current.resolve?.(null);
+      pending.current.resolve = null;
     },
     [],
   );
 
-  const promptChrome = promptRequest ? (
-    <HostPromptDialog
-      // A superseding request starts a fresh input.
-      key={JSON.stringify(promptRequest)}
-      request={promptRequest}
-      {...(requester ? { requester } : {})}
-      onSubmit={(value) => settle(value)}
-      onCancel={() => settle(null)}
-    />
-  ) : null;
+  const promptChrome = promptRequest
+    ? createPortal(
+        <div className="confirm-modal-portal" onPointerDown={stopAtPortal}>
+          <LazyBoundary
+            key={promptRequest.id}
+            load={loadPrompt}
+            pending={null}
+            shareAcrossMounts
+            componentProps={{
+              title: promptRequest.title,
+              label: promptRequest.label,
+              initialValue: promptRequest.initial,
+              returnFocusTarget: promptRequest.origin,
+              paneHost: { requester },
+              confirmLabel: 'OK',
+              onConfirm: (value) => settle(promptRequest.id, value),
+              onCancel: () => settle(promptRequest.id, null),
+            }}
+            unavailable={(retry) => (
+              <ConfirmModal
+                isOpen
+                title={promptRequest.title}
+                message="Couldn't load the prompt."
+                requester={requester}
+                returnFocusTarget={promptRequest.origin}
+                confirmLabel="Retry"
+                onConfirm={retry}
+                onCancel={() => settle(promptRequest.id, null)}
+              />
+            )}
+          />
+        </div>,
+        document.body,
+      )
+    : null;
 
   return { prompt, promptChrome };
 }

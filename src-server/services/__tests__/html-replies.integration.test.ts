@@ -75,8 +75,21 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
   try {
     await server.connect(serverTransport);
     await client.connect(clientTransport);
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['html_render', 'html_preview']),
+    expect((await client.listTools()).tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'html_preview',
+          title: 'Preview a static PNG',
+          description: expect.stringMatching(/static PNG.*html_render/),
+        }),
+        expect.objectContaining({
+          name: 'html_render',
+          title: 'Publish an interactive HTML page',
+          description: expect.stringMatching(
+            /interactive HTML page.*confirms storage/,
+          ),
+        }),
+      ]),
     );
     const choices = [
       { id: 'side', label: 'Side panel', summary: 'Uses the right side' },
@@ -300,6 +313,18 @@ test.each(['acp', 'codex'] as const)(
         ).toEqual({ n: 0 });
         expect(received).toEqual([]);
         db.exec('DROP TRIGGER reject_html_event');
+        const codexCall = {
+          threadId: 'native-visual',
+          turnId,
+          item: {
+            id: 'codex-render',
+            type: 'mcpToolCall',
+            server: 'station-control',
+            tool: 'html_render',
+          },
+        };
+        if (provider === 'codex')
+          await emit(child, { method: 'item/started', params: codexCall });
         const rendered = await publish();
         expect(rendered.status).toBe(200);
         const htmlReply = htmlReplyReference(await rendered.json());
@@ -319,6 +344,35 @@ test.each(['acp', 'codex'] as const)(
           }),
         ]);
         if (provider === 'codex') {
+          await emit(child, {
+            method: 'item/completed',
+            params: {
+              ...codexCall,
+              item: {
+                ...codexCall.item,
+                status: 'completed',
+                result: {
+                  content: [
+                    {
+                      type: 'text',
+                      text: JSON.stringify({ success: true, htmlReply }),
+                    },
+                  ],
+                },
+              },
+            },
+          });
+          await vi.waitFor(() =>
+            expect(received).toEqual([
+              expect.objectContaining({ eventId: htmlReply.pageId }),
+              expect.objectContaining({
+                toolCallId: 'codex-render',
+                toolName: 'station-control/html_render',
+                turnId,
+                output: { success: true },
+              }),
+            ]),
+          );
           store.appendEvent({
             eventId: 'wrapped-result',
             provider,

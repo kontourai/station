@@ -6,7 +6,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { Button } from '../Button';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
-import { foldTranscriptChildren } from '../chat/transcript-child-work';
+import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
 import {
   type SessionContextCardProps,
   SessionContextRows,

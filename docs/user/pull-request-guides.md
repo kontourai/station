@@ -19,15 +19,37 @@ Ordinary requests reuse a guide for the current head; Rewrite explicitly forces
 regeneration. A request for a newer head is refused while an older head is running.
 Code excerpts can receive keyboard focus; scroll horizontally to read long lines.
 Use **Review** to comment or approve. With the **Pull request workspace**
-preview enabled, use **Conversation** to comment and the review header to
-approve. **Files**, **Checks** and **Head review** have their own tabs.
+preview enabled, use **Conversation** to comment. Open **Files** to load
+the diff for approval or merge. **Checks** and **Head review** have their
+own tabs. An older server may load all sections together.
 
 In Coding, open **Diff → Pull requests**. On GitHub, Station can show the
 last Open list while it asks for a fresh one. The list names the repository and
 shows when the saved rows were read. With the **Pull request workspace**
 preview enabled, use **Load more** to read the next page. A background refresh
-keeps loaded pages for the same repository. Opening a row reads the current
-review from the forge.
+keeps loaded pages for the same repository.
+
+Wide panes keep the list beside the review. Use the arrow keys to move
+between rows and Enter to open one. Narrow panes show one view at a time.
+**Back to pull requests** returns to your list and search. On an ordered
+stack, **Based on** opens the parent pull request.
+
+A row with failing or pending checks opens **Checks** first. The visible
+review refreshes the status of open pull requests. **Refresh** also reloads
+the selected section. Check results belong to the pull request head, even
+when a separate merge queue position appears. **Blocked** means the provider
+named a dependency. A skipped job alone cannot tell you why it was skipped.
+
+For supported GitHub Actions jobs, the operator can expand **Details** to
+read failed steps and the end of the log. **Earlier output** reads the
+previous page. Station masks known credential formats, but logs can contain
+private data. For same-repository push runs, **Depends on** lists static
+dependencies Station can verify at the run commit. Use the check's link for
+other workflows or if GitHub cannot supply the log.
+
+When you open a new pull request through Station from a chat, the workspace
+preview links the result to that chat. Unlink it from the row menu. A link
+by itself does not turn on automatic fixes.
 
 A push makes the saved guide stale. On the next guide read, Station compares
 its head SHA with the provider's current head and hides obsolete excerpts and

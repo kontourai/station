@@ -577,7 +577,7 @@ describe('ProjectRoomStore channels (#4792)', () => {
     expect(userVersion(home)).toBe(0);
     let runtime = createProjectRoomRuntime(home);
     try {
-      expect(userVersion(home)).toBe(3);
+      expect(userVersion(home)).toBe(4);
       expect(runtime.store.listChannels(scope)).toEqual([
         { channelId: legacy.roomId, name: 'general', isDefault: true },
       ]);
@@ -615,7 +615,7 @@ describe('ProjectRoomStore channels (#4792)', () => {
   it('adopts a room an older Station created after the upgrade, and refuses a newer schema', () => {
     const home = makeTempDir('project-room-downgrade-');
     createProjectRoomRuntime(home).close();
-    expect(userVersion(home)).toBe(3);
+    expect(userVersion(home)).toBe(4);
     // A downgraded Station writes only `project_rooms`.
     const legacy = writeSingleRoomFixture(home);
     const runtime = createProjectRoomRuntime(home);
@@ -630,7 +630,7 @@ describe('ProjectRoomStore channels (#4792)', () => {
       join(home, 'security', 'project-rooms.sqlite'),
       'Project rooms',
     );
-    db.exec('PRAGMA user_version=4');
+    db.exec('PRAGMA user_version=5');
     db.close();
     expect(() => createProjectRoomRuntime(home)).toThrow(
       'Project rooms database version is not supported',
@@ -759,7 +759,7 @@ describe('ProjectRoomStore migration review fixes (#4792)', () => {
           return (sql: string) => {
             if (!interleaved && sql === 'BEGIN IMMEDIATE') {
               interleaved = true;
-              other.exec('PRAGMA user_version=4');
+              other.exec('PRAGMA user_version=5');
             }
             return target.exec(sql);
           };
@@ -774,7 +774,7 @@ describe('ProjectRoomStore migration review fixes (#4792)', () => {
       expect(interleaved).toBe(true);
       expect(
         Number(other.prepare('PRAGMA user_version').get()?.user_version),
-      ).toBe(4);
+      ).toBe(5);
       expect(tables(other)).not.toContain('project_room_channels');
     } finally {
       db.close();
@@ -784,7 +784,7 @@ describe('ProjectRoomStore migration review fixes (#4792)', () => {
   it('refuses a newer schema before creating any table', () => {
     const home = makeTempDir('project-room-newer-');
     const db = openPrivateSqlite(roomsPath(home), 'Project rooms');
-    db.exec('PRAGMA user_version=4');
+    db.exec('PRAGMA user_version=5');
     db.close();
     expect(() => createProjectRoomRuntime(home)).toThrow(
       'Project rooms database version is not supported',

@@ -9,7 +9,7 @@ Snapshot from 12 December 2026. This review follows the [whole-app journeys](../
 - **Finding controls.** Settings used to send both Appearance links to the top of the page. The outgoing Settings page also removed the next page’s section from the URL. Section validation now stops at the route boundary. **Choose accent** and **Adjust text size** focus the destination control, including after reload. The original Settings catalog ids still work.
 - **Apps.** **Your apps** opens the personal library. **Discover** finds new apps. Home shows the extra Discover tip only on phones, where the drawer hides the sidebar.
 - **Keyboard and voice access.** A toast used to contain buttons inside another button. Navigation, dismissal and actions now have separate keyboard controls. A turn with its own Open command gets no duplicate. Shortcut buttons include their displayed binding. Region choices and Resync separate their visible words. A scrollable empty transcript uses the same overflow check as a dialog.
-- **Skills.** Keep the name as the row name and the source and description as metadata. A source repeated inside a long group remains useful when its heading has scrolled away. Tests query both the name and the description. This leaves an automated label warning to review with speech input.
+- **Skills.** Keep the name as the row name and the source and description as metadata. A source repeated inside a long group remains useful when its heading has scrolled away. Tests query both the name and the description. The 13 December follow-up below addresses the automated warning. Speech input still needs a device check.
 
 ## Changes checked in this branch
 
@@ -69,8 +69,53 @@ The following table separates the original survey from scenarios that need seede
 | Appearance, Profile and shortcuts | Live controls in both layouts | Verify the full hit area of visually hidden radios, including the extended targets on segmented controls. Inspect the custom accent, profile copy button and disabled shortcut names. Test keyboard focus, system theme and 125% text. |
 | Developer, logs, monitoring and usage | Live Logs and Monitoring, Gallery telemetry states | Test filtering a long record, pausing refresh and returning without losing position. |
 
+## Follow-up on 13 December 2026
+
+On an isolated build based on `96312c9aa8`, all 105 offered Station previews and
+eight device previews read back enabled. The same 320px Text size journey
+passed with defaults and with those previews together. The test resets the
+Station switches after checking reload. The phone route sweep separately
+exercises the client with every preview in its current catalog enabled.
+
+| Journey | What the follow-up checked |
+| --- | --- |
+| Select a skill or Station | The skill title is the button. The badge and description remain available through its accessible description. All nine sampled points opened the same target in phone WebKit and desktop Chromium hit tests. The Station menu already includes both the saved name and state in its accessible name. The switcher opened from the keyboard and Escape restored focus. Four Gallery scenes check online and disabled choices. |
+| Use a switch or check a server | The engine state word and the corners of the track belong to the switch. The server name and status open details, with a separate Check now action. Phone tests add, check, rename, enable, disable and remove a server. They compare the displayed check time with the latest response. |
+| Import or update | A rejected request preserves the batch. A real partial import gives each file a result and lets the operator open the saved Markdown. An unreadable file leaves no partial batch ready to send. A skill named `new` opens separately from Write one. A controlled plugin update fails once, then the installed version changes after retry. |
+| Recover work | Two clients see a held message after reload. Cancelling one of two identical messages removes only its delivery key. A saved Task answer survives restart. Review covers lost transport, denied refresh, comments, a seeded walkthrough, a keyboard pin on a real browser capture and four Timeline images loaded by scrolling in both themes. |
+| Schedule and monitor | Cancelling or pressing again during save creates no extra job. A refused name keeps the prompt, and correcting it saves one job with the local time zone. The test uses a controlled scheduler. Monitoring finds the end of a long record after pausing and resuming. |
+| Pair and regain access | A phone-sized browser retains its pairing across restart. The suite checks independent revocation, denial and subsequent approval by another principal. |
+
+The full local Gallery captured 434 screens, including 220 phone layouts,
+and measured 16,275 controls. All 80 historical allowances were absent and
+were removed. The capture found three overlapping tool actions and seven
+small fields across emoji search, Board setup and session context. A focused
+12-screen capture after the fixes included all eight affected screens and
+reported zero findings with the empty allowlist. The full run preceded the
+last fixes. Stored pixel references were unchanged.
+
+WebKit at 390px kept search at 16px and viewport scale at 1 through focus.
+Desktop WebKit did not complete the separate sign-in and navigation probe.
+Browser checks leave physical touch, Voice Control, native pairing, live
+provider execution and release qualification unverified.
+
+## Unattended checks
+
+The [weekly browser jobs](../guides/testing.md#combined-preview-journey)
+repeat the Settings and phone checks in Chromium and touch-enabled WebKit.
+The route sweep writes the current Station previews in a temporary home,
+checks each destination inside the main landmark and restores the catalog.
+Search must retain focus at a readable size without zoom. Skills must
+expose the row's description, accept edge taps and open from the keyboard.
+A microphone denial must leave the draft intact. A successful retry must
+append the dictated words once without sending.
+
+These tests cover the browser side of pairing and speech. They cannot
+verify a physical microphone, system Voice Control, native keychain storage
+or a paid provider.
+
 ## Keeping the next change small
 
 Use the [UI instructions](../../src-ui/AGENTS.md) and [Gallery product assertions](../guides/testing.md#gallery-product-assertions). Reproduce the task from its normal entry point with the default configuration, then with relevant previews together in a temporary home. Wait for the destination's actual control. Check the saved result after reload, the failure path, and keyboard return.
 
-Prefer a shared control or state component before adding a selector. Check the selected value, focus outline, trailing actions and scroll boundaries in the actual container. The Gallery field report is advisory while coverage is calibrated. Use a focused failing regression for a confirmed bug. Keep measured exceptions shrinking and distinguish browser observations from provider, native and release evidence.
+Prefer a shared control or state component before adding a selector. Check the selected value, focus outline, trailing actions and scroll boundaries in the actual container. Gallery now fails on new editable phone fields below 16px. Use a focused failing regression for a confirmed bug. Keep measured exceptions shrinking and distinguish browser observations from provider, native and release evidence.

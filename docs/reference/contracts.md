@@ -1215,6 +1215,14 @@ instructs clients to replay a failed or indeterminate action automatically.
 false until that condition changes. Generic failures stay `provider_error`
 unless structured engine evidence supports a narrower kind.
 
+`sessionFailureClassification` reads the known `kind` and optional ISO
+`retryAfter` with a time zone from a terminal `runtime.error`. It omits
+unrecognized kinds and ignores invalid or local retry times. When that event
+supplies the failure reason, `OrchestrationSessionSummary.terminalFailure`
+and `SessionFailedAttentionItem.failure` carry this
+`SessionFailureClassification`. A process exit or another source of
+`blockedReason` supplies no classification.
+
 Two startup diagnostics carry fixed, sanitized guidance rather than raw engine
 output. `sandbox_unavailable` maps an explicit Codex bubblewrap user-namespace
 permission denial to `permission_denied`. `provider_model_unavailable` maps
@@ -2299,6 +2307,14 @@ and native ID. Only a matching merge counts. An `open`, `closed-without-merge`
 or `unavailable` result keeps the Task open. If the method is absent or returns
 `unsupported`, Station can use the provider's exact detail read.
 
+`pull-request-watch` defines status subscriptions through
+`PullRequestWaitOptions` and `PullRequestWaitResult`. A baseline from
+`pullRequestWaitStatus` describes the observed head. `ready` requires an
+open, non-draft, mergeable head, complete passing checks, an approval
+or a clean provider gate and no unresolved current threads. This is a
+handoff signal. It grants no merge authority. See
+[Session coordination](../guides/self-configuring-agent.md).
+
 `pull-request-watch` defines Task-owned pull requests (#5066): the Project
 setting (`ProjectPullRequestWatchSettings`, parsed by
 `parseProjectPullRequestWatchSettings`), a Task's own choice
@@ -2323,7 +2339,9 @@ a missing or malformed block is an answer), the row states
 (`COORDINATOR_TASK_STATES`, with `coordinatorTaskHoldsSlot` and
 `coordinatorTaskIsOpen`), the card view, the status sweep result and
 `coordinatorTaskPath`. `StationCapabilityFlags.projectRoomCoordinator` names
-the routes.
+the routes. A view with `answerProposals: true` also accepts
+`ProjectRoomAnswerProposalInput`. It pairs a published request and answer
+with a reviewed title and first message. Older views omit the flag.
 
 `TaskRecord.closeOnMerge` is optional and absent means off. It is a person's
 opt-in to move a Task to `done` when every pull request kept on it is merged;
@@ -2401,7 +2419,15 @@ use `conversation-open-resolver` to establish current Conversation lineage and
 reader capability; a Session ID or inventory row alone is insufficient.
 Work-chat listings expose only currently readable canonical IDs and revisions.
 `ProjectSharedTaskService` remains the separate default-private publication
-owner. See the real-store relationship and mounted-route tests for the local
+owner. For an operator reviewing publication, `ProjectTaskShareExpectation`
+adds an optional `review` in `project-shared-task`. Build it with
+`projectTaskShareReview` from the displayed title and the Project access view.
+It binds the acting principal, active viewer identities and membership
+revisions, and pending invitation IDs. It grants no access and does not
+pin future membership or Task content. Revocation uses the original
+`ProjectSharedTaskPublicationExpectation` and share ID.
+
+See the real-store relationship and mounted-route tests for the local
 persistence/transport boundary; these do not qualify production composition.
 
 ### Scheduled check-backs
@@ -2489,6 +2515,16 @@ text revision. It conveys no authorization grant or evidence verdict. The
 quote-source HTTP route checks current read authority before and after owner
 I/O and refuses oversized text instead of returning an incomplete source.
 
+The optional `PullRequestReviewPart` argument to `getReviewSnapshot` selects
+`checks`, `conversation` or `files`. A matching `part` on the response
+identifies which fields were requested. An absent `part` denotes the full
+read. Checks may report required jobs, approval holds, superseded runs,
+direct blockers and excerpts. Queue state in `landing` describes the PR
+separately from head checks. The optional `getCheckDetails` reads one
+verified job for a specific head. `PullRequestCheckDetails` carries failed
+steps, a bounded log page when available and any verified static `needs`.
+A declared dependency alone does not establish that a job is blocked.
+
 `PullRequestReviewSnapshot` on `pull-request-provider` binds provider-supplied
 review content to an observed head/base pair and timestamp. Diff availability
 and discussion completeness are explicit; a provider diff is not a claim that
@@ -2503,9 +2539,9 @@ The snapshot's optional `checks` and `reviewComments` are observations too.
 `checks` lists the provider's CI for the observed head (GitHub's check runs and
 commit statuses, GitLab's head pipeline only when it ran on that head); an
 entry the reader cannot classify makes it `partial` rather than guessed, and
-so does a GitHub rollup beyond the reader's 1000-context payload cap (`gh pr
-view` pages the rollup itself; the cap bounds the snapshot, and only a rollup
-past it is cut). A GitLab merged-results pipeline runs
+so does a GitHub rollup beyond the reader's 1000-context payload cap.
+Section and feedback reads page GitHub checks in batches of 100, rejecting
+a changed commit or context count while paging. A GitLab merged-results pipeline runs
 on a merge commit the merge-request payload never names, so it is reported
 `unavailable` with that reason rather than tied to the observed head.
 `reviewComments` carries inline comments with their diff side and line, `line`
@@ -2588,7 +2624,9 @@ ceiling, and the `postcondition-failed` refusal. A foreground result does not
 prove an app handled a URL; a staged artifact is not an installation receipt.
 The mobile-device entry also defines `DeviceLabAccount` for setup,
 `DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
-for display. Only account setup takes a secret. Listing a slot does not
+for display. A slot's optional `usage` contains the daily limit and requested
+minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 

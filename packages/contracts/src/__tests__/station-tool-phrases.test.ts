@@ -2,6 +2,15 @@ import { describe, expect, test } from 'vitest';
 import { stationToolOf, stationToolPhrase } from '../station-tool-phrases.js';
 
 describe('stationToolPhrase', () => {
+  test('distinguishes a static preview from publishing an interactive page', () => {
+    expect(stationToolPhrase('html_preview', 'done')).toBe(
+      'Previewed a static PNG',
+    );
+    expect(stationToolPhrase('html_render', 'done')).toBe(
+      'Published an interactive HTML page',
+    );
+  });
+
   test('takes the verb form of the phase', () => {
     const args = { sessionId: 'thread-1' };
     const sessionTitle = (id: string) =>

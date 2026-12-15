@@ -402,6 +402,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/nightly-gallery.yml',
       '.github/workflows/qualification-health.yml',
       '.github/workflows/container-smoke.yml',
+      '.github/workflows/daily-driver.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
       '.github/workflows/dependency-advisory.yml',
@@ -1928,6 +1929,7 @@ describe('CI verification workflow contracts', () => {
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
       CAPTURE: `\${{ steps.capture.outcome }}`,
       NODE_BIN: `\${{ steps.compose.outputs.node }}`,
+      SCREENS: `\${{ steps.capture.outputs.screens }}`,
     });
     expect(attribution?.run).toContain('export GIT_NO_REPLACE_OBJECTS=1');
     // gallery-pr-composition.test.ts proves the replace-ref, base-checkout
@@ -2066,7 +2068,7 @@ describe('CI verification workflow contracts', () => {
     expect(paths).toContain('test-results/');
   });
 
-  it('reports the UI bundle delta in its own non-blocking, PR-only job (#1703)', () => {
+  it('reports the UI bundle delta in a PR-only job and forwards only the confirmed regression signal (#1703)', () => {
     type Step = {
       name?: string;
       run?: string;
@@ -2086,6 +2088,12 @@ describe('CI verification workflow contracts', () => {
       >;
     };
     const job = document.jobs['ui-bundle-delta'];
+    expect(job).toMatchObject({
+      outputs: { regression: `\${{ steps.delta.outputs.regression }}` },
+    });
+    expect(
+      job.steps.find((step) => step.name === 'Report UI entry bundle delta'),
+    ).toMatchObject({ id: 'delta' });
     expect(job.if).toBe(
       "${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}",
     );
@@ -2165,6 +2173,32 @@ describe('CI verification workflow contracts', () => {
     }
   });
 
+  it('checks for a rejected queue candidate before setup and again before expensive work', () => {
+    type Step = { run?: string; name?: string; if?: string };
+    const { jobs } = load(workflow('ci.yml')) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    for (const id of ['fast-checks-shard', 'fast-checks-statics']) {
+      const steps = jobs[id].steps;
+      const guards = steps.filter(
+        (step) => step.run === 'node scripts/check-queue-failure.mjs',
+      );
+      const shard = id === 'fast-checks-shard';
+      expect(guards).toHaveLength(shard ? 2 : 3);
+      for (const guard of guards)
+        expect(guard.if).toBe("github.event_name == 'merge_group'");
+      expect(steps.indexOf(guards[0])).toBeLessThan(
+        steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
+      );
+      const run = steps.findIndex(
+        (step) =>
+          step.name === (shard ? 'Run fast-checks shard' : 'Run fast CI lane'),
+      );
+      expect(steps.indexOf(guards[1])).toBe(run - 1);
+      if (!shard) expect(steps.indexOf(guards[2])).toBeGreaterThan(run);
+    }
+  });
+
   it('shards the affected selection behind the required fast-checks aggregator (#2709)', () => {
     type Step = {
       name?: string;
@@ -2199,6 +2233,7 @@ describe('CI verification workflow contracts', () => {
       'fast-checks-plan',
       'fast-checks-shard',
       'fast-checks-statics',
+      'ui-bundle-delta',
     ]);
     // TRANSITIONAL legacy path (#2709): detection comes before any candidate
     // command, exposes its answer as the job output the shards and the
@@ -3534,7 +3569,42 @@ describe('every pinned Playwright image matches the lockfile', () => {
       }))
       .filter(({ versions }) => versions.length > 0);
 
-  it('pins both Gallery workflows to the resolved playwright-core version', () => {
+  it('runs and retains both weekly browser jobs independently', () => {
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: Record<
+        string,
+        {
+          strategy: unknown;
+          steps: Array<{
+            run?: string;
+            uses?: string;
+            with?: Record<string, unknown>;
+          }>;
+        }
+      >;
+    };
+    const job = jobs['ui-journeys'];
+    expect(job.strategy).toMatchObject({
+      'fail-fast': false,
+      matrix: { browser: ['chromium', 'webkit'] },
+    });
+    expect(job.steps).toContainEqual({
+      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
+    });
+    expect(
+      job.steps.find((step) =>
+        step.uses?.startsWith('actions/upload-artifact@'),
+      ),
+    ).toMatchObject({
+      if: 'always()',
+      with: {
+        path: '.kontourai/browser-evidence/ui-journeys/*/*.json',
+        'if-no-files-found': 'error',
+      },
+    });
+  });
+
+  it('pins each browser workflow to the resolved playwright-core version', () => {
     const lockfile = readPnpmLockfile(root) as {
       importers: Record<
         string,
@@ -3556,6 +3626,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'daily-driver.yml',
       'gallery-pr-check.yml',
       'nightly-gallery.yml',
     ]);

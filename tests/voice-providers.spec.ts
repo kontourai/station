@@ -10,16 +10,12 @@
  *  - Provider selection persists to localStorage
  *  - Context provider toggles (geolocation, timezone) render and toggle
  *  - Exactly one floating mic (the S2S pill) on mobile when voice is enabled
- *  - VoiceOrb is still rendered inside the chat input area
+ *  - Dictation preserves a draft through permission denial and retry
  *  - /api/system/capabilities response populates provider dropdowns
  */
-import { expect, test } from '@playwright/test';
-import {
-  openChatRegion,
-  seedActiveChats,
-  seedOrchestrationRoutes,
-} from './helpers/orchestration';
-import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+import { expect } from '@playwright/test';
+import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
+import { test } from './helpers/fixture-audit';
 import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 // Seed a connected server so the app skips onboarding
@@ -185,7 +181,7 @@ test.describe('Voice Providers — Settings UI', () => {
     // It cannot catch a default that resolves to nothing: WebSpeech is
     // registered at startup, so it is always the first option, and the
     // browser shows the first option for an unmatched value. The
-    // VoiceOrb "changes appearance while listening" test catches that case
+    // dictation retry test catches that case
     // (the orb renders disabled).
     await page.route('**/api/system/capabilities', (r) =>
       r.fulfill({
@@ -319,29 +315,7 @@ test.describe('Voice Providers — global floating mic', () => {
         JSON.stringify({ voiceS2SEnabled: true }),
       );
     });
-    await page.addInitScript(() => {
-      function SpeechRecognitionMock(this: any) {
-        this.continuous = false;
-        this.interimResults = false;
-        this.start = () => this.onstart?.();
-        this.stop = () => this.onend?.();
-        this.abort = () => {};
-        this.onstart = null;
-        this.onresult = null;
-        this.onerror = null;
-        this.onend = null;
-      }
-      (window as any).SpeechRecognition = SpeechRecognitionMock;
-      (window as any).webkitSpeechRecognition = SpeechRecognitionMock;
-      Object.defineProperty(navigator, 'mediaDevices', {
-        configurable: true,
-        value: {
-          getUserMedia: async () => ({
-            getTracks: () => [{ stop: () => {} }],
-          }),
-        },
-      });
-    });
+    await installSpeechInput(page);
     await page.route('**/api/**', (r) => {
       r.fulfill({
         status: 200,
@@ -406,91 +380,15 @@ test.describe('Voice Providers — global floating mic', () => {
   });
 });
 
-test.describe('Voice Providers — VoiceOrb in chat input', () => {
-  test.beforeEach(async ({ page }) => {
-    // This suite exercises the chat control, not first-run onboarding. Keep the
-    // independently tested engine picker from intercepting the dock controls.
-    await page.addInitScript(() => {
-      window.localStorage.setItem('station:onboarding-setup-dismissed', '1');
-    });
-    await seedActiveChats(page, [
-      {
-        sessionId: 'session-voice',
-        conversationId: 'conv-1',
-        agentSlug: 'dev-agent',
-        model: 'claude-sonnet',
-        provider: 'bedrock',
-        providerOptions: {},
-        orchestrationSessionStarted: false,
-        ephemeralMessages: [],
-        inputHistory: [],
-      },
-    ]);
-    await seedOrchestrationRoutes(page);
-    await mockRuntimeConversation(page, {
-      id: 'conv-1',
-      agentSlug: 'dev-agent',
-      title: 'Dev Agent Chat',
-      projectSlug: 'dev',
-      provider: 'station-agent',
-      model: 'claude-sonnet',
-      canContinue: true,
-      turns: () => [],
-    });
-    await page.route('**/api/system/capabilities', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: CAPABILITIES_RESPONSE,
-      }),
-    );
-    // Stub SpeechRecognition (not available in headless Chromium)
-    await page.addInitScript(() => {
-      function SpeechRecognitionMock(this: any) {
-        this.continuous = false;
-        this.interimResults = false;
-        this.start = () => this.onstart?.();
-        this.stop = () => this.onend?.();
-        this.abort = () => {};
-        this.onstart = null;
-        this.onresult = null;
-        this.onerror = null;
-        this.onend = null;
-      }
-      (window as any).SpeechRecognition = SpeechRecognitionMock;
-      (window as any).webkitSpeechRecognition = SpeechRecognitionMock;
-      Object.defineProperty(navigator, 'mediaDevices', {
-        configurable: true,
-        value: {
-          getUserMedia: async () => ({
-            getTracks: () => [{ stop: () => {} }],
-          }),
-        },
-      });
-    });
-  });
-
-  test('VoiceOrb renders in chat input when SpeechRecognition is available', async ({
+test('dictation retries a denied microphone and appends once without sending', async ({
+  page,
+}) => {
+  await installSpeechInput(page, true);
+  await page.goto('/');
+  const form = page.getByRole('form', { name: 'Start work' });
+  await checkDictationRetry(
     page,
-  }) => {
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await openChatRegion(page);
-    const orb = page.locator('[data-testid="voice-orb"]');
-    await expect(orb).toBeVisible({ timeout: 10000 });
-  });
-
-  test('VoiceOrb changes appearance while listening', async ({ page }) => {
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await openChatRegion(page);
-
-    const orb = page.locator('[data-testid="voice-orb"]');
-    await expect(orb).toBeVisible();
-
-    await orb.click();
-
-    await expect(orb).toHaveAttribute('title', 'Click to stop');
-
-    await orb.click();
-    await expect(orb).toHaveAttribute('title', 'Click to speak');
-  });
+    form.getByRole('textbox', { name: 'What would you like done?' }),
+    form.getByRole('button', { name: 'Speak message' }),
+  );
 });
