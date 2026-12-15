@@ -46,7 +46,15 @@
 
     "packages/cli/src/commands/conversation-mcp.ts",
 
-    "src-server/services/chat-apps/__tests__/buzz-outbound.test.ts"
+    "src-server/services/chat-apps/__tests__/buzz-outbound.test.ts",
+
+    "scripts/probe-buzz-reviewed-task.mjs",
+
+    "src-server/services/chat-apps/buzz-thread.ts",
+
+    "src-server/services/chat-apps/chat-app-core.ts",
+
+    "src-server/services/chat-apps/chat-channel-adapter-registry.ts"
   ],
 
   "checks": [

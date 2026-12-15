@@ -1152,6 +1152,21 @@ reload retry, authority retirement, note conflicts, and unsaved navigation.
 These fixtures do not qualify the integrated server, real browser layout, or
 Agent execution. The parent integration owns those checks and mounts.
 
+### Headless Task room access
+
+In `@kontourai/station-sdk/client`, Task room discovery, history, document
+reads, edit planning and batch submission honor the same per-call
+`credential`, `credentialOrigin` and `requireCredential` options as message
+append. Set `requireCredential: true` to refuse a mismatched Station origin
+before sending. Live presence and event streams have separate transports.
+
+The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
+uses these operations behind Task review on each Station. Each operator
+keeps their own credential. A signed invitation authorizes the example to
+release one Plan revision. It gives the recipient no Task room access.
+Importing a reply posts a human message with attribution and a digest.
+Output review and acceptance remain separate operations.
+
 ### Immutable output review
 
 `@kontourai/station-sdk/project-task-rooms` exports
@@ -7040,6 +7055,21 @@ See the [SDK reader](../../packages/sdk/src/client/quote-source.ts),
 Station API base, a `PullRequestReviewTarget` (provider, host, repository owner
 and name, native ref, and resolving Project context), and the host-captured
 `requestScope`. Repository identity never comes from a display URL.
+
+Pass `checks`, `conversation` or `files` as the fourth argument to
+`getPullRequestReview` for a section read. An omitted section requests
+the complete snapshot. Older servers may return that snapshot even for a
+section request. Combine sections only for the same authority, target,
+head and base. The workspace may expose a GitHub Actions `jobId` to the
+operator. `getPullRequestCheckDetails(base, target, { jobId, headSha, page },
+options)` reads one log page and checks the job, revision and page in
+the response. Page zero is the tail. Increase the page while `earlier`
+is true. Keep these reads out of persistent caches.
+
+With the workspace preview enabled and a resolving thread,
+`useOpenPullRequestMutation` can return `linkStatus` of `linked` or
+`unlinked` alongside the provider result. A failed chat link after
+successful creation calls for linking the existing PR.
 
 Review reads validate the returned exact target and revision. Approvals and
 review-origin merges carry the inspected head SHA to the provider. The provider

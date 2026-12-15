@@ -15,15 +15,19 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
+import { STATION_COMPAT_MIN_CLIENT_PROTOCOL } from '@kontourai/station-contracts/environment-security';
 import { describe, expect, it } from 'vitest';
 import { PORTABLE_SERVER_TARGETS } from '../../packages/shared/src/portable-server-targets.mjs';
 import {
   canonicalManifestJson,
+  isHttpsArtifactUrl,
   type ReleaseManifestPayload,
   selectArtifact,
+  validateReleaseManifestPayloadV2,
   verifyReleaseManifest,
 } from '../../packages/shared/src/release-manifest.mjs';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import {
   canonicalJson,
   platformPayload,
@@ -366,8 +370,30 @@ const VECTORS: Vector[] = [
     installExpected: 'accept',
   },
   {
-    name: 'an unknown schema',
+    name: 'a signed client manifest with its minimum protocol',
+    envelope: () =>
+      nightly(platformPayload({ schemaVersion: 3, minClientProtocol: 1 })),
+    expected: 'accept',
+  },
+  {
+    name: 'client manifest missing its minimum protocol',
     envelope: () => nightly(platformPayload({ schemaVersion: 3 })),
+    expected: 'manifest payload has an unexpected shape',
+  },
+  {
+    name: 'v2 cannot grow the new key',
+    envelope: () => nightly(platformPayload({ minClientProtocol: 1 })),
+    expected: 'manifest payload has an unexpected shape',
+  },
+  ...[0, -1, 1.5, 10000, '1', null].map((minClientProtocol) => ({
+    name: 'invalid v3 protocol ' + JSON.stringify(minClientProtocol),
+    envelope: () =>
+      nightly(platformPayload({ schemaVersion: 3, minClientProtocol })),
+    expected: 'invalid minimum client protocol' as const,
+  })),
+  {
+    name: 'an unknown schema',
+    envelope: () => nightly(platformPayload({ schemaVersion: 4 })),
     expected: 'unsupported manifest schema',
   },
   {
@@ -703,6 +729,56 @@ describe('release manifest signer CLI (#2675)', () => {
         goldenKeys,
       ),
     ).toBe('manifest signature did not verify');
+  });
+
+  it('signs a separate client manifest from the host commit without changing the v2 installer payload', () => {
+    const dir = makeTempDir('station-client-manifest-create-');
+    const privatePath = join(dir, 'private.pem');
+    writeFileSync(privatePath, pem(nightlyKey.privateKey, 'pkcs8'));
+    const sourceSha = execFileSyncBounded('git', ['rev-parse', 'HEAD'], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim();
+    const payload = platformPayload({ sourceSha });
+    const payloadPath = join(dir, 'payload.json');
+    const hostPath = join(dir, 'host.json');
+    const clientPath = join(dir, 'client.json');
+    writeFileSync(payloadPath, JSON.stringify(payload));
+    const signed = run([
+      'create',
+      '--payload',
+      payloadPath,
+      '--private-key',
+      privatePath,
+      '--key-id',
+      'fixture-nightly',
+      '--allow-unpinned-key',
+      '--output',
+      hostPath,
+      '--client-manifest-output',
+      clientPath,
+    ]);
+    expect(signed.status, signed.stderr).toBe(0);
+    const host = JSON.parse(readFileSync(hostPath, 'utf8'));
+    const client = JSON.parse(readFileSync(clientPath, 'utf8'));
+    const policy = { expectedChannel: 'nightly' };
+    expect(verifyReleaseManifest(host, KEYS, policy)).toEqual(payload);
+    expect(verifyReleaseManifest(client, KEYS, policy)).toEqual({
+      ...payload,
+      schemaVersion: 3,
+      minClientProtocol: STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+    });
+    const legacy = { isAllowedArtifactUrl: isHttpsArtifactUrl };
+    expect(validateReleaseManifestPayloadV2(host.payload, legacy)).toEqual(
+      payload,
+    );
+    expect(() =>
+      validateReleaseManifestPayloadV2(client.payload, legacy),
+    ).toThrow('unexpected shape');
+    client.payload.minClientProtocol++;
+    expect(() => verifyReleaseManifest(client, KEYS, policy)).toThrow(
+      'signature did not verify',
+    );
   });
 
   it('refuses to sign a v2 payload that breaks the schema', () => {

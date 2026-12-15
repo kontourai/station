@@ -61,93 +61,117 @@ limits; source availability does not establish a published client/server pair.
 
 ## Offline Buzz thread experiment
 
-Station has no built-in Buzz transport. To evaluate one outbound status link
-without an account, start in a [prepared Station checkout](development.md#source-prerequisites)
-and run the [experiment](../../src-server/services/chat-apps/__tests__/buzz-outbound.test.ts).
+An embedding host can offer one outbound status link for an explicitly
+reviewed Task revision. Station has no built-in Buzz account connection or
+operator screen for this experiment. Use an isolated Station home and a
+test community. Keep inbound messages, reactions, approvals and execution
+out of scope.
 
-```sh
-npm run test:focused -- src-server/services/chat-apps/__tests__/buzz-outbound.test.ts
-```
+### Review and confirm one reply
 
-The test creates a temporary Station home, enables **Plugin operational
-contributions** there, grants the installed fixture's digest and supplies a
-[host adapter](plugins.md#operational-source-declarations). It models a verified
-viewer and member list in memory. The test inspects a review object with community
-`483d7d64-3327-4837-a713-976c05099342`, channel `review`, the exact thread root
-(64 lowercase `a` characters) and the complete message before confirmation.
+1. Enable **Plugin operational contributions**, install a version 1
+   [channel declaration](plugins.md#operational-source-declarations) and
+   grant `chat.channels.register` for the reviewed package digest. Supply a
+   [host adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
+   with `readBuzzThread()`. It must return the current session snapshot,
+   channel ID, verified thread root and complete, freshly verified member
+   list. Return `undefined` when verification is unavailable. A cached
+   channel list cannot establish current access.
+2. Authenticate the operator. Link their Station principal to the verified
+   Buzz viewer and bind the exact community, channel and thread to the Task's
+   Project under that principal. A channel-wide binding is insufficient.
+3. On selection, call `runtime.chatApps.reviewBuzzTask(app, readSource)`.
+   Have the trusted host read the current principal, Project, Task, selected
+   reviewed revision and canonical HTTPS Station origin from authorized
+   state on every call. Return `undefined` if authorization or the reviewed
+   result is missing. Never take these facts from a client request.
+4. Show the returned `review` to the operator, including identity, community,
+   channel, root, members, revision and full text. Only call `confirm()` on
+   explicit confirmation. If review is unavailable or confirmation is
+   refused, check access and the delivery log before starting another review.
+
+The [focused test](../../src-server/services/chat-apps/__tests__/buzz-outbound.test.ts)
+uses this exact message with a reserved example origin.
 
 > Reviewed v7 · Open in Station: `<https://station.invalid/tasks/result-1>`
 
-The reserved host keeps the example inert. A real [Task link](../../src-ui/src/app-shell/routing.ts)
-opens the current Task subject to [Station access checks](../../src-server/routes/orchestration/tasks.ts).
-The label records the reviewed revision. The URL neither freezes that revision
-nor grants access. No transcript, credentials, mentions or attachments leave
-the fixture. There is no listener, reaction approval or Task execution.
+A real [Task link](../../src-ui/src/app-shell/routing.ts) opens the current
+Task under [Station access checks](../../src-server/routes/orchestration/tasks.ts).
+The label identifies the reviewed revision. Opening the link neither freezes
+that revision nor grants access. Everyone in the thread can see the Station
+origin, Task ID and revision. The reply excludes transcripts, credentials,
+mentions and attachments.
 
-The test confirms one selection twice concurrently and checks one reply and
-two durable Station receipts, including the duplicate refusal. The caller
-checks the linked principal and rejects a channel-wide fallback. The adapter
-checks the viewer, community, channel, root, membership and connection again.
-Changing those inputs stops the reply. Disabling the preview, withdrawing the
-grant, using the kill switch or removing the declaration stops new deliveries.
-These are host checks with simulated provider state. The one-use selection
-lives in memory and cannot prevent replay across restarts.
+The [core](../../src-server/services/chat-apps/chat-app-core.ts) rechecks the
+source, session, audience, identity link, binding and plugin admission on
+confirmation. The [reply check](../../src-server/services/chat-apps/buzz-thread.ts)
+rejects templates with additional tags, including automatic Agent invocations.
+To stop new sends, revoke the identity link, disable the adapter, withdraw
+the grant, remove the declaration or turn off the preview. After a package
+change, review its new bytes, renew consent and supply the new digest.
+Withdrawal cannot recall work already handed to Buzz.
 
-### Check the Buzz side separately
+### Interpret the delivery log
+
+Station reserves the adapter, community, channel, thread, Project, Task and
+revision together in its database before enqueue. Concurrent confirmations
+and later attempts in the same database return `duplicate-delivery` after a
+reservation, even after a restart or grant renewal. Separate Station databases
+do not share this protection.
+
+- `pending` means Station reserved the reply. A crash can leave it pending
+  even if Buzz never saw it.
+- `delivered` requires an outbox receipt or verified echo for the matching
+  event ID. It does not establish that a recipient read the message.
+- `unconfirmed` means Station could not establish delivery, including after
+  a disconnect, transport exception or 12-second acknowledgement timeout.
+
+Inspect the thread and Buzz outbox for pending or uncertain replies. Station
+will not retry them. A newly reviewed revision needs its own confirmation.
+
+### Reproduce the offline checks
+
+From a [prepared Station checkout](development.md#source-prerequisites), run
+the host tests with a simulated provider.
+
+```sh
+npm run test:focused -- src-server/services/chat-apps/__tests__/buzz-outbound.test.ts packages/contracts/src/__tests__/chat-app.test.ts
+```
+
+The optional [probe](../../scripts/probe-buzz-reviewed-task.mjs) runs code
+from a clean, pinned Buzz checkout. Review that source before running it.
+Fetching source and installing dependencies require network access. The
+probe itself uses ephemeral keys, a temporary Station home and a scripted
+relay with two community members. It needs no account or live service.
+
+```sh
+export BUZZ_SRC="$(mktemp -d)"
+git -C "$BUZZ_SRC" init
+git -C "$BUZZ_SRC" fetch --depth=1 https://github.com/block/buzz-app.git d19c28cdfdd21359b304c1b33b32c29cf28e1868
+git -C "$BUZZ_SRC" checkout --detach FETCH_HEAD
+(cd "$BUZZ_SRC" && pnpm install --ignore-scripts --frozen-lockfile --prod)
+node --import tsx scripts/probe-buzz-reviewed-task.mjs
+```
 
 At [Buzz revision d19c28c](https://github.com/block/buzz-app/blob/d19c28cdfdd21359b304c1b33b32c29cf28e1868/docs/plugins.md#stability),
 the preview author types expose a [relay snapshot](https://github.com/block/buzz-app/blob/d19c28cdfdd21359b304c1b33b32c29cf28e1868/src/features/relay/service.ts).
-Inside Buzz, `ctx.relay.snapshot().session.messages.reply(channelId, rootId, text)`
-queues a reply in that session. Community and viewer must match before the
-call. The [reply implementation](https://github.com/block/buzz-app/blob/d19c28cdfdd21359b304c1b33b32c29cf28e1868/src/features/relay/messages.ts#L823)
-returns a local event ID. The [outbox](https://github.com/block/buzz-app/blob/d19c28cdfdd21359b304c1b33b32c29cf28e1868/src/features/relay/outbox.ts#L24)
-tracks acceptance separately.
-
-To reproduce the source check, use a disposable source copy of that revision
-with its pinned dependencies prepared (`pnpm install --ignore-scripts --frozen-lockfile --prod`
-in the copy). From Station export `BUZZ_SRC` to that directory. This probe runs
-the pinned reply implementation with an in-memory outbox. It needs no running
-Buzz app, signer or network connection.
-
-```sh
-node_modules/.bin/esbuild "$BUZZ_SRC/src/features/relay/messages.ts" --bundle --platform=node --format=cjs --define:import.meta.env=undefined --outfile="$BUZZ_SRC/probe.cjs"
-node <<'NODE'
-const assert = require('node:assert/strict')
-const { createMessages } = require(process.env.BUZZ_SRC + '/probe.cjs')
-const root = 'a'.repeat(64)
-const text = 'Reviewed v7 · Open in Station: <https://station.invalid/tasks/result-1>'
-const events = []
-const outbox = {
-  supports: kind => kind === 9,
-  send(event) { events.push(event); return 'local-id' }
-}
-const messages = createMessages(outbox, 'b'.repeat(64), () => undefined,
-  () => [], () => {}, channel => channel === 'review')
-assert.equal(messages.reply('review', root, text), 'local-id')
-assert.throws(() => messages.reply('other', root, text), /write access/)
-assert.throws(() => messages.reply('review', 'bad', text), /valid thread root/)
-assert.deepEqual(events, [{ kind: 9, content: text,
-  tags: [['h', 'review'], ['e', root, '', 'reply']] }])
-NODE
-```
-
-The [Station core](../../src-server/services/chat-apps/chat-app-core.ts) records
-a returned ID as delivered. The negative control demonstrates a false success
-when an adapter returns the enqueue ID while Buzz delivery is unknown.
-Throwing instead records `transport-delivery-failed`, the same outcome as a
-failure before enqueue. Inspect the thread before considering another send.
-Adapter v1 lacks a distinct uncertain receipt and a durable deduplication key.
+The [reply call](https://github.com/block/buzz-app/blob/d19c28cdfdd21359b304c1b33b32c29cf28e1868/src/features/relay/messages.ts#L823)
+returns a local enqueue ID. The probe uses the pinned
+[outbox](https://github.com/block/buzz-app/blob/d19c28cdfdd21359b304c1b33b32c29cf28e1868/src/features/relay/outbox.ts#L77)
+and internal test transport to check one signed reply per case. An
+acknowledgement yields `delivered`, a lost acknowledgement yields
+`unconfirmed`, and reopening the core blocks replay in both cases.
 
 [Buzz plugins run with the user's authority](https://github.com/block/buzz-app/blob/d19c28cdfdd21359b304c1b33b32c29cf28e1868/docs/plugins.md#trust).
-Neither probe establishes a scoped cross-app transport, live identity proof,
-relay acceptance, recipient access or a working operator UI. Those require
-separate validation. Inbound messages and execution require separate review.
+The probe uses internal APIs and fixture identity checks. A scoped public
+cross-app bridge, live membership and identity verification, real relay
+acceptance and recipient access still need validation. Inbound messages
+and execution require separate review.
 
-For an already bound thread the exercise models two operator actions (select
-the version, confirm the displayed destination and message). Manual sharing
-takes four in the same walkthrough (copy the status link, open the thread,
-paste, send). These are step counts excluding setup, with no live usability
-or timing measurement.
+For an already bound thread the walkthrough models two actions (select the
+revision, confirm the displayed reply). Manually sharing takes four (copy
+the status link, open the thread, paste, send). These counts exclude setup.
+No live usability or timing measurement was made.
 
 ## Target: a multi-tenant service on your domain
 

@@ -1,5 +1,9 @@
 # Desktop tray
 
+The [client-only preview](desktop-build.md#client-only-build-preview)
+shows **Remote Station client** and omits local service controls. The
+server actions below apply to the standard desktop build.
+
 The menu bar or system tray controls the **local Station server** for this
 desktop app. Check the server state and owner at the top of the menu. Choose
 **Refresh server status** to check again without waiting for the next poll.
