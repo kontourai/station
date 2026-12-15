@@ -430,6 +430,8 @@
 
     "packages/contracts/src/__tests__/setup-bundle.test.ts",
 
+    "packages/contracts/src/work-item-provider.ts",
+
     "src-server/services/pull-requests/github-pull-request-provider.ts",
 
     "src-server/services/pull-requests/pull-request-identity-read.ts",
@@ -447,6 +449,12 @@
     "src-server/services/pull-requests/github-check-details.ts",
 
     "src-server/services/pull-requests/gitlab-pull-request-provider.ts",
+
+    "packages/contracts/src/work-follow-up.ts",
+
+    "packages/contracts/src/__tests__/work-follow-up.test.ts",
+
+    "src-server/services/projects/work-map.ts",
 
     "packages/contracts/src/project-shared-task.ts",
 

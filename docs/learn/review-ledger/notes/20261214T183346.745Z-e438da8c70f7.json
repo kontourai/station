@@ -1,0 +1,51 @@
+{
+  "revision": "f7e8563bb187a8435c508a8ac169aa7bb74579a4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked Inbox controller selection, the Task list projection and Review tab routing against the existing owners. The new links select open records and leave replies and review writes with the Task workspace.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/home/work-facts.ts","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx","src-ui/src/views/task-workspace/review/__tests__/TaskReviewTab.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the new Plan question parameter and the separate Review preview. The workspace still owns the Plan editor and the anchored discussion.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the shared Inbox hosts, preview state and dismissal split. The new controls open Task-owned requests and save only the observed failed checks locally. The conversation composer and its delivery path stay unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/inbox-dismissals.tsx","src-ui/src/components/chat-dock/useConversationWorkState.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Compared the Task gesture with the shared swipe rules. Dragging disables the transition and release uses the same transform timing and icon animation. The Needs you label remains still.","inputs":["docs/design/motion.md","src-ui/src/components/inbox-row/InboxRow.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the phone Inbox import change. The list still renders inside MobileInboxPanel and existing sheet and back behavior stay in their owners.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the shared Inbox controller against its host authority. Task navigation uses the current selection guard and reviewing checks revalidates authority and failure identity before saving.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Task workspace tab definitions against Plan question navigation. The new link selects a record inside the existing Plan tab.","inputs":["docs/glossary.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings catalog link and grant boundary. Enabling Task Inbox actions grants no new agent operations or permissions.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked Review thread focus and item selection against Screen capture. Creating a capture and admitting a browser session still use the existing Review controls.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Task Inbox actions catalog label, default-off registration and lifecycle record against the existing preview process.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the review acknowledgement against the existing shared Inbox notice, keyboard Undo dispatch and Station change guard. No binding changed.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/inbox-dismissals.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared both Inbox hosts at 390 and 1440 pixels in Chromium, including Compact at 125 percent. The preview reorders Task metadata and reuses the existing Snooze and touch controls. Default chat card behavior stays intact.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the new Task facts against conversation inventory and settlement. The projection adds no agent tool or conversation state.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared Task workspace navigation with the entry guide. The Task row still opens Overview and the preview question shortcut selects Plan. The shared document editor and dispatch controls stay in place.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Plan example and editor against TaskWorkspaceView. Only the preview question target changes focus. The saved brief and default tab contents stay unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Compared the saved Plan example against TaskWorkspaceView. The preview only passes the requested question into Task memory and leaves the pictured shared document unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked preview registration against the attention and settings journeys. This new default-off choice changes no existing preview defaults or campaign completion claims.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the Task list fields and the separate Inbox facts map. The UI consumes existing question counts, Task status and watch holds without changing any contract or workspace projection.","inputs":["docs/reference/contracts.md","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the new Plan target against the shared document and room acceptance boundaries. No membership, document mutation, or collaborative editing path changed.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked Task workspace access and recovery paths. A question link selects Plan under the existing Task read and preserves unavailable-room handling.","inputs":["docs/user/concepts.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced both Chats hosts from typed Task facts through current request reads, guarded Plan and Review navigation, local versioned acknowledgement, Snooze and shared counts. Checked preview off and combined with Task review using Chromium fixtures. No claim of live provider or native device validation.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/inbox-swipe.browser.test.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/inbox-dismissals.tsx","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/utils/inbox-dismissal-store.ts","src-ui/src/views/home/work-facts.ts","src-ui/src/components/chat-dock/InboxGroupList.tsx","src-ui/src/components/chat-dock/TaskInboxAttention.tsx","src-ui/src/views/task-workspace/TaskMemoryPanel.tsx","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Task Inbox actions label and default against registry tests, the lifecycle record and both hosts. Confirmed the separate Task review gate, device scope of failed check acknowledgement and fallback to Overview.","inputs":["docs/user/settings.md","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx","config/feature-previews/task-inbox-actions.json","src-ui/src/components/chat-dock/useConversationWorkState.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that the shared Inbox controller still owns activation in both hosts and gates the new Task actions by current Station authority. Conversation send ownership is unchanged.","inputs":["src-ui/AGENTS.md","src-ui/src/components/chat-dock/useInboxPanelController.ts"]}
+  ]
+}

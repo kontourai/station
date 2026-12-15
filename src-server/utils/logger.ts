@@ -375,6 +375,16 @@ function writeUnredactedStoreLine(
   }
 }
 
+/** Transport diagnostics can carry unknown secrets. Keep them in the local store only. */
+export function redactLogFields(
+  context: Record<string, unknown>,
+): Record<string, unknown> {
+  const shared = Object.hasOwn(context, 'diagnostic')
+    ? { ...context, diagnostic: '[REDACTED]' }
+    : context;
+  return redactDeep(shared) as Record<string, unknown>;
+}
+
 /**
  * Deep-redacts the merged context before it reaches pino. `normalizeContext`
  * runs first so an `Error` context becomes `{ err: <Error instance> }`, and
@@ -386,7 +396,7 @@ function writeUnredactedStoreLine(
 function redactContext(
   context: Record<string, unknown>,
 ): Record<string, unknown> {
-  const redacted = redactDeep(context) as Record<string, unknown>;
+  const redacted = redactLogFields(context);
   // Keep the conventional top-level `err` as an Error instance so Pino's
   // standard serializer continues to emit `type: Error`, after sanitizing it
   // before stdout can observe it. The durable store is written separately
