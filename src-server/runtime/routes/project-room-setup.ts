@@ -14,7 +14,7 @@ import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { currentHomeTransferDevice } from '../../security/home-transfer-request.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
-  isBoundLocalGrantMintedOperator,
+  isCurrentDesktopOperator,
 } from '../../security/runtime-request-security.js';
 import type { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import { unavailable } from '../../services/projects/project-room-mirror-journal.js';
@@ -130,11 +130,7 @@ export function createRoomStandbySetup(deps: Dependencies) {
     if (principal.authority === 'operator-credential')
       return security.verifyOperatorCredential(principal.credential);
     return (
-      principal.authority === 'device-credential' &&
-      isBoundLocalGrantMintedOperator(request) &&
-      security.devicePairing.isLocalGrantMintedCredential(
-        principal.credential,
-      ) &&
+      isCurrentDesktopOperator(request, security) &&
       pairingScopeIncludes(
         security.resolveGrantedScope(principal.credential) ?? '',
         PAIRING_SCOPE_ACCESS_MANAGE,

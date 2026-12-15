@@ -158,6 +158,13 @@ async function fixture() {
     return {
       request,
       mint,
+      revoke(credential: string) {
+        const device = host.security.identifyDevice(credential)!;
+        host.security.devicePairing.revokeDevice(
+          device.id,
+          'operator-credential',
+        );
+      },
       view,
       origin,
       open,
@@ -267,6 +274,28 @@ describe.skipIf(process.platform === 'win32')(
       const grant = f.target.mint('local-grant');
       expect((await f.target.request(f.allow, grant)).status).toBe(200);
       expect(await f.target.view()).toMatchObject({ phase: 'allowing' });
+    });
+    test('revoking the desktop during a destination check blocks installation', async () => {
+      const f = await fixture();
+      await f.save();
+      await f.target.view(f.allow);
+      const review = await f.source.view(f.check);
+      const desktop = f.source.mint('local-grant');
+      const paused = f.hold('check');
+      const start = f.source.request(
+        { kind: 'start', ticket: review.ticket },
+        desktop,
+      );
+      try {
+        await paused.entered;
+        f.source.revoke(desktop);
+      } finally {
+        paused.release();
+      }
+      expect((await start).status).toBe(409);
+      expect(f.installs()).toBe(0);
+      expect(f.source.installed()).toBe(false);
+      expect(f.target.installed()).toBe(false);
     });
     test('requires a current operator on each side, an empty standby and an explicit paired peer', async () => {
       const f = await fixture();
