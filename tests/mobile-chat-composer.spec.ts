@@ -27,6 +27,10 @@ import {
 } from './helpers/chat-shell-fixture';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
+import {
+  profileFiveStreams,
+  replayThreads,
+} from './helpers/five-stream-typing';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   installJourneyProfile,
@@ -73,7 +77,10 @@ const mobileFixtureConversations = new Set([
   'touch-target-conversation',
 ]);
 
-async function mockMobileReadContracts(page: Page) {
+async function mockMobileReadContracts(
+  page: Page,
+  conversations = mobileFixtureConversations,
+) {
   await page.route('**/api/projects/default/chat-defaults', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
@@ -94,16 +101,12 @@ async function mockMobileReadContracts(page: Page) {
     const id = new URL(route.request().url()).searchParams.get(
       'conversationId',
     );
-    if (
-      route.request().method() !== 'GET' ||
-      !id ||
-      !mobileFixtureConversations.has(id)
-    )
+    if (route.request().method() !== 'GET' || !id || !conversations.has(id))
       return rejectUnexpectedFixtureRequest(route);
     return route.fulfill(json({ success: true, data: { runs: [] } }));
   });
 
-  for (const id of mobileFixtureConversations) {
+  for (const id of conversations) {
     await page.route(
       `**/api/orchestration/sessions/${id}/worktree-settlement`,
       (route) =>
@@ -6604,6 +6607,20 @@ for (const history of [
       .poll(async () => (await position()).distance)
       .toBeLessThanOrEqual(32);
     expect(olderReads).toHaveLength(readsBeforePinnedOpen);
+  });
+}
+
+if (process.env.STATION_JOURNEY_PROFILE_DIR) {
+  test('profiles reply typing during five simultaneous streams', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await mockStationChatShell(page);
+    await mockMobileReadContracts(
+      page,
+      new Set([...mobileFixtureConversations, ...replayThreads]),
+    );
+    await profileFiveStreams(page, info);
   });
 }
 

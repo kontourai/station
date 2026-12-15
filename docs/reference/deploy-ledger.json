@@ -1,5 +1,57 @@
 [
   {
+    "timestampUtc": "2026-12-15T17:48:02Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261215.49603016283",
+    "sha": "3f023c50037bddfc2887ccf87b00969d3ea9473e",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/49603016283",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261215.49603016283 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "d9282b789d307dd931064a397a64403c9ae559d7",
+      "groups": {
+        "feat": [
+          "[#6477](https://github.com/kontourai/station/pull/6477) feat(release): ship Linux desktop packages and reuse verified Windows dependencies",
+          "[#6449](https://github.com/kontourai/station/pull/6449) feat(automations): require the assigned human reviewer for team triage runs",
+          "[#6456](https://github.com/kontourai/station/pull/6456) feat(ui): open pending Task requests and review failed checks in Chats",
+          "[#6460](https://github.com/kontourai/station/pull/6460) feat(apps): show plugin walkthroughs and ship the Kontour AI catalog",
+          "[#6404](https://github.com/kontourai/station/pull/6404) feat(tasks): import Project issues directly or refine them in chat",
+          "[#6452](https://github.com/kontourai/station/pull/6452) feat(learning): publish reviewed Task lessons to Project members with source access",
+          "[#6373](https://github.com/kontourai/station/pull/6373) feat(ui): preview separate account, usage and access pages",
+          "[#6439](https://github.com/kontourai/station/pull/6439) feat(devices): add cloud viewing, USB phone reservations and OS keychain storage",
+          "[#6445](https://github.com/kontourai/station/pull/6445) feat(sharing): show who can see a Task before publishing it"
+        ],
+        "fix": [
+          "[#6471](https://github.com/kontourai/station/pull/6471) fix(chat): keep replies in their worktree and recover stalled connections and shell navigation",
+          "[#6495](https://github.com/kontourai/station/pull/6495) fix(deps): resolve patched ws through the GitLab provider transport",
+          "[#6472](https://github.com/kontourai/station/pull/6472) fix(ci): select inline browser fixtures and normalize UI importer paths",
+          "[#6473](https://github.com/kontourai/station/pull/6473) fix(providers): protect saved check results, receipts and diagnostic logs",
+          "[#6466](https://github.com/kontourai/station/pull/6466) fix(devices): keep Station Overview tappable and addresses readable on first open",
+          "[#6496](https://github.com/kontourai/station/pull/6496) fix(desktop): update the Windows archive reader and native TLS and cookie dependencies",
+          "[#6464](https://github.com/kontourai/station/pull/6464) fix(plugins): serve desktop bundles with correct media types and show pane recovery actions",
+          "[#6457](https://github.com/kontourai/station/pull/6457) fix(devices): keep guest access and editing controls together across layouts"
+        ],
+        "ci": [],
+        "docs": [
+          "[#6474](https://github.com/kontourai/station/pull/6474) docs(security): define local agent isolation and guard credential migration",
+          "[#6468](https://github.com/kontourai/station/pull/6468) docs: clarify visual reply access and draft references"
+        ],
+        "other": [
+          "[#6440](https://github.com/kontourai/station/pull/6440) perf(gallery): skip unpublished traces and trim unused axe results",
+          "[#6431](https://github.com/kontourai/station/pull/6431) perf(agents): shorten loaded Browser and Docs tool descriptions"
+        ]
+      },
+      "note": null,
+      "commitCount": 21
+    }
+  },
+  {
     "timestampUtc": "2026-12-15T07:32:05Z",
     "channel": "nightly-desktop",
     "version": "0.2.0-nightly.20261215",
