@@ -162,8 +162,10 @@ and skipping leave the local home unclaimed. Saved Stations and pending
 pairing reviews keep their normal recovery paths.
 
 To add a local Station later, open **Set up on this computer** from the tray
-or Settings → Your Stations. With the preview enabled, **Connect a Station**
-in Manage Stations offers the same choices. The [desktop-shell preview](feature-previews.md#desktop-shell-preview)
+or Settings → General, or under **Your Stations** on the Settings overview.
+The same action appears in **Manage Station → Stations you can open**.
+With the preview enabled, the connection manager dialog also offers local
+setup through **Connect a Station**. The [desktop-shell preview](feature-previews.md#desktop-shell-preview)
 starts off on Stable. The switch lives in the setup dialog.
 
 The [native launcher](../../src-desktop/src/managed_host.rs) asks for

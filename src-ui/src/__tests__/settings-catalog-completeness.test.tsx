@@ -37,6 +37,8 @@ import {
 import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { consumePendingConnectionsModal } from '../lib/connectionModalEvents';
+import * as tauri from '../platform/native/tauriInvoke';
 import type { CoreUpdateCheck } from '../views/settings/CoreUpdateCheck';
 import {
   matchingSettingsRows,
@@ -1295,6 +1297,33 @@ describe('settings catalog completeness', () => {
     ).toEqual({ renderedWithoutCatalog: [], catalogWithoutRendered: [] });
     expect(rendered).toHaveLength(expected.length);
   }
+
+  test.each(['skipped', 'disabled'])(
+    'desktop setup stays reachable from default Settings with no config and preview state %s',
+    async (choice) => {
+      isDesktop = true;
+      configSnapshot = { config: null, dataUpdatedAt: 0 };
+      window.history.replaceState({}, '', '/settings');
+      const invoke = vi.spyOn(tauri, 'invokeTauri').mockResolvedValue(choice);
+      try {
+        consumePendingConnectionsModal();
+        await renderSettings();
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Set up on this computer',
+          }),
+        );
+        expect(consumePendingConnectionsModal()).toEqual({
+          mode: 'desktop-setup',
+        });
+        expect(invoke).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+          action: 'status',
+        });
+      } finally {
+        invoke.mockRestore();
+      }
+    },
+  );
 
   // `useConfigSnapshot` logged the config query's error and
   // returned `config: null` — the same shape an in-flight read has — so the

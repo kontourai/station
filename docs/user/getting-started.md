@@ -25,12 +25,13 @@ If the desktop app shows **Welcome to Station**, choose where to work.
 - **Connect to a Station** uses an address, sign-in link or pairing code.
 - **Skip for now** leaves the app open without installing a local Station.
   To return, choose **Set up on this computer** in the tray or under
-  **Settings → Your Stations**.
+  **Settings → General**. If Settings opens on Overview, look under
+  **Your Stations**.
 
 This screen is available in desktop builds with the local setup preview.
 To change **Local setup preview on this device**, open setup from Settings
-or the tray. With the preview on, **Manage Stations → Connect a Station**
-also offers local setup.
+or the tray. You can also choose **Manage Station → Stations you can open**
+from the Station menu and select **Set up on this computer**.
 
 ### 2. Connect an agent
 
