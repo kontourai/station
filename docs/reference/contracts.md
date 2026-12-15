@@ -3357,6 +3357,12 @@ prevents slug-reuse races and is not authorization. Knowledge Kit's public
 `knowledge.learning/v1` API owns lifecycle transitions; Station's projection is
 not a second store or an inference from raw Knowledge `status`.
 
+A standing Task proposal can opt into `publishToProject: true`. Activation
+must confirm that same audience. `PublishedLessonsView` contains the Project
+ID, readable `PublishedLessonSummary` references and an optional exact
+`PublishedLesson`. It excludes owner evidence text, decision rationale and
+session coordinates. Earlier proposals without the option remain unpublished.
+
 `@kontourai/station-contracts/conversation-context-boundary` extends the existing
 durable boundary with bounded summary and Task-state seeds. Their successor
 cuts earlier model history without deleting the transcript; exact source and

@@ -8160,6 +8160,15 @@ for Task lessons as well as rated responses. Every options object carries `reque
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
 
+Set `publishToProject: true` on both the standing Task proposal and the
+activation intent for member publication. Omit it on both for operator-only
+guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
+list readable revisions. Pass a returned `ref` in place of `undefined` to
+open it. Only `selected` contains wording. A changed Project or substituted
+reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
+selected?)` rechecks on mount, focus and every 30 seconds while active,
+clears the result after a failed read and sets zero inactive retention.
+
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host
 base, authority key, immutable Project, slug, learning id and comparison id.
