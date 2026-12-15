@@ -174,3 +174,16 @@ test('work map links use scoped canonical references', () => {
   );
   expect(trackerUrl('jira:acme.example/ABC-2')).toBeUndefined();
 });
+
+test('a failed lookup offers recovery without exposing upstream diagnostics', async () => {
+  send.mockResolvedValueOnce(
+    Response.json(
+      { success: false, error: 'sensitive-provider-diagnostic' },
+      { status: 422 },
+    ),
+  );
+  view('t');
+  fireEvent.click(screen.getByRole('button', { name: /Check issue/ }));
+  expect(await screen.findByText(/Check the issue key and board/)).toBeTruthy();
+  expect(screen.queryByText(/sensitive-provider-diagnostic/)).toBeNull();
+});

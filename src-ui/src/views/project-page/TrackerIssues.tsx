@@ -20,6 +20,8 @@ import { Dialog } from '../../components/Dialog';
 import { TrackerBrand } from '../../components/icons/TrackerBrand';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { StationUiError } from '../../utils/StationUiError';
+import { describeStationFailure } from '../../utils/stationFailure';
 import './TrackerIssues.css';
 
 const providers = { linear: 'Linear', jira: 'Jira' } as const;
@@ -145,9 +147,26 @@ export default function TrackerIssues({
         body,
       );
       if (response.status === 404)
-        throw Error(
+        throw new StationUiError(
           'Tracker access unavailable. Check the preview, device permissions and Station version.',
         );
+      if (response.status === 400 || response.status === 422) {
+        if (body.op === 'send')
+          throw new StationUiError(
+            'Check the issue and write history before trying again.',
+          );
+        if (body.op === 'configure')
+          throw new StationUiError(
+            'Use a different state for each mapping and an HTTPS address without a path.',
+          );
+        if (body.op === 'preview' || body.op === 'import' || body.op === 'task')
+          throw new StationUiError(
+            'Check the issue key and board, then review the latest issue again.',
+          );
+        throw new StationUiError(
+          'Check the tracker account, board, permissions and host keyring.',
+        );
+      }
       const reply = await readEnvelopeOrThrow<TrackerReply>(response);
       if (!reply || !scope?.isCurrent()) throw Error('Station changed.');
       return reply;
@@ -176,8 +195,7 @@ export default function TrackerIssues({
       if (reply.task && (reply.task.existing || reply.task.briefSaved))
         onOpen?.(reply.task.id);
     } catch (e) {
-      if (scope.isCurrent())
-        setError(e instanceof Error ? e.message : 'Tracker unavailable.');
+      if (scope.isCurrent()) setError(describeStationFailure(e).body);
       if (command.op === 'send') setData(undefined);
     } finally {
       setBusy(false);
