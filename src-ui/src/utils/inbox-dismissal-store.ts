@@ -12,6 +12,7 @@ interface Dismissal {
   updatedAt: number;
   dismissedAt: number;
   attention?: string;
+  reviewedChecks?: string;
   thirdParty?: boolean;
 }
 
@@ -70,6 +71,8 @@ export function readInboxDismissals(
         Number.isFinite(entry.dismissedAt) &&
         (entry.attention === undefined ||
           typeof entry.attention === 'string') &&
+        (entry.reviewedChecks === undefined ||
+          typeof entry.reviewedChecks === 'string') &&
         (entry.thirdParty === undefined ||
           typeof entry.thirdParty === 'boolean')
       ) {
@@ -80,6 +83,7 @@ export function readInboxDismissals(
             updatedAt: entry.updatedAt,
             dismissedAt: entry.dismissedAt,
             attention: entry.attention,
+            reviewedChecks: entry.reviewedChecks,
             thirdParty: entry.thirdParty,
           },
         ]);
@@ -109,6 +113,7 @@ export function dismissInboxItem(
   item: HomeWorkItem,
   facts?: WorkFacts,
   namespace?: string | null,
+  reviewedChecks?: string,
 ) {
   write(
     {
@@ -118,6 +123,7 @@ export function dismissInboxItem(
         updatedAt: item.updatedAt,
         dismissedAt: Date.now(),
         attention: facts?.attention,
+        reviewedChecks,
         thirdParty: item.controlMode === 'read-only-attached' || undefined,
       },
     },
@@ -144,8 +150,13 @@ export function restoreInboxItems(
 export function hasInboxDismissal(
   item: HomeWorkItem,
   entries: InboxDismissals,
+  includeReviewedChecks = true,
 ) {
-  return Object.hasOwn(entries, keyFor(item));
+  const key = keyFor(item);
+  return (
+    Object.hasOwn(entries, key) &&
+    (includeReviewedChecks || entries[key].reviewedChecks === undefined)
+  );
 }
 
 /**
@@ -165,9 +176,20 @@ export function isInboxDismissed(
   item: HomeWorkItem,
   entries: InboxDismissals,
   facts?: WorkFacts,
+  taskInbox = false,
 ) {
   if (!hasInboxDismissal(item, entries)) return false;
   const entry = entries[keyFor(item)];
+  if (
+    taskInbox &&
+    item.kind === 'task' &&
+    item.lifecycleLabel === 'Needs attention'
+  )
+    return (
+      facts?.taskAttention?.kind === 'failed-checks' &&
+      entry.reviewedChecks === facts.taskAttention.version
+    );
+  if (entry.reviewedChecks !== undefined) return false;
   if (entry.thirdParty) return item.controlMode === 'read-only-attached';
   if (facts !== undefined && entry.attention !== facts.attention) return false;
   // A turn the engine opened on its own (background work finishing, a task

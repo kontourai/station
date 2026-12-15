@@ -1,7 +1,7 @@
 import { describeDeviceAccountBinding } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { Input } from '@kontourai/ui/react';
-import { useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { Button } from '../../components/Button';
 import { Tag } from '../../components/Tag';
 
@@ -44,11 +44,10 @@ export function DeviceName({
   device,
   connectedLabel,
   thisDevice,
-  canRename,
   busy,
-  renaming,
+  draft,
+  onDraft,
   error,
-  onStartRename,
   onCancelRename,
   onRename,
 }: {
@@ -56,49 +55,35 @@ export function DeviceName({
   connectedLabel: string;
   /** This browser's own device: marked, so nobody removes it by mistake. */
   thisDevice: boolean;
-  /**
-   * Whether the Station would accept a rename from this browser: Rename is
-   * offered only then, because a refused request is not worth offering. It is
-   * the Station's own answer for this device, not a guess from the tag above.
-   */
-  canRename: boolean;
   busy: boolean;
-  renaming: boolean;
+  draft: string | null;
+  onDraft: (name: string) => void;
   /** Why the last rename was not applied, shown under the field. */
   error: string | null;
-  onStartRename: () => void;
   onCancelRename: () => void;
   /** Resolves true once the Station applied the name. */
   onRename: (name: string) => Promise<boolean>;
 }) {
-  const [draft, setDraft] = useState(device.name);
+  const renaming = draft !== null;
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    if (!renaming) return;
+    const input = form.current?.querySelector('input');
+    input?.focus();
+    input?.select();
+  }, [renaming]);
   if (!renaming)
     return (
       <div className="station-device-name">
         <DeviceIdentity device={device} thisDevice={thisDevice} />
-        <span className="station-device-name__meta">
-          {connectedLabel}
-          {canRename ? (
-            <Button
-              variant="ghost"
-              tone="link"
-              aria-label={`Rename ${device.name}`}
-              disabled={busy}
-              onClick={() => {
-                setDraft(device.name);
-                onStartRename();
-              }}
-            >
-              Rename
-            </Button>
-          ) : null}
-        </span>
+        <span className="station-device-name__meta">{connectedLabel}</span>
       </div>
     );
   const trimmed = draft.trim();
   const inputId = `device-name-${device.id}`;
   return (
     <form
+      ref={form}
       className="station-device-name station-device-name--editing"
       onSubmit={(event) => {
         event.preventDefault();
@@ -109,7 +94,8 @@ export function DeviceName({
         });
       }}
     >
-      <label htmlFor={inputId} className="station-device-name__label">
+      <DeviceIdentity device={device} thisDevice={thisDevice} />
+      <label htmlFor={inputId} className="sr-only">
         New name for {device.name}
       </label>
       <div className="station-device-name__field">
@@ -121,7 +107,7 @@ export function DeviceName({
           invalid={error !== null}
           aria-describedby={error ? `${inputId}-error` : undefined}
           disabled={busy}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => onDraft(event.target.value)}
         />
         <Button type="button" disabled={busy} onClick={onCancelRename}>
           Cancel

@@ -8,6 +8,8 @@ import {
   WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR,
 } from './lib/desktop-server-runtime.mjs';
 
+import { stageWindowsRuntimeInstaller } from './lib/windows-runtime-installer.mjs';
+
 const projectRoot = process.cwd();
 const outputRoot = stageDesktopServerRuntime({
   projectRoot,
@@ -27,6 +29,13 @@ if (process.platform === 'win32') {
   const { maxInstallRootLength } = finalizeWindowsDesktopResourcePaths({
     projectRoot,
   });
+  if (process.env.STATION_WINDOWS_BUNDLE_VERSION) {
+    await stageWindowsRuntimeInstaller(
+      projectRoot,
+      outputRoot,
+      resolve(projectRoot, WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR),
+    );
+  }
   console.log(
     `Windows installer supports installation roots up to ${maxInstallRootLength} characters`,
   );

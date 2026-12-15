@@ -17,6 +17,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import { incompleteDiagnosticReasons } from '../lib/changed-verification-diagnostics.mjs';
+import { directUiComponentImporterTests } from '../lib/dependency-change-scan.mjs';
 import { loadProductLawManifest } from '../lib/product-laws.mjs';
 import { attachCiFastDiagnostics } from '../lib/verification-ci-fast-diagnostics.mjs';
 import { runProductLawGate } from '../product-law-gate.mjs';
@@ -2027,6 +2028,11 @@ setInterval(() => {}, 1000);`,
       expect(localUiImporters?.tests.map(({ path }) => path)).toEqual(
         directPaths,
       );
+      expect(
+        directUiComponentImporterTests(root, [
+          component.replaceAll('/', '\\'),
+        ]).map(({ path }) => path),
+      ).toEqual(directPaths);
       const fits = explicitCount === 30;
       expect(localUiImporters?.disposition).toBe(
         fits ? 'selected' : 'cap-exceeded',
@@ -4188,6 +4194,19 @@ describe('an escalated path also runs its near importers in the hosted plan (#50
   const ciFastReasons = (planned: {
     deferredLanes: Array<{ id: string; reasons: string[] }>;
   }) => planned.deferredLanes.find((lane) => lane.id === 'ci-fast')?.reasons;
+
+  test('hosted planning follows a browser fixture through the sheet to the changed card', async () => {
+    const planned = await plan(
+      ['src-ui/src/components/chat-dock/SessionContextCard.tsx'],
+      fakeDiscovery(() => []),
+    );
+    expect(files(planned)).toContain(
+      'src-ui/src/__tests__/session-context-popover.browser.test.tsx',
+    );
+    expect(files(planned)).not.toContain(
+      'src-ui/src/__tests__/toast-swipe.browser.test.tsx',
+    );
+  });
 
   test('two edges up to 100 suites, else one edge up to 100; an empty set is not selected', () => {
     expect(ESCALATED_IMPORTER_LIMITS).toEqual({ depth1: 100, depth2: 100 });

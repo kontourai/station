@@ -47,7 +47,10 @@ import {
   sharedOrchestrationStreamRetrying,
 } from './sharedStreamListeners';
 import { applyOrchestrationSnapshot } from './snapshotHandlers';
-import { setStreamConnectionState } from './streamConnectionState';
+import {
+  getStreamConnectionState,
+  setStreamConnectionState,
+} from './streamConnectionState';
 import {
   currentStreamAuthorityKey,
   currentStreamQueryClient,
@@ -293,7 +296,7 @@ function announceGeneralEventsResumed(apiBase: string): void {
 }
 
 /**
- * Cuts short the backoff of every live stream that is not parked. For the
+ * Reopens ended streams and cuts short transient backoff. For the
  * health poll's transition into `connected`: after a server restart the poll
  * recovers within its own interval while a stream can be up to thirty seconds
  * into a wait, and neither focus nor `online` fires to end it.
@@ -306,8 +309,14 @@ function announceGeneralEventsResumed(apiBase: string): void {
  */
 export function wakeOrchestrationEventStreams(): void {
   for (const [apiBase, owned] of [...activeSources]) {
-    if (owned.parked || owned.ended || owned.connection.signal.aborted)
+    if (owned.parked) continue;
+    // A route-only outage may never fire online or focus. An ended SDK
+    // loop has no backoff to wake, so replace it for the remaining readers.
+    if (owned.ended || owned.connection.signal.aborted) {
+      if (requestedBases.has(apiBase) && !globalThis.document?.hidden)
+        connectOrchestrationEventStream(apiBase);
       continue;
+    }
     // #6099: retrying a retired connection's scope cannot reach the server.
     if (boundToRetiredConnection(owned)) {
       connectOrchestrationEventStream(apiBase);
@@ -876,6 +885,27 @@ function connectOrchestrationEventStream(
   let receiving = false;
   // Set by a failure; the next open owes general-event listeners a notice.
   let generalEventsMissed = false;
+  // HTTP requests can stay healthy while the event endpoint sends only
+  // keepalives. Those bytes satisfy the SDK's silence watchdog, but cannot
+  // finish a reconnect. Give replay its own progress deadline.
+  let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+  function cancelRecovery() {
+    clearTimeout(recoveryTimer);
+    recoveryTimer = undefined;
+  }
+  function watchRecovery() {
+    cancelRecovery();
+    recoveryTimer = setTimeout(() => {
+      recoveryTimer = undefined;
+      if (
+        activeSources.get(apiBase) !== owned ||
+        owned.parked ||
+        owned.connection.signal.aborted
+      )
+        return;
+      notifyOrchestrationAuthorityChanged(apiBase);
+    }, ORCHESTRATION_STREAM_STALL_TIMEOUT_MS);
+  }
   sharedOrchestrationStreamRetrying(apiBase);
   const authenticatedStream = fetchSSE(
     `${apiBase}/api/orchestration/events${streamModes.get(apiBase) ? '?includeGeneral=1' : ''}`,
@@ -909,6 +939,8 @@ function connectOrchestrationEventStream(
           (station && !station.isCurrent())
         )
           return;
+        if (getStreamConnectionState(apiBase).disruptedSince !== undefined)
+          watchRecovery();
         if (
           streamModes.get(apiBase) &&
           response.headers.get('X-Station-General-Stream') !== '1'
@@ -939,6 +971,12 @@ function connectOrchestrationEventStream(
           setStreamConnectionState(apiBase, 'receiving');
           receiving = true;
         }
+        if (
+          recoveryTimer !== undefined &&
+          (raw.event === SERVER_EVENTS.ORCHESTRATION_EVENT ||
+            raw.event === 'orchestration:snapshot')
+        )
+          watchRecovery();
         if (raw.event === ORCHESTRATION_STREAM_CAUGHT_UP_EVENT) {
           // station#2530 review D6: an empty or malformed body is a legitimate
           // wire shape (an older server, a rolling deploy mid-response) — it
@@ -1024,6 +1062,7 @@ function connectOrchestrationEventStream(
             appliedCursors.set(apiBase, raw.id!);
           }
           requestSessionReadModelRefresh(apiBase);
+          cancelRecovery();
           setStreamConnectionState(apiBase, 'caught-up');
           recordReplayConnection(apiBase, 'caught-up');
         } else if (raw.event === 'orchestration:snapshot') {
@@ -1223,6 +1262,7 @@ function connectOrchestrationEventStream(
         )
           return;
         clearEngineStartWaits(apiBase);
+        cancelRecovery();
         generalEventsMissed = true;
         receiving = false;
         if (setStreamConnectionState(apiBase, 'interrupted'))
@@ -1313,6 +1353,7 @@ function connectOrchestrationEventStream(
   // SDK's catch — without aborting. Either way the connection is gone.
   void authenticatedStream.completed.then(
     () => {
+      cancelRecovery();
       owned.ended = true;
       owned.legacyGeneral?.close();
       owned.legacyGeneral = undefined;
@@ -1325,6 +1366,7 @@ function connectOrchestrationEventStream(
       clearDeferredParkedRetry(owned);
     },
     (error: unknown) => {
+      cancelRecovery();
       owned.ended = true;
       owned.legacyGeneral?.close();
       owned.legacyGeneral = undefined;
@@ -1332,13 +1374,14 @@ function connectOrchestrationEventStream(
       // A retired transport can finish unwinding after its replacement has
       // caught up. Its late failure must not strand that live feed's status.
       if (activeSources.get(apiBase) !== owned) return;
+      if (!owned.parked) watchRecovery();
       sharedOrchestrationStreamFailed(apiBase, error);
       // Not silent: the dock must stop claiming a live feed, and whatever
       // threw is a defect worth seeing. The next recovery signal replaces it.
       if (setStreamConnectionState(apiBase, 'interrupted'))
         recordReplayConnection(apiBase, 'interrupted');
       console.error(
-        '[orchestration] event stream ended unexpectedly; it will be replaced on the next ensure',
+        '[orchestration] event stream ended unexpectedly; waiting to reconnect',
         error,
       );
     },

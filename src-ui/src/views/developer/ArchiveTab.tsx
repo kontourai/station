@@ -1,6 +1,9 @@
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useMutation } from '@tanstack/react-query';
-import { downloadDiagnosticsBundle } from '../settings/diagnostics-download';
+import {
+  DIAGNOSTICS_SHARING_WARNING,
+  downloadDiagnosticsBundle,
+} from '../settings/diagnostics-download';
 
 /**
  * Session archive plus a one-click diagnostics bundle download. Reuses the same
@@ -27,6 +30,7 @@ export default function ArchiveTab({ apiBase }: { apiBase: string }) {
       className="developer-tab developer-tab--archive"
       aria-label="Archive"
     >
+      <p>{DIAGNOSTICS_SHARING_WARNING}</p>
       <div className="developer-tab__header-row">
         <button
           type="button"

@@ -135,9 +135,9 @@ export function validateReleasePlatformMatrix({
       const evidence = cell.evidence;
       if (
         channel === 'nightly' &&
-        ['android', 'macos', 'windows'].includes(platform)
+        ['android', 'linux', 'macos', 'windows'].includes(platform)
       ) {
-        // A matrix invariant for the three cohort cells (a matrix edit cannot
+        // A matrix invariant for the four cohort cells (a matrix edit cannot
         // silently demote either), not a property the cohort derives: the
         // cohort publishes per platform and discloses a partial night (#1774).
         if (cell.requiredForPromotion !== true)

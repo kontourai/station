@@ -1,0 +1,15 @@
+{
+  "revision": "17c57dbad65fc7bec52deb8b78bb31bf728916ac",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the component-style scan and removed only the SDK picker's obsolete dialog and token allowances. The guide's shared controls, read failures and per-file enforcement rules still apply.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the link to the SDK reference against AutoSelectModal and its session picker caller. The optional error element and keyboard behavior leave external authentication, setup and API routing unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the Session picker through AutoSelectModal, PackageDialog and the shared dialog stylesheet. The source scan counted two remaining modal families. Chromium component checks at 390 and 1440 pixels covered list layout and selected metadata in both themes. Physical keyboards on phones were outside this check.","inputs":["docs/guides/responsive-ui.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the picker props, item identity, keyboard selection, loading, error, retained results and clear-search behavior with AutoSelectModal and the Session picker caller. The new error element is optional. Chromium component fixtures exercised search, retained rows and retry. No published package installation was tested.","inputs":["docs/reference/sdk.md","packages/sdk/src/components/AutoSelectModal.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Verified the SDK reference documents the optional picker error element and the shell's Session picker tests exercise the consuming query. SDK import direction and cancellation guidance remain unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

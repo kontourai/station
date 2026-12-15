@@ -58,6 +58,14 @@
 
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
 
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
+    "src-server/runtime/routes/runtime-work-follow-up.ts",
+
+    "config/feature-previews/work-follow-up.json",
+
+    "src-server/services/projects/work-follow-up.ts",
+
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
 
     "tests/task-review.spec.ts",
@@ -73,6 +81,10 @@
     "src-ui/src/components/chat/SessionGoalControl.tsx",
 
     "src-server/services/automation/github-poll.ts",
+
+    "src-server/routes/orchestration/github-issue-import.ts",
+
+    "src-server/services/automation/automation-config-validation.ts",
 
     "packages/agent-runtime/src/turn-retention.ts",
 
@@ -200,7 +212,9 @@
 
     "src-ui/src/components/header/NavigationHistoryControls.tsx",
 
-    "src-server/services/pull-requests/github-feedback-observation.ts",
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/components/chat/SessionOutline.tsx",
 
     "src-ui/src/views/settings/LocalAccountsSection.tsx",
 
@@ -212,7 +226,11 @@
 
     "src-ui/src/__tests__/room-agent-profile.browser.test.tsx",
 
-    "src-ui/src/components/room/RoomAgentProfileDetails.tsx"
+    "src-ui/src/components/room/RoomAgentProfileDetails.tsx",
+
+    "config/feature-previews/task-inbox-actions.json",
+
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
   ],
 
   "checks": [
