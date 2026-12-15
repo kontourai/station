@@ -11,7 +11,7 @@
   margin-block-start: var(--k-space-2);
 }
 .task-markdown :is(h1, h2, h3, h4, h5, h6) {
-  font-size: 1.05em;
+  font-size: var(--k-text-md);
   line-height: 1.35;
 }
 .task-markdown :is(ul, ol) {
@@ -44,7 +44,7 @@
   overflow: auto;
 }
 .task-markdown code {
-  font-size: 0.92em;
+  font-size: var(--k-text-sm);
   background: var(--k-panel-raised);
   border-radius: var(--k-radius-sm);
   padding-inline: var(--k-space-1);
