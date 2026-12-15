@@ -76,3 +76,39 @@ test('replacing a readback provider stops its playback without interrupting dict
   expect(next.cancel).toHaveBeenCalledOnce();
   expect(mic.cancelListening).toHaveBeenCalledOnce();
 });
+
+test('the host retires microphones started directly by plugins without a composer', () => {
+  function microphone(name: string): STTProvider {
+    let listening = false;
+    return {
+      id: 'mic',
+      name,
+      isSupported: true,
+      get state() {
+        return listening ? 'listening' : 'idle';
+      },
+      transcript: '',
+      startListening: () => {
+        listening = true;
+      },
+      stopListening: vi.fn(() => {
+        listening = false;
+      }),
+      subscribe: () => () => {},
+    };
+  }
+  const legacy = microphone('Legacy microphone');
+  const next = microphone('Batch microphone');
+  next.cancelListening = vi.fn();
+  voiceRegistry.registerSTT(legacy);
+  const { unmount } = renderHook(useTTS, { wrapper: VoiceProviderContext });
+  legacy.startListening();
+  act(() => {
+    voiceRegistry.registerSTT(next);
+  });
+  expect(legacy.state).toBe('idle');
+  next.startListening();
+  unmount();
+  expect(next.cancelListening).toHaveBeenCalledOnce();
+  expect(next.stopListening).not.toHaveBeenCalled();
+});

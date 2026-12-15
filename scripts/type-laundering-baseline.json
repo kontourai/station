@@ -1737,24 +1737,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-ui/src/providers/voice/WebSpeechSTTProvider.ts",
-      "rule": "as-any",
-      "fingerprint": "99276b2ec426ee27a470484fea228c72288fad5874a91538ac62ef72cfeb855f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/providers/voice/WebSpeechSTTProvider.ts",
-      "rule": "as-any",
-      "fingerprint": "99276b2ec426ee27a470484fea228c72288fad5874a91538ac62ef72cfeb855f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/providers/voice/WebSpeechSTTProvider.ts",
-      "rule": "as-any",
-      "fingerprint": "fd9dbcf0f1081c575927988bbf6c2edf894b0adab01233714fd15d2ab6eb6955",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-ui/src/utils/downscaleImage.ts",
       "rule": "as-unknown",
       "fingerprint": "758c3cf5ce04dc4af171f4415ff8515367f9ee14aa3f0bab588a21588d835352",

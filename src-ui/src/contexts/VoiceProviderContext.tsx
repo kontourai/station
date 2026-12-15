@@ -19,6 +19,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { useServerCapabilities } from '../hooks/useServerCapabilities';
+import { cancelDictation } from '../providers/voice/dictation';
 import { useLocalSpeechProvider } from '../providers/voice/useLocalSpeechProvider';
 import {
   useDeviceSettings,
@@ -94,7 +95,11 @@ export function VoiceProviderContext({
     [availableTTS, activeTTSId],
   );
 
-  // Readback is shared across composers. Dictation has its own owner in useSTT.
+  // Plugins can start the selected microphone without mounting a composer.
+  React.useEffect(() => {
+    if (activeSTT) return () => cancelDictation(activeSTT);
+  }, [activeSTT]);
+
   React.useEffect(() => {
     if (!activeTTS) return;
     return () => {
