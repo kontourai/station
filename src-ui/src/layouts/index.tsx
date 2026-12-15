@@ -140,9 +140,12 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     pluginRegistry.subscribe,
     pluginRegistry.getLoadStatus,
   );
-  const component = activeTab?.component;
-  const pluginTab =
-    typeof component === 'string' || component?.kind === 'plugin-component';
+  const declared = activeTab?.component;
+  const component =
+    typeof declared === 'string'
+      ? normalizeLayoutComponentRef(declared)
+      : declared;
+  const pluginTab = component?.kind === 'plugin-component';
 
   // The extension registry is deliberately lazy. On a fresh document the
   // project layout can resolve before that chunk has fetched the installed
@@ -178,7 +181,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     pluginTab &&
     loadStatus.state === 'degraded' &&
     (loadStatus.failure === 'registry-unavailable' ||
-      (typeof component !== 'string' &&
+      (typeof declared !== 'string' &&
         loadStatus.failure === 'bundle-load-failure'))
   ) {
     return (
@@ -201,8 +204,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
   let detail = 'This layout tab references a component Station cannot render.';
 
   if (pluginTab) {
-    const name = typeof component === 'string' ? component : component.name;
-    detail = `Plugin layout component "${name}" is not installed or registered.`;
+    detail = `Plugin layout component "${component.name}" is not installed or registered.`;
   } else if (component?.kind === 'builtin-component') {
     detail = `Builtin layout component "${component.name}" is not supported.`;
   } else if (component?.kind === 'mcp-tool-ui') {
