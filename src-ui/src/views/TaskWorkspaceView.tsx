@@ -37,6 +37,7 @@ import {
 } from 'react';
 import {
   AutomationStepList,
+  TeamRunDetails,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
 import { Button } from '../components/Button';
@@ -1500,6 +1501,8 @@ function AutomationMandateSection({
   const { mandate } = automation;
   const fields = mandate.event.fields;
   const action = mandate.action;
+  const team =
+    action.kind === 'dispatch-task' ? action.responsibility : undefined;
   const runUrl = fields['run.html_url'];
   return (
     <section
@@ -1528,6 +1531,17 @@ function AutomationMandateSection({
       <dl className="task-workspace__details">
         <TaskDetail label="Rule" value={mandate.ruleName} />
         <TaskDetail label="Rule ID" value={mandate.ruleId} />
+        {team && mandate.teamRun ? (
+          <WhenAutomationSteps>
+            <TeamRunDetails
+              action={action}
+              trigger={mandate.event.type}
+              sourceId={mandate.sourceId}
+              facts={mandate.teamRun}
+              task
+            />
+          </WhenAutomationSteps>
+        ) : null}
         <TaskDetail
           label="Policy version at start"
           value={mandate.policyFingerprint.slice(0, 12)}
@@ -1569,7 +1583,7 @@ function AutomationMandateSection({
             />
             <TaskDetail
               label="Budget"
-              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}
+              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${team ? `${action.budget.maxWallRuntimeMs / 1000} s` : `${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}`}
             />
           </>
         ) : null}

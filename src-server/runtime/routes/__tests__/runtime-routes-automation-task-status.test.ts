@@ -10,6 +10,7 @@ import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import type { AutomationEpisodeRecord } from '../../../services/automation/automation-ledger.js';
 import {
@@ -272,6 +273,8 @@ describe('configureRuntimeRoutes — Automation episode Task status wiring', () 
       runtimeContext(app, tempDir('station-automation-answer-step-')),
     );
     await result.kitLifecycleReady;
+    // The real startup guard also checks methods registered by middleware.
+    assertRuntimeHttpRouteCoverage(app.routes);
     automation.answers.length = 0;
     const runId = 'a'.repeat(64);
     const waitId = 'b'.repeat(32);
