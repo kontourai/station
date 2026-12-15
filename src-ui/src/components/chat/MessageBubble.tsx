@@ -44,7 +44,7 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import { UserIcon } from '../icons/UserIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { agentAccentStyle } from './agent-message/agentSenderAccent';
 import {
@@ -85,7 +85,7 @@ import {
 } from './message-bubble/visibleContent';
 import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
-import { TaskProposalCard } from './TaskProposalCard';
+import { TaskProposalDetails } from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import type { WithheldTurnActions } from './TurnActionsMenu';
@@ -108,6 +108,11 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadConnectedAnswerBasisAffordance = () =>
   import('./ConnectedAnswerBasisAffordance').then((module) => ({
     default: module.ConnectedAnswerBasisAffordance,
+  }));
+
+const loadTaskProposalCard = () =>
+  import('./TaskProposalCard').then(({ TaskProposalCard }) => ({
+    default: TaskProposalCard,
   }));
 
 const loadTurnActionsMenu = () => import('./TurnActionsMenu');
@@ -1486,12 +1491,26 @@ function MessageBubbleComponent({
             />
           </HostImagesContext.Provider>
           {taskProposal && msg.turnId && answerSessionId && (
-            <TaskProposalCard
-              proposal={taskProposal}
-              sessionId={answerSessionId}
-              conversationId={activeSession.conversationId}
-              turnId={msg.turnId}
-              projectId={activeSession.projectSlug}
+            <LazyBoundary
+              load={loadTaskProposalCard}
+              shareAcrossMounts
+              componentProps={{
+                proposal: taskProposal,
+                sessionId: answerSessionId,
+                conversationId: activeSession.conversationId,
+                turnId: msg.turnId,
+                projectId: activeSession.projectSlug,
+              }}
+              pending={<TaskProposalDetails proposal={taskProposal} />}
+              unavailable={(retry) => (
+                <>
+                  <TaskProposalDetails proposal={taskProposal} />
+                  <LazyBoundaryError
+                    surface={{ id: 'task-proposal', label: 'Task proposal' }}
+                    onRetry={retry}
+                  />
+                </>
+              )}
             />
           )}
         </div>

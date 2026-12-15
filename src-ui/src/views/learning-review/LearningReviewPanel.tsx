@@ -134,6 +134,11 @@ function ProjectLearningReview({
         item.projection.scope.id === projectId,
     ) ?? [];
   const candidate = details?.projection.candidate;
+  const publish =
+    candidate?.state === 'available' &&
+    candidate.value.deploymentTargets.some(
+      (target) => target.kind === 'project-lesson',
+    );
   const refs =
     candidate?.state === 'available'
       ? [
@@ -227,7 +232,11 @@ function ProjectLearningReview({
         break;
       }
       default:
-        intent = { ...base, action: 'activate' };
+        intent = {
+          ...base,
+          action: 'activate',
+          ...(publish ? { publishToProject: true as const } : {}),
+        };
     }
     try {
       await mutate.mutateAsync({ id: details.id, intent });
@@ -340,7 +349,9 @@ function ProjectLearningReview({
               <>
                 <StatusChip>
                   {details.active
-                    ? 'Active learning'
+                    ? publish
+                      ? 'Published to Project members'
+                      : 'Active learning'
                     : details.supersededBy
                       ? 'Superseded'
                       : 'Not active'}
@@ -595,12 +606,18 @@ function ProjectLearningReview({
                     </LearningSelect>
                   </label>
                   {action === 'activate' && (
-                    <LearningAudience slug={slug} projectId={projectId} />
+                    <LearningAudience
+                      slug={slug}
+                      projectId={projectId}
+                      publish={publish}
+                    />
                   )}
                   {action === 'retire' && (
                     <p>
                       Retiring stops future use. Earlier Task briefs keep the
-                      instructions they received.
+                      instructions they received.{' '}
+                      {publish &&
+                        'Members lose access to the lesson. Copies already read or saved remain.'}
                     </p>
                   )}
                   {action === 'evaluate' && (
@@ -735,7 +752,9 @@ function ProjectLearningReview({
                     {mutate.isPending
                       ? 'Waiting for owner'
                       : action === 'activate'
-                        ? 'Activate for Task briefs'
+                        ? publish
+                          ? 'Publish to Project members'
+                          : 'Activate for Task briefs'
                         : 'Submit to owner'}
                   </Button>
                 </form>

@@ -2411,6 +2411,22 @@ within `TASK_RESUME_WINDOW_MS`, under the record bound) that both the server and
 the UI use. `TASK_STATUS_TRANSITIONS` still gives `done` and `canceled` no
 transitions; only `TaskGraphService.resumeTask` leaves `done`.
 
+### Project issue import
+
+The optional `githubIssues` page on `WorkItemsListResponse` carries
+`WorkItemObservation` entries. Under the GitHub issue import preview,
+`githubIssueImport: true` requests an exact check against the Project’s
+repository for a direct start or an accepted proposal. The
+`work-item-provider` helper `proposalGitHubIssueRef(goal)` recognizes a single
+line beginning with `Source: ` followed by a canonical GitHub issue URL.
+The optional `SessionRelations.shapingIssueRef` identifies the issue from
+the opening line of the first person-authored prompt in a shaping Session.
+It takes precedence over a source named in the proposal. The server still
+checks the accepted goal against the original assistant turn.
+A verified repository import uses the same `project-board` provenance and
+one-open-Task rule as an issue from the ready queue. An external reference
+carries no tracker read authority.
+
 ### Task deliverable and work-chat relationships
 
 `task-graph` exports `TaskIdentity` (`taskId`, `taskCreatedAt`),
@@ -2653,6 +2669,10 @@ The mobile-device entry also defines `DeviceLabAccount` for setup,
 `DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
 for display. A slot's optional `usage` contains the daily limit and requested
 minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+The `physical` provider uses the hardware ID in `model` and requires
+`confirmPersistent` when granting or reserving. The `expo` provider uses
+`model: "auto"` and the EAS project ID in `app`. A connection's optional
+`storage` distinguishes OS keyring credentials from private files.
 Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
@@ -3370,6 +3390,12 @@ A missing owner fact stays a typed gap. The immutable Project request header
 prevents slug-reuse races and is not authorization. Knowledge Kit's public
 `knowledge.learning/v1` API owns lifecycle transitions; Station's projection is
 not a second store or an inference from raw Knowledge `status`.
+
+A standing Task proposal can opt into `publishToProject: true`. Activation
+must confirm that same audience. `PublishedLessonsView` contains the Project
+ID, readable `PublishedLessonSummary` references and an optional exact
+`PublishedLesson`. It excludes owner evidence text, decision rationale and
+session coordinates. Earlier proposals without the option remain unpublished.
 
 `@kontourai/station-contracts/conversation-context-boundary` extends the existing
 durable boundary with bounded summary and Task-state seeds. Their successor

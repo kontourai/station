@@ -15,13 +15,10 @@
  *   do not parse (`parseGitHubWorkItemRef`) and are `unsupported`.
  * - Issues only. GitHub's issues API also answers for a pull request number;
  *   such an item is `unsupported`.
- * - This class reads whatever ref it is given. Its callers limit that: Start
- *   Task observes a ref only after the Project's board offered it, and the
- *   Task header, dispatch and `get_task_brief` observe a Task's ref only when
- *   `TaskRecord.workItemProvenance` says it entered through such a board
- *   check (Start Task, or `POST /api/tasks` with a `github:` ref). A board
- *   check is membership in the board's listing at that moment; it does not
- *   prove what the requester may see on GitHub.
+ * - Callers authorize reads. Start Task checks the Project's board. Issue
+ *   import checks the operator and limits search and exact reads to the
+ *   Project's GitHub origin. Both paths can establish the Project provenance
+ *   required by the Task header, dispatch and `get_task_brief`.
  * - Bounded cost (review F8): a caller's `signal` stops the gh process, and
  *   an observed answer is kept in process for `cacheTtlMs` (30 s), keyed by
  *   the ref's `workItemRefKey` and `commentsSince`, so a Session calling
@@ -158,6 +155,67 @@ export class GitHubWorkItemObserver implements WorkItemObserver {
         this.cache.delete(this.cache.keys().next().value!);
     }
     return result;
+  }
+
+  /** Search only open issues of the verified Project origin. Recheck each
+   * returned identity even if GitHub redirects or ignores a qualifier. */
+  async searchOpenIssues(
+    repository: string,
+    query: string,
+    page: number,
+    signal?: AbortSignal,
+  ) {
+    const size = 20;
+    const params = new URLSearchParams({
+      q: [`repo:${repository}`, 'is:issue', 'is:open', query]
+        .filter(Boolean)
+        .join(' '),
+      sort: 'updated',
+      order: 'desc',
+      per_page: String(size),
+      page: String(page),
+    });
+    try {
+      const result = await this.api(`search/issues?${params}`, signal);
+      if (
+        !isRecord(result) ||
+        !Array.isArray(result.items) ||
+        typeof result.total_count !== 'number' ||
+        typeof result.incomplete_results !== 'boolean'
+      )
+        throw new Error();
+      const items = result.items.map((item): WorkItemObservation => {
+        const ref =
+          isRecord(item) && typeof item.html_url === 'string'
+            ? workItemRefFromGitHubIssueUrl(item.html_url)
+            : null;
+        const identity = ref && parseGitHubWorkItemRef(ref);
+        if (
+          !ref ||
+          !identity ||
+          `${identity.owner}/${identity.repo}` !== repository ||
+          !isRecord(item) ||
+          item.pull_request !== undefined ||
+          item.state !== 'open'
+        )
+          throw new Error();
+        return this.toObservation(ref, identity, item);
+      });
+      return {
+        repository,
+        items,
+        hasMore: page * size < Math.min(result.total_count, 1000),
+        partial: result.incomplete_results || result.total_count > 1000,
+      };
+    } catch (error) {
+      if (error instanceof ObservationFailure)
+        throw new Error(error.result.reason);
+      if (isRecord(error) && error.code !== undefined)
+        throw new Error(this.classify(error).reason);
+      throw new Error(
+        'GitHub returned unexpected issues. Refresh or narrow the search.',
+      );
+    }
   }
 
   private async read(

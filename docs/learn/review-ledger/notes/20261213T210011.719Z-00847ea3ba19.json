@@ -1,0 +1,9 @@
+{
+  "revision": "2a7cf796fd1cdac57b0bfc6195a0ca03289e4ace",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The added Your Stations switch instructions are limited to the device preview and leave the Feature previews anchor, enablement rules, permissions and catalog intact.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The added Your Stations switch instructions are limited to the device preview and leave the Feature previews anchor, enablement rules, permissions and catalog intact.","inputs":["docs/user/settings.md"]}
+  ]
+}

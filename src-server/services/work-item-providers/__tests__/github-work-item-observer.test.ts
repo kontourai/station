@@ -45,6 +45,35 @@ describe.skipIf(process.platform === 'win32')('GitHubWorkItemObserver', () => {
     gh = fakeGh.installFakeGh(dir);
   });
 
+  test('searches a bounded page of open issues and refuses results from outside the Project', async () => {
+    const endpoint =
+      'search/issues?q=repo%3Aacme%2Fwidgets+is%3Aissue+is%3Aopen+label%3Abug&sort=updated&order=desc&per_page=20&page=2';
+    const result = {
+      total_count: 55,
+      incomplete_results: false,
+      items: [issue()],
+    };
+    answer(endpoint, result);
+    const reader = observer();
+    await expect(
+      reader.searchOpenIssues('acme/widgets', 'label:bug', 2),
+    ).resolves.toMatchObject({
+      repository: 'acme/widgets',
+      hasMore: true,
+      partial: false,
+      items: [{ workItemRef: REF, title: 'Widgets jam on Tuesdays' }],
+    });
+    answer(endpoint, {
+      ...result,
+      items: [
+        issue({ html_url: 'https://github.com/other/widgets/issues/42' }),
+      ],
+    });
+    await expect(
+      reader.searchOpenIssues('acme/widgets', 'label:bug', 2),
+    ).rejects.toThrow('unexpected issues');
+  });
+
   test('observes an issue through gh api on github.com, from an empty directory, without prompting', async () => {
     answer(ISSUE, issue({ state: 'closed', state_reason: 'completed' }));
     const result = await observer().observeWorkItem(REF);
