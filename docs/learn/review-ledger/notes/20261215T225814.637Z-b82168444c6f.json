@@ -1,0 +1,11 @@
+{
+  "revision": "a44ba88324dc5309a2267580183d8f52d0656b8c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced Enter through the search form and find() to the keyed Project query. The pending button now blocks only repeat submission of the active query. The search syntax, issue review, explicit import and external link choices described in Getting started remain accurate.","inputs":["src-ui/src/views/project-page/GitHubIssueImport.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reproduced a dropped Enter with the initial list loading and confirmed the regression test failed before the fix. All 73 Project Tasks tests passed with the pending check scoped to the submitted text. Reviewed Getting started and Starter work for search, duplicate prevention and Task creation. This change touches only issue search submission.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reproduced a dropped Enter with the initial list loading and confirmed the regression test failed before the fix. All 73 Project Tasks tests passed with the pending check scoped to the submitted text. Reviewed Getting started and Starter work for search, duplicate prevention and Task creation. This change touches only issue search submission.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}
