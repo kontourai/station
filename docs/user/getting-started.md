@@ -776,9 +776,11 @@ so they can include delivery delays.
 - Choose **Pull requests** and group by repository or PR stack. The map uses
   local observations. Refresh reads Station again. Open the PR for a current
   review when status is unavailable or old.
-- Choose **Keep follow-up** on an eligible completed answer or **Add follow-up**
-  in the map. Review the next action before saving. The owner and resume text
-  are private notes. They neither assign work nor send a message.
+- For a completed answer on the current Station, open **More answer actions**
+  and choose **Keep follow-up**. For a chat on another Station, open that
+  Station first. You can also choose **Add follow-up** in the map. Review
+  the next action before saving. The owner and resume text are private
+  notes. Saving them does not assign work or send a message.
 - In **Notifications**, open **Work map** for **Needs attention** across
   Projects. Choose **Notifications** inside the map to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
