@@ -1274,12 +1274,12 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
       .all(sessionId);
     if (!matches.length) return;
     if (matches.length !== 1) return corrupt();
-    const request = this.storedRequest(matches[0]!);
+    const request = storedRequest(matches[0]!);
     const channel = this.db
       .prepare('SELECT * FROM project_room_channels WHERE room_id=?')
       .get(request.roomId);
     if (!channel || request.sessionId !== sessionId) return corrupt();
-    return this.storedChannel(channel).scope.localProjectId;
+    return storedChannel(channel).scope.localProjectId;
   }
 
   bindSession(

@@ -1,0 +1,11 @@
+{
+  "revision": "f44e47ebd106e3f1159ccffd3078ca18b2a7faf1",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked ChatMessageList form submission and draft ownership against the form draft tests. Projection keeps message identities and the sender, result-based draft key and Station scope are unchanged. No new live provider evidence.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced ChatMessageList and TranscriptVirtualizer through the loaded turn previews, keyed jump and reader anchor paths. The shared index preserves the prompt key and recomputes changed turn previews. Focused Chromium reader and turn rail tests passed, including keyboard navigation. The paged directory and approval policy are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/TranscriptVirtualizer.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the inline subagent card amendment against ChatMessageList, child row insertion and background task deduplication. The strip still excludes calls and children already shown when work appears. Focused subagent card and task tests passed. Chat pane routing and historical device findings are unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

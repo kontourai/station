@@ -20,7 +20,11 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-html-replies.test.ts",
 
-    "src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx"
+    "src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx",
+
+    "src-ui/src/components/chat/PublishedHtmlReply.tsx",
+
+    "src-ui/src/components/chat/HtmlReply.tsx"
   ],
 
   "checks": [

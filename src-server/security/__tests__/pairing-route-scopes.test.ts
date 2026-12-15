@@ -960,6 +960,45 @@ describe('external surface capability table (station#2000)', () => {
     );
   });
 
+  test('startup coverage agrees with live classification across HTTP rule families', () => {
+    const routes = EXTERNAL_SURFACE_CAPABILITY_TABLE.filter(
+      (rule) => rule.transport === 'http',
+    ).flatMap(({ method, prefix }) => {
+      const concrete = prefix.replace(/:[^/]+/g, 'example');
+      return [
+        prefix,
+        concrete,
+        `${concrete}/extra`,
+        concrete.replace('/api/', '/api//'),
+      ].map((path) => ({ method: method === '*' ? 'GET' : method, path }));
+    });
+    const expected = new Set<string>();
+    for (const { method, path } of routes) {
+      if (!requiredExternalSurfaceCapability('http', method, path)) {
+        expected.add(`${method} ${path}`);
+      }
+    }
+    expect(findUnclassifiedRuntimeHttpRoutes(routes)).toEqual(
+      [...expected].sort(),
+    );
+  });
+
+  test('checks every ALL method and keeps consent-only routes out of HTTP coverage', () => {
+    expect(
+      findUnclassifiedRuntimeHttpRoutes([
+        { method: 'all', path: '/.well-known/station/v1/pairing/request' },
+        { method: 'POST', path: '/consent/:id/decide' },
+      ]),
+    ).toEqual([
+      'DELETE /.well-known/station/v1/pairing/request',
+      'GET /.well-known/station/v1/pairing/request',
+      'HEAD /.well-known/station/v1/pairing/request',
+      'PATCH /.well-known/station/v1/pairing/request',
+      'POST /consent/:id/decide',
+      'PUT /.well-known/station/v1/pairing/request',
+    ]);
+  });
+
   test('fails closed for an unclassified registered method/path', () => {
     const app = new Hono();
     app.get('/api/system/liveness', () => new Response());
