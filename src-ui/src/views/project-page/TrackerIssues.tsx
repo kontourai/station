@@ -18,6 +18,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { TrackerBrand } from '../../components/icons/TrackerBrand';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import './TrackerIssues.css';
 
@@ -228,8 +229,14 @@ export default function TrackerIssues({
             ))}
           </div>
         )}
-        {busy && <p role="status">Checking tracker…</p>}
-        {error && <p role="alert">{error}</p>}
+        {busy && <SkeletonBlock count={1} label="Checking tracker" />}
+        {error && (
+          <ErrorState
+            variant="compact"
+            title="Tracker request failed"
+            description={error}
+          />
+        )}
         {note && <p role="status">{note}</p>}
         {provider && (
           <fieldset disabled={busy}>
@@ -263,7 +270,7 @@ export default function TrackerIssues({
                 }}
               >
                 <label>
-                  {linear ? 'Workspace slug' : 'Jira Cloud site'}
+                  {linear ? 'Workspace slug' : 'Jira site'}
                   <input
                     name="owner"
                     placeholder={linear ? 'acme' : 'acme.atlassian.net'}
@@ -377,7 +384,11 @@ export default function TrackerIssues({
                           </Button>
                         </form>
                         {data.issues?.length === 0 && (
-                          <p>No matching issues.</p>
+                          <Empty
+                            variant="compact"
+                            label="Nothing matched your search"
+                            description="Try a different title or issue key."
+                          />
                         )}
                         {data.issues?.map((item) => (
                           <Button
@@ -507,7 +518,11 @@ export default function TrackerIssues({
             )}
             {data?.task && !data.task.existing && !data.task.briefSaved && (
               <>
-                <p role="alert">Task created. The brief could not be saved.</p>
+                <ErrorState
+                  variant="compact"
+                  title="Task created without a brief"
+                  description="Open the linked issue to read the description."
+                />
                 <Button onClick={() => onOpen?.(data.task!.id)}>
                   Open Task
                 </Button>

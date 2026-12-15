@@ -1,6 +1,7 @@
 import type { TrackerKind } from '@kontourai/station-contracts/work-item-provider';
 import { lazy, Suspense, useState } from 'react';
 import { Button } from '../../components/Button';
+import { SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
 const TrackerIssues = lazy(() => import('./TrackerIssues'));
@@ -30,7 +31,9 @@ export function TrackerButton({
         {taskId ? 'Review issue' : 'Trackers'}
       </Button>
       {open === identity && (
-        <Suspense fallback={<span role="status">Loading…</span>}>
+        <Suspense
+          fallback={<SkeletonBlock count={1} label="Loading trackers" />}
+        >
           <TrackerIssues
             key={identity}
             slug={slug}
