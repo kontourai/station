@@ -400,6 +400,20 @@ export type AutomationStep = Readonly<{
   }>;
 }>;
 
+/** A grant to a particular human in a shared Project. A new grant needs a new rule edit. */
+export type AutomationTeamMember = Readonly<{
+  principalId: string;
+  revision: number;
+}>;
+
+/** The Project team responsible for a text-only, human-reviewed run. */
+export type AutomationResponsibility = Readonly<{
+  team: string;
+  portableProjectId: string;
+  owner: AutomationTeamMember;
+  reviewer: AutomationTeamMember;
+}>;
+
 export type AutomationAction =
   | Readonly<{
       kind: 'dispatch-task';
@@ -415,6 +429,8 @@ export type AutomationAction =
        * Steps are authority, not an amendment: changing them stops a run.
        */
       steps?: readonly AutomationStep[];
+      /** Operator assignment for stepped rules only. Changes revoke existing runs. */
+      responsibility?: AutomationResponsibility;
       /**
        * The posture the Task's Agent starts under. Omitted means `ask`: an
        * Agent that cannot be told `ask` is refused before any Task is
@@ -437,6 +453,15 @@ export type AutomationAction =
         maxWallRuntimeMs: number;
       }>;
     }>;
+
+/** Names and scheduling limits at rule inspection or Task dispatch. */
+export type AutomationRunFacts = Readonly<{
+  ownerName: string;
+  reviewerName: string;
+  maxStartsPerHour: number;
+  maxActivePerRule: number;
+  maxConcurrentActions: number;
+}>;
 
 /**
  * The immutable authority an automation Task was started under (#4511),
@@ -462,6 +487,8 @@ export type AutomationTaskMandate = Readonly<{
     fields: Readonly<Record<string, string>>;
   }>;
   action: AutomationActionIntent['action'];
+  /** Server-resolved names and launch limits, kept even after a transfer. */
+  teamRun?: AutomationRunFacts;
 }>;
 
 /**
@@ -480,6 +507,8 @@ export const AUTOMATION_REVOCATION_CAUSES = [
   'grant-removed',
   'preview-disabled',
   'project-unavailable',
+  'team-access-changed',
+  'team-policy-unavailable',
   /** The `automation-steps` preview was turned off under a stepped run. */
   'steps-preview-disabled',
 ] as const;
@@ -618,7 +647,7 @@ export type AutomationStepAnswer = Readonly<{
   /** The wait it answered ({@link AutomationStepWait.id}). */
   waitId: string;
   choiceId: string;
-  /** Who chose: the operator the answer route proved in person. */
+  /** The operator or the assigned reviewer proved by the answer route. */
   principalId: string;
   at: string;
 }>;
@@ -1214,6 +1243,8 @@ export type AutomationEpisodeRetry = Readonly<{
 export type AutomationRuleList = Readonly<{
   configurationFingerprint: string;
   rules: readonly AutomationRule[];
+  /** Current assignments by rule. A missing entry on a team rule means access could not be verified. */
+  teamRuns?: Readonly<Record<string, AutomationRunFacts>>;
 }>;
 
 export type AutomationSourceList = Readonly<{

@@ -7,9 +7,6 @@
     "packages/sdk/src/components/AuthStatusBadge.css": {
       "auth-badge": 1
     },
-    "packages/sdk/src/components/AutoSelectModal.css": {
-      "auto-select-modal__badge": 1
-    },
     "packages/sdk/src/components/LayoutHeader.css": {
       "workspace-header__auth-badge": 1
     },

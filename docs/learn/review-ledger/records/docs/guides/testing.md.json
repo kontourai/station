@@ -334,6 +334,10 @@
 
     "scripts/check-queue-failure.mjs",
 
+    "playwright.config.ts",
+
+    "tests/helpers/accessibility.ts",
+
     "scripts/__tests__/gallery-pr-composition.test.ts",
 
     "scripts/lib/gallery-screen-coverage.mjs"

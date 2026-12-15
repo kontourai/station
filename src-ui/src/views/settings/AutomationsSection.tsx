@@ -17,6 +17,7 @@ import {
 import { type ReactNode, useEffect } from 'react';
 import {
   AutomationStepList,
+  TeamRunDetails,
   WhenAutomationSteps,
 } from '../../components/AutomationStepList';
 import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
@@ -340,7 +341,18 @@ export function AutomationsSection() {
                   {ruleSteps(rule) ? (
                     <WhenAutomationSteps>
                       <details className="automations__note">
-                        <summary>Steps</summary>
+                        <summary>
+                          {rule.action.kind === 'dispatch-task' &&
+                          rule.action.responsibility
+                            ? 'Team and steps'
+                            : 'Steps'}
+                        </summary>
+                        <TeamRunDetails
+                          action={rule.action}
+                          trigger={rule.match.type}
+                          sourceId={rule.sourceId}
+                          facts={rules.data?.teamRuns?.[rule.id]}
+                        />
                         <AutomationStepList steps={ruleSteps(rule) ?? []} />
                       </details>
                     </WhenAutomationSteps>

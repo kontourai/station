@@ -490,6 +490,12 @@ described below. The [mint routes](../../src-server/runtime/routes/runtime-route
 and [diagnostics handler](../../src-server/routes/system/diagnostics.ts) show the
 issuance and read boundaries.
 
+Provider checks log transport details in the top-level `diagnostic` field.
+Standard output and redacted log queries replace that field with `[REDACTED]`
+before printing or matching a search. Local operators with unredacted log
+access can still read the stored field. Separately, third-party processes
+can write directly to the captured log. Review the bundle before sharing it.
+
 | variable | default | description |
 |---|---|---|
 | `STATION_LOG_LEVEL` | — | Overrides `app.json`'s `logLevel` for every logger in this process — every `createLogger()` call site resolves it at creation, and a later `app.json` change is pushed to all of them via `setGlobalLogLevel`, not just Station's own root logger. Takes precedence over the configured value, but not over a [managed policy](../guides/managed-policy.md#settings) lock on `logLevel`, which every logger applies instead, including those created before the policy loaded; an invalid value is ignored (falls back to `logLevel`/`"info"`) with a single startup warning. `"fatal"` is not a valid value here — fatal is emit-only, never a configurable filter floor. |

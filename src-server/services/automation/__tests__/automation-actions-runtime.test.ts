@@ -8,6 +8,7 @@ import {
   type AutomationStep,
 } from '@kontourai/station-contracts/automation';
 import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
+import { DEPLOYMENT_AUTHENTICATION_VERSION } from '@kontourai/station-contracts/deployment-authentication';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
@@ -34,7 +35,10 @@ import {
   type SteppedModelProviderResolver,
   steppedRefusalCode,
 } from '../../../providers/stepped-automation.js';
-import { automationOperatorProof } from '../../../routes/operations/automation-operator-proof.js';
+import {
+  automationOperatorProof,
+  automationReviewerProof,
+} from '../../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../../routes/operations/automations.js';
 import {
   createOrchestrationRoutes,
@@ -58,6 +62,10 @@ import {
   UnsupportedModelOptionsError,
 } from '../../execution-target/execution-target-resolver.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import {
+  DeploymentAuthenticationService,
+  deploymentAccountPrincipal,
+} from '../../identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { createRuntimeResourcePostureController } from '../../infra/resource-posture.js';
 import { NotificationService } from '../../notifications/notification-service.js';
@@ -81,6 +89,9 @@ import {
   fixtureAgentStartResolver,
   fixtureTaskAgentSessionResolver,
 } from '../../projects/__tests__/task-dispatch-test-helpers.js';
+import { ProjectManifestStore } from '../../projects/project-manifest-store.js';
+import { ProjectMembershipService } from '../../projects/project-membership-service.js';
+import { ProjectMembershipStore } from '../../projects/project-membership-store.js';
 import { ProjectService } from '../../projects/project-service.js';
 import { createTaskBriefSource } from '../../projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../projects/task-dispatch-composition.js';
@@ -282,9 +293,65 @@ async function realProjects(
   return { storage, service: new ProjectService(storage), create };
 }
 
+async function reviewTeam(home: string, storage: FileStorageAdapter) {
+  const db = new DatabaseSync(join(home, 'membership.sqlite'));
+  cleanup.push(async () => db.close());
+  const membership = new ProjectMembershipService(
+    'station-one',
+    storage,
+    new ProjectManifestStore(join(home, 'station'), storage),
+    new ProjectMembershipStore(db, 'station-one'),
+  );
+  const reviewer = deploymentAccountPrincipal(
+    'https://identity.example.test',
+    'reviewer',
+    'Mira',
+  );
+  const owner = deploymentAccountPrincipal('fixture', 'owner', 'Jo');
+  const authority = (principal: typeof reviewer) => ({
+    current: async () => ({ principal, verifiedEmails: ['jo@example.test'] }),
+    operator: async () => undefined,
+  });
+  const { scope } = await membership.enable(
+    'project',
+    'project',
+    authority(reviewer),
+  );
+  const invite = await membership.invite(
+    scope,
+    {
+      email: 'jo@example.test',
+      role: 'contributor',
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    },
+    authority(reviewer),
+  );
+  await membership.accept(invite.token, authority(owner));
+  return {
+    membership,
+    transfer: () =>
+      membership.transferOwnership(scope, owner.id, authority(reviewer)),
+    assignment: {
+      team: 'Platform',
+      portableProjectId: scope.portableProjectId,
+      owner: { principalId: owner.id, revision: 1 },
+      reviewer: { principalId: reviewer.id, revision: 1 },
+    },
+    setOwner: (revision: number, status: 'active' | 'revoked') =>
+      membership.changeMember(
+        scope,
+        owner.id,
+        revision,
+        { role: 'contributor', status },
+        authority(reviewer),
+      ),
+  };
+}
+
 async function world(
   options: {
     episode?: boolean;
+    team?: boolean;
     newIssue?: boolean;
     /** The durable untrusted-content marks are not wired. */
     untrustedMarksUnavailable?: boolean;
@@ -367,6 +434,8 @@ async function world(
   const real = options.projects
     ? await realProjects(home, options.projects)
     : undefined;
+  const team =
+    options.team && real ? await reviewTeam(home, real.storage) : undefined;
   const projects = real?.service ?? {
     listProjects: () => [{ id: 'project', slug: 'project' }],
   };
@@ -417,6 +486,7 @@ async function world(
             maxWallRuntimeMs: options.maxWallRuntimeMs ?? 60000,
           },
           ...(options.steps ? { steps: options.steps } : {}),
+          ...(team ? { responsibility: team.assignment } : {}),
           ...(options.approvalMode
             ? { approvalMode: options.approvalMode }
             : {}),
@@ -683,6 +753,7 @@ async function world(
           listProjects: () => [...projectIds].map((id) => ({ id, slug: id })),
         },
         featurePreviews: previews,
+        projectMembership: team?.membership,
         newItemsPreview,
         untrustedMarks: () =>
           options.untrustedMarksUnavailable
@@ -846,6 +917,7 @@ async function world(
   });
   return {
     home,
+    team,
     newItemsPreview,
     get controller() {
       return station.controller;
@@ -4879,6 +4951,8 @@ function stepRoutes(
   w: World,
   options: {
     principal?: RoutePrincipal;
+    reviewer?: { principalId: string; current(): boolean };
+    account?: DeploymentAuthenticationService;
     /** The request comes from an agent's tool call. */
     agent?: boolean;
     stepsPreview?: boolean;
@@ -4906,6 +4980,20 @@ function stepRoutes(
               ? branches.disabled()
               : branches.enabled(),
         },
+        teamRuns: (rules) => w.runtime.teamRuns(rules),
+        teamRun: (rule) => w.runtime.teamRun(rule),
+        reviewerSession: options.account
+          ? automationReviewerProof({
+              auth: options.account,
+              memberId: async (request) => {
+                const account = await options.account!.authenticate(request);
+                if (account.kind !== 'authenticated')
+                  throw new Error('No direct sign-in');
+                return account.principal.id;
+              },
+              principalCurrent: () => true,
+            })
+          : async () => options.reviewer,
         answerStep: (input) => w.runtime.answerStep(input),
         steppedEngine: (input) => w.steppedEngine(input),
         operator: automationOperatorProof({
@@ -4923,6 +5011,7 @@ function stepRoutes(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...(options.account ? { Cookie: 'fixture_account=reviewer' } : {}),
         ...(options.agent
           ? {
               [STATION_CONTROL_ORIGIN_HEADER]:
@@ -4932,7 +5021,7 @@ function stepRoutes(
       },
       body: JSON.stringify(body),
     });
-  return { post };
+  return { post, listRules: () => app.request('/automations/rules') };
 }
 
 test.each(['tick', 'answer'] as const)(
@@ -7508,4 +7597,243 @@ test('an amended run keeps its steps: other mandate fields may differ', async ()
   );
   expect((await answer(w, amended, 'yes')).kind).toBe('answered');
   await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(2));
+});
+
+const teamWorld = () =>
+  steppedWorld({ team: true, projects: [{ id: 'project', slug: 'project' }] });
+
+test('only the named Project reviewer can continue the single team Task after redelivery and restart', async () => {
+  const w = await teamWorld();
+  const { assignment } = w.team!;
+  const intent = await waitingAfterStepOne(w);
+  await w.crashAndRestart();
+  expect(w.intake().duplicateLayer).toBe('transport');
+  expect(w.intake(w.firstEvent, 'redelivery').duplicateLayer).toBe('semantic');
+  await w.runtime.tick();
+  expect(w.graph.listTasks().map((task) => task.id)).toEqual([intent.taskId]);
+  expect(stepQuestions(w, intent).map((q) => q.state)).toEqual(['open']);
+  const task = w.graph.readTaskView(intent.taskId!)!;
+  expect(readAutomationTaskProjection(w.ledger, task)?.mandate).toMatchObject({
+    teamRun: {
+      ownerName: 'Jo',
+      reviewerName: 'Mira',
+      maxActivePerRule: 1,
+      maxConcurrentActions: 2,
+    },
+    action: { responsibility: assignment },
+  });
+  const path = runAnswerPath(intent);
+  const body = { waitId: intent.wait!.id, choiceId: 'yes' };
+  const reviewer = {
+    principalId: assignment.reviewer.principalId,
+    current: () => true,
+  };
+  const principal: RoutePrincipal = {
+    kind: 'credential',
+    authority: 'device-credential',
+    source: 'session',
+    credential: 'device',
+    deviceKind: 'device',
+    deviceId: 'review-device',
+  };
+  for (const who of [
+    {},
+    {
+      principal,
+      reviewer: { ...reviewer, principalId: assignment.owner.principalId },
+    },
+    { principal, reviewer, agent: true },
+    { principal: DELEGATION_DEVICE, reviewer },
+    { principal, reviewer: { ...reviewer, current: () => false } },
+  ]) {
+    expect((await stepRoutes(w, who).post(path, body)).status).toBe(403);
+  }
+  expect(w.ledger.readIntent(intent.intentId)?.wait?.answer).toBeUndefined();
+  expect(w.adapter.sends).toHaveLength(0);
+  const verified = {
+    kind: 'authenticated' as const,
+    session: {
+      subject: 'reviewer',
+      displayName: 'Mira',
+      sessionId: 'review-session',
+      authenticatedAt: '2026-09-12T11:00:00.000Z',
+      expiresAt: '2026-09-12T13:00:00.000Z',
+      contacts: [],
+    },
+  };
+  const account = new DeploymentAuthenticationService(
+    {
+      version: DEPLOYMENT_AUTHENTICATION_VERSION,
+      issuer: 'https://identity.example.test',
+      displayName: 'Fixture identity',
+      sessionCookies: ['fixture_account'],
+      endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
+      authenticate: async () => verified,
+      handle: async () => new Response(null, { status: 204 }),
+      isVerifiedSessionCurrent: () => true,
+      sessionReferences: {
+        verify: async () => verified,
+        revoke: async () => {},
+      },
+    },
+    () => Date.parse('2026-09-12T12:00:00.000Z'),
+  );
+  cleanup.push(() => account.close());
+  const { post } = stepRoutes(w, { principal, account });
+  expect((await post(path, body)).status).toBe(200);
+  await vi.waitFor(() => expect(w.adapter.sends).toHaveLength(1));
+  await w.runtime.tick();
+  expect((await post(path, body)).status).toBe(409);
+  await endTurn(w, intent.intentId);
+  await w.runtime.tick();
+  expect(w.ledger.readIntent(intent.intentId)?.stepAnswers).toEqual([
+    expect.objectContaining({
+      principalId: reviewer.principalId,
+      choiceId: 'yes',
+    }),
+  ]);
+  expect(w.graph.readTaskView(task.id)?.status).toBe('review');
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test('removing the accountable member interrupts the running team turn and blocks the Task', async () => {
+  const w = await teamWorld();
+  const intent = await running(w);
+  const interrupts = vi.spyOn(w.service, 'interruptTurn');
+  await w.team!.setOwner(1, 'revoked');
+  await w.runtime.tick();
+  expect(interrupts).toHaveBeenCalledWith(intent.sessionId);
+  expect(w.ledger.readIntent(intent.intentId)?.revocation?.cause).toBe(
+    'team-access-changed',
+  );
+  expect(w.graph.readTaskView(intent.taskId!)?.status).toBe('blocked');
+  expect(w.adapter.sends).toHaveLength(1);
+});
+
+test.each(['restored grant', 'transfer', 'disabled source', 'removed grant'])(
+  'a waiting team run cannot inherit a %s after restart',
+  async (change) => {
+    const w = await teamWorld();
+    const intent = await waitingAfterStepOne(w);
+    const { assignment, setOwner } = w.team!;
+    if (change === 'disabled source') {
+      await w.store.setEnabled({
+        kind: 'source',
+        id: w.source.id,
+        enabled: false,
+        expectedFingerprint: automationConfigurationFingerprint(w.store.read()),
+      });
+    } else if (change === 'removed grant') {
+      const config = w.store.read();
+      writeFileSync(
+        w.store.path,
+        JSON.stringify({
+          ...config,
+          sources: config.sources.map((source) => ({ ...source, grants: [] })),
+        }),
+      );
+    } else if (change === 'transfer') {
+      await w.team!.transfer();
+      await editRule(w, (rule) => ({
+        action: {
+          ...(rule.action as NativeAction),
+          responsibility: {
+            ...assignment,
+            owner: { ...assignment.reviewer, revision: 2 },
+            reviewer: { ...assignment.owner, revision: 2 },
+          },
+        },
+      }));
+      expect(w.runtime.teamRun(w.store.read().rules[0]!)).toMatchObject({
+        ownerName: 'Mira',
+        reviewerName: 'Jo',
+      });
+    } else {
+      await setOwner(1, 'revoked');
+      await setOwner(2, 'active');
+    }
+    await w.crashAndRestart();
+    const reviewer = {
+      principalId: assignment.reviewer.principalId,
+      current: () => true,
+    };
+    const response = await stepRoutes(w, { reviewer }).post(
+      runAnswerPath(intent),
+      { waitId: intent.wait!.id, choiceId: 'yes' },
+    );
+    expect(response.status).toBe(409);
+    await w.runtime.tick();
+    expect(w.ledger.readIntent(intent.intentId)).toMatchObject({
+      state: 'failed',
+      revocation: {
+        cause:
+          change === 'disabled source'
+            ? 'source-disabled'
+            : change === 'removed grant'
+              ? 'team-policy-unavailable'
+              : 'team-access-changed',
+      },
+      mandate: { action: { responsibility: assignment } },
+    });
+    expect(w.graph.readTaskView(intent.taskId!)?.status).toBe('blocked');
+    expect(stepQuestions(w, intent).map((q) => q.state)).toEqual([
+      'open',
+      'retired',
+    ]);
+    expect(w.adapter.sends).toHaveLength(0);
+  },
+);
+
+test('the operator can assign a team only behind the steps preview and cannot enable automatic acceptance', async () => {
+  const w = await teamWorld();
+  const rule = routeRule(w, TWO_STEPS);
+  const assigned = {
+    ...rule,
+    action: { ...rule.action, responsibility: w.team!.assignment },
+  };
+  expect(
+    (
+      await stepRoutes(w, { stepsPreview: false }).post(
+        '/automations/rules',
+        assigned,
+      )
+    ).status,
+  ).toBe(400);
+  const { post, listRules } = stepRoutes(w);
+  expect((await post('/automations/rules', assigned)).status).toBe(201);
+  expect(await (await listRules()).json()).toMatchObject({
+    data: {
+      teamRuns: { [w.rule.id]: { ownerName: 'Jo', reviewerName: 'Mira' } },
+    },
+  });
+  const stale = await post('/automations/rules', {
+    ...assigned,
+    action: {
+      ...assigned.action,
+      responsibility: {
+        ...w.team!.assignment,
+        reviewer: { ...w.team!.assignment.reviewer, revision: 2 },
+      },
+    },
+  });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ code: 'team-access-changed' });
+  const completion = await post('/automations/rules', {
+    ...assigned,
+    episode: {
+      ...QUALIFICATION_RULE.episode,
+      recurringTaskId: 'standing',
+      completeOnRecovery: true,
+    },
+  });
+  expect(completion.status).toBe(409);
+  expect(await completion.json()).toMatchObject({
+    error: expect.stringMatching(/human review/),
+  });
+  await expect(
+    editRule(w, (rule) => {
+      const { responsibility: _team, ...action } = rule.action as NativeAction;
+      return { action };
+    }),
+  ).rejects.toThrow(/Keep the team assignment/);
 });

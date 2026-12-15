@@ -27,6 +27,7 @@ import {
   isGitHubNewItemEventType,
   sourceGrantsRuleAction,
 } from '@kontourai/station-contracts/automation';
+import { z } from 'zod';
 import { isRecord } from '../../utils/is-record.js';
 
 const LIMITS = AUTOMATION_EXECUTION_LIMITS;
@@ -75,6 +76,7 @@ const DISPATCH_KEYS = [
   'approvalMode',
   'budget',
   'steps',
+  'responsibility',
 ] as const;
 const STEP_KEYS = ['id', 'instructions', 'ask'] as const;
 const STEP_ASK_KEYS = ['question', 'choices'] as const;
@@ -417,6 +419,27 @@ function validateSteps(
   });
 }
 
+const teamMember = z
+  .object({
+    principalId: z.string().min(1).max(LIMITS.maxIdLength).startsWith('human:'),
+    revision: z.number().int().positive().safe(),
+  })
+  .strict();
+
+export const automationResponsibilitySchema = z
+  .object({
+    team: z.string().max(LIMITS.maxNameLength).refine(nonBlank),
+    portableProjectId: z.string().max(LIMITS.maxIdLength).refine(nonBlank),
+    owner: teamMember,
+    reviewer: teamMember,
+  })
+  .strict()
+  .refine(
+    ({ owner, reviewer }) =>
+      owner.principalId !== reviewer.principalId &&
+      reviewer.principalId.startsWith('human:deployment:'),
+  );
+
 export function isAutomationAction(value: unknown): value is AutomationAction {
   const problems: string[] = [];
   validateAction(value, 'action', problems);
@@ -490,6 +513,14 @@ function validateAction(
       problems.push(`${where}.budget.${key}: out of range`);
     }
   }
+  if (
+    value.responsibility !== undefined &&
+    (!value.steps ||
+      !automationResponsibilitySchema.safeParse(value.responsibility).success)
+  )
+    problems.push(
+      `${where}: team responsibility requires steps and distinct owner and reviewer memberships`,
+    );
   if (value.steps !== undefined) {
     validateSteps(value.steps, budget.maxTurns, `${where}.steps`, problems);
     // #5869: steps run only on engines that answer in text. Those never ask
@@ -571,6 +602,15 @@ function validateRule(
     validateEpisode(value.episode, type, `${where}.episode`, problems);
   }
   validateAction(value.action, `${where}.action`, problems);
+  if (
+    isRecord(value.action) &&
+    value.action.responsibility !== undefined &&
+    isRecord(value.episode) &&
+    value.episode.completeOnRecovery === true
+  )
+    problems.push(
+      `${where}: a team run requires human review and cannot complete on recovery`,
+    );
   if (
     isRecord(value.episode) &&
     value.episode.completeOnRecovery !== undefined &&
