@@ -65,7 +65,8 @@ class StreamReader {
     this.reader = body.getReader();
   }
   async until(matcher: (text: string) => boolean, timeoutMs = 20_000) {
-    // An abandoned read still consumes the next frame. Cancel only at the deadline.
+    // A read abandoned by a polling timeout can still consume the next
+    // frame. Keep one read in flight and cancel only at the overall deadline.
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -74,10 +75,10 @@ class StreamReader {
     try {
       while (!matcher(this.text)) {
         const next = await this.reader.read();
-        if (next.done)
-          throw new Error(
-            `${timedOut ? 'timeout' : 'stream ended'} before match\n${this.text}`,
-          );
+        if (next.done) {
+          const reason = timedOut ? 'timeout' : 'stream ended before match';
+          throw new Error(`${reason}; got:\n${this.text}`);
+        }
         this.text += this.decoder.decode(next.value, { stream: true });
       }
       return this.text;
