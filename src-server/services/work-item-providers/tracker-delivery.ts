@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type {
   TaskKeptDeclaredPullRequest,
@@ -36,8 +36,6 @@ export const deliveryRequest = z
   .strict();
 type Input = z.infer<typeof deliveryRequest>;
 type Outcome = 'succeeded' | 'rejected' | 'ambiguous';
-const hash = (value: unknown) =>
-  createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const ambiguous =
   'Delivery unconfirmed. Check the tracker before taking further action.';
 const rejected =
@@ -152,7 +150,7 @@ export async function prepareDelivery(
         result: 'Accept and post result',
         status: '',
       }[input.action];
-  const revision = hash([
+  const reviewed = [
     scope.person,
     scope.project,
     task.id,
@@ -167,49 +165,46 @@ export async function prepareDelivery(
     observed.observed,
     action,
     content,
-  ]);
-  const preview: TrackerWritePreview = {
-    destination: ref,
-    actor,
-    action,
-    content,
-    revision,
-  };
-  const key = hash([
-    task.id,
-    task.createdAt,
-    ref,
-    operation,
-    moving ? [task.updatedAt, task.status, from] : content,
-  ]);
+  ];
+  let blocked: string | undefined;
+  const key = hash(
+    'sha256',
+    JSON.stringify([
+      task.id,
+      task.createdAt,
+      ref,
+      operation,
+      moving ? [task.updatedAt, task.status, from] : content,
+    ]),
+  );
   const base = {
     schema_version: WORK_ITEM_MUTATION_SCHEMA_VERSION,
     work_item_ref: observed.work_item_ref,
   } as const;
   let execute: (() => Promise<Outcome>) | undefined;
-  if (moving && !to) preview.blocked = 'This status exists only in Station.';
+  if (moving && !to) blocked = 'This status exists only in Station.';
   else if (moving && !provider.mayEdit)
-    preview.blocked = 'This account lacks repository triage access.';
+    blocked = 'This account lacks repository triage access.';
   else if (
     (input.action === 'result' || to === 'done') &&
     !(await completed(source, task, current))
   )
-    preview.blocked = 'Verify all kept pull requests are merged first.';
+    blocked = 'Verify all kept pull requests are merged first.';
   else if (
     !observed.supported_operations.some((op) => op === operation) ||
     (moving && !from)
   )
-    preview.blocked = 'No verified status mapping or supported operation.';
+    blocked = 'No verified status mapping or supported operation.';
   else if (moving && from === to)
-    preview.blocked = 'The issue already has this status.';
+    blocked = 'The issue already has this status.';
   else if (
     moving &&
     to === 'review' &&
     !(await source.gatesPassed(task, current))
   )
-    preview.blocked = 'Review needs current passing Task gates.';
+    blocked = 'Review needs current passing Task gates.';
   else if (moving && to && !(await provider.hasStatusLabel(to)))
-    preview.blocked =
+    blocked =
       'Could not verify the destination status label in this repository.';
   else if (moving && to && from)
     execute = await provider.prepare({
@@ -226,11 +221,21 @@ export async function prepareDelivery(
       payload: { body: content, idempotency_key: key },
     });
   if (!current()) throw new Error('Tracker access changed.');
-  preview.revision = hash([revision, preview.blocked, latestAttempt]);
+  const preview: TrackerWritePreview = {
+    destination: ref,
+    actor,
+    action,
+    content,
+    blocked,
+    revision: hash(
+      'sha256',
+      JSON.stringify([reviewed, blocked, latestAttempt]),
+    ),
+  };
   return {
     latestAttempt,
     preview,
-    key: preview.blocked ? hash([key, preview.blocked]) : key,
+    key: blocked ? hash('sha256', JSON.stringify([key, blocked])) : key,
     execute,
     current,
   };
@@ -245,13 +250,14 @@ export async function sendDelivery(
   revision: string,
 ) {
   const { preview, execute, current, key } = plan;
+  const { blocked } = preview;
   if (revision !== preview.revision || !current()) return;
   const target: TaskWriteBackTarget = {
     kind: 'tracker',
     system: preview.destination.split(':')[0],
     destination: preview.destination,
     action:
-      (preview.blocked ? 'Skipped · ' : '') +
+      (blocked ? 'Skipped · ' : '') +
       preview.action +
       ' as ' +
       preview.actor.slice(0, 80) +
@@ -301,8 +307,7 @@ export async function sendDelivery(
       ? { state: 'succeeded' }
       : {
           state: 'failed',
-          reason:
-            preview.blocked ?? (result === 'rejected' ? rejected : ambiguous),
+          reason: blocked ?? (result === 'rejected' ? rejected : ambiguous),
         },
   );
   if (settled.ok) return settled.value;
