@@ -239,7 +239,11 @@ describe.skipIf(process.platform === 'win32')(
       }).trim();
     }
 
-    function fixture({ failBaseBuild = false, preflight = false } = {}) {
+    function fixture({
+      failBaseBuild = false,
+      preflight = false,
+      advance = '',
+    } = {}) {
       const root = realpathSync(makeTempDir('station-ui-delta-real-'));
       const repo = join(root, 'repo');
       const bin = join(root, 'bin');
@@ -261,6 +265,24 @@ describe.skipIf(process.platform === 'win32')(
         ).join(''),
       );
       git(repo, ['commit', '-q', '-am', 'head']);
+      const head = git(repo, ['rev-parse', 'HEAD']);
+      let target = baseSha;
+      if (advance) {
+        git(repo, ['checkout', '-q', '--detach', baseSha]);
+        writeFileSync(
+          join(
+            repo,
+            advance === 'conflict' ? 'src-ui/app.js' : 'src-ui/base.js',
+          ),
+          'from-main',
+        );
+        git(repo, ['add', '.']);
+        git(repo, ['commit', '-q', '-m', 'advance base']);
+        target = git(repo, ['rev-parse', 'HEAD']);
+        git(repo, ['update-ref', 'refs/remotes/origin/main', target]);
+        git(repo, ['checkout', '-q', '--detach', head]);
+      }
+      writeFileSync(log, '');
       writeFileSync(
         join(bin, 'npm'),
         [
@@ -272,6 +294,9 @@ describe.skipIf(process.platform === 'win32')(
           '    echo regression=true >> "$GITHUB_OUTPUT"',
           '    exit 1 ;;',
           '  *build:ui*)',
+          ...(advance
+            ? ['    test "$(cat src-ui/base.js)" = from-main || exit 44']
+            : []),
           ...(failBaseBuild
             ? [
                 `    if [ "$(pwd -P)" != ${JSON.stringify(repo)} ]; then exit 7; fi`,
@@ -295,6 +320,7 @@ describe.skipIf(process.platform === 'win32')(
           ...process.env,
           PATH: `${bin}:${process.env.PATH ?? ''}`,
           GITHUB_EVENT_NAME: preflight ? 'pull_request_target' : '',
+          GITHUB_BASE_REF: preflight ? 'main' : '',
           RUNNER_TEMP: runnerTemp,
           GITHUB_OUTPUT: join(root, 'output'),
           STATION_UI_BUNDLE_DELTA_BASE: baseSha,
@@ -306,15 +332,16 @@ describe.skipIf(process.platform === 'win32')(
       const calls = readFileSync(log, 'utf8')
         .trim()
         .split('\n')
+        .filter(Boolean)
         .map((line) => {
           const [cwd, budget, dir, args] = line.split('|');
           return { cwd, budget, dir, args };
         });
       const baseRoot = join(
         runnerTemp,
-        `station-ui-bundle-base-${baseSha.slice(0, 12)}`,
+        `station-ui-bundle-base-${target.slice(0, 12)}`,
       );
-      return { repo, result, calls, baseRoot, baseSha };
+      return { repo, result, calls, baseRoot, baseSha, target, head };
     }
 
     it('installs and builds both sides with build:ui in observe mode, base in its own worktree', () => {
@@ -373,6 +400,47 @@ describe.skipIf(process.platform === 'win32')(
       );
       expect(result.stdout).toContain('UI entry bundle: JS +');
       expect(existsSync(baseRoot)).toBe(false);
+    });
+
+    it('builds the fetched main and its composition with the PR exactly once each', () => {
+      const { repo, result, calls, baseRoot, target, head } = fixture({
+        preflight: true,
+        advance: 'clean',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain(`gzip vs PR base ${target.slice(0, 12)}`);
+      expect(result.stdout).toContain('UI entry bundle: JS +');
+      const candidate = calls[0].cwd;
+      expect(candidate).not.toBe(repo);
+      expect(calls.map((c) => c.cwd)).toEqual([
+        candidate,
+        candidate,
+        baseRoot,
+        baseRoot,
+        candidate,
+        candidate,
+      ]);
+      expect(calls[5].args).toBe(
+        `run ui:first-paint -- ${baseRoot}/dist-ui-delta ${candidate}/dist-ui-delta`,
+      );
+      expect(readFileSync(join(repo, '..', 'output'), 'utf8')).toBe(
+        'regression=true\n',
+      );
+      expect(existsSync(candidate)).toBe(false);
+      expect(existsSync(baseRoot)).toBe(false);
+      expect(git(repo, ['rev-parse', 'HEAD'])).toBe(head);
+      expect(git(repo, ['status', '--porcelain'])).toBe('');
+    });
+
+    it('does not measure a stale head when main conflicts with the PR', () => {
+      const { result, calls, repo } = fixture({
+        preflight: true,
+        advance: 'conflict',
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('could not compose the PR with its base');
+      expect(calls).toEqual([]);
+      expect(existsSync(join(repo, '..', 'output'))).toBe(false);
     });
 
     it('removes the base worktree and reports why when the base build fails', () => {

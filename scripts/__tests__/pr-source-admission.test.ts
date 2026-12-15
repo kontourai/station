@@ -18,12 +18,54 @@ type Mergeable = boolean | null;
 async function withGithub<T>(
   mergeable: Mergeable | (() => Mergeable),
   run: (url: string, requests: () => number) => Promise<T>,
-  options: { failPulls?: boolean; moveOnSecondRead?: 'head' | 'base' } = {},
+  options: {
+    locked?: string;
+    failPulls?: boolean;
+    moveOnSecondRead?: 'head' | 'base';
+  } = {},
 ) {
   let pullReads = 0;
   const server = createServer((request, response) => {
     response.setHeader('content-type', 'application/json');
-    if (request.url?.endsWith('/git/ref/heads/main')) {
+    if (options.locked && request.url?.endsWith(`?ref=${head}`)) {
+      const files = new Map([
+        [
+          'pnpm-lock.yaml',
+          [
+            "lockfileVersion: '9.0'",
+            'importers:',
+            '',
+            '  .:',
+            '    dependencies:',
+            '      koffi:',
+            '        specifier: 3.5.0',
+            `        version: ${options.locked}`,
+            '',
+          ].join('\n'),
+        ],
+        [
+          'config/dependency-lifecycle-allowlist.json',
+          JSON.stringify({
+            entries: [
+              {
+                name: 'koffi',
+                version: '3.3.8',
+                lock: 'pnpm-lock.yaml',
+                path: 'node_modules/koffi',
+              },
+            ],
+          }),
+        ],
+      ]);
+      const text = files.get(request.url.split('/contents/')[1]?.split('?')[0]);
+      response.end(
+        JSON.stringify({
+          type: 'file',
+          encoding: 'base64',
+          content: Buffer.from(text ?? '').toString('base64'),
+        }),
+      );
+    } else if (request.url?.endsWith('/git/ref/heads/main')) {
       response.end(
         JSON.stringify({
           ref: 'refs/heads/main',
@@ -114,6 +156,31 @@ function environment(
 }
 
 const noWait = { sleep: async () => {}, retryMs: 0 };
+
+test.each([
+  ['stale approval', '3.5.0', false],
+  ['matching approval', '3.3.8', true],
+  ['unavailable contents', undefined, true],
+] as const)(
+  'Dependabot admission uses both files at the event head for %s',
+  async (_, locked, admitted) => {
+    await withGithub(
+      true,
+      async (url, reads) => {
+        const env = environment(
+          url,
+          {},
+          { user: { login: 'dependabot[bot]' } },
+        );
+        const verdict = await admitPullRequest({ env, ...noWait });
+        expect(verdict.admitted).toBe(admitted);
+        if (!admitted) expect(verdict.reason).toBe('lifecycle-version-drift');
+        expect(reads()).toBe(admitted ? 2 : 0);
+      },
+      { locked },
+    );
+  },
+);
 
 test('a conflict confirmed by a second observation is deferred', async () => {
   await withGithub(false, async (url, reads) => {
@@ -274,31 +341,46 @@ test.each([
 });
 
 test.each([
-  ['conflict', false, 1, 'admitted=false'],
+  ['conflict', false, 1, 'reason=conflict'],
+  ['drift', true, 1, 'reason=lifecycle-version-drift'],
   ['mergeable', true, 0, 'admitted=true'],
 ] as const)(
   'the CLI exits with the admission verdict: %s',
   async (_name, mergeable, expected, output) => {
-    await withGithub(mergeable, async (url) => {
-      const outputPath = join(temp('pr-admission-output-'), 'output');
-      writeFileSync(outputPath, '');
-      const child = spawn(
-        process.execPath,
-        ['scripts/pr-source-admission.mjs'],
-        {
-          windowsHide: true,
-          timeout: 20000,
-          stdio: 'ignore',
-          env: { ...environment(url), GITHUB_OUTPUT: outputPath },
-        },
-      );
-      const code = await new Promise<number | null>((resolve, reject) => {
-        child.once('error', reject);
-        child.once('exit', resolve);
-      });
-      expect(code).toBe(expected);
-      expect(readFileSync(outputPath, 'utf8')).toContain(output);
-    });
+    const drift = _name === 'drift';
+    await withGithub(
+      mergeable,
+      async (url) => {
+        const outputPath = join(temp('pr-admission-output-'), 'output');
+        writeFileSync(outputPath, '');
+        const child = spawn(
+          process.execPath,
+          ['scripts/pr-source-admission.mjs'],
+          {
+            windowsHide: true,
+            timeout: 20000,
+            stdio: 'ignore',
+            env: {
+              ...environment(
+                url,
+                {},
+                drift ? { user: { login: 'dependabot[bot]' } } : {},
+              ),
+              GITHUB_OUTPUT: outputPath,
+            },
+          },
+        );
+        const code = await new Promise<number | null>((resolve, reject) => {
+          child.once('error', reject);
+          child.once('exit', resolve);
+        });
+        expect(code).toBe(expected);
+        const result = readFileSync(outputPath, 'utf8');
+        expect(result).toContain(output);
+        expect(result).toContain(`admitted=${expected === 0}`);
+      },
+      drift ? { locked: '3.5.0' } : {},
+    );
   },
 );
 

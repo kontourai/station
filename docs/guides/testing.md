@@ -1140,7 +1140,7 @@ by the `PR source admission` job (`scripts/pr-source-admission.mjs`) before the
 plan, shards and statics run, because it cannot merge and that work would be
 discarded. Only the job's explicit `admitted=false` output defers: mergeability
 still being computed, an API failure or the job failing to start admit the run.
-A deferred run fails `fast-checks` with the annotation naming the conflict. The
+A conflict fails `fast-checks` with an annotation naming the conflict. The
 pre-push hook warns about the same conflict before the push, against the
 `origin/main` the checkout last fetched (`scripts/prepush-main-conflict.mjs`);
 that `main` may be stale, so the warning never refuses a push. Merge `main`
@@ -1148,6 +1148,13 @@ that `main` may be stale, so the warning never refuses a push. Merge `main`
 the conflict without a head change, use "Re-run failed jobs" on the run: the
 source-policy publisher reads each run's newest attempt, so the rerun supersedes
 the deferred verdict. Merge-queue, dispatch and push runs never evaluate it.
+
+For same-repository Dependabot PRs, source admission also reads the lockfile
+and lifecycle approvals at the event's head SHA. A confirmed root version
+mismatch fails admission before the plan, shards and statics. Review the
+[dependency change](dependency-security.md#lifecycle-scripts-are-reviewed-capabilities)
+and push the correction. If the files are unavailable, normal checks run.
+Independent workflows can still start and enforce the frozen install checks.
 
 #### Heavy checks when armed
 
