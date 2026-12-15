@@ -135,6 +135,12 @@ export class FeaturePreviewRegistry {
         'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
     });
     this.rememberConsumer({
+      id: 'task-inbox-actions',
+      label: 'Task Inbox actions',
+      description:
+        'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
+    });
+    this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description:
