@@ -1,0 +1,7 @@
+{
+  "revision": "99ff7d5a7fb9f9bbc02dfe632514a43556bdd504",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the merged guest admin view and tests. An unknown browser grant offers refresh without a write or lost-access transition. A changed Station dismisses the old confirmation. Local-only guests retain permitted member management without invitation, discussion link or operator setup controls.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/__tests__/GuestProjectAccessView.test.tsx"]}
+  ]
+}
