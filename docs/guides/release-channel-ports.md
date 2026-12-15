@@ -98,6 +98,11 @@ yet apply those additional Nightly admission guards to Stable.
 
 ## Prebuilt archives and source releases
 
+The rolling manifest stays on schema 2. New installers also recognize
+the [schema 3 companion](releasing.md#desktop-compatibility-for-host-releases)
+with a signed minimum client protocol. The archive provenance file has
+its own, independent schema version.
+
 A signed public manifest (schema 2) names prebuilt server archives by
 platform (`station-server-<os>-<arch>`). The shell installer supports macOS
 and Linux on x64 or arm64 and requires a matching tar.gz artifact and a

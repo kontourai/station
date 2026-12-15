@@ -239,9 +239,16 @@ only a new uniquely named notes file, plus a record edit if the dependency list
 really changes. It refuses empty notes, unknown paths, invalid or duplicate
 sources, uncommitted reviewed inputs, captures whose image identity changed, and
 an `--input` that no record or capture cites.
-It validates the entire batch before writing. New records still need their
-kind, state, summary and limits decided by a reviewer. A deliberate review of
-unchanged inputs is allowed (`--rereview` remains accepted for compatibility).
+
+Before writing notes, the command validates the entire batch and checks
+generated release pages against the deploy ledger. Matching Nightly output
+needs no manual review. A changed renderer still needs review. The closing
+report lists stale reviews across the repository, including changes outside
+the batch.
+
+A reviewer decides each new record's kind, state, summary and limits.
+You can also record a deliberate review of unchanged inputs. The command
+still accepts `--rereview` for compatibility.
 `--verify-bindings` applies only to legacy digest records; path-only records
 have no bindings to verify.
 

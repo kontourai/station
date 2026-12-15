@@ -334,7 +334,9 @@
 
     "scripts/check-queue-failure.mjs",
 
-    "scripts/__tests__/gallery-pr-composition.test.ts"
+    "scripts/__tests__/gallery-pr-composition.test.ts",
+
+    "scripts/lib/gallery-screen-coverage.mjs"
   ],
 
   "checks": [

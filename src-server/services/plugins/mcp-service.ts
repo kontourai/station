@@ -1675,7 +1675,12 @@ export class MCPService {
     {
       openOnly = false,
       signal,
-    }: { openOnly?: boolean; signal?: AbortSignal } = {},
+      expectedPlugin,
+    }: {
+      openOnly?: boolean;
+      signal?: AbortSignal;
+      expectedPlugin?: ToolDef;
+    } = {},
   ): Promise<T> {
     signal?.throwIfAborted();
     const claim = this.mcpCustody.acquire(serverId, 'app');
@@ -1692,7 +1697,18 @@ export class MCPService {
     };
     let failed = false;
     try {
-      const def = await this.configLoader.loadIntegration(serverId);
+      const loaded = expectedPlugin
+        ? await this.configLoader.loadIntegrationWithOwnership(serverId)
+        : undefined;
+      if (
+        expectedPlugin &&
+        (!loaded?.contributed ||
+          !sameMCPConnectionDefinition(expectedPlugin, loaded.definition))
+      )
+        throw new MCPLocalCustodyError('stale');
+      const def =
+        loaded?.definition ??
+        (await this.configLoader.loadIntegration(serverId));
       signal?.throwIfAborted();
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
       if (def.enabled === false) {
@@ -1971,6 +1987,42 @@ export class MCPService {
         truncated: truncated || undefined,
       };
     });
+  }
+
+  /** The model audience is independent of the App audience. Revalidate
+   * the connection lease after the gateway checks the live grant. */
+  async withPluginTools<T>(
+    expectedPlugin: ToolDef,
+    signal: AbortSignal,
+    use: (
+      tools: MCPConnection['tools'],
+      call: (name: string, args: Record<string, unknown>) => Promise<unknown>,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const serverId = expectedPlugin.id;
+    return this.withMcpConnection(
+      serverId,
+      'tool-call',
+      async (connection, assertCurrent) => {
+        const tools = connection.tools.filter((tool) =>
+          isMCPAppsToolVisibleTo(tool, 'model'),
+        );
+        return use(tools, async (name, args) => {
+          assertCurrent();
+          const result = await connection.client.callTool({
+            name,
+            arguments: args,
+          });
+          return requireToolServerResult(
+            result,
+            'tool-call',
+            serverId,
+            this.logger,
+          );
+        });
+      },
+      { signal, expectedPlugin },
+    );
   }
 
   /**

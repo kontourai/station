@@ -12,9 +12,14 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  renderLedgerMarkdown,
+  renderWhatsNewMarkdown,
+} from '../deploy-ledger.mjs';
+import {
   REVIEW_LEDGER_DIR,
   recordFile,
   serializeNotesFile,
+  serializeRecordFile,
 } from '../lib/review-ledger-store.mjs';
 import {
   check,
@@ -780,6 +785,91 @@ describe('input review notes', () => {
     const replay = check(f.root, strict);
     expect(replay.status).toBe(1);
     expect(blockedChanges(replay)).toEqual({ 'docs/map.md': ['docs/map.md'] });
+  });
+
+  it('validates Nightly projections before writing and still reports a changed renderer', () => {
+    const f = pathOnlyFixture();
+    const data = 'docs/reference/deploy-ledger.json';
+    const renderer = 'scripts/deploy-ledger.mjs';
+    const validator = 'scripts/lib/documentation-review.mjs';
+    const pages = [
+      ['docs/reference/deploy-ledger.md', renderLedgerMarkdown],
+      ['docs/user/whats-new.md', renderWhatsNewMarkdown],
+    ] as const;
+    f.write(data, '[]');
+    for (const owner of [renderer, validator]) f.write(owner, '// original');
+    for (const [path, render] of pages) {
+      f.write(path, render({ entries: [], githubRepo: 'kontourai/station' }));
+      f.write(
+        recordFile(path),
+        serializeRecordFile({
+          path,
+          kind: 'generated',
+          state: 'source-reviewed',
+          summary: 'Release projection.',
+          limits: 'Fixture only.',
+          sources: [data, renderer, validator],
+          checks: ['Inspected generation.'],
+        }),
+      );
+    }
+    commit(f.root, 'add generated records');
+    for (const [path] of pages)
+      expect(
+        record_(f.root, [path, '--note', 'Checked generator.']).status,
+      ).toBe(0);
+    commit(f.root, 'review generators');
+    const entries = [
+      {
+        timestampUtc: '2026-08-20T09:00:00Z',
+        channel: 'nightly-android',
+        version: '0.1.2-nightly.2431',
+        sha: 'a'.repeat(40),
+        workflowRunUrl: null,
+        artifacts: ['fixture'],
+        gateResult: 'fixture',
+        changelog: {
+          previousSha: null,
+          commitCount: 1,
+          groups: { fix: ['Fixture release'] },
+        },
+      },
+    ];
+    f.write(data, JSON.stringify(entries));
+    for (const [path, render] of pages)
+      f.write(path, render({ entries, githubRepo: 'kontourai/station' }));
+    f.write('src/c.ts', C_CHANGED);
+    commit(f.root, 'rewrite ledger data and edit an unrelated input');
+    const [whatsNew] = pages[1];
+    const valid = f.read(whatsNew);
+    const before = notesFiles(f.root);
+    expect(valid).toContain('Fixture release');
+    f.write(whatsNew, `${valid}Unexpected edit`);
+    const failed = record_(f.root, [
+      '--input',
+      'src/c.ts',
+      '--note',
+      'Checked c1.',
+    ]);
+    expect(failed.status).toBe(1);
+    expect(failed.error).toMatchObject({
+      message: expect.stringContaining('does not match its captured data'),
+    });
+    expect(notesFiles(f.root)).toEqual(before);
+    f.write(whatsNew, valid);
+    expect(recordInput(f, 'src/c.ts', 'Checked c1.').dependents).toEqual([]);
+    expect(check(f.root, strict).status).toBe(0);
+    commit(f.root, 'record unrelated note');
+    f.write(renderer, '// changed renderer');
+    f.write('src/d.ts', 'export const d = 2;\n');
+    commit(f.root, 'edit generator and a different input');
+    const expected = pages.map(([path]) => ({ path, changed: [renderer] }));
+    expect(recordInput(f, 'src/d.ts', 'Checked d.').dependents).toEqual(
+      expected,
+    );
+    expect(blockedChanges(check(f.root, strict))).toEqual(
+      Object.fromEntries(expected.map(({ path, changed }) => [path, changed])),
+    );
   });
 
   it('does not cover a different changed input, and the closing report matches the check', () => {

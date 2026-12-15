@@ -49,8 +49,25 @@ function rowFailed(row: ChildTranscriptRow): boolean {
  */
 export function transcriptTurnLandmarks(
   rows: readonly ChildTranscriptRow[],
+  previous?: {
+    rows: readonly ChildTranscriptRow[];
+    landmarks: readonly TranscriptTurnLandmark[];
+  },
 ): readonly TranscriptTurnLandmark[] {
+  // Reuse only turns whose following prompt also survived. Removing that
+  // prompt could merge its replies into the preceding turn.
+  let start = 0;
   const landmarks: TranscriptTurnLandmark[] = [];
+  if (previous) {
+    let prefix = 0;
+    while (prefix < rows.length && rows[prefix] === previous.rows[prefix])
+      prefix++;
+    for (const landmark of previous.landmarks) {
+      if (landmark.endRowIndex >= prefix) break;
+      landmarks.push(landmark);
+      start = landmark.endRowIndex;
+    }
+  }
   let open:
     | {
         rowId: string;
@@ -78,7 +95,8 @@ export function transcriptTurnLandmarks(
           : {}),
     });
   };
-  rows.forEach((row, index) => {
+  for (let index = start; index < rows.length; index++) {
+    const row = rows[index]!;
     if (row.kind === 'message:user') {
       close(index);
       open = {
@@ -91,17 +109,17 @@ export function transcriptTurnLandmarks(
         failed: false,
         subagent: false,
       };
-      return;
+      continue;
     }
-    if (!open) return;
+    if (!open) continue;
     if (row.kind === 'subagent') {
       open.subagent = true;
-      return;
+      continue;
     }
     if (rowFailed(row)) open.failed = true;
     if (!open.reply && row.kind === 'message:assistant')
       open.reply = compactTurnText(textOf(row.message), REPLY_EXCERPT);
-  });
+  }
   close(rows.length);
   return landmarks;
 }

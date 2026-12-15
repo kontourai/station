@@ -250,6 +250,7 @@ interface CodexAdapterOptions {
   }) => Promise<
     import('../../runtime/mcp/station-control-in-process.js').CodexBoundToolServer
   >;
+  resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   resolveMcpOAuth?: EngineMcpOAuthResolver;
   processFactory?: (
     appHomeEnv?: Record<string, string>,
@@ -3466,6 +3467,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         stationControlMcpUrl,
         stationKnowledgeMcpUrl,
         oauthTokens,
+        await this.options.resolvePluginGateways?.(input),
       );
     // Codex re-lists a server's tools after `load_tool_family` only with this
     // feature on (`npm run qualify:tool-disclosure`). It rides the same

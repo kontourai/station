@@ -20,7 +20,23 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-html-replies.test.ts",
 
-    "src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx"
+    "src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx",
+
+    "src-ui/src/components/chat/PublishedHtmlReply.tsx",
+
+    "src-ui/src/components/chat/HtmlReply.tsx",
+
+    "src-server/services/orchestration/session-agent-resolution.ts",
+
+    "src-ui/src/components/chat/HtmlReplyActions.tsx",
+
+    "src-ui/src/components/conversation/ConversationBody.tsx",
+
+    "src-ui/src/components/task-references/TaskReferenceMenu.tsx",
+
+    "src-ui/src/components/task-references/TaskReferences.tsx",
+
+    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx"
   ],
 
   "checks": [
