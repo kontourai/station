@@ -1,0 +1,9 @@
+{
+  "revision": "9bd6ba674ba3b00dafa612462bcc8276b1a36fc0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the paired chat recovery dialog, retained text readers and confirmed migration. The migration module now loads alongside the outbound queue after confirmation. Live relay checks, binding, draft retention and lookup before resend are unchanged. The migration and startup dependency tests passed.","inputs":["docs/design/chat-composer.md","src-ui/src/lib/peer-chat.ts","src-ui/src/lib/peer-chat-migration.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the scoped lookup and confirmed recovery path. Restoring open tabs reads retained text as before. Ordinary starts and follow-ups do not load the paired migration module. The recovery action still checks confirmation before importing or activating pending messages.","inputs":["src-ui/src/contexts/active-chats-store.ts"]}
+  ]
+}
