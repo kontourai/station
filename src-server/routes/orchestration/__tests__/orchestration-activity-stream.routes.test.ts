@@ -65,18 +65,25 @@ class StreamReader {
     this.reader = body.getReader();
   }
   async until(matcher: (text: string) => boolean, timeoutMs = 20_000) {
-    const deadline = Date.now() + timeoutMs;
-    while (!matcher(this.text)) {
-      if (Date.now() > deadline) throw new Error(`timeout; got:\n${this.text}`);
-      const next = await Promise.race([
-        this.reader.read(),
-        new Promise<null>((r) => setTimeout(() => r(null), 200)),
-      ]);
-      if (next === null) continue;
-      if (next.done) break;
-      this.text += this.decoder.decode(next.value, { stream: true });
+    // An abandoned read still consumes the next frame. Cancel only at the deadline.
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      void this.close();
+    }, timeoutMs);
+    try {
+      while (!matcher(this.text)) {
+        const next = await this.reader.read();
+        if (next.done)
+          throw new Error(
+            `${timedOut ? 'timeout' : 'stream ended'} before match\n${this.text}`,
+          );
+        this.text += this.decoder.decode(next.value, { stream: true });
+      }
+      return this.text;
+    } finally {
+      clearTimeout(timer);
     }
-    return this.text;
   }
   frames() {
     return parseFrames(this.text);

@@ -231,6 +231,9 @@ async function clientGraph(
   const { ensureOrchestrationEventStream } = await import(
     '../hooks/orchestration/ensureOrchestrationEventStream'
   );
+  const { getStreamConnectionState } = await import(
+    '../hooks/orchestration/streamConnectionState'
+  );
   const { childWorkRegistrySnapshot } = await import(
     '../hooks/orchestration/childWorkHandlers'
   );
@@ -264,7 +267,18 @@ async function clientGraph(
     provider: 'claude',
     orchestrationSessionStarted: true,
   });
-  const close = ensureOrchestrationEventStream(apiBase);
+  // A transcript request can supply current activity before SSE reconciles
+  // the open turn and approvals. Require this connection's catch-up marker.
+  let beforeConnect: ReturnType<typeof getStreamConnectionState>;
+  function ensure() {
+    beforeConnect = getStreamConnectionState(apiBase);
+    ensureOrchestrationEventStream(apiBase);
+  }
+  function caughtUp() {
+    const current = getStreamConnectionState(apiBase);
+    return current !== beforeConnect && current.phase === 'caught-up';
+  }
+  ensure();
   // This client's own React/testing-library instance: `vi.resetModules()`
   // above gives every client a fresh module registry, and the transcript
   // hook must be rendered with the SAME `react` instance it was imported
@@ -373,9 +387,9 @@ async function clientGraph(
     childWorkRegistrySnapshot,
     childWorkGlobalStore,
     backgroundTasksStore,
-    close,
     outboundData,
-    ensure: () => ensureOrchestrationEventStream(apiBase),
+    ensure,
+    caughtUp,
     disconnect: () => page.dispatchEvent(new Event('pagehide')),
     settleTranscript,
     remountTranscript,
@@ -546,22 +560,18 @@ async function assertClientsConverged(
     includeOrchestrationStatus: true,
   },
 ) {
-  await vi.waitFor(
-    () => {
-      const activity =
-        a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
-  await vi.waitFor(
-    () => {
-      const activity =
-        b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
+  for (const client of [a, b]) {
+    await vi.waitFor(
+      () => {
+        expect(client.caughtUp(), label).toBe(true);
+        const activity =
+          client.activeChatsStore.getSnapshot()[conversationId]
+            ?.conversationActivity;
+        expect(activity?.asOfSequence, label).toBe(expectedHead);
+      },
+      { timeout: 5_000 },
+    );
+  }
   expect(
     b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
     label,
@@ -746,16 +756,20 @@ async function seededConvergence(aAway: boolean) {
   } as CanonicalRuntimeEvent);
   const a = await clientGraph(conversationId);
   if (aAway) a.setReaderPlace({ away: true });
-  await until(() =>
-    Boolean(
-      a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
-    ),
+  await until(
+    () =>
+      a.caughtUp() &&
+      Boolean(
+        a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
+      ),
   );
   let b = await clientGraph(conversationId);
-  await until(() =>
-    Boolean(
-      b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
-    ),
+  await until(
+    () =>
+      b.caughtUp() &&
+      Boolean(
+        b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
+      ),
   );
   expect(
     b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
