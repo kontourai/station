@@ -420,7 +420,11 @@
 
     "src-ui/src/__tests__/MessageBubble.basisChip.test.tsx",
 
-    "src-ui/src/components/conversation/ChatAutopilot.tsx"
+    "src-ui/src/components/conversation/ChatAutopilot.tsx",
+
+    "src-ui/src/components/chat/TaskProposalDetails.tsx",
+
+    "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx"
   ],
 
   "checks": [

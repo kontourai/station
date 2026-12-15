@@ -124,6 +124,13 @@ export interface WorkItemProviderResult extends WorkItemProviderListResult {
 /** Aggregated response across every registered backend for one project. */
 export interface WorkItemsListResponse {
   providers: WorkItemProviderResult[];
+  /** Requested explicitly, independent of the Flow Agents ready queue. */
+  githubIssues?: {
+    repository: string;
+    items: WorkItemObservation[];
+    hasMore: boolean;
+    partial: boolean;
+  };
 }
 
 /**
@@ -344,6 +351,17 @@ export function workItemRefFromGitHubIssueUrl(url: string): string | null {
     return null;
   const identity = gitHubIdentity(segments[1], segments[2], segments[4]);
   return identity ? formatGitHubWorkItemRef(identity) : null;
+}
+
+/** A proposal may name one issue on a separate line. The operator confirms
+ * that link and the server independently verifies it before accepting. */
+export function proposalGitHubIssueRef(goal: string): string | null {
+  const lines = goal
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('Source: '));
+  return lines.length === 1
+    ? workItemRefFromGitHubIssueUrl(lines[0].slice(8).trim())
+    : null;
 }
 
 /** An explicit request to run one ready Flow item on one saved Station. */

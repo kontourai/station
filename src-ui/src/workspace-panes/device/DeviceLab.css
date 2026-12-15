@@ -63,7 +63,12 @@
   background: transparent;
   border: 0;
 }
-.device-lab__screen img {
+.device-lab__setup {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--k-space-1);
+}
+.device-lab__screen :is(img, canvas) {
   display: block;
   max-width: 100%;
   max-height: 45dvh;

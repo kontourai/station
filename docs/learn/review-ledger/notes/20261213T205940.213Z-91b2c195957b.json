@@ -1,0 +1,7 @@
+{
+  "revision": "2a7cf796fd1cdac57b0bfc6195a0ca03289e4ace",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified the opt-in Account and usage path, current Station header, per-connection observed roles, switch guard and navigation back to each section. Management still uses the active Station. Usage view identity now prefers environment or connection ID.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -604,6 +604,19 @@ VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `vali
 
 INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Apps › Library, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Apps › Library → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
 
+VERIFY THE SCREEN. Give the person the expected Station name and one safe,
+recognizable result to check with sample data. Check the Station menu before
+opening Apps › Library. Project panes open through Add pane. For a standalone
+pane with the Plugin apps preview enabled, choose What it adds → Add to my
+apps, then open the sidebar entry. If extensions are off, the person can
+choose Review and enable in the pane or Apps › Discover. Explain that this
+trusts every extension from that Station on this device. Leave that choice
+to the person. If multiple apps fail together, check the host version and
+bundle media types before suggesting a reinstall. Desktop expects JavaScript
+as application/javascript. Keep credentials out of diagnostics. Report what
+you verified separately for the package, the rendered pane and any Chat
+handoff. A ready package alone cannot prove the screen works.
+
 COMMON MISTAKES:
 - Destructuring useSendToChat. It returns the function itself: write `const sendToChat = useSendToChat(agent.slug); sendToChat("Summarize this");`, never `const { sendToChat } = useSendToChat(...)`. Take the slug from useAgents() rather than guessing one; an unknown slug does nothing.
 - Uppercase or spaced names, capabilities or permissions. Keep ids lowercase.

@@ -151,7 +151,7 @@ test('real Project review renders evidence and receipts, and an activation ackno
   });
   expect(screen.getByText('demo · project-id')).toBeTruthy();
   expect(
-    screen.getByText(/access to this Project and the source/),
+    screen.getByText(/Only the Station operator’s future Task briefs/),
   ).toBeTruthy();
   fireEvent.click(
     screen.getByRole('button', { name: 'Activate for Task briefs' }),

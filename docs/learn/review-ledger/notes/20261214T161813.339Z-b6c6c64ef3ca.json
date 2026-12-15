@@ -1,0 +1,7 @@
+{
+  "revision": "b6cf095f57ca8ff2d4fface0dc3696dc3341d31d",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked Accounts after the action row fix. Sharing and Move to keychain remain visible, and the removal icon names the device and opens the same confirmation.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceLab.tsx"]}
+  ]
+}

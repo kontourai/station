@@ -28,6 +28,8 @@ import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
+import { RefreshGlyph } from '../../components/icons/Glyph';
 import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { ProjectTaskBoard } from '../../components/ProjectTaskBoard';
@@ -64,6 +66,7 @@ import { absoluteTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_FLEET_PREVIEW } from '../station/station-sections';
 import { FlowFleetDispatch } from './FlowFleetDispatch';
+import { GitHubIssueImport } from './GitHubIssueImport';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -249,6 +252,7 @@ export function ProjectTasksSection({
   );
   const sortedTasks = sortTasks(tasks);
   const flags = useSurfaceVisibilityFlags();
+  const [importProject, setImportProject] = useState<string>();
   const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const board = useTaskBoardModel({
     projectSlug: slug,
@@ -644,7 +648,10 @@ export function ProjectTasksSection({
    * the Task with the item's body and latest comments as its brief, or answers
    * with the item's open Task, which this opens instead.
    */
-  async function startTaskFromProviderItem(item: ProviderWorkItem) {
+  async function startTaskFromProviderItem(
+    item: Pick<ProviderWorkItem, 'workItemRef'>,
+    githubIssueImport = false,
+  ) {
     if (!item.workItemRef) return;
     setStartFromWorkItemError('');
     let result: Awaited<
@@ -654,7 +661,9 @@ export function ProjectTasksSection({
       result = await startFromWorkItemMutation.mutateAsync({
         projectId: slug,
         workItemRef: item.workItemRef,
-        agentId: agents?.[0],
+        ...(githubIssueImport
+          ? { githubIssueImport: true as const }
+          : { agentId: agents?.[0] }),
         workspaceBinding: {
           workingDirectory: projectWorkingDirectory,
           repoRoot: gitStatus?.isRepo ? gitStatus.repoRoot : undefined,
@@ -683,6 +692,7 @@ export function ProjectTasksSection({
         undefined,
         12_000,
       );
+    if (githubIssueImport) setImportProject(undefined);
     await invalidateTasks(result.task.id);
     navigate(`/tasks/${encodeURIComponent(result.task.id)}`);
   }
@@ -699,6 +709,13 @@ export function ProjectTasksSection({
   }
 
   const links = taskGraph?.links ?? [];
+  const canImport =
+    active && hasLocalWorkspace && flags.has('github-issue-import');
+  const importScope = JSON.stringify([
+    namespace,
+    slug,
+    projectWorkingDirectory,
+  ]);
 
   return (
     <PageSection
@@ -749,7 +766,22 @@ export function ProjectTasksSection({
               />
             </>
           ) : (
-            <Button onClick={() => void refetchTasks()}>Refresh Tasks</Button>
+            <IconButton
+              aria-label="Refresh Tasks"
+              onClick={() => void refetchTasks()}
+            >
+              <RefreshGlyph />
+            </IconButton>
+          )}
+          {canImport && (
+            <Button
+              onClick={() => {
+                setStartFromWorkItemError('');
+                setImportProject(importScope);
+              }}
+            >
+              Import issue
+            </Button>
           )}
           {/* The starter form replaces New Task, except when its own record is
               unreadable: then New Task is the way forward the message names. */}
@@ -768,6 +800,25 @@ export function ProjectTasksSection({
         </>
       }
     >
+      {canImport && importProject === importScope && (
+        <GitHubIssueImport
+          key={importScope}
+          namespace={namespace}
+          projectSlug={slug}
+          tasks={tasks}
+          pending={startFromWorkItemMutation.isPending}
+          error={startFromWorkItemError}
+          onClose={() => {
+            setImportProject(undefined);
+            setStartFromWorkItemError('');
+          }}
+          onImport={(item) => void startTaskFromProviderItem(item, true)}
+          onOpen={(id) => {
+            setImportProject(undefined);
+            navigate(`/tasks/${encodeURIComponent(id)}`);
+          }}
+        />
+      )}
       {active &&
         projectId &&
         hasLocalWorkspace &&

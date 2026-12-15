@@ -698,13 +698,23 @@
 
     "src-server/services/infra/station-storage.ts",
 
+    "src-server/routes/orchestration/github-issue-import.ts",
+
+    "src-server/routes/orchestration/work-items.ts",
+
+    "src-server/routes/orchestration/__tests__/work-items.routes.test.ts",
+
+    "src-server/routes/orchestration/__tests__/task-from-work-item.routes.test.ts",
+
+    "src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts",
+
+    "src-server/services/orchestration/event-store.ts",
+
     "src-server/services/integrations/integration-status-service.ts",
 
     "src-server/routes/integrations/__tests__/integration-status-routes.test.ts",
 
     "src-server/routes/projects/fleet-placement-routes.ts",
-
-    "src-server/routes/orchestration/work-items.ts",
 
     "src-server/routes/projects/project-contribution-routes.ts",
 

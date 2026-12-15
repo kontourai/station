@@ -31,6 +31,10 @@ import { guardProjectResponse } from '../../services/projects/project-response-g
 import type { WorkItemProviderService } from '../../services/projects/work-item-provider-service.js';
 import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { getCachedUser } from '../system/auth.js';
+import {
+  type GitHubIssueImport,
+  readProjectIssues,
+} from './github-issue-import.js';
 
 const id = z
   .string()
@@ -66,6 +70,7 @@ const assignment = z.union([
 
 export interface WorkItemRouteDeps {
   fleet?: FlowFleetPorts;
+  githubIssueImport?: GitHubIssueImport;
   /** Resolve a project slug to its workspace path (workingDirectory). */
   getWorkspacePath: (slug: string) => string | undefined;
   /**
@@ -184,6 +189,22 @@ export function createWorkItemRoutes(
   });
 
   app.get('/', async (c) => {
+    const search = c.req.query('githubIssues');
+    if (search !== undefined) {
+      if (hostedRequest(c.req.raw)) return c.notFound();
+      const issues = await readProjectIssues(
+        c,
+        deps.githubIssueImport,
+        c.get('slug'),
+        search.trim(),
+        Number(c.req.query('page') ?? '1'),
+      );
+      if (issues instanceof Response) return issues;
+      return c.json({
+        success: true,
+        data: { providers: [], githubIssues: issues },
+      });
+    }
     // Local TaskGraph work items and the claim sidecar are global stores. The
     // provider aggregate cannot soundly remove only those rows, so hosted
     // callers receive an empty route family before any provider is queried.

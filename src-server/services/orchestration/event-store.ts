@@ -10208,6 +10208,20 @@ export class EventStore extends SessionProjectionReader {
     return latest;
   }
 
+  /** Read only the opening of a person's first prompt, even when the text
+   * spilled. Never hydrate the transcript, attachments or later replies. */
+  firstPersonPromptPrefix(threadId: string): string | undefined {
+    const row = this.readStatement(
+      `SELECT substr(${spilledTextSql('$.prompt', 'orchestration_events.thread_id')}, 1, 512) AS prefix
+         FROM orchestration_events
+        WHERE thread_id = ? AND ${PERSON_AUTHORED_TURN_SQL}
+          AND ${PROMPTED_TURN_SQL}
+        ORDER BY sequence ASC
+        LIMIT 1`,
+    ).get(threadId) as { prefix: unknown } | undefined;
+    return typeof row?.prefix === 'string' ? row.prefix : undefined;
+  }
+
   firstTurnStartedWithPrompt(
     threadId: string,
     bounded = false,

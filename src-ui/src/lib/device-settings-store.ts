@@ -488,6 +488,12 @@ function validateImportedValue<K extends keyof DeviceSettings>(
     case 'composite': {
       if (!isRecord(candidate)) return { valid: false };
 
+      if (
+        definition.key === 'accountDisplay' &&
+        !Object.values(candidate).every((value) => typeof value === 'string')
+      ) {
+        return { valid: false };
+      }
       if (definition.key === 'featureSettings') {
         const outcome = validateFeatureSettings(candidate);
         return outcome.valid
