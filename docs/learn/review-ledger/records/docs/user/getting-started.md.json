@@ -404,7 +404,13 @@
 
     "src-ui/src/views/task-workspace/TaskMemoryPanel.tsx",
 
-    "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"
+    "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
+
+    "src-ui/src/views/task-workspace/TrackerDelivery.tsx",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx"
   ],
 
   "checks": [
