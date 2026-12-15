@@ -1,0 +1,96 @@
+.issue-import {
+  display: grid;
+  gap: var(--k-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.issue-import :is(form, nav, .issue-import__filters, .issue-import__labels) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  min-width: 0;
+}
+.issue-import form input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.issue-import nav {
+  justify-content: space-between;
+}
+.issue-import ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.issue-import li {
+  border-block-start: 1px solid var(--k-line);
+}
+.issue-import .issue-import__row {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding-block: var(--k-space-3);
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.issue-import__row strong {
+  flex: 1;
+  min-width: 0;
+}
+.issue-import__row .tag {
+  max-width: 36%;
+  white-space: normal;
+  height: auto;
+  min-height: var(--k-space-5);
+}
+.issue-import__body {
+  white-space: pre-wrap;
+  overflow-y: auto;
+  max-height: 30dvh;
+  padding: var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+.issue-import :is(h3, p) {
+  margin: 0;
+}
+.issue-import p {
+  color: var(--k-text-muted);
+}
+.issue-import summary {
+  cursor: pointer;
+  padding-block: var(--k-space-3);
+}
+.issue-import__filters select {
+  min-width: 0;
+  flex: 1;
+  max-width: 100%;
+}
+.issue-import :is(form, .issue-import__filters, nav) .button {
+  min-height: 44px;
+}
+.issue-import a {
+  color: var(--k-action);
+}
+.issue-import__step {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.issue-import__step textarea {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  font: inherit;
+  field-sizing: content;
+  min-height: 5lh;
+  max-height: 12lh;
+  resize: vertical;
+}
+.issue-import__step .button {
+  min-height: 44px;
+}

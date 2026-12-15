@@ -1,0 +1,13 @@
+{
+  "revision": "63ee4a04dade7dc3487d5a148d4f9a45b455a90c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Send now against the session API, SDK, replay controls and orchestration ownership. The event stream now imports the same interruptOrchestrationTurn directly. The target, request scope, settled receipt checks, queue retention and replay fences are unchanged. Focused queue tests passed for repeated clicks, uncertain stops and deferred dispatch.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed Send now against the session API, SDK, replay controls and orchestration ownership. The event stream now imports the same interruptOrchestrationTurn directly. The target, request scope, settled receipt checks, queue retention and replay fences are unchanged. Focused queue tests passed for repeated clicks, uncertain stops and deferred dispatch.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed Send now against the session API, SDK, replay controls and orchestration ownership. The event stream now imports the same interruptOrchestrationTurn directly. The target, request scope, settled receipt checks, queue retention and replay fences are unchanged. Focused queue tests passed for repeated clicks, uncertain stops and deferred dispatch.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed Send now against the session API, SDK, replay controls and orchestration ownership. The event stream now imports the same interruptOrchestrationTurn directly. The target, request scope, settled receipt checks, queue retention and replay fences are unchanged. Focused queue tests passed for repeated clicks, uncertain stops and deferred dispatch.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]}
+  ]
+}

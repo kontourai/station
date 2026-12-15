@@ -37,7 +37,9 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuth } from '../contexts/AuthContext';
 import { pluginRegistry } from '../core/PluginRegistry';
+import { useAccountPreview } from '../hooks/useAccountPreview';
 import { StationToolLibraryProvider } from '../views/agent-editor/ToolLibraryContext';
+import { AccountWorkspace } from './AccountWorkspace';
 import './ProfilePage.css';
 import '../views/page-layout.css';
 
@@ -151,6 +153,9 @@ function ProfileDisclosure({
 }
 
 export function ProfilePage() {
+  return useAccountPreview() ? <AccountWorkspace /> : <LegacyProfile />;
+}
+function LegacyProfile() {
   const { usageStats, loading, error, retryUsage, rescan } = useAnalytics();
   const { user, status, provider } = useAuth();
   const authority = useHostRequestAuthorityScope();

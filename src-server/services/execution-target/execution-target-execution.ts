@@ -975,15 +975,30 @@ export async function executeForegroundMessage(
     );
   }
   if (binding) {
-    validateContinuationWorkspace(
-      binding,
-      resolved.workspace,
-      // #3429: the request named its project and nothing more (the dock's
-      // follow-up), so it asks to continue the conversation where it is.
+    const projectOnly =
       input.target.workspace?.kind === 'project' &&
-        input.target.workspace.cwd === undefined &&
-        input.target.workspace.workspaceIsolation === undefined,
-    );
+      input.target.workspace.cwd === undefined &&
+      input.target.workspace.workspaceIsolation === undefined;
+    // A Project-only reply omits the first send's worktree choice. Keep
+    // validating today's repository root, but report and use the owned mode.
+    if (
+      projectOnly &&
+      binding.worktree &&
+      resolved.workspace?.kind === 'project'
+    ) {
+      const workspace = {
+        ...resolved.workspace,
+        workspaceIsolation: binding.workspaceIsolation ?? {
+          mode: 'worktree' as const,
+        },
+      };
+      resolved = {
+        ...resolved,
+        workspace,
+        receipt: { ...resolved.receipt, workspace },
+      };
+    }
+    validateContinuationWorkspace(binding, resolved.workspace, projectOnly);
   }
   // Resolution checks today's target; a validated continuation still executes
   // in its server-read binding. Keep worktree receipts' repository-root form.

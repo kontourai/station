@@ -28,6 +28,7 @@ import {
 } from './registry.js';
 import { readRegistryCatalogInstalledState } from './registry-catalog-installed-state.js';
 import {
+  DISTRIBUTION_PLUGINS,
   defaultRegistrySourceName,
   digest,
   legacyRegistrySourceKind,
@@ -618,6 +619,7 @@ export class RegistrySourceManager {
           ? 'station'
           : label === 'unknown' ||
               label === 'Configured registry' ||
+              label === DISTRIBUTION_PLUGINS ||
               label === 'Core'
             ? 'configured'
             : 'plugin';

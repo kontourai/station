@@ -1,10 +1,9 @@
 # Visual replies
 
-An Agent can publish a chart, table, diagram, collage or mockup as an HTML page
-inside its chat. The built-in **Station Assistant** Agent already receives these tools. For
-other Agents, configure the `station-control` attachment as described below. The shared registrations
-are available through Claude Code, Codex and capable ACP connections. A
-connection that cannot carry MCP servers reports that delivery limitation.
+Ask **Station Assistant** to publish a chart, table, diagram, collage or
+mockup as an interactive HTML page in chat. A designated coordinator session
+can also publish visual replies. See [which Agents receive the tools](#which-agents-receive-the-tools)
+for engine and access requirements.
 
 | Goal | Tool | Result |
 | --- | --- | --- |
@@ -41,10 +40,11 @@ the current file bytes and are not retained published pages.
 
 ## Draft references
 
-Turn on **Draft references** under **Settings → Advanced → Feature previews**.
-In an editable chat with **Visual reply actions** enabled, choose **More visual
-reply actions → Add page to draft** to reference a published page. Describe
-what you want to explore, change or build before sending.
+Turn on **Draft references** and **Visual reply actions** under **Settings →
+Advanced → Feature previews**. In an editable chat on the current Station,
+choose **More visual reply actions → Add page to draft** below a published page.
+Station appends the page and Session IDs to your draft. Add your request before
+sending. This action is unavailable in chats on a paired Station.
 
 In a Task conversation, choose **Ask an agent**, select an Agent and open
 **Task references** beside the message. The menu also holds **Discard draft**.
@@ -54,9 +54,10 @@ In a Task conversation, choose **Ask an agent**, select an Agent and open
   enabled, choose **New worktree draft** to request a new worktree. Station keeps
   an existing draft intact. Review the Agent and workspace before starting.
 - **Link requirement** appears for items under **Done when** or **Checklist**
-  in the brief. Choose a requirement and optionally a kept output.
-  **Save review reference** records the plan revision and output identity in
-  Task memory. It leaves the checklist and Task status unchanged.
+  in the brief. Select a requirement and choose **Add to draft** to include it
+  in your message. To save a link in Task memory, also select a kept output
+  and choose **Save review reference**. This records the plan revision and
+  output identity and leaves the checklist and Task status unchanged.
 - **Compare pages** shows up to two visual replies kept in the Task. Viewing
   requires access to the original pages. Choose one to reference in your draft
   or save the selection as a Task memory decision.
@@ -176,19 +177,14 @@ page in it. See the [security and deletion decision](https://github.com/kontoura
 
 ## Which Agents receive the tools
 
-The built-in **Station Assistant** Agent receives station-control's full catalog by
-default, including visual replies, when its selected engine supports that MCP
-passthrough. The runtime default Agent also receives the full catalog. Preview
-and render are bounded writes on Station's auto-approved tool list; the engine
-or session's approval mode can still refuse them. Preview runs in a disposable
-browser with profile-wide RTC routing restrictions and denied DNS/HTTP egress. These controls
-are separate from the accepted viewer-side WebRTC limitation above.
+Station provides Station Control automatically to **Station Assistant** and
+designated coordinator sessions. Ordinary Agents and Project tool defaults
+cannot attach it. The runtime default Agent also loads Station Control.
 
-Use Station Assistant, or a designated coordinator session on an engine that
-supports Station Control. Station provides the server to those sessions
-automatically. Ordinary Agents and Project tool defaults cannot attach it.
-An ACP engine needs MCP passthrough to receive Station Control. Approval still
-depends on the session’s approval mode and Station policy.
+Claude Code, Codex and ACP connections can receive these tools when the engine
+supports MCP passthrough. A connection that cannot carry MCP servers reports
+that limitation. Station classifies preview and publication as bounded writes.
+The engine, session approval mode or Station policy can still refuse them.
 
 ## Choose or keep a visual reply
 

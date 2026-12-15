@@ -14,7 +14,7 @@
 ; deleted between versions stays resolvable after an upgrade, and the shipped
 ; build is not the tree that runs.
 ;
-; Both hooks operate only on $INSTDIR. NSIS derives $INSTDIR from the location
+; Resource cleanup operates only on $INSTDIR. NSIS derives $INSTDIR from the location
 ; of uninstall.exe, so it is always the directory this app was installed into.
 ; Station's shared user root is STATION_ROOT (%USERPROFILE%\.station by
 ; default); STATION_HOME is one channel runtime leaf beneath it. Neither lives
@@ -23,6 +23,9 @@
 !include "${__FILEDIR__}\..\dist-desktop-wix-resources\installer-path-budget.nsh"
 
 !macro NSIS_HOOK_PREINSTALL
+  !ifdef STATION_RUNTIME_KIB
+    !define /redef /math ESTIMATEDSIZE ${ESTIMATEDSIZE} + ${STATION_RUNTIME_KIB}
+  !endif
   Push $0
   StrLen $0 "$INSTDIR"
   ${If} $0 > ${STATION_WINDOWS_MAX_INSTALL_ROOT}
@@ -70,11 +73,47 @@
   ; follows. Keep this list in step with `bundle.resources` in
   ; tauri.windows.conf.json — a resource directory that is renamed or dropped
   ; stops being cleared here and accumulates until the next uninstall.
+  !ifndef STATION_RUNTIME_SHA256
   RMDir /r "$INSTDIR\node_modules"
+  !endif
   RMDir /r "$INSTDIR\dist-server"
   RMDir /r "$INSTDIR\schemas"
   RMDir /r "$INSTDIR\examples"
 !macroend
+
+!ifdef STATION_RUNTIME_SHA256
+!macro NSIS_HOOK_POSTINSTALL
+  ; Verify with this installer's Node and checker. Never trust a writable
+  ; version marker or load JavaScript from the installed dependency tree.
+  IfFileExists "$INSTDIR\node_modules\*.*" 0 station_runtime_copy
+  ; A changed build digest lets us skip an unnecessary file scan. A matching
+  ; marker alone is never enough to accept a previous tree.
+  ClearErrors
+  FileOpen $0 "$INSTDIR\.station-runtime-sha256" r
+  IfErrors station_runtime_replace
+  FileRead $0 $1
+  FileClose $0
+  StrCmp $1 "${STATION_RUNTIME_SHA256}" 0 station_runtime_replace
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\station-check.cjs" "${STATION_RUNTIME_CHECK}"
+  System::Call 'kernel32::SetEnvironmentVariableW(w "NODE_OPTIONS", p 0)'
+  nsExec::Exec '"$INSTDIR\station-node.exe" "$PLUGINSDIR\station-check.cjs" "$INSTDIR\node_modules" "${STATION_RUNTIME_SHA256}"'
+  Pop $0
+  StrCmp $0 "0" station_runtime_done
+  station_runtime_replace:
+  RMDir /r "$INSTDIR\node_modules"
+  IfFileExists "$INSTDIR\node_modules\*.*" 0 station_runtime_copy
+  MessageBox MB_ICONSTOP|MB_OK "Station could not replace the previous runtime. Close Station and retry the update." /SD IDOK
+  SetErrorLevel 4
+  Quit
+  station_runtime_copy:
+  !insertmacro StationInstallRuntime
+  FileOpen $0 "$INSTDIR\.station-runtime-sha256" w
+  FileWrite $0 "${STATION_RUNTIME_SHA256}"
+  FileClose $0
+  station_runtime_done:
+!macroend
+!endif
 
 !macro NSIS_HOOK_POSTUNINSTALL
   ; The template has already deleted every file the current build names.

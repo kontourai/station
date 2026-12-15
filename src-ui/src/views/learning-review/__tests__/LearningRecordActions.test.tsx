@@ -181,6 +181,11 @@ test('the existing Task lesson entry prepares and pins the actual record before 
     target: { value: 'Check the source before approving.' },
   });
   expect(screen.queryByRole('button', { name: 'Propose to owner' })).toBeNull();
+  const publish = screen.getByRole('checkbox', {
+    name: 'Publish to Project members on activation',
+  });
+  expect((publish as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(publish);
   fireEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
   expect(screen.getByText('task-one · decision · evidence · v3')).toBeTruthy();
   expect(
@@ -206,6 +211,12 @@ test('the existing Task lesson entry prepares and pins the actual record before 
         action: 'propose',
         proposal: expect.objectContaining({
           body: 'Check both sources before approving.',
+          targets: [
+            expect.objectContaining({
+              kind: 'project-lesson',
+              id: 'project-id',
+            }),
+          ],
           supporting: [evidence],
         }),
       }),

@@ -13,6 +13,7 @@ import { activeChatsStore } from '../contexts/active-chats-store';
 
 const queryClient = new QueryClient();
 const host = vi.hoisted(() => ({
+  source: undefined as string | undefined,
   create: vi.fn(),
   navigate: vi.fn(),
   links: [] as {
@@ -28,7 +29,9 @@ const host = vi.hoisted(() => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useQueryClient: () => queryClient,
-  useSessionRelationsQuery: () => ({ data: { links: host.links } }),
+  useSessionRelationsQuery: () => ({
+    data: { links: host.links, shapingIssueRef: host.source },
+  }),
   useCreateTaskMutation: () => ({ mutateAsync: host.create, isPending: false }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
@@ -36,6 +39,10 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'alpha', name: 'Alpha' }] }),
+}));
+
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(['github-issue-import']),
 }));
 
 const proposal: TaskProposal = {
@@ -62,6 +69,7 @@ const acceptedTask: TaskRecord = {
 };
 let remoteCatalog: TaskRecord[] = [];
 beforeEach(() => {
+  host.source = undefined;
   host.links = [];
   remoteCatalog = [];
 
@@ -337,3 +345,65 @@ test('a Task created without its brief can be opened, with no retry promised (#4
   fireEvent.click(screen.getByRole('button', { name: 'Open Task' }));
   expect(host.navigate).toHaveBeenCalledWith('/tasks/created-task');
 });
+
+test('the reviewed source can be linked or explicitly left out on approval', async () => {
+  const item = {
+    ...proposal,
+    goal: proposal.goal + '\nSource: https://github.com/acme/widgets/issues/42',
+  };
+  const card = (turnId: string) => (
+    <TaskProposalCard
+      proposal={item}
+      sessionId="shape-session"
+      turnId={turnId}
+      projectId="alpha"
+    />
+  );
+  const view = render(card('turn-one'));
+  expect(
+    screen.getByLabelText('Link this Task to acme/widgets#42'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByText('Create Task'));
+  await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(1));
+  expect(host.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      workItemRef: 'github:acme/widgets#42',
+      githubIssueImport: true,
+    }),
+  );
+  view.unmount();
+  render(card('turn-two'));
+  fireEvent.click(screen.getByLabelText('Link this Task to acme/widgets#42'));
+  fireEvent.click(screen.getByText('Create Task'));
+  await waitFor(() => expect(host.navigate).toHaveBeenCalledTimes(2));
+  expect(host.create.mock.calls[1][0]).not.toHaveProperty('workItemRef');
+});
+
+test.each(['', '\nSource: https://github.com/acme/widgets/issues/77'])(
+  'requires an explicit choice when the saved issue differs from the proposal %s',
+  async (suffix) => {
+    host.source = 'github:acme/widgets#42';
+    render(
+      <TaskProposalCard
+        proposal={{ ...proposal, goal: proposal.goal + suffix }}
+        sessionId="shape-session"
+        turnId="later"
+        projectId="alpha"
+      />,
+    );
+    const create = screen.getByRole('button', {
+      name: 'Create Task',
+    }) as HTMLButtonElement;
+    expect(create.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText('Link this Task to acme/widgets#42'));
+    fireEvent.click(create);
+    await waitFor(() =>
+      expect(host.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workItemRef: host.source,
+          githubIssueImport: true,
+        }),
+      ),
+    );
+  },
+);

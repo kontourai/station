@@ -346,7 +346,12 @@ versions and Project access, and supplies approved active revisions to both Task
 brief consumers. Station retains no parallel lifecycle index.
 
 [Project routes](../../../src-server/routes/projects/learning-review-routes.ts)
-derive authority from the operator request. Intent JSON cannot supply actor,
+require the operator for review and mutation. The published reader also
+admits a current Project member with source Task access. A `project-lesson`
+target binds publication to the proposal digest. The reader checks the active
+revision again before releasing bytes and returns only reviewed wording,
+attribution and version references. Member Task briefs skip other targets.
+Intent JSON cannot supply actor,
 scope or decision capability. The immutable Project header is a currentness
 precondition, never authority. Guarded release and SDK cache keys also bind the
 Project incarnation and host authority.

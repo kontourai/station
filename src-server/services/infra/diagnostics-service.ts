@@ -28,6 +28,7 @@ const LOGS_NOT_CONFIGURED_REASON =
 
 export interface DiagnosticsBundle {
   schemaVersion: 1;
+  sharingWarning?: string;
   generatedAt: string;
   doctor: DoctorReport;
   app: {
@@ -188,6 +189,12 @@ export class DiagnosticsService {
       );
       const bundle: DiagnosticsBundle = {
         schemaVersion: 1,
+        ...(logs
+          ? {
+              sharingWarning:
+                'Before sharing, check the logs for private host names, file paths and tokens that redaction may miss.',
+            }
+          : {}),
         generatedAt: this.deps.now().toISOString(),
         doctor: redactDeep(doctor),
         app: {

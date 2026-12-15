@@ -218,6 +218,14 @@ export interface RegistryItem {
    * remote package, or a manifest that is missing, malformed or over a bound.
    */
   app?: RegistryAppFacts;
+  /** Optional publisher illustration and walkthrough. Never used to infer capabilities or trust. */
+  showcase?: {
+    /** Base64 of one opaque 960 × 400 VP8 WebP frame, up to 48 KiB decoded. */
+    cover: string;
+    alt: string;
+    steps: Array<{ title: string; detail: string }>;
+    setup: string;
+  };
 }
 
 /**

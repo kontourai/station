@@ -1,0 +1,25 @@
+{
+  "revision": "9fdf3d372ffaef5809ceb68bcf715ec760a06139",
+
+  "notes": [
+    {"path":"README.md","note":"The plugin entry points still describe SDK extensions and installation. The reviewed reply requires host composition and adds no installable Buzz integration.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the namespaced registry and ChatAppCore paths against the operational contributions audit. The reviewed-only transport keeps digest admission, binding, link and kill switch checks in the kernel. The scripted outbox leaves live provider qualification outstanding.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-channel-adapter-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"The receipt references a durable Project Task and its selected revision. The Task workspace still opens current authorized state, and the status notification adds no new Task or Session lifecycle.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced the exact destination, reviewed text, linked operator, transactional reservation and outbox decision through the host and the pinned signed-event probe. Documented replay after reopening, unconfirmed custody and the limits of simulated relay and member evidence.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/contracts.md","src-server/services/chat-apps/__tests__/buzz-outbound.test.ts","scripts/probe-buzz-reviewed-task.mjs","src-server/services/chat-apps/buzz-thread.ts","src-server/services/chat-apps/chat-app-core.ts","src-server/services/chat-apps/chat-channel-adapter-registry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the two transport choices, host-only review, digest-bound installation, withdrawal and operator binding against runtime composition and the reviewed notification path. No operator UI or generic receipt guarantee is implied.","inputs":["docs/guides/plugins.md","src-server/services/chat-apps/chat-app-core.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the receipt parser and its negative cases with the namespaced outbound notification requirements. Documented positive Task revision, uncertain outcome, replay and compatibility limits for older readers.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/chat-app.test.ts","packages/contracts/src/chat-app.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The offline probe explicitly identifies the private fixture helpers and the lack of a live public bridge. The published extension reading routes and historical package assessment still apply.","inputs":["docs/strategy/kontour-integration-surface.md","docs/guides/integrating-station.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the first-run and plugin setup instructions. The optional host-only review is unavailable in ordinary setup and changes no onboarding or Task launch step.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/settings.md","note":"The Plugin operational contributions setting still requires an embedding host for custom chat delivery. Reviewed replies use the same preview and add no Settings control or account sign-in.","inputs":["docs/user/settings.md","src-server/services/chat-apps/chat-app-core.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The new receipt fields and parser stay in the chat-app subpath. Validation remains pure, while hashing, timers, SQLite reservations and provider observation stay in the server.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

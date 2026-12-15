@@ -37,11 +37,13 @@ import {
 } from 'react';
 import {
   AutomationStepList,
+  TeamRunDetails,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -76,6 +78,7 @@ import {
   WorkspacePaneHostOpenContext,
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
+import { PublishedLessons } from './learning-review/PublishedLessons';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
 import {
   observeTaskExperienceAvailability,
@@ -256,6 +259,9 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const requestedView = useNavigation(() =>
     new URLSearchParams(window.location.search).get('taskView'),
   );
+  const question = useNavigation(() =>
+    new URLSearchParams(window.location.search).get('taskQuestion'),
+  );
   const threadId = useNavigation(() =>
     new URLSearchParams(window.location.search).get('thread'),
   );
@@ -328,6 +334,11 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           graph={graph}
           projectSlug={taskProject.slug}
           projectId={taskProject.id}
+          question={
+            tab === 'Plan' && previews.has('task-inbox-actions')
+              ? question
+              : null
+          }
           reviewEnabled={reviewEnabled}
           collaborationEnabled={previews.has('task-collaboration')}
           chatAppsEnabled={chatAppsEnabled}
@@ -557,6 +568,7 @@ function TaskWorkspaceContent({
   projectId,
   reviewEnabled,
   collaborationEnabled,
+  question,
   chatAppsEnabled,
   tab,
   setTab,
@@ -568,6 +580,7 @@ function TaskWorkspaceContent({
   projectId: string;
   reviewEnabled: boolean;
   collaborationEnabled: boolean;
+  question: string | null;
   chatAppsEnabled: boolean;
   tab: string;
   setTab: (tab: string) => void;
@@ -799,8 +812,18 @@ function TaskWorkspaceContent({
         <TaskRoomEditorPane taskId={taskId} startInPreview />
         <TaskMemoryPanel
           taskId={graph.task.id}
+          target={
+            question ? { createdAt: graph.task.createdAt, question } : undefined
+          }
           automationSteps={graph.task.automation?.steps}
         />
+        {tab === 'Plan' && supervisionAuthority && (
+          <PublishedLessons
+            slug={projectSlug}
+            projectId={projectId}
+            authority={supervisionAuthority}
+          />
+        )}
         {graph.task.status === 'done' ? (
           <TaskLearningPanel
             taskId={graph.task.id}
@@ -1367,6 +1390,7 @@ function TaskWorkItemHeader({
   const { data, error, isLoading } = useTaskWorkItemQuery(taskId);
   const observation = data?.status === 'observed' ? data.observation : null;
   const url = observation?.url ?? gitHubIssueUrlFromWorkItemRef(workItemRef);
+  const vendor = url && trackerFromUrl(url);
   const newComments =
     observation && data?.commentsSince !== undefined
       ? (observation.comments?.length ?? 0)
@@ -1390,6 +1414,11 @@ function TaskWorkItemHeader({
           target="_blank"
           rel="noreferrer"
         >
+          {vendor && (
+            <>
+              <TrackerBrand name={vendor} markOnly />{' '}
+            </>
+          )}
           {workItemRef}
         </a>
       ) : (
@@ -1472,6 +1501,8 @@ function AutomationMandateSection({
   const { mandate } = automation;
   const fields = mandate.event.fields;
   const action = mandate.action;
+  const team =
+    action.kind === 'dispatch-task' ? action.responsibility : undefined;
   const runUrl = fields['run.html_url'];
   return (
     <section
@@ -1500,6 +1531,17 @@ function AutomationMandateSection({
       <dl className="task-workspace__details">
         <TaskDetail label="Rule" value={mandate.ruleName} />
         <TaskDetail label="Rule ID" value={mandate.ruleId} />
+        {team && mandate.teamRun ? (
+          <WhenAutomationSteps>
+            <TeamRunDetails
+              action={action}
+              trigger={mandate.event.type}
+              sourceId={mandate.sourceId}
+              facts={mandate.teamRun}
+              task
+            />
+          </WhenAutomationSteps>
+        ) : null}
         <TaskDetail
           label="Policy version at start"
           value={mandate.policyFingerprint.slice(0, 12)}
@@ -1541,7 +1583,7 @@ function AutomationMandateSection({
             />
             <TaskDetail
               label="Budget"
-              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}
+              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${team ? `${action.budget.maxWallRuntimeMs / 1000} s` : `${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}`}
             />
           </>
         ) : null}

@@ -9,6 +9,9 @@ const baseURL = process.env.PW_BASE_URL || 'http://localhost:3000';
 const runnerOwned = process.env.STATION_E2E_RUNNER === '1';
 const browserName =
   process.env.STATION_UI_JOURNEY_BROWSER === 'webkit' ? 'webkit' : 'chromium';
+const galleryWorkflow =
+  process.env.GITHUB_WORKFLOW === 'PR: Gallery' ||
+  process.env.GITHUB_WORKFLOW === 'Nightly: Gallery';
 const establishedUserStorage = buildE2EBrowserStorageState({
   baseURL,
   establishedUser: process.env.STATION_E2E_ESTABLISHED_USER === '1',
@@ -62,6 +65,9 @@ export default defineConfig({
       testMatch: 'screenshots.spec.ts',
       use: {
         browserName: 'chromium',
+        // These workflows publish the Gallery, never the Playwright trace.
+        // Retaining on failure still records every screen on a passing run.
+        trace: galleryWorkflow ? 'off' : 'retain-on-failure',
         launchOptions: {
           args: [
             '--force-color-profile=srgb',
