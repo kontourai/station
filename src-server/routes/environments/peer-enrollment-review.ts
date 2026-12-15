@@ -9,7 +9,6 @@ import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import {
   browserVisibleHost,
   getRuntimeAuthenticatedRequestPrincipal,
-  isBoundLocalGrantMintedOperator,
 } from '../../security/runtime-request-security.js';
 import {
   type ConsentChannelService,
@@ -23,6 +22,7 @@ import {
   type PeerEnrollmentService,
 } from '../../services/peers/peer-enrollment-service.js';
 import type { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
+import { nativeHostConsentAuthority } from '../consent/consent-native-routes.js';
 
 interface Review {
   ownerKey: string;
@@ -59,7 +59,7 @@ export class PeerEnrollmentReview {
       !principal.deviceId ||
       principal.locality !== 'home-possession' ||
       (principal.mintKind !== 'ui-bootstrap' &&
-        !isBoundLocalGrantMintedOperator(request)) ||
+        nativeHostConsentAuthority(request, this.channel) === null) ||
       !principal.mintKind ||
       this.security.credentialMintKind(principal.credential) !==
         principal.mintKind
@@ -77,7 +77,7 @@ export class PeerEnrollmentReview {
   }
 
   private reviewUrl(c: Context, id: string) {
-    if (isBoundLocalGrantMintedOperator(c.req.raw)) return null;
+    if (nativeHostConsentAuthority(c.req.raw, this.channel)) return null;
     const host = browserVisibleHost({
       environment: c.env,
       header: (name) => c.req.header(name),
@@ -187,9 +187,9 @@ export class PeerEnrollmentReview {
     const result = store.create({
       tenantId,
       target,
-      decisionPolicy: isBoundLocalGrantMintedOperator(c.req.raw)
-        ? 'native-host'
-        : 'requester-session',
+      decisionPolicy:
+        nativeHostConsentAuthority(c.req.raw, this.channel)?.via ??
+        'requester-session',
       requester: { kind: 'local-device', id: ownerKey },
       rateKey: ownerKey,
       description: {

@@ -330,6 +330,13 @@ async function localSender(
     createConsentNativeRoutes({ consentChannel: channel }),
   );
   const consent = createConsentApp({ channel, credentials: security });
+  const nativeEligibility = () =>
+    app.request('http://localhost:48101/api/consent/native-eligibility', {
+      headers: {
+        host: 'localhost:48101',
+        authorization: `Bearer ${owner.credential}`,
+      },
+    });
   const native = (path: string, body: unknown) =>
     app.request(`http://localhost:48101/api/consent/requests/${path}`, {
       ...json(body),
@@ -359,6 +366,7 @@ async function localSender(
     send,
     consent,
     native,
+    nativeEligibility,
     path,
     mint,
     start,
@@ -488,6 +496,9 @@ describe('one-time review on the sending Station', () => {
       const { store, tenantId } = h.channel;
       const browser = kind === 'ui-bootstrap';
       if (!browser) h.channel.markUnavailable('no browser listener');
+      expect(await (await h.nativeEligibility()).json()).toMatchObject({
+        eligible: !browser,
+      });
       expect(await (await h.send('/enrollments')).json()).toMatchObject({
         data: { canEnroll: true },
       });
@@ -638,6 +649,17 @@ describe('one-time review on the sending Station', () => {
       expect(h.store.list()).toEqual([]);
     },
   );
+
+  test('a browser cannot fall back to native approval when the review listener is down', async () => {
+    const h = await localSender();
+    h.channel.markUnavailable('no browser listener');
+    expect(await (await h.send('/enrollments')).json()).toMatchObject({
+      data: { canEnroll: false },
+    });
+    expect((await h.start()).status).toBe(400);
+    expect(h.pairing.listRequests()).toEqual([]);
+    expect(h.store.list()).toEqual([]);
+  });
 
   test('refuses ordinary devices, unreviewed operator ids and disabled previews', async () => {
     const h = await localSender();
