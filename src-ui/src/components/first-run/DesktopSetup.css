@@ -1,19 +1,11 @@
-.desktop-setup-sky {
-  position: fixed;
-  inset: 0;
-  z-index: var(--layer-dialog);
-  pointer-events: none;
-  overflow: hidden;
-  background: var(--k-bg);
-}
-
 .desktop-setup-welcome.station-dialog__overlay {
-  background: transparent;
+  background: var(--k-bg);
   padding: var(--k-space-4);
 }
 
 .desktop-setup.station-dialog {
   width: min(100%, 29rem);
+  max-width: 29rem;
   border-radius: var(--k-radius-md);
 }
 
@@ -124,33 +116,31 @@
   padding: var(--k-space-3);
   margin-bottom: var(--k-space-4);
 }
-@media (max-width: 768px) {
-  .desktop-setup-sky .station-landscape {
-    width: 118%;
-  }
-  .desktop-setup .station-dialog__body {
-    padding-inline: var(--k-space-3);
-  }
-  .desktop-setup .button.desktop-setup__choice {
-    padding-inline: var(--k-space-4);
-    gap: var(--k-space-3);
-  }
-  .desktop-setup-welcome .desktop-setup.station-dialog {
-    margin-bottom: 15vh;
-    max-width: 29rem;
-  }
+.desktop-setup-welcome .station-landscape {
+  max-height: 46%;
 }
-@media (max-height: 700px), (min-aspect-ratio: 2 / 1) {
-  .desktop-setup-welcome .desktop-setup.station-dialog {
-    margin: 0;
-    background: var(--k-panel);
-  }
-  .desktop-setup .station-dialog__header {
-    padding-block: var(--k-space-3);
-  }
-  .desktop-setup .station-dialog__eyebrow {
-    display: none;
-  }
+
+.station-dialog__overlay[data-sheet] .desktop-setup .station-dialog__body {
+  padding-inline: var(--k-space-3);
+}
+.station-dialog__overlay[data-sheet]
+  .desktop-setup
+  .button.desktop-setup__choice {
+  padding-inline: var(--k-space-4);
+  gap: var(--k-space-3);
+}
+.desktop-setup-welcome[data-sheet] .desktop-setup.station-dialog {
+  margin-bottom: 15vh;
+}
+.desktop-setup-welcome .desktop-setup.station-dialog.desktop-setup--short {
+  margin: 0;
+  background: var(--k-panel);
+}
+.desktop-setup--short .station-dialog__header {
+  padding-block: var(--k-space-3);
+}
+.desktop-setup--short .station-dialog__eyebrow {
+  display: none;
 }
 
 .desktop-setup .desktop-setup__choice.button--secondary:hover {

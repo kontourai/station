@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { navigationStore } from '../../contexts/navigation-store';
+import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import {
   type DesktopSetupState,
   desktopSetup,
@@ -35,6 +35,7 @@ export function DesktopSetup({
   onClose,
   onConnect,
 }: Props) {
+  const viewport = useMobileVisualViewport();
   const localDetails = useId();
   const connectDetails = useId();
   const previewId = useId();
@@ -70,133 +71,127 @@ export function DesktopSetup({
   };
 
   return (
-    <>
-      {firstRun &&
-        createPortal(
-          <div className="desktop-setup-sky" aria-hidden="true">
-            <StationLandscape />
-          </div>,
-          document.body,
-        )}
-      <Dialog
-        panelClassName="desktop-setup"
-        overlayClassName={
-          firstRun ? 'desktop-setup-welcome modal-overlay' : undefined
-        }
-        initialFocusPolicy="panel"
-        eyebrow={
-          ready ? (
-            <CheckGlyph className="desktop-setup__mark" />
-          ) : (
-            <StationMarkGlyph className="desktop-setup__mark" />
-          )
-        }
-        title={
-          ready
-            ? 'Your local Station is ready'
-            : firstRun
-              ? 'Welcome to Station'
-              : 'Add a Station'
-        }
-        subtitle={
-          ready
-            ? 'Restart the app to open your local Station.'
-            : 'Where would you like to work?'
-        }
-        dismissOnBackdrop={!firstRun}
-        dismissible={!busy}
-        onClose={dismiss}
-        footer={
-          <Button variant="ghost" disabled={busy} onClick={dismiss}>
-            {firstRun && !ready ? 'Skip for now' : ready ? 'Later' : 'Close'}
-          </Button>
-        }
-      >
-        {error && (
-          <ErrorState
-            variant="compact"
-            title="Setup couldn’t finish"
-            description={error}
-          />
-        )}
-        {ready ? (
-          <Button
-            className="desktop-setup__restart"
-            variant="primary"
-            disabled={busy}
-            onClick={() =>
-              navigationStore.runNavigationGuards(() => void run('restart'))
-            }
-          >
-            Restart Station
-          </Button>
+    <Dialog
+      backdropArt={firstRun && <StationLandscape />}
+      panelClassName={
+        viewport.height <= 700
+          ? 'desktop-setup desktop-setup--short'
+          : 'desktop-setup'
+      }
+      overlayClassName={
+        firstRun ? 'desktop-setup-welcome modal-overlay' : undefined
+      }
+      initialFocusPolicy="panel"
+      eyebrow={
+        ready ? (
+          <CheckGlyph className="desktop-setup__mark" />
         ) : (
-          <>
-            <ActionRow
-              className="desktop-setup__choices"
-              primaryFirst
-              overflowLabel="Setup actions"
-              primary={
-                enabled && (
-                  <Button
-                    className="desktop-setup__choice"
-                    variant="primary"
-                    disabled={busy}
-                    aria-label="Set up on this computer"
-                    aria-describedby={localDetails}
-                    pending={pending === 'install'}
-                    pendingLabel="Setting up Station…"
-                    onClick={() => void run('install')}
-                  >
-                    <MonitorGlyph />
-                    <span>
-                      <strong>Set up on this computer</strong>
-                      <span id={localDetails}>
-                        Download once, then run Station locally while the app is
-                        open.
-                      </span>
-                    </span>
-                    <ArrowRightGlyph />
-                  </Button>
-                )
-              }
-              secondary={
+          <StationMarkGlyph className="desktop-setup__mark" />
+        )
+      }
+      title={
+        ready
+          ? 'Your local Station is ready'
+          : firstRun
+            ? 'Welcome to Station'
+            : 'Add a Station'
+      }
+      subtitle={
+        ready
+          ? 'Restart the app to open your local Station.'
+          : 'Where would you like to work?'
+      }
+      dismissOnBackdrop={!firstRun}
+      dismissible={!busy}
+      onClose={dismiss}
+      footer={
+        <Button variant="ghost" disabled={busy} onClick={dismiss}>
+          {firstRun && !ready ? 'Skip for now' : ready ? 'Later' : 'Close'}
+        </Button>
+      }
+    >
+      {error && (
+        <ErrorState
+          variant="compact"
+          title="Setup couldn’t finish"
+          description={error}
+        />
+      )}
+      {ready ? (
+        <Button
+          className="desktop-setup__restart"
+          variant="primary"
+          disabled={busy}
+          onClick={() =>
+            navigationStore.runNavigationGuards(() => void run('restart'))
+          }
+        >
+          Restart Station
+        </Button>
+      ) : (
+        <>
+          <ActionRow
+            className="desktop-setup__choices"
+            primaryFirst
+            overflowLabel="Setup actions"
+            primary={
+              enabled && (
                 <Button
                   className="desktop-setup__choice"
+                  variant="primary"
                   disabled={busy}
-                  aria-label="Connect to a Station"
-                  aria-describedby={connectDetails}
-                  onClick={onConnect}
+                  aria-label="Set up on this computer"
+                  aria-describedby={localDetails}
+                  pending={pending === 'install'}
+                  pendingLabel="Setting up Station…"
+                  onClick={() => void run('install')}
                 >
-                  <LinkGlyph />
+                  <MonitorGlyph />
                   <span>
-                    <strong>Connect to a Station</strong>
-                    <span id={connectDetails}>
-                      via an address, sign-in link or pairing code.
+                    <strong>Set up on this computer</strong>
+                    <span id={localDetails}>
+                      Download once, then run Station locally while the app is
+                      open.
                     </span>
                   </span>
                   <ArrowRightGlyph />
                 </Button>
-              }
-            />
-            {!firstRun && (
-              <div className="desktop-setup__preview">
-                <label htmlFor={previewId}>
-                  Local setup preview on this device
-                </label>
-                <Toggle
-                  id={previewId}
-                  checked={enabled}
-                  disabled={busy}
-                  onChange={(checked) =>
-                    void run(checked ? 'enable' : 'disable')
-                  }
-                />
-              </div>
-            )}
-          </>
-        )}
-      </Dialog>
-    </>
+              )
+            }
+            secondary={
+              <Button
+                className="desktop-setup__choice"
+                disabled={busy}
+                aria-label="Connect to a Station"
+                aria-describedby={connectDetails}
+                onClick={onConnect}
+              >
+                <LinkGlyph />
+                <span>
+                  <strong>Connect to a Station</strong>
+                  <span id={connectDetails}>
+                    via an address, sign-in link or pairing code.
+                  </span>
+                </span>
+                <ArrowRightGlyph />
+              </Button>
+            }
+          />
+          {!firstRun && (
+            <div className="desktop-setup__preview">
+              <label htmlFor={previewId}>
+                Local setup preview on this device
+              </label>
+              <Toggle
+                id={previewId}
+                checked={enabled}
+                disabled={busy}
+                onChange={(checked) => void run(checked ? 'enable' : 'disable')}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </Dialog>
   );
 }

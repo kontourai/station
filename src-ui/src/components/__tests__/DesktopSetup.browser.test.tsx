@@ -100,7 +100,20 @@ test.each(
         });
       }
       await page.mouse.move(2, 2);
+      const backdrop = page.locator(
+        '.desktop-setup-welcome > [inert] .station-landscape',
+      );
+      await backdrop.waitFor();
       await capture('welcome');
+      await page.setViewportSize({ width, height: 490 });
+      await page.locator('.desktop-setup--short').waitFor();
+      await local.click({ trial: true });
+      await button('Skip for now').click({ trial: true });
+      await capture('short');
+      await page.setViewportSize({ width, height: 844 });
+      await page
+        .locator('.desktop-setup--short')
+        .waitFor({ state: 'detached' });
       await page.mouse.click(2, 2);
       expect(await local.isVisible()).toBe(true);
       if (width === 1440) {
@@ -163,6 +176,7 @@ test.each(
       ).toBe(true);
       await button('Skip for now').click();
       await button('Add Station').click();
+      expect(await page.locator('.station-landscape').count()).toBe(0);
       const toggle = page.getByRole('switch');
       await toggle.click();
       await local.waitFor({ state: 'hidden' });

@@ -1,4 +1,5 @@
 .station-sky {
+  display: var(--st-decoration-display, block);
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -28,12 +29,6 @@
   --forest: color-mix(in srgb, var(--k-action), var(--k-text) 30%);
   --near: color-mix(in srgb, var(--forest), var(--k-text) 55%);
   --water: color-mix(in srgb, var(--k-panel), var(--horizon) 45%);
-}
-
-@media (forced-colors: active), (prefers-contrast: more) {
-  .station-sky > svg {
-    display: none;
-  }
 }
 
 [data-theme="light"] .station-sky__stars {
@@ -66,13 +61,14 @@
   opacity: 0.46;
 }
 
-@media (max-width: 768px) {
-  :root:has(.chat-dock.is-collapsed) #root > .workspace-landscape {
-    bottom: var(--dock-bottom-clearance);
-  }
-  .workspace-landscape .station-landscape {
-    width: 118%;
-  }
+:root:has(.chat-dock.is-collapsed) #root > .workspace-landscape {
+  bottom: var(--dock-bottom-clearance);
+}
+
+/* Keep the lookout and sunset in frame on a narrow display. */
+.workspace-landscape .station-landscape,
+.desktop-setup-welcome .station-landscape {
+  width: clamp(100%, 48vh, 118%);
 }
 
 /* Keep the dock opaque. Its own background fits the reading column, even

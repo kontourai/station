@@ -37,16 +37,14 @@ export function customAppearanceVisualCss(
   if (landscape) {
     // This sheet is suspended synchronously during decisions and contrast checks.
     rules.push(
-      '@media not (forced-colors: active) {',
-      '@media not (prefers-contrast: more) {',
-      `.workspace-landscape { display: block; opacity: ${landscape}; }`,
+      `.workspace-landscape { display: var(--st-decoration-display, block); opacity: ${landscape}; }`,
       '.main-content, .app-toolbar, [data-region] .chat-dock__content-area,',
       '[data-region] .new-chat-modal, [data-region] .start-composer--draft,',
-      '[data-region] [data-surface="transcript"] { background-color: transparent !important; }',
-      '@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {',
-      ':where(.app) > [data-surface="sidebar"] {',
-      'background-color: color-mix(in srgb, var(--k-panel) 55%, transparent) !important;',
-      '}}}}',
+      '[data-region] [data-surface="transcript"] {',
+      'background-color: var(--st-decoration-surface, transparent) !important; }',
+      ':where(.app) > [data-surface="sidebar"]:not(.sidebar--expanded) {',
+      'background-color: var(--st-decoration-surface,',
+      'color-mix(in srgb, var(--k-panel) 55%, transparent)) !important; }',
     );
   }
   if (background) {
