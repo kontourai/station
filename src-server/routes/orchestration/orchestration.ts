@@ -3120,6 +3120,7 @@ export function createOrchestrationRoutes(
     startDelegatedTaskActivityRefresh(resolveActorPrincipal(deps, c).userId);
     const data = await orchestrationService.listSessionReadModel(authority, {
       purpose: 'session-list',
+      signal: c.req.raw.signal,
       ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
     });
     return c.json({ success: true, data });

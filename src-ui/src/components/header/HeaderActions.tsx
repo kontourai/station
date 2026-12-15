@@ -16,6 +16,7 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
+import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
@@ -73,6 +74,10 @@ const loadNotificationHistory = () =>
     default: m.NotificationHistory,
   }));
 
+const loadAccountAvatar = () =>
+  import('./AccountIdentity').then(({ AccountAvatar }) => ({
+    default: AccountAvatar,
+  }));
 const loadOverflowMenu = () =>
   import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
 
@@ -240,6 +245,7 @@ export function HeaderActions({
   onToggleOverflow,
   onViewAllNotifications,
 }: HeaderActionsProps) {
+  const preview = useAccountPreview();
   const helpIsOpen = useRef(showHelp);
   // An import can reject before React commits the boundary's error state.
   useLayoutEffect(() => {
@@ -653,9 +659,19 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label="More actions"
+          aria-label={preview ? 'Account and settings' : 'More actions'}
+          aria-expanded={showOverflow}
         >
-          ⋯
+          {preview ? (
+            <LazyBoundary
+              load={loadAccountAvatar}
+              pending="⋯"
+              unavailable={() => '⋯'}
+              componentProps={{}}
+            />
+          ) : (
+            '⋯'
+          )}
         </button>
         {showOverflow && (
           <LazyBoundary

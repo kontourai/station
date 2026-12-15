@@ -425,6 +425,7 @@ removed, or kept for a stated reason
 | `integration-content-trust` | Content trust settings | Shows trust classification and after-untrusted-content permissions for integrations in Customize → Tools. | Saved choices remain effective when the preview is off; enforcement depends on the engine and integration path. |
 | `browser-experience` | Browser experience | Adds Browser shortcuts, per-tab zoom and appearance, float over chat, Device commands, and visible agent actions in both panes. | Off by default on personal hosts. Browser and Device permissions and control checks still apply. |
 | `inline-browser-activity` | Inline browser activity | Shows the browser beside its calls in a conversation, with floating and Browser pane placements. | Off by default. Uses the existing browser session and access checks; recording remains explicit. |
+| `plugin-tool-gateway` | Plugin tools for external engines | Let an installed Agent use its plugin's [approved tools](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md) from Codex, OpenCode, Claude and compatible ACP engines. | Off by default on personal Stations. Approve individual tools for unattended use, then start a new session. Tools can run plugin code or contact outside services. Disabling the preview blocks further gateway calls. |
 | `plugin-agent-engine-choice` | Plugin Agent engine choice | Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses. The install preview lets you pick another engine first. | Off by default. The choice is kept like an engine picked under Agents, so plugin updates keep it. With no engine set up, the Agent stays on Station's engine. Applies to installs from a source and from Discover. Update gives this engine only to Agents the new version adds. |
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |
 | `plugin-operational-contributions` | Plugin operational contributions | Enables operator discovery of consented Automation triggers and Standing Agent templates. Custom Chat-App delivery requires an embedding host that supplies `chatChannelAdapters`. | Catalog reads inspect installed package bytes. Custom delivery sends messages to a bound external channel. Operator UI and routes for channel binding, identity linking, and kill switches are pending. Turning the preview off stops new sends. |
@@ -749,11 +750,38 @@ for requirements, limits and error recovery.
 
 ## Developer tools
 
+**Account and usage preview** is a device-only preview owned by the Station UI team.
+With Developer tools and this switch on, open your initials in the header or
+sidebar. **My account** shows your connected identity. **Usage & insights**
+shows recorded Station activity. **Access & permissions** shows project rights
+and the management controls available to your role. Existing Profile links open
+My account. Select **Edit appearance on this device** to choose a local name,
+initials or emoji, and the time zone for usage refresh times. Turn the switch off to return to Profile and the original menus.
+The preview loads reports on demand and stores saved layouts in this browser.
+It grants no additional permissions.
+
+With more than one saved Station, expand **Switch between Stations** in **Access & permissions**
+or **Usage & insights**. Each saved Station reports its own role when available.
+Choose **Switch** to change the active Station throughout the app and reopen
+the same page there. Check the Station name before managing people, devices,
+projects or requests. Controls follow the permissions confirmed by that Station.
+If a Station needs access, reconnect from the header. Usage views are saved
+separately for each Station.
+
+On a phone, open the sidebar and select
+**Dock** to bring back a hidden panel.
+
+In **Usage & insights**, choose a UTC period, then open **Customize and save views**
+to reorder or hide widgets, compare the previous period, or save a named view.
+**Export JSON** downloads the selected daily metric for recorded dates only.
+The operator breakdown has its own all-time scope. Its row filter leaves the
+Station totals unchanged.
+
 **Enable developer tools** shows the **Developer** page in **Customize** and
 the command palette, and its **Monitoring** page in the command palette. It is
 off by default; a direct `/developer` link still opens when it is off.
 
-Enabling it also reveals independent previews: **Flow delivery preview**,
+Enabling it also reveals independent previews: **Account and usage preview**, **Flow delivery preview**,
 **Veritas readiness preview**, **Trust preview**, **Swipe actions preview**,
 **Station routes preview**, **Station updates preview**, **Inbox row
 actions preview**, and **Linked pull requests preview**. Each starts off

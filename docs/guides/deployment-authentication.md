@@ -716,12 +716,15 @@ who can view the Project. People who join later can read them too. Private
 Sessions, tool events and attachment details stay hidden.
 
 With the **Task collaboration** preview on, choose **Review audience** first.
-Check the Task title, Project, current members, roles and any pending invitation
-count. You need access to the Project member list. Choose **Share Task** to
-confirm. Station checks the title, acting account, membership revisions and
-pending invitations again. If it cannot confirm sharing, check the current
-state and reopen the review. An older host may need an update. The review
-does not freeze the brief, history or future membership.
+Check the Task title and Project. If Station can’t match the Project name,
+it shows the Project slug. Compare **Shared** and **Stays private**, then check
+the current members, roles and pending invitation count. Pending invitations
+grant access once accepted. You need access to the Project member list.
+Choose **Share Task** to confirm. Station checks the title, acting account,
+membership revisions and pending invitations again. If it cannot confirm
+sharing, check the current state and reopen the review. An older host may
+need an update. The review does not freeze the brief, history or future
+membership.
 
 After publishing, choose **Invite**. Expand the published Tasks
 to see which one the link opens.

@@ -205,11 +205,11 @@ replies, continue chats, and review work. Start on your computer:
    HTTPS addresses to switch to. Under the QR code it says which phone app the
    code opens (**Opens Station** or **Opens Station Nightly**); **Change**
    picks the other one. A Nightly computer, and a browser on a Nightly
-   Station, start on Station Nightly. **Connect a device** on the Station page
-   (**Station menu → Manage Station → Devices with access**) opens the same
-   screen. Any of your own paired devices with full access can do this, not
-   only the computer. If your organization's policy allows only this computer
-   to connect, these are turned off and say so.
+   Station, start on Station Nightly. **Station menu → Manage Station →
+   Devices with access → Connect** opens the same screen.
+   Any of your own paired devices with full access can do this. If your
+   organization's policy allows only this computer to connect, these are
+   turned off and say so.
 3. On the phone, scan the QR code with the **Camera** app and tap the Station
    link it shows. The Station app opens and asks you to confirm. A new phone's
    welcome screen explains these steps first, then offers **Enter a pairing

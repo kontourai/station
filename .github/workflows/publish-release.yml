@@ -298,6 +298,7 @@ jobs:
             # release.yml; the revalidation above verified it against the
             # pinned release key and the attested payload it signs.
             if [ "$(basename "$asset")" = "$host_manifest" ]; then continue; fi
+            if [ "$(basename "$asset")" = "station-server-client-manifest-v3.json" ]; then continue; fi
             gh attestation verify "$asset" \
               --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
@@ -445,7 +446,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SIGNING_KEY" > "$key"
           mkdir -p "$RUNNER_TEMP/host-manifest"
-          node release-policy/scripts/ecosystem-manifest.mjs create --payload release-assets/station-server-manifest-payload.json --key-id station-portable-release-2026-09 --private-key "$key" --output "$RUNNER_TEMP/host-manifest/$MANIFEST_ASSET"
+          node release-policy/scripts/ecosystem-manifest.mjs create --payload release-assets/station-server-manifest-payload.json --key-id station-portable-release-2026-09 --private-key "$key" --output "$RUNNER_TEMP/host-manifest/$MANIFEST_ASSET" --client-manifest-output "$RUNNER_TEMP/host-manifest/station-server-client-manifest-v3.json"
       - name: Verify the signed host-stream manifest with the pinned key table
         if: ${{ !inputs.repair_app_store_feed_only && vars.STATION_PORTABLE_RELEASE_PUBLISH == 'enabled' }}
         env:
@@ -505,6 +506,14 @@ jobs:
           else
             gh release upload "$PUBLICATION_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/host-manifest/$MANIFEST_ASSET"
           fi
+          # The client reads the immutable companion for the exact release
+          # named by the v2 pointer. Never replace different signed bytes.
+          client=station-server-client-manifest-v3.json
+          if ! gh release view "$PUBLICATION_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$client" >/dev/null; then
+            gh release upload "$PUBLICATION_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/host-manifest/$client"
+          fi
+          gh release download "$PUBLICATION_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$client" --dir "$RUNNER_TEMP/verified-client"
+          cmp "$RUNNER_TEMP/verified-client/$client" "$RUNNER_TEMP/host-manifest/$client"
       - name: Assemble and validate the rolling desktop updater channel
         if: needs.resolve.outputs.mode != 'rc' && !inputs.repair_app_store_feed_only
         env:

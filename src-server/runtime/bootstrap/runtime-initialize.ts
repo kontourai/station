@@ -208,6 +208,14 @@ export interface InitializeRuntimeDeps {
   resolveProjectToolServers?: (
     input: import('@kontourai/station-contracts/provider').ProviderSessionStartInput,
   ) => Promise<readonly string[]>;
+  pluginGatewaySource?: (
+    slug: string,
+    id: string,
+  ) => Promise<
+    | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
+    | undefined
+  >;
+  resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   /** `codex-bound-browser-device-tools` Feature Preview, read per Session start. */
   codexBoundToolsEnabled?: () => boolean;
   /** #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted`, read per Session start. */
@@ -522,6 +530,7 @@ export async function initializeRuntime(
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
+    resolvePluginGateways: deps.resolvePluginGateways,
     resolvePreToolPolicy: deps.resolveAcpPreToolPolicy,
     agentTerminals: deps.acpAgentTerminals,
     // archive#1684: the wire-safe substitution for the built-in
@@ -697,6 +706,7 @@ export async function initializeRuntime(
   const resolveSessionAgent = createSessionAgentResolver({
     validateProjectTools: deps.validateProjectTools,
     resolveProjectToolServers: deps.resolveProjectToolServers,
+    pluginGatewaySource: deps.pluginGatewaySource,
     codexBoundToolsEnabled: deps.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: deps.codexToolFamiliesAdmitted,
     loadAgentSpec: loadSessionAgentSpec,

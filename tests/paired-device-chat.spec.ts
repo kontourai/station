@@ -9,6 +9,7 @@ import {
   test,
 } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
+import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
 import { requireE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { pairBrowserDevice } from './helpers/live-station-task';
@@ -240,23 +241,26 @@ test.describe('Paired-device chat round trip', () => {
           ...(broadcast ? { viewport: { width: 390, height: 844 } } : {}),
         });
         if (broadcast) {
-          // Network-fault seam: Chromium's offline emulation does not close
-          // an existing fetch body. Cut only this real SSE stream; other HTTP
-          // remains healthy. All delivered bytes and resume cursors come from Station.
+          // Abort alone can leave a WebKit fetch reader waiting. Interrupt
+          // the response body after it has carried real Station events.
           await peerContext.addInitScript(() => {
             const originalFetch = window.fetch.bind(window);
-            const streams = new Set<AbortController>();
+            const streams = new Set<
+              TransformStreamDefaultController<Uint8Array>
+            >();
             let disconnected = false;
             Object.assign(window, {
-              __disconnectChatStream: (value: boolean) => {
+              __disconnectChatStream(value: boolean) {
                 disconnected = value;
                 if (!value) return;
-                for (const controller of streams)
-                  controller.abort(new TypeError('Fixture connection lost'));
+                if (!streams.size)
+                  throw new Error('No event stream to interrupt');
+                for (const stream of streams)
+                  stream.error(new TypeError('Fixture connection lost'));
                 streams.clear();
               },
             });
-            window.fetch = (input, init) => {
+            window.fetch = async (input, init) => {
               const url = input instanceof Request ? input.url : String(input);
               if (
                 !new URL(url, location.href).pathname.endsWith(
@@ -264,19 +268,18 @@ test.describe('Paired-device chat round trip', () => {
                 )
               )
                 return originalFetch(input, init);
-              if (disconnected)
-                return Promise.reject(new TypeError('Fixture connection lost'));
-              const controller = new AbortController();
-              streams.add(controller);
-              const inherited =
-                init?.signal ??
-                (input instanceof Request ? input.signal : undefined);
-              return originalFetch(input, {
-                ...init,
-                signal: inherited
-                  ? AbortSignal.any([inherited, controller.signal])
-                  : controller.signal,
+              if (disconnected) throw new TypeError('Fixture connection lost');
+              const response = await originalFetch(input, init);
+              if (!response.ok || !response.body) return response;
+              const channel = new TransformStream<Uint8Array, Uint8Array>({
+                start(controller) {
+                  streams.add(controller);
+                },
+                flush(controller) {
+                  streams.delete(controller);
+                },
               });
+              return new Response(response.body.pipeThrough(channel), response);
             };
           });
         }
@@ -313,6 +316,7 @@ test.describe('Paired-device chat round trip', () => {
           ]);
         const viewer = viewerContext ? await viewerContext.newPage() : page;
         const peer = await peerContext.newPage();
+        if (!broadcast) await installSpeechInput(peer, true);
         const browserHealth = await monitorBrowserHealth(peer);
 
         try {
@@ -577,11 +581,14 @@ test.describe('Paired-device chat round trip', () => {
             await expect(peerTranscript).toContainText(
               'Only the still-authorized device receives this turn.',
             );
+            // The viewer can receive Retry-After: 60 when the first wave
+            // of denied reads reaches the auth limiter before SSE reconnects.
+            // Require the terminal state after that window and the normal UI wait.
             await expect(
               viewer
                 .locator('[data-chat-status-pill="blocked"]')
                 .filter({ hasText: 'Check connection' }),
-            ).toBeVisible({ timeout: 15_000 });
+            ).toBeVisible({ timeout: 60_000 + 15_000 });
             await expect(hostTranscript).not.toContainText(
               'Only the still-authorized device receives this turn.',
             );
@@ -600,6 +607,14 @@ test.describe('Paired-device chat round trip', () => {
           await expect(
             peer.getByText(PRINCIPAL_UNRESOLVED_CANNED_COPY_PATTERN),
           ).toHaveCount(0);
+          if (!broadcast) {
+            const dock = peer.locator('#chat-dock, #chat-workspace-pane');
+            await checkDictationRetry(
+              peer,
+              dock.getByRole('textbox', { name: 'Message', exact: true }),
+              dock.getByRole('button', { name: 'Speak message' }),
+            );
+          }
           browserHealth.assertHealthy();
         } finally {
           await peerContext.close();
