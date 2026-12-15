@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import {
+  AGENT_AUDIENCE_VERSION,
+  AGENT_SHARED_TURNS_VERSION,
+} from '@kontourai/station-contracts/agent';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -61,7 +65,7 @@ const saved = {
   slug: 'scout-helper',
   execution: {
     sharedTurns: {
-      version: 'station.agent-shared-turns/v1',
+      version: AGENT_SHARED_TURNS_VERSION,
       mode: 'model-only',
       allowedModelIds: ['tiny:1b'],
     },
@@ -98,6 +102,7 @@ function mount(
     catalogState: string;
     refuseModels: boolean;
     incompleteSave: boolean;
+    returnedVersion: string;
   }> = {},
 ) {
   const state = {
@@ -123,9 +128,12 @@ function mount(
         Response.json({ success: true, data, ...extra });
       if (init?.method === 'POST' && pathname === '/agents') {
         const body = JSON.parse(String(init.body));
-        writes.push(body);
+        writes.push(structuredClone(body));
         const created = { slug: 'scout-helper', ...body };
         if (state.incompleteSave) return ok({ slug: created.slug });
+        if (state.returnedVersion) {
+          created.execution.sharedTurns.version = state.returnedVersion;
+        }
         state.agents.push(created);
         return ok(created, { warnings: state.warnings });
       }
@@ -234,7 +242,7 @@ test('Project Agents requires an explicit local provider and model and creates o
       prompt: 'Read the Brief first.',
       project: 'scout',
       audience: {
-        version: 'station.agent-audience/v1',
+        version: AGENT_AUDIENCE_VERSION,
         kind: 'project-permission',
         permission: 'execute',
       },
@@ -242,7 +250,7 @@ test('Project Agents requires an explicit local provider and model and creates o
         modelConnectionId: 'second',
         modelId: 'tiny:1b',
         sharedTurns: {
-          version: 'station.agent-shared-turns/v1',
+          version: AGENT_SHARED_TURNS_VERSION,
           mode: 'model-only',
           allowedModelIds: ['tiny:1b'],
         },
@@ -363,6 +371,16 @@ test.each(['preview', 'project', 'model', 'catalog', 'scope'] as const)(
     expect(writes).toEqual([]);
   },
 );
+test('an unexpected shared turn version cannot confirm the requested policy', async () => {
+  mount({ returnedVersion: 'station.agent-shared-turns/v2' });
+  await choose();
+  fireEvent.click(create());
+  expect(
+    await screen.findByText('Check the agent list before trying again.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Saved')).toBeNull();
+});
+
 test('a save warning stays visible without promising readiness', async () => {
   mount({ warnings: ['Model unavailable'] });
   await choose();

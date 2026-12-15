@@ -1,8 +1,4 @@
-import {
-  AGENT_AUDIENCE_VERSION,
-  AGENT_SHARED_TURNS_VERSION,
-  type AgentSpec,
-} from '@kontourai/station-contracts/agent';
+import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { isWellFormedUnicode } from '@kontourai/station-contracts/task-graph';
@@ -336,12 +332,13 @@ function SetupDialog({
         );
         return;
       }
+      // AgentSpec checks both wire versions without preloading the Agent editor’s contracts.
       const spec = {
         name: name.trim(),
         prompt: prompt.trim(),
         project: project.slug,
         audience: {
-          version: AGENT_AUDIENCE_VERSION,
+          version: 'station.agent-audience/v1',
           kind: 'project-permission',
           permission: 'execute',
         },
@@ -349,7 +346,7 @@ function SetupDialog({
           modelConnectionId: connection,
           modelId: model,
           sharedTurns: {
-            version: AGENT_SHARED_TURNS_VERSION,
+            version: 'station.agent-shared-turns/v1',
             mode: 'model-only',
             allowedModelIds: [model],
           },
@@ -374,7 +371,7 @@ function SetupDialog({
         created.audience.permission !== 'execute' ||
         created.execution?.modelConnectionId !== connection ||
         created.execution.modelId !== model ||
-        policy?.version !== AGENT_SHARED_TURNS_VERSION ||
+        policy?.version !== spec.execution.sharedTurns.version ||
         policy.mode !== 'model-only' ||
         policy.allowedModelIds?.length !== 1 ||
         policy.allowedModelIds[0] !== model
