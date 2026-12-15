@@ -88,7 +88,11 @@
 
     "packages/sdk/src/client/conversations.ts",
 
+    "packages/sdk/src/client/conversationStationHandoff.ts",
+
     "packages/sdk/src/client/execution.ts",
+
+    "packages/sdk/src/client/execution-response.ts",
 
     "packages/sdk/src/client/flow-gate-evaluations.ts",
 
@@ -115,6 +119,10 @@
     "packages/sdk/src/client/projects.ts",
 
     "packages/sdk/src/client/pull-request-review.ts",
+
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
 
     "packages/sdk/src/client/quote-source.ts",
 
@@ -728,6 +736,8 @@
 
     "src-ui/src/views/project-page/ProjectRoom.tsx",
 
+    "src-ui/src/views/project-page/RoomStandbySetup.tsx",
+
     "packages/sdk/src/client/task-relationships.ts",
 
     "packages/sdk/src/query-domains/taskRelationships.ts",
@@ -936,17 +946,7 @@
 
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
-    "packages/sdk/src/__tests__/resourcePosture.test.ts",
-
-    "packages/sdk/src/client/conversationStationHandoff.ts",
-
-    "packages/sdk/src/client/execution-response.ts",
-
-    "src-ui/src/views/project-page/RoomStandbySetup.tsx",
-
-    "packages/sdk/src/query-domains/pullRequests.ts",
-
-    "packages/sdk/src/__tests__/pull-request-review-client.test.ts"
+    "packages/sdk/src/__tests__/resourcePosture.test.ts"
   ],
 
   "checks": [

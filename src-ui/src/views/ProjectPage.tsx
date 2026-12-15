@@ -27,6 +27,7 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -66,6 +67,7 @@ import {
   ProjectSourcesSection,
 } from './project-settings/ProjectSourcesSection';
 import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
 
@@ -245,6 +247,7 @@ function ProjectOperatorPage({
   // is its own full screen; one breakpoint, `MOBILE_MEDIA_QUERY`.
   const phone = useIsMobile();
   const projectCoordination = useProjectCoordinationPreview();
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const roomScreen = phone && destination === 'room';
   const pageRef = useRef<HTMLDivElement>(null);
   const { openFromList } = useListScrollMemory(
@@ -470,6 +473,9 @@ function ProjectOperatorPage({
                     onManageSources={() => selectDestination('sources')}
                   />
                 </>
+              )}
+              {workMap && destination === 'overview' && (
+                <LazyWorkMap slug={slug} />
               )}
               <ProjectOverviewSection
                 slug={slug}

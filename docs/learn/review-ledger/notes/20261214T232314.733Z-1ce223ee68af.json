@@ -1,0 +1,19 @@
+{
+  "revision": "3a5a46f2fc3c59c433a8ee6d52e322149935695b",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the grouping controls and Task creation flow. The device remembers up to 32 grouping choices by verified authority and Project. The Chromium fixture reopened Tracker item on phone and desktop widths in both themes and started no Task until the explicit action. Private follow-ups still use the Station store.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkFollowUp.tsx","tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Verified that private Work map reminders, history and notification state use work-follow-up.json. Its state classification and inherited sidecars keep the existing backup and rollback behavior. Provider profiles and re-acquirable downloads remain excluded. The SQLite list, schema and recovery procedure are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that private Work map reminders, history and notification state use work-follow-up.json. Its state classification and inherited sidecars keep the existing backup and rollback behavior. Provider profiles and re-acquirable downloads remain excluded. The SQLite list, schema and recovery procedure are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Verified that private Work map reminders, history and notification state use work-follow-up.json. Its state classification and inherited sidecars keep the existing backup and rollback behavior. Provider profiles and re-acquirable downloads remain excluded. The SQLite list, schema and recovery procedure are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Verified that private Work map reminders, history and notification state use work-follow-up.json. Its state classification and inherited sidecars keep the existing backup and rollback behavior. Provider profiles and re-acquirable downloads remain excluded. The SQLite list, schema and recovery procedure are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Verified that private Work map reminders, history and notification state use work-follow-up.json. Its state classification and inherited sidecars keep the existing backup and rollback behavior. Provider profiles and re-acquirable downloads remain excluded. The SQLite list, schema and recovery procedure are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Verified that private Work map reminders, history and notification state use work-follow-up.json. Its state classification and inherited sidecars keep the existing backup and rollback behavior. Provider profiles and re-acquirable downloads remain excluded. The SQLite list, schema and recovery procedure are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]}
+  ]
+}

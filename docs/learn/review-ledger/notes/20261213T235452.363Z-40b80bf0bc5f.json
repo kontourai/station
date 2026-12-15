@@ -1,0 +1,35 @@
+{
+  "revision": "73a3b26eb840f27ddc0ca18abc1ab575d494dccf",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked Open Task room and Plan & memory against the Task conversation and plan destinations. The narrow and wide browser fixtures exercise both actions, private reminder reload and opening the saved message through the chat navigator.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkDetail.tsx","tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"A feature and its subtask navigate to their own conversation and plan. Decisions are read in the existing Task plan. The chat opener receives the saved session and message, and a merge cannot accept a parent.","inputs":["src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"A feature and its subtask navigate to their own conversation and plan. Decisions are read in the existing Task plan. The chat opener receives the saved session and message, and a merge cannot accept a parent.","inputs":["src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The answer menu and Basis share the completed-answer eligibility check. Only a preview-enabled host target passes an answer ID for private follow-up. No change to reply attribution, sharing or Basis evidence.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The answer menu and Basis share the completed-answer eligibility check. Only a preview-enabled host target passes an answer ID for private follow-up. No change to reply attribution, sharing or Basis evidence.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The answer menu and Basis share the completed-answer eligibility check. Only a preview-enabled host target passes an answer ID for private follow-up. No change to reply attribution, sharing or Basis evidence.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"The private follow-up row uses an eligible answer message ID from its host. Checked menu placement and mobile actions. No added permissions, messages or assignment.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"The transcript passes the owner preview state in the memoized session projection. The form submission path, composer, pane routing and transcript navigation are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The transcript passes the owner preview state in the memoized session projection. The form submission path, composer, pane routing and transcript navigation are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The transcript passes the owner preview state in the memoized session projection. The form submission path, composer, pane routing and transcript navigation are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The transcript owner selects the preview flag once and excludes read-only and replay. Checked conversation and execution identities, context meter and on-demand stats with the same query visibility and permission conditions. No changes to transport or composer routes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The transcript owner selects the preview flag once and excludes read-only and replay. Checked conversation and execution identities, context meter and on-demand stats with the same query visibility and permission conditions. No changes to transport or composer routes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The transcript owner selects the preview flag once and excludes read-only and replay. Checked conversation and execution identities, context meter and on-demand stats with the same query visibility and permission conditions. No changes to transport or composer routes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The transcript owner selects the preview flag once and excludes read-only and replay. Checked conversation and execution identities, context meter and on-demand stats with the same query visibility and permission conditions. No changes to transport or composer routes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The transcript owner selects the preview flag once and excludes read-only and replay. Checked conversation and execution identities, context meter and on-demand stats with the same query visibility and permission conditions. No changes to transport or composer routes.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

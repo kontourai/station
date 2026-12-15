@@ -2345,6 +2345,18 @@ export class TaskGraphService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
+  /** One validated read. The caller must authorize each Task and chat before projection. */
+  workMapCandidates() {
+    const data = this.readStore();
+    return {
+      tasks: data.tasks,
+      links: data.links,
+      chats: data.workChats.filter((c) => c.linked),
+      dispatches: data.dispatches,
+      keeps: data.declaredPullRequestKeeps.map(stripDeclaredPullRequestKeep),
+    };
+  }
+
   taskBoundConversationIds(): ReadonlySet<string> {
     const { tasks, workChats, links, dispatches } = this.readStore();
     const ids = new Set(dispatches.map(({ sessionId }) => sessionId));
