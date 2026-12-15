@@ -1801,6 +1801,26 @@ preview can bring new comments and check results into the Task brief.
 For multiple proposed Tasks, the [Project coordinator](settings.md#coordinator-in-general)
 can also review a list of work with you in `#general`.
 
+### Send an update to GitHub
+
+On a personal Station, enable **GitHub Task updates** in **Settings → Advanced →
+Feature previews**. As the operator, open a Task created from a verified
+GitHub issue and go to **Details → Written to the issue**.
+
+1. Choose a comment, Task link, kept pull requests, completed Task summary
+   or status label. For a Task link, enter the HTTPS address your team uses
+   to reach Station. The link grants no access.
+2. Select **Review GitHub update**. Check the open issue, the GitHub account
+   and the text. Anyone who can read the issue can see what you post.
+3. Choose **Send to GitHub** or **Cancel**. Each update needs a new review.
+   Editing the Task alone sends nothing.
+
+Status updates require a matching `status:` label, such as `status:ready`.
+Station leaves unrelated labels alone. **Triage** and **Canceled** stay local.
+If Station offers **Record skipped update**, you can keep the reason in
+the history without sending anything. For an unconfirmed update, check the
+issue before doing anything else. Station blocks another copy.
+
 ### Work with a linked Task
 
 On a Project's Tasks board, a GitHub issue offers **Start Task**. It copies the

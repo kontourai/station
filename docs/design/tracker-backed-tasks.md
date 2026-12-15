@@ -604,6 +604,23 @@ uses the published Flow Agents change observer with its existing GitHub
 login. Only verified merges of every kept pull request can close the Task.
 The observer cannot merge a pull request or update the tracker.
 
+## Reviewing a GitHub update
+
+The separate **GitHub Task updates** preview uses the operator’s GitHub CLI
+login. The operator reviews one action on a verified GitHub Task. The
+published Flow Agents observer checks the open issue in the Project origin.
+The mutation renderer supplies the comment or status label change. Review
+requires current passing gate evidence for a move to `review`. A move to
+`done` or posting the final summary requires confirmation of every kept
+merge. An opted-in close-on-merge Task must have a kept pull request.
+
+The Task write-back store claims an attempt before sending. A known refusal
+before dispatch allows a fresh review with a linked retry. An uncertain
+comment response triggers a bounded read for the same author and marked
+body. A status update requires a fresh matching label observation. A pending
+or uncertain attempt blocks replay. A skipped change records its reason as
+a failed attempt with a skipped action. No delivery failure changes Task state.
+
 ## Delivery shape
 
 Lanes merge into one Task branch, and only that branch opens a pull request to

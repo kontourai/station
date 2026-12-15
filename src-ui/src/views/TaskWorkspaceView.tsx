@@ -677,6 +677,10 @@ function TaskWorkspaceContent({
     (reference) => reference.kind === 'external',
   );
   const flags = useSurfaceVisibilityFlags();
+  const canSendGitHubUpdate =
+    flags.has('github-task-updates') &&
+    graph.task.workItemProvenance === 'project-board' &&
+    !!graph.task.workItemRef?.startsWith('github:');
   const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
@@ -949,8 +953,9 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
-        {chatAppsEnabled && tab === 'Details' && (
+        {(chatAppsEnabled || canSendGitHubUpdate) && tab === 'Details' && (
           <TaskWriteBackSection
+            canSend={canSendGitHubUpdate}
             taskId={taskId}
             taskCreatedAt={graph.task.createdAt}
           />

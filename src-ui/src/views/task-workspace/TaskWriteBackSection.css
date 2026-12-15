@@ -56,3 +56,40 @@
   color: var(--k-action);
   text-decoration: underline;
 }
+
+.task-write-back__review {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-block-end: var(--k-space-3);
+}
+
+.task-write-back__review label {
+  display: grid;
+  gap: var(--k-space-2);
+  min-width: 0;
+}
+
+.task-write-back__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--k-space-2);
+  font: inherit;
+  color: inherit;
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  resize: vertical;
+}
+
+.task-write-back__preview {
+  margin: 0;
+  font: inherit;
+  border-radius: var(--k-radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 16rem;
+  overflow: auto;
+  padding: var(--k-space-3);
+  border: 1px solid var(--k-line);
+}

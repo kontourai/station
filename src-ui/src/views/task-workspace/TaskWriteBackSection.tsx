@@ -7,6 +7,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatDateTime } from '../../utils/relativeTime';
 import './TaskWriteBackSection.css';
 import { StatusChip } from '../../components/StatusChip';
+import { TrackerDelivery } from './TrackerDelivery';
 
 const stateLabels = {
   pending: { label: 'Pending', tone: 'active' },
@@ -32,7 +33,12 @@ function WriteBackEntries({
         const retries = entry.retryOf
           ? []
           : entries.filter((candidate) => candidate.retryOf === entry.id);
-        const state = stateLabels[entry.state];
+        const state =
+          entry.state === 'failed' &&
+          entry.target.kind === 'tracker' &&
+          entry.target.action.startsWith('Skipped · ')
+            ? { label: 'Skipped', tone: 'neutral' as const }
+            : stateLabels[entry.state];
         return (
           <li key={entry.id} id={attemptAnchor(entry.ordinal)}>
             <div className="task-write-back__entry-heading">
@@ -43,8 +49,11 @@ function WriteBackEntries({
               </time>
             </div>
             <p>
-              {entry.target.system} · {entry.target.action} ·{' '}
-              {entry.target.destination}
+              {entry.target.system} ·{' '}
+              {entry.target.kind === 'tracker'
+                ? entry.target.action.replace(/ · [a-f0-9]{64}$/, '')
+                : entry.target.action}{' '}
+              · {entry.target.destination}
             </p>
             {entry.failureReason && <p>{entry.failureReason}</p>}
             {original && (
@@ -78,9 +87,11 @@ function WriteBackEntries({
 export function TaskWriteBackSection({
   taskId,
   taskCreatedAt,
+  canSend,
 }: {
   taskId: string;
   taskCreatedAt: string;
+  canSend?: boolean;
 }) {
   const authority = useHostRequestAuthorityScope();
   if (!authority) return null;
@@ -88,6 +99,7 @@ export function TaskWriteBackSection({
     <TaskWriteBackForAuthority
       key={`${authority.apiBase}:${authority.authorityKey}:${taskId}:${taskCreatedAt}`}
       authority={authority}
+      canSend={canSend}
       taskId={taskId}
       taskCreatedAt={taskCreatedAt}
     />
@@ -98,10 +110,12 @@ function TaskWriteBackForAuthority({
   authority,
   taskId,
   taskCreatedAt,
+  canSend,
 }: {
   authority: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   taskId: string;
   taskCreatedAt: string;
+  canSend?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const log = useTaskWriteBackQuery(authority.apiBase, taskId, {
@@ -121,6 +135,14 @@ function TaskWriteBackForAuthority({
       <summary>Written to the issue</summary>
       {open && (
         <div className="task-write-back__body">
+          {canSend && log.data && !wrongIncarnation && !log.isError && (
+            <TrackerDelivery
+              taskId={taskId}
+              taskCreatedAt={taskCreatedAt}
+              authority={authority}
+              refresh={() => void log.refetch()}
+            />
+          )}
           {log.isError || wrongIncarnation ? (
             <ErrorState
               variant="compact"

@@ -5512,6 +5512,20 @@ export function configureRuntimeRoutes(
     operatorDeviceViewRequests.add(request);
     return true;
   };
+  const githubUpdates =
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired() &&
+    context.orchestrationEventStore
+      ? context.featurePreviews.bind({
+          id: 'github-task-updates',
+          label: 'GitHub Task updates',
+          description:
+            'Review and send an individual comment or status label change from a linked Task with this Station’s GitHub login.',
+        })
+      : undefined;
+  const githubUpdatesEnabled = () =>
+    githubUpdates?.select({ enabled: () => true, disabled: () => false }) ===
+    true;
   const repositoryAuthDetails = context.featurePreviews.bind({
     id: 'repository-auth-details',
     label: 'Repository sign-in details',
@@ -5525,6 +5539,7 @@ export function configureRuntimeRoutes(
           state: 'unavailable',
           reason: 'Discord gateway state is unavailable in this runtime.',
         },
+      githubUpdatesEnabled,
       readWebhook: () =>
         new InboundWebhookConfigurationStore(
           context.configLoader.getProjectHomeDir(),
@@ -7656,6 +7671,70 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/tasks',
       createTaskWriteBackRoutes({
+        delivery: {
+          enabled: githubUpdatesEnabled,
+          authority(c, project, person) {
+            const workspace = resolveWorkspacePath(project);
+            if (!person || !workspace) return;
+            const signal = c.req.raw.signal;
+            const current = () =>
+              !signal.aborted &&
+              githubUpdatesEnabled() &&
+              isRequestPrincipalCurrent(c.req.raw) &&
+              isOperatorInPersonNotAgent(c.req.raw) &&
+              resolveWorkspacePath(project) === workspace;
+            return { person, project, current, signal };
+          },
+          summary: (task) =>
+            roomEventStore
+              .taskMemoryStore()
+              .readSummary({ taskId: task.id, taskCreatedAt: task.createdAt })
+              ?.text,
+          providers: () =>
+            listProviders('pullRequest').map((entry) => entry.provider),
+          canRead: (request, id) =>
+            context.orchestrationService.canUserReadSession(
+              id,
+              conversationReadAuthorityForRequest(request),
+            ),
+          graph: context.taskGraphService,
+          repository: (project) =>
+            resolveRemoteTaskRepository(resolveWorkspacePath(project)),
+          gatesPassed: async (task, authorize) => {
+            const workspace = resolveWorkspacePath(task.projectId);
+            const links =
+              context.taskGraphService.readTaskGateEvaluationReferenceLinks(
+                task.id,
+              );
+            if (!workspace || !links?.length || links.length > 32) return false;
+            for (const link of links) {
+              const ref = parseTaskGateEvaluationReference(
+                String(link.targetId),
+              );
+              if (!ref || !authorize()) return false;
+              const result = await flowRunService.readGateEvaluation(
+                workspace,
+                ref,
+                authorize,
+              );
+              if (
+                result.status !== 'found' ||
+                result.evaluation.currentStanding !== 'current' ||
+                result.evaluation.originalVerdict !== 'pass'
+              )
+                return false;
+            }
+            return (
+              authorize() &&
+              isDeepStrictEqual(
+                links,
+                context.taskGraphService.readTaskGateEvaluationReferenceLinks(
+                  task.id,
+                ),
+              )
+            );
+          },
+        },
         runtime: roomRuntime,
         store: roomEventStore.taskWriteBackStore(),
         logger: context.logger,

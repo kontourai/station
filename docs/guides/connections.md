@@ -31,6 +31,9 @@ not establish that the action will succeed. **Failed** includes the failure;
 **Not configured** and **Not available yet** identify different next steps.
 The GitHub check sees the host's `gh` sign-in. It cannot verify repository
 permissions. Changing a Task does not update or close the GitHub issue.
+With **GitHub Task updates** enabled, the operator can
+[review an update](../user/getting-started.md#send-an-update-to-github)
+from a linked Task. The account and issue are checked again before sending.
 Discord gateway state and webhook configuration do not prove delivery. Slack,
 Linear and Jira actions are unavailable. Station cannot yet connect your
 Linear or Jira account to a Project. A pasted URL gives Station no access

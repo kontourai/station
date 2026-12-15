@@ -11,10 +11,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const fixture = vi.hoisted(() => ({
   result: {} as any,
+  review: vi.fn(),
   query: vi.fn(),
   refetch: vi.fn(),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  reviewTrackerWrite: fixture.review,
   useTaskWriteBackQuery: (...args: unknown[]) => {
     fixture.query(...args);
     return fixture.result;
@@ -68,6 +70,7 @@ async function openSection() {
 
 describe('TaskWriteBackSection', () => {
   beforeEach(() => {
+    fixture.review.mockReset();
     fixture.query.mockReset();
     fixture.refetch.mockReset();
     fixture.result = {
@@ -76,6 +79,70 @@ describe('TaskWriteBackSection', () => {
       isFetching: false,
       refetch: fixture.refetch,
     };
+  });
+
+  test('requires a separate confirmation and sends the reviewed revision to the same authority', async () => {
+    const preview = {
+      actor: '@sam',
+      destination: 'github:demo/app#4',
+      content: 'todo → ready',
+      revision: 'a'.repeat(64),
+      action: 'Move to ready',
+    };
+    fixture.review.mockResolvedValue(preview);
+    render(
+      <TaskWriteBackSection
+        taskId="task-1"
+        taskCreatedAt={createdAt}
+        canSend
+      />,
+    );
+    await openSection();
+    expect(fixture.review).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Review GitHub update'));
+    expect(await screen.findByText('todo → ready')).toBeTruthy();
+    expect(screen.getByText('Move to ready as @sam')).toBeTruthy();
+    expect(fixture.review).toHaveBeenCalledTimes(1);
+    expect(fixture.review.mock.calls[0][2].revision).toBeUndefined();
+    fireEvent.click(screen.getByText('Send to GitHub'));
+    await screen.findByText('Update confirmed.');
+    expect(fixture.review).toHaveBeenLastCalledWith(
+      expect.objectContaining({ authorityKey: 'task-viewer' }),
+      'task-1',
+      expect.objectContaining({
+        taskCreatedAt: createdAt,
+        revision: preview.revision,
+      }),
+    );
+    expect(fixture.refetch).toHaveBeenCalledTimes(1);
+  });
+  test('offers only a local record for an unmapped status and keeps failed sends out of the success state', async () => {
+    const blocked = {
+      actor: '@sam',
+      destination: 'github:demo/app#4',
+      content: 'Unmapped → ready',
+      action: 'Move to ready',
+      revision: 'a'.repeat(64),
+      blocked: 'No matching status label.',
+    };
+    fixture.review
+      .mockResolvedValueOnce(blocked)
+      .mockRejectedValueOnce(new Error('Task changed.'));
+    render(
+      <TaskWriteBackSection
+        taskId="task-1"
+        taskCreatedAt={createdAt}
+        canSend
+      />,
+    );
+    await openSection();
+    fireEvent.click(screen.getByText('Review GitHub update'));
+    await screen.findByText(/No matching status label/);
+    expect(screen.queryByText('Send to GitHub')).toBeNull();
+    fireEvent.click(screen.getByText('Record skipped update'));
+    await screen.findByText('Update unavailable');
+    expect(screen.queryByText('Recorded without sending.')).toBeNull();
+    expect(fixture.refetch).toHaveBeenCalledOnce();
   });
 
   test('loads only on expansion and links the failed attempt to its retry', async () => {
@@ -99,6 +166,7 @@ describe('TaskWriteBackSection', () => {
     );
     expect(screen.queryByText('Delivery was refused.')).toBeNull();
     await openSection();
+    expect(screen.queryByText('Review GitHub update')).toBeNull();
     const first = screen.getByText('Attempt 1').closest('li')!;
     const second = screen.getByText('Attempt 2').closest('li')!;
     expect(within(first).getByText('Failed')).toBeTruthy();

@@ -120,6 +120,7 @@ function githubFailure(error: unknown): string {
 export function createIntegrationStatusProbes(deps: {
   readDiscord: () => DiscordGatewayStatus;
   readWebhook: () => InboundWebhookConfiguration;
+  githubUpdatesEnabled?: () => boolean;
   exec?: typeof execGitContextCommand;
   now?: () => number;
   githubTimeoutMs?: number;
@@ -226,6 +227,7 @@ export function createIntegrationStatusProbes(deps: {
       async run(options) {
         const result = await checkGithub(options?.includeGithubAuthentication);
         const computedBy = 'github.gh-auth-status';
+        const updatesEnabled = deps.githubUpdatesEnabled?.();
         return {
           connectionId: 'github',
           provider: 'github',
@@ -240,7 +242,15 @@ export function createIntegrationStatusProbes(deps: {
               result.reason,
             ),
             ...actions(
-              ['update-status', 'close-issue'],
+              ['update-status'],
+              'github.tracker-write-back',
+              updatesEnabled ? 'unverified' : 'unsupported',
+              updatesEnabled
+                ? 'Review a linked Task in Details to check this account, the open issue and its status label. No automatic updates.'
+                : 'GitHub Task updates are off. No issue changes when a Task changes.',
+            ),
+            ...actions(
+              ['close-issue'],
               'github.tracker-write-back',
               'unsupported',
               'Station does not automatically update GitHub issue status or close issues when a Task changes.',

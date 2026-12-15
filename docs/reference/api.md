@@ -1180,8 +1180,8 @@ rechecks the current principal after probing. A refusal is 403; responses use
 Each connection has `connectionId`, `provider`, and action records with
 `action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
 on the host. Its success does not establish repository permissions. GitHub
-reports `unsupported` for automatic issue status updates and closure on
-Task changes, regardless of sign-in. Discord
+reports `update-status` as `unverified` with **GitHub Task updates** on
+and `unsupported` otherwise. Automatic issue closure is unsupported. Discord
 reports gateway state, and webhooks report configuration and active start
 grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
 `unsupported` for reads, writes, status changes and closing issues until Station
@@ -1214,9 +1214,23 @@ or missing Task is 404 and an unavailable store is 503. Success is
 Entries are ordered attempts with target, initiator, attempt time, state,
 failure reason and `retryOf` identifying the first attempt. Terminal outcomes
 are separate append-only records. The store refuses new attempts beyond 256
-per Task incarnation. This read is not proof of every external write: the
-Task-bound outbound seam has no chat or tracker producer on main yet, and the
-existing PR routes are not Task-bound. See the
+per Task incarnation. This history covers the GitHub updates below. Separate
+PR routes and comments made outside Station do not appear here.
+
+`POST /api/tasks/:taskId/write-back` requires **GitHub Task updates**,
+the personal operator, Task edit authority and paired `orchestration:operate`
+where applicable. Pass `taskCreatedAt`, `action` and optional `comment`.
+Actions are `status`, `comment` (up to 2,000 characters), `task` (supply
+an HTTPS origin in `comment`), `pull` (kept PR links) and `result` (the
+completed Task summary). The initial request only reads. It returns
+`{success: true, data: {destination, actor, action, content, revision, blocked?}}`.
+After review, repeat the request with the returned `revision` to send once,
+or to record the `blocked` reason without writing to GitHub. The server
+rechecks the Task, Project origin, host account and open issue. It refuses
+changed or duplicate approvals and uncertain delivery with 409. A disabled
+preview or inaccessible Task returns 404, invalid input 400 and an
+unverifiable target or missing content 422. Check history before retrying.
+See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 

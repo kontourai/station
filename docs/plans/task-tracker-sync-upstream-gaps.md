@@ -11,11 +11,11 @@ The Task keeps its existing opt-in, read bounds and final check under the
 Task graph lock. Unsupported providers retain the exact detail path.
 Conversation refresh, checks and reviews continue through Station's PR provider.
 
-[Station #3703](https://github.com/kontourai/station/issues/3703) still needs
-a verified person and Project binding for Linear and Jira, explicit consent
-for tracker writes, and a record of outcomes including conflicts and lost
-replies. A rendered mutation is only a proposal. This integration makes no
-tracker changes.
+For [Station #3703](https://github.com/kontourai/station/issues/3703),
+the separate [GitHub Task updates preview](../design/tracker-backed-tasks.md#reviewing-a-github-update)
+requires individual approval and records delivery outcomes. Linear and Jira
+need separate account and Project verification. GitHub sign-in cannot
+authorize either provider.
 
 ## Historical investigation, October 2026
 
