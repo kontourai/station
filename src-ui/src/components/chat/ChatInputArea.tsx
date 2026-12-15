@@ -512,7 +512,9 @@ function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
     ':scope > .chat-messages[data-surface="transcript"]',
   );
   let floats =
-    transcript !== null && !body.hasAttribute('data-composer-priority');
+    transcript !== null &&
+    !body.hasAttribute('data-composer-priority') &&
+    !body.hasAttribute('data-laptop');
   for (
     let node = transcript?.nextElementSibling;
     floats && node && node !== composer;
@@ -1288,6 +1290,13 @@ export function ChatInputArea({
     // composer itself and the controls row painted over the draft; with it,
     // the banner and the transcript give way instead.
     const reserve = () => {
+      // A sideways cover leaves little room beside Send. Stack actions when
+      // the visible chat body can fit the draft, controls and a few lines
+      // of transcript. The body already excludes the keyboard and header.
+      root.toggleAttribute(
+        'data-stack-actions',
+        !!body && body.clientWidth <= 600 && body.clientHeight >= 215,
+      );
       // Sized while hidden: measure the draft now that a resize says it shows.
       const width = textarea.clientWidth;
       const shouldRest = draftIsResting(root, textarea);
@@ -1396,6 +1405,22 @@ export function ChatInputArea({
           others += child.getBoundingClientRect().height + margins;
         }
       }
+      // Notices before the log move its origin. A queue or tall draft can
+      // also need more than the bottom segment. Keep Send reachable first.
+      if (body.hasAttribute('data-laptop')) {
+        const lower = Number.parseFloat(
+          body.style.getPropertyValue('--fold-split-end'),
+        );
+        body.toggleAttribute(
+          'data-laptop-blocked',
+          !body.firstElementChild?.classList.contains('chat-messages') ||
+            !!root.querySelector('.composer-attachments') ||
+            !!body.querySelector(
+              ':scope > .queued-messages-presence, :scope > .chat-dock__session-failure',
+            ) ||
+            needed + others > lower,
+        );
+      }
       const available = body.clientHeight - others;
       const transcriptSpace = available - (needed + closedFailure + yielding);
       const priority = transcriptSpace < -0.5;
@@ -1466,6 +1491,8 @@ export function ChatInputArea({
       body?.removeAttribute('data-composer-retry-action');
       body?.removeAttribute('data-status-floats');
       body?.removeAttribute('data-status-room');
+      body?.removeAttribute('data-laptop-blocked');
+      root.removeAttribute('data-stack-actions');
       root.style.minHeight = '';
       textarea.style.minHeight = '';
     };
@@ -1522,7 +1549,10 @@ export function ChatInputArea({
     });
     mutations.observe(root, { childList: true, subtree: true });
     if (body) {
-      mutations.observe(body, { childList: true });
+      mutations.observe(body, {
+        childList: true,
+        attributeFilter: ['data-laptop'],
+      });
       body.addEventListener('toggle', scheduleReserve, true);
     }
     return () => {
@@ -1658,6 +1688,7 @@ export function ChatInputArea({
     <div
       className="chat-input"
       data-surface="composer"
+      data-touch={coarsePointer ? (isMobile ? 'phone' : 'wide') : undefined}
       data-rest-while-reading={
         (isMobile && chatWorkspace && !editingQueue) || undefined
       }
@@ -2280,7 +2311,7 @@ export function ChatInputArea({
             <React.Suspense fallback={null}>
               <PortableDraftsMenu
                 textOnly={!!childReply}
-                hideTrigger={isMobile}
+                hideTrigger={isMobile || coarsePointer}
                 input={input}
                 quotes={quoteContext}
                 attachments={attachments}
@@ -2296,7 +2327,7 @@ export function ChatInputArea({
               />
             </React.Suspense>
           )}
-          {!startPending && isMobile && (
+          {!startPending && (isMobile || coarsePointer) && (
             <ActionOverflowMenu
               label="More draft options"
               actions={[
@@ -2317,7 +2348,7 @@ export function ChatInputArea({
               ]}
             />
           )}
-          {!startPending && input && !isMobile && (
+          {!startPending && input && !isMobile && !coarsePointer && (
             <ComposerIconAction
               label="Clear message"
               className="chat-input__clear"

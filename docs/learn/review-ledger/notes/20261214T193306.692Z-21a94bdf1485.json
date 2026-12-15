@@ -1,0 +1,9 @@
+{
+  "revision": "2864299d511565735e027ffab58561703db8fcf7",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the agent efficiency and feature preview references to Settings. The foldable examples change neither preview availability nor the settings path, context policy or data access.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the agent efficiency and feature preview references to Settings. The foldable examples change neither preview availability nor the settings path, context policy or data access.","inputs":["docs/user/settings.md"]}
+  ]
+}
