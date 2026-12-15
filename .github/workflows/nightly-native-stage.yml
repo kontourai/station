@@ -560,7 +560,8 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$TAURI_SIGNING_PRIVATE_KEY"
-          export STATION_BUILD_VERSION=$(node -p "require('./cohort/cohort-plan.json').versionIdentities.desktop.version")
+          STATION_BUILD_VERSION=$(node -p "require('./cohort/cohort-plan.json').versionIdentities.desktop.version")
+          export STATION_BUILD_VERSION
           node scripts/lib/linux-nightly.mjs cohort/cohort-plan.json "$RUNNER_TEMP"
           (cd src-desktop && npx tauri build --target x86_64-unknown-linux-gnu --bundles deb,rpm --config tauri.nightly.conf.json --config "$RUNNER_TEMP/packages.json")
           cp src-desktop/station-client-build.json "$RUNNER_TEMP/linux-build.json"
