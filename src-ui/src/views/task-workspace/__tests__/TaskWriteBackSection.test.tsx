@@ -164,7 +164,63 @@ describe('TaskWriteBackSection', () => {
     expect(within(item).getByText('GitHub').closest('p')?.textContent).toBe(
       'GitHub · demo/app#4 · Move to ready as @sam',
     );
+    expect(
+      within(item)
+        .getByRole('link', { name: 'demo/app#4' })
+        .getAttribute('href'),
+    ).toBe('https://github.com/demo/app/issues/4');
     expect(within(item).getByText('No matching status label.')).toBeTruthy();
+  });
+
+  test.each([
+    ['Linear', 'https://linear.app/demo/issue/APP-7'],
+    ['Jira', 'https://demo.atlassian.net/browse/APP-7'],
+  ])(
+    'links the %s issue without exposing the attempt key',
+    async (name, destination) => {
+      fixture.result.data.entries = [
+        entry({
+          target: {
+            kind: 'tracker',
+            system: name.toLowerCase(),
+            destination,
+            action: 'Task link · 1234567890abcdef',
+          },
+          state: 'succeeded',
+          failureReason: null,
+        }),
+      ];
+      render(
+        <TaskWriteBackSection taskId="task-1" taskCreatedAt={createdAt} />,
+      );
+      await openSection();
+      const row = screen.getByRole('listitem');
+      expect(within(row).getByText(name)).toBeTruthy();
+      expect(
+        within(row).getByRole('link', { name: /APP-7/ }).getAttribute('href'),
+      ).toBe(destination);
+      expect(row.textContent).toContain('Task link');
+      expect(row.textContent).not.toContain('1234567890abcdef');
+    },
+  );
+
+  test('keeps an unverified tracker URL as plain text', async () => {
+    fixture.result.data.entries = [
+      entry({
+        target: {
+          kind: 'tracker',
+          system: 'linear',
+          destination: 'https://linear.app.example.org/demo/issue/APP-7',
+          action: 'Task link',
+        },
+      }),
+    ];
+    render(<TaskWriteBackSection taskId="task-1" taskCreatedAt={createdAt} />);
+    await openSection();
+    expect(screen.getByRole('listitem').textContent).toContain(
+      'linear.app.example.org',
+    );
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   test('loads only on expansion and links the failed attempt to its retry', async () => {

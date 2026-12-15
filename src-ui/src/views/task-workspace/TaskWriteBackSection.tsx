@@ -1,8 +1,12 @@
 import type { TaskWriteBackEntry } from '@kontourai/station-contracts/task-write-back';
+import { gitHubIssueUrlFromWorkItemRef } from '@kontourai/station-contracts/work-item-provider';
 import { useTaskWriteBackQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { TrackerBrand } from '../../components/icons/TrackerBrand';
+import {
+  TrackerBrand,
+  trackerFromUrl,
+} from '../../components/icons/TrackerBrand';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatDateTime } from '../../utils/relativeTime';
@@ -28,22 +32,31 @@ function AttemptTarget({ target }: Pick<TaskWriteBackEntry, 'target'>) {
         {system} · {action} · {destination}
       </p>
     );
-  const vendor =
-    system === 'github'
-      ? 'GitHub'
-      : system === 'linear'
-        ? 'Linear'
-        : system === 'jira'
-          ? 'Jira'
-          : undefined;
-  const reference =
-    vendor && destination.startsWith(`${system}:`)
-      ? destination.slice(system.length + 1)
-      : destination;
+  const github =
+    system === 'github' ? gitHubIssueUrlFromWorkItemRef(destination) : null;
+  const url = github ?? destination;
+  const vendor = trackerFromUrl(url);
+  const key = github
+    ? destination.slice('github:'.length)
+    : url.match(/\/(?:issue|browse)\/([A-Z][A-Z0-9_]*-[1-9]\d*)$/)?.[1];
   return (
     <p>
-      {vendor ? <TrackerBrand name={vendor} /> : system} · {reference} ·{' '}
-      {action.replace(/^Skipped · /, '').replace(/ · [a-f0-9]{64}$/, '')}
+      {vendor && vendor.toLowerCase() === system && key ? (
+        <>
+          <TrackerBrand name={vendor} /> ·{' '}
+          <a href={url} title={url} target="_blank" rel="noreferrer">
+            {key}
+          </a>
+        </>
+      ) : (
+        <>
+          {system} · {destination}
+        </>
+      )}{' '}
+      ·{' '}
+      {action
+        .replace(/^Skipped · /, '')
+        .replace(/ · (?:[a-f0-9]{16}|[a-f0-9]{64})$/, '')}
     </p>
   );
 }
