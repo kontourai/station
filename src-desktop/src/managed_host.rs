@@ -213,6 +213,20 @@ fn extract(tmp: &Path, bytes: &[u8], pin: &Distribution) -> Result<PathBuf> {
     Ok(node)
 }
 
+// Node resolves the module URL through symlinked ancestors but keeps the
+// original script path in argv. Give the registry bridge one physical path
+// for both, including on macOS where /var aliases /private/var.
+fn verified_host_path(root: &Path) -> Result<PathBuf> {
+    let active = root.join("active");
+    let dir = active.join("station");
+    for path in [&active, &dir] {
+        if !path.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
+            return Err(INSTALL);
+        }
+    }
+    dunce::canonicalize(dir).map_err(|_| INSTALL)
+}
+
 fn install(root: &Path, tmp: &Path, channel: &str, online: bool) -> Result<PathBuf> {
     let (origin, pin) = pin()?;
     let node = extract(tmp, &distribution(root, &origin, &pin, online)?, &pin)?;
@@ -230,11 +244,7 @@ fn install(root: &Path, tmp: &Path, channel: &str, online: bool) -> Result<PathB
     )?;
     match status.code() {
         Some(0) if fs::read(&confirmation).as_deref().ok() == Some(b"verified") => {
-            let dir = root.join("active").join("station");
-            if !dir.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
-                return Err(INSTALL);
-            }
-            Ok(dir)
+            verified_host_path(root)
         }
         Some(10) => Err("Update the Station app before installing this host."),
         Some(11) => {
@@ -283,6 +293,31 @@ pub(super) fn acquire(root: &Path, channel: &str, online: bool) -> Result<PathBu
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn launch_resolves_ancestor_aliases_but_refuses_linked_install_entries() {
+        use std::os::unix::fs::symlink;
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("data/nightly");
+        let station = root.join("active/station");
+        fs::create_dir_all(&station).unwrap();
+        let alias = tmp.path().join("alias");
+        symlink(tmp.path().join("data"), &alias).unwrap();
+        let channel = alias.join("nightly");
+        assert_eq!(
+            verified_host_path(&channel).unwrap(),
+            station.canonicalize().unwrap()
+        );
+        fs::rename(&station, root.join("moved")).unwrap();
+        symlink(root.join("moved"), &station).unwrap();
+        assert_eq!(verified_host_path(&channel), Err(INSTALL));
+        fs::remove_file(&station).unwrap();
+        fs::rename(root.join("moved"), &station).unwrap();
+        fs::rename(root.join("active"), root.join("redirect")).unwrap();
+        symlink(root.join("redirect"), root.join("active")).unwrap();
+        assert_eq!(verified_host_path(&channel), Err(INSTALL));
+    }
+
     fn setup(root: &Path, channel: &'static str) -> Setup {
         Setup {
             root: root.join(channel),
