@@ -1997,6 +1997,17 @@ remains in its session context card's Workspace row.
 
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
 
+**Discuss in chat** opens an editable draft for the selected issue. Its
+instructions guide the discussion, including when to wait for confirmation.
+If the dock is still opening, a second request with different text keeps
+the original draft and asks the person to try again. Repeating the same
+request opens a single draft.
+
+A completed answer with a valid proposal and a known source Session displays
+the brief while Station loads its controls. If loading fails, the title, goal,
+checklist and first step remain readable. **Retry** loads the controls again
+without creating a Task.
+
 Chat actions offers **New Task from this** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and
 history are ready. Navigating away or changing Station during preparation

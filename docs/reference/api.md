@@ -1337,7 +1337,29 @@ from these facts with `deriveTaskLane`
 
 ## Start a Task from a tracker item
 
-`POST /api/tasks/from-work-item` takes `{projectId, workItemRef, agentId?,
+With **GitHub issue import** enabled on a personal Station, the operator
+can request `GET /api/projects/:slug/work-items?githubIssues=&page=1`.
+An empty search lists open issues from the local Project’s GitHub origin.
+Supply words, `label:`, `assignee:`, a number or a canonical issue URL to
+filter. The search accepts up to 160 characters and pages 1 through 50.
+The response contains `providers: []` and `githubIssues` with `repository`,
+`items` (up to 20 observations), `hasMore` and `partial`. Omitting the
+`githubIssues` parameter preserves the ordinary provider listing.
+
+Set `githubIssueImport: true` on either create request below to use a
+fresh read of an open issue in that repository in place of board membership.
+On `POST /api/tasks` this requires a verified shaping proposal. For the
+operator, `GET /api/tasks/sessions/:sessionId/relations` can return
+`shapingIssueRef` from the first person-authored prompt in that Session.
+When present, only that issue can be imported from this proposal. Otherwise
+the goal must have one `Source: https://github.com/owner/repo/issues/42`
+line naming the requested issue. The accepted proposal supplies the brief.
+The preview is checked at request time. It returns `404` when disabled,
+`403` for a non-operator, `422` for an ineligible issue or missing GitHub
+origin, and `503` for an unavailable tracker. A successful import records
+the same Project provenance and uses the same duplicate checks as the board.
+
+By default, `POST /api/tasks/from-work-item` takes `{projectId, workItemRef, agentId?,
 workspaceBinding?}`, where `workItemRef` is a `github:owner/repo#N` issue the
 Project's board lists; owner and repository compare case-insensitively and
 are stored lowercase. The board is checked first. When the issue already has
@@ -1351,13 +1373,13 @@ that is not a github.com issue is `422`, a ref the board does not list is
 `404`, and a failed read is `404` (not found), `422` (unsupported) or `503`
 (no `gh` login, or unavailable).
 
-`POST /api/tasks` with a `workItemRef` in the `github:` namespace accepts it
+By default, `POST /api/tasks` with a `workItemRef` in the `github:` namespace accepts it
 only when it is a github.com issue ref (else `422`) and the Project's board
 lists it (else `404`), and records `workItemProvenance: "project-board"`.
 Any create naming a work item that already has a Task that is not done or
 canceled is `409` `work_item_has_open_task`, with `data: {taskId,
-projectId}`. A board-checked GitHub ref is matched across Projects (against
-other board-checked Tasks); every other ref only within the same Project.
+projectId}`. A Project-verified GitHub ref is matched across Projects (against
+other Project-verified Tasks); every other ref only within the same Project.
 `workItemRef` is at most 512 characters and `sourceProvider` at most 128.
 
 `GET /api/tasks/:taskId/work-item` re-reads the linked item for the Task
@@ -10669,7 +10691,18 @@ required. The disabled route answers 404 with
 command. Only the operator can change provider policy, grant operator
 accounts or reconcile a blocked remote reservation. Returns, screen actions
 and AWS launches identify both the slot and reservation. A remote start
-requires `confirmCharge: true`. A screen read or tap returns PNG data.
+requires `confirmCharge: true`. Operator-only `physical` connections require
+`confirmPersistent: true` on grants and reservations. For cloud accounts
+`connect.storage` accepts `keyring` or `file` (the compatibility default).
+An account administrator can send `protect` with a slot ID to move an idle
+account to the OS keychain.
+`expo` uses the EAS project UUID as `app` and `auto` as `model`.
+
+A `screen` read returns a base64 PNG. A normalized `tap` returns an updated
+image for Appium or a null image for Expo and Simlock. A `stream` request
+with `slot` and `reservation` returns a no-store binary AVCC stream for
+Simlock and Expo iOS. Scope it to the reserving Project. The host rechecks
+authority during streaming and ends access on revocation or expiry.
 The AWS launch response contains a sensitive interactive URL.
 See [provider requirements](browser-and-devices.md#device-lab-preview).
 
@@ -10728,7 +10761,7 @@ This source contract has not established installed/native/release acceptance.
 
 ## Reviewed Project context and learning
 
-These personal-host routes require the operator in person; Station Control cannot
+Except for published lesson reads, these personal-host routes require the operator in person. Station Control cannot
 create its own working rules or learning grants. Working configuration requires no
 preview switch; learning review and reviewed tariffs remain default-off previews.
 Older hosts or disabled previews return unavailable/preview guidance.
@@ -10742,6 +10775,7 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | DELETE | `/api/projects/:slug/library/uploads?path=` | Remove one upload. |
 | GET | `/api/projects/:slug/library/uploads/content?path=` | One upload's bytes; text, JSON and a validated PNG inline, everything else as a download. |
 | GET | `/api/projects/:slug/library/outputs/:outputId/content` | One kept Task output's bytes, also after its Task was deleted. |
+| GET | `/api/projects/:slug/learning/published/lessons` | List readable published titles and references. Supply both `id` and `revision` to open an exact active lesson. |
 | GET | `/api/projects/:slug/learning` | Read the owner queue with complete or partial coverage. |
 | GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection; optional `compareId` selects a comparison. |
 | POST | `/api/projects/:slug/learning/source` | Prepare a standing Task record or rated response for review. Returns its exact reference and editable text when available. |
@@ -10756,6 +10790,15 @@ Preview is on; with it off they answer 404 `feature_preview_disabled`. A
 personal Station advertises the `projectLibrary` capability flag either way, as
 it does `pullRequestFeedback` and `projectSchedules`; a hosted Station mounts
 none of them and withdraws the flag.
+
+Set `publishToProject: true` on both a standing Task proposal and its
+`activate` intent to publish the reviewed title and body. An audience mismatch
+returns 409. A rated response cannot be published (400). Omission on both
+keeps guidance in operator briefs, including older records. The published
+read requires the operator or a current human Project member who can read the
+source Task. It returns `{projectId, lessons, selected?}` under `data`. An
+unreadable, retired, superseded or mismatched revision has no `selected`.
+Responses use `no-store` and recheck access and publication before delivery.
 
 Learning requests include `x-station-learning-project-id` with the immutable
 Project incarnation. It grants no authority; a reused slug refuses before owner

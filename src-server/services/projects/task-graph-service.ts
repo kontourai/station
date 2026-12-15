@@ -2582,6 +2582,7 @@ export class TaskGraphService {
     input: TaskCreateInput & { workItemRef: string },
     workItemObservedAt: string,
     clientOrigin?: ClientOrigin,
+    authorize?: () => boolean,
   ): Promise<{ task: TaskRecord; existing: boolean }> {
     if (!normalizeText(input.workItemRef))
       throw new Error('workItemRef is required');
@@ -2590,7 +2591,7 @@ export class TaskGraphService {
       input,
       clientOrigin,
       crypto.randomUUID(),
-      undefined,
+      authorize,
       {
         workItemObservedAt,
         provenance: 'project-board',
@@ -2972,7 +2973,11 @@ export class TaskGraphService {
         (existing) => existing.id === (acceptedTaskId ?? task.id),
       );
       if (authorize && !authorize())
-        throw new Error('Shaping source is no longer available');
+        throw new Error(
+          input.githubIssueImport
+            ? 'Issue import is no longer available'
+            : 'Shaping source is no longer available',
+        );
       if (prior && input.shapingSource) {
         if (prior.projectId !== task.projectId)
           throw new Error(

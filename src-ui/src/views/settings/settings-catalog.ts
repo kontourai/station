@@ -465,6 +465,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['developerToolsEnabled'],
   },
   {
+    id: 'experimental-account',
+    title: 'Account and usage preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    configKeys: ['experimentalAccountEnabled', 'accountDisplay'],
+  },
+  {
     id: 'experimental-flow',
     title: 'Flow delivery preview',
     section: 'developer-tools',

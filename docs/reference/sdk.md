@@ -5616,6 +5616,18 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
+- With the personal **GitHub issue import** preview enabled, pass
+  `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
+  The separate query key returns `githubIssues` with up to 20 open issues,
+  `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent
+  `githubIssues` means the host did not offer import. Ordinary provider reads
+  keep their original response and polling behavior.
+- Pass `githubIssueImport: true` with the exact `workItemRef` on direct import
+  or when accepting a shaping proposal. Check `useSessionRelationsQuery` for
+  `shapingIssueRef` first. When the proposal omits or changes that source,
+  ask whether to link the original or omit both import fields. The host rechecks
+  the Project origin and current open issue. Normal board starts still require
+  ready queue membership.
 - `startTaskFromWorkItem` and `useStartTaskFromWorkItemMutation` call
   `POST /api/tasks/from-work-item` and resolve `{ task, existing, briefSaved }`;
   when the open Task is in another Project, `task` is only `{ id, projectId }`
@@ -8187,6 +8199,15 @@ prepare the source and review the available result. Pass its `ref` as
 for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
+
+Set `publishToProject: true` on both the standing Task proposal and the
+activation intent for member publication. Omit it on both for operator-only
+guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
+list readable revisions. Pass a returned `ref` in place of `undefined` to
+open it. Only `selected` contains wording. A changed Project or substituted
+reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
+selected?)` rechecks on mount, focus and every 30 seconds while active,
+clears the result after a failed read and sets zero inactive retention.
 
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host
