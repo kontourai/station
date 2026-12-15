@@ -10,6 +10,8 @@ import { MANAGED_POLICY_CAPABILITY_DISABLED_CODE } from '@kontourai/station-cont
 import { readBoundedRegularFileSync } from '@kontourai/station-shared/regular-file';
 import { z } from 'zod';
 
+export const DISTRIBUTION_PLUGINS = 'Kontour AI';
+
 /**
  * How Station reads a source's location. It is derived from the location and
  * never decides what the source provides; detection does that. Stored so a

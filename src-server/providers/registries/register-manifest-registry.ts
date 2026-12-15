@@ -5,8 +5,7 @@ import {
   registerIntegrationRegistryProvider,
   registerPluginRegistryProvider,
 } from './registry.js';
-
-export const DISTRIBUTION_PLUGINS = 'Kontour AI';
+import { DISTRIBUTION_PLUGINS } from './registry-source-configuration.js';
 
 const manifestRegistrySourceLabels = {
   bundled: BUNDLED_MANIFEST_REGISTRY_SOURCE,

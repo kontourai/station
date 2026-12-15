@@ -21,7 +21,6 @@ import { FilesystemSkillRegistryProvider } from './filesystem-skill-registry.js'
 import { GitHubSkillRegistryProvider } from './github-skill-registry.js';
 import { JsonManifestRegistryProvider } from './json-manifest-registry.js';
 import { MultiSourceSkillRegistryProvider } from './multi-source-skill-registry.js';
-import { DISTRIBUTION_PLUGINS } from './register-manifest-registry.js';
 import {
   getRegisteredPluginRegistryProviders,
   getSkillRegistryProviders,
@@ -29,6 +28,7 @@ import {
 } from './registry.js';
 import { readRegistryCatalogInstalledState } from './registry-catalog-installed-state.js';
 import {
+  DISTRIBUTION_PLUGINS,
   defaultRegistrySourceName,
   digest,
   legacyRegistrySourceKind,
