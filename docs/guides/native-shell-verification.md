@@ -406,6 +406,20 @@ The Rust suite separately checks delayed foreground and ordinary exchanges.
 
 ## What can run today
 
+The weekly macOS job checks the first step of relay setup. To repeat it
+with an unlocked Keychain, run the following in a disposable worktree.
+
+```sh
+npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
+```
+
+The packaged WebView opens setup info twice with the same generated
+identity and a fresh home each time. Both launches must show the same
+public key and thumbprint while the route still needs confirmation.
+The test checks that its Keychain account was absent before setup,
+present after both launches and absent after cleanup. This covers local
+key storage. Approval and connection require separate checks.
+
 For the native relay-key approval ceremony on macOS, run the explicit shell
 lane from a disposable worktree:
 

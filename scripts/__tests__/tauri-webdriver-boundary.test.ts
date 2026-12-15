@@ -15,10 +15,14 @@ const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 
 describe('Tauri embedded WebDriver boundary', () => {
   test('keeps the real-keyring relay lane explicit', () => {
-    const relay = SHELL_E2E_LANES.find(
-      (lane) => lane.name === 'native-relay-key-approval',
-    );
-    expect(relay?.manual).toBe(true);
+    for (const name of [
+      'native-relay-key-prepare',
+      'native-relay-key-approval',
+    ]) {
+      expect(SHELL_E2E_LANES.find((lane) => lane.name === name)?.manual).toBe(
+        true,
+      );
+    }
     expect(
       SHELL_E2E_LANES.filter((lane) => !lane.manual).map((lane) => lane.name),
     ).toEqual(['plugin-host-security', 'device-pane']);
@@ -69,6 +73,17 @@ describe('Tauri embedded WebDriver boundary', () => {
     expect(
       JSON.parse(read('src-desktop/tauri.conf.json')).build.features ?? [],
     ).not.toContain('native-devtools');
+  });
+
+  test('packaged key recovery cannot fall back to the bare debug executable', () => {
+    const candidates = tauriShellBinaryCandidates('/repo', 'darwin', true);
+    expect(candidates).toHaveLength(2);
+    for (const candidate of candidates) {
+      expect(candidate).toContain(
+        join('Station Tauri Shell E2E.app', 'Contents', 'MacOS'),
+      );
+    }
+    expect(tauriShellBinaryCandidates('/repo', 'linux', true)).toEqual([]);
   });
 
   test('resolves only bounded platform-specific binary locations', () => {

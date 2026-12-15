@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useNotificationHistory } from '../../contexts/ToastContext';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import './LazyNotificationContainer.css';
 
@@ -13,6 +15,14 @@ const loadNotificationContainer = () =>
 const NOTIFICATIONS_SURFACE = { id: 'notifications', label: 'notifications' };
 
 export function LazyNotificationContainer() {
+  const history = useNotificationHistory();
+  // Stay mounted after the first notice so the last dismissal can animate
+  // and return keyboard focus even when the store is empty.
+  const [started, setStarted] = useState(false);
+  if (!started) {
+    if (!history.some((item) => !item.dismissed)) return null;
+    setStarted(true);
+  }
   return (
     <LazyBoundary
       load={loadNotificationContainer}

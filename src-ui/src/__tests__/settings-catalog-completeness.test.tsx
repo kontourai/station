@@ -2687,8 +2687,12 @@ describe('settings catalog completeness', () => {
       await screen.findByRole('checkbox', { name: 'Quiet hours' }),
     ).toBeTruthy();
     fireEvent.change(filter, { target: { value: 'text size' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust text size' }));
-    expect(navigateMock).toHaveBeenCalledWith('/appearance?section=text');
+    const size = screen.getByRole('radiogroup', { name: 'Text size' });
+    fireEvent.click(within(size).getByRole('radio', { name: '125%' }));
+    expect(setDeviceSetting).toHaveBeenCalledWith('textSize', 125);
+    expect(
+      screen.queryByRole('button', { name: 'Open Appearance' }),
+    ).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Quiet hours' })).toBeNull();
   });
 

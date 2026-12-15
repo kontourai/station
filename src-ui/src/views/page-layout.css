@@ -408,6 +408,7 @@
 
 @media (max-width: 640px) {
   .page-row {
+    --page-row-field-width: 100%;
     align-items: stretch;
     flex-direction: column;
   }

@@ -2,6 +2,11 @@ name: "Main: Daily-driver baseline"
 
 on:
   workflow_dispatch:
+    inputs:
+      live_voice:
+        description: Run a billable OpenAI Realtime conversation on main
+        type: boolean
+        default: false
   schedule:
     - cron: '17 5 * * 2'
 
@@ -140,3 +145,50 @@ jobs:
           include-hidden-files: true
           retention-days: 30
           if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [speech, keychain]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - run: npm run dependencies:ci
+      - run: npm run build:connect && npm run build:sdk
+      - name: Transcribe short and ten-minute speech locally
+        if: matrix.check == 'speech'
+        env:
+          STATION_REAL_SPEECH: '1'
+        run: |
+          export STATION_REAL_SPEECH_EVIDENCE="$(mktemp "$RUNNER_TEMP/speech.XXXXXX")"
+          npm run test:focused -- src-server/services/transcription/__tests__/sherpa-transcriber.real.test.ts
+          jq -es 'map(.kind) == ["download", "short", "long"] and
+            .[1].result.status == "transcribed" and .[2].result.durationMs >= 600000' "$STATION_REAL_SPEECH_EVIDENCE"
+      - name: Reject a live request outside Station main
+        if: matrix.check == 'speech' && inputs.live_voice && (github.ref != 'refs/heads/main' || github.repository != 'kontourai/station')
+        run: |
+          echo 'Live voice requires kontourai/station on main.' >&2
+          exit 1
+      - name: Check live text, speech, interruption and stop
+        if: matrix.check == 'speech' && github.event_name == 'workflow_dispatch' && inputs.live_voice && github.ref == 'refs/heads/main' && github.repository == 'kontourai/station'
+        env:
+          OPENAI_API_KEY: ${{ secrets.STATION_REALTIME_SMOKE_KEY }}
+        run: node scripts/voice-realtime-live-smoke.mjs --provider openai-realtime-compatible
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        if: matrix.check == 'keychain'
+        with: { targets: aarch64-apple-darwin }
+      - name: Reopen the packaged WebView and verify Keychain recovery and cleanup
+        if: matrix.check == 'keychain'
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_INCREMENTAL: '0'
+        run: npm run test:tauri-shell -- --build --lane=native-relay-key-prepare

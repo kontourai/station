@@ -2,12 +2,20 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export async function installSpeechInput(page: Page, denyFirst = false) {
   await page.addInitScript((denyFirst) => {
+    let audio: AudioContext;
+    let permissionTrack: MediaStreamTrack | undefined;
     class Recognition {
       onstart?: () => void;
       onresult?: (event: { results: { transcript: string }[][] }) => void;
       onend?: () => void;
 
       start() {
+        if (permissionTrack?.readyState !== 'ended') {
+          throw new Error(
+            'Microphone permission stream was not released before recognition',
+          );
+        }
+        void audio.close();
         this.onstart?.();
       }
       stop() {
@@ -27,7 +35,12 @@ export async function installSpeechInput(page: Page, denyFirst = false) {
             denied = false;
             throw new DOMException('Microphone blocked', 'NotAllowedError');
           }
-          return { getTracks: () => [{ stop() {} }] };
+          audio = new AudioContext();
+          const stream = audio.createMediaStreamDestination().stream;
+          [permissionTrack] = stream.getAudioTracks();
+          if (permissionTrack.readyState !== 'live')
+            throw new Error('No live audio track');
+          return stream;
         },
       },
     });

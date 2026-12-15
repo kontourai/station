@@ -102,7 +102,9 @@ provider execution and release qualification unverified.
 ## Unattended checks
 
 The [weekly browser jobs](../guides/testing.md#combined-preview-journey)
-repeat the Settings and phone checks in Chromium and touch-enabled WebKit.
+repeat the Settings and phone checks in Chromium and WebKit. The desktop
+case starts signed out with a fine pointer. It checks the destination of
+each Settings shortcut and keyboard focus on the current text size.
 The route sweep writes the current Station previews in a temporary home,
 checks each destination inside the main landmark and restores the catalog.
 Search must retain focus at a readable size without zoom. Skills must
@@ -110,9 +112,17 @@ expose the row's description, accept edge taps and open from the keyboard.
 A microphone denial must leave the draft intact. A successful retry must
 append the dictated words once without sending.
 
-These tests cover the browser side of pairing and speech. They cannot
-verify a physical microphone, system Voice Control, native keychain storage
-or a paid provider.
+At 320px and 125% text, **Full width** extended 14px beyond the screen.
+Display now groups the four related settings in one card. Choices share
+an even column layout, and the font menus fill the row on phones. The journey
+checks every choice in Answer width, Mode, Density, Motion and Text size
+for clipping, alignment, overlap and touch size. Settings search lets
+people choose a size directly, without a trip through Theme.
+
+The [macOS jobs](../strategy/daily-driver-qualification.md) exercises
+Keychain recovery and local transcription. Physical touch, a hardware
+microphone, system Voice Control and complete native pairing still need
+separate evidence. Live provider execution is opt-in.
 
 ## Keeping the next change small
 

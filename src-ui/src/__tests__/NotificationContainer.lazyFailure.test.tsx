@@ -89,6 +89,7 @@ import { LazyNotificationContainer } from '../components/notifications/LazyNotif
 
 afterEach(() => {
   cleanup();
+  notifications[0].dismissed = false;
   chunk.fail = true;
   chunk.attempts = 0;
 });
@@ -104,6 +105,17 @@ const css = [
 assertNoImportsSurvive(css);
 
 describe('a failed load of the toast stack', () => {
+  test('dismissed history leaves the stack unloaded until a notice needs it', async () => {
+    notifications[0].dismissed = true;
+    const view = render(<LazyNotificationContainer />);
+    await vi.dynamicImportSettled();
+    expect(chunk.attempts).toBe(0);
+    notifications[0].dismissed = false;
+    view.rerender(<LazyNotificationContainer />);
+    await screen.findByRole('alert');
+    expect(chunk.attempts).toBeGreaterThan(0);
+  });
+
   test('is named for what failed, stands where the toasts stand, and Retry draws the waiting notices once', async () => {
     const view = render(<LazyNotificationContainer />);
     const alert = await screen.findByRole('alert');

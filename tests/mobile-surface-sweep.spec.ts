@@ -373,7 +373,7 @@ async function checkSearch(page: Page) {
   await expect(search).toBeFocused();
   await page.keyboard.type('text size');
   await expect(
-    page.getByRole('button', { name: 'Adjust text size' }),
+    page.getByRole('radiogroup', { name: 'Text size' }),
   ).toBeVisible();
   expect(
     await search.evaluate((input) =>

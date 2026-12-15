@@ -76,3 +76,21 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.segmented--choice {
+  display: flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  width: var(--page-row-field-width, 16rem);
+}
+
+.segmented--choice > .segmented__option {
+  min-height: var(--touch-target-min, 0px);
+  padding-inline: var(--k-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented--choice > .segmented__option:focus-within {
+  outline: 2px solid var(--k-text);
+  outline-offset: 1px;
+}

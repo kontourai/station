@@ -10,6 +10,7 @@ const root = resolve(import.meta.dirname, '..');
 export function tauriShellBinaryCandidates(
   projectRoot,
   platform = process.platform,
+  packaged = false,
 ) {
   const target = join(projectRoot, 'src-desktop', 'target', 'debug');
   if (platform === 'darwin') {
@@ -32,9 +33,10 @@ export function tauriShellBinaryCandidates(
         'MacOS',
         'Station Tauri Shell E2E',
       ),
-      join(target, 'station'),
+      ...(packaged ? [] : [join(target, 'station')]),
     ];
   }
+  if (packaged) return [];
   if (platform === 'win32') return [join(target, 'station.exe')];
   return [join(target, 'station')];
 }
@@ -104,6 +106,11 @@ export const SHELL_E2E_LANES = [
     spec: 'tests/tauri-shell/device-pane.e2e.ts',
   },
   {
+    name: 'native-relay-key-prepare',
+    spec: 'tests/tauri-shell/native-relay-key-approval.e2e.ts',
+    manual: true,
+  },
+  {
     // Explicit macOS/keyring lane: uses an isolated real Keychain account,
     // loopback broker and Station signer, with exact owned cleanup.
     name: 'native-relay-key-approval',
@@ -142,14 +149,29 @@ function main() {
     .slice(2)
     .find((argument) => argument.startsWith('--lane='))
     ?.slice('--lane='.length);
-  if (process.argv.slice(2).includes('--build')) buildHarness(requested);
+  const build = process.argv.slice(2).includes('--build');
+  const packaged = requested === 'native-relay-key-prepare';
+  const candidates = tauriShellBinaryCandidates(
+    root,
+    process.platform,
+    packaged,
+  );
   const explicit = process.env.STATION_TAURI_E2E_BINARY;
+  if (
+    packaged &&
+    (candidates.length === 0 ||
+      (explicit && !candidates.includes(resolve(explicit))))
+  ) {
+    throw new Error(
+      'Native key recovery requires this worktree’s packaged macOS WebDriver app.',
+    );
+  }
+  if (build) buildHarness(requested);
   const binary =
-    explicit ??
-    tauriShellBinaryCandidates(root).find((candidate) => existsSync(candidate));
+    explicit ?? candidates.find((candidate) => existsSync(candidate));
   if (!binary || !existsSync(binary)) {
     throw new Error(
-      `Tauri shell E2E binary not found. Run npm run test:tauri-shell:build or set STATION_TAURI_E2E_BINARY. Checked: ${tauriShellBinaryCandidates(root).join(', ')}`,
+      `Tauri shell E2E binary not found. Run npm run test:tauri-shell:build. Checked: ${candidates.join(', ')}`,
     );
   }
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], {
