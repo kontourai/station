@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
 import {
   act,
   render,
@@ -235,10 +236,7 @@ test('Turn into Task requests a composer-preserving send in the same conversatio
     { preserveComposer: true, queueOnBusy: true },
   );
   const instruction = host.send.mock.calls[0]?.[5];
-  expect(instruction).toContain(
-    'opening line must be exactly ```station-task-proposal',
-  );
-  expect(instruction).toContain('closing line must be exactly ```');
+  expect(readTaskProposal(instruction)).not.toBeNull();
   expect(host.launch).not.toHaveBeenCalled();
   expect(host.chats['chat-key']).toMatchObject({ input: 'Unsent thought' });
 });

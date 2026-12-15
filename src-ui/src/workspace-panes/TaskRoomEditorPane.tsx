@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
+import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { SkeletonBlock } from '../components/state';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
@@ -56,12 +57,15 @@ export function TaskRoomEditorPane({
   runtime,
   instanceId,
   startInPreview = false,
+  linkedIssue = false,
 }: {
   taskId: string;
   startInPreview?: boolean;
+  linkedIssue?: boolean;
   runtime?: WorkspacePaneHostRuntime;
   instanceId?: WorkspacePaneInstanceId;
 }) {
+  const BriefMarkdown = linkedIssue ? LazyTaskMarkdown : LazyMarkdown;
   const discovery = useProjectTaskRoomDiscoveryQuery(taskId);
   const shared = useProjectTaskRoomContext(taskId);
   const authorizationCurrent = shared?.stream !== 'terminal';
@@ -800,12 +804,12 @@ export function TaskRoomEditorPane({
       {!editing && (
         <div className="task-room-brief-rendered">
           {text ? (
-            <LazyMarkdown
+            <BriefMarkdown
               softBreaks={false}
               loadingProjection={<SkeletonBlock label="Loading brief" />}
             >
               {text}
-            </LazyMarkdown>
+            </BriefMarkdown>
           ) : (
             <p>
               Add a goal and a Done when checklist to give this Task direction.

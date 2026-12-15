@@ -170,6 +170,19 @@ describe('TaskRoomEditorPane', () => {
     expect(screen.getByText('Changes save automatically.')).toBeTruthy();
   });
 
+  test('a linked issue brief keeps images inert and editing preserves the exact source', async () => {
+    const source =
+      '## Goal\nCheck **progress**.\n\n![Preview](https://example.org/preview.png)';
+    mocks.document.data.text = source;
+    const view = render(
+      <TaskRoomEditorPane taskId="task-1" startInPreview linkedIssue />,
+    );
+    expect((await screen.findByText('progress')).tagName).toBe('STRONG');
+    expect(view.container.querySelector('img')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    expect((editor() as HTMLTextAreaElement).value).toBe(source);
+  });
+
   test('the autosave hint follows current write access', () => {
     const { rerender } = render(
       <TaskRoomEditorPane taskId="task-1" startInPreview />,

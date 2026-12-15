@@ -1,5 +1,13 @@
 # Task tracker sync and published provider support
 
+## Flow Agents 11.4.0
+
+[Flow Agents #1668](https://github.com/kontourai/flow-agents/pull/1668)
+combines both GitHub status label edits in one command. Station checks
+the command against the reviewed issue and labels, then reads the issue
+again to confirm the new status. The release also adds account checks
+and mutation response validation for Linear and Jira Cloud.
+
 ## Flow Agents 11.3.0
 
 [Flow Agents #1665](https://github.com/kontourai/flow-agents/pull/1665)

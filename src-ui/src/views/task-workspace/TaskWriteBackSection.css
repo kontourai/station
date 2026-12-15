@@ -6,7 +6,7 @@
 }
 
 .task-write-back > summary {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
+  min-height: 44px;
   align-content: center;
   cursor: pointer;
   font-weight: 600;
@@ -52,7 +52,7 @@
 .task-write-back__entries a {
   display: inline-flex;
   align-items: center;
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
+  min-height: 44px;
   color: var(--k-action);
   text-decoration: underline;
 }
@@ -61,6 +61,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
   margin-block-end: var(--k-space-3);
+}
+
+.task-write-back__review summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
 }
 
 .task-write-back__review label {

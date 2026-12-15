@@ -813,7 +813,11 @@ function TaskWorkspaceContent({
             workItemRef={graph.task.workItemRef}
           />
         ) : null}
-        <TaskRoomEditorPane taskId={taskId} startInPreview />
+        <TaskRoomEditorPane
+          taskId={taskId}
+          startInPreview
+          linkedIssue={!!graph.task.workItemRef}
+        />
         <TaskMemoryPanel
           taskId={graph.task.id}
           target={
