@@ -142,6 +142,14 @@ test('a source checks the selected peer and starts only on confirmation of its l
   ]);
 });
 
+test('an unopened room offers Open room without a copy status request when Fleet is off', async () => {
+  flags.clear();
+  const { requests } = openRoom(true);
+  await button('Open room');
+  expect(screen.queryByRole('button', { name: 'Receive a copy' })).toBeNull();
+  expect(requests).toEqual([]);
+});
+
 test('an unopened room grants and withdraws approval for the inbound device', async () => {
   const { requests } = openRoom(
     true,
