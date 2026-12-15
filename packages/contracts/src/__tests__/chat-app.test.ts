@@ -128,6 +128,38 @@ describe('chat app boundary contracts', () => {
     ).toBeNull();
   });
 
+  test('only an outbound Task revision in a specific adapter thread can be unconfirmed', () => {
+    const receipt = {
+      ...delivery,
+      app: 'review-status:buzz',
+      direction: 'outbound',
+      action: 'notify',
+      principalId: 'operator',
+      projectId: 'project',
+      taskId: 'task',
+      taskRevision: 7,
+      externalThreadId: 'root',
+      externalUserId: 'viewer',
+      outcome: { state: 'unconfirmed' },
+    };
+    expect(parseChatDeliveryLogEntry(receipt)).toEqual(receipt);
+    for (const invalid of [
+      { taskRevision: 0 },
+      { taskRevision: 1.5 },
+      { taskRevision: undefined },
+      { direction: 'inbound' },
+      { externalThreadId: undefined },
+      { externalUserId: undefined },
+      { projectId: undefined },
+      { principalId: undefined },
+      { taskId: undefined },
+      { action: 'approve' },
+      { app: 'discord' },
+      { outcome: { state: 'unconfirmed', externalMessageId: 'enqueue' } },
+    ])
+      expect(parseChatDeliveryLogEntry({ ...receipt, ...invalid })).toBeNull();
+  });
+
   test.each(['notify', 'start', 'continue', 'approve'])(
     'shares the %s chip shape and reason with integration status',
     (action) => {

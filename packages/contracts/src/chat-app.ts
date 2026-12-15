@@ -149,6 +149,7 @@ export type ChatDeliveryRefusalReason =
 
 export type ChatDeliveryOutcome =
   | { readonly state: 'pending' }
+  | { readonly state: 'unconfirmed' }
   | { readonly state: 'delivered'; readonly externalMessageId: string }
   | { readonly state: 'refused'; readonly reason: ChatDeliveryRefusalReason }
   | { readonly state: 'failed'; readonly reason: string };
@@ -167,6 +168,8 @@ export interface ChatDeliveryLogEntry {
   readonly projectId?: string;
   readonly conversationId?: string;
   readonly taskId?: string;
+  /** Exact reviewed result selected for one outbound thread notification. */
+  readonly taskRevision?: number;
   readonly approval?: {
     readonly sessionId: string;
     readonly requestId: string;
@@ -532,6 +535,8 @@ function parseOutcome(
 ): ChatDeliveryOutcome | null {
   if (!closedRecord(value, ['state', 'reason', 'externalMessageId']))
     return null;
+  if (value.state === 'unconfirmed' && closedRecord(value, ['state']))
+    return { state: 'unconfirmed' };
   if (value.state === 'pending' && closedRecord(value, ['state']))
     return { state: 'pending' };
   if (
@@ -579,6 +584,7 @@ export function parseChatDeliveryLogEntry(
       'action',
       'outcome',
       'createdAt',
+      'taskRevision',
       ...optionalIds,
     ]) ||
     !id(value.id) ||
@@ -652,9 +658,31 @@ export function parseChatDeliveryLogEntry(
       ...(chunk.overflow === true ? { overflow: true } : {}),
     };
   }
+  const taskRevision = value.taskRevision;
+  if (
+    taskRevision !== undefined &&
+    (typeof taskRevision !== 'number' ||
+      !Number.isSafeInteger(taskRevision) ||
+      taskRevision < 1 ||
+      !value.app.includes(':') ||
+      value.direction !== 'outbound' ||
+      value.action !== 'notify' ||
+      !optional.taskId ||
+      !optional.projectId ||
+      !optional.externalThreadId ||
+      !optional.externalUserId ||
+      !optional.principalId ||
+      optional.conversationId ||
+      approval ||
+      replyChunk ||
+      optional.refusalId ||
+      optional.retryOf)
+  )
+    return null;
   const outcome = parseOutcome(value.app, value.outcome);
   if (
     !outcome ||
+    (outcome.state === 'unconfirmed' && taskRevision === undefined) ||
     value.retryOf === value.id ||
     value.refusalId === value.id ||
     (value.direction !== 'outbound' &&
@@ -675,6 +703,7 @@ export function parseChatDeliveryLogEntry(
     outcome,
     createdAt: value.createdAt,
     ...optional,
+    ...(taskRevision === undefined ? {} : { taskRevision }),
     ...(approval === undefined ? {} : { approval }),
     ...(replyChunk === undefined ? {} : { replyChunk }),
   };

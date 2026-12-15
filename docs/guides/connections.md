@@ -3097,9 +3097,15 @@ enter the number and confirm an ordinary pairing request on the consent origin. 
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as
-**Full device access**. A Device paired by an older Station may still hold
-`access:manage` from the historical default grant; its first access change, in
-either place, removes it for good and says so.
+**Full device access**.
+
+A Device may already hold `access:manage` from the historical default grant.
+In **Change access**, **Read-only**, **Delegation** and **Standard** preserve
+extra permissions, including that grant. **Participate in shared Projects**
+replaces the grant with read and operate only. Station warns before saving
+if this removes other permissions. The CLI drops `access:manage` on a scope
+change and shows the before and after values. Once removed, it cannot be
+added back through either editor.
 
 An operator can separately grant **Manage device access** (`access:devices`)
 to an already-paired Device. Its CLI and Devices with access panel can then list,
@@ -3423,10 +3429,10 @@ as before. The route has the authority of creating the code and refuses agents
 <a id="the-connect-a-device-screen"></a>
 ## The Connect a device screen
 
-**Connect a device** (the Station menu, the Station page's **Devices with
-access**, the Overview, the Computers chooser and the command palette all open
-it) takes its pairing address from `GET /api/system/routes`, the addresses this
-Station reports it is reached on, and opens straight to a code on the best one
+Choose **Connect a device** in the Station menu, Overview, Computers chooser
+or command palette. On **Devices with access**, choose **Connect** beside the
+page title. Station reads its reachable addresses from `GET /api/system/routes`
+and opens straight to a code on the best one
 ([routes](../../packages/connect/src/core/pairingRoutes.ts)). The screen shows,
 top to bottom:
 

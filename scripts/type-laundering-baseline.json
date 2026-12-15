@@ -1745,30 +1745,6 @@
     {
       "file": "src-server/services/orchestration/event-store.ts",
       "rule": "as-any",
-      "fingerprint": "b4af15d87a63ded4b504f45bfac9d2d366b642b21d66a7ae00f261d0f0c09714",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "1eef08c775094314d3c529ed9dfcb868c6f7ce7efd7a34ab5a3ea77f77b8f8d4",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "1eef08c775094314d3c529ed9dfcb868c6f7ce7efd7a34ab5a3ea77f77b8f8d4",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "ea56cd88141fd7814d75cf46137402f752cedf6642fa2a38b75773387b283f0c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
       "fingerprint": "81f710602c5188c294df9c7885fab70f496076aa7355a46a75bc41da75a465e6",
       "reason": "legacy-cast"
     },

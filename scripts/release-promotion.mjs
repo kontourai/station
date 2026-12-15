@@ -17,6 +17,7 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 import { taggedStoreIdentity } from './lib/native-release-config.mjs';
 import {
   assertOnlyExpectedAssets,
+  CLIENT_MANIFEST_ASSET,
   readInventory,
   releaseDraftNotes,
   validateReleaseInventory,
@@ -479,7 +480,9 @@ export async function copyCandidateToFinal({
     fail('promotion source must be the published candidate prerelease');
   assertRemoteAssets(
     producer.assets.filter(
-      (asset) => asset.name !== 'station-portable-stable-manifest.json',
+      (asset) =>
+        asset.name !== 'station-portable-stable-manifest.json' &&
+        asset.name !== CLIENT_MANIFEST_ASSET,
     ),
     plan.assets,
   );
@@ -529,7 +532,8 @@ export async function copyCandidateToFinal({
       finalRelease.assets.filter(
         (asset) =>
           asset.name !== PROMOTION_RECEIPT_ASSET &&
-          asset.name !== 'station-portable-stable-manifest.json',
+          asset.name !== 'station-portable-stable-manifest.json' &&
+          asset.name !== CLIENT_MANIFEST_ASSET,
       ),
       plan.assets,
     );

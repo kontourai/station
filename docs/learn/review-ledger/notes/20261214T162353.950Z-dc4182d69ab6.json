@@ -1,0 +1,9 @@
+{
+  "revision": "eca9e016530fe9e76eecb7fa52111a69fb0bea5b",
+
+  "notes": [
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Checked the consumer table against the ecosystem packaging guide and Homebrew README. The v3 companion retains the signed host archive selection and cannot render a cask. The v1 cask format, mirror rules and default v2 pointer remain unchanged.","inputs":["packaging/manifest/README.md"]},
+
+    {"path":"packaging/homebrew/README.md","note":"Checked the consumer table against the ecosystem packaging guide and Homebrew README. The v3 companion retains the signed host archive selection and cannot render a cask. The v1 cask format, mirror rules and default v2 pointer remain unchanged.","inputs":["packaging/manifest/README.md"]}
+  ]
+}

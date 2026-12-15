@@ -149,15 +149,27 @@ function accessLabel(device: PairedDevice, scope: string): string {
 const GUEST_ACCESS_DETAILS: Partial<Record<ScopeBaseChoice, string>> = {
   'read-only': 'View shared work without replying.',
   [COLLABORATOR_MANAGEMENT_CHOICE]:
-    'Allow replies and other actions in every shared Project where the role permits them.',
+    'The member’s role limits actions in every shared Project.',
   delegation:
-    'Allow Project actions and keep extra permissions, without terminal access.',
+    'Keep extra permissions and allow Project actions without a terminal.',
   standard:
     'Adds terminal permission. Guest accounts still can’t open a terminal.',
 };
 
+function mayChangeAccess(device: PairedDevice) {
+  return device.kind !== 'delegation' || device.viewerCanRevoke !== false;
+}
+
+interface AccessDraft {
+  id: string;
+  openedScope: string;
+  choice?: ScopeBaseChoice;
+}
+
 function AccessEditor({
   device,
+  draft,
+  onChoose,
   capNote,
   busy,
   error,
@@ -166,6 +178,8 @@ function AccessEditor({
   onCancel,
 }: {
   device: PairedDevice;
+  draft: AccessDraft;
+  onChoose: (choice: ScopeBaseChoice) => void;
   onCancel: () => void;
   /** The person's role capping this device, when it does. */
   capNote: string | null;
@@ -187,12 +201,12 @@ function AccessEditor({
     device.kind === 'delegation'
       ? 'Revoke access'
       : PAIRING_LABELS.removeDevice;
-  const [openedScope] = useState(device.scope);
-  const [choice, setChoice] = useState<ScopeBaseChoice | null>(() =>
-    isParticipation(device, openedScope)
+  const { openedScope } = draft;
+  const choice =
+    draft.choice ??
+    (isParticipation(device, openedScope)
       ? COLLABORATOR_MANAGEMENT_CHOICE
-      : closestBasePreset(openedScope),
-  );
+      : closestBasePreset(openedScope));
   const held = parsePairingScope(openedScope) ?? [];
   const tokens = scopeAfterEdit(held, choice);
   const unchanged = sameTokens(tokens, held);
@@ -232,7 +246,7 @@ function AccessEditor({
                 name={`access-${device.id}`}
                 checked={choice === option.choice}
                 disabled={needsAccount}
-                onChange={() => setChoice(option.choice)}
+                onChange={() => onChoose(option.choice)}
               />
               <span>
                 <strong>{option.label}</strong>
@@ -322,7 +336,9 @@ function DeviceEntry({
   columns,
   thisDevice,
   editing,
-  renaming,
+  nameDraft,
+  onDraft,
+  onChoose,
   busy,
   problem,
   onToggleEdit,
@@ -340,8 +356,10 @@ function DeviceEntry({
   mobile: boolean;
   columns: number;
   thisDevice: boolean;
-  editing: boolean;
-  renaming: boolean;
+  editing: AccessDraft | null;
+  nameDraft: string | null;
+  onDraft: (value: string) => void;
+  onChoose: (draft: AccessDraft) => void;
   busy: boolean;
   problem: string | null;
   onToggleEdit: () => void;
@@ -373,30 +391,34 @@ function DeviceEntry({
           : 'A person’s role'
       } caps this device to ${accessLabel(device, effective)}. It was granted ${accessLabel(device, device.scope)}.`
     : null;
+  const mayChange = mayChangeAccess(device);
+  const mayRename = device.viewerCanRename === true;
+  const renaming = nameDraft !== null;
   const nameProblem = renaming ? problem : null;
   const editorProblem = !renaming && editing ? problem : null;
   const rowProblem = !renaming && !editing ? problem : null;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const renameTrigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<'rename' | 'access' | null>(null);
   const nameCell = (
     <DeviceName
       device={device}
       connectedLabel={connectedLabel(device, now)}
       thisDevice={thisDevice}
-      // The Station says per device whether this browser may rename it; one
-      // that does not say (an older Station) offers nothing it cannot honour.
-      canRename={device.viewerCanRename === true}
       busy={busy}
-      renaming={renaming}
+      draft={nameDraft}
+      onDraft={onDraft}
       error={nameProblem}
-      onStartRename={onStartRename}
-      onCancelRename={onCancelRename}
+      onCancelRename={() => {
+        returnFocus.current = 'rename';
+        onCancelRename();
+      }}
       onRename={onRename}
     />
   );
-  const delegation = device.kind === 'delegation';
-  const mayChange = !delegation || device.viewerCanRevoke !== false;
   const accessText = (
     <>
-      {delegation && 'Incoming Station · '}
+      {device.kind === 'delegation' && 'Incoming Station · '}
       {accessLabel(device, effective ?? device.scope)}
       {!mayChange && (
         <div className="station-devices__note">
@@ -405,42 +427,55 @@ function DeviceEntry({
       )}
     </>
   );
-  const trigger = useRef<HTMLButtonElement>(null);
-  const returnFocus = useRef(false);
   useLayoutEffect(() => {
-    if (!editing && returnFocus.current) {
-      trigger.current?.focus();
-      returnFocus.current = false;
-    }
-  }, [editing]);
-  const changeAccess = mayChange && !editing && (
-    <Button
-      ref={trigger}
-      variant="ghost"
-      tone="link"
-      aria-expanded={editing}
-      aria-label={`Change access for ${device.name}`}
-      disabled={busy}
-      onClick={onToggleEdit}
-    >
-      Change access
-    </Button>
+    if (editing || renaming || !returnFocus.current) return;
+    const target = returnFocus.current === 'rename' ? renameTrigger : trigger;
+    target.current?.focus();
+    returnFocus.current = null;
+  }, [editing, renaming]);
+  const actions = !editing && !renaming && (mayChange || mayRename) && (
+    <div className="station-device-actions">
+      {mayRename && (
+        <Button
+          ref={renameTrigger}
+          variant="ghost"
+          aria-label={`Rename ${device.name}`}
+          disabled={busy}
+          onClick={onStartRename}
+        >
+          Rename
+        </Button>
+      )}
+      {mayChange && (
+        <Button
+          ref={trigger}
+          variant="secondary"
+          aria-expanded={!!editing}
+          aria-label={`Change access for ${device.name}`}
+          disabled={busy}
+          onClick={onToggleEdit}
+        >
+          Change access
+        </Button>
+      )}
+    </div>
   );
-  const editor =
-    editing && mayChange ? (
-      <AccessEditor
-        device={device}
-        capNote={capNote}
-        busy={busy}
-        error={editorProblem}
-        onSave={onSave}
-        onCancel={() => {
-          returnFocus.current = true;
-          onToggleEdit();
-        }}
-        onRemove={onRemove}
-      />
-    ) : null;
+  const editor = editing ? (
+    <AccessEditor
+      device={device}
+      draft={editing}
+      onChoose={(choice) => onChoose({ ...editing, choice })}
+      capNote={capNote}
+      busy={busy}
+      error={editorProblem}
+      onSave={onSave}
+      onCancel={() => {
+        returnFocus.current = 'access';
+        onToggleEdit();
+      }}
+      onRemove={onRemove}
+    />
+  ) : null;
   const personCell = person ? (
     person.displayName
   ) : (
@@ -462,7 +497,7 @@ function DeviceEntry({
       <li className="station-device-card">
         {nameCell}
         <dl className="station-device-card__facts">
-          {showPerson ? (
+          {showPerson && person ? (
             <div>
               <dt>Person</dt>
               <dd>{personCell}</dd>
@@ -473,7 +508,7 @@ function DeviceEntry({
             <dd>{lastUsed}</dd>
           </div>
           <div>
-            <dt>Access</dt>
+            <dt>{editing ? 'Current access' : 'Access'}</dt>
             <dd>{accessText}</dd>
           </div>
         </dl>
@@ -481,9 +516,7 @@ function DeviceEntry({
           <p className="station-devices__note">{capNote}</p>
         ) : null}
         {problemNote}
-        {changeAccess && (
-          <div className="station-device-card__action">{changeAccess}</div>
-        )}
+        {actions}
         {editor}
       </li>
     );
@@ -499,7 +532,7 @@ function DeviceEntry({
             <span className="station-devices__note">{capNote}</span>
           ) : null}
         </td>
-        <td className="station-devices__actions">{changeAccess}</td>
+        <td>{actions}</td>
       </tr>
       {editor ? (
         <tr className="station-devices__editor-row">
@@ -552,14 +585,41 @@ function DeviceInventory({
     () => null,
   );
   const isMobile = useIsMobile();
+  const section = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const list = section.current;
+    if (!list || typeof ResizeObserver === 'undefined') return;
+    // A sidebar or dock may leave less than a table's width on desktop.
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setNarrow(entry.contentRect.width < 840);
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+  const cards = isMobile || narrow;
   const { query, devices } = useDevicesWithAccess(scope);
   const people = useStationPeopleQuery();
   const admin = useDeviceAdmin(scope);
   const stationName = useThisStationName() ?? 'This Station';
   const thisDeviceId = useThisDeviceId();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  // Switching between cards and rows remounts the editors. Keep the original
+  // scope with the selection so a resize cannot refresh the save precondition.
+  const [editing, setEditing] = useState<AccessDraft | null>(null);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const [confirmRemove, setConfirmRemove] = useState<PairedDevice | null>(null);
+  const canContinueEdit =
+    !editing ||
+    devices?.some(
+      (device) => device.id === editing.id && mayChangeAccess(device),
+    );
+  useLayoutEffect(() => {
+    if (canContinueEdit) return;
+    setEditing(null);
+    setConfirmRemove(null);
+  }, [canContinueEdit]);
   const [busy, setBusy] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
   const now = Date.now();
@@ -677,7 +737,7 @@ function DeviceInventory({
       <Empty
         variant="compact"
         label="Devices appear here once you approve them"
-        description="Choose Connect a device to add a phone or computer."
+        description="Connect a phone, browser or CLI."
       />
     );
   else {
@@ -689,20 +749,26 @@ function DeviceInventory({
         person={holderOf(device, people.data)}
         showPerson={showPerson}
         now={now}
-        mobile={isMobile}
+        mobile={cards}
         columns={columns}
         thisDevice={device.id === thisDeviceId}
-        editing={editing === device.id}
-        renaming={renaming === device.id}
+        editing={editing?.id === device.id ? editing : null}
+        onChoose={setEditing}
+        nameDraft={renaming?.id === device.id ? renaming.name : null}
+        onDraft={(name) => setRenaming({ id: device.id, name })}
         busy={busy === device.id}
         problem={problems[device.id] ?? null}
         onToggleEdit={() => {
           setProblem(device.id, null);
-          setEditing(editing === device.id ? null : device.id);
+          setEditing(
+            editing?.id === device.id
+              ? null
+              : { id: device.id, openedScope: device.scope },
+          );
         }}
         onStartRename={() => {
           setProblem(device.id, null);
-          setRenaming(device.id);
+          setRenaming({ id: device.id, name: device.name });
         }}
         onCancelRename={() => {
           setProblem(device.id, null);
@@ -713,7 +779,7 @@ function DeviceInventory({
         onRemove={() => setConfirmRemove(device)}
       />
     ));
-    body = isMobile ? (
+    body = cards ? (
       <ul className="station-devices__stack">{entries}</ul>
     ) : (
       <table className="station-devices__table">
@@ -745,10 +811,12 @@ function DeviceInventory({
   const removingThisDevice =
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
   return (
-    <div className="station-section">
+    <div ref={section} className="station-section">
       <PageCreateAction
         label={PAIRING_LABELS.connectDevice}
-        phone="inline"
+        headerLabel="Connect"
+        headerClassName="station-devices__connect"
+        phone="header"
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
