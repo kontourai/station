@@ -975,6 +975,11 @@ newer profile fields may still require an updated reader.
 
 ## Providers
 
+Saved provider tests and the checks shown on the connection list use fixed
+messages for failures. A network error can contain private details. When a
+provider supplies only text, Station may only be able to suggest checking
+the address and key. The local operator can inspect debug logs for details.
+
 **Customize → Providers** lists every provider in two groups.
 
 - **Subscriptions** are sign-ins an engine owns: Claude Code, Codex and Muse Code. Station

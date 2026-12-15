@@ -95,10 +95,12 @@ different drives. Only the owner sees this reading. A missing reading appears
 as **Not reported**. Task permissions alone do not share another Station’s
 storage or change where tasks run.
 
-In **Stations (Execution hosts)** the arrows start at the Station you have
-open. Select a destination to jump to its connection details. This leaves your
-current Station and task draft in place. A Station you can open on this device
-appears on the map only if the current Station also has a route to it.
+In **Stations (Execution hosts)**, choose **Graph**. The first link shows
+how this device reaches the Station you have open. Below it are the hosts
+that Station can reach through a saved connection or SSH. Select a Station
+to focus its card without switching Stations or changing your draft.
+Saving an address on this device alone does not add a task destination.
+
 **Incoming connections** lists grants on the receiving Station. Use
 **Review incoming access** to inspect or revoke them. An incoming grant
 doesn’t create a return route.

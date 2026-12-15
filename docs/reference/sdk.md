@@ -4543,7 +4543,15 @@ frame.
 
 ### `AutoSelectModal`
 
-Keyboard-navigable search/select modal.
+The picker keeps focus in the search field as you use the arrow keys. Enter
+chooses the highlighted result. Give each item a stable, unique `id` so the
+highlight follows that item when the results change order. If the item
+disappears, the picker highlights the first match. Loading disables selection.
+
+Pass an `error` element with a retry action for a failed read. Once loading
+finishes, the picker shows it above any retained results or in place of the
+empty message when there are no items. A search that hides every retained
+result still offers **Clear search**.
 
 ```tsx
 interface AutoSelectItem<T = any> {
@@ -4564,6 +4572,7 @@ interface AutoSelectModalProps<T = any> {
   items: AutoSelectItem<T>[];
   loading?: boolean;
   emptyMessage?: string;
+  error?: ReactNode;
   onSelect: (item: AutoSelectItem<T>) => void;
   onClose: () => void;
   renderIcon?: (item: AutoSelectItem<T>) => ReactNode;

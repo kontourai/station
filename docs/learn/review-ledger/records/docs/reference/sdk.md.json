@@ -116,6 +116,10 @@
 
     "packages/sdk/src/client/pull-request-review.ts",
 
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
+
     "packages/sdk/src/client/quote-source.ts",
 
     "packages/sdk/src/client/relay-enrollment.ts",
@@ -944,11 +948,7 @@
 
     "packages/sdk/src/query-domains/linkedConversationHistory.ts",
 
-    "packages/sdk/src/query-domains/fileSystemBrowse.ts",
-
-    "packages/sdk/src/query-domains/pullRequests.ts",
-
-    "packages/sdk/src/__tests__/pull-request-review-client.test.ts"
+    "packages/sdk/src/query-domains/fileSystemBrowse.ts"
   ],
 
   "checks": [

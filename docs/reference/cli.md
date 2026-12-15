@@ -4608,7 +4608,9 @@ the payload explicitly contains:
 
 Start Station with `--log` (optionally `--log=<path>`) to include recent server
 logs in the bundle. Log text and JSON-encoded configuration values pass through
-the same diagnostic redaction boundary.
+the same diagnostic redaction boundary. A bundle with log text includes a
+`sharingWarning`. Before sharing, review the logs for private host names,
+file paths and tokens in third-party error text that redaction may miss.
 
 ### `link`
 

@@ -56,7 +56,7 @@ import {
 import { peerPlacementRefusals } from '../../utils/executionPlacement';
 import { formatBytes } from '../../utils/formatBytes';
 import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
-import { FleetMap } from './FleetMap';
+import { type FleetHost, FleetMap } from './FleetMap';
 import { RunnerCapacityControls } from './RunnerCapacityControls';
 import {
   type StationHealth as Health,
@@ -242,16 +242,11 @@ function peerGuidance(peer: PeerCredentialSummary, health: Health) {
     : 'Choose this Station when you delegate. It checks the Project folder and Agent before starting.';
 }
 
-interface FleetCardProps {
-  cardId?: string;
+interface FleetCardProps extends FleetHost {
   capacity?: ReactNode;
-  name: string;
   local?: boolean;
   peer?: PeerCredentialSummary;
   connectionCheck?: ReactNode;
-  health: Health;
-  transport: string;
-  trust?: string;
   platform?: string;
   cpu?: number;
   memory?: number;
@@ -296,7 +291,7 @@ function FleetCard({
   return (
     <article
       id={cardId}
-      tabIndex={cardId ? -1 : undefined}
+      tabIndex={-1}
       className="station-fleet__card content-stack"
       aria-labelledby={title}
     >
@@ -540,13 +535,13 @@ function BootedDevices({
   );
 }
 
-function ThisStationCard({ health }: { health: Health }) {
+function ThisStationCard({ identity }: { identity: FleetHost }) {
   const { apiBase } = useApiBase();
   const scope = useHostRequestAuthorityScope();
-  const { activeConnection } = useConnections();
+
   const { observation } = useAuthorityPersistence();
-  const name = useThisStationName();
-  const online = health === 'connected' && Boolean(scope?.isCurrent());
+
+  const online = identity.health === 'connected' && Boolean(scope?.isCurrent());
   const status = useSystemStatusForApiBaseQuery(apiBase, TELEMETRY_POLL_MS, {
     enabled: online,
   });
@@ -618,16 +613,6 @@ function ThisStationCard({ health }: { health: Health }) {
   const browserSessions = online ? fresh(browser) : undefined;
   const taskList = online ? fresh(tasks) : undefined;
   const runList = online ? fresh(runs) : undefined;
-  const endpoint =
-    activeConnection?.endpoints.find(
-      (candidate) => candidate.id === activeConnection.selectedEndpointId,
-    ) ?? activeConnection?.endpoints[0];
-  const transport =
-    activeConnection?.brokerRoute || activeConnection?.nativeBrokerRoute
-      ? 'relay'
-      : activeConnection?.sshForward
-        ? 'ssh'
-        : connectionRouteKind(endpoint ?? { url: apiBase, kind: 'manual' });
   const grant = observation?.grant;
   const platform =
     online && workloads.isSuccess
@@ -644,6 +629,7 @@ function ThisStationCard({ health }: { health: Health }) {
 
   return (
     <FleetCard
+      {...identity}
       capacity={
         online && scope && grant ? (
           <RunnerCapacityControls
@@ -652,10 +638,7 @@ function ThisStationCard({ health }: { health: Health }) {
           />
         ) : null
       }
-      name={name ?? 'This Station'}
       local
-      health={health}
-      transport={CONNECTION_ROUTE_LABELS[transport]}
       trust={
         grant?.kind === 'operator'
           ? 'Owner'
@@ -761,12 +744,30 @@ export default function StationFleet() {
       .map((peer) => [peer.environmentId, peer]),
   );
   const ids = new Set([...peerById.keys(), ...sshById.keys()]);
-  const mapId = useId();
+  const prefix = useId();
+  const { apiBase } = useApiBase();
+  const { activeConnection } = useConnections();
+  const endpoint =
+    activeConnection?.endpoints.find(
+      (candidate) => candidate.id === activeConnection.selectedEndpointId,
+    ) ?? activeConnection?.endpoints[0];
+  const transport =
+    activeConnection?.brokerRoute || activeConnection?.nativeBrokerRoute
+      ? 'relay'
+      : activeConnection?.sshForward
+        ? 'ssh'
+        : connectionRouteKind(endpoint ?? { url: apiBase, kind: 'manual' });
+  const local = {
+    cardId: `${prefix}-local`,
+    name: useThisStationName() ?? 'This Station',
+    health,
+    transport: CONNECTION_ROUTE_LABELS[transport],
+  } satisfies FleetCardProps;
   const now = useCoarseNow(undefined, {
     intervalMs: STATION_READINESS_WATCH_MS,
     enabled: health === 'connected',
   });
-  const hosts = Array.from(ids, (id) => {
+  const hosts = Array.from(ids, (id): FleetCardProps => {
     const peer = peerById.get(id);
     const tunnel = sshById.get(id);
     // A saved loopback address can forward to another machine.
@@ -793,8 +794,9 @@ export default function StationFleet() {
       hostHealth === 'connected' && tunnel?.state.phase === 'connected'
         ? remoteSessions.get(tunnel.profile.id)
         : undefined;
+
     return {
-      cardId: `${mapId}-${encodeURIComponent(id)}`,
+      cardId: `${prefix}-peer-${encodeURIComponent(id)}`,
       name: tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id),
       health: hostHealth,
       peer,
@@ -838,9 +840,9 @@ export default function StationFleet() {
           }
         />
       )}
-      <FleetMap hosts={hosts} online={health === 'connected'} now={now} />
+      <FleetMap local={local} hosts={hosts} now={now} />
       <div className="station-fleet__grid">
-        <ThisStationCard health={health} />
+        <ThisStationCard identity={local} />
         {hosts.length > 0 && (
           <div className="station-fleet__remotes">
             {hosts.map((host) => (

@@ -650,6 +650,13 @@ test('a fresh direct check updates the shared inventory while task access stays 
   const card = within(
     await screen.findByRole('article', { name: 'Remote VPS' }),
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
+  const graph = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  expect(
+    graph.getByRole('button', { name: /Remote VPS.*Offline.*Read-only/ }),
+  ).toBeTruthy();
   expect(card.getByText('Offline')).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
   expect(state.checkPeer).not.toHaveBeenCalled();
@@ -663,8 +670,8 @@ test('a fresh direct check updates the shared inventory while task access stays 
   await card.findByText('Reachable');
   await card.findByText('Connection checked');
   expect(
-    screen.getByRole('button', {
-      name: /Remote VPS.*Local address.*Read-only.*Reachable/,
+    graph.getByRole('button', {
+      name: /Remote VPS.*Reachable.*Local address.*Read-only/,
     }),
   ).toBeTruthy();
   expect(card.getByText('Read-only')).toBeTruthy();
@@ -832,6 +839,18 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(peer).getByText('Reachable')).toBeTruthy();
   expect(within(peer).getByText('Task access saved')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
+  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+  const graph = within(fleet).getByRole('region', {
+    name: 'Station connections',
+  });
+  expect(within(graph).getByText('This device')).toBeTruthy();
+  fireEvent.click(
+    within(graph).getByRole('button', {
+      name: /Linux Studio.*Reachable.*Tailscale HTTPS.*Task access saved/,
+    }),
+  );
+  expect(document.activeElement).toBe(peer);
+  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
   expect(
     within(peer).getByText('Active sessions').nextElementSibling?.textContent,
   ).toBe('Not reported');
@@ -928,23 +947,27 @@ test('the receiver distinguishes incoming grants from return routes, with effect
 test('the connection map moves focus to a host without switching Stations or treating SSH as a peer grant', async () => {
   state.enabled = true;
   renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const map = within(
-    await screen.findByRole('navigation', {
-      name: 'Connections from this Station',
-    }),
+    screen.getByRole('region', { name: 'Station connections' }),
   );
   const link = await map.findByRole('button', {
-    name: /Linux Studio.*Task access saved.*Reachable/,
+    name: /Linux Studio.*Reachable.*Tailscale HTTPS.*Task access saved/,
   });
   expect(
     map.getByRole('button', {
-      name: /Remote VPS.*Local address.*Read-only.*Offline/,
+      name: /Remote VPS.*Offline.*Local address.*Read-only/,
     }),
   ).toBeTruthy();
   expect(
     map.getByRole('button', { name: /SSH runner/ }).textContent,
   ).not.toMatch(/Read-only/);
-  expect(map.getAllByRole('button')).toHaveLength(3);
+  expect(map.getAllByRole('button')).toHaveLength(4);
+  expect(map.queryByText('Office notebook')).toBeNull();
+  fireEvent.click(map.getByRole('button', { name: /Studio Mac.*Connected/ }));
+  expect(document.activeElement).toBe(
+    screen.getByRole('article', { name: 'Studio Mac' }),
+  );
   fireEvent.click(link);
   expect(document.activeElement).toBe(
     screen.getByRole('article', { name: 'Linux Studio' }),
@@ -1163,6 +1186,7 @@ test.skipIf(!browserAvailable)(
       ).getByRole('button', { name: 'Connection details' }),
     );
     fireEvent.click(await within(fleet).findByText('Manage capacity'));
+    fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
     const fleetMarkup = fleet.outerHTML;
     view.go('/station/other-stations');
     await screen.findByText('Linux Studio');
@@ -1172,6 +1196,7 @@ test.skipIf(!browserAvailable)(
       '../station.css',
       '../../../components/PageGroup.css',
       '../../../components/ActionRow.css',
+      '../../../components/ConnectionGraph.css',
       '../../../components/DisclosureToggle.css',
       '../../../components/StatusSummary.css',
       '../../../components/StatusChip.css',
@@ -1272,6 +1297,21 @@ test.skipIf(!browserAvailable)(
                 fullPage: true,
               });
           }
+          const graphButtons = await page
+            .getByRole('region', { name: 'Station connections' })
+            .getByRole('button')
+            .evaluateAll((nodes) =>
+              nodes.map((node) => ({
+                height: node.getBoundingClientRect().height,
+                overflow: node.scrollWidth > node.clientWidth,
+              })),
+            );
+          expect(graphButtons).toHaveLength(4);
+          expect(
+            graphButtons.every(
+              ({ height, overflow }) => height >= 44 && !overflow,
+            ),
+          ).toBe(true);
           const cards = await page.getByRole('article').evaluateAll((items) =>
             items.map((item) => {
               const { x, y, right } = item.getBoundingClientRect();

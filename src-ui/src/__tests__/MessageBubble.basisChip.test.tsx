@@ -227,15 +227,16 @@ describe('MessageBubble answer Basis chip', () => {
   });
 
   it.each(['direct', 'relay'] as const)(
-    'keeps a %s answer out of the local Basis pane even with identical IDs',
+    'keeps local Basis and follow-up actions off a %s answer even with identical IDs',
     async (route) => {
       const bubble = (
         <MessageBubble
-          msg={answer('turn-7')}
+          msg={answer('turn-7', { id: 'answer-7' })}
           idx={0}
           activeSession={{
             id: CHAT_STORE,
             agentSlug: 'agent',
+            followUpEnabled: true,
             messageCount: 1,
           }}
           agents={[]}
@@ -257,7 +258,17 @@ describe('MessageBubble answer Basis chip', () => {
       };
       const view = render(transcript('host'));
       await screen.findByRole('button', { name: CHIP });
+      const actions = { name: 'More answer actions' };
+      const follow = { name: 'Keep follow-up…' };
+      fireEvent.click(await screen.findByRole('button', actions));
+      expect(await screen.findByRole('menuitem', follow)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', actions));
       view.rerender(transcript(route));
+      fireEvent.click(await screen.findByRole('button', actions));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Answer details' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('menuitem', follow)).toBeNull();
       expect(screen.getByText('Answer for turn-7.')).toBeTruthy();
       expect(screen.queryByRole('button', { name: CHIP })).toBeNull();
       view.rerender(transcript('host'));

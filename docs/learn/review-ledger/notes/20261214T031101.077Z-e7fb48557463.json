@@ -1,0 +1,29 @@
+{
+  "revision": "b7c06cd8780cd8a17798461f5726ccd4b7f2fefc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked ConversationBody’s single preview prop against the existing historical replay branch. Outline and Timing select existing replay frames. The same conversation owner still handles drafts, connections, sends and permissions. Conversation boundary checks and mounted history tests passed.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked ConversationBody’s single preview prop against the existing historical replay branch. Outline and Timing select existing replay frames. The same conversation owner still handles drafts, connections, sends and permissions. Conversation boundary checks and mounted history tests passed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked ConversationBody’s single preview prop against the existing historical replay branch. Outline and Timing select existing replay frames. The same conversation owner still handles drafts, connections, sends and permissions. Conversation boundary checks and mounted history tests passed.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked ConversationBody’s single preview prop against the existing historical replay branch. Outline and Timing select existing replay frames. The same conversation owner still handles drafts, connections, sends and permissions. Conversation boundary checks and mounted history tests passed.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked ConversationBody’s single preview prop against the existing historical replay branch. Outline and Timing select existing replay frames. The same conversation owner still handles drafts, connections, sends and permissions. Conversation boundary checks and mounted history tests passed.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the Work map and Station Fleet settings rows. These opt-in displays reuse local replay events and current host reads. No change to preview binding, workflow tools, scheduler or operator authority.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the Work map and Station Fleet settings rows. These opt-in displays reuse local replay events and current host reads. No change to preview binding, workflow tools, scheduler or operator authority.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the graph and execution host cards. Both consume the same merged peer and tunnel rows. Reachability and saved task grants remain independent. Verified host selection and phone and wide layout in the Fleet harness.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/third-party/provider-icons.md","note":"Checked the bundled GitHub, Linear and Jira SVGs, attribution and URL classifier against the shared TrackerBrand masks. External references do not fetch remote artwork.","inputs":["docs/third-party/provider-icons.md","src-ui/src/components/icons/TrackerBrand.tsx","src-ui/src/components/icons/TrackerBrand.css"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Work detail actions against the Task room, brief and follow-up concepts. The graph follows existing links and does not publish a personal note or infer shared ownership.","inputs":["docs/user/concepts.md","src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Graph, Open room, Plan, filter recovery and saved answer navigation in the isolated Chromium journey at 390 and 1440 in both themes. Checked Outline, overlapping timings, missing end and seek in mounted history. No live provider or shared publication proof.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkDetail.tsx","src-ui/src/views/work-follow-up/WorkFollowUp.tsx","tests/work-follow-up.spec.ts","src-ui/src/components/ConnectionGraph.tsx","src-ui/src/components/chat/SessionOutline.tsx","src-ui/src/components/chat/ConversationTimeline.tsx","src-ui/src/__tests__/ConversationTimeline.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Traced Work map to the replay controls and Station Fleet to the device and execution hosts graph. The new controls use the existing disabled-by-default gates. Checked the fixture fleet, including granted versus read-only and offline; no real remote hosts.","inputs":["docs/user/settings.md","config/feature-previews/work-follow-up.json","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx","src-ui/src/components/ConnectionGraph.tsx","src-ui/src/components/chat/SessionOutline.tsx"]}
+  ]
+}

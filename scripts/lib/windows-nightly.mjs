@@ -61,9 +61,9 @@ export function assembleNightlyDesktopManifest({
     throw new Error('Invalid source SHA');
   if (typeof notes !== 'string' || !notes.trim())
     throw new Error('Desktop release notes are required');
-  const expected = ['darwin-aarch64', WINDOWS_NIGHTLY_PLATFORM];
+  const expected = ['darwin-aarch64', WINDOWS_NIGHTLY_PLATFORM, 'linux-x86_64'];
   if (!Array.isArray(builds) || builds.length !== expected.length) {
-    throw new Error('Both desktop builds are required');
+    throw new Error('All desktop builds are required');
   }
   const platforms = builds.map((build) => {
     if (build.sourceSha !== sourceSha || build.version !== version) {
@@ -74,7 +74,9 @@ export function assembleNightlyDesktopManifest({
     if (
       !(build.platform === WINDOWS_NIGHTLY_PLATFORM
         ? ['VERIFIED', 'NOT_SIGNED'].includes(build.platformSigningState)
-        : build.platformSigningState === 'VERIFIED') ||
+        : build.platform === 'linux-x86_64'
+          ? build.platformSigningState === 'NOT_APPLICABLE'
+          : build.platformSigningState === 'VERIFIED') ||
       build.updaterSigningState !== 'VERIFIED'
     ) {
       throw new Error('Desktop signatures are not verified');
@@ -150,6 +152,7 @@ export function assertWindowsNightlyManifest(
   manifest,
   version,
   signatureBytes,
+  linux = false,
 ) {
   const entry = manifest?.platforms?.[WINDOWS_NIGHTLY_PLATFORM];
   const name = desktopPublishedAssetName(
@@ -160,7 +163,9 @@ export function assertWindowsNightlyManifest(
     manifest?.version !== version ||
     !manifest.platforms ||
     Object.keys(manifest.platforms).sort().join(',') !==
-      'darwin-aarch64,windows-x86_64' ||
+      (linux
+        ? 'darwin-aarch64,linux-x86_64,windows-x86_64'
+        : 'darwin-aarch64,windows-x86_64') ||
     entry?.signature !== Buffer.from(signatureBytes).toString('utf8').trim() ||
     entry?.url !==
       `https://github.com/kontourai/station/releases/download/nightly-desktop/${name}`

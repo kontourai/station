@@ -1,19 +1,23 @@
 import { usePairedDevicesQuery } from '@kontourai/station-sdk';
-import { Button } from '../../components/Button';
+import { useState } from 'react';
+import {
+  ConnectionGraph,
+  type ConnectionNode,
+  GraphToggle,
+} from '../../components/ConnectionGraph';
 import { InlineLink } from '../../components/InlineLink';
 import { ArrowRightGlyph } from '../../components/icons/Glyph';
-import { StatusChip } from '../../components/StatusChip';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useThisStationName } from '../../hooks/useActiveStationName';
 import {
   peerTaskAccess,
   type StationHealth,
   StationHostIcon,
   stationHealthBadges,
 } from './StationPeerSetup';
+import { STATION_SECTION_GLYPHS } from './station-glyphs';
 import { stationSectionPath } from './station-sections';
 
-interface Destination {
+export interface FleetHost {
   cardId: string;
   name: string;
   health: StationHealth;
@@ -41,56 +45,56 @@ function useIncomingConnections(online: boolean, now: number) {
     : [];
 }
 
-// The map and detail cards share one observation. A route never means that a
-// particular Project folder, worker or slot is available there.
+function hostNode(host: FleetHost, local = false): ConnectionNode {
+  const { label, tone } = stationHealthBadges[host.health];
+  return {
+    key: host.cardId,
+    name: host.name,
+    icon: STATION_SECTION_GLYPHS[local ? 'overview' : 'stations'],
+    detail: [label, !local && host.transport, host.trust]
+      .filter(Boolean)
+      .join(' · '),
+    tone,
+    open: () => document.getElementById(host.cardId)?.focus(),
+  };
+}
+
+// The graph and cards use the same observation. Only the sender knows its routes.
 export function FleetMap({
+  local,
   hosts,
-  online,
   now,
 }: {
-  hosts: Destination[];
-  online: boolean;
+  local: FleetHost;
+  hosts: FleetHost[];
   now: number;
 }) {
-  const name = useThisStationName() ?? 'This Station';
-  const incoming = useIncomingConnections(online, now);
-  if (!hosts.length && !incoming.length) return null;
+  const [expanded, setExpanded] = useState(false);
+  const incoming = useIncomingConnections(local.health === 'connected', now);
   return (
-    <div className="station-map-panel">
-      {hosts.length > 0 && (
-        <nav className="station-map" aria-label="Connections from this Station">
-          <div className="station-map__source">
-            <StationHostIcon local />
-            <span>
-              <small>From this Station</small>
-              <strong>{name}</strong>
-            </span>
-          </div>
-          <ul>
-            {hosts.map(({ cardId, name, transport, health, trust }) => {
-              const badge = stationHealthBadges[health];
-              return (
-                <li key={cardId}>
-                  <ArrowRightGlyph className="station-map__arrow" />
-                  <Button
-                    className="station-map__destination"
-                    aria-controls={cardId}
-                    onClick={() => document.getElementById(cardId)?.focus()}
-                  >
-                    <span>
-                      <strong>{name}</strong>
-                      <small>
-                        {transport}
-                        {trust && ` · ${trust}`}
-                      </small>
-                    </span>
-                    <StatusChip tone={badge.tone}>{badge.label}</StatusChip>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+    <div className="station-map-panel content-stack">
+      <div className="station-map__heading">
+        <GraphToggle
+          expanded={expanded}
+          toggle={() => setExpanded(!expanded)}
+        />
+        <span>
+          From this device through <strong>{local.name}</strong> to{' '}
+          {hosts.length} {hosts.length === 1 ? 'host' : 'hosts'}
+        </span>
+      </div>
+      {expanded && (
+        <ConnectionGraph
+          label="Station connections"
+          source={{
+            key: 'device',
+            name: 'This device',
+            detail: local.transport,
+            icon: STATION_SECTION_GLYPHS.devices,
+          }}
+          center={hostNode(local, true)}
+          links={hosts.map((host) => hostNode(host))}
+        />
       )}
       {incoming.length > 0 && (
         <section
@@ -104,7 +108,7 @@ export function FleetMap({
                 <StationHostIcon />
                 <span>{device.name}</span>
                 <ArrowRightGlyph />
-                <span>{name}</span>
+                <span>{local.name}</span>
                 <small>
                   {peerTaskAccess(
                     { scope: device.effectiveScope ?? device.scope },
