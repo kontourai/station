@@ -255,7 +255,6 @@ const GALLERY_IRRELEVANT_PREFIXES = Object.freeze([
 const GALLERY_CI_ONLY = new Set([
   'scripts/actionlint-gate.mjs',
   'scripts/ci-workflow-governance.mjs',
-  'scripts/local-grant-inventory.mjs',
   'scripts/pr-ci-supersession.mjs',
   'scripts/pr-heavy-checks-decision.mjs',
   'scripts/source-verification-policy.mjs',

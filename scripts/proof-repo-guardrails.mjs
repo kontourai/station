@@ -1655,7 +1655,7 @@ for (const requiredHelper of ['submitToolApproval', 'respondToRequest']) {
 const sessionPickerModal = readRequiredSource(
   '../src-ui/src/components/modals/SessionPickerModal.tsx',
 );
-if (sessionPickerModal.includes('fetch(')) {
+if (hasRawFetchCall(sessionPickerModal)) {
   errors.push('SessionPickerModal must not issue raw fetch() calls.');
 }
 if (!sessionPickerModal.includes('useConversationInventoryQuery')) {
