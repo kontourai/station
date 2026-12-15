@@ -189,7 +189,10 @@ describe('LayoutRenderer component dispatch', () => {
     ).toBeNull();
   });
 
-  test('names the remote-isolation refusal for a plugin view instead of claiming it is uninstalled', () => {
+  test.each([
+    'knowledge-sources',
+    { kind: 'plugin-component' as const, name: 'knowledge-sources' },
+  ])('offers extension review in a blocked app tab (%j)', (component) => {
     // The plugin IS installed server-side; its bundle was refused by policy.
     // The slot names that refusal and reviews access in place.
     registryLoadStatus = {
@@ -199,7 +202,7 @@ describe('LayoutRenderer component dispatch', () => {
     };
     getLayoutMock.mockReturnValue(undefined);
 
-    renderSingleTab('knowledge-sources');
+    renderSingleTab(component);
 
     expect(screen.getByText('Extensions are off on this device')).toBeTruthy();
     expect(
@@ -241,6 +244,26 @@ describe('LayoutRenderer component dispatch', () => {
     expect(screen.queryByText(/not installed or registered/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('offers retry in a typed app tab when extensions failed to load', () => {
+    reloadMock.mockReset();
+    registryLoadStatus = {
+      state: 'degraded',
+      failedPluginNames: ['demo'],
+      failure: 'bundle-load-failure',
+    };
+    renderSingleTab({ kind: 'plugin-component', name: 'demo-workspace' });
+    expect(screen.queryByText('Unsupported layout tab')).toBeNull();
+    expect(screen.getByText(/check for a Station update/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+    act(() => {
+      registryLoadStatus = { state: 'ready', failedPluginNames: [] };
+      getLayoutMock.mockReturnValue(PluginLayout);
+      notifyRegistryListeners();
+    });
+    expect(screen.getByText('Plugin layout rendered')).toBeTruthy();
   });
 
   test('keeps the uninstalled wording when only some plugin bundles failed', () => {

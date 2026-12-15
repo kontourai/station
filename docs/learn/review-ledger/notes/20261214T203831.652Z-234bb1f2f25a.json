@@ -1,0 +1,47 @@
+{
+  "revision": "0d1e24cca5ea914ee7ab92b5996f7b62c2184a58",
+
+  "notes": [
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the active Station choice, the personal Board and Project paths, extension consent and the distinction between an installed package and a visible pane.","inputs":["docs/guides/build-your-first-plugin.md","src-server/routes/plugins/plugin-public-routes.ts","src-ui/src/components/registry/StationExtensionsAccess.tsx","src-ui/src/layouts/index.tsx","src-ui/src/__tests__/layout-renderer-dispatch.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked installed JS and optional CSS responses against the native media type check. A plain text script was refused on macOS Nightly. The corrected source route served JavaScript and CSS. A released desktop with these changes remains to be tested.","inputs":["docs/guides/plugins.md","src-server/routes/plugins/plugin-public-routes.ts","src-desktop/src/plugin_bundle_protocol.rs","src-ui/src/layouts/index.tsx","src-server/routes/plugins/__tests__/plugin-public-routes.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the shipped plugin authoring topic against the new composer prompt, app discovery and device consent. The person chooses the Station and approves, and the Agent distinguishes readiness from a working screen and chat.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts","src-ui/src/views/plugin-management/plugin-authoring-primer.ts","src-ui/src/views/plugin-management/__tests__/NewPluginModal.test.tsx","src-ui/src/components/registry/StationExtensionsAccess.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"examples/smart-routing/README.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Verified corrected success media types for JavaScript and CSS, including empty CSS. The documented permissions, identity checks, asset containment, API paths, grant lifecycle and plugin server dispatch remain unchanged.","inputs":["src-server/routes/plugins/plugin-public-routes.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only the unavailable renderer fallback changes for plugin tabs. The Board, Project and placement rules and their other renderers are unchanged.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Only the unavailable renderer fallback changes for plugin tabs. The Board, Project and placement rules and their other renderers are unchanged.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only the unavailable renderer fallback changes for plugin tabs. The Board, Project and placement rules and their other renderers are unchanged.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only the unavailable renderer fallback changes for plugin tabs. The Board, Project and placement rules and their other renderers are unchanged.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Only the unavailable renderer fallback changes for plugin tabs. The Board, Project and placement rules and their other renderers are unchanged.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"README.md","note":"The new troubleshooting checklist describes existing Board and permission choices and the expected script media type. Authoring, publication, runtime authority and integration contracts remain unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The new troubleshooting checklist describes existing Board and permission choices and the expected script media type. Authoring, publication, runtime authority and integration contracts remain unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The new troubleshooting checklist describes existing Board and permission choices and the expected script media type. Authoring, publication, runtime authority and integration contracts remain unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The new troubleshooting checklist describes existing Board and permission choices and the expected script media type. Authoring, publication, runtime authority and integration contracts remain unchanged.","inputs":["docs/guides/plugins.md"]}
+  ]
+}
