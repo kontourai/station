@@ -470,13 +470,10 @@ function ResponsiveDialogFrame({
       preservedTextarea.removeEventListener('keydown', dismissFromDraft);
   }, [dismissible, open, preservedTextarea]);
 
-  // Focus restoration, with a fallback for the case the trigger did not
-  // survive (archive#1126). The behaviour lives in
-  // `@kontourai/station-shared/return-focus` so the surfaces that do not render
-  // this frame share one implementation — including the ones in other packages
-  // (archive#1206, #1245). The panel node is read at mount, not in the cleanup:
-  // React nulls refs as it tears the tree down.
-  useEffect(() => {
+  // Queue the focus return during teardown, before the first frame without
+  // the overlay. Passive cleanup can run after that frame and let the opener
+  // scroll a newly revealed row back out of view.
+  useLayoutEffect(() => {
     if (!open || !restoreFocusOnClose) return;
     // StrictMode replays effect cleanup while the dialog remains mounted.
     // Cancel that provisional restore before it can pull focus out of the
