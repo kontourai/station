@@ -7,9 +7,7 @@
       "description": "Minimal Workspace Pane for Agent discovery and explicit local chat dock navigation.",
       "version": "1.0.0",
       "source": "../minimal-layout",
-      "tags": [
-        "example"
-      ]
+      "tags": ["example"]
     },
     {
       "id": "getting-started-starter",
@@ -17,9 +15,7 @@
       "description": "Default starter layout that demonstrates agents, chat dock control, navigation, and toast feedback without external services.",
       "version": "1.0.0",
       "source": "../getting-started-starter",
-      "tags": [
-        "example"
-      ]
+      "tags": ["example"]
     },
     {
       "id": "coding-starter",
@@ -27,9 +23,7 @@
       "description": "Two Project Workspace Panes with labelled code examples and an owner-qualified review action.",
       "version": "1.0.0",
       "source": "../coding-starter",
-      "tags": [
-        "example"
-      ]
+      "tags": ["example"]
     },
     {
       "id": "knowledge-docs-starter",
@@ -37,9 +31,7 @@
       "description": "Knowledge and documentation starter layout for document intake, source review, and question answering.",
       "version": "1.0.0",
       "source": "../knowledge-docs-starter",
-      "tags": [
-        "example"
-      ]
+      "tags": ["example"]
     },
     {
       "id": "demo-layout",
@@ -47,9 +39,7 @@
       "description": "Starter workspace plugin that demonstrates layout tabs, chat launch, and local state.",
       "version": "1.0.0",
       "source": "../demo-layout",
-      "tags": [
-        "example"
-      ]
+      "tags": ["example"]
     },
     {
       "id": "smart-routing",
@@ -57,9 +47,7 @@
       "description": "Deterministic model-tier routing plugin with routing-decision telemetry.",
       "version": "1.0.0",
       "source": "../smart-routing",
-      "tags": [
-        "example"
-      ]
+      "tags": ["example"]
     }
   ],
   "tools": [
