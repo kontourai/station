@@ -686,11 +686,13 @@ export function composePullRequestFeedbackRuntime(
         // should enroll visible links in the forge refresh scheduler.
         const saved =
           purpose === 'search' && linksByChat.size
-            ? holder.forRead()?.workMapSnapshots(
-                [...linksByChat.values()].flatMap((links) =>
-                  links.map(pullRequestFeedbackKey),
-                ),
-              )
+            ? holder
+                .forRead()
+                ?.workMapSnapshots(
+                  [...linksByChat.values()].flatMap((links) =>
+                    links.map(pullRequestFeedbackKey),
+                  ),
+                )
             : undefined;
         for (const [id, linked] of linksByChat) {
           const seen = new Set<string>();
