@@ -833,10 +833,15 @@ With **GitHub automation observations** on, this section lists the Automation
 sources, rules, open episodes and recent deliveries. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
-more attempt under the rule as it is now. A rule that runs in steps
-(**Automation steps** preview) lists them under **Steps**, read-only.
-Creating and editing rules uses
-`station automation`; see the [CLI reference](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#automation).
+more attempt under the rule as it is now.
+
+With **Automation steps** on, expand **Steps** to inspect a rule. For
+[team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
+to see the owner, reviewer and limits. Only the assigned reviewer can
+answer a team rule’s questions while signed in.
+
+These details are read-only. Use [`station automation`](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#automation)
+to create or edit a rule.
 
 ### Try new-issue triage on Station
 
