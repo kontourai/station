@@ -1,0 +1,27 @@
+{
+  "revision": "51e9911d89c0b4b60031982d9839991c9b539b39",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the device admin request path and viewerCanRename. Operator and device grants still control mutations, and both layouts send the scope originally reviewed.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced Connect to host pairing, and compared scopeAfterEdit with DevicePairingService.validateDeviceScope and runDeviceScopeCommand. The UI preserves existing extra grants on base edits and the CLI drops legacy access on a scope change.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked account visibility during rename and access review, the participation-only grant and its warning, and the per-Project role and terminal limits.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/DeviceName.tsx","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified Manage Station in StationSwitcherMenu and compared device-grant retention in the Station panel, server validation and CLI scope changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the existing device action inventory entry and checked 44px controls, trailing alignment and draft continuity in Chromium across phone, narrow desktop and full desktop.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the device inventory against light and dark Chromium renders with token-based accent, spacing, field size and focus treatment at both densities.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The action inventory updates device UI coverage. Existing pairing routes still own mutation checks and the UI still submits the original expected scope.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked PageFrameActions, shared buttons and Input in the inventory’s device view, including the action alignment and field floor on narrow screens.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the guest fixture’s operator checks for the saved participation grant, Connect beside the heading and trailing device actions at 390 and 1440 in both themes. The live journey was not rerun for this review.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Confirmed the Station menu uses Connect a device and the Devices with access page now offers Connect. Both open host pairing.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified StationPage still opens the devices section with nearby discovery and allowed addresses below the inventory. Header changes leave discovery and its policy conditions intact.","inputs":["docs/user/settings.md","src-ui/src/views/station/StationPage.tsx"]}
+  ]
+}

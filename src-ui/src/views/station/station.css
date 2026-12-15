@@ -76,11 +76,6 @@
   font-size: var(--k-text-sm);
 }
 
-/* Last used is a short phrase: it stays on one line while Access has room. */
-.station-devices__last-used {
-  white-space: nowrap;
-}
-
 .station-request__actions {
   display: flex;
   justify-content: flex-end;
@@ -89,6 +84,44 @@
 }
 
 /* Devices with access. */
+.page__header:has(.station-devices__connect) {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
+  margin-block-end: var(--k-space-4);
+}
+
+.page__header:has(.station-devices__connect) .page__title {
+  font-size: clamp(var(--st-title), 5cqi, var(--st-hero));
+  text-wrap: balance;
+}
+
+.page__header:has(.station-devices__connect) .page__header-text {
+  display: contents;
+}
+
+.page__header:has(.station-devices__connect) .page__label {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.station-devices__connect,
+.station-device-actions .button,
+.station-device-name__field .button,
+.station-device-card .button,
+.station-access-editor__actions .button {
+  min-height: 44px;
+}
+
+.station-devices__table,
+.station-device-card {
+  font-size: var(--k-text-md);
+  overflow-wrap: anywhere;
+}
+
 .station-devices__table {
   width: 100%;
   border-collapse: separate;
@@ -108,9 +141,18 @@
 }
 
 .station-devices__table th {
+  white-space: nowrap;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: var(--st-w-medium);
+}
+
+.station-devices__table th:first-child {
+  width: 26%;
+}
+
+.station-devices__table th.station-devices__last-used {
+  width: 16%;
 }
 
 .station-devices__table tr:last-child td {
@@ -121,23 +163,22 @@
   background: var(--k-panel-raised);
 }
 
-.station-devices__table .station-devices__actions {
-  text-align: end;
-  white-space: nowrap;
-}
-
 .station-devices__none {
   color: var(--k-text-muted);
 }
 
-.station-device-card__action {
+.station-device-actions {
   display: flex;
+  gap: var(--k-space-2);
   justify-content: flex-end;
 }
 
-.station-device-card .button,
-.station-access-editor__actions .button {
-  min-height: 44px;
+.station-device-card .station-device-actions {
+  flex-wrap: wrap;
+}
+
+.station-device-actions .button {
+  white-space: nowrap;
 }
 
 .station-details__bad {
@@ -172,12 +213,13 @@
 
 .station-device-card__facts div {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--k-space-3);
 }
 
 .station-device-card__facts dt {
+  flex: none;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -209,10 +251,6 @@
   font-size: var(--k-text-sm);
 }
 
-.station-devices__table td:first-child {
-  min-width: 15rem;
-}
-
 .station-identity__line .button {
   font-size: inherit;
 }
@@ -229,12 +267,6 @@
   gap: var(--k-space-2);
 }
 
-.station-device-name__label {
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
-  font-weight: var(--st-w-medium);
-}
-
 .station-device-name__field {
   display: flex;
   justify-content: flex-end;
@@ -244,8 +276,9 @@
 }
 
 .station-device-name__field > input {
-  flex: 1 1 8rem;
+  flex: 1 1 100%;
   min-width: 0;
+  font-size: max(var(--st-field-floor), var(--k-text-md));
 }
 
 .station-device-name__line {
@@ -261,16 +294,8 @@
 }
 
 .station-device-name__meta {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  flex-wrap: wrap;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-}
-
-.station-device-name__meta .button {
-  margin-inline-start: auto;
 }
 
 .station-mcp__copy {
@@ -309,8 +334,9 @@
 
 .station-access-editor__options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--k-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--k-space-2);
+  min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -329,12 +355,7 @@
 
 .station-access-option:has(input:checked) {
   border-color: var(--st-accent);
-  background: var(--k-panel-raised);
-}
-
-.station-access-option:has(input:focus-visible) {
-  outline: var(--k-focus-ring-width) solid var(--k-focus);
-  outline-offset: var(--k-space-1);
+  background: color-mix(in srgb, var(--st-accent) 6%, var(--k-panel));
 }
 
 .station-access-option input {
