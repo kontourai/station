@@ -1,3 +1,4 @@
+import './TaskAudienceDialog.css';
 import {
   type ProjectSharedTaskPublicationExpectation,
   type ProjectTaskShareReview,
@@ -7,12 +8,22 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { getProjectAccess } from '@kontourai/station-sdk/project-access';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../components/Button';
+import { useOptionalConversationConnection } from '../../components/conversation/ConversationConnectionContext';
 import { Dialog } from '../../components/Dialog';
+import {
+  LockGlyph,
+  MessageGlyph,
+  PeopleGlyph,
+} from '../../components/icons/Glyph';
 import {
   CurrentProjectMembers,
   sameProject,
 } from '../../components/people/InvitationScope';
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  type ProjectMetadata,
+  useScopedProjectsQuery,
+} from '../../contexts/ProjectsContext';
 
 export interface TaskAudienceProps {
   authority: ApiRequestScope;
@@ -31,6 +42,22 @@ export default function TaskAudienceDialog({
   close,
 }: TaskAudienceProps & { close(): void }) {
   const { project } = expected;
+  // The label comes from the host's existing catalogue. Only the fresh access
+  // response below can establish the audience for publication.
+  const target = useOptionalConversationConnection()?.station;
+  const catalogue = useScopedProjectsQuery({ enabled: false });
+  const projectName =
+    (!target || target.routeKind === 'host') &&
+    catalogue.isSuccess &&
+    !catalogue.isPlaceholderData
+      ? catalogue.data
+          ?.find(
+            (entry: ProjectMetadata) =>
+              entry.id === project.localProjectId &&
+              entry.slug === project.localProjectSlug,
+          )
+          ?.name.trim()
+      : undefined;
   const audience = useQuery({
     queryKey: [
       'task-sharing-audience',
@@ -68,11 +95,11 @@ export default function TaskAudienceDialog({
     await publish(audience.data.review);
     close();
   }
+  const invitations = audience.data?.review.pendingInvitationIds.length ?? 0;
   const ready = audience.isSuccess && !audience.isFetching;
   return (
     <Dialog
       title="Review audience"
-      subtitle={title}
       closeLabel="Close audience review"
       onClose={() => {
         if (!pending) close();
@@ -89,17 +116,37 @@ export default function TaskAudienceDialog({
       }
     >
       <div className="content-stack">
-        <p>
-          Everyone who can view <bdi>{project.localProjectSlug}</bdi>, including
-          people who join later, can read the Task title, status and brief.
-        </p>
-        <p>
-          They can also read all past and future messages from people. Check for
-          sensitive text before sharing.
-        </p>
-        <p>
-          Your private Sessions, tool events and attachment details stay hidden.
-        </p>
+        <div className="task-audience__title">
+          <bdi>{title}</bdi>
+        </div>
+        <div className="task-audience__row">
+          <PeopleGlyph />
+          <div>
+            <strong>
+              <bdi>{projectName || project.localProjectSlug}</bdi>
+            </strong>
+            <p>
+              Everyone with Project access, including people who join later.
+            </p>
+          </div>
+        </div>
+        <div className="task-audience__row">
+          <MessageGlyph />
+          <div>
+            <strong>Shared</strong>
+            <p>
+              Title, status, brief and all past and future messages from people.
+              Check for sensitive text before sharing.
+            </p>
+          </div>
+        </div>
+        <div className="task-audience__row">
+          <LockGlyph />
+          <div>
+            <strong>Stays private</strong>
+            <p>Sessions, tool events and attachment details.</p>
+          </div>
+        </div>
         {audience.isError ? (
           <ErrorState
             variant="compact"
@@ -116,16 +163,16 @@ export default function TaskAudienceDialog({
           />
         ) : audience.data ? (
           <>
-            {audience.data.review.pendingInvitationIds.length > 0 && (
+            <strong>Current members ({audience.data.viewers.length})</strong>
+            {invitations > 0 && (
               <p>
-                Pending Project invitations (
-                {audience.data.review.pendingInvitationIds.length}) also give
+                {invitations}{' '}
+                {invitations === 1
+                  ? 'pending invitation grants'
+                  : 'pending invitations grant'}{' '}
                 access once accepted.
               </p>
             )}
-            <strong>
-              Current Project members ({audience.data.viewers.length})
-            </strong>
             <div className="invitation-scope">
               <CurrentProjectMembers members={audience.data.viewers} />
             </div>

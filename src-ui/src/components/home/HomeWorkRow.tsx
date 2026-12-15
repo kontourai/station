@@ -7,8 +7,13 @@ import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
 import { InboxRow } from '../chat-dock/ChatDockInboxRows';
 import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
-import { SessionPlanProgress } from '../TaskPlanProgress';
+import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
 import './HomeWorkRow.css';
+
+const loadSessionPlanProgress = () =>
+  import('../TaskPlanProgress').then(({ SessionPlanProgress }) => ({
+    default: SessionPlanProgress,
+  }));
 
 interface HomeWorkRowProps {
   task: HomeLaneItem;
@@ -222,11 +227,16 @@ function HomeWorkRowPlan({
   facts?: WorkFacts;
 }) {
   const status = useObservedWorkStatus(item, now, facts);
+  if (status.lane === 'drafts') return null;
   return (
-    <SessionPlanProgress
-      sessionId={sessionId}
-      status={status}
-      className="home-work-row__plan"
-    />
+    <LazyBoundaryPlacementProvider value="row">
+      <LazyBoundary
+        load={loadSessionPlanProgress}
+        shareAcrossMounts
+        surface={{ id: 'session-plan', label: 'agent plan' }}
+        pending={null}
+        componentProps={{ sessionId, status, className: 'home-work-row__plan' }}
+      />
+    </LazyBoundaryPlacementProvider>
   );
 }

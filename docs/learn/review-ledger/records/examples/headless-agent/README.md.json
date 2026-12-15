@@ -18,7 +18,15 @@
 
     "packages/sdk/src/agent/index.ts",
 
-    "examples/portable-author-kit/plugin.json"
+    "examples/portable-author-kit/plugin.json",
+
+    "examples/headless-agent/src/review-exchange.ts",
+
+    "examples/headless-agent/src/task-review.ts",
+
+    "examples/headless-agent/src/review-exchange.test.ts",
+
+    "tests/helpers/independent-task-review.ts"
   ],
 
   "checks": [

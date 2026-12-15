@@ -430,13 +430,25 @@
 
     "packages/contracts/src/__tests__/setup-bundle.test.ts",
 
+    "packages/contracts/src/work-item-provider.ts",
+
     "src-server/services/pull-requests/github-pull-request-provider.ts",
 
     "src-server/services/pull-requests/pull-request-identity-read.ts",
 
     "src-server/services/projects/task-close-out.ts",
 
-    "src-server/services/projects/__tests__/task-close-out.test.ts"
+    "src-server/services/projects/__tests__/task-close-out.test.ts",
+
+    "packages/contracts/src/pull-request-watch.ts",
+
+    "packages/contracts/src/pull-request-feedback.ts",
+
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
+    "src-server/services/pull-requests/github-check-details.ts",
+
+    "src-server/services/pull-requests/gitlab-pull-request-provider.ts"
   ],
 
   "checks": [

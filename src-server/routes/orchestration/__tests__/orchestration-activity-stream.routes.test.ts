@@ -208,10 +208,7 @@ describe('conversation activity through GET /events (#2309)', () => {
           itemId: 'scope-item',
           delta: 'y'.repeat(60_000),
         });
-      const folds = vi.spyOn(
-        eventStore,
-        'listSessionProjectionEventsForThreads',
-      );
+      const folds = vi.spyOn(eventStore, 'listingProjections');
       const response = await app(service).request(
         mode === 'global' ? '/events' : `/events?threadId=${root}`,
         mode === 'replay' || mode === 'oversized replay'

@@ -1,0 +1,347 @@
+{
+  "revision": "0db760cdc1a9b873e579afc0952028e6ad94120c",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the cookie ingress exception, account-bound GET, personal token exclusion and source-sharing requirement. Publication leaves onboarding, invitation acceptance and direct pairing unchanged.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Traced the opt-in, activation confirmation, member and Plan reads, exact revision and withdrawal against the lifecycle and SDK. Separate raw promotion and derived search remain unchanged. No live model or time-saving claim.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked published query inputs, immutable Project pin, omitted selection, authorization, no-store delivery and audience conflict against the learning routes. Other API families retain their contracts.","inputs":["docs/reference/api.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked publication intent and member projection types, source revision and exclusions. Package boundaries, other subpaths and integration entry points are unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/learning-review.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked fetchPublishedLessons and usePublishedLessonsQuery, including ref validation, failed reads, cache lifetime and active refresh. Existing integration paths and package scope remain valid.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/learningReview.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-ui/src/views/learning-review/__tests__/LearningRecordActions.test.tsx","src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"README.md","note":"Checked the cookie ingress exception, account-bound GET, personal token exclusion and source-sharing requirement. Publication leaves onboarding, invitation acceptance and direct pairing unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the cookie ingress exception, account-bound GET, personal token exclusion and source-sharing requirement. Publication leaves onboarding, invitation acceptance and direct pairing unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the cookie ingress exception, account-bound GET, personal token exclusion and source-sharing requirement. Publication leaves onboarding, invitation acceptance and direct pairing unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the runtime composition delta. Only the learning reader now requires the local operator or a deployment account with Project view admission. No change to engine selection, preview defaults, plugin setup, account provisioning or other runtime registrations.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Traced the opt-in, activation confirmation, member and Plan reads, exact revision and withdrawal against the lifecycle and SDK. Separate raw promotion and derived search remain unchanged. No live model or time-saving claim.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Inspected the route delta against the cited mounts and account ingress paths. Only the published lesson GET accepts a human member after Project and Task checks. Operator review, passkey ceremony, other routes, transports and the historical sign-in captures keep their prior behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the added member view and explicit proposal and activation opt-in preserve the seven existing lifecycle stages, receipt coordinates and independent approval.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked that the added member view and explicit proposal and activation opt-in preserve the seven existing lifecycle stages, receipt coordinates and independent approval.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that the added member view and explicit proposal and activation opt-in preserve the seven existing lifecycle stages, receipt coordinates and independent approval.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Compared the allowlist delta with the cited account, native and relay boundaries. It permits one GET for the reviewed lesson projection. Project membership, Task publication and principal checks remain at the route. No native proof, relay protocol or administration expansion.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Compared the Project family entry with the account-bound device gate. The additional published lesson GET inherits read scope and still needs a human principal with access. Existing pairing presets, native and relay allowlists and unrelated leaves are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the extra preview reader in Plan below Task memory. It leaves the shared document editor, saved Task structure, work chats, existing done-Task learning entry and captured document flow unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Review of the signed-in fixture shows a new learning scenario using real Task sharing and account revocation. Existing room history and publication rules and the collaboration acceptance path stay separate. No physical-device evidence.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Review of the signed-in fixture shows a new learning scenario using real Task sharing and account revocation. Existing room history and publication rules and the collaboration acceptance path stay separate. No physical-device evidence.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked published query inputs, immutable Project pin, omitted selection, authorization, no-store delivery and audience conflict against the learning routes. Other API families retain their contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked published query inputs, immutable Project pin, omitted selection, authorization, no-store delivery and audience conflict against the learning routes. Other API families retain their contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked publication intent and member projection types, source revision and exclusions. Package boundaries, other subpaths and integration entry points are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked publication intent and member projection types, source revision and exclusions. Package boundaries, other subpaths and integration entry points are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked publication intent and member projection types, source revision and exclusions. Package boundaries, other subpaths and integration entry points are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the read-only member lesson panel inside current shared item details. It uses the captured host scope. No new Project agent administration or operator controls are exposed.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the read-only member lesson panel inside current shared item details. It uses the captured host scope. No new Project agent administration or operator controls are exposed.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Traced the publication target, rating exclusion, exact standing record checks and active-only Task contribution through the existing Kit adapter. Existing contribution history remains bounded and does not prove an effect.","inputs":["src-server/runtime/learning-review-runtime.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked fetchPublishedLessons and usePublishedLessonsQuery, including ref validation, failed reads, cache lifetime and active refresh. Existing integration paths and package scope remain valid.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked fetchPublishedLessons and usePublishedLessonsQuery, including ref validation, failed reads, cache lifetime and active refresh. Existing integration paths and package scope remain valid.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Checked the new published-lessons key and removal of cached wording after read failure. Existing operator index and detail query keys, inspector and captured owner states remain unchanged.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Checked the new published-lessons key and removal of cached wording after read failure. Existing operator index and detail query keys, inspector and captured owner states remain unchanged.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Checked the new published-lessons key and removal of cached wording after read failure. Existing operator index and detail query keys, inspector and captured owner states remain unchanged.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Checked the new published-lessons key and removal of cached wording after read failure. Existing operator index and detail query keys, inspector and captured owner states remain unchanged.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the new published-lessons key and removal of cached wording after read failure. Existing operator index and detail query keys, inspector and captured owner states remain unchanged.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the UI test now opts into publication and inspects the owner target as well as edited wording and source. The same SDK proposal path handles both audiences.","inputs":["src-ui/src/views/learning-review/__tests__/LearningRecordActions.test.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the 141-topic bundle and inspected the revised Knowledge architecture entry. The topic reader and delivery contract stay unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Reviewed the publication label and retirement text. Only explicitly marked Task proposals show the publication action. Historical owner activation and refusal examples still illustrate their original states.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Reviewed the publication label and retirement text. Only explicitly marked Task proposals show the publication action. Historical owner activation and refusal examples still illustrate their original states.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the publication label and retirement text. Only explicitly marked Task proposals show the publication action. Historical owner activation and refusal examples still illustrate their original states.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the publication label and retirement text. Only explicitly marked Task proposals show the publication action. Historical owner activation and refusal examples still illustrate their original states.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Checked the checkbox exclusions and scoped reader styles against the existing operator layout. The archived learning examples still depict the original review states. Checked current controls separately in fixture Chromium at 390 and 1440 pixels.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Checked the checkbox exclusions and scoped reader styles against the existing operator layout. The archived learning examples still depict the original review states. Checked current controls separately in fixture Chromium at 390 and 1440 pixels.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Checked the checkbox exclusions and scoped reader styles against the existing operator layout. The archived learning examples still depict the original review states. Checked current controls separately in fixture Chromium at 390 and 1440 pixels.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Checked the checkbox exclusions and scoped reader styles against the existing operator layout. The archived learning examples still depict the original review states. Checked current controls separately in fixture Chromium at 390 and 1440 pixels.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.css"]}
+  ]
+}

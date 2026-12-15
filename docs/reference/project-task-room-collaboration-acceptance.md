@@ -4,14 +4,15 @@
 
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message and edits the brief in a private Task.
-**Share** opens setup. Enabling the Project must leave its invitation and
-publication lists empty. With Task collaboration enabled, the operator
-reviews the Task title and current members at 390 and 1440 pixels in both
-themes. The test closes one review and checks that the Task remains private.
+**Share** opens setup. **Enable sharing** must leave the Project’s invitation
+and publication lists empty. With Task collaboration enabled, the operator
+reviews the Project name, Task title and current members in both themes.
+At 390 and 1440 pixels, **Share Task** stays visible on the right.
+The test closes one review and checks that the Task remains private.
 It then confirms by keyboard, checks the review sent to the host and
-verifies that only this Task was published. The operator invites a Commenter,
-compares roles by keyboard and checks which of
-two published Tasks the link opens. An unpublished Task in the same Project
+verifies that only this Task was published. The operator opens **Invite**,
+compares roles by keyboard and invites a Commenter. They check which of two
+published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. The operator also copies a member link. Its
 fragment must contain only the Project and publication IDs. Before joining,
@@ -26,6 +27,12 @@ a read-only Task. The operator finds the browser by its approved account,
 checks its current grant and chooses **Participate in shared Projects**.
 The test saves each theme through Appearance and reopens Devices at 390 and
 1440 pixels. The list and editor must agree on the saved grant each time.
+Select **Read-only** and choose **Cancel**. Focus must return to **Change
+access** and reopening must show the saved participation grant.
+At both widths, keep **Copy link** and **Invite** together on the right.
+For a loopback address, show **This computer only** and the settings action
+before copying or creating a link. Check that the final action in each
+row aligns with the right inset and keeps a 44-pixel touch target on phones.
 The waiting Commenter must see **Can reply** and an editable composer
 without a reload or another click.
 

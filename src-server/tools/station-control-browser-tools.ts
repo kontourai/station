@@ -95,23 +95,23 @@ const sessionId = z
   .string()
   .min(1)
   .max(80)
-  .describe('A browserSessionId from browser_status or browser_open.');
+  .describe('From browser_status or browser_open.');
 const targetShape = {
   ref: z
     .string()
     .optional()
-    .describe('Element ref from the latest browser_snapshot, e.g. "e12".'),
+    .describe('Latest browser_snapshot ref, e.g. "e12".'),
   locator: z
     .string()
     .optional()
     .describe(
-      'Playwright-style locator, e.g. `role=button[name="Save"]`, `text=Sign in`, `css=#email`.',
+      'Playwright-style role=button[name="Save"], text=Sign in or css=#email.',
     ),
   x: z
     .number()
     .optional()
-    .describe('Viewport x in CSS pixels (use with y instead of ref/locator).'),
-  y: z.number().optional().describe('Viewport y in CSS pixels.'),
+    .describe('Viewport CSS px. Use with y instead of ref/locator.'),
+  y: z.number().optional().describe('Viewport CSS px.'),
 };
 
 type TargetArgs = {
@@ -214,7 +214,7 @@ async function callBrowser(
 export function registerBrowserTools(registry: StationControlToolRegistry) {
   registry.tool(
     'browser_status',
-    'List the Browser pane sessions you may drive in this Project, newest first (url, viewport, who controls it, live viewers), and whether page JavaScript evaluation is allowed. Pass nextCursor back as cursor for the next page; it is null on the last page.',
+    'List Browser pane sessions you may drive in this Project, newest first (URL, viewport, controller, live viewers), and JavaScript evaluation permission. A null nextCursor ends the list.',
     {
       limit: z
         .number()
@@ -222,13 +222,13 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
         .min(1)
         .max(20)
         .optional()
-        .describe('Sessions per page, 1 to 20. Default 20.'),
+        .describe('Sessions per page. Default 20.'),
       cursor: z
         .string()
         .min(1)
         .max(200)
         .optional()
-        .describe('nextCursor from the previous browser_status page.'),
+        .describe('Pass nextCursor from the previous page.'),
     },
     async (args) =>
       callBrowser('status', {
@@ -239,7 +239,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_open',
-    "Open a browser page in this Project's Browser pane (the same browser the user can watch), or reuse/reopen one of your sessions. Returns its browserSessionId.",
+    "Open a page in this Project's shared Browser pane or reuse your session. Returns browserSessionId.",
     {
       url: z
         .string()
@@ -248,16 +248,16 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
         .describe('http(s) URL to open. Default about:blank.'),
       browserSessionId: sessionId
         .optional()
-        .describe('Reuse or reopen this session instead of opening one.'),
+        .describe('Reuse or reopen this session.'),
       viewport: z
         .enum(Object.keys(VIEWPORT_PRESETS) as [keyof typeof VIEWPORT_PRESETS])
         .optional()
-        .describe('Viewport preset for a new session. Default desktop.'),
+        .describe('New session preset. Default desktop.'),
       visible: z
         .boolean()
         .optional()
         .describe(
-          'Whether you intend the user to watch (default true). Every session is listed in the Browser pane, watchable live, either way.',
+          'User expected to watch (default true). All sessions remain listed and watchable live.',
         ),
     },
     async (args) =>
@@ -281,14 +281,14 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_navigate',
-    'Load a URL in a browser session, or go back, forward or reload.',
+    'Load a URL, go back or forward, or reload.',
     {
       browserSessionId: sessionId,
       url: z.string().max(4096).optional().describe('http(s) URL to load.'),
       action: z
         .enum(['back', 'forward', 'reload'])
         .optional()
-        .describe('Instead of url: move through history or reload.'),
+        .describe('Use instead of url.'),
     },
     async (args) =>
       callBrowser('navigate', {
@@ -300,7 +300,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_resize',
-    'Change a browser session viewport to a device preset.',
+    'Resize the viewport to a device preset.',
     {
       browserSessionId: sessionId,
       preset: z.enum(
@@ -377,13 +377,10 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_snapshot',
-    'Read the page as an accessibility outline with element refs (e.g. [ref=e12]) for click/type/scroll. Bounded (very large pages may time out instead); optional viewport screenshot.',
+    'Read a bounded accessibility outline with element refs ([ref=e12]) for click/type/scroll and an optional screenshot. Large pages may time out.',
     {
       browserSessionId: sessionId,
-      screenshot: z
-        .boolean()
-        .optional()
-        .describe('Also return a JPEG of the visible viewport.'),
+      screenshot: z.boolean().optional().describe('Include a viewport JPEG.'),
     },
     async (args) =>
       callBrowser('snapshot', {
@@ -439,7 +436,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_select',
-    'Select one enabled option in a native <select> by exact value or label; fires input and change. Supply exactly one value or label. Does not require page evaluation permission.',
+    'Select one enabled native <select> option. Match exactly by value or label, never both. Fires input and change. No page evaluation permission needed.',
     {
       browserSessionId: sessionId,
       ref: targetShape.ref,
@@ -472,7 +469,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_type',
-    'Type text into a text field (ref or locator; default: the focused field), refused if the page moves focus away first. Optionally clear it first and press Enter after.',
+    'Type text by ref or locator (default focused field). Optional clear and Enter. Refused if the page moves focus away first.',
     {
       browserSessionId: sessionId,
       text: z.string().max(8192),
@@ -525,7 +522,7 @@ export function registerBrowserTools(registry: StationControlToolRegistry) {
 
   registry.tool(
     'browser_wait_for',
-    'Wait until text appears on the page, a locator matches a visible element, or the URL contains a string. Bounded timeout (default 5 s, max 30 s).',
+    'Wait for page text, a visible locator match or a URL substring. Default timeout 5 s.',
     {
       browserSessionId: sessionId,
       text: z.string().max(2000).optional(),

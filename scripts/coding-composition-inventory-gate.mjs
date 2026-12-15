@@ -215,6 +215,7 @@ const expectedDependencies = new Map(
       'presentation',
     'src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx':
       'git-review',
+    'src-ui/src/components/coding-layout/PullRequestChecks.tsx': 'git-review',
     'src-ui/src/components/coding-layout/PullRequestDependencyStacks.css':
       'presentation',
     'src-ui/src/components/coding-layout/PullRequestDependencyStacks.tsx':

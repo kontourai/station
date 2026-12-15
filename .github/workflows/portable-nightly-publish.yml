@@ -282,7 +282,7 @@ jobs:
           key="$RUNNER_TEMP/nightly-signing-key.pem"
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SIGNING_KEY" > "$key"
-          node scripts/ecosystem-manifest.mjs create --payload "$RUNNER_TEMP/publication/payload.json" --key-id station-portable-nightly-2026-09 --private-key "$key" --output "$RUNNER_TEMP/$MANIFEST_ASSET"
+          node scripts/ecosystem-manifest.mjs create --payload "$RUNNER_TEMP/publication/payload.json" --key-id station-portable-nightly-2026-09 --private-key "$key" --output "$RUNNER_TEMP/$MANIFEST_ASSET" --client-manifest-output "$RUNNER_TEMP/station-server-client-manifest-v3.json"
       - name: Verify the signed manifest with the pinned key table
         run: node scripts/portable-nightly-publication.mjs verify --manifest "$RUNNER_TEMP/$MANIFEST_ASSET" --expected-payload "$RUNNER_TEMP/publication/payload.json"
       - name: Refuse to publish over a newer or equal rolling Nightly
@@ -313,7 +313,7 @@ jobs:
           # and install.ps1 are this checkout's, which plan bound to the
           # source SHA: the installers of this exact Nightly. They are not
           # signed; the archives are verified through the signed manifest.
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --draft --prerelease --latest=false --title "Station server $RELEASE_TAG" --notes-file "$RUNNER_TEMP/server-notes.md" "${archives[@]}" "$RUNNER_TEMP/$MANIFEST_ASSET" install.sh install.ps1
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --draft --prerelease --latest=false --title "Station server $RELEASE_TAG" --notes-file "$RUNNER_TEMP/server-notes.md" "${archives[@]}" "$RUNNER_TEMP/$MANIFEST_ASSET" "$RUNNER_TEMP/station-server-client-manifest-v3.json" install.sh install.ps1
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
       - name: Re-download the versioned assets and compare them with the manifest
         run: |
@@ -324,6 +324,8 @@ jobs:
             cmp "$script" "$RUNNER_TEMP/published-$script"
           done
           node scripts/portable-nightly-publication.mjs verify --manifest "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$MANIFEST_ASSET" --expected-payload "$RUNNER_TEMP/publication/payload.json"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern station-server-client-manifest-v3.json --dir "$RUNNER_TEMP/verified-client"
+          cmp "$RUNNER_TEMP/verified-client/station-server-client-manifest-v3.json" "$RUNNER_TEMP/station-server-client-manifest-v3.json"
       - name: Replace the rolling Nightly manifest (last)
         run: gh release upload "$ROLLING_TAG" --repo "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/$MANIFEST_ASSET"
       - name: Re-fetch and re-verify the rolling manifest with the pinned key
