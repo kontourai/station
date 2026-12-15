@@ -1,0 +1,211 @@
+{
+  "revision": "89775762d922f8dc8f82e5541dbfcaa6717192a1",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced the Project dialog, issue link attachment, editable shaping draft, proposal consent and duplicate Task response. Checked the GitHub CLI read on Station issue 3703 with an isolated Task store. No live model or tracker writes.","inputs":["docs/user/getting-started.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-ui/src/components/chat/TaskProposalCard.tsx","src-ui/src/lib/task-shaping.ts","src-ui/src/views/project-page/GitHubIssueImport.tsx","src-ui/src/views/project-page/IssueReference.tsx","src-ui/src/views/project-page/IssueSearches.tsx","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the personal preview binding and operator check. Validated the observe-only new-issue example with automationConfigurationProblems and checked baseline behavior and CLI creation mode. No source or rule enabled.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/routes/orchestration/github-issue-import.ts","src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced search, import and proposal acceptance through personal authorization, origin and issue checks and Task graph deduplication. Reviewed the focused route results including disabled previews, mismatched identities and acceptance.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts","src-ui/src/components/chat/TaskProposalCard.tsx","src-ui/src/lib/task-shaping.ts","src-server/runtime/routes/runtime-routes.ts","src-server/routes/orchestration/github-issue-import.ts","src-server/routes/orchestration/work-items.ts","src-server/routes/orchestration/__tests__/work-items.routes.test.ts","src-server/routes/orchestration/__tests__/task-from-work-item.routes.test.ts","src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked both query keys, the optional search parameters, result fields, polling defaults and mutation payload against the SDK work item hooks and Project caller. Ordinary board queries keep their existing shape.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts","src-server/runtime/routes/runtime-routes.ts","packages/sdk/src/query-domains/workItems.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked optional preview fields and the one-line proposal source parser against the contracts, UI acceptance and verified issue read. Previous callers can omit the fields.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts","src-server/services/projects/task-graph-service.ts","src-server/runtime/routes/runtime-routes.ts","packages/contracts/src/work-item-provider.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map against the tracker section. The Project import path uses the existing work item reader, Task graph and Task room document owners.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The personal operator search and import options leave ordinary Task and session endpoints intact. Checked citing pages for assumptions about board eligibility and public route access.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The personal operator search and import options leave ordinary Task and session endpoints intact. Checked citing pages for assumptions about board eligibility and public route access.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed import request and result additions. Work item identity, existing exports and package integration responsibilities remain the same.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed import request and result additions. Work item identity, existing exports and package integration responsibilities remain the same.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed import request and result additions. Work item identity, existing exports and package integration responsibilities remain the same.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the search argument and import flag against the integration guide and SDK instructions. Existing hook signatures remain callable and no export path changes.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the search argument and import flag against the integration guide and SDK instructions. Existing hook signatures remain callable and no export path changes.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the issue import setting and optional observation example against preview lifecycle and efficiency guidance. Neither changes other defaults or starts agents.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the issue import setting and optional observation example against preview lifecycle and efficiency guidance. Neither changes other defaults or starts agents.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Task creation and shaping claims. Import adds an explicit option and another verified source for the existing provenance value. No changes to the proposal format, document limits or dispatch.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Task creation and shaping claims. Import adds an explicit option and another verified source for the existing provenance value. No changes to the proposal format, document limits or dispatch.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Task creation and shaping claims. Import adds an explicit option and another verified source for the existing provenance value. No changes to the proposal format, document limits or dispatch.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked Task creation and shaping claims. Import adds an explicit option and another verified source for the existing provenance value. No changes to the proposal format, document limits or dispatch.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked Task creation and shaping claims. Import adds an explicit option and another verified source for the existing provenance value. No changes to the proposal format, document limits or dispatch.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Task creation and shaping claims. Import adds an explicit option and another verified source for the existing provenance value. No changes to the proposal format, document limits or dispatch.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked creation and shaped acceptance against citing pages. Only explicit imports select the verified origin path. Accepted proposals still require an authorized matching answer and a person’s action, with the same document and session linkage.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked creation and shaped acceptance against citing pages. Only explicit imports select the verified origin path. Accepted proposals still require an authorized matching answer and a person’s action, with the same document and session linkage.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked creation and shaped acceptance against citing pages. Only explicit imports select the verified origin path. Accepted proposals still require an authorized matching answer and a person’s action, with the same document and session linkage.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked creation and shaped acceptance against citing pages. Only explicit imports select the verified origin path. Accepted proposals still require an authorized matching answer and a person’s action, with the same document and session linkage.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Checked creation and shaped acceptance against citing pages. Only explicit imports select the verified origin path. Accepted proposals still require an authorized matching answer and a person’s action, with the same document and session linkage.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked creation and shaped acceptance against citing pages. Only explicit imports select the verified origin path. Accepted proposals still require an authorized matching answer and a person’s action, with the same document and session linkage.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked creation and shaped acceptance against citing pages. Only explicit imports select the verified origin path. Accepted proposals still require an authorized matching answer and a person’s action, with the same document and session linkage.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the only new binding and its two injection sites against the citing routes and guides. The personal issue import reader requires current operator authority and the preview. Hosted, session, browser, device, authentication, telemetry and other route wiring retain their existing behavior.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Task creation under the store lock. An optional import authorization check precedes persistence. Existing shaping authorization, deduplication, assignment, room sharing and starter behavior remain intact.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Task creation under the store lock. An optional import authorization check precedes persistence. Existing shaping authorization, deduplication, assignment, room sharing and starter behavior remain intact.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed Task creation under the store lock. An optional import authorization check precedes persistence. Existing shaping authorization, deduplication, assignment, room sharing and starter behavior remain intact.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed Task creation under the store lock. An optional import authorization check precedes persistence. Existing shaping authorization, deduplication, assignment, room sharing and starter behavior remain intact.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed Task creation under the store lock. An optional import authorization check precedes persistence. Existing shaping authorization, deduplication, assignment, room sharing and starter behavior remain intact.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed Task creation under the store lock. An optional import authorization check precedes persistence. Existing shaping authorization, deduplication, assignment, room sharing and starter behavior remain intact.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed Task creation under the store lock. An optional import authorization check precedes persistence. Existing shaping authorization, deduplication, assignment, room sharing and starter behavior remain intact.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped corpus from the updated guides and checked the Station documentation reference. Retrieval surfaces and attribution are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the import fixture and assertions against the starter guide. Import opt-in is separate from the starter and board Start Task paths.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the import fixture and assertions against the starter guide. Import opt-in is separate from the starter and board Start Task paths.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the issue prompt handoff assertion. The shared New Task composer still opens a draft and leaves acceptance to the person.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the issue prompt handoff assertion. The shared New Task composer still opens a draft and leaves acceptance to the person.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that forwarding optional initialPrompt through the existing draft intent preserves Project selection and ordinary New Task behavior without dispatch.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that forwarding optional initialPrompt through the existing draft intent preserves Project selection and ordinary New Task behavior without dispatch.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed optional issue confirmation against the shared proposal card. Creation still requires a click and sends the exact accepted brief with the shaping turn. A proposal without a source retains its prior flow.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed optional issue confirmation against the shared proposal card. Creation still requires a click and sends the exact accepted brief with the shaping turn. A proposal without a source retains its prior flow.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed optional issue confirmation against the shared proposal card. Creation still requires a click and sends the exact accepted brief with the shaping turn. A proposal without a source retains its prior flow.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed optional issue confirmation against the shared proposal card. Creation still requires a click and sends the exact accepted brief with the shaping turn. A proposal without a source retains its prior flow.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed optional issue confirmation against the shared proposal card. Creation still requires a click and sends the exact accepted brief with the shaping turn. A proposal without a source retains its prior flow.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the optional draft prompt does not change the proposal JSON schema, ambient instructions or existing conversation source flow.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the optional draft prompt does not change the proposal JSON schema, ambient instructions or existing conversation source flow.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the optional draft prompt does not change the proposal JSON schema, ambient instructions or existing conversation source flow.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked that the optional draft prompt does not change the proposal JSON schema, ambient instructions or existing conversation source flow.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that the optional draft prompt does not change the proposal JSON schema, ambient instructions or existing conversation source flow.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified the separate preview entry, workspace scope and existing board path against starter-work instructions. Import leaves new backlog work unassigned and uses the existing Task navigation.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]}
+  ]
+}

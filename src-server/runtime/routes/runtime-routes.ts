@@ -2641,6 +2641,7 @@ export function configureRuntimeRoutes(
       /^\/api\/projects\/[^/]+\/access(?:\/|$)/.test(path) ||
       (read &&
         (path === '/api/projects' ||
+          /^\/api\/projects\/[^/]+\/learning\/published\/lessons$/.test(path) ||
           /^\/api\/projects\/[^/]+(?:\/(?:room|shared-work)(?:\/|$).*)?$/.test(
             path,
           )));
@@ -6568,8 +6569,31 @@ export function configureRuntimeRoutes(
       resolveProjectWorkspace: resolveWorkspacePath,
     }),
   );
-  // One board aggregate for the Tasks board route and for Start Task, which
-  // accepts only a ref the Project's board lists (#4003).
+  const issuePreview =
+    !hostedTenantRegistry && !isHostedTenantExecutionRequired()
+      ? context.featurePreviews.bind({
+          id: 'github-issue-import',
+          label: 'GitHub issue import',
+          description:
+            'Browse open issues with this Station’s GitHub login. Add one to the backlog or shape it in chat.',
+        })
+      : undefined;
+  const githubIssueImport = issuePreview
+    ? {
+        enabled: () =>
+          issuePreview.select({ enabled: () => true, disabled: () => false }),
+        operator: (request: Request) =>
+          isOperatorInPersonNotAgent(request) &&
+          isRequestPrincipalCurrent(request),
+        repository: (projectId: string) =>
+          resolveRemoteTaskRepository(resolveWorkspacePath(projectId)),
+        firstPrompt: (sessionId: string) =>
+          context.orchestrationEventStore?.firstPersonPromptPrefix(sessionId),
+        reader: new GitHubWorkItemObserver({ cacheTtlMs: 0 }),
+      }
+    : undefined;
+  // The ordinary Start Task path still requires the Project's board to
+  // list the ref (#4003). Explicit imports use the origin check above.
   const workItemProviderService =
     context.workItemProviderService ??
     new WorkItemProviderService(
@@ -6860,6 +6884,7 @@ export function configureRuntimeRoutes(
           }
         : {}),
       workItemObserver,
+      githubIssueImport,
       resolveProviderWorkItem: async ({ projectId, workItemRef }) => {
         const workingDirectory = resolveWorkspacePath(projectId);
         if (!workingDirectory) return undefined;
@@ -11188,16 +11213,40 @@ export function configureRuntimeRoutes(
       '/api/projects',
       createProjectLearningReviewRoutes({
         enabled: learning.enabled,
-        authorize: async (request, slug) => {
-          if (isStationInternalRequest(request)) return undefined;
+        authorize: async (request, slug, action) => {
+          const caller = getRuntimeAuthenticatedRequestPrincipal(request);
+          if (
+            isStationInternalRequest(request) ||
+            isPrincipalScopedAgentRequest(request) ||
+            (caller?.authority === 'device-credential' &&
+              isPersonalTokenSecret(caller.credential))
+          )
+            return undefined;
           const project = context.projectService
             .listProjects()
             .find((project) => project.slug === slug);
           if (!project) return undefined;
           const authority = projectMembershipAuthority(request);
           try {
-            await authority.operator();
-            const actor = (await authority.current()).principal.id;
+            const principal = (await authority.current()).principal;
+            const actor = principal.id;
+            const member =
+              action === 'published' && isDeploymentAccountPrincipalId(actor);
+            if (principal.kind !== 'human') return undefined;
+            const checkReader = async () => {
+              if (member) {
+                const scope =
+                  await context.projectMembership?.requireProjectRead(
+                    slug,
+                    authority,
+                  );
+                if (scope?.localProjectId !== project.id)
+                  throw new ProjectMembershipRefusal('forbidden');
+              } else await authority.operator();
+              if ((await authority.current()).principal.id !== actor)
+                throw new ProjectMembershipRefusal('forbidden');
+            };
+            await checkReader();
             const access = learning.forProject(
               project.id,
               actor,
@@ -11211,21 +11260,17 @@ export function configureRuntimeRoutes(
                 )
                   throw new ProjectMembershipRefusal('forbidden');
               },
-              true,
-              async () => {
-                await authority.operator();
-                if ((await authority.current()).principal.id !== actor)
-                  throw new ProjectMembershipRefusal('forbidden');
-              },
+              !member,
+              checkReader,
+              action === 'published',
             );
             return {
               scope: { kind: 'project' as const, id: project.id },
               service: access.service,
+              published: access.published,
               isCurrent: async () => {
                 try {
-                  await authority.operator();
-                  if ((await authority.current()).principal.id !== actor)
-                    return false;
+                  await checkReader();
                   access.assertCurrent();
                   return true;
                 } catch {
@@ -14016,6 +14061,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/projects/:slug/work-items',
     createWorkItemRoutes(workItemProviderService, {
+      githubIssueImport,
       getWorkspacePath: resolveWorkspacePath,
       // Mode only: work items are refused when hosted, whoever asks.
       getSessionReadAuthority: readAuthorityForRequest,

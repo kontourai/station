@@ -1,0 +1,22 @@
+.tracker-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.tracker-brand__mark {
+  width: 1.1em;
+  height: 1.1em;
+  background-color: currentColor;
+  mask: center / contain no-repeat;
+}
+.tracker-brand__mark[data-tracker="GitHub"] {
+  mask-image: url("/provider-icons/github.svg");
+}
+.tracker-brand__mark[data-tracker="Jira"] {
+  mask-image: url("/provider-icons/jira.svg");
+}
+.tracker-brand__mark[data-tracker="Linear"] {
+  mask-image: url("/provider-icons/linear.svg");
+}

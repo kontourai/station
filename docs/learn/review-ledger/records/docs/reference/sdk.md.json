@@ -232,6 +232,8 @@
 
     "packages/sdk/src/query-domains/taskRoomWork.ts",
 
+    "packages/sdk/src/query-domains/workItems.ts",
+
     "packages/sdk/src/query-domains/workspace.ts",
 
     "packages/sdk/src/query-domains/workspaceConnections.ts",
@@ -825,6 +827,8 @@
     "src-server/routes/chat/__tests__/conversation-work-state.test.ts",
 
     "src-ui/src/components/chat/TranscriptTurnBrowser.tsx",
+
+    "src-ui/src/components/chat/TaskProposalCard.tsx",
 
     "packages/sdk/src/query-domains/learningReview.ts",
 

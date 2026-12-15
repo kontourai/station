@@ -1,0 +1,49 @@
+{
+  "revision": "0e29716cea96fdb75eabcb08451c14ccfda3d98f",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed new device-only account preview and catalog. Existing developer tools withdrawal and persisted opt-in behavior remain shared.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/components/project-sidebar/SidebarAccountControl.tsx","src-ui/src/views/settings/DeveloperFeatures.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Matched experimental-account row to the independent switch, catalog and device contract. No change to approval defaults or permission authority.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Verified experimental-account leaf ID, developer-tools parent and generated registry entry. Other section links retain their owners.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Compared default Profile and the new account menu, overview and operator breakdown. Verified daily filters do not scope the all-time operator report or Station rollup.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageStatsPanel.tsx","src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the new boolean device preference, default false and key inventory. Existing chat input preferences, placement model and starter progress storage are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the new boolean device preference, default false and key inventory. Existing chat input preferences, placement model and starter progress storage are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the new boolean device preference, default false and key inventory. Existing chat input preferences, placement model and starter progress storage are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the new boolean device preference, default false and key inventory. Existing chat input preferences, placement model and starter progress storage are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the new boolean device preference, default false and key inventory. Existing chat input preferences, placement model and starter progress storage are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The opt-in changes only the overflow trigger label and content. Connection chip, chat controls, switcher anchor and existing focus evidence for the default shell remain unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The opt-in changes only the overflow trigger label and content. Connection chip, chat controls, switcher anchor and existing focus evidence for the default shell remain unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The opt-in changes only the overflow trigger label and content. Connection chip, chat controls, switcher anchor and existing focus evidence for the default shell remain unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed sidebar footer order and navigation. The avatar still opens the menu beside Updates in the default shell. Preview adds a separate Dock or desktop tray action.","inputs":["src-ui/src/components/project-sidebar/SidebarAccountControl.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed sidebar footer order and navigation. The avatar still opens the menu beside Updates in the default shell. Preview adds a separate Dock or desktop tray action.","inputs":["src-ui/src/components/project-sidebar/SidebarAccountControl.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked Feature Preview and agent efficiency links. The new account opt-in uses device developer controls without changing Station-wide preview authority or shared answer behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked Feature Preview and agent efficiency links. The new account opt-in uses device developer controls without changing Station-wide preview authority or shared answer behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified conditional experimental-account leaf belongs to Developer tools. It adds no top-level settings section and leaves global search grouping unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Verified conditional experimental-account leaf belongs to Developer tools. It adds no top-level settings section and leaves global search grouping unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Verified conditional experimental-account leaf belongs to Developer tools. It adds no top-level settings section and leaves global search grouping unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified conditional experimental-account leaf belongs to Developer tools. It adds no top-level settings section and leaves global search grouping unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked achievement links in the default page and preview Milestones destination. Both still use the achievements plugin placement.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked achievement links in the default page and preview Milestones destination. Both still use the achievements plugin placement.","inputs":["src-ui/src/pages/ProfilePage.tsx"]}
+  ]
+}
