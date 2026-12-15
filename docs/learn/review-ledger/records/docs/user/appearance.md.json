@@ -20,7 +20,19 @@
 
     "src-ui/src/__tests__/AppearancePage.test.tsx",
 
-    "src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx"
+    "src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx",
+
+    "src-ui/src/pages/TextAppearanceRows.tsx",
+
+    "src-ui/src/lib/font-preferences.ts",
+
+    "src-server/routes/me/custom-appearance.ts",
+
+    "src-ui/src/lib/__tests__/font-preferences.test.ts",
+
+    "src-server/routes/me/__tests__/custom-appearance.routes.test.ts",
+
+    "src-server/services/orchestration/__tests__/event-store-appearance-proposal.test.ts"
   ],
 
   "checks": [

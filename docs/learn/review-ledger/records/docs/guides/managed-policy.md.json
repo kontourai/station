@@ -20,7 +20,29 @@
 
     "packages/contracts/src/__tests__/managed-policy-every-key.test.ts",
 
-    "scripts/__tests__/documentation-foundations.test.ts"
+    "scripts/__tests__/documentation-foundations.test.ts",
+
+    "src-server/runtime/bootstrap/managed-policy-boot.ts",
+
+    "src-server/providers/adapters/claude-code-spawn.ts",
+
+    "src-server/security/managed-network-exposure.ts",
+
+    "src-server/routes/system/managed-update-policy.ts",
+
+    "src-server/services/remote-task-engines/service.ts",
+
+    "packages/shared/src/__tests__/managed-policy-templates.test.ts",
+
+    "packages/shared/src/__tests__/managed-policy-windows.test.ts",
+
+    "packages/shared/src/__tests__/managed-policy-macos.test.ts",
+
+    "src-server/security/__tests__/managed-engine-launch.test.ts",
+
+    "src-server/security/__tests__/managed-network-exposure.test.ts",
+
+    "src-server/routes/system/__tests__/managed-update-policy.test.ts"
   ],
 
   "checks": [

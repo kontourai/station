@@ -24,7 +24,21 @@
 
     "src-server/services/telemetry-publisher-service.ts",
 
-    "deploy/telemetry-worker/src/insights-explorer.ts"
+    "deploy/telemetry-worker/src/insights-explorer.ts",
+
+    "deploy/telemetry-worker/src/receiver.ts",
+
+    "packages/telemetry-broker/src/lite-core.ts",
+
+    "deploy/telemetry-worker/test/ingest.test.ts",
+
+    "deploy/telemetry-worker/test/lifecycle.test.ts",
+
+    "deploy/telemetry-worker/test/access-session.test.ts",
+
+    "deploy/telemetry-worker/test/pages.test.ts",
+
+    "deploy/telemetry-worker/test/station-sender.test.ts"
   ],
 
   "checks": [

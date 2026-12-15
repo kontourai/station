@@ -54,7 +54,21 @@
 
     "src-ui/src/views/task-workspace/review/TaskReviewClips.tsx",
 
-    "packages/sdk/src/query-domains/taskReview.ts"
+    "packages/sdk/src/query-domains/taskReview.ts",
+
+    "src-server/services/projects/task-device-recording.ts",
+
+    "src-server/routes/__tests__/walkthroughs.test.ts",
+
+    "packages/cli/src/__tests__/walkthrough-command.test.ts",
+
+    "packages/sdk/src/__tests__/walkthrough-client.test.ts",
+
+    "src-server/tools/__tests__/station-control-walkthrough-tools.test.ts",
+
+    "src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts",
+
+    "src-server/services/projects/__tests__/task-device-recording.test.ts"
   ],
 
   "checks": [

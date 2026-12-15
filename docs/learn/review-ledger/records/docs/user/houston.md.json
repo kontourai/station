@@ -20,7 +20,15 @@
 
     "src-ui/src/__tests__/Coordinator.test.tsx",
 
-    "src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts"
+    "src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts",
+
+    "packages/contracts/src/coordinator.ts",
+
+    "src-server/routes/orchestration/__tests__/coordinator.routes.test.ts",
+
+    "src-server/services/orchestration/__tests__/coordinator-session.test.ts",
+
+    "src-server/services/orchestration/__tests__/coordinator-tools-successor.test.ts"
   ],
 
   "checks": [

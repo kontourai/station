@@ -40,7 +40,15 @@
 
     "package.json#/dependencies/@kontourai~1corpus",
 
-    "scripts/public-docs-hygiene.mjs"
+    "scripts/public-docs-hygiene.mjs",
+
+    "scripts/__tests__/documentation-foundations.test.ts",
+
+    "scripts/docs-reference-gate.mjs",
+
+    "scripts/__tests__/documentation-impact.test.ts",
+
+    "scripts/__tests__/docs-reference-gate.test.ts"
   ],
 
   "checks": [

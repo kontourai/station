@@ -38,7 +38,11 @@
 
     "scripts/lib/changeset-note-commits.mjs",
 
-    "scripts/__tests__/documentation-review-notes.test.ts"
+    "scripts/__tests__/documentation-review-notes.test.ts",
+
+    "scripts/__tests__/documentation-impact.test.ts",
+
+    "scripts/__tests__/documentation-freshness.test.ts"
   ],
 
   "checks": [

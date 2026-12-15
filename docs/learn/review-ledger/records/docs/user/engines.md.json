@@ -18,7 +18,17 @@
 
     "src-ui/src/views/EngineAddFlow.tsx",
 
-    "scripts/supported-engines-doc-check.mjs"
+    "scripts/supported-engines-doc-check.mjs",
+
+    "src-server/providers/llm/native-engine-installs.ts",
+
+    "scripts/__tests__/supported-engines-doc-check.test.ts",
+
+    "src-server/services/acp/__tests__/acp-engine-descriptors.test.ts",
+
+    "src-server/providers/llm/__tests__/native-engine-installs.test.ts",
+
+    "packages/contracts/src/__tests__/engine-capability-matrix.test.ts"
   ],
 
   "checks": [

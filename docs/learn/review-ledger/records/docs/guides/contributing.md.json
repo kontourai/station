@@ -9,7 +9,19 @@
 
   "limits": "The guidance is normative. Recipe generation and tests do not establish package-manager availability or hosted execution on every OS.",
 
-  "sources": [],
+  "sources": [
+    "CONTRIBUTING.md",
+
+    "SECURITY.md",
+
+    ".github/ISSUE_TEMPLATE/config.yml",
+
+    "justfile",
+
+    "scripts/just-interface.mjs",
+
+    "scripts/__tests__/just-interface.test.ts"
+  ],
 
   "checks": [
     "Matched contribution and security routes to repository guidance and the issue chooser. Checked the generated reference against all nine just recipes and ran the interface fixtures."

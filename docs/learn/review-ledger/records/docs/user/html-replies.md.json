@@ -36,7 +36,13 @@
 
     "src-ui/src/components/task-references/TaskReferences.tsx",
 
-    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx"
+    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx",
+
+    "src-server/services/html-reply-preview.ts",
+
+    "packages/contracts/src/__tests__/html-reply.test.ts",
+
+    "src-server/services/__tests__/html-reply-preview-policy.test.ts"
   ],
 
   "checks": [

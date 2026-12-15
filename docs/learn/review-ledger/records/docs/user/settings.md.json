@@ -230,7 +230,11 @@
 
     "config/feature-previews/task-inbox-actions.json",
 
-    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts",
+
+    "src-ui/src/views/settings/AutomationsSection.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"
   ],
 
   "checks": [
