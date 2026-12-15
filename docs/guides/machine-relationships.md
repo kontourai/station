@@ -167,8 +167,9 @@ That device can use the same commands remotely with `--station=<name>` and its
 own credential. Without a global install, prefix these with
 `npx @kontourai/station-cli@<tag>` (`nightly` for a nightly Station, otherwise
 `latest`); a full-access refusal's command already includes the prefix. A
-device paired by an older Station may also hold `access:manage`, which no device
-can be granted again; the first change removes it and says so:
+device may already hold `access:manage` from the historical default grant.
+The CLI drops it on a scope change and shows the result. Check the before
+and after values because you cannot add that grant back.
 
 ```bash
 station environment access devices
@@ -176,8 +177,10 @@ station environment access scope <device> --add approval:full-access
 station environment access scope <device> --remove approval:full-access
 ```
 
-The **Devices with access** panel (Station name, top right → **Devices with access** →
-the device → **Change access**) uses its authenticated credential. A client with
+Open the Station menu, choose **Manage Station → Devices with access** and
+choose **Change access** for the device. Changing the base level keeps extra
+permissions. **Participate in shared Projects** replaces them with read and
+operate only. The panel uses its authenticated credential. A client with
 **Manage device access** (`access:devices`) can administer devices remotely.
 Only the operator can grant or remove that permission; **Skip approval prompts**
 (`approval:full-access`) alone cannot change device grants. Operator passkey

@@ -13,6 +13,15 @@ release promotion. Missing observations or failed scenarios need investigation.
 The browser scenarios exercise the second turn required by
 [#419](https://github.com/kontourai/station/issues/419) with engine fixtures.
 
+The [UI journeys](../guides/testing.md#combined-preview-journey) run in
+separate Chromium and touch-enabled WebKit jobs. The workflow keeps each
+browser's revision and test outcomes for 30 days. It checks Settings with
+defaults and all offered previews, the registered phone routes, keyboard
+and touch controls, pairing through revocation, and streamed replies
+across two clients after a disconnect. Dictation uses controlled microphone
+permission and Web Speech events. The chat fixture serves the local model
+protocol over HTTP. Neither test requires a provider account.
+
 The daily-driver qualification asks whether one person could use Station all
 day with each supported engine profile. It answers as a matrix of
 profile × scenario × surface rows. Each row is `PASS`, `FAIL`, `NOT_VERIFIED`

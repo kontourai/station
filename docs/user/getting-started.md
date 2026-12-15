@@ -205,11 +205,11 @@ replies, continue chats, and review work. Start on your computer:
    HTTPS addresses to switch to. Under the QR code it says which phone app the
    code opens (**Opens Station** or **Opens Station Nightly**); **Change**
    picks the other one. A Nightly computer, and a browser on a Nightly
-   Station, start on Station Nightly. **Connect a device** on the Station page
-   (**Station menu → Manage Station → Devices with access**) opens the same
-   screen. Any of your own paired devices with full access can do this, not
-   only the computer. If your organization's policy allows only this computer
-   to connect, these are turned off and say so.
+   Station, start on Station Nightly. **Station menu → Manage Station →
+   Devices with access → Connect** opens the same screen.
+   Any of your own paired devices with full access can do this. If your
+   organization's policy allows only this computer to connect, these are
+   turned off and say so.
 3. On the phone, scan the QR code with the **Camera** app and tap the Station
    link it shows. The Station app opens and asks you to confirm. A new phone's
    welcome screen explains these steps first, then offers **Enter a pairing
@@ -788,9 +788,12 @@ refused at **Start** with the message kept, so you can choose another.
 Project settings keeps workspace details and chat defaults together. Use
 **Save** to apply workspace, identity, model, new-chat, execution, Agent, and
 tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. Background refreshes preserve
-unsaved edits. Clearing the working directory removes the configured folder;
-a Project that requires worktree isolation still needs a valid Git directory.
+have their own actions, which apply immediately. With the
+[Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
+**Create agent** saves a separate Project Agent immediately and leaves your
+default Agent unchanged. Background refreshes preserve unsaved edits.
+Clearing the working directory removes the configured folder. A Project
+that requires worktree isolation still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
 back on its own so you can start the chat in a separate folder.
 

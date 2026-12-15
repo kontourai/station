@@ -10,12 +10,12 @@ import type {
   SharedResultRef,
   SharedTaskIdentity,
 } from '@kontourai/station-contracts/task-room-work';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   appendSharedAnswerReview,
   createSharedAnswerReview,
   fetchSharedAnswerReview,
-  StationHttpError,
-} from '@kontourai/station-sdk/client';
+} from '@kontourai/station-sdk/shared-answer-review';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery } from '@tanstack/react-query';
 import {

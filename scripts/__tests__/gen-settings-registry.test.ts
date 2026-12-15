@@ -299,6 +299,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'reset-device-defaults': 'device',
   'feature-previews': 'station',
   'enable-developer-tools': 'account',
+  'experimental-account': 'device',
   'experimental-flow': 'device',
   'experimental-readiness': 'device',
   'experimental-trust': 'device',

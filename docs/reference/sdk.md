@@ -1152,6 +1152,21 @@ reload retry, authority retirement, note conflicts, and unsaved navigation.
 These fixtures do not qualify the integrated server, real browser layout, or
 Agent execution. The parent integration owns those checks and mounts.
 
+### Headless Task room access
+
+In `@kontourai/station-sdk/client`, Task room discovery, history, document
+reads, edit planning and batch submission honor the same per-call
+`credential`, `credentialOrigin` and `requireCredential` options as message
+append. Set `requireCredential: true` to refuse a mismatched Station origin
+before sending. Live presence and event streams have separate transports.
+
+The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
+uses these operations behind Task review on each Station. Each operator
+keeps their own credential. A signed invitation authorizes the example to
+release one Plan revision. It gives the recipient no Task room access.
+Importing a reply posts a human message with attribution and a digest.
+Output review and acceptance remain separate operations.
+
 ### Immutable output review
 
 `@kontourai/station-sdk/project-task-rooms` exports
@@ -1268,7 +1283,9 @@ redirects and a separate request scope. Other callers must supply a matching
    sequence, proposal digest and SHA-256 digest of the Markdown bytes.
 
 After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
-Task identity, current actor ID and publication options. Each
+Task identity, current actor ID and publication options. Preserve the exact
+`taskCreatedAt` from the shared Task. The client rejects an invalid publication
+UUID or noncanonical creation time before reading any requests. Each
 `PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
 Agent, model, status and `target`. It omits prompts, Brief text and answer
 text. A new question has target `'new-thread'`. A follow-up has a
@@ -1300,12 +1317,15 @@ the journal. Only a published result proves that an answer is available.
 
 ### Shared answer comments
 
-Use `@kontourai/station-sdk/client` in a signed-in browser on the publishing
-Station's origin. Take `scope` (`SharedTaskIdentity`) and `reference`
-(`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
-Verify the answer with `fetchSharedTaskRoomResult` before anchoring a quote.
+Use `@kontourai/station-sdk/shared-answer-review` in a signed-in browser
+on the publishing Station's origin. Take `scope` (`SharedTaskIdentity`) and
+`reference` (`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
+Before anchoring a quote, verify the answer with `fetchSharedTaskRoomResult`
+from `@kontourai/station-sdk/client`.
 
 ```ts
+import { fetchSharedAnswerReview } from '@kontourai/station-sdk/shared-answer-review'
+
 const options = { authentication: 'omit', shareId, isCurrent, signal } as const
 const args = [apiBase, scope, reference, principalId] as const
 const threads = await fetchSharedAnswerReview(...args, options)
@@ -8253,6 +8273,15 @@ prepare the source and review the available result. Pass its `ref` as
 for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
+
+Set `publishToProject: true` on both the standing Task proposal and the
+activation intent for member publication. Omit it on both for operator-only
+guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
+list readable revisions. Pass a returned `ref` in place of `undefined` to
+open it. Only `selected` contains wording. A changed Project or substituted
+reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
+selected?)` rechecks on mount, focus and every 30 seconds while active,
+clears the result after a failed read and sets zero inactive retention.
 
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host

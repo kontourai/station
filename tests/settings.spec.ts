@@ -5,8 +5,8 @@ import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
+import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
-import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -94,47 +94,6 @@ async function saveSettingsAndVerifyPersistence(
   await expect(
     page.getByText('Unsaved changes', { exact: true }),
   ).not.toBeVisible({ timeout: 10_000 });
-}
-
-async function checkPhoneTextSize(page: import('@playwright/test').Page) {
-  await page.setViewportSize({ width: 320, height: 844 });
-  await page
-    .getByRole('searchbox', { name: 'Filter settings' })
-    .fill('text size');
-  await page.getByRole('button', { name: 'Adjust text size' }).click();
-  const group = page.getByRole('radiogroup', { name: 'Text size' });
-  const choices = group.locator('label');
-  const large = group.getByRole('radio', { name: '125%' });
-  await expect(group.getByRole('radio', { name: '100%' })).toBeFocused();
-  await group.getByText('125%', { exact: true }).click();
-  await expect(large).toBeChecked();
-  await page.reload();
-  await expect(large).toBeChecked();
-  await expect(choices).toHaveCount(4);
-  const boxes = await choices.evaluateAll((labels) =>
-    labels.map((label) => {
-      const { left, right, width, height } = label.getBoundingClientRect();
-      return {
-        left,
-        right,
-        width,
-        height,
-        fits: label.scrollWidth <= label.clientWidth,
-      };
-    }),
-  );
-  let edge = 0;
-  for (const box of boxes) {
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(
-      MIN_TOUCH_TARGET_PX,
-    );
-    expect(box.left).toBeGreaterThanOrEqual(edge);
-    expect(box.right).toBeLessThanOrEqual(320);
-    expect(box.fits).toBe(true);
-    edge = box.right;
-  }
-  await page.getByRole('button', { name: 'Reset text size' }).click();
-  await expect(group.getByRole('radio', { name: '100%' })).toBeChecked();
 }
 
 test.describe('Settings', () => {
@@ -1514,88 +1473,4 @@ test.describe('Back and Forward on a phone', () => {
       await expect(history).toHaveCount(0);
     });
   });
-});
-
-// The product runner gives Settings exclusive use of its temporary Station.
-// Use the current catalog so graduating a preview does not leave a stale list.
-test('combined previews survive reload and keep phone settings usable', async ({
-  page,
-  request,
-}) => {
-  test.setTimeout(180_000);
-  expect(process.env.STATION_E2E_RUNNER).toBe('1');
-  expect(process.env.STATION_E2E_HOME).toBeTruthy();
-  const operator = createAuthenticatedE2ERequest(request);
-  const url = `${resolveE2EApiBase()}/api/feature-previews`;
-  type Preview = { id: string; enabled: boolean; transitional?: boolean };
-  const read = async (): Promise<Preview[]> => {
-    const response = await operator.get(url);
-    expect(response.ok()).toBe(true);
-    return (await response.json()).data.filter(
-      (item: Preview) => !item.transitional,
-    );
-  };
-  const set = async (id: string, enabled: boolean) => {
-    const response = await operator.put(`${url}/${id}`, { data: { enabled } });
-    expect(response.ok(), id).toBe(true);
-  };
-  const offered = await read();
-  expect(offered.length).toBeGreaterThan(0);
-  const changed: string[] = [];
-  try {
-    for (const preview of offered) {
-      if (preview.enabled) continue;
-      changed.push(preview.id);
-      await set(preview.id, true);
-    }
-    const enabled = await read();
-    expect(enabled.filter((item) => !item.enabled)).toEqual([]);
-    expect(enabled.map((item) => item.id).sort()).toEqual(
-      offered.map((item) => item.id).sort(),
-    );
-    await page.goto('/settings?view=feature-previews');
-    await expect(
-      page.locator(
-        '#section-feature-previews [role=switch][aria-checked=true]',
-      ),
-    ).toHaveCount(enabled.length);
-    await page.goto('/settings?view=developer-tools');
-    const switches = page
-      .locator('#section-developer-tools')
-      .getByRole('switch');
-    const master = page.getByRole('switch', {
-      name: 'Enable developer tools',
-      exact: true,
-    });
-    await expect(master).toBeVisible();
-    if (!(await master.isChecked())) await master.click();
-    const device = page
-      .locator('.settings__experimental-features')
-      .getByRole('switch');
-    await expect(device.first()).toBeVisible();
-    const count = await device.count();
-    for (const control of await device.all()) {
-      if (!(await control.isChecked())) await control.click();
-      await expect(control).toBeChecked();
-    }
-    await page.reload();
-    await expect(switches).toHaveCount(count + 1);
-    for (const control of await switches.all())
-      await expect(control).toBeChecked();
-    console.log(
-      `Verified ${enabled.length} Station previews and ${count} device previews`,
-    );
-    await checkPhoneTextSize(page);
-  } finally {
-    const failures: unknown[] = [];
-    for (const id of changed.reverse()) {
-      try {
-        await set(id, false);
-      } catch (error) {
-        failures.push(error);
-      }
-    }
-    expect.soft(failures, 'Could not restore Station previews').toEqual([]);
-    expect(await read()).toEqual(offered);
-  }
 });
