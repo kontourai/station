@@ -4,10 +4,12 @@ import {
   type SavedConnection,
   useConnections,
 } from '@kontourai/station-connect';
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { isLoopbackOrUnspecifiedHost } from '@kontourai/station-contracts/station-routes';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { Field } from '@kontourai/ui/react';
 import { useEffect, useRef, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { InlineLink } from '../../components/InlineLink';
@@ -340,45 +342,53 @@ function CheckAddress({ connection, onAdded }: GuideProps) {
         known={known}
         editable={Boolean(saveRoute)}
       />
-      {result === 'same-station' && origin && saveRoute && !known ? (
-        <Button
-          key="save"
-          variant="primary"
-          type="button"
-          onClick={() => {
-            try {
-              if (!saveRoute(connection.id, origin)) {
-                setResult('unchanged');
-                return;
-              }
-            } catch {
-              setResult('unchanged');
-              return;
-            }
-            setResult('added');
-            onAdded();
-          }}
-        >
-          Save route
-        </Button>
-      ) : (
-        <Button
-          key="check"
-          variant="primary"
-          type="submit"
-          disabled={!origin || result === 'checking'}
-        >
-          {result === 'checking' ? 'Checking…' : 'Check address'}
-        </Button>
-      )}
-      {(result === 'same-station' || result === 'added') && (
-        <InlineLink
-          className="tap-target station-routes__guide-link"
-          to={stationSectionPath('devices')}
-        >
-          Pair a device <ArrowRightGlyph />
-        </InlineLink>
-      )}
+      <ActionRow
+        primaryFirst
+        overflowLabel="More route actions"
+        primary={
+          result === 'same-station' && origin && saveRoute && !known ? (
+            <Button
+              key="save"
+              variant="primary"
+              type="button"
+              onClick={() => {
+                try {
+                  if (!saveRoute(connection.id, origin)) {
+                    setResult('unchanged');
+                    return;
+                  }
+                } catch {
+                  setResult('unchanged');
+                  return;
+                }
+                setResult('added');
+                onAdded();
+              }}
+            >
+              Save route
+            </Button>
+          ) : (
+            <Button
+              key="check"
+              variant="primary"
+              type="submit"
+              disabled={!origin || result === 'checking'}
+            >
+              {result === 'checking' ? 'Checking…' : 'Check address'}
+            </Button>
+          )
+        }
+        secondary={
+          (result === 'same-station' || result === 'added') && (
+            <InlineLink
+              className="tap-target station-routes__guide-link"
+              to={stationSectionPath('devices')}
+            >
+              {PAIRING_LABELS.connectDevice} <ArrowRightGlyph />
+            </InlineLink>
+          )
+        }
+      />
     </form>
   );
 }

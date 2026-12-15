@@ -231,9 +231,3 @@
   flex: 1;
   border-top: 1px solid currentColor;
 }
-
-@media (min-width: 769px) {
-  .station-routes__guide form button {
-    justify-self: start;
-  }
-}
