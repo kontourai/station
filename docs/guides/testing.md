@@ -2012,7 +2012,8 @@ select only the application source being qualified.
 on admitted ready pull requests, in the same container (#2428, #3342).
 Four FIFO groups, assigned by PR number modulo four, limit PR captures
 to four runners. Another PR in that group waits. Newer events on the same
-PR still supersede obsolete work. Nightly uses its own workflow. The PR job
+PR still supersede obsolete work. An explicit rerun captures all screens.
+Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
 stale merge base, and `refs/pull/N/merge` moves after the event), so a PR that
@@ -2104,10 +2105,10 @@ complete is reported separately and must not be re-baselined. On a composed PR, 
 of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
 the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
-selection, a failed selector, explicit reruns and the `full-checks` label use all screens.
-A targeted failure stays red because main attribution requires a complete
-capture. Nightly captures all screens. A computed import the graph cannot
-follow can leave an affected screen out until Nightly.
+selection, a failed selector and the `full-checks` label use all screens.
+Attribution requires the exact requested set of screens and their capture
+records, including on a targeted run. Nightly captures all screens. A computed
+import the graph cannot follow can leave an affected screen out until Nightly.
 
 The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on
