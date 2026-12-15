@@ -807,6 +807,7 @@ describe('TaskWorkspaceView', () => {
       const header = screen.getByRole('region', { name: 'Linked work item' });
       expect(useTaskWorkItemQuery).toHaveBeenCalledWith('task-alpha');
       const link = within(header).getByRole('link', { name: ref });
+      expect(link.querySelector('[data-tracker="GitHub"]')).toBeTruthy();
       expect(link.getAttribute('href')).toBe(
         'https://github.com/acme/widgets/issues/42',
       );

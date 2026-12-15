@@ -23,6 +23,7 @@ import {
   findDiscordChannelSessionBinding,
   isDiscordGatewayConfiguration,
 } from '../discord/discord-gateway-config-store.js';
+import { type ReviewedTaskSource, selectBuzzReply } from './buzz-thread.js';
 import { ChatAppStore, readChatRecord } from './chat-app-store.js';
 import {
   ChatChannelAdapterRegistry,
@@ -403,7 +404,7 @@ export class ChatAppCore {
     return (
       !admission?.isCurrent() ||
       this.store.read((db) =>
-        admission.send
+        !this.adapters.isBuiltin(app)
           ? this.customAdapterDisabledIn(db, app)
           : this.killSwitchIn(db, app)?.disabled === true,
       )
@@ -488,12 +489,94 @@ export class ChatAppCore {
     );
   }
 
+  // UNWIRED(#6403): a live host must verify the audience and present this review to the operator.
+  async reviewBuzzTask(
+    app: ChatAppId,
+    readSource: () => ReviewedTaskSource | undefined,
+  ) {
+    const initial = await this.adapters.admit(app);
+    if (!initial?.readBuzzThread) return;
+    const selection = selectBuzzReply(
+      app,
+      initial.readBuzzThread(),
+      readSource(),
+    );
+    if (!selection) return;
+    const { review, entry } = selection;
+    const authority = (db: DatabaseSync) => {
+      if (this.customAdapterDisabledIn(db, app)) return;
+      const link = this.links.lookupIn(db, app, review.externalUserId);
+      const binding = parseChatChannelBinding(this.resolveBindingIn(db, entry));
+      if (
+        link.state !== 'linked' ||
+        link.link.principalId !== review.principalId ||
+        !binding ||
+        binding.externalThreadId !== review.externalThreadId ||
+        binding.app !== app ||
+        binding.externalWorkspaceId !== review.externalWorkspaceId ||
+        binding.externalChannelId !== review.externalChannelId ||
+        binding.target.kind !== 'project' ||
+        binding.target.projectId !== review.projectId ||
+        binding.boundByPrincipalId !== review.principalId
+      )
+        return;
+      return JSON.stringify([link.link.linkedAt, binding.id, binding.boundAt]);
+    };
+    const reviewedAuthority = this.store.read(authority);
+    if (!reviewedAuthority || !initial.isCurrent()) return;
+
+    const confirm = async (): Promise<ChatDeliveryOutcome> => {
+      const admission = await this.adapters.admit(app);
+      if (!admission?.readBuzzThread)
+        return { state: 'refused', reason: 'not-connected' };
+      const current = selectBuzzReply(
+        app,
+        admission.readBuzzThread(),
+        readSource(),
+      );
+      if (
+        !current ||
+        current.session !== selection.session ||
+        JSON.stringify(current.review) !== JSON.stringify(review)
+      )
+        return { state: 'refused', reason: 'policy-unavailable' };
+      // Reserve before enqueue, in the same write transaction as the final
+      // authority check. Even a crash before settlement leaves a replay fence.
+      const refusal = this.store.transaction((db) => {
+        if (authority(db) !== reviewedAuthority) return 'policy-unavailable';
+        if (
+          db
+            .prepare('SELECT 1 FROM chat_delivery_log WHERE id=? LIMIT 1')
+            .get(entry.id)
+        )
+          return 'duplicate-delivery';
+        this.appendDeliveryIn(db, current.entry);
+      }, admission.isCurrent);
+      if (refusal) {
+        const outcome = { state: 'refused', reason: refusal } as const;
+        this.recordDelivery(entry, outcome);
+        return outcome;
+      }
+      let outcome: Exclude<ChatDeliveryOutcome, { state: 'pending' }>;
+      try {
+        outcome = await current.send();
+      } catch {
+        // A transport exception cannot prove that no enqueue took place.
+        outcome = { state: 'unconfirmed' };
+      }
+      this.settleDelivery(entry.id, outcome);
+      return outcome;
+    };
+    return Object.freeze({ review, confirm });
+  }
+
   async deliver(
     input: ChatChannelDeliveryContext,
     message: string | SendChatMessage,
   ): Promise<boolean> {
     const context = { ...input };
-    if (!parseChatAppId(context.app)) return false;
+    if (!parseChatAppId(context.app) || context.taskRevision !== undefined)
+      return false;
     const builtin = this.adapters.isBuiltin(context.app);
     const admission = builtin
       ? undefined

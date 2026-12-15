@@ -16,6 +16,7 @@ import type {
   LearningReviewRevisionRef,
   LearningReviewSourceSelection,
   LearningReviewTaskContext,
+  PublishedLesson,
 } from '@kontourai/station-contracts/learning-review';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
@@ -25,8 +26,13 @@ import {
   createFeedbackRatingTarget,
   feedbackRatingEvidenceDigest,
 } from '../services/feedback/feedback-target.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
 import { LearningReviewService } from '../services/learning-review/learning-review-service.js';
 import { learningReviewSourceSelectionSchema } from '../services/learning-review/learning-review-source.js';
+import {
+  isProjectLesson,
+  publishedLessons,
+} from '../services/learning-review/published-lessons.js';
 import type { TaskMemoryStore } from '../services/orchestration/task-memory-store.js';
 
 const digest = (value: unknown) =>
@@ -100,11 +106,16 @@ export function composeLearningReviewRuntime(
     assertCallerCurrent: () => void,
     mayDecide: boolean,
     refreshCaller?: () => Promise<void>,
+    publicationsOnly = false,
   ) {
     const project = projectFor(projectId);
     if (!project || project.id !== projectId)
       throw new KnowledgeLearningError('restricted');
     const scope: KnowledgeLearningScope = { kind: 'project', id: projectId };
+    const publishedSources = new Map<
+      string,
+      Pick<PublishedLesson, 'author' | 'source'>
+    >();
     const taskShares = new Map<string, string | undefined>();
     const contributionSessions = new Set<string>();
     const sourceSessions = new Set<string>();
@@ -217,6 +228,23 @@ export function composeLearningReviewRuntime(
         );
         if (!record) return undefined;
         revision = digest([task.createdAt, record]);
+        if (publicationsOnly) {
+          publishedSources.set(
+            encode(learningReviewSourceSelectionSchema.parse(selection)),
+            {
+              author:
+                record.author.kind === 'person'
+                  ? record.author.principalId
+                  : 'Agent session',
+              source: {
+                taskId: task.id,
+                recordKind: selection.recordKind,
+                version: record.version,
+                revision,
+              },
+            },
+          );
+        }
         const observed = taskSources.get(task.id);
         const key = `${kind}:${record.key}:${record.version}`;
         const source = { kind, key: record.key, revision };
@@ -318,6 +346,7 @@ export function composeLearningReviewRuntime(
       if (value && typeof value === 'object' && !Array.isArray(value)) {
         const record = value as Record<string, unknown>;
         if (record.kind === 'rated-feedback') {
+          if (publicationsOnly) return undefined;
           if (
             Object.keys(record).length !== 2 ||
             typeof record.ratingId !== 'string' ||
@@ -340,7 +369,20 @@ export function composeLearningReviewRuntime(
       return parsed.success ? parsed.data : undefined;
     }
     const sourceFencedStore: KnowledgeLearningStore = {
-      read: () => ownerStore().read(),
+      async read() {
+        const registry = await ownerStore().read();
+        // Do not resolve private ratings or unsubmitted drafts for a member.
+        if (!publicationsOnly) return registry;
+        return {
+          ...registry,
+          records: registry.records.filter(
+            (record) =>
+              isProjectLesson(record) &&
+              record.activation &&
+              !record.retirement,
+          ),
+        };
+      },
       transact: (operation) =>
         ownerStore().transact(async (registry) => {
           const selected = await operation(registry);
@@ -379,11 +421,12 @@ export function composeLearningReviewRuntime(
         )
           return undefined;
         if (
-          reference.kind === target.kind &&
+          (reference.kind === target.kind ||
+            reference.kind === 'project-lesson') &&
           reference.id === target.id &&
           reference.revision === target.revision
         )
-          return target;
+          return { ...target, kind: reference.kind };
         if (reference.kind !== 'learning-source') return undefined;
         const selection = selectionForReference(
           reference.id,
@@ -400,6 +443,17 @@ export function composeLearningReviewRuntime(
     });
     return {
       owner,
+      async published(selected?: { id: string; revision: string }) {
+        const result = await owner.list(scope);
+        assertCurrent();
+        return publishedLessons(
+          projectId,
+          options.authority,
+          result,
+          publishedSources,
+          selected,
+        );
+      },
       service: new LearningReviewService(
         {
           ...owner,
@@ -493,6 +547,8 @@ export function composeLearningReviewRuntime(
             throw new KnowledgeLearningError('stale');
         },
         false,
+        undefined,
+        actorId !== LOCAL_OPERATOR_PRINCIPAL_ID,
       );
       const result = await access.owner.active({
         kind: 'project',

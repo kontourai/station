@@ -1,0 +1,13 @@
+{
+  "revision": "964b8aa5f860d6c49bd3ba05d4f3bc3608a3d1d4",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The preview still returns 503 on a failed GitHub search and now keeps thrown diagnostics private. Checked the API and Settings against the current helper and route test.","inputs":["src-server/routes/orchestration/github-issue-import.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The preview still returns 503 on a failed GitHub search and now keeps thrown diagnostics private. Checked the API and Settings against the current helper and route test.","inputs":["src-server/routes/orchestration/github-issue-import.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The exercised route returns the stable unavailable response without leaking an injected exception. The API contract still applies.","inputs":["src-server/routes/orchestration/__tests__/work-items.routes.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed invalid URL handling in the Project dialog. The shared error component asks for the same plain URL documented in Getting started. Focused UI and route tests passed.","inputs":["src-ui/src/views/project-page/GitHubIssueImport.tsx"]}
+  ]
+}

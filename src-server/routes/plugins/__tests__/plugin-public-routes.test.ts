@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   computePluginContentDigest,
   withPluginContentLock,
@@ -29,6 +30,7 @@ vi.mock('../../../telemetry/metrics.js', () => ({
 }));
 
 const cleanupDirs: string[] = [];
+const temp = trackTempDirs();
 
 afterEach(async () => {
   await Promise.all(
@@ -873,6 +875,35 @@ export default function register(app) {
 
     expect(response.status).toBe(403);
     expect(body.error).toContain('isolated host approval');
+  });
+
+  test('serves installed scripts and optional styles with the media types Desktop expects', async () => {
+    const root = temp('station-plugin-assets-');
+    const plugin = join(root, 'plugins', 'demo');
+    writePlugin(
+      plugin,
+      'plugin.json',
+      JSON.stringify({ name: 'demo', version: '1.0.0' }),
+    );
+    writePlugin(plugin, 'dist/bundle.js', 'void 0;');
+    const app = createApp(root);
+    const script = await app.request('/demo/bundle.js');
+    expect(script.status).toBe(200);
+    expect(script.headers.get('content-type')?.split(';')[0]).toBe(
+      'application/javascript',
+    );
+    expect(await script.text()).toBe('void 0;');
+
+    const empty = await app.request('/demo/bundle.css');
+    expect(empty.status).toBe(200);
+    expect(empty.headers.get('content-type')?.split(';')[0]).toBe('text/css');
+    expect(await empty.text()).toBe('');
+
+    writePlugin(plugin, 'dist/bundle.css', '.demo {}');
+    const style = await app.request('/demo/bundle.css');
+    expect(style.status).toBe(200);
+    expect(style.headers.get('content-type')?.split(';')[0]).toBe('text/css');
+    expect(await style.text()).toBe('.demo {}');
   });
 
   test('does not serve bundle assets through symlinks outside the plugin root', async () => {
