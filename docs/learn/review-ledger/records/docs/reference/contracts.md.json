@@ -462,7 +462,9 @@
 
     "packages/contracts/src/task-review-limits.ts",
 
-    "packages/contracts/src/task-review-recording.ts"
+    "packages/contracts/src/task-review-read.ts",
+
+    "packages/contracts/src/task-review-comments.ts"
   ],
 
   "checks": [
