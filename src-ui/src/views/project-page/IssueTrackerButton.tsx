@@ -1,11 +1,12 @@
 import type { TrackerKind } from '@kontourai/station-contracts/work-item-provider';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
-const TrackerIssues = lazy(() => import('./TrackerIssues'));
-export function TrackerButton({
+const loadTrackerIssues = () => import('./TrackerIssues');
+export function IssueTrackerButton({
   slug,
   taskId,
   initial,
@@ -31,21 +32,21 @@ export function TrackerButton({
         {taskId ? 'Review issue' : 'Trackers'}
       </Button>
       {open === identity && (
-        <Suspense
-          fallback={<SkeletonBlock count={1} label="Loading trackers" />}
-        >
-          <TrackerIssues
-            key={identity}
-            slug={slug}
-            taskId={taskId}
-            initial={initial}
-            onOpen={(id) => {
+        <LazyBoundary
+          key={identity}
+          load={loadTrackerIssues}
+          pending={<SkeletonBlock count={1} label="Loading trackers" />}
+          componentProps={{
+            slug,
+            taskId,
+            initial,
+            onOpen: (id: string) => {
               setOpen(undefined);
               onOpen?.(id);
-            }}
-            onClose={() => setOpen(undefined)}
-          />
-        </Suspense>
+            },
+            onClose: () => setOpen(undefined),
+          }}
+        />
       )}
     </>
   );

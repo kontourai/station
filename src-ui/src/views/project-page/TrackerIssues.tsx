@@ -1,12 +1,9 @@
-import {
-  TASK_STATUSES,
-  taskStatusLabel,
-} from '@kontourai/station-contracts/task-graph';
 import type {
   TrackerAccount,
   TrackerCommand,
   TrackerKind,
   TrackerReply,
+  TrackerStatus,
 } from '@kontourai/station-contracts/work-item-provider';
 import {
   mutateJson,
@@ -32,9 +29,17 @@ type Props = {
   onOpen?: (id: string) => void;
   onClose: () => void;
 };
-const statuses = TASK_STATUSES.filter(
-  (s) => s !== 'triage' && s !== 'canceled',
-);
+// Task controls group ready with todo and verification with review. Each
+// tracker mapping needs its own name and its own destination state.
+const mappings = Object.entries({
+  todo: 'To do',
+  ready: 'Ready',
+  in_progress: 'In progress',
+  blocked: 'Blocked',
+  review: 'In review',
+  verification: 'Verification',
+  done: 'Done',
+} satisfies Record<TrackerStatus, string>);
 function Preferences({
   account,
   save,
@@ -60,7 +65,7 @@ function Preferences({
           comments: form.has('comments'),
           stationOrigin: origin || undefined,
           statuses: Object.fromEntries(
-            statuses.flatMap((s) =>
+            mappings.flatMap(([s]) =>
               form.get(s) ? [[s, String(form.get(s))]] : [],
             ),
           ),
@@ -87,13 +92,13 @@ function Preferences({
       <strong>Status mapping</strong>
       <p>Map both ends of a move. You’ll review each change on the Task.</p>
       <div className="tracker-issues__states">
-        {statuses.map((status) => (
+        {mappings.map(([status, label]) => (
           <label key={status} htmlFor={`tracker-state-${status}`}>
-            {taskStatusLabel(status)}
+            {label}
             <Select
               id={`tracker-state-${status}`}
               name={status}
-              defaultValue={account.statuses[status] ?? ''}
+              defaultValue={account.statuses[status as TrackerStatus] ?? ''}
             >
               <option value="">Skip</option>
               {account.states.map((s) => (

@@ -80,8 +80,8 @@ import {
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
 import { PublishedLessons } from './learning-review/PublishedLessons';
+import { IssueTrackerButton } from './project-page/IssueTrackerButton';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
-import { TrackerButton } from './project-page/TrackerButton';
 import {
   observeTaskExperienceAvailability,
   type ResolvedTaskExperience,
@@ -823,7 +823,7 @@ function TaskWorkspaceContent({
               {graph.task.workItemRef.split('/')[1]}
             </a>
             {flags.has('tracker-issues') && graph.task.workItemNativeId && (
-              <TrackerButton
+              <IssueTrackerButton
                 slug={graph.task.projectId}
                 taskId={taskId}
                 initial={

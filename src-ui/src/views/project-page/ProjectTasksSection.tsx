@@ -65,6 +65,7 @@ import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { GitHubIssueImport } from './GitHubIssueImport';
+import { IssueTrackerButton } from './IssueTrackerButton';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -74,7 +75,6 @@ import {
   ProjectPullRequestRollup,
   TaskPullRequestRollup,
 } from './TaskPullRequestRollup';
-import { TrackerButton } from './TrackerButton';
 import { dispatchTarget } from './taskDispatch';
 import {
   TASK_TONE,
@@ -773,7 +773,7 @@ export function ProjectTasksSection({
             </IconButton>
           )}
           {active && hasLocalWorkspace && flags.has('tracker-issues') && (
-            <TrackerButton
+            <IssueTrackerButton
               slug={slug}
               onOpen={(id) => {
                 void invalidateTasks(id);

@@ -14,7 +14,7 @@ import {
   trackerLabel,
   trackerUrl,
 } from '../work-follow-up/work-follow-up-model';
-import TrackerIssues from './TrackerIssues';
+import { IssueTrackerButton } from './IssueTrackerButton';
 
 const send = vi.hoisted(() => vi.fn());
 vi.mock('@kontourai/station-sdk', async (original) => ({
@@ -55,14 +55,18 @@ function view(taskId?: string) {
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <TrackerIssues
+      <IssueTrackerButton
         slug="demo"
         initial={taskId ? 'linear' : undefined}
         taskId={taskId}
         onOpen={onOpen}
-        onClose={() => {}}
       />
     </QueryClientProvider>,
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole('button', { name: taskId ? 'Review issue' : 'Trackers' }),
   );
   return { client, onOpen };
 }
@@ -92,7 +96,7 @@ test('connects read-only, previews the issue and confirms import into the select
     },
   );
   const { client, onOpen } = view();
-  fireEvent.click(screen.getByText('Linear'));
+  fireEvent.click(await screen.findByText('Linear'));
   for (const [label, value] of [
     ['Workspace slug', 'acme'],
     ['Team key', 'ENG'],
@@ -117,6 +121,7 @@ test('connects read-only, previews the issue and confirms import into the select
   expect(client.getMutationCache().getAll()).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Add Task' }));
   await waitFor(() => expect(onOpen).toHaveBeenCalledWith('t1'));
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(send.mock.calls.at(-1)?.[3]).toEqual({
     op: 'import',
     provider: 'linear',
@@ -124,6 +129,38 @@ test('connects read-only, previews the issue and confirms import into the select
     review: 'version',
   });
 });
+
+test('saves distinct tracker states for Task statuses grouped together on the board', async () => {
+  const states = [
+    { id: '1', name: 'Backlog' },
+    { id: '2', name: 'Selected' },
+    { id: '3', name: 'Peer review' },
+    { id: '4', name: 'QA' },
+  ];
+  send.mockImplementation(async () => ok({ account: { ...account, states } }));
+  view();
+  fireEvent.click(await screen.findByText('Linear'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  for (const [name, value] of [
+    ['To do', '1'],
+    ['Ready', '2'],
+    ['In review', '3'],
+    ['Verification', '4'],
+  ] as const) {
+    fireEvent.change(screen.getByRole('combobox', { name }), {
+      target: { value },
+    });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('button', { name: 'Settings' });
+  expect(send.mock.calls.at(-1)?.[3]).toMatchObject({
+    op: 'configure',
+    provider: 'linear',
+    account: account.account,
+    statuses: { todo: '1', ready: '2', review: '3', verification: '4' },
+  });
+});
+
 test('shows a reviewed retry once and prevents an uncertain repeat', async () => {
   let posted = false;
   send.mockImplementation(
@@ -153,7 +190,7 @@ test('shows a reviewed retry once and prevents an uncertain repeat', async () =>
     },
   );
   view('t');
-  fireEvent.click(screen.getByRole('button', { name: /Check issue/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Check issue/ }));
   const retry = await screen.findByRole('button', { name: 'Retry' });
   expect(posted).toBe(false);
   fireEvent.click(retry);
@@ -183,7 +220,7 @@ test('a failed lookup offers recovery without exposing upstream diagnostics', as
     ),
   );
   view('t');
-  fireEvent.click(screen.getByRole('button', { name: /Check issue/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Check issue/ }));
   expect(await screen.findByText(/Check the issue key and board/)).toBeTruthy();
   expect(screen.queryByText(/sensitive-provider-diagnostic/)).toBeNull();
 });
