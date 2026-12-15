@@ -42,11 +42,14 @@ const {
 }));
 let showPullRequestRollup = false;
 let showIssueImport = false;
+let showFleet = false;
+const updateAssignment = vi.fn();
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set([
       ...(showPullRequestRollup ? ['pull-request-agent-feedback'] : []),
       ...(showIssueImport ? ['github-issue-import'] : []),
+      ...(showFleet ? ['station-fleet-dashboard'] : []),
     ]),
 }));
 const invalidateQueries = vi.fn();
@@ -196,7 +199,24 @@ vi.mock('../contexts/useOpenInRegion', () => ({
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'https://sender.example.test',
+    authorityKey: 'operator',
+    isCurrent: () => true,
+  }),
+}));
+vi.mock('../contexts/ProjectsContext', () => ({
+  useScopedProjectIdentityQuery: () => ({ data: null }),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
+  useFlowFleetAssignments: () => ({
+    query: { data: [], isSuccess: true },
+    update: { mutate: updateAssignment },
+  }),
+  usePeerCredentialsQuery: () => ({ data: [] }),
+  useSshEnvironmentsQuery: () => ({ data: [] }),
+  useDelegationOptionsQuery: () => ({ data: undefined }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
   taskQueries: {
     list: (projectId?: string) => ({ queryKey: ['tasks', projectId ?? 'all'] }),
@@ -269,6 +289,53 @@ vi.mock('@kontourai/station-sdk', () => ({
 
 import { ProjectTasksSection } from '../views/project-page/ProjectTasksSection';
 
+function RoutedTasks() {
+  const [pathname, setPathname] = useState('/projects/project-alpha');
+  navigationEffect = setPathname;
+  return pathname.startsWith('/tasks/') ? (
+    <p>Task route</p>
+  ) : (
+    <ProjectTasksSection slug="project-alpha" />
+  );
+}
+
+function readyFlowProvider({
+  repository = 'kontourai/station',
+  workItemRef = 'github:kontourai/station#583',
+  title = 'Linked work item for the Tasks board',
+  url,
+}: {
+  repository?: string;
+  workItemRef?: string;
+  title?: string;
+  url?: string;
+} = {}) {
+  const identity = {
+    kind: 'flow-agents-github',
+    id: `flow-agents-github:${repository}`,
+    label: `GitHub (${repository})`,
+  };
+  return {
+    identity,
+    capabilities: {
+      readOnly: true,
+      supportsDispatch: false,
+      supportsStatusWrite: false,
+    },
+    available: true,
+    items: [
+      {
+        id: workItemRef,
+        title,
+        status: 'ready',
+        provider: identity,
+        workItemRef,
+        ...(url ? { url } : {}),
+      },
+    ],
+  };
+}
+
 describe('ProjectTasksSection', () => {
   beforeEach(() => {
     invalidateQueries.mockReset();
@@ -289,6 +356,8 @@ describe('ProjectTasksSection', () => {
     refetchTasks.mockReset();
     tasksError = undefined;
     showIssueImport = false;
+    showFleet = false;
+    updateAssignment.mockReset();
     showPullRequestRollup = false;
     useTasksQuery.mockReset();
     useTasksQuery.mockImplementation(() => ({
@@ -898,15 +967,6 @@ describe('ProjectTasksSection', () => {
       .mockImplementation(() => {
         throw new Error('storage disabled');
       });
-    function RoutedTasks() {
-      const [pathname, setPathname] = useState('/projects/project-alpha');
-      navigationEffect = setPathname;
-      return pathname.startsWith('/tasks/') ? (
-        <p>Task route</p>
-      ) : (
-        <ProjectTasksSection slug="project-alpha" />
-      );
-    }
     render(<RoutedTasks />);
 
     fireEvent.change(screen.getByLabelText('Task title'), {
@@ -1284,33 +1344,9 @@ describe('ProjectTasksSection', () => {
           available: true,
           items: [],
         },
-        {
-          identity: {
-            kind: 'flow-agents-github',
-            id: 'flow-agents-github:kontourai/station',
-            label: 'GitHub (kontourai/station)',
-          },
-          capabilities: {
-            readOnly: true,
-            supportsDispatch: false,
-            supportsStatusWrite: false,
-          },
-          available: true,
-          items: [
-            {
-              id: 'github:kontourai/station#583',
-              title: 'Linked work item for the Tasks board',
-              status: 'ready',
-              provider: {
-                kind: 'flow-agents-github',
-                id: 'flow-agents-github:kontourai/station',
-                label: 'GitHub (kontourai/station)',
-              },
-              workItemRef: 'github:kontourai/station#583',
-              url: 'https://github.com/kontourai/station/issues/583',
-            },
-          ],
-        },
+        readyFlowProvider({
+          url: 'https://github.com/kontourai/station/issues/583',
+        }),
       ],
     };
 
@@ -1345,7 +1381,7 @@ describe('ProjectTasksSection', () => {
       url: 'https://github.com/acme/widgets/issues/42',
       labels: ['bug'],
     };
-    function openImport() {
+    function renderImportPage() {
       showIssueImport = true;
       useWorkItemsQuery.mockImplementation((_slug, _options, search) => ({
         data: search
@@ -1358,19 +1394,25 @@ describe('ProjectTasksSection', () => {
                 partial: false,
               },
             }
-          : { providers: [] },
+          : workItemsData,
       }));
-      render(
+      const page = () => (
         <AuthorityPersistenceContext.Provider
           value={{ status: 'verified', namespace: 'demo', observation: null }}
         >
           <ProjectTasksSection
             slug="project-alpha"
+            projectId="local-alpha"
             agents={['test-agent']}
             projectWorkingDirectory="/work/alpha"
           />
-        </AuthorityPersistenceContext.Provider>,
+        </AuthorityPersistenceContext.Provider>
       );
+      const { rerender } = render(page());
+      return () => rerender(page());
+    }
+    function openImport() {
+      renderImportPage();
       fireEvent.click(screen.getByRole('button', { name: 'Import issue' }));
     }
     test('does not offer or fetch issues when disabled', () => {
@@ -1482,6 +1524,51 @@ describe('ProjectTasksSection', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(navigate).not.toHaveBeenCalled();
     });
+    test('importing a ready Flow issue adds it to the backlog and removes it from Fleet without dispatch', async () => {
+      showFleet = true;
+      workItemsData.providers.push(
+        readyFlowProvider({
+          repository: 'acme/widgets',
+          workItemRef: item.workItemRef,
+          title: 'Ready on Flow',
+          url: item.url,
+        }),
+      );
+      const imported: (typeof tasks)[number] = {
+        ...tasks[0],
+        status: 'todo',
+        id: 'imported',
+        title: item.title,
+        workItemRef: item.workItemRef,
+      };
+      startTaskFromWorkItem.mockResolvedValue({
+        task: imported,
+        existing: false,
+        briefSaved: true,
+      });
+      const refresh = renderImportPage();
+      const assignment = { name: 'Assign to another Station' };
+      expect(screen.getByRole('button', assignment)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Import issue' }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByText(item.title));
+      fireEvent.click(screen.getByText('Add to backlog'));
+      await waitFor(() =>
+        expect(navigate).toHaveBeenCalledWith('/tasks/imported'),
+      );
+      expect(startTaskFromWorkItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          githubIssueImport: true,
+          workItemRef: item.workItemRef,
+        }),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      tasks = [imported];
+      refresh();
+      expect(screen.getByRole('button', { name: 'Import issue' })).toBeTruthy();
+      expect(screen.queryByRole('button', assignment)).toBeNull();
+      expect(updateAssignment).not.toHaveBeenCalled();
+      expect(dispatchTask).not.toHaveBeenCalled();
+    });
     test('searches and adds a reviewed issue without dispatching an agent', async () => {
       startTaskFromWorkItem.mockResolvedValue({
         task: { id: 'imported' },
@@ -1561,7 +1648,7 @@ describe('ProjectTasksSection', () => {
         'one decision at a time',
         'counterexamples',
         'dependencies',
-        'Source: ' + item.url,
+        `Source: ${item.url}`,
       ]) {
         expect(request.initialPrompt).toContain(phrase);
       }
@@ -1598,34 +1685,7 @@ describe('ProjectTasksSection', () => {
     const ref = 'github:kontourai/station#583';
     beforeEach(() => {
       workItemsData = {
-        providers: [
-          {
-            identity: {
-              kind: 'flow-agents-github',
-              id: 'flow-agents-github:kontourai/station',
-              label: 'GitHub (kontourai/station)',
-            },
-            capabilities: {
-              readOnly: true,
-              supportsDispatch: false,
-              supportsStatusWrite: false,
-            },
-            available: true,
-            items: [
-              {
-                id: ref,
-                title: 'Linked work item for the Tasks board',
-                status: 'ready',
-                provider: {
-                  kind: 'flow-agents-github',
-                  id: 'flow-agents-github:kontourai/station',
-                  label: 'GitHub (kontourai/station)',
-                },
-                workItemRef: ref,
-              },
-            ],
-          },
-        ],
+        providers: [readyFlowProvider({ workItemRef: ref })],
       };
     });
 
@@ -1722,34 +1782,7 @@ describe('ProjectTasksSection', () => {
   test('omits a provider item once a local task has already joined the same workItemRef', () => {
     tasks[0] = { ...tasks[0], workItemRef: 'github:kontourai/station#583' };
     workItemsData = {
-      providers: [
-        {
-          identity: {
-            kind: 'flow-agents-github',
-            id: 'flow-agents-github:kontourai/station',
-            label: 'GitHub (kontourai/station)',
-          },
-          capabilities: {
-            readOnly: true,
-            supportsDispatch: false,
-            supportsStatusWrite: false,
-          },
-          available: true,
-          items: [
-            {
-              id: 'github:kontourai/station#583',
-              title: 'Linked work item for the Tasks board',
-              status: 'ready',
-              provider: {
-                kind: 'flow-agents-github',
-                id: 'flow-agents-github:kontourai/station',
-                label: 'GitHub (kontourai/station)',
-              },
-              workItemRef: 'github:kontourai/station#583',
-            },
-          ],
-        },
-      ],
+      providers: [readyFlowProvider()],
     };
 
     render(<ProjectTasksSection slug="project-alpha" />);
@@ -1804,32 +1837,10 @@ describe('ProjectTasksSection', () => {
     tasks[0] = { ...tasks[0], workItemRef: '583' };
     workItemsData = {
       providers: [
-        {
-          identity: {
-            kind: 'flow-agents-github',
-            id: 'flow-agents-github:kontourai/station',
-            label: 'GitHub (kontourai/station)',
-          },
-          capabilities: {
-            readOnly: true,
-            supportsDispatch: false,
-            supportsStatusWrite: false,
-          },
-          available: true,
-          items: [
-            {
-              id: '583',
-              title: 'Unrelated item with a colliding bare id',
-              status: 'ready',
-              provider: {
-                kind: 'flow-agents-github',
-                id: 'flow-agents-github:kontourai/station',
-                label: 'GitHub (kontourai/station)',
-              },
-              workItemRef: '583',
-            },
-          ],
-        },
+        readyFlowProvider({
+          workItemRef: '583',
+          title: 'Unrelated item with a colliding bare id',
+        }),
       ],
     };
 
@@ -2040,34 +2051,7 @@ describe('ProjectTasksSection', () => {
 
     test('a claimed provider item detail pane shows a read-only claim badge', async () => {
       workItemsData = {
-        providers: [
-          {
-            identity: {
-              kind: 'flow-agents-github',
-              id: 'flow-agents-github:kontourai/station',
-              label: 'GitHub (kontourai/station)',
-            },
-            capabilities: {
-              readOnly: true,
-              supportsDispatch: false,
-              supportsStatusWrite: false,
-            },
-            available: true,
-            items: [
-              {
-                id: 'github:kontourai/station#583',
-                title: 'Linked work item for the Tasks board',
-                status: 'ready',
-                provider: {
-                  kind: 'flow-agents-github',
-                  id: 'flow-agents-github:kontourai/station',
-                  label: 'GitHub (kontourai/station)',
-                },
-                workItemRef: 'github:kontourai/station#583',
-              },
-            ],
-          },
-        ],
+        providers: [readyFlowProvider()],
       };
       providerItemClaim = {
         state: 'claimed',
