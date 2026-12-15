@@ -39,6 +39,7 @@ import {
   RemovePluginModal,
 } from '../plugin-management/RemovePluginModal';
 import { usePluginCatalogInstall } from '../plugin-management/usePluginCatalogInstall';
+import { AppShowcase } from './AppShowcase';
 import { AppsLoadFailure } from './AppsLoadFailure';
 import {
   appFactsOf,
@@ -136,7 +137,9 @@ export function DiscoverView() {
     source === 'all'
       ? available
       : available.filter((item) => item.catalog?.sourceId === source);
-  const shown = filterDiscover(fromSource, filter);
+  const shown = filterDiscover(fromSource, filter).sort(
+    (a, b) => Number(Boolean(b.showcase)) - Number(Boolean(a.showcase)),
+  );
   // Each facet counts what the search and the other facet leave, so a value
   // offered always has apps behind it; the chosen value stays to be cleared.
   const worksWith = facetCounts(
@@ -515,11 +518,24 @@ function DiscoverCard({
     .join(' · ');
   return (
     <li className="discover__card" aria-labelledby={headingId}>
+      {item.showcase && (
+        <AppShowcase
+          showcase={item.showcase}
+          name={name}
+          from={from}
+          added={added}
+          busy={pending || checking}
+          onReview={onReview}
+          onManage={onManage}
+        />
+      )}
       <div className="discover__card-head">
         <h3 id={headingId} className="discover__card-name">
           {name}
         </h3>
-        {from && <p className="discover__card-from">{from}</p>}
+        {from && (!item.showcase || trust) && (
+          <p className="discover__card-from">{from}</p>
+        )}
       </div>
       {item.description && (
         <p className="discover__card-description">{item.description}</p>
@@ -553,7 +569,7 @@ function DiscoverCard({
             </div>
           )}
         </dl>
-      ) : (
+      ) : item.showcase && kind === 'unknown' ? null : (
         <p className="discover__card-kind">
           {kind === 'no-screen'
             ? 'No screen of its own: it adds skills, agents or providers.'
@@ -563,6 +579,8 @@ function DiscoverCard({
       <div className="discover__card-footer">
         {outcome ? (
           outcome
+        ) : item.showcase && !trust ? (
+          <p className="discover__card-from">{from}</p>
         ) : trust === 'in-window' ? (
           <span className="discover__trust">Runs in Station's window</span>
         ) : trust === 'sandboxed' ? (
@@ -597,7 +615,7 @@ function DiscoverCard({
           ) : (
             <Button
               ref={reviewRef}
-              variant="secondary"
+              variant={item.showcase ? 'primary' : 'secondary'}
               size="sm"
               disabled={pending || checking}
               aria-label={`Review ${name}`}

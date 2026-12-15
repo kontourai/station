@@ -18,7 +18,14 @@ import {
   useWriteTaskRecordMutation,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -26,6 +33,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
+import { taskQuestionTarget } from '../home/work-facts';
 import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{
@@ -52,18 +60,33 @@ const TIER_LABELS = { standing: 'Standing', on_topic: 'On topic' } as const;
  */
 export function TaskMemoryPanel({
   taskId,
+  target,
   automationSteps,
 }: {
   taskId: string;
+  target?: { createdAt: string; question: string };
   /**
    * A stepped automation's place on this Task. Its own open question is
    * answered with its choices, never with free text.
    */
   automationSteps?: AutomationTaskStepsProjection;
 }) {
-  const memory = useTaskMemoryQuery(taskId);
+  const memory = useTaskMemoryQuery(
+    taskId,
+    target ? { refetchOnMount: 'always' } : undefined,
+  );
   const titleId = useId();
   const records = memory.data?.records ?? [];
+  const selected =
+    target && memory.isFetchedAfterMount && !memory.error
+      ? records.find(
+          (record) =>
+            record.taskId === taskId &&
+            record.kind === 'question' &&
+            record.state === 'open' &&
+            taskQuestionTarget(target.createdAt, record) === target.question,
+        )
+      : undefined;
   const history = records.filter((record) => !isLiveTaskRecord(record));
   return (
     <section
@@ -93,11 +116,18 @@ export function TaskMemoryPanel({
         />
       ) : (
         <>
+          {target && !memory.isFetching && !selected && (
+            <p role="status">
+              That question changed or closed. Check the current questions
+              below.
+            </p>
+          )}
           <TaskSummaryBlock taskId={taskId} summary={memory.data.summary} />
           <div className="task-memory__sections">
             {LIVE_SECTIONS.map((section) => (
               <TaskRecordList
                 key={section.kind}
+                selected={selected}
                 taskId={taskId}
                 automationSteps={automationSteps}
                 supportsAnswerVersionCheck={
@@ -323,6 +353,7 @@ function TaskSummaryBlock({
 }
 
 function TaskRecordList({
+  selected,
   taskId,
   automationSteps,
   supportsAnswerVersionCheck,
@@ -336,6 +367,7 @@ function TaskRecordList({
   title: string;
   empty: string;
   records: TaskMemoryRecord[];
+  selected?: TaskMemoryRecord;
 }) {
   const headingId = useId();
   return (
@@ -352,6 +384,7 @@ function TaskRecordList({
             <TaskRecordItem
               key={`${record.kind}:${record.key}`}
               record={record}
+              selected={record === selected}
             >
               {record.state !== 'open' ? null : record.automation ? (
                 // A question an automation run wrote (the server marks it;
@@ -382,13 +415,26 @@ function TaskRecordList({
 
 function TaskRecordItem({
   record,
+  selected,
   children,
 }: {
   record: TaskMemoryRecord;
   children?: ReactNode;
+  selected?: boolean;
 }) {
+  const entry = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!selected) return;
+    entry.current?.focus({ preventScroll: true });
+    entry.current?.scrollIntoView?.({ block: 'center' });
+  }, [selected]);
   return (
-    <li className="task-memory__entry" data-testid="task-memory-record">
+    <li
+      ref={entry}
+      tabIndex={selected ? -1 : undefined}
+      className="task-memory__entry"
+      data-testid="task-memory-record"
+    >
       <p className="task-memory__text">{record.text}</p>
       {record.answer ? (
         <p className="task-memory__answer">Answer: {record.answer}</p>

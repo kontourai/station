@@ -3,6 +3,7 @@ import { setClientCredentialResolver } from '../client/http';
 import {
   fetchProjectLearning,
   fetchProjectLearningDetail,
+  fetchPublishedLessons,
 } from '../client/learning-review';
 
 const authority = {
@@ -95,4 +96,48 @@ test('an owner refusal preserves structured error evidence for current-authority
     code: 'restricted',
     details: { source: 'withdrawn' },
   });
+});
+
+test('opening a published citation rejects a substituted Project, authority or revision', async () => {
+  const ref = {
+    kind: 'learning',
+    id: 'id',
+    revision: 'a'.repeat(64),
+    authority: 'station:a',
+  };
+  const selected = {
+    ref,
+    title: 'Decision',
+    body: 'Use a bounded queue',
+    publishedAt: '2026-12-14T11:00:00Z',
+    author: 'author',
+    curator: 'curator',
+    replaces: [],
+    source: {
+      taskId: 'task',
+      version: 3,
+      revision: 'source',
+      recordKind: 'decision',
+    },
+  };
+  const options = { projectId: 'project', requestScope: authority };
+  const read = () =>
+    fetchPublishedLessons(authority.apiBase, 'work', ref, options);
+  for (const [projectId, actual] of [
+    ['another', ref],
+    ['project', { ...ref, authority: 'station:b' }],
+    ['project', { ...ref, revision: 'b'.repeat(64) }],
+  ] as const) {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        success: true,
+        data: {
+          projectId,
+          lessons: [],
+          selected: { ...selected, ref: actual },
+        },
+      }),
+    );
+    await expect(read()).rejects.toMatchObject({ status: 409 });
+  }
 });

@@ -115,6 +115,13 @@ installation.
 
 ## Signed host-stream manifests
 
+The signed versioned release also carries the [desktop compatibility
+manifest](releasing.md#desktop-compatibility-for-host-releases). Its schema
+v3 adds the host's minimum client protocol to the same archive facts.
+Publication reads back the companion and compares it with the signed
+bytes before promoting the v2 rolling pointer. A rerun refuses a different
+companion on a tagged release.
+
 This implements the ring pointers and the one manifest base of
 [ADR 0020](../adr/0020-distribution-two-trains-channels-as-pointers.md)
 (D1 and D3). Every tag also builds the host stream (#2959): the five

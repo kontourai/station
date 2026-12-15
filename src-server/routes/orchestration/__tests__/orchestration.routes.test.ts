@@ -65,6 +65,7 @@ import {
   OrchestrationService,
 } from '../../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../../services/orchestration/orchestration-stream-presence.js';
+import { SessionInventoryReader } from '../../../services/orchestration/session-inventory-reader.js';
 import { ProjectWorktreeDirectoryError } from '../../../services/projects/project-service.js';
 import {
   AnswerShareService,
@@ -4422,7 +4423,7 @@ describe('Orchestration Routes', () => {
     });
     expect(service.listSessionReadModel).toHaveBeenCalledWith(
       personalReadAuthority(ROUTE_TEST_USER_ID),
-      { purpose: 'session-list' },
+      { purpose: 'session-list', signal: expect.any(AbortSignal) },
     );
     expect(service.listLoadedSessionReadModel).toHaveBeenCalledWith(
       personalReadAuthority(ROUTE_TEST_USER_ID),
@@ -4708,6 +4709,7 @@ describe('Orchestration Routes', () => {
       getUserId: () => ROUTE_TEST_USER_ID,
     });
 
+    const project = vi.spyOn(SessionInventoryReader.prototype, 'project');
     try {
       const threadIds = Array.from(
         { length: 15 },
@@ -4741,22 +4743,11 @@ describe('Orchestration Routes', () => {
         });
       }
 
-      const batchedCalls: Array<readonly string[]> = [];
-      const originalBatched =
-        eventStore.listSessionProjectionEventsForThreads.bind(eventStore);
-      eventStore.listSessionProjectionEventsForThreads = ((
-        ids: readonly string[],
-      ) => {
-        batchedCalls.push(ids);
-        return originalBatched(ids);
-      }) as typeof eventStore.listSessionProjectionEventsForThreads;
-      let singleThreadCalls = 0;
-      const originalSingle =
-        eventStore.listSessionProjectionEvents.bind(eventStore);
-      eventStore.listSessionProjectionEvents = ((id: string) => {
-        singleThreadCalls += 1;
-        return originalSingle(id);
-      }) as typeof eventStore.listSessionProjectionEvents;
+      const synchronous = vi.spyOn(
+        eventStore,
+        'listSessionProjectionEventsForThreads',
+      );
+      const single = vi.spyOn(eventStore, 'listSessionProjectionEvents');
 
       const response = await app.request('/sessions/read-model');
       const body = (await readJson(response)) as {
@@ -4784,10 +4775,14 @@ describe('Orchestration Routes', () => {
       // The wiring proof: exactly one batched call, covering every visible
       // thread, and zero calls through the retired per-thread path this
       // route used to loop over.
-      expect(batchedCalls).toHaveLength(1);
-      expect([...batchedCalls[0]!].sort()).toEqual([...threadIds].sort());
-      expect(singleThreadCalls).toBe(0);
+      expect(project).toHaveBeenCalledTimes(1);
+      expect([...project.mock.calls[0]![0]].sort()).toEqual(
+        [...threadIds].sort(),
+      );
+      expect(synchronous).not.toHaveBeenCalled();
+      expect(single).not.toHaveBeenCalled();
     } finally {
+      project.mockRestore();
       eventStore.close();
       rmSync(directory, { recursive: true, force: true });
     }
@@ -4862,7 +4857,7 @@ describe('Orchestration Routes', () => {
         mode: 'hosted',
         tenantExecutionContext: { tenantId: 'tenant-alpha', source: 'request' },
       }),
-      { purpose: 'session-list' },
+      { purpose: 'session-list', signal: expect.any(AbortSignal) },
     );
     expect(service.listSessionReadModel).toHaveBeenNthCalledWith(
       2,
@@ -4871,7 +4866,7 @@ describe('Orchestration Routes', () => {
         mode: 'hosted',
         tenantExecutionContext: { tenantId: 'tenant-bravo', source: 'request' },
       }),
-      { purpose: 'session-list' },
+      { purpose: 'session-list', signal: expect.any(AbortSignal) },
     );
     expect(
       JSON.stringify(await readJson(await requestFor('tenant-alpha'))),
@@ -4891,7 +4886,7 @@ describe('Orchestration Routes', () => {
         mode: 'hosted',
         tenantExecutionContext: undefined,
       }),
-      { purpose: 'session-list' },
+      { purpose: 'session-list', signal: expect.any(AbortSignal) },
     );
   });
 

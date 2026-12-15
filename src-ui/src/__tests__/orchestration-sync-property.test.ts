@@ -231,6 +231,9 @@ async function clientGraph(
   const { ensureOrchestrationEventStream } = await import(
     '../hooks/orchestration/ensureOrchestrationEventStream'
   );
+  const { getStreamConnectionState } = await import(
+    '../hooks/orchestration/streamConnectionState'
+  );
   const { childWorkRegistrySnapshot } = await import(
     '../hooks/orchestration/childWorkHandlers'
   );
@@ -287,6 +290,9 @@ async function clientGraph(
       useActiveChatTranscript(apiBase, session),
     { initialProps: buildSession() },
   );
+  // The transcript window can deliver current activity before the stream
+  // snapshot restores the active session and open turn on a fresh client.
+  await until(() => getStreamConnectionState(apiBase).phase === 'caught-up');
   /**
    * Rerenders with the store's current snapshot and waits past any
    * catching-up reload before reading the transcript — the quiesce point

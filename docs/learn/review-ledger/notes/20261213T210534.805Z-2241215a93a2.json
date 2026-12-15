@@ -1,0 +1,11 @@
+{
+  "revision": "9cc8a5d01ad7a84036aeb19c45a3b5be1fa921d0",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Matched Switch between Stations with the disclosure label in both account views. Reviewed navigation, scope and connection recovery.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the picker label changed since the previous review. Feature preview permissions, links and enrollment guidance remain accurate.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the picker label changed since the previous review. Feature preview permissions, links and enrollment guidance remain accurate.","inputs":["docs/user/settings.md"]}
+  ]
+}

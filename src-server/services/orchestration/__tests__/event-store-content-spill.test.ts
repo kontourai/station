@@ -704,6 +704,33 @@ describe('readers of spilled content', () => {
     }
   };
 
+  test('a later reply cannot replace the first person-authored prompt after spill or reopen', () => {
+    const opening = big(
+      40 * 1024,
+      'Help me turn https://github.com/acme/widgets/issues/42 into a Station backlog Task.\n',
+    );
+    for (const [index, prompt] of [
+      'A delegation',
+      opening,
+      'Another answer',
+    ].entries()) {
+      store.appendEvent({
+        eventId: `start-${index}`,
+        provider: 'claude',
+        threadId,
+        turnId: `turn-${index}`,
+        createdAt: T0,
+        method: 'turn.started',
+        ...(index > 0 ? { authoredBy: 'person' } : {}),
+        prompt,
+      } as CanonicalRuntimeEvent);
+    }
+    store.close();
+    store = new EventStore(dbPath);
+    expect(store.firstPersonPromptPrefix(threadId)).toBe(opening.slice(0, 512));
+    expect(store.firstPersonPromptPrefix('other')).toBeUndefined();
+  });
+
   test('a prompt past the preview is found, served and recovered exactly', () => {
     const prompt = `${big(40 * 1024)} see conversation:needle-ref-42`;
     store.appendEvent({

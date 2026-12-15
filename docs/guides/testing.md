@@ -1579,12 +1579,8 @@ screenshot bucket replaces stale green evidence truthfully. CI artifacts cannot
 modify a checkout themselves: run `npm run sync:e2e:latest` (or pass
 `-- --run-id <id>` / `-- --status <conclusion>`) to download and validate the
 latest compatible completed Tool: CI extended artifact. Never paste the directory's
-image bytes or broad logs into agent context. For a change that alters rendered
-UI, inspected before/after screenshots belong in the pull request body itself;
-CI artifacts, logs, or local files alone do not establish a visual claim.
-Upload them with the pull request editor's attachment control. Do not commit
-screenshots to the repository, for example under `.github/`: committed images
-stay in every clone's history after the pull request merges.
+image bytes or broad logs into agent context. For changes to rendered UI,
+[attach the screenshots you inspected](#attach-pr-screenshots) to the PR body.
 
 The Windows portable floor is deliberately not named or treated as
 `test:full`. It combines the physically proven pre-push tier with the portable
@@ -2083,6 +2079,12 @@ whole product through `./station start`, not just `src-ui/`. Review changed imag
 Rendered screens retain bounded browser errors in `capture.json` beside their
 UI audit, so a valid PNG with a failing product assertion keeps its runtime
 diagnostics. These errors do not change the capture or findings verdict.
+
+The PR and Nightly Gallery workflows skip Playwright trace recording for the
+screenshot project. Neither workflow publishes the trace. Local captures and
+full Playwright coverage still retain it on failure. The accessibility check
+keeps every violating node and requests less detail for other axe results.
+
 When an intentional change should become the new reference, download that
 hosted artifact and run `npm run screenshot:baseline -- --gallery=<download dir>`.
 Commit reviewed baseline updates separately; they are optional for a green
@@ -2095,9 +2097,9 @@ of screens loading the changed UI components and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
 the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
 selection, a failed selector and the `full-checks` label use all screens.
-A targeted failure stays red because main attribution requires a complete
-capture. Nightly captures all screens. A computed import the graph cannot
-follow can leave an affected screen out until Nightly.
+Attribution requires the exact requested set of screens and their capture
+records, including on a targeted run. Nightly captures all screens. A computed
+import the graph cannot follow can leave an affected screen out until Nightly.
 
 The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on
@@ -2122,11 +2124,11 @@ Two consequences worth stating plainly:
 
   What is enforced, and what is not: `ci-workflow-contract.test.ts` asserts the
   **version** in every Playwright image reference under `.github/workflows/`
-  (the nightly workflow and the PR Gallery workflow, `gallery-pr-check.yml`)
+  (both Gallery workflows and the weekly daily-driver workflow)
   equals the `@playwright/test` and `playwright-core` version resolved in
   `pnpm-lock.yaml` (the lockfile, not the caret range in
   `package.json`, so a resolved minor bump cannot slip past). A dependency bump
-  that leaves either image behind fails that test, instead of failing every PR
+  that leaves an image behind fails that test, instead of failing every PR
   Gallery with `Executable doesn't exist at /ms-playwright/chromium_headless_shell-…`. The local test
   checks the **digest** syntax, not its registry contents. Before updating the
   pin, verify the published tag's OCI index and selected platform manifest and
@@ -2135,18 +2137,32 @@ Two consequences worth stating plainly:
 
 #### Combined-preview journey
 
-To repeat the Settings check from the [weekly workflow](../../.github/workflows/daily-driver.yml), run the following after browser setup.
+The [weekly workflow](../../.github/workflows/daily-driver.yml) runs the
+[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and touch-enabled
+WebKit. After dependency setup and the Connect and SDK builds, run both
+locally or select one with `-- --browser=webkit` or `-- --browser=chromium`.
 
 ```bash
-npm run test:e2e:product -- --spec=tests/settings.spec.ts --grep='phone text size|combined previews'
+PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit
+npm run typecheck:e2e && npm run test:fixtures:check
+npm run test:ui:journeys
 ```
 
-The product runner gives this spec exclusive use of a temporary Station.
+Each invocation writes new JSON reports under
+`.kontourai/browser-evidence/ui-journeys/`. Require a pass for each suite
+and browser on the same revision. Missing, skipped, duplicated, retried or
+expected-failing cases cannot qualify. Add a new critical outcome to the
+journey list with its spec path and exact title. Use the full command to
+verify selection and execution.
+
+To repeat the default text size check and the combined preview journey, run
+`npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
+
+The product runner gives these specs exclusive use of a temporary Station.
 The first case checks phone settings with defaults. The second reads the
 current preview catalog, enables every offered switch, checks the server
-and UI, and turns on the device previews under Developer tools. It reloads
-before following Settings search to Text size, changing it, reloading and
-resetting it. The test restores Station switches in cleanup. Device settings
+and UI, and turns on the device previews under Developer tools. After reload it visits each registered route, opens a skill by touch and
+keyboard, searches for Text size, changes it, reloads and resets it. The test restores Station switches in cleanup. Device settings
 stay in the temporary browser context.
 
 For a new feature, exercise its own entry, failure, retry, save and return
@@ -2433,8 +2449,34 @@ closure (`scripts/lib/ui-module-graph.mjs`) of each screen's entry modules in
 `tests/gallery-screen-sources.json`; the shell's eager closure counts as every
 screen. A path no screen loads prints "no gallery screen covers this path,
 add one". The capture refuses to start when that map and `SCREENS` disagree.
-Loading a module does not prove it renders on that screen. UI PRs attach the
-before/after PNGs they inspected.
+Loading a module does not prove it renders on that screen.
+
+### Attach PR screenshots
+
+For changes to rendered UI, inspect the before and after PNGs and attach both
+to the PR body. CI artifacts, logs, or local files alone do not establish a
+visual claim. Keep screenshots out of Git because committed images stay in
+every clone's history after the PR merges.
+
+Prefer GitHub CLI. From the PR branch, run this command with your own filenames
+and alt text to append both images while keeping the existing body.
+
+```bash
+gh pr edit --attach './before.png#Picker before the change' \
+           --attach './after.png#Picker after the change'
+```
+
+To place images in a comparison table, pass the complete PR description with
+`--body-file pr.md` and repeat `--attach` for each file. Put the PNGs beside
+`pr.md` and reference them there as `![Picker before the change](./before.png)`
+and `![Picker after the change](./after.png)`. Both `gh pr edit` and
+`gh pr create` replace matching paths with GitHub attachment URLs and keep
+the alt text in the Markdown.
+
+If an upload fails, check the PR body before retrying. GitHub CLI can save
+some images even when the command fails. Retry only the missing files.
+If `gh pr edit --help` lacks `--attach`, upgrade `gh` or use the PR editor's
+attachment control.
 
 ### Region grid parity (`scripts/region-grid-parity.mjs`)
 
