@@ -1,0 +1,27 @@
+{
+  "revision": "b4e1855f6e055345e1e3ce2298eb588663622548",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Reviewed create and its installer, cask, and publish callers. The signer keeps the channel grant from the repository table. A temporary verification PEM needs both the test URL environment switch and the explicit test argument. Production checks signed outputs against the pinned key.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Reviewed create and its installer, cask, and publish callers. The signer keeps the channel grant from the repository table. A temporary verification PEM needs both the test URL environment switch and the explicit test argument. Production checks signed outputs against the pinned key.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed create and its installer, cask, and publish callers. The signer keeps the channel grant from the repository table. A temporary verification PEM needs both the test URL environment switch and the explicit test argument. Production checks signed outputs against the pinned key.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed create and its installer, cask, and publish callers. The signer keeps the channel grant from the repository table. A temporary verification PEM needs both the test URL environment switch and the explicit test argument. Production checks signed outputs against the pinned key.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"packaging/homebrew/README.md","note":"Reviewed create and its installer, cask, and publish callers. The signer keeps the channel grant from the repository table. A temporary verification PEM needs both the test URL environment switch and the explicit test argument. Production checks signed outputs against the pinned key.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"packaging/manifest/README.md","note":"Reviewed create and its installer, cask, and publish callers. The signer keeps the channel grant from the repository table. A temporary verification PEM needs both the test URL environment switch and the explicit test argument. Production checks signed outputs against the pinned key.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"The macOS dry run now checks its signature with the same ephemeral public key the fixture cask and installer use. Its source archive, placeholder DMG and inert publication boundary remain unchanged.","inputs":["scripts/exercise-ecosystem-packaging-dry-run.sh"]},
+
+    {"path":"packaging/manifest/README.md","note":"The macOS dry run now checks its signature with the same ephemeral public key the fixture cask and installer use. Its source archive, placeholder DMG and inert publication boundary remain unchanged.","inputs":["scripts/exercise-ecosystem-packaging-dry-run.sh"]},
+
+    {"path":"packaging/manifest/README.md","note":"Both local Stable archives use the fixture PEM already served to the smoke installer. The new argument only controls the signer self-check. Host startup, upgrade, uninstall and platform coverage remain unchanged.","inputs":["scripts/smoke-install-prebuilt-archive.sh"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Checked the create-only fixture PEM and channel constraint against the Homebrew and ecosystem guides. Verification and cask rendering keep their existing public-key option. This does not change trust in installed clients.","inputs":["packaging/manifest/README.md"]},
+
+    {"path":"packaging/homebrew/README.md","note":"Checked the create-only fixture PEM and channel constraint against the Homebrew and ecosystem guides. Verification and cask rendering keep their existing public-key option. This does not change trust in installed clients.","inputs":["packaging/manifest/README.md"]}
+  ]
+}

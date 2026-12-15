@@ -1,0 +1,11 @@
+{
+  "revision": "36e4650ac78146eec88190828e6dc3900d7d7e09",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The preview description now links to the repository guide because Pages does not publish that author guide. The default, operator grants and release scope remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The preview description now links to the repository guide because Pages does not publish that author guide. The default, operator grants and release scope remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The preview description now links to the repository guide because Pages does not publish that author guide. The default, operator grants and release scope remain unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

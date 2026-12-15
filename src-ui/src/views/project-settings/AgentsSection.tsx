@@ -8,15 +8,18 @@ import type { Dispatch, SetStateAction } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { AgentIcon } from '../../components/icons/AgentIcon';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { ErrorState, Skeleton } from '../../components/state';
-import {
-  type SetupProject,
-  SharedTaskAgentSetup,
-} from './SharedTaskAgentSetup';
+import type { SetupProject } from './SharedTaskAgentSetup';
 import type { ProjectForm } from './types';
 import { globalAgentsOnly } from './utils';
+
+const loadSharedTaskAgentSetup = () =>
+  import('./SharedTaskAgentSetup').then((module) => ({
+    default: module.SharedTaskAgentSetup,
+  }));
 
 export function AgentsSection({
   form,
@@ -80,7 +83,17 @@ export function AgentsSection({
           }
         />
       ) : null}
-      {setupProject && <SharedTaskAgentSetup project={setupProject} />}
+      {setupProject && (
+        <LazyBoundary
+          load={loadSharedTaskAgentSetup}
+          componentProps={{ project: setupProject }}
+          surface={{
+            id: 'shared-task-agent-setup',
+            label: 'shared Task agent setup',
+          }}
+          pending={<Skeleton variant="line" />}
+        />
+      )}
       <PageRow
         title="Default agent"
         description="New chats use your last choice, or this agent for your first chat."

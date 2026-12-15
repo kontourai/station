@@ -1,0 +1,127 @@
+{
+  "revision": "8e7e8c905b14e99136dab762ff5ebe88fa5d3f47",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Compared the overlay and native startup to the remote-only instructions and inspected the macOS development package. The preview disables bundled-host updates. Default builds retain Node and desktop-owned local runtime. No signed or cross-platform execution claim.","inputs":["docs/guides/desktop-build.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml","src-desktop/build.rs","src-desktop/src/lib.rs","src-desktop/src/tray.rs","src-desktop/tauri.client.conf.json","src-desktop/src/profile_process_identity.rs","scripts/__tests__/desktop-client-package.test.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the remote client branch in tray_context returns no service and describes its label separately from the normal tray service controls.","inputs":["docs/guides/desktop-tray.md","src-desktop/Cargo.lock","src-desktop/Cargo.toml","src-desktop/build.rs","src-desktop/src/lib.rs","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Reviewed the client-only startup, shared profile genesis, PID lock and no-owner status against native recovery and profile authority. Standard sidecar, relay, credential, HTTP, deep-link, notification and mobile command paths keep their existing contracts. This opt-in build leaves the published release channels unchanged.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the client label and absence of service discovery against the tray guide. Normal tray status, service actions and mobile capabilities remain unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the client label and absence of service discovery against the tray guide. Normal tray status, service actions and mobile capabilities remain unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the client label and absence of service discovery against the tray guide. Normal tray status, service actions and mobile capabilities remain unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the client label and absence of service discovery against the tray guide. Normal tray status, service actions and mobile capabilities remain unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the client label and absence of service discovery against the tray guide. Normal tray status, service actions and mobile capabilities remain unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the client label and absence of service discovery against the tray guide. Normal tray status, service actions and mobile capabilities remain unchanged.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the non-default desktop feature, native time formatting and existing Tauri config parser against native platform, release and capability guidance. No change to mobile minimums, endpoints or default features.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the non-default desktop feature, native time formatting and existing Tauri config parser against native platform, release and capability guidance. No change to mobile minimums, endpoints or default features.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the non-default desktop feature, native time formatting and existing Tauri config parser against native platform, release and capability guidance. No change to mobile minimums, endpoints or default features.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the non-default desktop feature, native time formatting and existing Tauri config parser against native platform, release and capability guidance. No change to mobile minimums, endpoints or default features.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the non-default desktop feature, native time formatting and existing Tauri config parser against native platform, release and capability guidance. No change to mobile minimums, endpoints or default features.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the non-default desktop feature, native time formatting and existing Tauri config parser against native platform, release and capability guidance. No change to mobile minimums, endpoints or default features.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked the non-default desktop feature, native time formatting and existing Tauri config parser against native platform, release and capability guidance. No change to mobile minimums, endpoints or default features.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked the lockfile additions against existing resolved chrono, json-patch and tauri-utils versions. They add direct dependencies without changing any pinned native version or published channel.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the target configuration and feature agreement guard. It runs before Tauri resource staging, leaves normal builds alone and changes neither mobile plists nor native provenance.","inputs":["src-desktop/build.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the target configuration and feature agreement guard. It runs before Tauri resource staging, leaves normal builds alone and changes neither mobile plists nor native provenance.","inputs":["src-desktop/build.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the target configuration and feature agreement guard. It runs before Tauri resource staging, leaves normal builds alone and changes neither mobile plists nor native provenance.","inputs":["src-desktop/build.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the target configuration and feature agreement guard. It runs before Tauri resource staging, leaves normal builds alone and changes neither mobile plists nor native provenance.","inputs":["src-desktop/build.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the target configuration and feature agreement guard. It runs before Tauri resource staging, leaves normal builds alone and changes neither mobile plists nor native provenance.","inputs":["src-desktop/build.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the target configuration and feature agreement guard. It runs before Tauri resource staging, leaves normal builds alone and changes neither mobile plists nor native provenance.","inputs":["src-desktop/build.rs"]}
+  ]
+}

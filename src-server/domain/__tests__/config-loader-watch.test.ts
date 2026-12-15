@@ -12,7 +12,7 @@
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { FSWatcher } from 'chokidar';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -22,18 +22,15 @@ import {
 } from '../config-loader.js';
 
 // A pass-through, not a fake: the real chokidar watches the real filesystem.
-// It only records what the loader asked for and hands back the loader's own
-// watcher, so the guards below test Station's watch form rather than a copy.
-const chokidarCalls = vi.hoisted(
-  () => [] as Array<{ args: unknown[]; watcher: FSWatcher }>,
-);
+// Inspect the loader's own subscriptions, including those for missing paths.
+const watchers = vi.hoisted(() => [] as FSWatcher[]);
 vi.mock('chokidar', async (importOriginal) => {
   const actual = await importOriginal<typeof import('chokidar')>();
   return {
     ...actual,
     watch: (...args: Parameters<typeof actual.watch>) => {
       const watcher = actual.watch(...args);
-      chokidarCalls.push({ args, watcher });
+      watchers.push(watcher);
       return watcher;
     },
   };
@@ -41,9 +38,10 @@ vi.mock('chokidar', async (importOriginal) => {
 
 function makeHome(): string {
   const home = mkdtempSync(join(tmpdir(), 'config-watch-spec-'));
-  for (const dir of ['config', 'agents', 'integrations']) {
+  for (const dir of ['config', 'agents', 'logs', 'agents-backup']) {
     mkdirSync(join(home, dir), { recursive: true });
   }
+  writeFileSync(join(home, 'events.sqlite'), 'unrelated');
   return home;
 }
 
@@ -194,8 +192,8 @@ describe('config watch roots', () => {
     mkdirSync(agentDir, { recursive: true });
 
     loader = new ConfigLoader({ projectHomeDir: root, watchFiles: true });
-    expect(chokidarCalls).toHaveLength(1);
-    watcher = chokidarCalls[0]!.watcher;
+    expect(watchers).toHaveLength(1);
+    watcher = watchers[0]!;
     watcher.on('add', (path) => seen.push(['add', path]));
     watcher.on('change', (path) => seen.push(['change', path]));
     await new Promise<void>((ready) => watcher.on('ready', () => ready()));
@@ -212,38 +210,31 @@ describe('config watch roots', () => {
     if (root) rmSync(root, { recursive: true, force: true });
   }, 60_000);
 
-  // The form itself: directory roots at depth 1, never a glob. chokidar v4
-  // resolves a glob to an empty watched set without erroring.
-  it('the loader watches the three config directories at depth 1, not glob patterns', () => {
-    const [roots, options] = chokidarCalls[0]!.args as [
-      string[],
-      { depth?: number },
-    ];
-    expect(roots).toEqual([
-      join(root, 'config'),
-      join(root, 'agents'),
-      join(root, 'integrations'),
-    ]);
-    expect(options.depth).toBe(1);
-    for (const watched of roots) expect(watched).not.toMatch(/[*?[\]{}]/);
+  it('watches the home once without subscribing separately for a missing integration directory', () => {
+    // getWatched() collapses duplicate subscriptions. Chokidar 6 keeps one
+    // closer per registration, including a parent wait for a missing root.
+    const registrations = watcher.lifecycle.closers;
+    expect(registrations.get(root.replaceAll('\\', '/'))).toHaveLength(1);
+    expect(
+      registrations.has(join(root, 'integrations').replaceAll('\\', '/')),
+    ).toBe(false);
   });
 
-  // Half one of the glob guard, and the half that matters: it needs no
-  // notification at all, so it holds on every host including a archive#970 one. A glob
-  // watch resolves to an empty watched set; the directory form must resolve to
-  // the three roots *and* recurse one level into `agents/writer`.
-  it('resolves the directory watch form to real config directories', () => {
-    expect(Object.keys(watcher.getWatched())).toEqual(
+  it('prunes unrelated home entries while following nested config directories', () => {
+    const watched = watcher.getWatched();
+    expect(watched[root]).toEqual(['agents', 'config']);
+    expect(Object.keys(watched)).toEqual(
       expect.arrayContaining([
         join(root, 'config'),
         join(root, 'agents'),
-        join(root, 'integrations'),
         agentDir,
       ]),
     );
+    expect(watched[join(root, 'logs')]).toBeUndefined();
+    expect(watched[join(root, 'agents-backup')]).toBeUndefined();
   });
 
-  // Half two: real notifications from the real library on the real OS. Nothing
+  // Real notifications from the real library on the real OS. Nothing
   // is faked here, and nothing about it is conditional except whether the host
   // is capable of answering at all — see `armReal`.
   it(
@@ -292,6 +283,41 @@ describe('config watch roots', () => {
           ),
         what: 'a change event for the nested config file',
       });
+
+      // With a live notification stream, add a formerly absent config root.
+      // Sibling writes used to make chokidar register the directory again.
+      const integrations = join(root, 'integrations');
+      const toolDir = join(integrations, 'example');
+      const toolConfig = join(toolDir, 'integration.json');
+      const additions: string[] = [];
+      loader.on('add', (path) => additions.push(String(path)));
+      mkdirSync(toolDir, { recursive: true });
+      await armReal({
+        deadline,
+        seen,
+        arm: () => writeFileSync(toolConfig, '{}'),
+        armed: () =>
+          additions.includes(toolConfig) &&
+          Boolean(watcher.getWatched()[toolDir]),
+        what: 'a new integration under a late-created directory',
+      });
+      const notifications = new Set<string>();
+      watcher.on('raw', (_event, path) => {
+        if (path) notifications.add(basename(path));
+      });
+      for (const file of ['events.sqlite', 'events.sqlite-wal']) {
+        await armReal({
+          deadline,
+          seen,
+          arm: () => writeFileSync(join(root, file), 'changed'),
+          armed: () => notifications.has(file),
+          what: `a native notification for ${file}`,
+        });
+        await watcher.lifecycle.drain();
+      }
+      expect(
+        watcher.lifecycle.closers.get(integrations.replaceAll('\\', '/')),
+      ).toHaveLength(1);
 
       // Every delivered event survives the predicate the loader filters with.
       for (const [, path] of seen) {
@@ -349,10 +375,9 @@ describe('config watch roots', () => {
  * exists it never watches it, and re-writing a file inside it produces nothing
  * (measured: 5 of 40 runs, 0 recovered by re-writing the file). That is why
  * `agents/writer` is created before the watcher starts rather than after
- * `ready`. The cost is stated plainly: this test no longer covers auto-discovery
- * of a directory created while the watcher is running. That behaviour is not
- * reliable on macOS, and the production watcher's answer to it — the bounded
- * post-`ready` reconciliation of archive#952 — is covered deterministically in
+ * `ready`. The integration directory is created only once the stream has
+ * delivered changes. Recovery during the arming gap through the bounded
+ * post-`ready` reconciliation of archive#952 is covered deterministically in
  * `config-loader-reconcile.test.ts` rather than by a test that fails 1 run in 8.
  */
 async function armReal({

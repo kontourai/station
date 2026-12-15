@@ -101,6 +101,30 @@ describe('transcript message projection (station#1238)', () => {
     expect(renamed[0].message.agentDisplayName).toBe('New name');
   });
 
+  test('a replayed tool result with a new nested field replaces the row', () => {
+    const message = (result: object) => ({
+      id: 'answer',
+      role: 'assistant' as const,
+      content: '',
+      contentParts: [
+        { type: 'tool-invocation' as const, toolName: 'Search', result },
+      ],
+    });
+    const rows = projectTranscriptMessages('chat', [
+      message({ hits: [{ path: 'a' }] }),
+    ]);
+    const replay = projectTranscriptMessages(
+      'chat',
+      [message({ hits: [{ path: 'a' }] })],
+      rows,
+    );
+    expect(replay).toBe(rows);
+    const updated = message({ hits: [{ path: 'a', line: 5 }] });
+    expect(
+      projectTranscriptMessages('chat', [updated], replay)[0].message,
+    ).toBe(updated);
+  });
+
   test('keeps a settled assistant turn as ONE row with its work parts intact, in reading order', () => {
     // The interleave contract (archive#2652 redesign): `contentParts` order
     // is derived from event order on every producing path, so the projection

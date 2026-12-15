@@ -76,6 +76,7 @@ import {
   WorkspacePaneHostOpenContext,
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
+import { PublishedLessons } from './learning-review/PublishedLessons';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
 import {
   observeTaskExperienceAvailability,
@@ -801,6 +802,13 @@ function TaskWorkspaceContent({
           taskId={graph.task.id}
           automationSteps={graph.task.automation?.steps}
         />
+        {tab === 'Plan' && supervisionAuthority && (
+          <PublishedLessons
+            slug={projectSlug}
+            projectId={projectId}
+            authority={supervisionAuthority}
+          />
+        )}
         {graph.task.status === 'done' ? (
           <TaskLearningPanel
             taskId={graph.task.id}

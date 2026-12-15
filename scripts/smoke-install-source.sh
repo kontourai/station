@@ -93,6 +93,7 @@ write_manifest_payload() {
   STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS=1 node "$GITHUB_WORKSPACE/scripts/ecosystem-manifest.mjs" create \
     --payload "$source_temp/manifest-payload.json" \
     --private-key "$source_temp/manifest-private.pem" \
+    --test-public-key "$keys_dir/public.pem" \
     --key-id station-portable-release-2026-09 \
     --output "$manifests_dir/manifest.json"
 }

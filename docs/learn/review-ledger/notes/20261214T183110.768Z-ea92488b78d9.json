@@ -1,0 +1,7 @@
+{
+  "revision": "a1714cf63c50aedc7fd26454ab93086f2f1e4fee",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"The rename form focuses and selects the name through its input, keeps the approved account visible and preserves the same role check and guest grant choices.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/DeviceName.tsx"]}
+  ]
+}

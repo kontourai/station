@@ -1,5 +1,6 @@
 import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task-room';
 import {
+  hasSharedTaskIdentity,
   isSharedAgentRequest,
   isSharedResultRef,
   isSharedThreadRef,
@@ -24,7 +25,6 @@ import {
   type TaskRoomWorkOutcome,
   type TaskRoomWorkRecord,
 } from '@kontourai/station-contracts/task-room-work';
-import { z } from 'zod/v3';
 import { envelopeError } from './api-error-message';
 import {
   type ApiRequestScope,
@@ -346,13 +346,19 @@ export type SharedWorkRequestOptions = SharedWorkAccess &
       }
   );
 
-const publicationId = z.string().uuid();
+const publicationId =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function captureSharedOptions(
   apiBase: string,
   options: SharedWorkRequestOptions,
 ): (SharedWorkRequestOptions & { redirect?: 'error' }) | undefined {
   const { shareId, isCurrent, signal } = options;
-  if (!publicationId.safeParse(shareId).success || !isCurrent()) return;
+  if (
+    typeof shareId !== 'string' ||
+    !publicationId.test(shareId) ||
+    !isCurrent()
+  )
+    return;
   if (options.authentication === 'omit') {
     const browser = (
       globalThis as { window?: { location?: { origin?: string } } }
@@ -935,12 +941,7 @@ async function pendingSharedRequests(
   expectedActorId: string,
   options: SharedWorkRequestOptions,
 ) {
-  if (
-    !sharedText(expectedActorId, 512) ||
-    !sharedText(task.projectId, 160) ||
-    !sharedText(task.taskId, 160) ||
-    !z.string().datetime({ precision: 3 }).safeParse(task.taskCreatedAt).success
-  )
+  if (!sharedText(expectedActorId, 512) || !hasSharedTaskIdentity(task))
     throw new TaskRoomWorkProtocolError('Invalid shared request scope.');
   const records = await sharedRequestRecords(apiBase, task, options);
   const seen = new Set<string>();

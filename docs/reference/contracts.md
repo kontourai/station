@@ -538,6 +538,15 @@ determines registration independently of parsing and persisted records.
 Task-approval decisions keep their existing Station, Discord, and Slack
 channel vocabulary.
 
+A [chat delivery receipt](../../packages/contracts/src/chat-app.ts) can carry
+a positive safe integer `taskRevision` for a namespaced adapter's outbound
+`notify` with a Project, Task, principal, external viewer and exact thread.
+Only these receipts can report `unconfirmed` without a provider message ID.
+The [reviewed reply](../guides/integrating-station.md#interpret-the-delivery-log)
+can remain `pending` after interruption. Either state blocks replay in the
+same Station database. Older closed parsers must update before reading these
+records. Existing records and built-in adapter formats are unchanged.
+
 Integration status has an operator-only runtime read and an SDK query. A parsed
 probe ID alone does not prove that a live probe ran or that its action is authorized;
 `unverified` means the probe did not establish action-level availability;
@@ -2626,6 +2635,10 @@ The mobile-device entry also defines `DeviceLabAccount` for setup,
 `DeviceLabCommand` for reservation and account changes, and `DeviceLabView`
 for display. A slot's optional `usage` contains the daily limit and requested
 minutes for visible Projects. Older hosts supply only `remainingMinutes`.
+The `physical` provider uses the hardware ID in `model` and requires
+`confirmPersistent` when granting or reserving. The `expo` provider uses
+`model: "auto"` and the EAS project ID in `app`. A connection's optional
+`storage` distinguishes OS keyring credentials from private files.
 Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
@@ -3361,6 +3374,12 @@ prevents slug-reuse races and is not authorization. Knowledge Kit's public
 `knowledge.learning/v1` API owns lifecycle transitions; Station's projection is
 not a second store or an inference from raw Knowledge `status`.
 
+A standing Task proposal can opt into `publishToProject: true`. Activation
+must confirm that same audience. `PublishedLessonsView` contains the Project
+ID, readable `PublishedLessonSummary` references and an optional exact
+`PublishedLesson`. It excludes owner evidence text, decision rationale and
+session coordinates. Earlier proposals without the option remain unpublished.
+
 `@kontourai/station-contracts/conversation-context-boundary` extends the existing
 durable boundary with bounded summary and Task-state seeds. Their successor
 cuts earlier model history without deleting the transcript; exact source and
@@ -3398,7 +3417,11 @@ release availability.
 ### Shared Task agent request contracts
 
 `task-room-work` also declares separately negotiated shared work, context, and
-result versions. Shared requests bind an expected actor, Task incarnation,
+result versions. `hasSharedTaskIdentity` checks the Project ID, Task ID and
+canonical UTC creation time with millisecond precision. Use the enclosing
+message validator to check its remaining fields.
+
+Shared requests bind an expected actor, Task incarnation,
 operation, Agent, exact model, brief revision and digest, selected published
 results, prompt, and new or existing thread. The expected actor is an equality
 precondition; it is not authority. Result content digests cover the published

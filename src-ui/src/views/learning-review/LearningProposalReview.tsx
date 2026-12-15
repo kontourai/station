@@ -8,6 +8,7 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { ErrorState } from '../../components/state';
 import { errorText } from '../../utils/errorText';
 import type { LearningReviewProposalContext } from './LearningReviewPanel';
@@ -17,7 +18,11 @@ interface Project {
   projectId: string;
 }
 
-export function LearningAudience({ slug, projectId }: Project) {
+export function LearningAudience({
+  slug,
+  projectId,
+  publish,
+}: Project & { publish: boolean }) {
   return (
     <dl className="learning-review__facts">
       <div>
@@ -29,8 +34,9 @@ export function LearningAudience({ slug, projectId }: Project) {
       <div>
         <dt>After activation</dt>
         <dd>
-          Future Task briefs for people with access to this Project and the
-          source.
+          {publish
+            ? 'Members with access to this Project and the source Task can read the lesson in future Task briefs and under Shared work.'
+            : 'Only the Station operator’s future Task briefs.'}
         </dd>
       </div>
     </dl>
@@ -59,6 +65,7 @@ export function LearningProposalReview({
     intentId: randomCorrelationId(),
     learningId: randomCorrelationId(),
   }));
+  const [publish, setPublish] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const mutation = useProposeProjectLearningMutation(
@@ -94,6 +101,7 @@ export function LearningProposalReview({
     mutation.mutate(
       {
         ...draft,
+        ...(publish ? { publishToProject: true as const } : {}),
         source: selection,
         expectedSourceRef,
         kind: 'guideline',
@@ -147,7 +155,11 @@ export function LearningProposalReview({
             Only the Station operator can review this proposal. Approval and
             activation are separate.
           </p>
-          <LearningAudience slug={slug} projectId={projectId} />
+          <LearningAudience
+            slug={slug}
+            projectId={projectId}
+            publish={publish}
+          />
           {mutation.error && (
             <ErrorState
               variant="compact"
@@ -215,6 +227,29 @@ export function LearningProposalReview({
               onChange={(event) => change('expectedEffect', event.target.value)}
             />
           </label>
+          {selection.kind === 'task-standing' && (
+            <>
+              <Checkbox
+                checked={publish}
+                onChange={(checked) => {
+                  setPublish(checked);
+                  onDirty(true);
+                  setDraft((current) => ({
+                    ...current,
+                    intentId: randomCorrelationId(),
+                  }));
+                }}
+              >
+                Publish to Project members on activation
+              </Checkbox>
+              {publish && (
+                <p>
+                  Check the title and instructions for private details. Include
+                  the decision, alternatives and checks.
+                </p>
+              )}
+            </>
+          )}
           <Button
             type="submit"
             disabled={

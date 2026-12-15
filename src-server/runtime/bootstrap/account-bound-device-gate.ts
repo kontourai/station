@@ -561,6 +561,10 @@ export function installAccountBoundDeviceGate(
         (getRuntimeNativeDeviceProofPrincipal(c.req.raw) &&
           isRelayManagementHttpLeaf({ method, path })) ||
         path === '/api/projects' ||
+        (method === 'GET' &&
+          /^\/api\/projects\/[^/]+\/learning\/published\/lessons$/.test(
+            path,
+          )) ||
         /^\/api\/projects\/[^/]+$/.test(path) ||
         /^\/api\/projects\/[^/]+\/shared-work(?:\/[^/]+\/(?:history|document|publication))?$/.test(
           path,
