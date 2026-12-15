@@ -313,9 +313,22 @@ flow, or prove signed native artifacts or store delivery.
 
 ### Qualify installation analytics
 
-Release qualification runs the focused sender, receiver, owner dashboard,
-public distribution, consent UI and privacy inventory tests on the selected
-source revision. The tests use temporary homes and an isolated receiver.
+The [full qualification workflow](../../.github/workflows/full-regression.yml)
+runs the sender, receiver, owner dashboard, public distribution, consent UI and
+privacy inventory tests in its ordinary Vitest shards. These tests use temporary
+homes and an isolated receiver. To run just these checks locally, use the
+following command from the repository root.
+
+```sh
+npm run test:focused -- \
+  deploy/telemetry-worker/test/station-sender.test.ts \
+  deploy/telemetry-worker/test/installation.test.ts \
+  deploy/telemetry-worker/test/downloads.test.ts \
+  deploy/telemetry-worker/test/pages.test.ts \
+  src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx \
+  src-server/services/__tests__/privacy-inventory.test.ts
+```
+
 Before activating the separate installation receiver, repeat this matrix
 with packaged hosts against a controlled receiver. Keep deployment disabled
 until the checks pass.

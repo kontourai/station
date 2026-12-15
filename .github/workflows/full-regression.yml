@@ -113,18 +113,6 @@ jobs:
       - run: npm run dependencies:ci
         timeout-minutes: 15
 
-      - name: Qualify telemetry consent, outcomes, reconciliation and erasure
-        if: inputs.capacity_class == 'release'
-        timeout-minutes: 10
-        run: >-
-          npm run test:focused --
-          deploy/telemetry-worker/test/station-sender.test.ts
-          deploy/telemetry-worker/test/installation.test.ts
-          deploy/telemetry-worker/test/downloads.test.ts
-          deploy/telemetry-worker/test/pages.test.ts
-          src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx
-          src-server/services/__tests__/privacy-inventory.test.ts
-
       - name: Run full-regression phases
         timeout-minutes: 60
         env:
