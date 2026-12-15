@@ -1366,6 +1366,9 @@ describe('gallery relevance for the PR gallery check (#2428)', () => {
     'tests/helpers/screenshot-capture-sequence.ts',
     'tests/screenshots.baseline.json',
     'tests/screenshots.baseline/plugins.png',
+    'scripts/gallery-pr-selection.mjs',
+    'scripts/classify-ci-change.mjs',
+    'scripts/unknown-policy-gate.mjs',
     'scripts/run-e2e-suite.mjs',
     'scripts/screenshot-diff.mjs',
     'src-desktop/tauri.conf.json',
@@ -1397,6 +1400,9 @@ describe('gallery relevance for the PR gallery check (#2428)', () => {
     'src-ui/src/lib/format.test.ts',
     'src-server/routes/plugins.test.ts',
     'scripts/__tests__/screenshot-diff.test.ts',
+    'scripts/local-grant-inventory.mjs',
+    'scripts/verification-policy-gate.mjs',
+    'scripts/pr-ci-supersession.mjs',
     'tests/some-journey.spec.ts',
   ])('skips the capture for %s', (changedPath) => {
     expect(classifyGalleryChangedPaths([changedPath]).relevant).toBe(false);

@@ -250,6 +250,17 @@ const GALLERY_IRRELEVANT_PREFIXES = Object.freeze([
   '.veritas/',
   'fallow-baselines/',
 ]);
+// CI controllers and policy checks have no runtime or capture callers.
+// Keep this exact: the selector, classifier and Gallery tooling are inputs.
+const GALLERY_CI_ONLY = new Set([
+  'scripts/actionlint-gate.mjs',
+  'scripts/ci-workflow-governance.mjs',
+  'scripts/local-grant-inventory.mjs',
+  'scripts/pr-ci-supersession.mjs',
+  'scripts/pr-heavy-checks-decision.mjs',
+  'scripts/source-verification-policy.mjs',
+  'scripts/verification-policy-gate.mjs',
+]);
 const GALLERY_DESKTOP_INPUTS = new Set(['src-desktop/tauri.conf.json']);
 const GALLERY_CAPTURE_SPEC = 'tests/screenshots.spec.ts';
 const TEST_ONLY_SOURCE =
@@ -257,6 +268,7 @@ const TEST_ONLY_SOURCE =
 
 function isGalleryInput(changedPath) {
   if (GALLERY_WORKFLOWS.has(changedPath)) return true;
+  if (GALLERY_CI_ONLY.has(changedPath)) return false;
   if (changedPath.startsWith('.github/')) return false;
   if (
     GALLERY_IRRELEVANT_PREFIXES.some((prefix) => changedPath.startsWith(prefix))
