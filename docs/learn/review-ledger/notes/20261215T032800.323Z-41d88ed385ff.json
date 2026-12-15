@@ -1,0 +1,87 @@
+{
+  "revision": "31df3c20a436dfe9052866f39229a6c3ccada1aa",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Confirmed that the new listing facts owner also seeds cold conversation activity. Last tool and open turn reads share the listing transaction. Point reads and transaction-bound fallback still use the same queries synchronously.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/session-listing-facts.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Compared open-turn and latest-tool SQL before and after the move. Both retain invocation filtering, tool bounds, the original trigger and order, and use the same reader on the owning connection. Persistence, claim authority, migration and monitoring contracts stay unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified that the listing supplies only unseeded activity IDs and the validated snapshot to the activity projection. Request and response contracts, permission checks and ongoing event delivery remain with their current owners.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map against commit observation, lineage and lazy seeding. Priming reuses worker lineage and tool results and skips live threads. The projection still owns the in-memory fold and invalidation.","inputs":["src-server/services/orchestration/conversation-turn-activity.ts"]}
+  ]
+}
