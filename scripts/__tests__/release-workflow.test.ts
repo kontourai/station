@@ -238,7 +238,9 @@ describe('frozen stable client-build provenance', () => {
       'Verify every Linux package carries the exact preflight provenance bytes',
     );
     expect(linuxVerify.run).toContain('dpkg-deb --fsys-tarfile');
-    expect(linuxVerify.run).toContain('rpm2cpio');
+    expect(linuxVerify.run).toContain(
+      'rpm -K "$rpm"\nbsdtar -xf "$rpm" -C "$rpm_root"',
+    );
     expect(linuxVerify.run).toContain('--appimage-extract');
     expect(
       linuxVerify.run.match(/release-client-build-provenance\.mjs verify/g),
@@ -248,7 +250,7 @@ describe('frozen stable client-build provenance', () => {
         typeof step.run === 'string' &&
         step.run.includes('sudo apt-get install -y'),
     );
-    expect(linuxDependencies?.run).toContain('rpm2cpio cpio');
+    expect(linuxDependencies?.run).toContain('rpm libarchive-tools');
 
     const androidJob = workflowJob(release, 'android');
     // apkanalyzer fails on a bundle (#2473); the AAB goes through a
@@ -1607,6 +1609,12 @@ describe('native release workflow topology', () => {
         `linux=station-nightly-desktop-linux-x86_64.${ext}=cohort/cohort-linux/`,
       );
     }
+    expect(
+      job.steps?.some((step) => step.run?.includes('rpm libarchive-tools')),
+    ).toBe(true);
+    expect(build.run).toContain(
+      'rpm -K "$base.rpm"\nbsdtar -xf "$base.rpm" -C "$RUNNER_TEMP/rpm"',
+    );
     expect(build.run).toContain('--appimage-extract');
     expect(build.run).toContain(
       'verify --source-sha "$GITHUB_SHA" --expected "$RUNNER_TEMP/linux-build.json" --actual "$manifest"',

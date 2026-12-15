@@ -501,7 +501,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
       - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
         with: { targets: x86_64-unknown-linux-gnu }
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libjavascriptcoregtk-4.1-dev rpm2cpio cpio
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libjavascriptcoregtk-4.1-dev rpm libarchive-tools
       - run: npm run dependencies:ci
       - run: npm run build:sdk && npm run build:connect
       - name: Stage the preflight-bound native client provenance bytes
@@ -561,7 +561,9 @@ jobs:
           rpm=$(find "$bundle_root/rpm" -maxdepth 1 -type f -name '*.rpm' -print -quit)
           rpm_root="$RUNNER_TEMP/station-rpm-provenance"
           mkdir -p "$rpm_root"
-          rpm2cpio "$rpm" | (cd "$rpm_root" && cpio -idmu --quiet)
+          # Jammy's rpm2cpio requires an archive size tag Tauri's RPMs omit.
+          rpm -K "$rpm"
+          bsdtar -xf "$rpm" -C "$rpm_root"
           rpm_manifest=$(find "$rpm_root" -type f -name station-build.json -print)
           test "$(printf '%s\n' "$rpm_manifest" | sed '/^$/d' | wc -l | tr -d ' ')" = 1
           node scripts/release-client-build-provenance.mjs verify --source-sha "$sha" --expected "$expected" --actual "$rpm_manifest"

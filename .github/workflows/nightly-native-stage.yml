@@ -546,7 +546,7 @@ jobs:
         with: { targets: x86_64-unknown-linux-gnu }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { workspaces: src-desktop, key: linux-nightly-x64 }
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libjavascriptcoregtk-4.1-dev rpm2cpio cpio
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libjavascriptcoregtk-4.1-dev rpm libarchive-tools
       - run: npm run dependencies:ci
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: 'nightly-cohort-plan-${{ github.run_id }}', path: cohort }
@@ -577,7 +577,9 @@ jobs:
           cp "$bundle"/appimage/*.AppImage.sig "$base.AppImage.sig"
           dpkg-deb -x "$base.deb" "$RUNNER_TEMP/deb"
           mkdir "$RUNNER_TEMP/rpm" "$RUNNER_TEMP/appimage"
-          rpm2cpio "$base.rpm" | (cd "$RUNNER_TEMP/rpm" && cpio -idmu --quiet)
+          # Jammy's rpm2cpio requires an archive size tag Tauri's RPMs omit.
+          rpm -K "$base.rpm"
+          bsdtar -xf "$base.rpm" -C "$RUNNER_TEMP/rpm"
           image="$PWD/$base.AppImage"
           (cd "$RUNNER_TEMP/appimage" && "$image" --appimage-extract >/dev/null)
           for root in "$RUNNER_TEMP/deb" "$RUNNER_TEMP/rpm" "$RUNNER_TEMP/appimage/squashfs-root"; do
