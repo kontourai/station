@@ -65,10 +65,23 @@
   min-width: 0;
 }
 .account-preferences {
+  max-width: 36rem;
   padding: 0 var(--k-space-4) var(--k-space-4);
   display: grid;
   gap: var(--k-space-3);
   margin-block-start: var(--k-space-3);
+}
+.account-preferences button[type="submit"] {
+  justify-self: start;
+}
+@container (min-width: 34rem) {
+  .account-preferences {
+    grid-template-columns: minmax(0, 1fr) 12rem;
+  }
+  .account-preferences
+    > :is(label[for="account-zone"], button, [role="status"]) {
+    grid-column: 1 / -1;
+  }
 }
 .account-preferences label {
   display: grid;
@@ -95,6 +108,7 @@
   font-size: var(--k-text-sm);
 }
 .account-banner h2 {
+  text-wrap: balance;
   font-size: var(--k-text-xl);
   line-height: 1.3;
 }
@@ -154,11 +168,15 @@
   color: var(--account-ink);
 }
 .account-workspace .account-links button {
+  padding-inline: 0;
   display: flex;
   justify-content: flex-start;
   gap: var(--k-space-3);
   border-top: 1px solid var(--k-line);
   border-radius: 0;
+}
+.account-links p svg {
+  flex: none;
 }
 .account-links button span {
   flex: 1;
@@ -292,6 +310,9 @@
 .account-identity .account-banner {
   border-radius: 0;
   border: 0;
+}
+.account-identity details {
+  container-type: inline-size;
 }
 .account-identity summary {
   min-height: 44px;

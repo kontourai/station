@@ -56,7 +56,9 @@ export function PersonalPreferences() {
             ))}
           </Select>
         </label>
-        <Button type="submit">Save profile</Button>
+        <Button variant="primary" type="submit">
+          Save profile
+        </Button>
         {notice && <span role="status">{notice}</span>}
       </form>
     </details>

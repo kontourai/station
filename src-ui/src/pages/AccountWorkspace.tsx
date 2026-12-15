@@ -4,6 +4,7 @@ import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
+import { ACCOUNT_TITLES } from '../components/header/utils';
 import {
   BellGlyph,
   FolderGlyph,
@@ -41,11 +42,7 @@ function section() {
 export function AccountWorkspace() {
   const { activeConnection } = useConnections();
   const page = useSyncExternalStore(navigationStore.subscribe, section);
-  const title = {
-    account: 'My account',
-    usage: 'Usage & insights',
-    access: 'Access & permissions',
-  }[page];
+  const title = ACCOUNT_TITLES[page];
   usePageHeader({ title, subtitle: '' });
   return (
     <PageHeaderScope>
