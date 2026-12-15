@@ -534,30 +534,20 @@ normal build prerequisite. See `src-desktop/icons/README.md`.
 
 ## Reviewed Tauri versions
 
-The earlier 2026-08-15 registry review is historical. The current checkout
-requests these direct versions; this list is not a claim that they remain the
-latest upstream releases:
+Check the requested Rust core, build tools and plugin versions in
+[Cargo.toml](../../src-desktop/Cargo.toml) and the JavaScript API, CLI and
+plugins in [package.json](../../package.json). For the versions a clean
+build resolves, check [Cargo.lock](../../src-desktop/Cargo.lock) and
+[pnpm-lock.yaml](../../pnpm-lock.yaml).
 
-- Rust `tauri` 2.12.1
-- Rust `tauri-build` 2.7.1
-- npm `@tauri-apps/api` `^2.12.4`
-- npm `@tauri-apps/cli` `^2.12.4`
+Keep the Rust core and JavaScript API on compatible minor releases.
+Compare each Rust plugin with its JavaScript package when updating either
+side. See [Tauri’s dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
 
-Tauri recommends keeping the JS API and Rust core on compatible minor lines;
-Station keeps the resolved pnpm and Cargo graphs in their lockfiles. The
-manifest ranges do not by themselves identify the installed npm package version. Check
-Tauri's
-[dependency update guide](https://v2.tauri.app/develop/updating-dependencies/)
-before changing either side.
-
-The Rust process, deep-link, updater, haptics, and notification plugins use
-the same minor lines as their npm packages. The notification plugin is pinned
-to Rust `=2.7.0` with npm `2.7.0`; the updater uses Rust `=2.14.0` and npm
-`2.14.0`. Matching versions satisfy the CLI version guard, while native build
-and runtime evidence remain separate.
-`tauri:context` checks the selected
-toolchain and configuration; those checks alone do not prove a packaged shell
-works.
+Run `npm run tauri:context -- --platform macos` on a Mac to check the
+toolchain and configuration. The report warns when the installed CLI and
+the pinned Rust core differ in major or minor version. Verify the packaged
+app separately on each target platform.
 
 ## Desktop Content Security Policy
 
