@@ -28,8 +28,14 @@
   color: var(--k-text);
   font-size: var(--k-text-sm);
 }
-.task-sharing__member-link {
-  gap: var(--k-space-1);
+.task-sharing > .button {
+  justify-self: end;
+}
+.task-sharing__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
 }
 .task-sharing__member-link input {
   width: 100%;

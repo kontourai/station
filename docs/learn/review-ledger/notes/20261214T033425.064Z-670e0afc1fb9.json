@@ -1,0 +1,61 @@
+{
+  "revision": "da077970f8ac6856d2a984a2d9639ea8b3722c87",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The Browser workspace link still leads to the guide covering server sessions and artifacts. The optional note is documented there.","inputs":["docs/README.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The historical adapter decision still applies. BrowserPane supplies a visibility flag to the existing annotation UI without changing the host or migration.","inputs":["docs/adr/0017-browser-preview-host.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The requested change travels with the annotation files. The pane continues using its existing live surface and introduces no event stream.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the BrowserPane call site. Client-side attachment metadata leaves the personal host, adapter and session ownership unchanged.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the chat draft, Task composer, Task plan and Browser entry points. They use the existing chat transport, Task records and original HTML reader, and Browser artifact intake. The module boundaries still hold.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/decisions/html-replies.md","note":"Checked the host menu and integration test. Draft actions stay outside the frame and retain the same Session and page reference. Pin, Keep and their permissions are unchanged.","inputs":["docs/decisions/html-replies.md","src-ui/src/components/chat/HtmlReplyActions.tsx"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The Browser guide adds a person-authored note to a capture. It grants no Agent browser or computer permission and the backend selection proposal is unchanged.","inputs":["docs/design/agent-interaction-capabilities.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The Browser host spike remains dated evidence. The new annotation metadata uses the current guide's attachment path without changing host acquisition.","inputs":["docs/design/browser-preview-host-spike.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The historical pane MVP and its pointer to the server-hosted replacement still apply. No mobile or loopback behavior follows from a note on a marked image.","inputs":["docs/design/browser-preview-pane-mvp.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the draft menu, bound reply prefill and composer tests. Editing and explicit Start or Send remain with the existing composers. The preview adds optional menu items.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"New chat still opens a draft and keeps setup and connection revalidation. The new actions only append text and are omitted for a paired target.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"ConversationBody adds a host-only draft action. The shell still owns placement and the same Board action pins a reference.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the host route condition, editable reply prerequisites, authority and page checks in ConversationBody. Draft changes use handleInputChange and the existing transport still owns sending.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked TaskRoomComposer and the recipient test. A writable room requires a selected Agent for these actions. A draft append dispatches nothing and the ordinary submit still takes the latest brief.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The Browser note requests a later check. It starts no action and records no replay result, so the replay design remains a proposal.","inputs":["docs/design/verified-action-replay.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/glossary.md","note":"BrowserPane still presents the same live surface under the same lease. A note is part of an annotation attachment and changes no control term.","inputs":["docs/glossary.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the additional Settings row. The existing preview instructions still refer to the same settings and do not grant extra tools or change efficiency defaults.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced the two preview switches through BrowserPane, selection, feedback and attachment intake. The annotation tests cover note inclusion, omission and erasure. No live browser session or provider was exercised.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserAnnotation.tsx","src-ui/src/workspace-panes/browser-pane/BrowserAnnotationFlow.tsx","src-ui/src/workspace-panes/browser-pane/__tests__/BrowserAnnotationFlow.test.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The registry lists Build guide as disabled by default, with matching settings copy and lifecycle record. The feature preview registry tests and documentation checker passed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The note is gated in BrowserSessionPane and travels with Browser annotation files. Device control, setup and capture remain separate.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The shared Task plan parser moved intact. Reviewed its TaskRoomRail call and Task page tests. Starter dispatch and inspection entry points stay the same.","inputs":["docs/guides/starter-work.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The registry adds one optional preview covering existing chat, Task and Browser journeys. The campaign inventory still separates optional features from defaults.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"PublishedHtmlReply still reads the original page with its scoped query. The draft menu adds no SDK operation and preserves pin and keep client contracts.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/PublishedHtmlReply.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The New chat and Task room entry points still use Start and an explicit agent request. Checked both enabled draft additions and default behavior in composer tests.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Matched the optional Build guide row to the default-off registry, draft actions, explicit Task memory saves, Browser attachment notes and workspace selection. Linked the user guide and checked the preview catalog.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","docs/user/html-replies.md","src-ui/src/components/build-guide/guide-requests.ts","src-ui/src/components/build-guide/TaskGuideActions.tsx","src-ui/src/components/build-guide/TaskBuildGuide.tsx","src-ui/src/components/build-guide/__tests__/TaskBuildGuide.test.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"ConversationBody still owns the bound draft and leaves sends with the conversation transport. Checked the UI ownership instructions and the conversation boundary gate.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Inspected the historical phone image and its caption. The closed start menu predates the optional draft items and remains an accurate historical comparison.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Inspected the phone redesign capture. Its closed menu shows the resting controls. Optional items inside the menu do not change the scope or provenance of this image.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

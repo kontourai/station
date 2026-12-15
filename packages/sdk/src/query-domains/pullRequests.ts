@@ -264,8 +264,13 @@ export function useOpenPullRequestMutation(
 ) {
   return useApiMutation(
     (input: PullRequestOpenInput) =>
-      request<PullRequest>(
-        withContext(`${provider}/${host}/${owner}/${repo}/open`, context),
+      request<
+        PullRequestResult<PullRequest> & { linkStatus?: 'linked' | 'unlinked' }
+      >(
+        withContext(
+          `${[provider, host, owner, repo].map(encodeURIComponent).join('/')}/open`,
+          context,
+        ),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -274,6 +279,7 @@ export function useOpenPullRequestMutation(
       ),
     {
       invalidateKeys: [
+        ...(context.thread ? [['conversation-pull-request-links']] : []),
         pullRequestsQueryKey(provider, host, `${owner}/${repo}`),
         ['checkout-pull-requests'],
         ['checkout-pull-request-page', context.project],

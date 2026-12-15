@@ -1,3 +1,4 @@
+import type { PullRequestFeedbackObservation } from '@kontourai/station-contracts/pull-request-feedback';
 import type {
   PullRequest,
   PullRequestCheck,
@@ -8,9 +9,12 @@ import type {
   PullRequestReviewCommentsObservation,
   PullRequestReviewInput,
   PullRequestReviewOutcome,
+  PullRequestReviewPart,
   PullRequestReviewSnapshot,
   PullRequestWriteAdmission,
 } from '@kontourai/station-contracts/pull-request-provider';
+
+import { actionsJobId } from './github-check-details.js';
 
 type Forge = 'github' | 'gitlab';
 type Json = Record<string, unknown>;
@@ -59,6 +63,7 @@ async function detail(
   ref: string,
   run: Run,
   withChecks = false,
+  part?: PullRequestReviewPart,
 ) {
   const repository = `${host}/${context.repository.owner}/${context.repository.name}`;
   const value = record(
@@ -73,7 +78,11 @@ async function detail(
                 '--repo',
                 repository,
                 '--json',
-                `number,url,title,body,state,author,headRefName,baseRefName,headRefOid,commits,reviews,comments,mergeable${withChecks ? ',statusCheckRollup' : ''}`,
+                part
+                  ? 'number,url,title,state,author,headRefName,baseRefName,headRefOid,mergeable,isDraft,reviewDecision,mergeStateStatus' +
+                    (part === 'conversation' ? ',body,reviews,comments' : '') +
+                    (withChecks ? ',statusCheckRollup' : '')
+                  : `number,url,title,body,state,author,headRefName,baseRefName,headRefOid,commits,reviews,comments,mergeable${withChecks ? ',statusCheckRollup' : ''}`,
               ]
             : [
                 'mr',
@@ -244,6 +253,16 @@ function readChecks(
           name,
           state,
           ...(group ? { group } : {}),
+          ...(item.status === 'WAITING' || item.conclusion === 'ACTION_REQUIRED'
+            ? { approvalRequired: true }
+            : {}),
+          ...(item.conclusion === 'STALE' ? { superseded: true } : {}),
+          ...(typeof item.isRequired === 'boolean'
+            ? { required: item.isRequired }
+            : {}),
+          ...(typeof item.title === 'string'
+            ? { excerpt: item.title.slice(0, 600) }
+            : {}),
           ...(url ? { url } : {}),
         });
       } else if (item.__typename === 'StatusContext') {
@@ -378,6 +397,65 @@ async function readReviewComments(
   };
 }
 
+export function checksFromObservation(
+  observation: PullRequestFeedbackObservation,
+): PullRequestReviewSnapshot {
+  const { identity, headSha, baseSha, observedAt, snapshot } = observation;
+  const checks: PullRequestCheck[] = [];
+  let partial = observation.checksTruncated;
+  for (const check of observation.checks) {
+    const state = check.completed
+      ? GITHUB_CONCLUSION[check.conclusion ?? '']
+      : 'pending';
+    if (!state) {
+      partial = true;
+      continue;
+    }
+    const url = httpsUrl(check.url);
+    const jobId = actionsJobId(identity, check);
+    checks.push({
+      ...(jobId ? { jobId } : {}),
+      name: check.name,
+      state,
+      required: check.required,
+      approvalRequired: check.approvalRequired,
+      excerpt: check.excerpt,
+      superseded: check.conclusion === 'STALE',
+      ...(url ? { url } : {}),
+    });
+  }
+  return {
+    part: 'checks',
+    headSha: sha(headSha),
+    baseSha: sha(baseSha),
+    observedAt,
+    landing: snapshot?.landing,
+    pullRequest: {
+      ...identity,
+      headSha,
+      baseSha,
+      url: observation.url,
+      nativeId: identity.ref,
+      title: snapshot?.title ?? `#${identity.ref}`,
+      body: null,
+      state: observation.state,
+      draft: observation.draft,
+      author: { login: observation.authorLogin ?? '' },
+      commits: observation.commitCount ?? 0,
+      sourceBranch: observation.headRefName,
+      targetBranch: observation.baseRefName,
+      comments: 0,
+      reviewStatus: observation.reviewDecision ?? 'NONE',
+      reviewDecision: snapshot?.reviewDecision,
+      mergeability: observation.mergeable,
+    },
+    checks: { state: 'available', checks, partial },
+    diff: { state: 'unavailable', reason: 'Open Files to load the diff.' },
+    discussion: [],
+    discussionPartial: true,
+  };
+}
+
 /** All reads use the same explicit forge identity; the checkout never supplies diff bytes. */
 export async function readPullRequestReview(
   forge: Forge,
@@ -386,109 +464,128 @@ export async function readPullRequestReview(
   ref: string,
   run: Run,
   normalize: (value: unknown, host: string) => PullRequest,
+  part?: PullRequestReviewPart,
 ): Promise<PullRequestReviewSnapshot> {
   const address = paths(forge, context, ref);
-  const first = await detail(forge, host, context, ref, run);
+  const first = await detail(
+    forge,
+    host,
+    context,
+    ref,
+    run,
+    part === 'checks',
+    part,
+  );
   const revision = revisions(forge, first);
-  let diff: PullRequestReviewSnapshot['diff'];
-  try {
-    const patch = (
-      await run(
-        forge === 'github'
-          ? [
-              'api',
-              address.detail,
-              '--hostname',
-              host,
-              '-H',
-              'Accept: application/vnd.github.diff',
-            ]
-          : ['api', `${address.detail}/raw_diffs`, '--hostname', host],
-      )
-    ).stdout;
-    diff =
-      Buffer.byteLength(patch, 'utf8') > 262_144
-        ? {
-            state: 'unavailable',
-            reason:
-              'This diff exceeds the in-app review size limit. Open it on the forge.',
-          }
-        : { state: 'available', patch, completeness: 'provider-output' };
-  } catch {
-    diff = {
-      state: 'unavailable',
-      reason:
-        'The provider could not supply this diff. Refresh or open it on the forge.',
-    };
-  }
+  const files = !part || part === 'files';
+  const conversation = !part || part === 'conversation';
+  let diff: PullRequestReviewSnapshot['diff'] = {
+    state: 'unavailable',
+    reason: 'Open Files to load the diff.',
+  };
+  if (files)
+    try {
+      const patch = (
+        await run(
+          forge === 'github'
+            ? [
+                'api',
+                address.detail,
+                '--hostname',
+                host,
+                '-H',
+                'Accept: application/vnd.github.diff',
+              ]
+            : ['api', `${address.detail}/raw_diffs`, '--hostname', host],
+        )
+      ).stdout;
+      diff =
+        Buffer.byteLength(patch, 'utf8') > 262_144
+          ? {
+              state: 'unavailable',
+              reason:
+                'This diff exceeds the in-app review size limit. Open it on the forge.',
+            }
+          : { state: 'available', patch, completeness: 'provider-output' };
+    } catch {
+      diff = {
+        state: 'unavailable',
+        reason:
+          'The provider could not supply this diff. Refresh or open it on the forge.',
+      };
+    }
   let partial = false;
   let values: Array<{ value: unknown; kind: 'comment' | 'review' }> = [];
-  if (forge === 'github') {
-    for (const [field, kind] of [
-      ['comments', 'comment'],
-      ['reviews', 'review'],
-    ] as const) {
-      if (!Array.isArray(first[field])) {
-        partial = true;
-        continue;
+  if (conversation) {
+    if (forge === 'github') {
+      for (const [field, kind] of [
+        ['comments', 'comment'],
+        ['reviews', 'review'],
+      ] as const) {
+        if (!Array.isArray(first[field])) {
+          partial = true;
+          continue;
+        }
+        const all = first[field] as unknown[];
+        if (all.length >= 100) partial = true;
+        values.push(...all.slice(-100).map((value) => ({ value, kind })));
       }
-      const all = first[field] as unknown[];
-      if (all.length >= 100) partial = true;
-      values.push(...all.slice(-100).map((value) => ({ value, kind })));
-    }
-  } else {
-    try {
-      const notes: unknown = JSON.parse(
-        (
-          await run([
-            'api',
-            `${address.detail}/notes?per_page=100&sort=desc&order_by=created_at`,
-            '--hostname',
-            host,
-          ])
-        ).stdout,
-      );
-      if (!Array.isArray(notes)) throw Error('Missing notes');
-      partial = notes.length >= 100;
-      values = notes.slice(0, 100).map((value) => ({ value, kind: 'comment' }));
-    } catch {
-      partial = true;
-    }
-    try {
-      const approvals = record(
-        JSON.parse(
+    } else {
+      try {
+        const notes: unknown = JSON.parse(
           (
             await run([
               'api',
-              `${address.detail}/approvals`,
+              `${address.detail}/notes?per_page=100&sort=desc&order_by=created_at`,
               '--hostname',
               host,
             ])
           ).stdout,
-        ),
-      );
-      if (!Array.isArray(approvals.approved_by))
-        throw Error('Missing approvals');
-      if (approvals.approved_by.length > 100) partial = true;
-      values.push(
-        ...approvals.approved_by.slice(0, 100).map((entry) => {
-          const approval = record(entry);
-          const user = record(approval.user);
-          if (!user.id) throw Error('Missing approver');
-          return {
-            kind: 'review' as const,
-            value: {
-              id: `approval:${user.id}`,
-              author: user,
-              body: '',
-              state: 'APPROVED',
-              createdAt: string(approval.approved_at),
-            },
-          };
-        }),
-      );
-    } catch {
-      partial = true;
+        );
+        if (!Array.isArray(notes)) throw Error('Missing notes');
+        partial = notes.length >= 100;
+        values = notes
+          .slice(0, 100)
+          .map((value) => ({ value, kind: 'comment' }));
+      } catch {
+        partial = true;
+      }
+      try {
+        const approvals = record(
+          JSON.parse(
+            (
+              await run([
+                'api',
+                `${address.detail}/approvals`,
+                '--hostname',
+                host,
+              ])
+            ).stdout,
+          ),
+        );
+        if (!Array.isArray(approvals.approved_by))
+          throw Error('Missing approvals');
+        if (approvals.approved_by.length > 100) partial = true;
+        values.push(
+          ...approvals.approved_by.slice(0, 100).map((entry) => {
+            const approval = record(entry);
+            const user = record(approval.user);
+            if (!user.id) throw Error('Missing approver');
+            return {
+              kind: 'review' as const,
+              value: {
+                id: `approval:${user.id}`,
+                author: user,
+                body: '',
+                state: 'APPROVED',
+                createdAt: string(approval.approved_at),
+              },
+            };
+          }),
+        );
+      } catch {
+        partial = true;
+      }
     }
   }
   const discussion: PullRequestReviewSnapshot['discussion'] = [];
@@ -520,29 +617,26 @@ export async function readPullRequestReview(
       partial = true;
     }
   }
-  const reviewComments = await readReviewComments(
-    forge,
-    host,
-    address.detail,
-    revision.head,
-    run,
-  );
+  const reviewComments = files
+    ? await readReviewComments(forge, host, address.detail, revision.head, run)
+    : undefined;
   // The closing read asks for checks too. When it fails, the review still
   // loads from a plain read with its checks unavailable, and only gh's own
   // refusal of the field blames gh's version. The plain read is kept even
   // after a timed-out (killed) read: it is the read that confirms the head
   // the diff was taken against, and nothing earlier can stand in for it.
-  let last: Json;
+  let last: Json = first;
   let checksRefused: string | undefined;
-  try {
-    last = await detail(forge, host, context, ref, run, true);
-  } catch (error) {
-    if (forge !== 'github') throw error;
-    last = await detail(forge, host, context, ref, run);
-    checksRefused = refusesStatusCheckRollup(error)
-      ? 'This gh cannot report checks (it predates the statusCheckRollup field). Update gh to see them.'
-      : 'The provider did not answer the checks read. Refresh to try again.';
-  }
+  if (files || (conversation && forge === 'gitlab'))
+    try {
+      last = await detail(forge, host, context, ref, run, !part, part);
+    } catch (error) {
+      if (forge !== 'github' || part) throw error;
+      last = await detail(forge, host, context, ref, run);
+      checksRefused = refusesStatusCheckRollup(error)
+        ? 'This gh cannot report checks (it predates the statusCheckRollup field). Update gh to see them.'
+        : 'The provider did not answer the checks read. Refresh to try again.';
+    }
   const latest = revisions(forge, last);
   if (latest.head !== revision.head || latest.base !== revision.base)
     throw new Error(
@@ -552,6 +646,7 @@ export async function readPullRequestReview(
   if (pullRequest.ref !== ref)
     throw new Error('The provider returned a different pull request.');
   return {
+    ...(part ? { part } : {}),
     pullRequest: {
       ...pullRequest,
       repository: {
@@ -568,9 +663,12 @@ export async function readPullRequestReview(
     ),
     discussionPartial: partial,
     // From the closing read: the same head the diff was confirmed against.
-    checks: checksRefused
-      ? { state: 'unavailable', reason: checksRefused }
-      : readChecks(forge, last, revision.head),
+    checks:
+      part && part !== 'checks'
+        ? undefined
+        : checksRefused
+          ? { state: 'unavailable', reason: checksRefused }
+          : readChecks(forge, last, revision.head),
     reviewComments,
   };
 }

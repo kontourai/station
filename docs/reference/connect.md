@@ -645,9 +645,14 @@ recorded in metrics. A denial stops requester polling with a specific,
 non-secret-bearing result. After approval,
 the browser receives the durable HttpOnly device session described below.
 
-When no browser is trusted yet, the waiting screen includes a local operator
-command containing only the short-lived request ID. Run it in a terminal on the
-Station host or over SSH. Approve prompts for the number shown on the device.
+An invited guest sees the browser name and six-digit number. The operator
+[reviews that account request](../guides/operator-passkeys.md#change-device-access-from-the-browser)
+in Devices. The guest does not need a terminal.
+
+For personal pairing when no browser is trusted yet, the waiting screen
+includes a local operator command containing only the short-lived request ID.
+Run it in a terminal on the Station host or over SSH. Approve prompts for the
+number shown on the device.
 
 ```bash
 station environment access list

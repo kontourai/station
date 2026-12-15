@@ -78,6 +78,110 @@ function app(
     }),
   };
 }
+test.each([
+  'linked',
+  'disabled',
+  'no thread',
+  'revoked',
+  'wrong repository',
+  'store error',
+])('create and link to the initiating chat: %s', async (scenario) => {
+  const { provider } = app('operator');
+  let current = true;
+  const linkOpened = vi.fn(async () => {
+    if (scenario === 'store error') throw Error('storage unavailable');
+  });
+  const routes = createPullRequestRoutes(() => [provider], context, {
+    operatorIdentityForRequest: () => 'operator',
+    isRequestPrincipalCurrent: () => current,
+    workspaceEnabled: () => scenario !== 'disabled',
+    linkOpened,
+  });
+  const identity = {
+    provider: 'github',
+    host: 'github.com',
+    repository: {
+      owner: 'o',
+      name: scenario === 'wrong repository' ? 'other' : 'r',
+    },
+    ref: '31',
+  };
+  provider.openPullRequest.mockImplementation(async () => {
+    current = scenario !== 'revoked';
+    return {
+      ...(await provider.getAvailability()),
+      data: { ...identity, title: 'Created' },
+    };
+  });
+  const response = await routes.request(
+    '/github/github.com/o/r/open?project=p' +
+      (scenario === 'no thread' ? '' : '&thread=s1'),
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Created' }),
+    },
+  );
+  expect(response.status).toBe(200);
+  expect(provider.openPullRequest).toHaveBeenCalledExactlyOnceWith(
+    (await context()).context,
+    { title: 'Created' },
+  );
+  const body = (await response.json()) as { data: { linkStatus?: string } };
+  expect(body.data.linkStatus).toBe(
+    ['disabled', 'no thread'].includes(scenario)
+      ? undefined
+      : scenario === 'linked'
+        ? 'linked'
+        : 'unlinked',
+  );
+  if (scenario === 'linked' || scenario === 'store error')
+    expect(linkOpened).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Request),
+      's1',
+      identity,
+      'operator',
+    );
+  else expect(linkOpened).not.toHaveBeenCalled();
+});
+
+test.each(['operator', 'disabled', 'viewer', 'revoked', 'bad job'])(
+  'check details require the current operator and preview: %s',
+  async (scenario) => {
+    const { provider } = app('operator');
+    let current = true;
+    provider.getCheckDetails = vi.fn(async () => {
+      current = scenario !== 'revoked';
+      return {
+        ...(await provider.getAvailability()),
+        data: { log: 'private' },
+      };
+    });
+    const routes = createPullRequestRoutes(() => [provider], context, {
+      operatorIdentityForRequest: () =>
+        scenario === 'viewer' ? undefined : 'operator',
+      workspaceEnabled: () => scenario !== 'disabled',
+      isRequestPrincipalCurrent: () => current,
+    });
+    const response = await routes.request(
+      '/github/github.com/o/r/42/review?project=p&part=checks&head=' +
+        'a'.repeat(40) +
+        '&job=' +
+        (scenario === 'bad job' ? '123/456' : '123'),
+    );
+    expect(response.status).toBe(
+      scenario === 'operator' ? 200 : scenario === 'bad job' ? 400 : 403,
+    );
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect((await response.text()).includes('private')).toBe(
+      scenario === 'operator',
+    );
+    expect(provider.getCheckDetails).toHaveBeenCalledTimes(
+      ['operator', 'revoked'].includes(scenario) ? 1 : 0,
+    );
+  },
+);
+
 describe('pull request operator gate', () => {
   test('routes an explicitly configured GitLab host to the GitLab adapter', async () => {
     vi.stubEnv('STATION_GITLAB_HOSTS', 'git.example.com');
@@ -577,6 +681,32 @@ describe('mounted pull request authority boundary', () => {
 });
 
 describe('revision-bound review routes', () => {
+  test('requests a named review section only after repository resolution', async () => {
+    const fixture = app('operator');
+    expect(
+      (
+        await fixture.app.request(
+          '/github/github.com/o/r/17/review?part=unknown',
+        )
+      ).status,
+    ).toBe(400);
+    expect(fixture.provider.getReviewSnapshot).not.toHaveBeenCalled();
+    expect(
+      (
+        await fixture.app.request(
+          '/github/github.com/o/r/17/review?part=checks',
+        )
+      ).status,
+    ).toBe(200);
+    expect(fixture.provider.getReviewSnapshot).toHaveBeenCalledWith(
+      expect.objectContaining({
+        repository: expect.objectContaining({ owner: 'o', name: 'r' }),
+      }),
+      '17',
+      'checks',
+    );
+  });
+
   test('reads a snapshot at the exact repository route and disables caching', async () => {
     const fixture = app('operator');
     const response = await fixture.app.request(

@@ -1,0 +1,37 @@
+{
+  "revision": "376f7a686f682f05dacdc8949fe2d5e57e1e57fa",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The operations context assigns verification membership to the scripts. The weekly jobs now exercise browser journeys, with no change to telemetry ownership, release policy or how verification is selected.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"The added test:ui:journeys script uses the documented npm run interface and the installed Playwright package. It changes no package manager, managed installation step, lifecycle hook or lockfile.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"The browser command is a direct caller of scripts/ui-journeys.mjs. The hygiene reporting entry points, unused-code classification and ownership marker rules remain unchanged.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the Gallery assertion, test evidence and host slot references. The phone sweep shares Gallery layout measurement. The browser command delegates execution to the existing E2E runner and does not change the pre-push gates or their budgets.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The added script launches the existing E2E runner with installed dependencies. No dependency, audit command, release advisory policy or dependency installation option changed.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"The optional browser checks reuse run-e2e-suite with isolated homes and ports. The existing developer bootstrap, focused verification, pre-push hooks and hosted qualification guidance still apply. The testing guide owns WebKit setup.","inputs":["docs/guides/development.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Settings still checks phone text size and reload with defaults and combined previews. The new shared helper reads back Station and device settings before invoking that same journey and restores the Station catalog in cleanup.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"The sole package script addition runs browser tests. It changes neither the graph export command nor the contract for source edges, freshness or ledger history.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the weekly matrix and npm command against the journey runner and the Playwright image inventory against the workflow test. Documented local browser setup, evidence and the focused Settings command. Existing verification schedules and fixture ownership still apply.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The new command checks rendered browser behavior. It leaves gate:ui-contracts, the copy ratchets, control vocabulary and CSS ownership checks unchanged.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"The runner writes browser observations into fresh browser-evidence directories. It does not create or promote a reusable verification receipt. The receipt schema, CLI commands and reuse contract are unchanged.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The original critical reporter still requires the PR smoke contract, unchanged source and one successful result per required case. Shared observations include the project browser. The monitor recognizes cancelled WebKit GET fetches as aborted reads and retains failures for writes, resource errors, HTTP 5xx and page errors.","inputs":["docs/testing/browser-smoke.md","scripts/critical-browser-reporter.mjs","tests/helpers/browser-health.ts"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide changes the browser image inventory and combined preview instructions. Its host pressure, verification schedule, fixture and mutation guidance linked from the scripts instructions is unchanged.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the testing guide additions for browser execution. They run against temporary Station instances and do not change server request scope, read batching rules or server verification guidance.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The combined-preview section linked by the UI instructions now explains how to repeat the browser jobs. Defaults, isolation, restored Station preferences and the distinction between browser and native evidence still apply.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The testing guide still requires the focused browser prerequisites and real observable outcomes. The added weekly command uses those prerequisites and the same suite runner. Fixture audit, failure handling and mutation obligations are unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

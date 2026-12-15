@@ -28,7 +28,15 @@
 
     "src-server/runtime/routes/runtime-routes.ts",
 
-    "src-ui/src/components/coding-layout/PullRequestGuide.css"
+    "src-ui/src/components/coding-layout/PullRequestGuide.css",
+
+    "src-ui/src/components/coding-layout/PullRequestsPanel.tsx",
+
+    "src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx",
+
+    "src-ui/src/components/coding-layout/PullRequestChecks.tsx",
+
+    "tests/conversation-pull-request-links.spec.ts"
   ],
 
   "checks": [
