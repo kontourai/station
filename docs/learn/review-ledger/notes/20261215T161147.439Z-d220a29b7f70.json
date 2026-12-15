@@ -1,0 +1,7 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"Verified the 30, 60 and 90 second shared classifier delays and the active, pending, skipped and sibling failure controls. Recovery still requires human intent and an unchanged head.","inputs":["docs/guides/releasing.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]}
+  ]
+}
