@@ -33,10 +33,11 @@ function messageIdentity(sessionId: string, message: ChatMessage): string {
 function sameProjectedData(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
   if (Array.isArray(left) && Array.isArray(right)) {
-    return (
-      left.length === right.length &&
-      left.every((value, index) => sameProjectedData(value, right[index]))
-    );
+    if (left.length !== right.length) return false;
+    for (let index = 0; index < left.length; index++) {
+      if (!sameProjectedData(left[index], right[index])) return false;
+    }
+    return true;
   }
   if (
     !left ||
@@ -47,43 +48,35 @@ function sameProjectedData(left: unknown, right: unknown): boolean {
     Object.getPrototypeOf(right) !== Object.prototype
   )
     return false;
-  const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every(
-      (key) =>
-        Object.hasOwn(right, key) &&
-        sameProjectedData(Reflect.get(left, key), Reflect.get(right, key)),
+  // Replayed tool payloads can contain many small records. Compare their
+  // own fields without allocating key arrays at each level.
+  let count = 0;
+  for (const key in left) {
+    if (!Object.hasOwn(left, key)) continue;
+    if (
+      !Object.hasOwn(right, key) ||
+      !sameProjectedData(Reflect.get(left, key), Reflect.get(right, key))
     )
-  );
+      return false;
+    count++;
+  }
+  for (const key in right) {
+    if (Object.hasOwn(right, key)) count--;
+  }
+  return count === 0;
 }
 
 function sameMessage(left: ChatMessage, right: ChatMessage): boolean {
-  return (
-    sameParts(left.contentParts, right.contentParts) &&
-    Object.keys(left).length === Object.keys(right).length &&
-    (Object.keys(left) as Array<keyof ChatMessage>).every(
-      (key) =>
-        Object.hasOwn(right, key) &&
-        (key === 'contentParts' ||
-          (key === 'provenance'
-            ? sameProjectedData(left[key], right[key])
-            : Object.is(left[key], right[key]))),
-    )
-  );
-}
-
-function sameParts(
-  left: ChatMessage['contentParts'],
-  right: ChatMessage['contentParts'],
-): boolean {
-  return (
-    left === right ||
-    (left !== undefined &&
-      right !== undefined &&
-      left.length === right.length &&
-      left.every((part, index) => sameProjectedData(part, right[index])))
-  );
+  if (left.content !== right.content) return false;
+  const keys = Object.keys(left) as Array<keyof ChatMessage>;
+  if (keys.length !== Object.keys(right).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(right, key)) return false;
+    if (Object.is(left[key], right[key])) continue;
+    if (key !== 'contentParts' && key !== 'provenance') return false;
+    if (!sameProjectedData(left[key], right[key])) return false;
+  }
+  return true;
 }
 
 /**

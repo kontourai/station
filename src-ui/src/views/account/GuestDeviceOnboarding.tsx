@@ -11,7 +11,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
-import { ArrowLeftGlyph, RefreshGlyph } from '../../components/icons/Glyph';
+import {
+  ArrowLeftGlyph,
+  FolderGlyph,
+  MonitorGlyph,
+  RefreshGlyph,
+} from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageRow } from '../../components/PageRow';
 import { PageFrameActions, useIsPageFramed } from '../../components/page-frame';
@@ -248,7 +253,8 @@ export function GuestDeviceOnboarding({
     return (
       <section className="account-entry__guest-access">
         {approvalRequired ? (
-          <p>
+          <p className="account-entry__approval">
+            <MonitorGlyph />
             Ask the Station owner to approve this browser to open your shared
             work.
           </p>
@@ -265,7 +271,7 @@ export function GuestDeviceOnboarding({
               setRequest({ clientInstanceId: randomCorrelationId() });
             }}
           >
-            Request access for this browser
+            Set up browser
           </Button>
         ) : (
           <Button onClick={() => void projects.refetch()}>Retry</Button>
@@ -310,8 +316,13 @@ export function GuestDeviceOnboarding({
     >
       {!focusedTask && selected && (
         <div className="account-entry__guest-heading">
-          <Button variant="ghost" tone="link" onClick={backToProjects}>
-            <ArrowLeftGlyph /> All shared Projects
+          <Button
+            variant="ghost"
+            tone="link"
+            aria-label="All shared Projects"
+            onClick={backToProjects}
+          >
+            <ArrowLeftGlyph /> Projects
           </Button>
           <IconButton
             aria-label="Refresh Project"
@@ -383,6 +394,7 @@ export function GuestDeviceOnboarding({
                   }}
                 >
                   <PageRow
+                    icon={<FolderGlyph />}
                     className={
                       project === returnProject
                         ? 'account-entry__choice account-entry__choice--return'
@@ -453,38 +465,36 @@ export function GuestDeviceOnboarding({
             <SkeletonList count={1} label="Reading Project details" />
           )}
           {!focusedTask && detail.isSuccess && (
-            <>
-              <ToolLibraryClientContext.Provider
-                value={{
+            <ToolLibraryClientContext.Provider
+              value={{
+                apiBase,
+                principalId,
+                options: { authentication: 'omit' },
+              }}
+            >
+              <details className="account-entry__account">
+                <summary>My access</summary>
+                <MyAccessPanel />
+              </details>
+              {detail.data.description && <p>{detail.data.description}</p>}
+              <GuestAdministration
+                key={JSON.stringify([
                   apiBase,
                   principalId,
-                  options: { authentication: 'omit' },
+                  detail.data.id,
+                  detail.data.slug,
+                ])}
+                project={detail.data}
+                principalId={principalId}
+                onAccessLost={() => {
+                  openWork();
+                  setNotice(
+                    'Shared Project access changed. Projects refreshed.',
+                  );
+                  void projects.refetch();
                 }}
-              >
-                <details>
-                  <summary>My access</summary>
-                  <MyAccessPanel />
-                </details>
-                {detail.data.description && <p>{detail.data.description}</p>}
-                <GuestAdministration
-                  key={JSON.stringify([
-                    apiBase,
-                    principalId,
-                    detail.data.id,
-                    detail.data.slug,
-                  ])}
-                  project={detail.data}
-                  principalId={principalId}
-                  onAccessLost={() => {
-                    openWork();
-                    setNotice(
-                      'Shared Project access changed. Projects refreshed.',
-                    );
-                    void projects.refetch();
-                  }}
-                />
-              </ToolLibraryClientContext.Provider>
-            </>
+              />
+            </ToolLibraryClientContext.Provider>
           )}
         </section>
       )}

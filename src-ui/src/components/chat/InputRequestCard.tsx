@@ -4,6 +4,7 @@ import type {
   InputRequestForm,
 } from '@kontourai/station-contracts/input-request';
 import {
+  HARNESS_QUESTION_MESSAGE,
   inputRequestContentProblems,
   inputRequestFieldLabel,
 } from '@kontourai/station-shared/input-request';
@@ -135,6 +136,7 @@ export function InputRequestCard({
   draftKey,
   planReview = false,
   withinReview = false,
+  guided = false,
   onRespond,
 }: {
   form: InputRequestForm;
@@ -144,6 +146,7 @@ export function InputRequestCard({
    */
   planReview?: boolean;
   withinReview?: boolean;
+  guided?: boolean;
   /**
    * Saves the non-secret answers on this device under this key while the
    * request is open. Absent: nothing is saved.
@@ -159,6 +162,11 @@ export function InputRequestCard({
   const [draft, setDraft] = useState<InputRequestDraft>(() =>
     initialDraft(form),
   );
+  const [step, setStep] = useState(0);
+  const fields = form.body.fields;
+  const stepped = guided && fields.length > 1;
+  // The final step is the full editable form. Only that step sends.
+  const current = stepped ? fields[step] : undefined;
   const [pending, setPending] = useState<InputRequestAction>();
   const [done, setDone] = useState<InputRequestAction>();
   const [error, setError] = useState<string>();
@@ -230,12 +238,29 @@ export function InputRequestCard({
     }));
   };
 
+  const showStep = (index: number) => {
+    focusField.current = (fields[index] ?? fields[0]).name;
+    setStep(index);
+    setError(undefined);
+    setFieldErrors(fieldMap());
+  };
+
   const respond = async (action: InputRequestAction) => {
     if (pending || done) return;
     let content: InputRequestContent | undefined;
     if (action === 'accept') {
       const candidate = contentFromDraft(form, draft);
       const problems = inputRequestContentProblems(form, candidate);
+      if (current) {
+        const problem = problems.fields[current.name];
+        if (problem) {
+          focusField.current = current.name;
+          setFieldErrors(withField(fieldMap<string>(), current.name, problem));
+        } else {
+          showStep(step + 1);
+        }
+        return;
+      }
       const first = form.body.fields.find(
         (field) => problems.fields[field.name],
       );
@@ -425,35 +450,47 @@ export function InputRequestCard({
       );
     }
     const numeric = field.kind === 'number' || field.kind === 'integer';
+    const control = {
+      ref: register(field, true),
+      id: fieldId(field),
+      'aria-required': field.required,
+      'aria-invalid': invalid(field),
+      'aria-describedby': describedBy(field),
+      autoComplete: 'off',
+      value: typeof value === 'string' ? value : '',
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+        update(field.name, event.target.value),
+    };
     return (
       <div key={field.name} className="input-request-card__field">
         <label htmlFor={fieldId(field)}>{label(field)}</label>
         {description(field)}
-        <input
-          ref={register(field, true)}
-          id={fieldId(field)}
-          type={inputType(field)}
-          {...(numeric
-            ? {
-                step: field.kind === 'integer' ? 1 : 'any',
-                ...(field.minimum !== undefined ? { min: field.minimum } : {}),
-                ...(field.maximum !== undefined ? { max: field.maximum } : {}),
-                inputMode:
-                  field.kind === 'integer'
-                    ? ('numeric' as const)
-                    : ('decimal' as const),
-              }
-            : {})}
-          {...(field.kind === 'string' && field.format === 'date-time'
-            ? { placeholder: '2026-10-05T09:30:00Z' }
-            : {})}
-          aria-required={field.required}
-          aria-invalid={invalid(field)}
-          aria-describedby={describedBy(field)}
-          autoComplete="off"
-          value={typeof value === 'string' ? value : ''}
-          onChange={(event) => update(field.name, event.target.value)}
-        />
+        {guided && field.kind === 'string' && !field.secret && !field.format ? (
+          <textarea {...control} rows={2} />
+        ) : (
+          <input
+            {...control}
+            type={inputType(field)}
+            {...(numeric
+              ? {
+                  step: field.kind === 'integer' ? 1 : 'any',
+                  ...(field.minimum !== undefined
+                    ? { min: field.minimum }
+                    : {}),
+                  ...(field.maximum !== undefined
+                    ? { max: field.maximum }
+                    : {}),
+                  inputMode:
+                    field.kind === 'integer'
+                      ? ('numeric' as const)
+                      : ('decimal' as const),
+                }
+              : {})}
+            {...(field.kind === 'string' && field.format === 'date-time'
+              ? { placeholder: '2026-10-05T09:30:00Z' }
+              : {})}
+          />
+        )}
         {fieldError(field)}
       </div>
     );
@@ -477,9 +514,17 @@ export function InputRequestCard({
       if (!event.repeat) event.currentTarget.requestSubmit();
     }
   };
+  const progress = stepped
+    ? current
+      ? `Question ${step + 1} of ${fields.length}`
+      : 'Review answers'
+    : sourceLabel(form, planReview);
   const body = (
     <>
       {form.message &&
+        (!guided ||
+          (form.message !== HARNESS_QUESTION_MESSAGE &&
+            form.message !== inputRequestFieldLabel(current ?? fields[0]))) &&
         // An engine's own text renders as its chat answers do (Markdown, no
         // raw HTML); a tool server's message stays plain text.
         (form.source.startsWith('harness:') ? (
@@ -489,13 +534,15 @@ export function InputRequestCard({
         ) : (
           <p className="input-request-card__message">{form.message}</p>
         ))}
-      <p className="input-request-card__provenance">
-        Your answer goes to {form.requester}. Share only what you would give it
-        directly.
-      </p>
+      {!guided && (
+        <p className="input-request-card__provenance">
+          Your answer goes to {form.requester}. Share only what you would give
+          it directly.
+        </p>
+      )}
       <fieldset disabled={!!pending} className="input-request-card__fields">
         <legend className="sr-only">{form.requester} form</legend>
-        {form.body.fields.map(renderField)}
+        {current ? renderField(current) : fields.map(renderField)}
       </fieldset>
       {error && <p role="alert">{error}</p>}
       {Object.keys(fieldErrors).length > 0 && (
@@ -525,20 +572,31 @@ export function InputRequestCard({
             : ''}
     </span>
   ) : null;
+  const canGoBack = stepped && step > 0;
   const actions = (
     <ActionRow
       className="input-request-card__actions"
       overflowLabel="More answer options"
       secondary={
-        <Button
-          variant="secondary"
-          disabled={!!pending}
-          pending={pending === 'decline'}
-          pendingLabel="Declining…"
-          onClick={() => void respond('decline')}
-        >
-          Decline
-        </Button>
+        canGoBack ? (
+          <Button
+            variant="secondary"
+            disabled={!!pending}
+            onClick={() => showStep(step - 1)}
+          >
+            Back
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            disabled={!!pending}
+            pending={pending === 'decline'}
+            pendingLabel="Declining…"
+            onClick={() => void respond('decline')}
+          >
+            Decline
+          </Button>
+        )
       }
       primary={
         <Button
@@ -549,10 +607,20 @@ export function InputRequestCard({
           pending={pending === 'accept'}
           pendingLabel="Sending…"
         >
-          Send
+          {current ? (step === fields.length - 1 ? 'Review' : 'Next') : 'Send'}
         </Button>
       }
       overflow={[
+        ...(canGoBack
+          ? [
+              {
+                key: 'decline',
+                label: 'Decline',
+                disabled: !!pending,
+                onSelect: () => void respond('decline'),
+              },
+            ]
+          : []),
         {
           key: 'cancel',
           label: 'Cancel without answering',
@@ -569,7 +637,13 @@ export function InputRequestCard({
       <>
         <RequestCard
           asker={title}
-          question={form.message || inputRequestFieldLabel(form.body.fields[0])}
+          question={
+            guided
+              ? stepped && !current
+                ? progress
+                : inputRequestFieldLabel(current ?? fields[0])
+              : form.message || inputRequestFieldLabel(fields[0])
+          }
           state={done ? CARD_STATE[done] : 'pending'}
           onAnswer={sheet.show}
           triggerRef={sheet.triggerRef}
@@ -582,7 +656,7 @@ export function InputRequestCard({
         {sheet.open && (
           <RequestSheet
             title={title}
-            subtitle={sourceLabel(form, planReview)}
+            subtitle={<span aria-live="polite">{progress}</span>}
             onDismiss={sheet.dismiss}
             returnFocusTarget={sheet.triggerRef.current}
             actions={actions}
@@ -590,6 +664,7 @@ export function InputRequestCard({
             <form
               id={formId}
               className="input-request-card"
+              data-guided={guided || undefined}
               aria-label={`Answer ${form.requester}`}
               noValidate
               onSubmit={submit}
@@ -606,14 +681,15 @@ export function InputRequestCard({
   return (
     <form
       className="input-request-card"
+      data-guided={guided || undefined}
       aria-label={`Answer ${form.requester}`}
       noValidate
       onSubmit={submit}
       onKeyDown={onKeyDown}
     >
       <div className="input-request-card__heading">
-        <strong>{title}</strong>
-        <span>{sourceLabel(form, planReview)}</span>
+        <strong>{guided ? `Answer ${form.requester}` : title}</strong>
+        <span aria-live="polite">{progress}</span>
       </div>
       {body}
       <div className="input-request-card__footer">

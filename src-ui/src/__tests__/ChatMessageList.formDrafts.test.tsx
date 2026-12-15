@@ -119,7 +119,8 @@ function controls(title = 'Review') {
   if (!formElement) throw new Error('Expected a chat-native form');
   return within(formElement);
 }
-function fill(title = 'Review', value = 'casey') {
+async function fill(title = 'Review', value = 'casey') {
+  await screen.findByRole('heading', { name: title });
   const ui = controls(title);
   fireEvent.change(ui.getByRole('textbox', { name: /Reviewer/ }), {
     target: { value },
@@ -146,7 +147,7 @@ test.each(['supplied', 'generated'])(
     stream.parts = parts;
     const chat = session(chatKey, parts, true);
     const rendered = render(view(chat));
-    fill();
+    await fill();
     const streamingInput = controls().getByRole('textbox', {
       name: /Reviewer/,
     });
@@ -211,8 +212,8 @@ test('isolates repeated supplied IDs by result and block occurrence, and keeps d
     part('result-b', { ...form, title: 'Third review' }),
   ];
   const rendered = render(view(session('isolation', parts)));
-  fill();
-  fill('Second review', 'robin');
+  await fill();
+  await fill('Second review', 'robin');
   expect(
     (
       controls('Third review').getByRole('textbox', {
@@ -261,7 +262,7 @@ test.each(['false', 'rejected'])(
     );
     const chat = session(`unconfirmed-${outcome}`, [part(`result-${outcome}`)]);
     const rendered = render(view(chat));
-    fill();
+    await fill();
     fireEvent.click(controls().getByRole('button', { name: 'Submit' }));
     expect(
       (
@@ -309,7 +310,7 @@ test.each(['false', 'rejected'])(
 test('isolates Station connections, and closing a chat retires drafts without a late send restoring them', async () => {
   const chat = session('closed', [part('result-closed')]);
   const rendered = render(view(chat));
-  fill();
+  await fill();
   connection.apiBase = 'http://localhost:3243';
   rendered.rerender(view(chat, 'other-station'));
   expect(
@@ -354,7 +355,7 @@ test('restores an editable form on definite refusal, then locks acknowledged que
   const rendered = render(
     view(session('admission', [part('result-admission')])),
   );
-  fill();
+  await fill();
   fireEvent.click(controls().getByRole('button', { name: 'Submit' }));
   await waitFor(() =>
     expect(
@@ -403,7 +404,7 @@ test('a later sender Retry acknowledgement settles the same unconfirmed form aft
   );
   const chat = session('retry-ack', [part('result-retry-ack')]);
   const rendered = render(view(chat));
-  fill();
+  await fill();
   fireEvent.click(controls().getByRole('button', { name: 'Submit' }));
   await waitFor(() =>
     expect(
@@ -433,7 +434,7 @@ test('retires an old recovery action before dispatch when a fresh submission suc
   );
   const chat = session('stale-retry', [part('result-stale-retry')]);
   const rendered = render(view(chat));
-  fill();
+  await fill();
   fireEvent.click(controls().getByRole('button', { name: 'Submit' }));
   await waitFor(() =>
     expect(

@@ -27,6 +27,7 @@ vi.mock('../BrowserAnnotation', () => ({
           type="button"
           onClick={() =>
             props.onAttach({
+              feedback: 'Disable until ready',
               picked: pickedState.value,
               marks: [
                 {
@@ -128,6 +129,7 @@ it('hands the image and its structured viewport marks to the same conversation i
   render(
     <QueryClientProvider client={new QueryClient()}>
       <BrowserAnnotationFlow
+        feedbackEnabled
         stageRef={createRef<HTMLDivElement>()}
         record={record}
         api={api}
@@ -152,7 +154,9 @@ it('hands the image and its structured viewport marks to the same conversation i
   const json = JSON.parse(text);
   expect(json).not.toHaveProperty('url');
   expect(json).not.toHaveProperty('picked');
+  expect(json).not.toHaveProperty('verification');
   expect(json).toMatchObject({
+    requestedChange: 'Disable until ready',
     browserSessionId: 'bs_test',
     generation: 1,
     coordinateSpace: 'viewport',
@@ -245,8 +249,11 @@ it('captures the viewport before marking and includes it alongside an element cr
     reader.readAsText(files[2]!);
   });
   const json = JSON.parse(text);
+  expect(json).not.toHaveProperty('requestedChange');
+  expect(json).not.toHaveProperty('verification');
   expect(json).not.toHaveProperty('url');
   expect(json).not.toHaveProperty('picked');
+  expect(json).not.toHaveProperty('verification');
   expect(json).toMatchObject({
     coordinateSpace: 'viewport',
     cropOrigin: { x: 12, y: 20 },

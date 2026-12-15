@@ -120,13 +120,13 @@ import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import { HtmlReplyChoiceDraftContext } from '../chat/ChatInteractionContexts';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
-import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
@@ -1707,6 +1707,9 @@ function LiveConversationBody({
     return {
       conversationId: activeSession.conversationId ?? activeSession.id,
       sessionId: activeSession.currentSessionId ?? activeSession.id,
+      draftReferences:
+        visibilityFlags.has('draft-references') &&
+        (!station || station.routeKind === 'host'),
       prefill(choice, page) {
         if (
           station?.isCurrent() === false ||
@@ -1718,7 +1721,10 @@ function LiveConversationBody({
           !chatInput.textareaRef.current
         )
           return false;
-        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const selection =
+          typeof choice === 'string'
+            ? choice
+            : `I choose ${choice.label} (${choice.id}).`;
         const draft = inputRef.current;
         chatInput.handleInputChange(
           draft ? `${draft}\n\n${selection}` : selection,
@@ -1731,6 +1737,7 @@ function LiveConversationBody({
     >;
   }, [
     agent,
+    visibilityFlags,
     sendQueuedForUploads,
     callerMayContinue,
     recoveryOpen,

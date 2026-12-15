@@ -946,6 +946,14 @@ conversation here. The sending side is the
 [peer chat routes](../../../src-server/routes/environments/peer-chat-routes.ts)'
 `conversation-handoffs` leaf, which reads history through
 `ConversationLineage.readConversationCarriedMessages`.
+The [source check](../../../src-server/services/orchestration/conversation-station-handoff.ts)
+requires a settled Session eligible for another turn. Pending sends, uncertain
+provider starts and queued follow-ups hold the handoff. The source checks the
+destination's public handshake without a credential, then rechecks read access,
+the ordered Session IDs and each Session's event sequence before sending the
+copy. A new turn invalidates the copy even if it finished during the handshake.
+The original conversation remains independent. The destination starts a new
+provider Session only when the client sends the first message.
 
 Native-fork persistence has a separate, fail-closed recovery boundary. Its
 [private SQLite intent](../../../src-server/services/orchestration/event-store.ts)

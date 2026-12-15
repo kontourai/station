@@ -4,6 +4,53 @@ import {
   normalizeGitHubPullRequest,
 } from '../github-pull-request-provider.js';
 
+import recorded from './fixtures/github-feedback-observation.json' with {
+  type: 'json',
+};
+
+test('two check readers share the same observation, with no diff and no review text in the response', async () => {
+  const transport = vi.fn(async (args: string[]) => ({
+    stdout: args[1] === 'graphql' ? JSON.stringify(recorded) : '',
+  }));
+  const provider = new GitHubPullRequestProvider(transport);
+  const checkout = {
+    ...context,
+    repository: {
+      owner: 'acme',
+      name: 'widgets',
+      remote: 'https://github.com/acme/widgets.git',
+    },
+  };
+  const [a, b] = await Promise.all([
+    provider.getReviewSnapshot(checkout, '42', 'checks'),
+    provider.getReviewSnapshot(checkout, '42', 'checks'),
+  ]);
+  if (!('data' in a) || !('data' in b))
+    throw Error('Missing check observation');
+  expect(a.data).toMatchObject({
+    part: 'checks',
+    diff: { state: 'unavailable' },
+    discussion: [],
+    checks: {
+      state: 'available',
+      checks: expect.arrayContaining([
+        expect.objectContaining({ required: true }),
+      ]),
+    },
+  });
+  expect(a.data).toEqual(b.data);
+  expect(
+    transport.mock.calls.filter(([args]) =>
+      args.join(' ').includes('statusCheckRollup'),
+    ),
+  ).toHaveLength(1);
+  expect(JSON.stringify(transport.mock.calls)).not.toContain('reviewThreads(');
+  expect(JSON.stringify(transport.mock.calls)).not.toContain('latestReviews(');
+  expect(JSON.stringify(transport.mock.calls)).not.toContain(
+    'application/vnd.github.diff',
+  );
+});
+
 const context = {
   repository: {
     owner: 'kontourai',

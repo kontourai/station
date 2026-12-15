@@ -1,0 +1,103 @@
+{
+  "$schema": "https://kontour.ai/schemas/agent-plugins/skill-experience/1.0/schema.json",
+  "schemaVersion": "1.0",
+  "id": "product-workshop",
+  "version": "1.0.0",
+  "title": "Product workshop",
+  "purpose": "Explore a product decision, try an interaction or check the result.",
+  "example": "Let customers reschedule without losing their original booking.",
+  "authors": [
+    {
+      "name": "Station"
+    }
+  ],
+  "skills": [
+    {
+      "id": "product-workshop",
+      "name": "product-workshop",
+      "path": "./skills/product-workshop/SKILL.md",
+      "sha256": "6326f807eaa0c4a0d72e967d7d3a3dfd5af69f63e408716f17483111ded4af62"
+    }
+  ],
+  "requiredContext": [],
+  "capabilities": ["conversation", "artifact-output"],
+  "inputs": [
+    {
+      "id": "focus",
+      "kind": "single-choice",
+      "label": "Focus",
+      "required": false,
+      "options": [
+        {
+          "value": "clarify",
+          "label": "Talk through an idea"
+        },
+        {
+          "value": "explore",
+          "label": "Compare approaches"
+        },
+        {
+          "value": "prototype",
+          "label": "Prototype an interaction"
+        },
+        {
+          "value": "revise",
+          "label": "Revise from feedback"
+        },
+        {
+          "value": "brief",
+          "label": "Update a brief"
+        },
+        {
+          "value": "plan",
+          "label": "Plan and divide work"
+        },
+        {
+          "value": "build",
+          "label": "Build a small step"
+        },
+        {
+          "value": "verify",
+          "label": "Check a requirement"
+        }
+      ],
+      "provenance": {
+        "origin": "skill-declared",
+        "skillRef": "product-workshop",
+        "explanation": "The Skill describes the supported focus choices and allows the user to change focus in chat."
+      }
+    }
+  ],
+  "interaction": {
+    "pattern": "interview",
+    "questionRounds": {
+      "answerKinds": ["text", "single-choice"],
+      "maxQuestionsPerRound": 1
+    },
+    "stopConditions": [
+      "Wait for review after each decision or deliverable.",
+      "Stop when the user asks."
+    ],
+    "unsupportedBehavior": [
+      "Ask in chat when structured questions are unavailable.",
+      "Offer a text walkthrough when HTML publishing is unavailable."
+    ]
+  },
+  "outputs": [
+    {
+      "id": "decisions",
+      "label": "Decisions and open risks",
+      "kind": "decision-summary",
+      "required": false,
+      "provenance": {
+        "origin": "skill-declared",
+        "skillRef": "product-workshop",
+        "explanation": "The clarification step summarizes decisions and open risks."
+      }
+    }
+  ],
+  "presentation": {
+    "modes": ["guided", "alongside"],
+    "defaultMode": "guided"
+  }
+}
