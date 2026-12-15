@@ -24,7 +24,6 @@ import {
 import { NativeStartupRecovery } from '../components/NativeStartupRecovery';
 import { StartupScreen } from '../components/StartupScreen';
 import { nativePlatformPromise } from './native';
-import { primeNativeNotifications } from './native/notify';
 import {
   beforeNativeStartupDeadline,
   NativeStartupTimeout,
@@ -160,22 +159,10 @@ async function resolvePlatformProfile(): Promise<PlatformProfile> {
   };
 }
 
-// Kick off resolution eagerly at module load so a mount that happens after the
-// adapter microtask settles can render the profile without a loader frame.
-/**
- * Pairing credentials for the native shell, persisted by the host.
- *
- * Reads are synchronous, so this has to be hydrated before anything asks for a
- * credential — a read that lands early looks like "not paired" and sends the
- * user back through pairing. Bootstrap already blocks on the profile, so the
- * hydration rides along with it.
- */
+// Native consumers read synchronously. Publish only after launch selection
+// settles so a pending profile cannot look like an unpaired device.
 let profileRepository: NativeStationProfileStorage | null = null;
 let nativeBootstrapRecoveryError: string | undefined;
-
-/** Safe copy for a mobile launch whose saved Station the host would not authorize. */
-const LAUNCH_AUTHORIZATION_FAILURE =
-  'Station couldn’t reconnect to your saved Station. Open the Station menu to connect this device again.';
 
 export function nativeProfileRepository(): NativeStationProfileStorage {
   if (!profileRepository)
@@ -204,82 +191,15 @@ let cachedProfile: PlatformProfile | null = null;
 const profileReady: Promise<PlatformProfile> = platformResolution.then(
   async (profile) => {
     if (profile.isTauri) {
-      const profileStore = import('./native/stationProfileStorage');
-      const { nativeStationProfileStorage } = await (profile.isDesktop
-        ? profileStore
-        : beforeNativeStartupDeadline('saved Station storage', profileStore));
-      // Both desktop and mobile own their selection locally; neither changes
-      // the shared CLI default when someone switches Stations in the app.
-      const repository = nativeStationProfileStorage(true);
-      if (profile.isDesktop) await repository.hydrate();
-      else
-        await beforeNativeStartupDeadline(
-          'the saved Station list',
-          repository.hydrate(),
-        );
+      const bootstrap = import('./native/profileBootstrap');
+      const { bootstrapNativeProfiles } = await (profile.isDesktop
+        ? bootstrap
+        : beforeNativeStartupDeadline('saved Station storage', bootstrap));
+      const { repository, recoveryError } = await bootstrapNativeProfiles(
+        profile.isDesktop,
+      );
       profileRepository = repository;
-      if (profile.isDesktop) {
-        const [{ bootstrapBundledLocalProfile }, { invokeTauri }] =
-          await Promise.all([
-            import('./native/bundledLocalProfileBootstrap'),
-            import('./native/tauriInvoke'),
-          ]);
-        const adapter = await nativePlatformPromise;
-        const bootstrap = await bootstrapBundledLocalProfile({
-          adapter,
-          repository: profileRepository,
-          invoke: invokeTauri,
-        });
-        nativeBootstrapRecoveryError = bootstrap.recoveryError;
-      }
-      // Rust's active-profile authority is process-local. Desktop bootstrap
-      // already selected this runtime's owner (or the confirmed-unowned shared
-      // default); mobile restores its own choice here before any health probe.
-      // The OS credential never crosses this boundary.
-      // A failed replacement write leaves the profile intentionally in its
-      // requires-auth transition. Do not throw the shell back into its loader
-      // by trying to authorize it; let OnboardingGate present the concrete
-      // keychain remedy recorded above.
-      if (!profile.isDesktop && !nativeBootstrapRecoveryError) {
-        const { deviceSettingsStore } = await beforeNativeStartupDeadline(
-          'device settings',
-          import('../lib/device-settings-store'),
-        );
-        // The same holds on mobile: a re-pairing interrupted before its final
-        // write leaves the launch Station requires-auth, and the host refuses
-        // to authorize it on every later start. Record that instead of failing
-        // the whole start, so the shell mounts and Connections is reachable.
-        try {
-          await beforeNativeStartupDeadline(
-            'the selected Station',
-            deviceSettingsStore.get('openLastStationOnLaunch')
-              ? profileRepository.authorizeRememberedProfile()
-              : profileRepository.authorizeDefaultProfile(true),
-          );
-        } catch (error) {
-          if (error instanceof NativeStartupTimeout) throw error;
-          console.warn(
-            'The launch Station could not be authorized; starting without it.',
-            error,
-          );
-          nativeBootstrapRecoveryError = LAUNCH_AUTHORIZATION_FAILURE;
-        }
-      }
-      // Ask for notification permission here rather than when one arrives: a
-      // permission dialog that appears because a stranger's device asked to
-      // pair is confusing, and it nudges the user to tap through whatever is
-      // behind it. Failure is not fatal — notifications degrade to in-app.
-      //
-      // But only when there is a Station to watch. On a fresh device with no
-      // saved profile the prompt arrives before any in-app context and buys
-      // nothing — there is no connection to watch yet. The pairing-success
-      // paths (`OnboardingGate`'s modal success and pending-exchange
-      // completion, `LocalUiSessionGate`'s session establishment) prime then,
-      // so the dialog lands behind the primer of a completed connection
-      // instead of in front of a first-run screen.
-      if (profileRepository.hasSavedProfiles()) {
-        void primeNativeNotifications();
-      }
+      nativeBootstrapRecoveryError = recoveryError;
     }
     cachedProfile = profile;
     return profile;

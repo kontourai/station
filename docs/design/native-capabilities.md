@@ -64,6 +64,10 @@ semantics. OS window reveal, startup cover/dialog wiring and physical
 packaged-channel proof remain **NOT_VERIFIED**. Readiness does not depend on a window-state
 plugin; conditional desktop updater registration is a separate owner below.
 
+Only a native shell loads the [saved Station startup code](../../src-ui/src/platform/native/profileBootstrap.ts).
+It restores the device’s selection before the first connection probe. The
+browser skips this step.
+
 Native mobile startup uses a 30-second renderer deadline shared by the
 [platform bootstrap](../../src-ui/src/platform/PlatformProfileContext.tsx) and
 the [pairing controls](../../src-ui/src/components/NativeConnectionStartup.tsx).
