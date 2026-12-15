@@ -1,6 +1,6 @@
 /**
  * The signed standalone-server release manifest (#2675): canonical bytes,
- * the pinned signing-key table, the envelope, and the per-platform schema v2
+ * the pinned signing-key table, the envelope, and the per-platform v2 and v3
  * payload. One implementation, with `node:crypto` only: the manifest signer
  * (scripts/ecosystem-manifest.mjs) imports it, and so does the service
  * supervisor through `@kontourai/station-shared/release-manifest`. install.sh
@@ -310,11 +310,31 @@ export function validateReleaseManifestPayloadV2(
   return payload;
 }
 
+/** V3 is a signed companion to a v2 release, never an extension to v2.
+ * Removing only the new field leaves the exact v2 schema to check. */
+export function validateHostManifestPayload(payload, policy) {
+  if (payload?.schemaVersion === 2)
+    return validateReleaseManifestPayloadV2(payload, policy);
+  if (payload?.schemaVersion !== 3)
+    throw new Error('unsupported manifest schema');
+  if (!Object.hasOwn(payload, 'minClientProtocol'))
+    throw new Error('manifest payload has an unexpected shape');
+  const { minClientProtocol, ...base } = payload;
+  if (
+    !Number.isSafeInteger(minClientProtocol) ||
+    minClientProtocol < 1 ||
+    minClientProtocol > 9999
+  )
+    throw new Error('invalid minimum client protocol');
+  validateReleaseManifestPayloadV2({ ...base, schemaVersion: 2 }, policy);
+  return payload;
+}
+
 /**
  * Verifies `envelope` (the parsed manifest JSON) against the pinned `keys`
  * table for the ring the caller installs, and returns its payload or throws
  * with the reason. The ring is required: a validly signed manifest for
- * another channel is refused. Schema v2 only, HTTPS artifact URLs only.
+ * another channel is refused. Schemas v2 and v3, HTTPS artifact URLs only.
  */
 export function verifyReleaseManifest(envelope, keys, options) {
   const expectedChannel = options?.expectedChannel;
@@ -329,9 +349,7 @@ export function verifyReleaseManifest(envelope, keys, options) {
   assertEnvelopeSignature(envelope, key);
   if (!isObject(envelope.payload))
     throw new Error('manifest payload has an unexpected shape');
-  if (envelope.payload.schemaVersion !== 2)
-    throw new Error('unsupported manifest schema');
-  const payload = validateReleaseManifestPayloadV2(envelope.payload, {
+  const payload = validateHostManifestPayload(envelope.payload, {
     isAllowedArtifactUrl: isHttpsArtifactUrl,
   });
   if (payload.channel !== expectedChannel)

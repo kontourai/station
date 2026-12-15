@@ -68,6 +68,7 @@ export interface OpenCodeNativeMcp {
 type MintOptions = Pick<
   AcpAdapterOptions,
   | 'resolveToolServer'
+  | 'resolvePluginGateways'
   | 'mintStationControlMcpAuth'
   | 'mintStationKnowledgeMcpAuth'
   | 'revokeStationControlMcpAuth'
@@ -198,7 +199,12 @@ export async function resolveOpenCodeNativeMcp(
   );
   const undelivered: CapabilityUndelivered[] = [];
   try {
+    const gateways = await options.resolvePluginGateways?.(input);
     const resolved = await resolveAcpPassthroughMcpServers({
+      gatewayIds: agentToolServers
+        ?.filter((s) => s.pluginGateway)
+        .map((s) => s.id),
+      gateways,
       toolServerIds: requested,
       ...(stationControlAuth ? { stationControlAuth } : {}),
       ...(stationKnowledgeAuth ? { stationKnowledgeAuth } : {}),
@@ -260,6 +266,7 @@ export async function resolveOpenCodeNativeMcp(
       servers,
       undelivered,
       sessionScoped:
+        Boolean(gateways?.size) ||
         (stationControlAuth !== undefined &&
           resolved.stationControlDelivered === true) ||
         (stationKnowledgeAuth !== undefined &&

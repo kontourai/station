@@ -3516,6 +3516,16 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       reason: 'explicit HEAD semantics for public liveness probe',
     },
     {
+      id: 'mcp-token:plugin-tools',
+      transport: 'http',
+      method: 'POST',
+      prefix: '/mcp/plugin-tools',
+      match: 'prefix',
+      capability: 'mcp-token',
+      reason:
+        'Loopback peer and session credential scoped to one installed plugin server',
+    },
+    {
       id: 'mcp-token:oauth-proxy',
       transport: 'http',
       method: '*',

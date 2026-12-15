@@ -19,7 +19,7 @@ import {
   parseKeyTable,
   pinnedKeyFor,
   type ReleaseManifestPayload,
-  validateReleaseManifestPayloadV2,
+  validateHostManifestPayload,
 } from '../release-manifest.mjs';
 
 /**
@@ -94,11 +94,9 @@ export function verifyInstallManifest(
   const payload = shaped.payload;
   if (!isObject(payload))
     throw new ManifestRefusal('manifest payload has an unexpected shape', 1);
-  if (payload.schemaVersion !== 2)
-    throw new ManifestRefusal('unsupported manifest schema', 1);
   let verified: ReleaseManifestPayload;
   try {
-    verified = validateReleaseManifestPayloadV2(payload, {
+    verified = validateHostManifestPayload(payload, {
       isAllowedArtifactUrl: options.allowTestUrls
         ? (url) => isPlainCanonicalUrl(url, ['https:', 'http:', 'file:'])
         : isHttpsArtifactUrl,
