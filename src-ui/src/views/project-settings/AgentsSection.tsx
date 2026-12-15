@@ -4,19 +4,22 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { useAgentsQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
-import type { Dispatch, SetStateAction } from 'react';
+import { type Dispatch, lazy, type SetStateAction, Suspense } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { ErrorState, Skeleton } from '../../components/state';
-import {
-  type SetupProject,
-  SharedTaskAgentSetup,
-} from './SharedTaskAgentSetup';
+import type { SetupProject } from './SharedTaskAgentSetup';
 import type { ProjectForm } from './types';
 import { globalAgentsOnly } from './utils';
+
+const SharedTaskAgentSetup = lazy(() =>
+  import('./SharedTaskAgentSetup').then((module) => ({
+    default: module.SharedTaskAgentSetup,
+  })),
+);
 
 export function AgentsSection({
   form,
@@ -80,7 +83,11 @@ export function AgentsSection({
           }
         />
       ) : null}
-      {setupProject && <SharedTaskAgentSetup project={setupProject} />}
+      {setupProject && (
+        <Suspense fallback={<Skeleton variant="line" />}>
+          <SharedTaskAgentSetup project={setupProject} />
+        </Suspense>
+      )}
       <PageRow
         title="Default agent"
         description="New chats use your last choice, or this agent for your first chat."
