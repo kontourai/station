@@ -3176,12 +3176,16 @@ export class OrchestrationService {
     return this.childWork.read(threadId, provider);
   };
 
-  private hydrateHistoricalChildWork(threadIds: readonly string[]): void {
+  private hydrateHistoricalChildWork(
+    threadIds: readonly string[],
+    history?: Map<string, PersistedRuntimeEvent[]>,
+  ): void {
     const eventStore = this.options.eventStore;
     if (!eventStore) return;
     const cold = this.childWork.threadsNeedingHistoricalSeed(threadIds);
     if (cold.length === 0) return;
-    const historical = eventStore.listChildWorkHistoryForThreads(cold);
+    const historical =
+      history ?? eventStore.listChildWorkHistoryForThreads(cold);
     for (const threadId of cold) {
       this.childWork.seedHistoricalSettled(
         threadId,
@@ -6438,26 +6442,31 @@ export class OrchestrationService {
       readableThreadIds,
       projection,
       options.signal,
+      this.childWork.threadsNeedingHistoricalSeed(readableThreadIds),
     );
     if (batch?.waitForProjection) return batch;
-    this.hydrateHistoricalChildWork(readableThreadIds);
+    const listing = batch?.listing;
+    this.hydrateHistoricalChildWork(readableThreadIds, listing?.history);
     const ownedWorkByThread =
-      eventStore?.ownedSessionActivities(readableThreadIds);
+      listing?.owned ?? eventStore?.ownedSessionActivities(readableThreadIds);
     sample.projection = batch?.projection;
     sample.count = batch?.count;
     const eventsByThread =
       batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
     const eventCountByThread = batch?.counts ?? new Map<string, number>();
     const openRequestIdsByThread =
+      listing?.open ??
       eventStore?.listOpenRequestIdsByThreads(readableThreadIds);
     // #1536 B4: batched beside the two reads above, never per row — a
     // continuation child's own events begin at the SECOND prompt, so without
     // the conversation's own first prompted turn every surface that titles a
     // session from `displayTitle` renamed the conversation each turn.
     const conversationFirstPromptedTurnByThread =
+      listing?.prompted ??
       eventStore?.conversationRootFirstPromptedTurnForThreads(
         readableThreadIds,
-      ) ?? new Map<string, PersistedRuntimeEvent>();
+      ) ??
+      new Map<string, PersistedRuntimeEvent>();
     // #2309: seed unseen threads from the batched read above instead of a
     // second per-thread read, and fold each conversation once per request.
     this.conversationActivity?.primeThreads(eventsByThread);
@@ -6479,6 +6488,7 @@ export class OrchestrationService {
     // #2310: the lineage half of the Draft fold, batched beside the reads
     // above for the same reason — one query for the whole list.
     const conversationDraftFactsByThread =
+      listing?.drafts ??
       eventStore?.conversationDraftFactsForThreads(readableThreadIds);
     // A continuation child learns its conversation from `session.started`
     // metadata, which a child whose start failed never emits — it then had no
@@ -6487,8 +6497,9 @@ export class OrchestrationService {
     // lineage row is written before the start, so it names the conversation
     // either way.
     const lineageByThread =
+      listing?.lineage ??
       eventStore?.conversationLineageForThreads(readableThreadIds);
-    const nextWakeUps = eventStore?.agentScheduleStore().nextArmedWakeUps();
+    const nextWakeUps = listing?.wakeUps ?? eventStore?.nextArmedWakeUps();
     // #5050: admit the runtime home once per build, and only if some row
     // asks. Admission walks every path component (`lstat`/`realpath`); per
     // row it was the read model's largest CPU cost. Never kept across builds,
