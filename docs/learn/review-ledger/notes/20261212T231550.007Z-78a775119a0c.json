@@ -1,0 +1,41 @@
+{
+  "revision": "14843afe1e81f081dedf07a9c928c47010ae8c5f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the device-only accountDisplay composite defaults to an empty map and participates in preference reset. The preview stays opt-in. Chat input, placement and starter-work settings retain their existing defaults and behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Verified the device-only accountDisplay composite defaults to an empty map and participates in preference reset. The preview stays opt-in. Chat input, placement and starter-work settings retain their existing defaults and behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Verified the device-only accountDisplay composite defaults to an empty map and participates in preference reset. The preview stays opt-in. Chat input, placement and starter-work settings retain their existing defaults and behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified the device-only accountDisplay composite defaults to an empty map and participates in preference reset. The preview stays opt-in. Chat input, placement and starter-work settings retain their existing defaults and behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the device-only accountDisplay composite defaults to an empty map and participates in preference reset. The preview stays opt-in. Chat input, placement and starter-work settings retain their existing defaults and behavior.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the additional accountDisplay ownership on experimental-account. It shares the existing Developer tools row without adding a search destination or changing its conditional visibility.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the additional accountDisplay ownership on experimental-account. It shares the existing Developer tools row without adding a search destination or changing its conditional visibility.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the additional accountDisplay ownership on experimental-account. It shares the existing Developer tools row without adding a search destination or changing its conditional visibility.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the additional accountDisplay ownership on experimental-account. It shares the existing Developer tools row without adding a search destination or changing its conditional visibility.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed import validation for accountDisplay string snapshots alongside composite field validation. Account appearance and usage layouts use the existing device envelope. Connection handling, shortcut migration, theme boot, placement, responsive layout and settings ownership are unchanged by this addition.","inputs":["src-ui/src/lib/device-settings-store.ts"]}
+  ]
+}

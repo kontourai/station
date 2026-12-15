@@ -978,6 +978,13 @@ hosted shard plan keeps every one. It does not see a path built from several seg
 substitution, a literal inside a longer string, or a suite under `tests/`, which
 a pull-request shard cannot run. For a path that also escalates, such as
 `Dockerfile`, the escalation is still reported and the named tests run beside it.
+Hosted planning also checks [inline browser fixtures](../../scripts/lib/dependency-change-scan.mjs)
+for literal imports starting with `./src-ui/src/` in UI `*.browser.test.ts(x)` files.
+A changed TypeScript component selects a fixture that imports it directly or
+through one intermediate module. Vite sees the fixture program as a string.
+This extra selection preserves normal related discovery and does not follow
+computed paths or longer chains inside the fixture.
+
 A fourth kind is derived per diff, from its base content: when a `package.json`
 dependency section or a `pnpm-lock.yaml` importer's resolved version changes
 for a sibling `@kontourai/*` package that is not a workspace package, the
@@ -2079,6 +2086,12 @@ whole product through `./station start`, not just `src-ui/`. Review changed imag
 Rendered screens retain bounded browser errors in `capture.json` beside their
 UI audit, so a valid PNG with a failing product assertion keeps its runtime
 diagnostics. These errors do not change the capture or findings verdict.
+
+The PR and Nightly Gallery workflows skip Playwright trace recording for the
+screenshot project. Neither workflow publishes the trace. Local captures and
+full Playwright coverage still retain it on failure. The accessibility check
+keeps every violating node and requests less detail for other axe results.
+
 When an intentional change should become the new reference, download that
 hosted artifact and run `npm run screenshot:baseline -- --gallery=<download dir>`.
 Commit reviewed baseline updates separately; they are optional for a green
@@ -2091,9 +2104,9 @@ of screens loading the changed UI components and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
 the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
 selection, a failed selector and the `full-checks` label use all screens.
-A targeted failure stays red because main attribution requires a complete
-capture. Nightly captures all screens. A computed import the graph cannot
-follow can leave an affected screen out until Nightly.
+Attribution requires the exact requested set of screens and their capture
+records, including on a targeted run. Nightly captures all screens. A computed
+import the graph cannot follow can leave an affected screen out until Nightly.
 
 The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on

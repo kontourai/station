@@ -1,0 +1,17 @@
+{
+  "revision": "10a34346e6a7a9bc377477c2e3a1810a0adbd071",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the testing guide references in operations, quality and contributor guidance. Gallery continues to use the same screenshot, difference and findings commands and retains all violating nodes. Only unused trace and result detail changed. No changes to fixture policy, verification lanes or local failure evidence.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the testing guide references in operations, quality and contributor guidance. Gallery continues to use the same screenshot, difference and findings commands and retains all violating nodes. Only unused trace and result detail changed. No changes to fixture policy, verification lanes or local failure evidence.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the testing guide references in operations, quality and contributor guidance. Gallery continues to use the same screenshot, difference and findings commands and retains all violating nodes. Only unused trace and result detail changed. No changes to fixture policy, verification lanes or local failure evidence.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the testing guide references in operations, quality and contributor guidance. Gallery continues to use the same screenshot, difference and findings commands and retains all violating nodes. Only unused trace and result detail changed. No changes to fixture policy, verification lanes or local failure evidence.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the testing guide references in operations, quality and contributor guidance. Gallery continues to use the same screenshot, difference and findings commands and retains all violating nodes. Only unused trace and result detail changed. No changes to fixture policy, verification lanes or local failure evidence.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the testing guide references in operations, quality and contributor guidance. Gallery continues to use the same screenshot, difference and findings commands and retains all violating nodes. Only unused trace and result detail changed. No changes to fixture policy, verification lanes or local failure evidence.","inputs":["docs/guides/testing.md"]}
+  ]
+}

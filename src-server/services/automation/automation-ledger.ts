@@ -441,6 +441,7 @@ export type AnswerStepOutcome =
         /** A different choice is already recorded for this wait. */
         | 'already-answered'
         | 'unknown-choice'
+        | 'reviewer-required'
         /** Nobody answered within the wait ceiling. */
         | 'expired';
     }>;
@@ -1727,6 +1728,13 @@ class SqliteAutomationLedger implements AutomationLedger {
     return this.transaction(() => {
       const current = this.readIntent(intentId);
       if (!current) return { kind: 'not-found' };
+      if (
+        current.action.kind === 'dispatch-task' &&
+        current.action.responsibility &&
+        current.action.responsibility.reviewer.principalId !==
+          answer.principalId
+      )
+        return { kind: 'reviewer-required' };
       if (current.personTakeoverAt) return { kind: 'taken-over' };
       if (current.state !== 'waiting' || !current.wait || current.revocation)
         return { kind: 'not-waiting' };

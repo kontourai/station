@@ -1,0 +1,13 @@
+{
+  "revision": "2712fa638922558657264281431196df1e1972aa",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the two additions describe the initials trigger and shared menu actions exercised in phone and wide Chromium. No changes to responsive strategies, shared surfaces, theming contracts or plugin responsibilities.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the two additions describe the initials trigger and shared menu actions exercised in phone and wide Chromium. No changes to responsive strategies, shared surfaces, theming contracts or plugin responsibilities.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the two additions describe the initials trigger and shared menu actions exercised in phone and wide Chromium. No changes to responsive strategies, shared surfaces, theming contracts or plugin responsibilities.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the two additions describe the initials trigger and shared menu actions exercised in phone and wide Chromium. No changes to responsive strategies, shared surfaces, theming contracts or plugin responsibilities.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

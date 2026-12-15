@@ -218,6 +218,19 @@ WiX/NSIS source aliases alone do not protect installed paths. The NSIS preinstal
 hook enforces the maximum installation-root length computed from all staged
 resource destinations before its runtime cleanup. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
+Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
+passes `/UPDATE` to skip the uninstaller. The installer still downloads in
+full and checks disk space for a complete replacement. After installing the
+new private Node, it checks the previous build's dependency digest. A changed
+or missing digest triggers replacement without a scan. For a matching digest,
+the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`
+in place. Missing, modified or extra files trigger replacement of the whole
+tree. The server, schemas and examples are refreshed each time. Tagged MSI
+packages keep their normal Windows Installer behavior.
+
+Staging omits the Domino test suite and alternate bundler builds of reviewed
+OpenTelemetry packages with an unchanged CommonJS entry point. It retains
+their production code and license files.
 RxJS keeps its Node CommonJS exports (also used by Node ESM imports), metadata
 and license; its browser distributions and TypeScript sources are omitted.
 The OTLP transformer likewise retains its Node `build/src` implementation,

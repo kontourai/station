@@ -74,6 +74,10 @@
 
     "src-server/services/automation/github-poll.ts",
 
+    "src-server/routes/orchestration/github-issue-import.ts",
+
+    "src-server/services/automation/automation-config-validation.ts",
+
     "packages/agent-runtime/src/turn-retention.ts",
 
     "src-server/runtime/conversation/stream-orchestrator.ts",
@@ -212,7 +216,11 @@
 
     "src-ui/src/__tests__/room-agent-profile.browser.test.tsx",
 
-    "src-ui/src/components/room/RoomAgentProfileDetails.tsx"
+    "src-ui/src/components/room/RoomAgentProfileDetails.tsx",
+
+    "config/feature-previews/task-inbox-actions.json",
+
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
   ],
 
   "checks": [
