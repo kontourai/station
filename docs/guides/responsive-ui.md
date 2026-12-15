@@ -70,8 +70,8 @@ offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
 the invoking control when it is still present.
 
 The [modal-family ceiling](../../scripts/state-primitives-baseline.json) is
-three. New Chat, New Project and the Session picker still use modal class
-families. Chat settings, text prompts and independent review use `Dialog`.
+two. New Chat and New Project still use modal class families. Chat settings,
+text prompts and independent review use `Dialog`.
 Add machine, Import skills and Editor add also use its shared body classes.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
@@ -141,8 +141,9 @@ renders its separate frame for Connect-specific headings and actions. These two
 panels declare the accessible dialog role and name. Both use the
 [shared package lifecycle](../../packages/shared/src/dialog-surface.ts) and
 [stylesheet](../../packages/shared/src/dialog-surface.css) for backdrop behavior,
-visual viewport sizing and keyboard containment. The modal-family count still
-includes the picker list selectors used by the Session picker.
+visual viewport sizing and keyboard containment. The Session picker uses the SDK
+search field and results list. Its message counts inherit the selected row's
+text color.
 
 The packages share the layer stack, tab stops and return-focus walk with
 Station's shell through [return-focus.ts](../../packages/shared/src/return-focus.ts).

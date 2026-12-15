@@ -1,0 +1,11 @@
+{
+  "revision": "df10fa5bddea3d6182c2db316458c8673ef26537",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Work map against the board-only Task creation route, existing Task lookup, cross-Project refusal and fallback GitHub link in TaskWorkspaceView. Opening a Task does not prove the brief was saved.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkFollowUp.tsx","tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A new Task with briefSaved false warns before navigation. The existing Task and elsewhere responses stay separate. Only the current Station scope can display the warning.","inputs":["src-ui/src/views/work-follow-up/WorkFollowUp.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Confirmed the missing warning in the 390 pixel Chromium fixture before the fix. The real notification container showed the guidance in four phone and desktop theme cases after the fix. Each asserted one creation request and navigation to the returned Task. No live tracker was used.","inputs":["tests/work-follow-up.spec.ts"]}
+  ]
+}

@@ -140,6 +140,7 @@ const loadShareAnswerButton = () =>
  * churns per token would have defeated the memo just as thoroughly.
  */
 export interface MessageBubbleSession {
+  followUpEnabled?: boolean;
   id: string;
   agentSlug: string;
   /**
@@ -917,22 +918,25 @@ function MessageBubbleComponent({
   // by the answer's opening words (or, wordless, its settle time), so a
   // screen reader's list of buttons is not a column of identical "Basis".
   const basisLabels = answerBasisLabels(textContent, settledAt);
+  const answerTurnId = msg.turnId;
+  const answerReady =
+    answerTurnId &&
+    answerSessionId &&
+    msg.answerEligible === true &&
+    (!isLastMessage || !activeSession.isThinking);
   const basisChip =
     !connection?.record &&
     isAssistant &&
-    msg.turnId &&
-    answerSessionId &&
-    msg.answerEligible === true &&
+    answerReady &&
     turnCompletedNormally(msg) &&
-    hasAnswerText(msg) &&
-    (!isLastMessage || !activeSession.isThinking) ? (
+    hasAnswerText(msg) ? (
       <LazyBoundary
         load={loadConnectedAnswerBasisAffordance}
         componentProps={{
           projectSlug: activeSession.projectSlug,
           chatStoreId: activeSession.id,
           sessionId: answerSessionId,
-          turnId: msg.turnId,
+          turnId: answerTurnId,
           answerName: basisLabels.answer,
         }}
         pending={null}
@@ -957,10 +961,7 @@ function MessageBubbleComponent({
   const showSignatureActions = chatWorkspace && showReplySignature;
   const turnActions = (
     <>
-      {((msg.turnId &&
-        answerSessionId &&
-        msg.answerEligible === true &&
-        (!isLastMessage || !activeSession.isThinking)) ||
+      {(answerReady ||
         (!chatWorkspace &&
           ((turnForkSource && onForkFromTurn) || regenerate)) ||
         showSignatureActions ||
@@ -970,14 +971,13 @@ function MessageBubbleComponent({
           load={loadTurnActionsMenu}
           componentProps={{
             taskTarget:
-              hostTaskActions &&
-              msg.turnId &&
-              answerSessionId &&
-              msg.answerEligible === true &&
-              (!isLastMessage || !activeSession.isThinking)
+              hostTaskActions && answerReady
                 ? {
                     sessionId: answerSessionId,
-                    turnId: msg.turnId,
+                    followUpMessageId: activeSession.followUpEnabled
+                      ? msg.id
+                      : undefined,
+                    turnId: answerTurnId,
                     excerpt: textContent,
                     projectId: activeSession.projectSlug,
                   }

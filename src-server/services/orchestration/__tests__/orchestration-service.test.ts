@@ -16585,6 +16585,14 @@ describe('OrchestrationService', () => {
 
       const rawDb = (perfEventStore as unknown as { db: DatabaseSync }).db;
       let observedQueries = 0;
+      const listingQueries = [
+        'requested(root_id) AS (VALUES',
+        'WITH asked(thread_id, conversation_id) AS',
+        'SELECT thread_id, request_id FROM orchestration_request_state',
+        'ORDER BY conversation_id ASC, ordinal ASC',
+        'WITH tool_threads(thread_id) AS (VALUES',
+        'MIN(due_at) AS due_at FROM agent_wake_ups',
+      ];
       const shapeCounts = new Map<string, number>();
       workerTrace.observe = (sql) => {
         const shape = normalize(sql);
@@ -16594,6 +16602,7 @@ describe('OrchestrationService', () => {
       const normalize = (sql: string) => sql.replace(/\s+/g, ' ').trim();
       rawDb.prepare = ((sql: string) => {
         observedQueries += 1;
+        for (const shape of listingQueries) expect(normalize(sql)).not.toContain(shape);
         expect(sql).not.toContain('owner_or_archived');
         expect(sql).not.toContain('methods(method) AS (VALUES');
         expect(sql).not.toContain('SELECT thread_id AS threadId, COUNT(*) AS c');
@@ -16677,6 +16686,7 @@ describe('OrchestrationService', () => {
       ).toBe(1);
 
       // Cold ownership and session visibility arrive in one worker query.
+      for (const shape of listingQueries) expect(countOfShapeContaining(shape), shape).toBe(1);
       expect(countOfShapeContaining('owner_or_archived')).toBe(1);
       expect(observedQueries).toBeLessThan(totalSessions);
       console.info(
@@ -16755,8 +16765,10 @@ describe('OrchestrationService', () => {
       // the store runs, at the database seam the service cannot bypass.
       const factReads: unknown[][] = [];
       const countReads: unknown[][] = [];
+      let draftReads = 0;
       workerTrace.observe = (sql, params) => {
         const shape = sql.replace(/\s+/g, ' ');
+        if (shape.includes('WITH asked(thread_id, conversation_id) AS')) draftReads++;
         if (shape.includes('FROM orchestration_session_projection_facts AS fact'))
           factReads.push(params);
         if (shape.includes('SELECT thread_id AS threadId, COUNT(*) AS c FROM orchestration_events WHERE thread_id IN'))
@@ -16787,6 +16799,7 @@ describe('OrchestrationService', () => {
       expect(factReads).toHaveLength(1);
       expect(countReads).toHaveLength(1);
 
+      expect(draftReads).toBe(2);
       const moved = threadIds[7]!;
       cacheEventStore.appendEvent({
         eventId: `${moved}-turn1-completed`,
@@ -23009,7 +23022,9 @@ describe('OrchestrationService', () => {
       updatedAt: '2026-07-22T00:00:01.000Z',
     });
 
-    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
+    // Count physical reads. Rechecking authorization after a worker
+    // response can reuse the inventory within this listing.
+    const readInventory = vi.spyOn(SessionInventoryReader.prototype, 'read');
     vi.spyOn(eventStore, 'deleteThread').mockImplementationOnce(() => {
       throw new Error('fixture deletion failed');
     });
@@ -23026,6 +23041,7 @@ describe('OrchestrationService', () => {
     expect(
       eventStore.readSessions().map((item) => item.threadId),
     ).not.toContain(aliasThreadId);
+    readInventory.mockRestore();
   });
 
   test('keeps a same-id attached alias when the owned cursor proves another home', async () => {
@@ -23068,7 +23084,9 @@ describe('OrchestrationService', () => {
     service.initialize();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const readInventory = vi.spyOn(eventStore, 'withSessionInventory');
+    // Count physical reads. Rechecking authorization after a worker
+    // response can reuse the inventory within this listing.
+    const readInventory = vi.spyOn(SessionInventoryReader.prototype, 'read');
     expect(
       (await service.listSessionReadModel()).map((item) => item.threadId),
     ).toContain(aliasThreadId);
@@ -23085,6 +23103,7 @@ describe('OrchestrationService', () => {
     const runs = await service.listAgentRuns();
     expect(runs.map((run) => run.sessionId)).toContain('new-inventory-run');
     expect(readInventory).toHaveBeenCalledTimes(1);
+    readInventory.mockRestore();
   });
 
   // archive#1867: `listSessionReadModel` feeds the SSE `/events` snapshot and

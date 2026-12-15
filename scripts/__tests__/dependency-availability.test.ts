@@ -1,10 +1,23 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { gte } from 'semver';
 import { expect, test } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const ajvRequire = createRequire(require.resolve('ajv'));
 const uri: typeof import('fast-uri') = ajvRequire('fast-uri');
+
+test('the GitLab provider’s Engine.IO transport resolves ws patched for GHSA-37g9-w4hg-h9qr', () => {
+  // A patched root ws can coexist with an older copy under Engine.IO.
+  const fromVoltAgent = createRequire(require.resolve('@voltagent/core'));
+  const fromGitLab = createRequire(
+    fromVoltAgent.resolve('@gitlab/gitlab-ai-provider'),
+  );
+  const fromSocketIO = createRequire(fromGitLab.resolve('socket.io-client'));
+  const fromEngineIO = createRequire(fromSocketIO.resolve('engine.io-client'));
+  const { version } = fromEngineIO('ws/package.json');
+  expect(gte(version, '8.23.0'), `Engine.IO resolves ws ${version}`).toBe(true);
+});
 
 for (const caller of ['@kontourai/fieldwork', '@kontourai/survey']) {
   test(`${caller} constrained array rejects excess elements before visiting them`, () => {

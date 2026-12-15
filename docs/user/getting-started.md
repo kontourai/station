@@ -404,7 +404,7 @@ the signed portable release rings used by the installer below.
 | --- | --- | --- |
 | Run from source | macOS, Linux | You want the current `main` branch and are comfortable with a Node.js checkout. Follow the [developer guide](https://github.com/kontourai/station/blob/main/docs/guides/development.md#local-runtime). |
 | Nightly server install | macOS, Linux, Windows (x64) | You want the newest signed `main` build as a local server you open in a browser. Use the one-line [Nightly install](#install-nightly). |
-| Nightly desktop build | macOS (Apple silicon), Windows (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
+| Nightly desktop build | macOS (Apple silicon), Windows (x64), Linux (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
 
 When a signed Stable portable release is available,
 [Install Or Upgrade](#install-or-upgrade) is the macOS/Linux installer path.
@@ -472,6 +472,13 @@ after a failed upload until the next build, can briefly find nothing):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-macos-aarch64.dmg`
 - Windows (x64):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-windows-x86_64-setup.exe`
+- Ubuntu or Debian (x64) uses the [DEB package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.deb).
+- Fedora and other RPM distributions (x64) use the [RPM package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.rpm).
+- For a portable Linux download (x64), get the [AppImage](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.AppImage).
+  Make it executable with `chmod +x station-nightly-linux-x86_64.AppImage` and run it.
+
+To update a DEB or RPM installation, install the newer package.
+The AppImage uses the signed in-app updater.
 
 The release also carries the same builds under versioned names
 (`station-<version>-…`), and versioned downloads of earlier builds; older
@@ -738,6 +745,44 @@ Tasks section summarize their linked and kept pull requests. The
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title.
+
+On a personal Station, enable **Work map** in
+[Feature previews](settings.md#feature-previews). In a Project's Overview,
+open **Work map** and select a Task to see its subtasks. Choose **Open room**
+for the conversation or **Plan** for decisions and the brief. On narrow screens use
+**Back to list** to return to the same filters. A Task's Overview also offers
+the map with that Task selected.
+
+Choose **Graph** to trace the selected item. Follow a parent or subtask to
+refocus the graph, open a linked conversation, or select a PR to review it
+when the review pane is available. Tracker and knowledge links find related
+work. A private follow-up stays with its author when they open the shared room.
+
+In chat History, **Outline** jumps between nearby user turns. **Timing** shows
+the selected turn and its recorded tool calls on a common time scale. The
+offset below each duration is measured from the turn start. Select a call to
+seek its recorded result, or its start if the result is missing. Unknown
+durations include calls without a confirmed end. These are replay timestamps,
+so they can include delivery delays.
+
+- Choose **All work** and group by **Tracker item** to see references alongside
+  ready GitHub issues from the Project's configured board. **Start Task**
+  opens the active Task for that issue in this Project or creates one. If another
+  Project has the open Task, Station tells you and leaves you on the map.
+  If Station can’t copy the description and comments, it warns you and opens
+  the new Task. Follow the issue link there to read the original. Browsing
+  creates no Tasks.
+  A Jira or Linear URL is a reference only. Station does not sync those boards.
+- Choose **Pull requests** and group by repository or PR stack. The map uses
+  local observations. Refresh reads Station again. Open the PR for a current
+  review when status is unavailable or old.
+- Choose **Keep follow-up** on an eligible completed answer or **Add follow-up**
+  in the map. Review the next action before saving. The owner and resume text
+  are private notes. They neither assign work nor send a message.
+- In **Notifications**, open **Work map** for **Needs attention** across
+  Projects. Choose **Notifications** inside the map to opt into alerts or a
+  daily summary. Completed reminders remain in activity. Open the item under
+  **All work** to edit or reopen one.
 
 The Project conversation list shows its channels and Task rooms. If one of those
 lists is temporarily unavailable, retry that list from the Project page.
