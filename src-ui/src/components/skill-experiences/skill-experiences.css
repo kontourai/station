@@ -75,8 +75,8 @@
 }
 
 .skill-experience-card[aria-pressed="true"] {
-  border-color: var(--k-action);
-  background: color-mix(in srgb, var(--k-action) 8%, var(--k-panel));
+  border-color: var(--st-accent);
+  background: color-mix(in srgb, var(--st-accent) 8%, var(--k-panel));
 }
 .skill-experience-card span {
   color: var(--k-text-muted);
