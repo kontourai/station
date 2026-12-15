@@ -77,3 +77,22 @@ export function recordRoomCommit(db: DatabaseSync, roomId: string): boolean {
       .changes === 1
   );
 }
+
+/** A replica takes a fresh local epoch. Never import a remote PID or lease. */
+export function adoptReplicaWriter(
+  db: DatabaseSync,
+  roomId: string,
+  epoch: number,
+  revision: number,
+) {
+  if (birth === undefined)
+    birth = lookupProcessBirthFingerprintCached(process.pid);
+  db.prepare('INSERT INTO project_room_writers VALUES (?, ?, ?, ?, ?, ?)').run(
+    roomId,
+    epoch + 1,
+    revision + 1,
+    incarnation,
+    process.pid,
+    birth,
+  );
+}

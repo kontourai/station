@@ -1,0 +1,9 @@
+{
+  "revision": "a66c367b6265cd6c030538373a753533287633cd",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"Checked the documentation publishing instructions, Corpus manifest and public-docs list. The profile screenshot README is internal review evidence, excluded by exact path. Public documents, ordering, MCP topics and bundle identity stay the same.","inputs":["docs/guides/documentation.md","corpus.json"]},
+
+    {"path":"docs/pages/README.md","note":"Compared the Corpus exclusions with public-docs.json and the Pages guidance. Replaced the incomplete duplicate list of review files with the exact-path rule and a link to the manifest. The pinned Corpus check now covers the profile evidence without publishing it. No hosted deployment verified.","inputs":["docs/pages/README.md","corpus.json"]}
+  ]
+}

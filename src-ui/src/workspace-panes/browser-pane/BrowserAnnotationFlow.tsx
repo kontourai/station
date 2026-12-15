@@ -11,12 +11,14 @@ import type { BrowserPaneApi } from './browserPaneApi';
 import { useBrowserArtifactIntake } from './useBrowserArtifactIntake';
 
 export function BrowserAnnotationFlow({
+  feedbackEnabled,
   stageRef,
   record,
   api,
   onClose,
   onError,
 }: {
+  feedbackEnabled?: boolean;
   stageRef: RefObject<HTMLDivElement | null>;
   record: BrowserSessionView;
   api: BrowserPaneApi;
@@ -87,6 +89,7 @@ export function BrowserAnnotationFlow({
     );
   return (
     <BrowserAnnotation
+      feedbackEnabled={feedbackEnabled}
       stageRef={stageRef}
       screenshot={capture.data.blob}
       scroll={capture.data.scroll}
@@ -161,6 +164,9 @@ export function BrowserAnnotationFlow({
             viewport,
             coordinateSpace: 'viewport',
             marks: annotation.marks,
+            ...(feedbackEnabled && annotation.feedback
+              ? { requestedChange: annotation.feedback }
+              : {}),
             images: descriptions,
             cropOrigin:
               selected && crop

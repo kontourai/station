@@ -4,6 +4,7 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRequestRows';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import { useGuidedQuestion } from '../skill-experiences/useGuidedQuestion';
 import { InputRequestCard } from './InputRequestCard';
 import { InputRequestUrlCard } from './InputRequestUrlCard';
 
@@ -23,6 +24,7 @@ export function InputRequestRequest({
   request: PendingApprovalRequest;
   withinReview?: boolean;
 }) {
+  const guided = useGuidedQuestion(request);
   const host = useHostRequestAuthorityScope();
   const target = useOptionalConversationConnection();
   const scope = target?.requestScope ?? host;
@@ -86,6 +88,7 @@ export function InputRequestRequest({
         }}
       />
     ) : null;
+  const planReview = toolRequestIsPlanReview(approvalToolName);
   // Drafts are kept for an engine's own questions, as they were before
   // #3390, and only under a verified authority namespace. A tool server's
   // form is not drafted: MCP has no way to mark a field private.
@@ -108,7 +111,13 @@ export function InputRequestRequest({
       form={inputRequest}
       withinReview={withinReview}
       draftKey={draftKey}
-      planReview={toolRequestIsPlanReview(approvalToolName)}
+      planReview={planReview}
+      guided={
+        guided &&
+        !planReview &&
+        !target?.record &&
+        (!target?.station || target.station.routeKind === 'host')
+      }
       onRespond={async (action, content) => {
         if (target?.record?.readOnly)
           throw new Error('This session is read only.');

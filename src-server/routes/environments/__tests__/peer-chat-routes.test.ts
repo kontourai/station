@@ -4,8 +4,19 @@ import {
 } from '@kontourai/station-contracts/http';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRemoteStationForwarder } from '../../../services/remote-stations/remote-station-forwarder.js';
+import { HOST_STATION_COMPATIBILITY } from '../../../services/ssh/environment-security-service.js';
 import { classifyPeerChatOperation } from '../peer-chat-policy.js';
 import { createPeerChatRoutes } from '../peer-chat-routes.js';
+
+function handshake(environmentId = 'desktop-win') {
+  return Response.json({
+    schemaVersion: 1,
+    environmentId,
+    authentication: { scheme: 'bearer', protocolVersion: 1 },
+    transports: { http: 1, sse: 1, websocket: 1 },
+    compatibility: HOST_STATION_COMPATIBILITY,
+  });
+}
 
 function fixture() {
   const state = {
@@ -40,7 +51,7 @@ function fixture() {
   const fetch = vi.fn(
     async (input: string | URL | Request, _init?: RequestInit) => {
       if (String(input).endsWith('/.well-known/station/v1'))
-        return Response.json({ environmentId: state.identity });
+        return handshake(state.identity);
       return Response.json(
         { success: true, data: { sessionId: 'remote-session' } },
         {
@@ -125,7 +136,7 @@ describe('paired Station foreground chat bridge', () => {
       const { call, fetch } = fixture();
       fetch.mockImplementation(async (input) =>
         String(input).endsWith('/.well-known/station/v1')
-          ? Response.json({ environmentId: 'desktop-win' })
+          ? handshake()
           : Response.json(
               { success: false, code: 'provider_turn_in_progress' },
               {
@@ -394,10 +405,13 @@ describe('paired Station foreground chat bridge', () => {
     state.identity = 'different-station';
     expect((await call()).status).toBe(409);
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      new Headers(fetch.mock.calls[0]?.[1]?.headers).has('Authorization'),
+    ).toBe(false);
     state.identity = 'desktop-win';
     fetch.mockImplementation(async (input) => {
       if (String(input).endsWith('/.well-known/station/v1'))
-        return Response.json({ environmentId: state.identity });
+        return handshake(state.identity);
       state.peer.credential = 'replacement-credential';
       return Response.json({ success: true, data: ['private-project'] });
     });
@@ -409,7 +423,7 @@ describe('paired Station foreground chat bridge', () => {
     const { call, fetch } = fixture();
     fetch.mockImplementation(async (input) =>
       String(input).endsWith('/.well-known/station/v1')
-        ? Response.json({ environmentId: 'desktop-win' })
+        ? handshake()
         : new Response('<script>untrusted</script>', {
             headers: {
               'Content-Type': 'text/html',
@@ -443,7 +457,7 @@ describe('paired Station foreground chat bridge', () => {
     const { call, fetch } = fixture();
     fetch.mockImplementation(async (input) =>
       String(input).endsWith('/.well-known/station/v1')
-        ? Response.json({ environmentId: 'desktop-win' })
+        ? handshake()
         : Response.json(
             { success: false, error: 'Content unavailable' },
             { status: 404 },

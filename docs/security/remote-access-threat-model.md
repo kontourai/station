@@ -2609,8 +2609,10 @@ flow and per-connection "Request access" alike. What it costs is
 **same-machine pairing**, whichever address that browser dials: a second
 browser or a native shell on the host itself must be approved by something
 holding a credential — `station environment access approve <id>`, which reads
-the operator credential from the Station home. `DevicePairingPanel` prints that
-command on the 403.
+the operator credential from the Station home. The personal pairing panel can
+show the host command. Invited guests see the matching number. The operator
+reviews the [account-bound request](../guides/operator-passkeys.md#change-device-access-from-the-browser)
+separately in Devices.
 
 That case is not a regression a smarter check could avoid. Two processes on one
 machine are byte-identical to the operator and to an adversary holding an SSH

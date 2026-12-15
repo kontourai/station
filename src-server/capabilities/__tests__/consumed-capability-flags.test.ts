@@ -72,7 +72,10 @@ import { createProjectRoomRuntime } from '../../services/projects/project-room-s
 import { ReadMarkerService } from '../../services/read-markers/read-marker-service.js';
 import { FileReadMarkerStore } from '../../services/read-markers/read-marker-store.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
-import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
+import {
+  EnvironmentSecurityService,
+  HOST_STATION_COMPATIBILITY,
+} from '../../services/ssh/environment-security-service.js';
 import {
   resolveStationCapabilityFlags,
   STATION_CAPABILITY_FLAGS,
@@ -161,7 +164,11 @@ const CONSUMED_FLAGS: Record<
                 },
               }
             : {
+                schemaVersion: 1,
                 environmentId: 'receiver',
+                authentication: { scheme: 'bearer', protocolVersion: 1 },
+                transports: { http: 1, sse: 1, websocket: 1 },
+                compatibility: HOST_STATION_COMPATIBILITY,
                 capabilities: { delegationLocalConversationV1: true },
               },
         ),
@@ -219,7 +226,11 @@ const CONSUMED_FLAGS: Record<
               },
             )
           : Response.json({
+              schemaVersion: 1,
               environmentId: 'receiver',
+              authentication: { scheme: 'bearer', protocolVersion: 1 },
+              transports: { http: 1, sse: 1, websocket: 1 },
+              compatibility: HOST_STATION_COMPATIBILITY,
               capabilities: { conversationStationHandoff: true },
             }),
       );
@@ -237,6 +248,7 @@ const CONSUMED_FLAGS: Record<
           : { select: (branches) => branches.enabled() },
         handoff: {
           readSource: async () => ({
+            isCurrent: () => true,
             agentSlug: 'helper',
             title: 'Plan',
             messages: [
