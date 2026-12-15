@@ -7,9 +7,12 @@ const require = createRequire(import.meta.url);
 const ajvRequire = createRequire(require.resolve('ajv'));
 const uri: typeof import('fast-uri') = ajvRequire('fast-uri');
 
+const fromCycloneDX = createRequire(
+  require.resolve('@cyclonedx/cyclonedx-npm'),
+);
 for (const [caller, resolveFrom] of [
   ['Station', require],
-  ['libxmljs2', createRequire(require.resolve('libxmljs2'))],
+  ['libxmljs2', createRequire(fromCycloneDX.resolve('libxmljs2'))],
 ] as const) {
   test(`${caller} resolves a node-gyp with patched tar for header extraction`, () => {
     const fromGyp = createRequire(resolveFrom.resolve('node-gyp'));
