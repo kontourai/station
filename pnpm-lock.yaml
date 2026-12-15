@@ -231,6 +231,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
+      '@napi-rs/keyring':
+        specifier: 2.1.2
+        version: 2.1.2
       '@opentelemetry/api':
         specifier: ^1.9.1
         version: 1.9.1
@@ -460,9 +463,6 @@ importers:
       '@kontourai/station-supervisor':
         specifier: ^0.1.0
         version: link:packages/supervisor
-      '@napi-rs/keyring':
-        specifier: 2.1.2
-        version: 2.1.2
       '@noble/curves':
         specifier: 2.4.0
         version: 2.4.0

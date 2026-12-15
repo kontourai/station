@@ -690,7 +690,8 @@ export interface TaskRecord {
   workItemObservedAt?: string;
   /**
    * How `workItemRef` entered the Task (#4003 review F4). `project-board`:
-   * the create checked that the Project's board offered exactly this ref
+   * the Project offered this ref through its ready queue or a verified
+   * open issue in the Project repository
    * (Start Task, or `POST /api/tasks` with a `github:` ref). Station reads
    * the tracker for a Task's ref only when this is set; a ref without it is
    * shown, never observed with the host's tracker login.
@@ -753,6 +754,8 @@ export interface TaskPullRequestWatchHold {
 }
 
 export interface TaskCreateInput {
+  /** Recheck this GitHub issue against the Project repository on proposal acceptance. */
+  githubIssueImport?: true;
   /** Explicitly accepted chat proposal; creation atomically retains its source Session. */
   shapingSource?: { sessionId: string; turnId: string };
   /** Accepted markdown for the shared Task document, not its summary. */
@@ -969,6 +972,8 @@ export interface TaskRemoteDelegations {
 }
 
 export interface SessionRelations {
+  /** Original issue requested in the first shaping prompt, when visible to the operator. */
+  shapingIssueRef?: string;
   sessionId: string;
   links: RelationGraphLink[];
 }

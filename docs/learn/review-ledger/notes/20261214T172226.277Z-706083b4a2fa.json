@@ -1,0 +1,7 @@
+{
+  "revision": "146411b41b172d604be0546d2b186f4b8a1f9ed2",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked event and request batches, first and last method flags, and native turn identities against the query columns. The mapped event keeps the stored thread ID. SQL, access scope, grouping, and worker snapshot semantics are unchanged.","inputs":["src-server/services/orchestration/session-projection-reader.ts"]}
+  ]
+}

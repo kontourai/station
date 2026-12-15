@@ -14,6 +14,7 @@ import {
   fetchProjectLearning,
   fetchProjectLearningDetail,
   fetchProjectLearningEvidence,
+  fetchPublishedLessons,
   isLearningAccessRefusal,
   prepareProjectLearningSource,
   proposeProjectLearning,
@@ -248,4 +249,47 @@ export function usePrepareLearningSourceQuery(
   );
   useLearningReadRefusal(query, slug, projectId, authority);
   return query;
+}
+
+export function usePublishedLessonsQuery(
+  slug: string,
+  projectId: string,
+  authority: LearningReviewRequestScope,
+  selected?: LearningReviewRevisionRef,
+) {
+  const client = useQueryClient();
+  const queryKey = [
+    'published-lessons',
+    authority.apiBase,
+    authority.authorityKey,
+    projectId,
+    slug,
+    selected ?? null,
+  ];
+  return useApiQuery(
+    queryKey,
+    async (signal) => {
+      try {
+        return await fetchPublishedLessons(authority.apiBase, slug, selected, {
+          requestScope: authority,
+          projectId,
+          signal,
+        });
+      } catch (error) {
+        if (!signal?.aborted)
+          client.setQueryData(queryKey, { projectId, lessons: [] });
+        throw error;
+      }
+    },
+    {
+      enabled: authority.isCurrent(),
+      retry: false,
+      gcTime: 0,
+      staleTime: 0,
+      refetchOnMount: 'always',
+      refetchOnWindowFocus: true,
+      refetchInterval: 30000,
+      refetchIntervalForError: (error) => (error ? false : undefined),
+    },
+  );
 }

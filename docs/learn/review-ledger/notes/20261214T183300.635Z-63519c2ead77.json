@@ -1,0 +1,7 @@
+{
+  "revision": "0c9965a29a5409deb6c7683020bd7f99c1b57a2d",
+
+  "notes": [
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the same paired Git preparation and revocation sequence after separating controller compilation from launch. The fixture prepares its own fresh home and starts the same build before either SDK path runs.","inputs":["tests/portable-receiver-live-proof.spec.ts"]}
+  ]
+}

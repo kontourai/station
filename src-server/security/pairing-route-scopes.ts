@@ -3516,6 +3516,16 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       reason: 'explicit HEAD semantics for public liveness probe',
     },
     {
+      id: 'mcp-token:plugin-tools',
+      transport: 'http',
+      method: 'POST',
+      prefix: '/mcp/plugin-tools',
+      match: 'prefix',
+      capability: 'mcp-token',
+      reason:
+        'Loopback peer and session credential scoped to one installed plugin server',
+    },
+    {
       id: 'mcp-token:oauth-proxy',
       transport: 'http',
       method: '*',
@@ -5460,6 +5470,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/memory/:id' },
     { method: 'PUT', path: '/api/projects/:slug/memory/:id' },
     { method: 'DELETE', path: '/api/projects/:slug/memory/:id' },
+    // Current people only. The learning owner checks Project and source Task access.
+    { method: 'GET', path: '/api/projects/:slug/learning/published/lessons' },
     // This Station's Project-scoped learning records and canonical sources.
     // Intents change owner lifecycle state, not execution/installation grants;
     // POST source/evidence reads conservatively retain the operate tier.

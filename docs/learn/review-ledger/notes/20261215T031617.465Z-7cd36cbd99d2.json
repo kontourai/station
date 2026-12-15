@@ -1,0 +1,11 @@
+{
+  "revision": "c06739a394f5cb59ed5c76dca0eed6b3ec9dfa05",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the current Dialog header and ResponsiveDialogSurface dismissal rules against Add to backlog. The header omits Close only while the Task mutation is pending, matching the existing Escape and backdrop guard. A failed save leaves the issue available for review and restores Close. Direct creation, linked Task navigation and the editable discussion draft are unchanged.","inputs":["src-ui/src/views/project-page/GitHubIssueImport.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed both Project Tasks entry points. The mutation fixture now exercises TanStack pending and failure states. The new case failed on the previous always-visible close button and passed after the fix. The existing tests still cover direct import without an Agent, linked Tasks, saved searches, the board Start Task path and failures. The Getting started and Starter Work instructions remain accurate.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed both Project Tasks entry points. The mutation fixture now exercises TanStack pending and failure states. The new case failed on the previous always-visible close button and passed after the fix. The existing tests still cover direct import without an Agent, linked Tasks, saved searches, the board Start Task path and failures. The Getting started and Starter Work instructions remain accurate.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}

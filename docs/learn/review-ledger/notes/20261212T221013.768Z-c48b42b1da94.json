@@ -1,0 +1,13 @@
+{
+  "revision": "d2eba1664a4f8cd22a36c4b75ae2d917c2cadf11",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Verified the preview entry path, Station role banner and Project role list. MyAccessPanel still checks canManageAgents before providing the shared editor.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/profile/MyAccessPanel.tsx"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked Station authority and Project membership against the unchanged own-access query. The preview moves the Station role into a banner, leaving role restrictions and Agent authoring controls in place.","inputs":["src-ui/src/components/profile/MyAccessPanel.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked Station authority and Project membership against the unchanged own-access query. The preview moves the Station role into a banner, leaving role restrictions and Agent authoring controls in place.","inputs":["src-ui/src/components/profile/MyAccessPanel.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The navigation addition names only the alternative preview entry into My access. Agent identity, editing authority and supported surfaces remain unchanged.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

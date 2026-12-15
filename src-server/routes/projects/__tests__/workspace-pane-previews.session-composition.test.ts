@@ -191,6 +191,7 @@ describe('file preview for an engine session through the runtime composition (#3
     // session cost ~80 ms of blocked event loop per request when the lookup
     // folded the full read model.
     const listEvents = vi.spyOn(eventStore, 'listEvents');
+    const listing = vi.spyOn(eventStore, 'listingProjections');
     const projectionEvents = vi.spyOn(
       eventStore,
       'listSessionProjectionEventsForThreads',
@@ -199,6 +200,7 @@ describe('file preview for an engine session through the runtime composition (#3
     const response = await preview({ path: 'app.ts', thread: 'codex-lane' });
     expect(response.status).toBe(200);
     expect(listEvents).not.toHaveBeenCalled();
+    expect(listing).not.toHaveBeenCalled();
     expect(projectionEvents).not.toHaveBeenCalled();
     expect(providerList).not.toHaveBeenCalled();
   });
