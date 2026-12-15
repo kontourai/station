@@ -154,7 +154,19 @@ npm run tauri -- build --debug --bundles app --config tauri.managed.conf.json
 
 Choose one overlay. Both omit the updater, Node and the server. The
 `managed-host` build embeds a small [installer](../../scripts/desktop-host/entry.ts).
-The [native launcher](../../src-desktop/src/managed_host.rs) requests
+With no local installation, the app opens as a client. On Nightly and
+development builds, a person without saved Stations sees **Welcome to Station**.
+They can set up this computer, connect with an address, link or pairing
+code, or choose **Skip for now**. Opening the screen, connecting elsewhere
+and skipping leave the local home unclaimed. Saved Stations and pending
+pairing reviews keep their normal recovery paths.
+
+To add a local Station later, open **Set up on this computer** from the tray
+or Settings → Your Stations. With the preview enabled, **Connect a Station**
+in Manage Stations offers the same choices. The [desktop-shell preview](feature-previews.md#desktop-shell-preview)
+starts off on Stable. The switch lives in the setup dialog.
+
+The [native launcher](../../src-desktop/src/managed_host.rs) asks for
 confirmation before the first download. It gets Node from the distribution
 in the [runtime pins](../../config/portable-server-node-runtime.json),
 checks its SHA-256 and launches the installer with a clean environment.
@@ -165,8 +177,10 @@ rolling v2 manifest and the signed v3 companion beside the selected
 archive. Both must have the same signing key and describe the same release.
 The launcher range and minimum client protocol must allow this app.
 Station checks the archive size and digest, inspects the extracted layout
-and probes the host identity before making it active. The app then uses
-the usual home claim and sidecar startup proof. Quitting the app stops its
+and probes the host identity before making it active. Choose **Restart Station**
+after saving your work, or **Later** to finish on the next launch. On restart
+the app rechecks the installation and uses the usual home claim and sidecar
+startup proof. Quitting the app stops its
 own host. The preview cannot enroll an existing service.
 
 The first download needs internet access and both published manifests.

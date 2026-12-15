@@ -33,6 +33,7 @@ import {
   resolveThemeMode,
   subscribeSystemThemeMode,
 } from '../../lib/theme-mode';
+import { useDesktopSetup } from '../../platform/native/desktopSetup';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { chatRegion } from '../../regions/region-model';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
@@ -97,6 +98,7 @@ export function SettingsOverview({
   hrefForSection: (section: string) => string;
 }) {
   const isMobile = useIsMobile();
+  const [setup] = useDesktopSetup(usePlatformProfile().isDesktop);
   const account = useAccountPreferences();
   const device = useDeviceSettings();
   const { settings: features } = useFeatureSettings();
@@ -213,6 +215,14 @@ export function SettingsOverview({
           description={<SettingsScopeBadge scope="station" />}
         >
           <div className="settings-overview__connect">
+            {setup && (
+              <Button
+                size="sm"
+                onClick={() => openConnectionsModal({ mode: 'desktop-setup' })}
+              >
+                Set up on this computer
+              </Button>
+            )}
             <Button
               size="sm"
               onClick={() => openConnectionsModal({ mode: 'connect-station' })}
