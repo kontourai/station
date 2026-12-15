@@ -156,7 +156,9 @@
 
     "src-server/routes/environments/peer-readiness-routes.ts",
 
-    "src-server/routes/environments/__tests__/peer-readiness-routes.test.ts"
+    "src-server/routes/environments/__tests__/peer-readiness-routes.test.ts",
+
+    "src-ui/src/components/ConnectionGraph.tsx"
   ],
 
   "checks": [
