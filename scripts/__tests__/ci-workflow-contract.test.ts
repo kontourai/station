@@ -357,12 +357,17 @@ describe('CI verification workflow contracts', () => {
       >;
     };
 
-    // Runs on every push and PR to main, never with a privileged trigger.
+    // Scan every candidate, including the final composition in the queue.
     expect(Object.keys(parsed.on).sort()).toEqual([
+      'merge_group',
       'pull_request',
       'push',
       'workflow_dispatch',
     ]);
+    expect(parsed.on.merge_group).toEqual({
+      branches: ['main'],
+      types: ['checks_requested'],
+    });
     expect(parsed.on.push?.branches).toEqual(['main']);
     expect(parsed.on.pull_request?.branches).toEqual(['main']);
     expect(parsed.permissions).toEqual({ contents: 'read' });
