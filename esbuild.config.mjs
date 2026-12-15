@@ -296,6 +296,13 @@ await Promise.all([
     ],
     outfile: `${serverDir}/conversation-retention-worker.js`,
   }),
+  buildServerBundle({
+    ...shared,
+    entryPoints: [
+      './src-server/services/orchestration/session-inventory-worker.ts',
+    ],
+    outfile: `${serverDir}/session-inventory-worker.js`,
+  }),
   // The fixed first-party Task reader uses the same relative packaged path.
   buildServerBundle({
     ...shared,

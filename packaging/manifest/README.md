@@ -30,8 +30,13 @@ public-manifest path is opt-in, not evidence of a live public distribution.
 
 [ecosystem-manifest.mjs](../../scripts/ecosystem-manifest.mjs) owns manifest
 creation/verification and cask rendering. Its `create` command reads an explicit
-private-key file; production key custody is an operator responsibility, not a
-property proved by this directory. See
+private-key file. For a pinned key ID it checks the channel grant and verifies
+each signature with the pinned public key before writing the envelope.
+Local fixtures can supply a temporary verification key with
+`--test-public-key <pem>` only when `STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS=1`.
+The channel grant still applies. This option leaves installer trust unchanged.
+
+Operators are responsible for production key custody. See
 [ecosystem packaging](../../docs/guides/ecosystem-packaging.md) and the
 [publish boundary](../../scripts/ecosystem-publish-boundary.sh) before any
 separately authorized publication. No workflow execution, published artifact or
@@ -48,6 +53,14 @@ shape is no longer accepted by the installer or manifest CLI.
 | v1: `artifacts.macos` and `artifacts.portable`, legacy Stable/preview | Manifest CLI `create` for Stable; legacy preview requires an explicit fixture key | CLI `verify`/`cask`; `install.sh` selects `station-portable.tar.gz` |
 | Former v2: `artifacts.portable`, including Nightly | Historical installer fixtures | Refused by current `install.sh` and manifest CLI |
 | Platform v2: `artifacts[]` with OS, architecture, format, size and digest; `nodeVersion`; `launcherProtocol` | CLI `assemble` then `create`; owner-gated portable Nightly workflow | CLI `verify`, shared verifier, macOS/Linux `install.sh` host selection, and the Windows `install.ps1` core; no cask rendering |
+| Platform v3 with `minClientProtocol` | Stable and Nightly signing via `create --client-manifest-output` | Shared verifier, CLI, shell installer and Windows core |
+
+The versioned `station-server-client-manifest-v3.json` signs the v2 archive
+facts with the same key and adds a minimum client protocol from 1 to 9999.
+Its schema version is 3. The signer reads the minimum from the contracts
+source at `sourceSha`. The rolling pointer keeps its exact v2 shape because
+older installed verifiers reject unknown keys. See
+[desktop compatibility](../../docs/guides/releasing.md#desktop-compatibility-for-host-releases).
 
 [release-manifest.mjs](../../packages/shared/src/release-manifest.mjs) and
 [portable-server-targets.mjs](../../packages/shared/src/portable-server-targets.mjs)

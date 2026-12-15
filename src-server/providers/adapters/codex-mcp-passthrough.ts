@@ -52,6 +52,7 @@ export function resolveCodexMcpServers(
   stationControlMcpUrl?: CodexStationMcpAuth,
   stationKnowledgeMcpUrl?: CodexStationMcpAuth,
   oauthProxyUrls: ReadonlyMap<string, string> = new Map(),
+  gateways?: import('../../services/plugins/plugin-tool-gateway.js').PluginGatewayAuth,
 ): ResolveCodexMcpServersResult {
   const configArgs: string[] = [];
   const privateConfig: Record<string, unknown> = {};
@@ -70,6 +71,29 @@ export function resolveCodexMcpServers(
 
     const toolDef = toPassthroughToolDef(server);
     const keyPrefix = `mcp_servers.${server.id}`;
+    if (server.pluginGateway) {
+      const auth = gateways?.get(server.id);
+      if (!auth) {
+        skipped.push({ id: server.id, reason: 'delivery-failed' });
+        continue;
+      }
+      privateConfig[`${keyPrefix}.url`] = auth.url;
+      privateConfig[`${keyPrefix}.http_headers`] = {
+        Authorization: `Bearer ${auth.token}`,
+      };
+      // An unattended Codex turn cannot ask. Only the exact tools already
+      // approved for this gateway get a per-tool override. Station evaluates
+      // the live grant and policy again when the call arrives.
+      privateConfig[`${keyPrefix}.enabled_tools`] = server.allowedTools;
+      privateConfig[`${keyPrefix}.tools`] = Object.fromEntries(
+        (server.allowedTools ?? []).map((name) => [
+          name,
+          { approval_mode: 'approve' },
+        ]),
+      );
+      deliveredIds.push(server.id);
+      continue;
+    }
     const builtin = builtinStationApiServerId(server.id, toolDef);
     if (builtin) {
       const url =
