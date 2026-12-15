@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import { OPEN_APPROVAL_QUEUE_EVENT } from '../status/approvalReveal';
 import './LazyNotificationContainer.css';
 
 // The toast stack and its approval choices draw only once something is in the
@@ -16,6 +17,13 @@ const NOTIFICATIONS_SURFACE = { id: 'notifications', label: 'notifications' };
 
 export function LazyNotificationContainer() {
   const history = useNotificationHistory();
+  // A chat can ask for the queue while the stack is loading or awaiting Retry.
+  const [openRequest, setOpenRequest] = useState(0);
+  useEffect(() => {
+    const open = () => setOpenRequest((request) => request + 1);
+    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
+    return () => window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
+  }, []);
   // Stay mounted after the first notice so the last dismissal can animate
   // and return keyboard focus even when the store is empty.
   const [started, setStarted] = useState(false);
@@ -27,7 +35,7 @@ export function LazyNotificationContainer() {
     <LazyBoundary
       load={loadNotificationContainer}
       pending={null}
-      componentProps={{}}
+      componentProps={{ openRequest }}
       surface={NOTIFICATIONS_SURFACE}
       // Where the stack would stand, named for what failed. Retry imports
       // again, and the notices that waited in the eager store draw once.

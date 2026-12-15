@@ -144,12 +144,7 @@ export const SHELL_E2E_LANES = [
   },
 ];
 
-function main() {
-  const requested = process.argv
-    .slice(2)
-    .find((argument) => argument.startsWith('--lane='))
-    ?.slice('--lane='.length);
-  const build = process.argv.slice(2).includes('--build');
+function resolveShellBinary(requested, build) {
   const packaged = requested === 'native-relay-key-prepare';
   const candidates = tauriShellBinaryCandidates(
     root,
@@ -174,6 +169,16 @@ function main() {
       `Tauri shell E2E binary not found. Run npm run test:tauri-shell:build. Checked: ${candidates.join(', ')}`,
     );
   }
+  return binary;
+}
+
+function main() {
+  const requested = process.argv
+    .slice(2)
+    .find((argument) => argument.startsWith('--lane='))
+    ?.slice('--lane='.length);
+  const build = process.argv.slice(2).includes('--build');
+  const binary = resolveShellBinary(requested, build);
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], {
     cwd: root,
     encoding: 'utf8',

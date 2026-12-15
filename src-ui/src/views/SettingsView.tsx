@@ -236,6 +236,78 @@ const loadLocalAccounts = () =>
 const loadReplySignatureCustomization = () =>
   import('../components/chat/ReplySignatureCustomization');
 
+function AppearanceSettings({
+  matches,
+}: {
+  matches: ReturnType<typeof matchingSettingsRows> | null;
+}) {
+  const { isMobile } = usePlatformProfile();
+  const { hapticsEnabled, terminalScreenReader } = useDeviceSettings();
+  const { setDeviceSetting } = useDeviceSettingsActions();
+  const show = (id: string) =>
+    !matches || matches.some((entry) => entry.id === id);
+  return (
+    <Section icon="◐" title="Appearance" id="section-appearance">
+      {show('theme') && (
+        <PageRow
+          {...settingsRow('theme')}
+          description="Choose colors, fonts and density in Appearance."
+          control={
+            <span className="settings__appearance-controls">
+              <ThemeToggle />
+              <OpenAppearanceButton section="theme" />
+            </span>
+          }
+        />
+      )}
+      {show('text-size') && (
+        <PageRow
+          {...settingsRow('text-size')}
+          description="Scales text across Station."
+          control={<TextSizeControl />}
+        />
+      )}
+      {isMobile && show('haptic-feedback') && (
+        <PageRow
+          {...settingsRow('haptic-feedback')}
+          description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
+          control={
+            <Toggle
+              checked={hapticsEnabled}
+              onChange={(checked) =>
+                setDeviceSetting('hapticsEnabled', checked)
+              }
+              label={settingsRow('haptic-feedback').title}
+            />
+          }
+        />
+      )}
+      {show('terminal-screen-reader') && (
+        <PageRow
+          {...settingsRow('terminal-screen-reader')}
+          description="Keep a text copy of each terminal for screen readers and announce new output."
+          control={
+            <Toggle
+              checked={terminalScreenReader}
+              onChange={(checked) =>
+                setDeviceSetting('terminalScreenReader', checked)
+              }
+              label={settingsRow('terminal-screen-reader').title}
+            />
+          }
+        />
+      )}
+      {show('accent-color') && (
+        <PageRow
+          {...settingsRow('accent-color')}
+          description="Set the color of buttons, links and focus outlines."
+          control={<OpenAppearanceButton section="accent" />}
+        />
+      )}
+    </Section>
+  );
+}
+
 export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
@@ -299,8 +371,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatFontSize,
     chatReturnBehavior,
     featureSettings,
-    hapticsEnabled,
-    terminalScreenReader,
     developerToolsEnabled,
     confirmConversationDelete,
     // #2144 decision 2: these five had a device-settings contract row and no
@@ -482,8 +552,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         ? ALL_LEAF_SECTION_IDS.filter(operatorMayView)
         : settingsSectionsForView(activeSection).filter(operatorMayView),
   );
-  const showAppearanceRow = (id: string) =>
-    !matches || matches.some((entry) => entry.id === id);
   const sectionVisible = (section: string) =>
     visibleSections.has(section as never);
   /** Whether the current view selects any section in this scope group. */
@@ -1627,64 +1695,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           className="settings__scope-group"
         >
           {sectionVisible('appearance') && (
-            <Section icon="◐" title="Appearance" id="section-appearance">
-              {showAppearanceRow('theme') && (
-                <PageRow
-                  {...settingsRow('theme')}
-                  description="Choose colors, fonts and density in Appearance."
-                  control={
-                    <span className="settings__appearance-controls">
-                      <ThemeToggle />
-                      <OpenAppearanceButton section="theme" />
-                    </span>
-                  }
-                />
-              )}
-              {showAppearanceRow('text-size') && (
-                <PageRow
-                  {...settingsRow('text-size')}
-                  description="Scales text across Station."
-                  control={<TextSizeControl />}
-                />
-              )}
-              {isMobile && showAppearanceRow('haptic-feedback') && (
-                <PageRow
-                  {...settingsRow('haptic-feedback')}
-                  description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
-                  control={
-                    <Toggle
-                      checked={hapticsEnabled}
-                      onChange={(checked) =>
-                        setDeviceSetting('hapticsEnabled', checked)
-                      }
-                      label={settingsRow('haptic-feedback').title}
-                    />
-                  }
-                />
-              )}
-              {showAppearanceRow('terminal-screen-reader') && (
-                <PageRow
-                  {...settingsRow('terminal-screen-reader')}
-                  description="Keep a text copy of each terminal for screen readers and announce new output."
-                  control={
-                    <Toggle
-                      checked={terminalScreenReader}
-                      onChange={(checked) =>
-                        setDeviceSetting('terminalScreenReader', checked)
-                      }
-                      label={settingsRow('terminal-screen-reader').title}
-                    />
-                  }
-                />
-              )}
-              {showAppearanceRow('accent-color') && (
-                <PageRow
-                  {...settingsRow('accent-color')}
-                  description="Set the color of buttons, links and focus outlines."
-                  control={<OpenAppearanceButton section="accent" />}
-                />
-              )}
-            </Section>
+            <AppearanceSettings matches={matches} />
           )}
 
           {sectionVisible('chat') && (

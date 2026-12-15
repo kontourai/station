@@ -32,7 +32,6 @@ import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
-  OPEN_APPROVAL_QUEUE_EVENT,
   subscribeApprovalClaims,
 } from '../status/approvalReveal';
 import './NotificationContainer.css';
@@ -491,7 +490,11 @@ function ToastCard({
   );
 }
 
-export function NotificationContainer() {
+export function NotificationContainer({
+  openRequest = 0,
+}: {
+  openRequest?: number;
+}) {
   const history = useNotificationHistory();
   const { dismissToast } = useToast();
   const activeChatIds = useActiveChatIds();
@@ -576,18 +579,15 @@ export function NotificationContainer() {
     );
   }, []);
   useEffect(() => {
-    const open = () => {
-      returnFocusRef.current = captureReturnFocus(
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null,
-      );
-      setShowAllApprovals(true);
-      setApprovalQueueOpen(true);
-    };
-    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-    return () => window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-  }, []);
+    if (!openRequest) return;
+    returnFocusRef.current = captureReturnFocus(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    );
+    setShowAllApprovals(true);
+    setApprovalQueueOpen(true);
+  }, [openRequest]);
   useEffect(() => {
     if (!approvalQueueOpen) setShowAllApprovals(false);
   }, [approvalQueueOpen]);

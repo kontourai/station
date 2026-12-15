@@ -1441,10 +1441,19 @@ test.describe('Desktop Settings shortcuts', () => {
     const group = page.getByRole('radiogroup', { name: 'Text size' });
     const selected = group.getByRole('radio', { name: '100%' });
     await expect(selected).toBeFocused();
+    const track = await group.boundingBox();
+    expect(track).not.toBeNull();
     await selected.press('ArrowRight');
     const larger = group.getByRole('radio', { name: '110%' });
     await expect(larger).toBeChecked();
     await expect(larger).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: 'Reset text size' }),
+    ).toBeVisible();
+    expect(await group.boundingBox()).toMatchObject({
+      x: track!.x,
+      width: track!.width,
+    });
     const focused = group.getByText('110%', { exact: true });
     await expect(focused).toHaveCSS('outline-style', 'solid');
     await expect(focused).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');

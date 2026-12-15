@@ -26,6 +26,35 @@ export async function checkPhoneTextSize(page: Page) {
   ] as const) {
     await checkChoices(page, name, count);
   }
+  const columns = await page
+    .locator('.appearance .page-row')
+    .evaluateAll((rows) =>
+      rows.flatMap((row) => {
+        const field = row.querySelector('.segmented--choice, select');
+        if (!field) return [];
+        const heading = row
+          .closest('.page-section')!
+          .querySelector('.page-section__title')!;
+        const { left, right } = field.getBoundingClientRect();
+        return [
+          {
+            heading: heading.getBoundingClientRect().left,
+            label: row
+              .querySelector('.page-row__label')!
+              .getBoundingClientRect().left,
+            left,
+            right,
+            edge: row.getBoundingClientRect().right,
+          },
+        ];
+      }),
+    );
+  expect(columns).toHaveLength(7);
+  for (const column of columns) {
+    expect(column.heading).toBe(column.label);
+    expect(column.left).toBe(column.label);
+    expect(column.right).toBe(column.edge);
+  }
   await page.getByRole('button', { name: 'Reset text size' }).click();
   await page.goto('/settings?view=appearance');
   await expect(group.getByRole('radio', { name: '100%' })).toBeChecked();

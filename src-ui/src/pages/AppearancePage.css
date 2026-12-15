@@ -3,6 +3,10 @@
   gap: var(--k-space-4);
 }
 
+.appearance__section {
+  --page-section-header-inset: var(--page-section-inset);
+}
+
 /* Native radios carry the semantics and arrow-key behaviour; the label they
    sit in is what a person sees and presses. Same clip as `.sr-only`. */
 .appearance__radio {
