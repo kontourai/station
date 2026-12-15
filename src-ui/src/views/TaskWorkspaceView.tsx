@@ -37,6 +37,7 @@ import {
 } from 'react';
 import {
   AutomationStepList,
+  TeamRunDetails,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
 import { Button } from '../components/Button';
@@ -49,7 +50,6 @@ import {
   SkeletonBlock,
   SkeletonList,
 } from '../components/state';
-import { TeamRunDetails } from '../components/TeamRunDetails';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
