@@ -1157,6 +1157,14 @@ fn tray_tooltip(identity: &str, backend: &str, status: &str) -> String {
 fn tray_context(app: &AppHandle) -> TrayContext {
     let status = crate::unified_server_status(app);
     let owner = crate::desktop_owner_snapshot(app);
+    if cfg!(feature = "remote-client") {
+        let mut snapshot = tray_backend_snapshot(&status, &owner, None, None);
+        snapshot.label = "Remote Station client".into();
+        return TrayContext {
+            snapshot,
+            service: None,
+        };
+    }
     let service = discover_manifest_for_runtime(
         &crate::service_state::resolve_station_root(),
         &station_home(app),

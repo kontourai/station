@@ -686,6 +686,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "chrono"
+version = "0.4.45"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
 name = "cipher"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4172,11 +4181,13 @@ dependencies = [
  "apple-native-keyring-store",
  "base64 0.22.1",
  "block2",
+ "chrono",
  "dirs",
  "dispatch2",
  "dunce",
  "hpke",
  "jni 0.21.1",
+ "json-patch",
  "keyring-core",
  "libc",
  "log",
@@ -4211,6 +4222,7 @@ dependencies = [
  "tauri-plugin-station-project-browser",
  "tauri-plugin-updater",
  "tauri-plugin-wdio-webdriver",
+ "tauri-utils",
  "tempfile",
  "ureq",
  "url",
