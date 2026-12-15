@@ -263,6 +263,20 @@ test('Project Agents requires an explicit local provider and model and creates o
   expect(setForm).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Default agent')).toHaveProperty('value', '');
 });
+
+test('accepts emoji but blocks unpaired surrogates in the name and instructions', async () => {
+  const { writes } = mount();
+  await choose();
+  pick('Agent name', 'Scout \ud800');
+  pick('Instructions', 'Read the brief 📋');
+  expect(create()).toHaveProperty('disabled', true);
+  pick('Agent name', 'Scout 🔭');
+  expect(create()).toHaveProperty('disabled', false);
+  pick('Instructions', 'Read the brief \udc00');
+  expect(create()).toHaveProperty('disabled', true);
+  expect(writes).toHaveLength(0);
+});
+
 test.each([
   { preview: false },
   { operator: false },

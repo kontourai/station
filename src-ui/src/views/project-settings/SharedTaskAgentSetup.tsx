@@ -1,7 +1,6 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import { isWellFormedUnicode } from '@kontourai/station-contracts/task-graph';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { OwnAccessView } from '@kontourai/station-contracts/tool-library';
 import {
@@ -313,8 +312,9 @@ function SetupDialog({
     !!name.trim() &&
     !!prompt.trim() &&
     !tooLong &&
-    isWellFormedUnicode(prompt) &&
-    isWellFormedUnicode(name);
+    // Reject unpaired surrogates before UTF-8 encoding can replace them.
+    !/\p{Cs}/u.test(prompt) &&
+    !/\p{Cs}/u.test(name);
   async function save() {
     if (!valid || submitting.current || !scope.isCurrent()) return;
     submitting.current = true;
