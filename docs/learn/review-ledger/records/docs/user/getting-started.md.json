@@ -370,7 +370,11 @@
 
     "src-ui/src/components/first-run/DesktopSetup.tsx",
 
-    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx"
+    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx",
+
+    "src-ui/src/views/station/StationIdentityLine.tsx",
+
+    "src-ui/src/views/station/__tests__/StationOverview.test.tsx"
   ],
 
   "checks": [

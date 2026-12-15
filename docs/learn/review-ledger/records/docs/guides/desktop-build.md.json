@@ -274,7 +274,11 @@
 
     "src-ui/src/platform/native/desktopSetup.ts",
 
-    "src-ui/src/views/settings/SettingsOverview.tsx"
+    "src-ui/src/views/settings/SettingsOverview.tsx",
+
+    "src-ui/src/components/first-run/DesktopSetupAction.tsx",
+
+    "src-ui/src/__tests__/settings-catalog-completeness.test.tsx"
   ],
 
   "checks": [
