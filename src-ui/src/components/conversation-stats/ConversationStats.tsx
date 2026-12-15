@@ -210,5 +210,3 @@ export function ConversationStats({
     />
   );
 }
-
-export { ContextPercentage } from './ContextPercentage';

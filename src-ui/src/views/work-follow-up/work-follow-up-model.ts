@@ -51,8 +51,7 @@ export type WorkGroup = {
   issue?: ProviderWorkItem;
 };
 export type WorkView = 'all' | 'attention' | 'pulls' | 'watching' | 'done';
-export const repo = (p: WorkPull) =>
-  `${p.repository.owner}/${p.repository.name}`;
+const repo = (p: WorkPull) => `${p.repository.owner}/${p.repository.name}`;
 export const pullLabel = (p: WorkPull) => `${repo(p)} #${p.ref}`;
 export const trackers = (i: WorkItem) => [
   ...new Set(
