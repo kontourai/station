@@ -45,12 +45,11 @@ export async function getBlockingAccessibilityViolations(
         .map((animation: PageAnimation) => animation.finished.catch(() => {})),
     );
   });
-  const builder = new AxeBuilder({ page }).withTags([
-    'wcag2a',
-    'wcag2aa',
-    'wcag21a',
-    'wcag21aa',
-  ]);
+  // Only violations need every node. Set options first because options()
+  // replaces the runOnly filter installed by withTags().
+  const builder = new AxeBuilder({ page })
+    .options({ resultTypes: ['violations'] })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   if (include) builder.include(include);
   const result = await builder.analyze();
   const accepted = ACCESSIBILITY_EXCEPTIONS.filter(

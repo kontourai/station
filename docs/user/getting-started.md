@@ -1200,6 +1200,19 @@ conversations. Hover an agent icon to read its name. To browse
 chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
 
+With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
+Project first and explain what needs your attention. Choose **View questions**
+to load the open questions, then **Reply** or **Review choices** to go to that
+question in **Plan**. With **Task review** on, choose **View reviews** to
+open a specific thread or the Task's **Review** tab. Otherwise, **Review**
+opens the Task overview. Opening a request leaves it in **Needs you** until
+the Task reports a change.
+
+Choose **Snooze** to come back later. On a phone, swipe left for the same
+buttons. **Mark reviewed** hides the current failed pull request checks on
+this device. A new failure brings the Task back. Neither action changes the
+Task's status or history.
+
 Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,
 This evening, Tomorrow morning, Next week, each with the time it ends; **Wake
