@@ -404,10 +404,7 @@ describe('outside-agent MCP transport and live authority', () => {
         }),
       };
     });
-    const projection = vi.spyOn(
-      projectedStore,
-      'listSessionProjectionEventsForThreads',
-    );
+    const projection = vi.spyOn(projectedStore, 'listingProjections');
     const client = async () => {
       const { accessToken } = f.grant();
       const { session, response } = await f.initialize(accessToken);
@@ -493,7 +490,12 @@ describe('outside-agent MCP transport and live authority', () => {
         ? 'Invalid Project activity cursor'
         : 'Invalid active-work cursor',
     });
-    expect(projection).toHaveBeenCalledTimes(allActivity ? 3 : 2);
+    // A cold page first requests a worker read and then rechecks the
+    // selection. Count completed folds and verify scope on every attempt.
+    const completed = projection.mock.results.filter(
+      (result) => result.type === 'return' && !result.value.waitForProjection,
+    );
+    expect(completed).toHaveLength(allActivity ? 3 : 2);
     for (const [ids] of projection.mock.calls)
       expect([...ids].sort()).toEqual([
         firstSessionId,

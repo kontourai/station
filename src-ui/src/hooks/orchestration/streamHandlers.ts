@@ -16,7 +16,9 @@ import {
 } from '../../utils/planArtifacts';
 import { extractUIBlocks } from '../../utils/uiBlocks';
 import {
+  appendStreamingText,
   createAssistantStreamingMessage,
+  streamingTextTail,
   toolPartSettleableBy,
   upsertTextPart,
   upsertToolPart,
@@ -98,48 +100,22 @@ export function handleTextDeltaEvent(
   event: Extract<OrchestrationEvent, { method: 'content.text-delta' }>,
   station?: StationStateScope,
 ) {
-  const chatStore = activeChatsStore.forStation(station);
-  const chat = chatStore.getChatForExecutionSession(event.threadId);
-  if (!chat) return;
-  if (isTurnlessDelta(chat, event)) {
-    scheduleTurnlessRefetch(event.threadId, undefined, station);
-    return;
-  }
-  const streamingMessage = getStreamingMessage(chat);
-
-  // Built once and shared by the store update and the plan derivation —
-  // this handler runs per streamed token, so any work here is per-token
-  // work duplicated verbatim.
-  const nextStreamingMessage = {
-    role: 'assistant' as const,
-    content: `${streamingMessage.content || ''}${event.delta}`,
-    contentParts: upsertTextPart(
-      streamingMessage.contentParts,
-      'text',
-      event.delta,
-      event.itemId,
-    ),
-  };
-
-  // #2309: no `status: 'sending'` here. A delta is content for a turn some
-  // other signal already opened; it never mints liveness on its own.
-  chatStore.updateChat(event.threadId, {
-    // Real content is flowing — the transient "Thinking…" hint is stale.
-    activityHint: undefined,
-    streamingMessage: nextStreamingMessage,
-    // The terminal fold also parses the final unterminated line.
-    planArtifact: derivePlanArtifactFromStreamingDelta(
-      chat,
-      nextStreamingMessage,
-      'text',
-      event.delta,
-      event.createdAt,
-    ),
-  });
+  handleContentDelta(event, 'text', station);
 }
 
 export function handleReasoningDeltaEvent(
   event: Extract<OrchestrationEvent, { method: 'content.reasoning-delta' }>,
+  station?: StationStateScope,
+) {
+  handleContentDelta(event, 'reasoning', station);
+}
+
+function handleContentDelta(
+  event: Extract<
+    OrchestrationEvent,
+    { method: 'content.text-delta' | 'content.reasoning-delta' }
+  >,
+  type: 'text' | 'reasoning',
   station?: StationStateScope,
 ) {
   const chatStore = activeChatsStore.forStation(station);
@@ -151,26 +127,42 @@ export function handleReasoningDeltaEvent(
   }
   const streamingMessage = getStreamingMessage(chat);
 
-  const nextStreamingMessage = {
-    ...streamingMessage,
-    contentParts: upsertTextPart(
-      streamingMessage.contentParts,
-      'reasoning',
-      event.delta,
-      event.itemId,
-    ),
-  };
+  const split =
+    type === 'text' ? streamingTextTail(streamingMessage) : undefined;
+  const content =
+    type === 'text'
+      ? `${streamingMessage.content || ''}${event.delta}`
+      : streamingMessage.content;
+  const nextStreamingMessage = split
+    ? appendStreamingText(content, split.completed, {
+        ...split.tail,
+        content: split.tail.content + event.delta,
+      })
+    : {
+        role: 'assistant' as const,
+        content,
+        contentParts: upsertTextPart(
+          streamingMessage.contentParts,
+          type,
+          event.delta,
+          event.itemId,
+        ),
+      };
 
+  // #2309: no `status: 'sending'` here. A delta is content for a turn some
+  // other signal already opened; it never mints liveness on its own.
   chatStore.updateChat(event.threadId, {
+    // Real content is flowing — the transient "Thinking…" hint is stale.
     activityHint: undefined,
     streamingMessage: nextStreamingMessage,
     // The terminal fold also parses the final unterminated line.
     planArtifact: derivePlanArtifactFromStreamingDelta(
       chat,
       nextStreamingMessage,
-      'reasoning',
+      type,
       event.delta,
       event.createdAt,
+      split?.tail ?? streamingMessage.contentParts?.at(-1),
     ),
   });
 }

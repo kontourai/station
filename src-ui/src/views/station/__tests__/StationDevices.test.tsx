@@ -96,6 +96,7 @@ import {
   PAIRING_SCOPE_PRESETS,
 } from '@kontourai/station-contracts/environment-security';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationDevices } from '../StationDevices';
 
 const READ_ONLY = PAIRING_SCOPE_PRESETS['read-only'].join(' ');
@@ -194,6 +195,102 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
+  it.each([false, true])(
+    'opens host pairing from Connect (mobile %s)',
+    (isMobile) => {
+      state.isMobile = isMobile;
+      consumePendingConnectionsModal();
+      renderDevices();
+      const connect = screen.getByRole('button', {
+        name: PAIRING_LABELS.connectDevice,
+      });
+      expect(connect.textContent).toBe('Connect');
+      fireEvent.click(connect);
+      expect(consumePendingConnectionsModal()).toMatchObject({
+        mode: 'pair-host',
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'keeps the account visible and edits one device field at a time (mobile %s)',
+    (isMobile) => {
+      state.isMobile = isMobile;
+      state.devices = [
+        device({ principalBinding: { kind: 'account', displayName: 'Sam' } }),
+      ];
+      renderDevices();
+      const rename = { name: 'Rename Windows · Chrome' };
+      const access = { name: 'Change access for Windows · Chrome' };
+      fireEvent.click(screen.getByRole('button', rename));
+      const draft = screen.getByRole('textbox', {
+        name: 'New name for Windows · Chrome',
+      });
+      expect(document.activeElement).toBe(draft);
+      expect(screen.getByText('Account: Sam')).toBeTruthy();
+      expect(screen.queryByRole('button', access)).toBeNull();
+      fireEvent.change(draft, { target: { value: 'Discard me' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', rename));
+      fireEvent.click(screen.getByRole('button', rename));
+      expect(screen.getByRole('textbox')).toHaveProperty(
+        'value',
+        'Windows · Chrome',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', access));
+      expect(screen.queryByRole('button', rename)).toBeNull();
+      expect(screen.getByText('Account: Sam')).toBeTruthy();
+      expect(state.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves drafts and the original save precondition when a resize changes the layout', async () => {
+    const client = new QueryClient();
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <StationDevices />
+      </QueryClientProvider>
+    );
+    state.devices = [device({ scope: READ_ONLY })];
+    state.fetch.mockResolvedValueOnce(ok({}));
+    const { rerender } = render(page());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
+    );
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Office computer' },
+    });
+    state.isMobile = true;
+    rerender(page());
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveProperty(
+      'value',
+      'Office computer',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Change access for Windows · Chrome',
+      }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: /^Delegation/ }));
+    state.devices = [device({ scope: STANDARD })];
+    state.isMobile = false;
+    rerender(page());
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
+      'checked',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+    await waitFor(() => expect(state.fetch).toHaveBeenCalledOnce());
+    expect(JSON.parse(state.fetch.mock.calls[0]![1].body)).toEqual({
+      scope: [...PAIRING_SCOPE_PRESETS.delegation],
+      expectedScope: READ_ONLY,
+    });
+  });
+
   it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {
     renderDevices();
     const table = screen.getByRole('table');
