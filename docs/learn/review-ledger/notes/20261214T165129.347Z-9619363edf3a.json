@@ -1,0 +1,7 @@
+{
+  "revision": "050badc1d75ec4b536ef22d78211e5c373d187da",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the client-only build preview against the seven Tauri configuration imports. The same platform, Nightly, AppImage, and client overlay order covers the four package variants. The test now declares its dependencies directly. Native proof and signed release limits remain unchanged.","inputs":["scripts/__tests__/desktop-client-package.test.ts"]}
+  ]
+}

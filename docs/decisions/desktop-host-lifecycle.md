@@ -180,6 +180,17 @@ and `install.sh`'s inline copy, and their golden vectors change together. This
 is an owner-level change under ADR 0020 D4's one-verifier rule: no third
 verifier is added.
 
+**Compatibility sequencing.** The rolling pointer remains schema v2.
+Existing copies of `install.sh` and `install.ps1`, archive updaters and
+desktop shells can continue to use it. The signed, versioned release also
+carries `station-server-client-manifest-v3.json`. It signs all v2 fields
+with the same key, changing only `schemaVersion` and adding
+`minClientProtocol`. A desktop updater must verify both signatures and
+require matching release, artifact and launcher fields. If the companion
+is unavailable, mismatched or too new, hold the host update. Never infer a
+minimum from the launcher version. A client can continue to connect to
+a running Station using its normal handshake.
+
 The Updates panel's target state has two rows, **Station app** and **Station
 server**, and an **Update all** action.
 
@@ -206,6 +217,16 @@ The credential reaches the app in one of two ways:
 - during installation of a service the app installs, through the native host;
 - through the explicit single-use mint in L10, for a service that is already
   running or that the app itself installed earlier.
+
+**Local agent access (owner decision, 2026-12-14).** Require OS confinement
+by default and protect Station credentials. The same rule applies when the
+app owns the local host and when the OS runs it. If an engine cannot enforce
+the boundary, stop that start and explain why. Only an explicit, informed
+decision to trust that agent can permit an exception. A local connection,
+an approval setting, prior use of an engine or a missing sandbox never grants
+one. Keep Station usable for other work. The
+[trust proposal](../design/local-host-trust.md#finding-3-unconfined-agents-are-inside-the-same-user-boundary)
+describes the enforcement and evidence required for this decision.
 
 **Open and blocking.** The provisioning and authentication protocol needs a
 dedicated security design and review before any implementation. This record

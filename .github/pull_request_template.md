@@ -27,10 +27,12 @@ Describe the user-visible outcome this change delivers.
 
 List every command run and its result or receipt location.
 
-Changes altering rendered UI: attach inspected before/after screenshots in the
-PR body; CI artifacts, logs, or local files alone do not establish a visual
-claim. New or materially changed test files: state the measured wall cost for
-each (the `test:focused` duration line is the receipt).
+For rendered UI changes, [attach inspected before/after screenshots](https://github.com/kontourai/station/blob/main/docs/guides/testing.md#attach-pr-screenshots)
+in the PR body. Prefer `gh pr edit --attach before.png --attach after.png`.
+CI artifacts, logs, or local files alone do not establish a visual claim.
+
+For each new or materially changed test file, state the measured wall cost
+(the `test:focused` duration line is the receipt).
 
 ### NOT_VERIFIED
 

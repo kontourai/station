@@ -378,6 +378,31 @@ export class SessionAuthorization {
     );
   }
 
+  /** Only the bound store may provide ownership observations. Keep the
+   * inventory and policy together for this synchronous selection. */
+  withSessionInventory<T>(
+    scope: SessionReadScope,
+    consume: (
+      sessions: ProviderSession[],
+      canRead: (threadId: string) => boolean,
+    ) => T,
+    signal: AbortSignal | undefined,
+    listing: object,
+  ): Promise<T> {
+    const store = this.deps.eventStore;
+    if (!store) throw new Error('Session inventory unavailable');
+    return store.withSessionInventory(
+      (sessions, owner) => {
+        this.hydratePersistedTenantContexts(sessions);
+        return consume(sessions, (id) =>
+          this.canReadWithOwner(id, scope, () => owner(id)),
+        );
+      },
+      signal,
+      listing,
+    );
+  }
+
   private canReadWithOwner(
     threadId: string,
     scope: SessionReadScope,

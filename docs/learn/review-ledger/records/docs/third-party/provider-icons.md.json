@@ -22,7 +22,13 @@
 
     "src-ui/src/components/icons/TrackerBrand.tsx",
 
-    "src-ui/src/components/icons/TrackerBrand.css"
+    "src-ui/src/components/icons/TrackerBrand.css",
+
+    "src-ui/public/provider-icons/github.svg",
+
+    "src-ui/public/provider-icons/linear.svg",
+
+    "src-ui/public/provider-icons/jira.svg"
   ],
 
   "checks": [

@@ -42,6 +42,7 @@ import {
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -76,6 +77,7 @@ import {
   WorkspacePaneHostOpenContext,
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
+import { PublishedLessons } from './learning-review/PublishedLessons';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
 import {
   observeTaskExperienceAvailability,
@@ -801,6 +803,13 @@ function TaskWorkspaceContent({
           taskId={graph.task.id}
           automationSteps={graph.task.automation?.steps}
         />
+        {tab === 'Plan' && supervisionAuthority && (
+          <PublishedLessons
+            slug={projectSlug}
+            projectId={projectId}
+            authority={supervisionAuthority}
+          />
+        )}
         {graph.task.status === 'done' ? (
           <TaskLearningPanel
             taskId={graph.task.id}
@@ -1375,6 +1384,7 @@ function TaskWorkItemHeader({
   const { data, error, isLoading } = useTaskWorkItemQuery(taskId);
   const observation = data?.status === 'observed' ? data.observation : null;
   const url = observation?.url ?? gitHubIssueUrlFromWorkItemRef(workItemRef);
+  const vendor = url && trackerFromUrl(url);
   const newComments =
     observation && data?.commentsSince !== undefined
       ? (observation.comments?.length ?? 0)
@@ -1398,6 +1408,11 @@ function TaskWorkItemHeader({
           target="_blank"
           rel="noreferrer"
         >
+          {vendor && (
+            <>
+              <TrackerBrand name={vendor} markOnly />{' '}
+            </>
+          )}
           {workItemRef}
         </a>
       ) : (

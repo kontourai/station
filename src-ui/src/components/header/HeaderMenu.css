@@ -54,3 +54,35 @@
   color: var(--k-text-faint);
   cursor: default;
 }
+
+.account-menu-summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  background: color-mix(in srgb, var(--st-accent) 9%, var(--k-panel));
+  border-radius: var(--k-radius-md);
+  margin-block-end: var(--k-space-1);
+  gap: var(--k-space-1);
+  padding: var(--k-space-3);
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--k-line);
+}
+
+.account-menu-summary .account-menu-avatar {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-inline-end: var(--k-space-2);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+  border-radius: 50%;
+  font-weight: 600;
+}
+.account-menu-item .menu-row__glyph {
+  color: color-mix(in srgb, var(--st-accent) 78%, var(--k-text));
+}
+.account-menu-item:nth-last-child(2) {
+  border-top: 1px solid var(--k-line);
+}

@@ -8,6 +8,7 @@ import type {
   LearningReviewProposalInput,
   LearningReviewRevisionRef,
   LearningReviewSourceSelection,
+  PublishedLessonsView,
 } from '@kontourai/station-contracts/learning-review';
 import { LEARNING_REVIEW_PROJECT_HEADER } from '@kontourai/station-contracts/learning-review';
 import { z } from 'zod';
@@ -384,4 +385,66 @@ export async function prepareProjectLearningSource(
   )
     throw new StationHttpError(409, 'The selected Project changed.');
   return prepared;
+}
+
+const lessonRef = revisionRef.extend({ kind: z.literal('learning') }).strict();
+const lessonSummary = z
+  .object({ ref: lessonRef, title: z.string().max(240) })
+  .strict();
+const published: z.ZodType<PublishedLessonsView> = z
+  .object({
+    projectId: z.string(),
+    lessons: z.array(lessonSummary).max(64),
+    selected: lessonSummary
+      .extend({
+        body: z.string().max(16384),
+        author: z.string(),
+        curator: z.string(),
+        publishedAt: z.string(),
+        source: z
+          .object({
+            taskId: z.string(),
+            recordKind: z.enum(['decision', 'dead-end']),
+            version: z.number().int().positive(),
+            revision: z.string(),
+          })
+          .strict(),
+        replaces: z.array(lessonRef).max(64),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+export async function fetchPublishedLessons(
+  apiBase: string,
+  slug: string,
+  selected: LearningReviewRevisionRef | undefined,
+  options: Options,
+): Promise<PublishedLessonsView> {
+  const query = selected
+    ? '?' +
+      new URLSearchParams({ id: selected.id, revision: selected.revision })
+    : '';
+  const view = await unwrap(
+    await getJson(
+      `${path(apiBase, slug)}/published/lessons${query}`,
+      bounded(options),
+    ),
+    published,
+  );
+  const ref = view.selected?.ref;
+  if (
+    view.projectId !== options.projectId ||
+    (ref &&
+      (ref.id !== selected?.id ||
+        ref.revision !== selected.revision ||
+        ref.authority !== selected.authority ||
+        ref.kind !== selected.kind))
+  )
+    throw new StationHttpError(
+      409,
+      'The published lesson changed. Refresh the Project.',
+    );
+  return view;
 }

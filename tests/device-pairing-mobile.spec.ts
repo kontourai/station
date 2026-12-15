@@ -196,6 +196,7 @@ async function seedBrowserConnection(
 
 test('keeps direct pairing methods usable at 390px without an advanced detour', async ({
   browser,
+  browserName,
   baseURL,
 }) => {
   // The container smoke runs against a freshly started image on shared-host
@@ -262,7 +263,11 @@ test('keeps direct pairing methods usable at 390px without an advanced detour', 
   await page.getByLabel('Station server address').fill(baseURL);
   await expect(page.getByText(/Found a Station/)).toBeVisible();
   const deviceName = page.getByLabel('Name this device');
-  await expect(deviceName).toHaveValue(/^[^·]+ · (?:HeadlessChrome|Chrome)$/);
+  await expect(deviceName).toHaveValue(
+    browserName === 'webkit'
+      ? /^[^·]+ · Safari$/
+      : /^[^·]+ · (?:HeadlessChrome|Chrome)$/,
+  );
   await expect(
     page.getByRole('button', { name: 'Scan a QR code' }),
   ).toHaveAttribute('aria-pressed', 'false');

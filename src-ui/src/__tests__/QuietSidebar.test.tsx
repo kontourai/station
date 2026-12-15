@@ -56,6 +56,8 @@ const state = vi.hoisted(() => ({
   /** The Station's durable namespace (`useAuthorityPersistence`). */
   namespace: 'station-a' as string | null,
 }));
+const useAgentsQuery = vi.hoisted(() => vi.fn(() => ({ data: [] })));
+const useSkillsQuery = vi.hoisted(() => vi.fn(() => ({ data: [] })));
 const navigate = vi.hoisted(() => vi.fn());
 const setProject = vi.hoisted(() => vi.fn());
 const setDockState = vi.hoisted(() => vi.fn());
@@ -153,10 +155,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginsQuery: () => ({ data: [] }),
   useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
-  // The Customize dot's reads, in the shapes the server returns
-  // (`useCustomizeGroups` over `useConnectionSectionSignals`).
-  useAgentsQuery: () => ({ data: [] }),
-  useSkillsQuery: () => ({ data: [] }),
+  useAgentsQuery,
+  useSkillsQuery,
+  // The Customize dot's shared connection signals.
   useModelConnectionsQuery: () => ({ data: [] }),
   useEngineConnectionsQuery: () => ({ data: state.engines }),
   useIntegrationsQuery: () => ({ data: state.tools }),
@@ -234,6 +235,8 @@ beforeEach(() => {
   state.knowledge = undefined;
   state.isMobile = false;
   state.namespace = 'station-a';
+  useAgentsQuery.mockClear();
+  useSkillsQuery.mockClear();
   navigate.mockClear();
   setProject.mockClear();
   setDockState.mockClear();
@@ -369,7 +372,7 @@ describe('the quiet sidebar', () => {
     expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
   });
 
-  test('Customize carries a dot when an item inside needs attention, and says so', async () => {
+  test('Customize announces a failure without reading agent or skill counts', async () => {
     state.engines = [
       engine('codex', 'Codex', {
         status: 'error',
@@ -381,6 +384,8 @@ describe('the quiet sidebar', () => {
       name: 'Customize, needs attention',
     });
     expect(customize.querySelector('.sidebar__quiet-dot')).not.toBeNull();
+    expect(useAgentsQuery).not.toHaveBeenCalled();
+    expect(useSkillsQuery).not.toHaveBeenCalled();
     // The words are for assistive technology; the row still reads Customize.
     expect(customize.querySelector('.sidebar__project-name')?.textContent).toBe(
       'Customize',
