@@ -2882,7 +2882,7 @@ describe('settings catalog completeness', () => {
       '/settings?view=system&highlight=log-level',
     );
     const { container, applyServerSnapshot } = await renderSettings();
-    fireEvent.click(screen.getByRole('link', { name: 'Chat' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Chat and voice' }));
     await waitFor(() => expect(window.location.search).toBe('?view=chat'));
     configSnapshot = { config: { ...INITIAL_CONFIG }, dataUpdatedAt: 1 };
     applyServerSnapshot();
