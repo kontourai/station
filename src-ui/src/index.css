@@ -769,6 +769,8 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  /* With overflow: clip, let notices above the app take their share of #root. */
+  min-height: 0;
   overflow: hidden;
 }
 
