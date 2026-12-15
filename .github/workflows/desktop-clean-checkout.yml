@@ -56,7 +56,7 @@ jobs:
           STATION_BUILD_VERSION: 0.2.0-nightly.20261215.1
         run: |
           set -euo pipefail
-          sudo apt-get install -y rpm2cpio cpio
+          sudo apt-get install -y rpm2cpio cpio rpm libarchive-tools
           trap 'echo "Linux package check stopped at line $LINENO ($BASH_COMMAND)" >&2' ERR
           node --input-type=module <<'JS'
           import {writeFileSync} from 'node:fs';
@@ -79,7 +79,17 @@ jobs:
           cp "$bundle"/appimage/*.AppImage "$base.AppImage"
           dpkg-deb -x "$base.deb" "$RUNNER_TEMP/deb"
           mkdir "$RUNNER_TEMP/rpm" "$RUNNER_TEMP/appimage"
-          rpm2cpio "$base.rpm" | (cd "$RUNNER_TEMP/rpm" && cpio -idmu --quiet)
+          rpm -Kv "$base.rpm"
+          rpm -qp --queryformat 'archive size %{LONGARCHIVESIZE}\n' "$base.rpm"
+          if rpm2cpio "$base.rpm" | cpio -t --quiet >/dev/null; then
+            echo 'Original reader succeeded'
+          else
+            echo "rpm2cpio and cpio statuses: ${PIPESTATUS[*]}"
+          fi
+          head -c 600 "$base.rpm" > "$RUNNER_TEMP/truncated.rpm"
+          if rpm -K "$RUNNER_TEMP/truncated.rpm"; then exit 1; fi
+          rpm -K "$base.rpm"
+          bsdtar -xf "$base.rpm" -C "$RUNNER_TEMP/rpm"
           image="$PWD/$base.AppImage"
           (cd "$RUNNER_TEMP/appimage" && "$image" --appimage-extract >/dev/null)
           for root in "$RUNNER_TEMP/deb" "$RUNNER_TEMP/rpm" "$RUNNER_TEMP/appimage/squashfs-root"; do
