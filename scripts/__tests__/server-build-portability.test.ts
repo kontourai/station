@@ -1238,6 +1238,8 @@ describe('server build package portability', () => {
     // Every id has a behavioral keeper here or in desktop-runtime-pruning. A new rule must add
     // one; a dropped rule fails its test rather than only this list.
     expect(RUNTIME_PACKAGE_PRUNE_RULES.map((rule) => rule.id)).toEqual([
+      'domino-test-fixtures',
+      'telemetry-node-distributions',
       'compiled-sdk-development-sources',
       'cedar-node-runtime-only',
       'rxjs-node-runtime-only',

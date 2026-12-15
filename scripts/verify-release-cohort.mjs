@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
+import { LINUX_DOWNLOADS, LINUX_IMAGE } from './lib/linux-nightly.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   NIGHTLY_BUILDS_PER_DAY,
@@ -219,6 +220,7 @@ export function parseVerifiedAttestation(
 
 const PLATFORM_PROVIDER = Object.freeze({
   android: 'google-play',
+  linux: 'github-releases',
   macos: 'github-releases',
   windows: 'github-releases',
 });
@@ -352,6 +354,17 @@ export function requiredArtifactPaths(candidate, input, shipped) {
         canonicalJson(MACOS_NIGHTLY_ASSETS))
   ) {
     fail('macOS delivery inventory does not exactly match the Nightly assets');
+  }
+  if (shipped.includes('linux')) {
+    const linux = candidate.stageClaims.find(
+      (stage) => stage.platform === 'linux',
+    );
+    if (
+      !linux ||
+      canonicalJson(linux.artifacts.map((record) => record.name).sort()) !==
+        canonicalJson(LINUX_DOWNLOADS)
+    )
+      fail('Linux delivery inventory differs from the Nightly assets');
   }
   if (shipped.includes('windows')) {
     const windows = candidate.stageClaims.find(
@@ -959,6 +972,39 @@ function verifyCandidateObservations(candidateInput, artifactInput) {
     verifyMacosArchive(updaterPath, candidate.versionIdentities.desktop);
     const hasWindows =
       candidate.admission.plan.requiredPlatforms.includes('windows');
+    const hasLinux =
+      candidate.admission.plan.requiredPlatforms.includes('linux');
+    if (hasLinux) {
+      const linuxPaths = new Map(
+        paths
+          .filter((entry) => entry.platform === 'linux')
+          .map((entry) => [entry.record.name, entry.path]),
+      );
+      const signature =
+        linuxPaths.get(`${LINUX_IMAGE}.sig`) ?? fail('Linux signature missing');
+      verifyTauriUpdaterSignature({
+        updater: linuxPaths.get(LINUX_IMAGE) ?? fail('Linux AppImage missing'),
+        signature,
+        updaterPublicKey: readFileSync(
+          resolve(updaterPublicKeyFile),
+          'utf8',
+        ).trim(),
+      });
+      const manifest = JSON.parse(
+        readFileSync(macosPaths.get('latest.json'), 'utf8'),
+      );
+      const entry = manifest.platforms?.['linux-x86_64'];
+      const name = desktopPublishedAssetName(
+        LINUX_IMAGE,
+        candidate.versionIdentities.desktop.version,
+      );
+      if (
+        entry?.url !==
+          `https://github.com/${REPOSITORY}/releases/download/nightly-desktop/${name}` ||
+        entry.signature !== readFileSync(signature, 'utf8').trim()
+      )
+        fail('Linux updater manifest binding differs');
+    }
     if (hasWindows) {
       const windowsPaths = new Map(
         paths
@@ -1001,6 +1047,7 @@ function verifyCandidateObservations(candidateInput, artifactInput) {
         manifest,
         candidate.versionIdentities.desktop.version,
         readFileSync(signature),
+        hasLinux,
       );
     }
     parseLatestUpdaterManifest(
@@ -1018,6 +1065,10 @@ function verifyCandidateObservations(candidateInput, artifactInput) {
       },
       [
         ...macosRecords,
+        ...(hasLinux
+          ? candidate.stageClaims.find((stage) => stage.platform === 'linux')
+              .artifacts
+          : []),
         ...(hasWindows
           ? candidate.stageClaims
               .find((stage) => stage.platform === 'windows')
@@ -1042,8 +1093,11 @@ function verifyCandidateObservations(candidateInput, artifactInput) {
     );
   }
   if (
-    shipped.includes('windows') !== shipped.includes('macos') &&
-    candidate.admission.plan.requiredPlatforms.includes('windows')
+    candidate.admission.plan.requiredPlatforms.some(
+      (platform) =>
+        platform !== 'android' &&
+        shipped.includes(platform) !== shipped.includes('macos'),
+    )
   )
     fail('Desktop publication outcomes must agree');
   if (shipped.includes('macos')) providers.push(verifyMacosPublication());
