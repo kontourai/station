@@ -108,6 +108,7 @@ import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 
@@ -675,9 +676,8 @@ function TaskWorkspaceContent({
   const integrations = references.filter(
     (reference) => reference.kind === 'external',
   );
-  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
-    'pull-request-agent-feedback',
-  );
+  const flags = useSurfaceVisibilityFlags();
+  const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
     const strip = tabStripRef.current;
@@ -922,6 +922,14 @@ function TaskWorkspaceContent({
         <TaskRelationships task={graph.task} kind="children" />
         <div id="task-deliverables">
           <TaskRoomResults task={graph.task} />
+          {flags.has('work-follow-up') && tab === 'Overview' && (
+            <LazyWorkMap
+              task={{
+                taskId: graph.task.id,
+                taskCreatedAt: graph.task.createdAt,
+              }}
+            />
+          )}
           <TaskPullRequestWatchPanel task={graph.task} />
         </div>
       </div>

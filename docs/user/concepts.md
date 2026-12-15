@@ -27,6 +27,18 @@ instructions or tools. Add a **Task** when a particular outcome needs a plan,
 work chats or evidence you can reopen. A **direct chat** is enough for a
 standalone request you can finish in one conversation.
 
+A Task can cover an entire feature. For example, keep **Restore mobile sign-in**
+in one Task room with the reason for the change and the criteria for accepting
+it. Give **Repair iOS session restore** a subtask when it needs a separate owner,
+discussion or result. Keep smaller checks in the plan. Completing a subtask
+leaves the parent open for its own review.
+
+You can use this structure without connecting a tracker. A tracker reference
+lets someone who starts with an issue find the corresponding work. The Task
+room holds the discussion, plan and results across conversations. A PR merge
+records a code change. The reviewer still decides whether the feature meets
+its goal.
+
 | Use a Project when you want to… | What stays together |
 | --- | --- |
 | Hold p95 API latency under 200 ms through the next release | The API repository, benchmark instructions and separate investigations |

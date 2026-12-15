@@ -720,6 +720,14 @@
 
     "src-server/services/pull-requests/github-check-details.ts",
 
+    "src-server/runtime/routes/runtime-work-follow-up.ts",
+
+    "src-server/routes/orchestration/work-follow-up.ts",
+
+    "src-server/routes/orchestration/__tests__/work-follow-up.test.ts",
+
+    "src-server/services/projects/work-follow-up.ts",
+
     "src-server/routes/environments/peer-readiness-routes.ts",
 
     "src-server/services/server-update/server-update-coordinator.ts",

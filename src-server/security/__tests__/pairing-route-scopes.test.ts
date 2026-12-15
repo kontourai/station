@@ -1563,6 +1563,17 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     }
   });
 
+  test('the runtime Work map requires separate read and write scopes', () => {
+    const routes = scanRegisteredLeafRoutes(RUNTIME_ROUTES_PATH)
+      .filter(({ path }) => path === '/api/pull-request-feedback/work-map')
+      .sort((a, b) => a.method.localeCompare(b.method))
+      .map(({ method, path }) => [method, requiredPairingScope(method, path)]);
+    expect(routes).toEqual([
+      ['GET', 'orchestration:read'],
+      ['POST', 'access:manage'],
+    ]);
+  });
+
   test('full runtime leaf completeness includes every conversation handoff route', () => {
     const leaves = scanRegisteredLeafRoutes(RUNTIME_ROUTES_PATH);
     const handoffLeaves = leaves.filter((leaf) =>
