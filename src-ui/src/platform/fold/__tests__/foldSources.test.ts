@@ -160,6 +160,23 @@ describe('installFoldGeometry', () => {
     stop();
   });
 
+  it('clears stale web segments when returning to a flat display', () => {
+    const { stop, win } = harness({
+      tauri: false,
+      segments: {
+        segments: [
+          { x: 0, y: 0, width: 455, height: 669 },
+          { x: 495, y: 0, width: 456, height: 669 },
+        ],
+      },
+    });
+    expect(getFoldGeometry()?.axis).toBe('vertical');
+    win.viewport = undefined;
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(getFoldGeometry()).toBeNull();
+    stop();
+  });
+
   it('never asks a plain browser for the native plugin', async () => {
     const native = vi.fn();
     const { stop } = harness({ tauri: false, native });

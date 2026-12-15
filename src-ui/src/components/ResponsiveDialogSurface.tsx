@@ -19,6 +19,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useFoldSplit } from '../hooks/useFoldSplit';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
@@ -262,6 +263,7 @@ function ResponsiveDialogFrame({
   const [preservedTextarea, setPreservedTextarea] =
     useState<HTMLTextAreaElement | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  useFoldSplit(overlayRef);
   const panelRef = useRef<HTMLDivElement>(null);
   const attachPanel = useMemo(
     () => (panel: HTMLDivElement | null) => {
@@ -643,7 +645,7 @@ function ResponsiveDialogFrame({
   return (
     <div
       ref={overlayRef}
-      className={`${overlayClassName} responsive-surface-overlay`.trim()}
+      className={`${overlayClassName} responsive-surface-overlay fold-avoid-crease`.trim()}
       style={{
         ...visualViewport.style,
         ...anchorVars,

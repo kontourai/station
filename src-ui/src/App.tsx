@@ -241,6 +241,8 @@ function App({
   const showNavigationHistory = visibility.flags.has('navigation-history');
   const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
   const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
+  const mainRef = useRef<HTMLDivElement>(null);
+  const mainFold = useFoldSplit(mainRef);
   const chatWorkspace = (measureChatWorkspace && geometry) || {
     ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
     enabled: chatWorkspaceEnabled,
@@ -676,6 +678,12 @@ function App({
     !isPanePopOut,
   );
 
+  const splitWorkspace =
+    chatWorkspaceEnabled &&
+    mainFold &&
+    (mainFold.axis === 'vertical'
+      ? mainFold.start >= 320 && mainFold.end >= 320
+      : mainFold.start >= 240 && mainFold.end >= 280);
   // SHELL-07: `.content-view` is the shell's one scroll container, so its
   // scroll memory belongs here rather than in any route. Keyed on pathname —
   // the same key an in-app navigation and a browser Back both land on.
@@ -805,6 +813,10 @@ function App({
                 </button>
                 {!isPanePopOut && <ProjectSidebar />}
                 <div
+                  ref={mainRef}
+                  data-workspace-split={
+                    splitWorkspace ? mainFold.axis : undefined
+                  }
                   className={`app__main${isPanePopOut ? ' app__main--pane-pop-out' : ''}${
                     isMobileDockFullscreen
                       ? ' app__main--mobile-dock-fullscreen'
@@ -921,6 +933,7 @@ function App({
                 pending={null}
                 componentProps={{
                   root: workspaceRoot,
+                  book: mainFold?.axis === 'vertical' ? mainFold : null,
                   onGeometry: setGeometry,
                 }}
               />

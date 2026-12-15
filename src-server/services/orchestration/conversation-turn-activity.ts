@@ -261,6 +261,10 @@ export class ConversationTurnActivityProjection {
     this.pendingFollowUps.set(event.threadId, { expiresAt, timeout });
   }
 
+  threadsNeedingSeed(ids: readonly string[]) {
+    return ids.filter((id) => !this.threads.has(id));
+  }
+
   /**
    * Seed every unseeded thread in one batch from the projection events a
    * caller already read (the session snapshot's batched read): lineage and
@@ -270,17 +274,22 @@ export class ConversationTurnActivityProjection {
    * and tools. A thread already seeded is left alone: its live fold is at
    * least as new.
    */
-  primeThreads(eventsByThread: ReadonlyMap<string, PersistedRuntimeEvent[]>) {
-    const unseeded = [...eventsByThread.keys()].filter(
-      (threadId) => !this.threads.has(threadId),
-    );
+  primeThreads(
+    eventsByThread: ReadonlyMap<string, PersistedRuntimeEvent[]>,
+    snapshot?: Pick<
+      import('./session-listing-facts.js').ListingFacts,
+      'lineage' | 'activity'
+    >,
+  ) {
+    const unseeded = this.threadsNeedingSeed([...eventsByThread.keys()]);
     if (unseeded.length === 0) return;
     const store = this.deps.eventStore;
     const unresolved = unseeded.filter(
       (threadId) => !this.conversationOfThread.has(threadId),
     );
     if (unresolved.length > 0) {
-      const lineage = store.conversationLineageForThreads(unresolved);
+      const lineage =
+        snapshot?.lineage ?? store.conversationLineageForThreads(unresolved);
       for (const threadId of unresolved) {
         const entry = lineage.get(threadId);
         this.conversationOfThread.set(threadId, entry?.conversationId ?? null);
@@ -293,7 +302,9 @@ export class ConversationTurnActivityProjection {
           );
       }
     }
-    const lastTools = store.latestToolTerminalsForThreads(unseeded);
+    const lastTools = snapshot
+      ? undefined
+      : store.latestToolTerminalsForThreads(unseeded);
     for (const threadId of unseeded) {
       const events = eventsByThread.get(threadId) ?? [];
       const openTurnId = activeTurnIdForEvents(
@@ -306,6 +317,14 @@ export class ConversationTurnActivityProjection {
             globalSequence: event.globalSequence,
             createdAt: event.createdAt,
           };
+      const seed = snapshot?.activity.get(threadId);
+      if (seed) {
+        this.installSeed(threadId, openTurnId, events, {
+          ...seed,
+          ...(head ? { head } : {}),
+        });
+        continue;
+      }
       const anchor = turnIdentityAnchorForEvents(
         events.map((event) => event.payload),
       );
@@ -317,7 +336,7 @@ export class ConversationTurnActivityProjection {
             typeof anchor === 'object' ? anchor.invocationId : undefined,
           )
         : { tools: [], toolsTruncated: false };
-      const lastTool = lastTools.get(threadId);
+      const lastTool = lastTools?.get(threadId);
       this.installSeed(threadId, openTurnId, events, {
         ...(head ? { head } : {}),
         ...open,
