@@ -244,6 +244,10 @@ any Android foldable emulator have only fixture evidence.
 
 ## Screenshots, recordings and logs
 
+With [**Visual assistance**](visual-assistance.md) enabled, choose **Ask** on
+an interactive device view to review the current frame. The action is hidden
+in immersive mode and on projected display regions.
+
 - **Capture → Save screenshot** downloads a PNG.
 - **Capture → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the
   **Device developer loop** and **Walkthroughs** previews.

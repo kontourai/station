@@ -285,6 +285,40 @@ async function renderLive(
 }
 
 describe('LiveSurfaceCanvas', () => {
+  test('visual assistance needs a live writable frame and disappears when the preview is revoked', async () => {
+    const h = harness();
+    const surface = (enabled: boolean, readOnly = false) => (
+      <LiveSurfaceCanvas
+        apiBase={API}
+        surfaceId={SURFACE}
+        label="Device"
+        transport={h.transport}
+        visualAssistance={enabled ? { projectSlug: 'test' } : undefined}
+        readOnly={readOnly}
+      />
+    );
+    const view = render(surface(true));
+    const ask = () =>
+      screen.queryByRole('button', { name: 'Visual assistance' });
+    await flush();
+    const stream = h.streams.at(-1)!;
+    await stream.push(stateRecord(lease(0)));
+    expect(ask()).toBeNull();
+    vi.mocked(createImageBitmap).mockRejectedValueOnce(
+      new Error('Corrupt image'),
+    );
+    await stream.push(frameRecord(1, 0));
+    expect(ask()).toBeNull();
+    await stream.push(frameRecord(2, 0));
+    expect(ask()).not.toBeNull();
+    view.rerender(surface(true, true));
+    expect(ask()).toBeNull();
+    view.rerender(surface(true));
+    expect(ask()).not.toBeNull();
+    view.rerender(surface(false));
+    expect(ask()).toBeNull();
+    expect(h.inputs).toEqual([]);
+  });
   test('reports displayed dimensions when a frame rotates', async () => {
     const h = harness();
     const onFrameSize = vi.fn();

@@ -1661,6 +1661,11 @@ function BrowserSessionPane({
         // and the hand-back; the canvas keeps status, notices and input.
         hostControls
         readOnly={!canDrive}
+        visualAssistance={
+          artifactsEnabled && flags.has('visual-assistance')
+            ? { projectSlug }
+            : undefined
+        }
         agentActionsEnabled={experienceEnabled}
         onControlState={setControl}
         fullScreenButton

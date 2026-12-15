@@ -1180,6 +1180,13 @@ function DeviceStage({
   const canvas = (
     <LiveSurfaceCanvas
       apiBase={requestScope.apiBase}
+      visualAssistance={
+        previews.data?.some(
+          (preview) => preview.id === 'visual-assistance' && preview.enabled,
+        )
+          ? { projectSlug }
+          : undefined
+      }
       agentActionsEnabled={
         previews.data?.some(
           (preview) => preview.id === 'browser-experience' && preview.enabled,

@@ -356,6 +356,7 @@
 /* Reset zoom, and a pane's Full screen: small, over the picture's corners.
    Scoped under .live-surface so the shared ghost Button's transparent
    background does not win on order: over any page, these need a backdrop. */
+.live-surface .live-surface__assist,
 .live-surface .live-surface__zoom-reset,
 .live-surface .live-surface__fullscreen {
   background: rgb(0 0 0 / 0.55);
@@ -380,6 +381,10 @@
   top: auto;
 }
 
+.live-surface__assist {
+  bottom: var(--k-space-1);
+  left: var(--k-space-1);
+}
 .live-surface__fullscreen {
   bottom: var(--k-space-1);
   right: var(--k-space-1);

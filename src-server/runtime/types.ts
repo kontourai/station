@@ -173,6 +173,11 @@ export interface IAgent {
   readonly instructions?: string | (() => string);
   withAdditionalTools?(tools: ITool[]): IAgent;
   generateText(prompt: string, options?: any): Promise<IGenerateResult>;
+  generateVisualAnswer?(
+    prompt: string,
+    frames: string[],
+    options: { conversationId: string; userId: string; signal: AbortSignal },
+  ): Promise<IGenerateResult>;
   /**
    * `input` is the authored turn: what the framework persists as the user
    * message and titles a conversation from. `options.composeModelInput`

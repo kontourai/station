@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { Button } from '../components/Button';
 import { ExpandGlyph, MoreGlyph } from '../components/icons/Glyph';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { Empty, ErrorState } from '../components/state';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useNarrowViewport } from '../hooks/useNarrowViewport';
@@ -104,7 +105,10 @@ import './LiveSurfaceCanvas.css';
  * chrome revealed on tap and hidden again after a few seconds.
  */
 
+const loadVisualAssistance = () =>
+  import('../components/visual-assistance/VisualAssistance');
 export interface LiveSurfaceCanvasProps {
+  visualAssistance?: { projectSlug: string | null };
   apiBase: string;
   surfaceId: string;
   /** Accessible name of the surface, e.g. "Browser: example.com". */
@@ -456,6 +460,15 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { label, now = Date.now } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [assisting, setAssisting] = useState<string>();
+  const [paintedSurface, setPaintedSurface] = useState<string>();
+  const surfaceKey = JSON.stringify([
+    props.apiBase,
+    props.surfaceId,
+    props.projectSlug,
+  ]);
+  const currentSurface = useRef(surfaceKey);
+  currentSurface.current = surfaceKey;
   const keyboardRef = useRef<HTMLTextAreaElement>(null);
   const headerRef = useRef<LiveSurfaceFrameHeader | null>(null);
   const [frameSize, setFrameSize] = useState<{
@@ -495,6 +508,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     // A rotated frame is drawn turned, so the canvas has the SHOWN size
     // and input maps in the shown frame's pixels (see `toSurface`).
     const shown = shownSize(header);
+    if (canvas.width !== shown.width || canvas.height !== shown.height)
+      setPaintedSurface(undefined);
     if (canvas.width !== shown.width) canvas.width = shown.width;
     if (canvas.height !== shown.height) canvas.height = shown.height;
     headerRef.current = header;
@@ -513,6 +528,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   /** Size the canvas for `header` and draw `picture` into it, turned. */
   const paint = useCallback(
     (picture: CanvasImageSource, header: LiveSurfaceFrameHeader) => {
+      if (currentSurface.current !== surfaceKey) return;
       const canvas = adoptFrame(header);
       if (!canvas) return;
       const context = canvas.getContext('2d');
@@ -521,6 +537,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       // header's (the size input maps against), so draw to that box.
       if (!header.rotation) {
         context.drawImage(picture, 0, 0, header.width, header.height);
+        setPaintedSurface(surfaceKey);
         for (const onDrawn of drawnListenersRef.current) onDrawn();
         return;
       }
@@ -539,9 +556,10 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       }
       context.drawImage(picture, 0, 0, header.width, header.height);
       context.restore();
+      setPaintedSurface(surfaceKey);
       for (const onDrawn of drawnListenersRef.current) onDrawn();
     },
-    [adoptFrame],
+    [adoptFrame, surfaceKey],
   );
 
   const draw = useCallback(
@@ -692,7 +710,10 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   // A new target or a new stream starts a new decoder at its first keyframe.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the surface and its connection status are the change keys.
   useEffect(() => {
-    if (surface.status !== 'live') closeVideoDecoder();
+    if (surface.status !== 'live') {
+      closeVideoDecoder();
+      setPaintedSurface(undefined);
+    }
   }, [props.surfaceId, surface.status, closeVideoDecoder]);
   const { sendInput } = surface;
   const surfaceRef = useRef(surface);
@@ -705,6 +726,20 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     (inputChannel === undefined || inputChannel === 'connected');
   const canInteract = inputReady && frameSize !== null && !props.readOnly;
 
+  const assistKey =
+    props.visualAssistance &&
+    paintedSurface === surfaceKey &&
+    canInteract &&
+    !props.projection
+      ? JSON.stringify([
+          props.apiBase,
+          props.surfaceId,
+          props.visualAssistance.projectSlug,
+        ])
+      : undefined;
+  useEffect(() => {
+    if (assisting !== assistKey) setAssisting(undefined);
+  }, [assistKey, assisting]);
   const holding = holdsControl(surface);
   /**
    * The host's lease-first rule, while it applies: not in immersive mode,
@@ -1817,6 +1852,30 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           </Button>
         ) : null}
         {props.overlay}
+        {assistKey && !immersive && (
+          <Button
+            className="live-surface__assist"
+            size="sm"
+            onClick={() => setAssisting(assistKey)}
+            aria-label="Visual assistance"
+          >
+            Ask
+          </Button>
+        )}
+        {assistKey && assisting === assistKey && (
+          <LazyBoundary
+            key={assistKey}
+            load={loadVisualAssistance}
+            pending={null}
+            componentProps={{
+              canvas: canvasRef,
+              projectSlug: props.visualAssistance?.projectSlug,
+              apiBase: props.apiBase,
+              label,
+              onClose: () => setAssisting(undefined),
+            }}
+          />
+        )}
         {props.fullScreenButton && !immersive ? (
           <Button
             size="sm"

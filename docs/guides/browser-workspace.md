@@ -113,6 +113,10 @@ for the shared owners and promotion evidence.
 
 ## Capture and inspect a page
 
+With **Browser artifacts** and [**Visual assistance**](visual-assistance.md)
+enabled, choose **Ask** on an interactive page to review the current frame.
+Marking a point in the review sends no input to the page.
+
 Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
 **Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.
 If annotation or recording is not enabled, its setup action opens Feature

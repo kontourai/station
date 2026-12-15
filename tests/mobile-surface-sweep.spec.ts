@@ -341,6 +341,7 @@ test.describe('Mobile surface sweep', () => {
       await test.step('every registered route fits the phone', async () => {
         const visits = {
           ...DESTINATIONS,
+          '/profile': ['heading', 'My account'] as const,
           '/registry/agents': DESTINATIONS['/agents'],
         };
         for (const [route, [role, name]] of Object.entries(visits)) {
