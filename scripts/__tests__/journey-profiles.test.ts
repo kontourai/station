@@ -1,4 +1,6 @@
+import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
+import { echoTimes, keyFrames } from '../../tests/helpers/composer-echo';
 import {
   main,
   summarizeJourneyProfiles,
@@ -343,4 +345,78 @@ test('UI-only captures require production assets and actual browser provenance',
     expect(validateInput(inputTiming)).toContain(
       'missing/invalid input timing observation',
     );
+});
+
+test('five-stream profiles require a complete replay and one pixel observation per key', () => {
+  const id = 'five-stream-typing';
+  const composerEchoMs = Array.from({ length: 60 }, (_, i) => 60 - i);
+  const workload = { streams: 5, probes: 60, rounds: 240 };
+  const capture = {
+    ...profile,
+    id,
+    workload,
+    composerEchoMs,
+    elapsedMs: 16000,
+  };
+  expect(validateJourneyProfile(capture, id, 'sha')).toEqual([]);
+  for (const change of [
+    { workload: { ...workload, streams: 4 } },
+    { workload: { ...workload, rounds: 239 } },
+    { composerEchoMs: undefined },
+    { composerEchoMs: composerEchoMs.slice(1) },
+    ...[NaN, -1, 2000].map((ms) => ({
+      composerEchoMs: [ms, ...composerEchoMs.slice(1)],
+    })),
+  ])
+    expect(
+      validateJourneyProfile({ ...capture, ...change }, id, 'sha'),
+    ).toContain('incomplete five-stream typing observation');
+  expect(
+    summarizeJourneyProfiles([
+      capture,
+      { ...capture, composerEchoMs: composerEchoMs.map((ms) => ms * 2) },
+      { ...capture, composerEchoMs: composerEchoMs.map((ms) => ms * 3) },
+    ])[id],
+  ).toMatchObject({
+    samples: 3,
+    echoP50MedianMs: 60,
+    echoP95MedianMs: 114,
+    worstEchoMs: 180,
+  });
+});
+
+test('composer echo ignores the caret and other panes and never credits a later key', () => {
+  const box = { x: 4, y: 2, width: 12, height: 5 };
+  const frame = (time: number, columns: number[]) => {
+    const image = new PNG({ width: 20, height: 10 });
+    image.data.fill(255);
+    for (const x of columns) image.data[(3 * image.width + x) * 4] = 0;
+    return { time, data: PNG.sync.write(image).toString('base64') };
+  };
+  const frames = [
+    frame(0, []),
+    frame(15, [0, 1, 2, 4, 5]),
+    frame(25, [5, 6, 7]),
+    frame(65, [5, 6, 7, 8, 9, 10]),
+  ];
+  const windows = [frames.slice(0, 3), frames.slice(2)];
+  expect(echoTimes([10, 50], windows, box)).toEqual([15, 15]);
+  expect(() => echoTimes([10, 50], [frames], box)).toThrow('Missing capture');
+  expect(() => echoTimes([10, 20], windows, box)).toThrow(
+    'No distinct composer echo for key 1',
+  );
+  expect(() => echoTimes([10], [frames.slice(1)], box)).toThrow(
+    'Missing frame',
+  );
+  expect(() => echoTimes([10], [frames], { ...box, x: 15 })).toThrow(
+    'outside frame',
+  );
+  expect(() => echoTimes([10], [frames.reverse()], box)).toThrow('frame order');
+});
+
+test('queued pre-key frames do not consume the six post-key frames', () => {
+  const frames = Array.from({ length: 20 }, (_, time) => ({ time, data: '' }));
+  expect(keyFrames(frames, 10)).toEqual(frames.slice(9, 16));
+  expect(() => keyFrames(frames, 0)).toThrow('Missing frame');
+  expect(() => keyFrames(frames, 20)).toThrow('Missing frame');
 });

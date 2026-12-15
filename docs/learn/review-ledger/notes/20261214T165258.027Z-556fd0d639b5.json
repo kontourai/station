@@ -1,0 +1,19 @@
+{
+  "revision": "57be69eb2005987a472e80e399780095c3a8472c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified that the bounded recorder selects frames around each trusted browser key timestamp. The regression covers queued frames from before dispatch and rejects either missing boundary. The summary and release limits are unchanged.","inputs":["docs/guides/testing.md","tests/helpers/composer-echo.ts","tests/helpers/five-stream-typing.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed browser timestamp selection in the opt-in replay. Fixture instructions, quality and operations routes, promotion criteria and deployment guidance retain their existing meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed browser timestamp selection in the opt-in replay. Fixture instructions, quality and operations routes, promotion criteria and deployment guidance retain their existing meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed browser timestamp selection in the opt-in replay. Fixture instructions, quality and operations routes, promotion criteria and deployment guidance retain their existing meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed browser timestamp selection in the opt-in replay. Fixture instructions, quality and operations routes, promotion criteria and deployment guidance retain their existing meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed browser timestamp selection in the opt-in replay. Fixture instructions, quality and operations routes, promotion criteria and deployment guidance retain their existing meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed browser timestamp selection in the opt-in replay. Fixture instructions, quality and operations routes, promotion criteria and deployment guidance retain their existing meaning.","inputs":["docs/guides/testing.md"]}
+  ]
+}

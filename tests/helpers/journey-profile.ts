@@ -179,6 +179,7 @@ export async function profileJourney(
   id: string,
   workload: Record<string, number>,
   action: () => Promise<void>,
+  readEchoMs?: () => number[],
 ): Promise<void> {
   if (!enabled) return action();
   const root = process.cwd();
@@ -336,6 +337,7 @@ export async function profileJourney(
           maxTouchPoints: navigator.maxTouchPoints,
         })),
         workload,
+        ...(passed && readEchoMs ? { composerEchoMs: readEchoMs() } : {}),
         elapsedMs,
         inputTiming: {
           supported: endCounters.inputTimingSupported,

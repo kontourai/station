@@ -1432,6 +1432,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setShowNewChatModalState,
     newChatScopeRef,
   });
+  const { workspaceWidth, bookPanels } = useChatWorkspacePreview();
   const mobileInboxShown = (isMobile || compactDesktopInbox) && mobileInboxOpen;
   const wasPreviewInboxColumn = useRef(previewInboxColumn);
   useLayoutEffect(() => {
@@ -1441,10 +1442,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (previewInboxColumn) {
       if (mobileInboxOpen) setDeviceSetting('inboxOpen', true);
       setMobileInboxOpen(false);
-    } else if (isInboxOpen) {
+    } else if (
+      isInboxOpen &&
+      !bookPanels &&
+      !readerRef.current?.contains(document.activeElement)
+    ) {
       setMobileInboxOpen(true);
     }
   }, [
+    bookPanels,
     chatWorkspace,
     isInboxOpen,
     isMobile,
@@ -1551,7 +1557,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
 
   const rehydrateSessions = useRehydrateSessions(apiBase);
-  const { workspaceWidth } = useChatWorkspacePreview();
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const chatViewInputs = {
     activeSessionId,
@@ -1883,7 +1888,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
   ]);
   const workspaceFold = useFoldSplit(workspaceRowRef);
-  useFoldSplit(readerRef);
+  useFoldSplit(conversationSurfaceRef);
   // The dock as it was before a phone draft forced it to full height, so a
   // dismissed draft puts it back and a started one opens its chat at that
   // size. Includes the maximize memory the forcing overwrote.
@@ -6873,6 +6878,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     {/* Keep drafts and the phone inbox mounted across dock collapse. */}
                     <div
                       className="chat-dock__workspace"
+                      data-fold-aware={
+                        (workspaceShown &&
+                          (!isFullscreenPlacement || fullscreenOnScreen)) ||
+                        undefined
+                      }
                       ref={workspaceRowRef}
                       hidden={!workspaceShown}
                     >
@@ -7000,7 +7010,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           />
                         )}
                       <div
-                        className="chat-dock__reader fold-avoid-crease"
+                        className="chat-dock__reader"
                         ref={readerRef}
                         hidden={mobileInboxShown}
                         inert={mobileInboxShown}
@@ -7012,7 +7022,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           inert={isChildReaderOpen}
                         >
                           <SplitPaneCompanion
-                            className="chat-dock__conversation-surface"
+                            className="chat-dock__conversation-surface fold-avoid-crease"
                             inspection={{
                               rootRef: conversationSurfaceRef,
                               supportRef: sessionInventoryMountRef,

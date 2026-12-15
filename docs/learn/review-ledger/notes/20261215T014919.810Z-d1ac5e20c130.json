@@ -1,0 +1,7 @@
+{
+  "revision": "319cc1f35eb92681b6eff545c3287d6b0efb0952",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced text deltas through the scoped store to the direct key and session fallback. Updates still require live ownership for the matching Station, and local edits retain their direct tab key. Sending, follow-ups and displayed replies in Getting started are unchanged.","inputs":["src-ui/src/contexts/active-chats-store.ts"]}
+  ]
+}
