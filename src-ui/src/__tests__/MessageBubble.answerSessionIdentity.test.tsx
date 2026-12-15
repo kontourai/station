@@ -51,6 +51,7 @@ vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
 }));
 
 const createProposalTask = vi.hoisted(() => vi.fn());
+const proposalControls = vi.hoisted(() => ({ unavailable: false }));
 const proposalCardProps = vi.hoisted(
   () => [] as Array<{ conversationId?: string; sessionId: string }>,
 );
@@ -62,6 +63,7 @@ vi.mock('../components/chat/TaskProposalCard', async (original) => {
     TaskProposalCard: (
       props: Parameters<typeof actual.TaskProposalCard>[0],
     ) => {
+      if (proposalControls.unavailable) throw new Error('Controls unavailable');
       proposalCardProps.push(props);
       return actual.TaskProposalCard(props);
     },
@@ -77,6 +79,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     mutateAsync: createProposalTask,
     isPending: false,
   }),
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
@@ -206,7 +211,7 @@ const proposalText =
   }) +
   '\n```';
 
-test('a completed chat answer renders a provisional Task card; user text and incomplete answers cannot offer acceptance', () => {
+test('a completed chat answer renders a provisional Task card; user text and incomplete answers cannot offer acceptance', async () => {
   const view = render(
     row(
       {
@@ -220,7 +225,7 @@ test('a completed chat answer renders a provisional Task card; user text and inc
     ),
   );
   expect(
-    screen.getByRole('region', { name: 'Task proposal' }).textContent,
+    (await screen.findByRole('region', { name: 'Task proposal' })).textContent,
   ).toContain('Steps have counts.');
   expect(createProposalTask).not.toHaveBeenCalled();
   view.rerender(
@@ -238,7 +243,7 @@ test('a completed chat answer renders a provisional Task card; user text and inc
   expect(screen.queryByRole('button', { name: 'Create Task' })).toBeNull();
 });
 
-test('the proposal card receives the conversation so acceptance can clear shaping after a Session change', () => {
+test('the proposal card receives the conversation so acceptance can clear shaping after a Session change', async () => {
   proposalCardProps.length = 0;
   render(
     row(
@@ -252,10 +257,40 @@ test('the proposal card receives the conversation so acceptance can clear shapin
       'conversation-1',
     ),
   );
+  await screen.findByRole('region', { name: 'Task proposal' });
   expect(proposalCardProps.at(-1)).toMatchObject({
     conversationId: 'conversation-1',
     sessionId: 'original-session',
   });
+});
+
+test('the brief stays readable while unavailable proposal controls are retried', async () => {
+  proposalControls.unavailable = true;
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    render(
+      row({
+        role: 'assistant',
+        content: proposalText,
+        sessionId: 'original-session',
+        turnId: 'shape-turn',
+        answerEligible: true,
+      }),
+    );
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByText('Installer progress')).toBeTruthy();
+    expect(screen.getByText('Steps have counts.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create Task' })).toBeNull();
+    proposalControls.unavailable = false;
+    fireEvent.click(retry);
+    expect(
+      await screen.findByRole('button', { name: 'Create Task' }),
+    ).toBeTruthy();
+    expect(createProposalTask).not.toHaveBeenCalled();
+  } finally {
+    proposalControls.unavailable = false;
+    error.mockRestore();
+  }
 });
 
 test('a proposal with unknown source identity stays readable without offering acceptance', () => {

@@ -5588,6 +5588,18 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
+- With the personal **GitHub issue import** preview enabled, pass
+  `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
+  The separate query key returns `githubIssues` with up to 20 open issues,
+  `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent
+  `githubIssues` means the host did not offer import. Ordinary provider reads
+  keep their original response and polling behavior.
+- Pass `githubIssueImport: true` with the exact `workItemRef` on direct import
+  or when accepting a shaping proposal. Check `useSessionRelationsQuery` for
+  `shapingIssueRef` first. When the proposal omits or changes that source,
+  ask whether to link the original or omit both import fields. The host rechecks
+  the Project origin and current open issue. Normal board starts still require
+  ready queue membership.
 - `startTaskFromWorkItem` and `useStartTaskFromWorkItemMutation` call
   `POST /api/tasks/from-work-item` and resolve `{ task, existing, briefSaved }`;
   when the open Task is in another Project, `task` is only `{ id, projectId }`

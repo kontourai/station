@@ -1,0 +1,7 @@
+{
+  "revision": "d54a9a4f5aede9630dc7c8f2070d14e8aada7f63",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced Home to SessionPlanProgress and its activity query. Full local rows load the progress line on demand. Drafts, slim and remote rows skip the read. Confirmed the Earlier turn label, five-second live polling, stopped and waiting words and absence without a plan. Checked both Project Tasks consumers require the running lane. Suppressing progress broke all four row tests, then restoring the owner passed all four. The GitHub issue import and discussion instructions remain unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeWorkRow.tsx","src-ui/src/components/home/__tests__/HomeWorkRow.planProgress.test.tsx"]}
+  ]
+}
