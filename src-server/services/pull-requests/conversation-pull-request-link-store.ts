@@ -115,6 +115,11 @@ export class ConversationPullRequestLinkStore {
     return structuredClone(document.conversations[conversationId] ?? []);
   }
 
+  /** Internal discovery only. Authorize each conversation before returning any link. */
+  candidates() {
+    return Object.entries(validateDocument(this.store.read()).conversations);
+  }
+
   listMany(
     conversationIds: readonly string[],
   ): ReadonlyMap<string, ConversationPullRequestLink[]> {

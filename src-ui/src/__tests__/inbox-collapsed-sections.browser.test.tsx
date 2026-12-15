@@ -10,7 +10,7 @@ const inboxFixture = `
 import React, {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import {InboxGroupList} from './src-ui/src/components/chat-dock/ChatDockInboxRows';
+import {InboxGroupList} from './src-ui/src/components/chat-dock/InboxGroupList';
 import './src-ui/src/components/chat-dock/ChatDockInboxPanel.css';
 import {buildOrchestrationItems} from './src-ui/src/views/home/home-view-model';
 import {FOLD_FIXTURES, FOLD_SESSION_CREATED_AT} from './tests/helpers/session-summary-fold-fixtures';

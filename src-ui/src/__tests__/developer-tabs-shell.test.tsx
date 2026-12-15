@@ -182,6 +182,16 @@ describe('Developer tabs render exactly one h1 (station#2645)', () => {
       expect(h1s.length).toBe(1);
       expect(h1s[0].textContent).toBe(name);
       expect(h1s[0].classList.contains('page__title')).toBe(true);
+      if (name === 'Archive') {
+        expect(
+          screen.getByRole('button', { name: 'Download diagnostics bundle' }),
+        ).toBeTruthy();
+        expect(
+          screen.getByText(
+            /before sharing.*host names, file paths and tokens/i,
+          ),
+        ).toBeTruthy();
+      }
       if (name === 'Telemetry')
         expect(screen.getByTestId('embedded-view')).toBeTruthy();
       // The tab body itself contributes none.

@@ -643,6 +643,46 @@ and need registry access; a local catalog does not promise a network-free build.
 | `smart-routing` | A provider plugin with no UI entrypoint |
 | `matt-pocock-engineering` | Attributed pinned Skills and five visual entry definitions; agent, project/tracker setup and authority remain prerequisites |
 
+### Kontour AI
+
+Releases using the default catalog also show **Kontour AI** in
+**Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/e26cfe52c8c673679288379238f5dd9a0a365f84/distributions/kontour-default/manifest.json).
+Browsing the listings works offline. Installing downloads the selected Git
+tag and may need npm access. Review the preview and grant only the permissions
+you want. The source has no bundled trust exemption. Managed registry limits
+still apply. Disable the source under **Manage sources** to hide its listings.
+A configured `registryUrl` replaces both default catalogs.
+
+- [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
+  offers a transcript, linked notes and reviewed follow-ups. Its meeting
+  assistant, local speech and call alerts each require setup. The external
+  plugin shares the older text example's ID. Review an existing installation
+  before replacing it.
+- [Drops](https://github.com/kontourai/drops) helps prepare for timed product
+  releases. Checkout stays manual.
+
+A plugin listing can include a [publisher walkthrough](https://github.com/kontourai/station-plugins/blob/e26cfe52c8c673679288379238f5dd9a0a365f84/docs/listings.md).
+Choose **How it works** to see the steps and setup without fetching the
+plugin. **Review** still checks the selected package and requested access.
+For a personal Drops sidebar app, enable **Plugin apps**. Scheduled checks
+need a model with tool support and [unattended approval](agent-configuration.md#unattended-runs).
+
+Catalog authors can add `showcase` to a plugin entry. Use a plain-text
+`alt` (160 characters), `setup` (240), and two to four `steps` with
+`title` (60) and `detail` (180). The `cover` field is base64 of a static
+960 × 400 lossy WebP image up to 48 KiB, without metadata or transparency.
+Station ignores malformed walkthroughs. A browser that cannot decode a
+cover can still show the text. These fields describe an example and
+confer no trust, permissions or app filters.
+
+To update the source, compare the upstream catalog with the shipped copy,
+inspect each changed tag, test preview and consent installation, and update
+the snapshot and its source link together. A catalog listing grants no
+permissions and does not install or update code.
+
+### Integrations and custom catalogs
+
 The bundled **Integrations** catalog also offers Exa web search, Context7 and
 Microsoft Learn documentation, Lightpanda browsing and MarkItDown conversion.
 See [starter integration setup and qualification](../../examples/registry/integrations/README.md)
