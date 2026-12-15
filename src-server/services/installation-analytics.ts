@@ -12,6 +12,7 @@ import {
   mutateJsonFile,
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
+import { isRecord } from '../utils/is-record.js';
 import type { FeaturePreviewSelector } from './feature-previews/feature-preview-registry.js';
 
 const endpoint = 'https://telemetry.kontourai.io/v1/installation/station';
@@ -182,8 +183,9 @@ export class InstallationAnalytics {
         body: JSON.stringify(state.secret),
         signal: AbortSignal.timeout(5000),
       });
-      if (response.status !== 200 || (await response.json()).erased !== true)
-        return false;
+      if (response.status !== 200) return false;
+      const receipt = await response.json();
+      if (!isRecord(receipt) || receipt.erased !== true) return false;
     } catch {
       return false;
     }
@@ -283,9 +285,10 @@ export class InstallationAnalytics {
           AbortSignal.timeout(5000),
         ]),
       });
-      accepted =
-        response.status === 202 &&
-        (await response.json()).accepted === report.eventId;
+      if (response.status === 202) {
+        const receipt = await response.json();
+        accepted = isRecord(receipt) && receipt.accepted === report.eventId;
+      }
     } catch {
       // A missing receipt keeps the exact event for the next bounded retry.
     } finally {

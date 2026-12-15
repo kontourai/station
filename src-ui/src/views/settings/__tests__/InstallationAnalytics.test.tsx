@@ -120,3 +120,34 @@ test('the turn breakdown totals confirmed days and leaves pending reports separa
     ],
   );
 });
+
+test('a failed status read can be retried without changing consent', async () => {
+  request
+    .mockReset()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        data: {
+          available: true,
+          enrolled: false,
+          active: false,
+          pending: 0,
+          expired: 0,
+          history: [],
+        },
+      }),
+    );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InstallationAnalytics />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect(
+    await screen.findByText('Agree and share linked reports'),
+  ).toBeTruthy();
+  expect(request.mock.calls.map((call) => call[3].action)).toEqual([
+    'status',
+    'status',
+  ]);
+});

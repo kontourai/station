@@ -174,7 +174,8 @@ function Controls({
       <ErrorState
         variant="compact"
         title="Couldn’t check installation analytics"
-        action={{ label: 'Retry', onClick: () => void status.refetch() }}
+        onRetry={() => void status.refetch()}
+        retrying={status.isFetching}
       />
     );
   const data = status.data;

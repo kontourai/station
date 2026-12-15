@@ -121,6 +121,8 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
   let enabled = false;
   const deliveries: string[] = [];
   let loseReceipt = true;
+  let wrongReceipt = true;
+  let unconfirmedErase = true;
   const start = () =>
     new UsageTelemetryService({
       homeDir: home,
@@ -146,6 +148,17 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
             loseReceipt = false;
             throw new Error('Lost response');
           }
+          if (wrongReceipt) {
+            wrongReceipt = false;
+            return Response.json(
+              { accepted: 'another-event' },
+              { status: 202 },
+            );
+          }
+        }
+        if (init?.method === 'DELETE' && unconfirmedErase) {
+          unconfirmedErase = false;
+          return Response.json({ erased: 'true' });
         }
         return res;
       },
@@ -206,7 +219,14 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
     await live.stationStarted();
     vi.setSystemTime('2026-12-02T01:01:01Z');
     await live.flushDaily();
+    expect((await (await send('status')).json()).data).toMatchObject({
+      pending: 1,
+      history: [],
+    });
+    vi.setSystemTime('2026-12-02T01:03:02Z');
+    await live.flushDaily();
     expect(deliveries).toEqual([
+      '/v1/installation/station',
       '/v1/installation/station',
       '/v1/installation/station',
     ]);
@@ -218,15 +238,20 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
     expect(JSON.stringify(status)).not.toMatch(/secret|eventId|code/);
     enabled = false;
     await live.flushDaily();
-    expect(deliveries).toHaveLength(2);
+    expect(deliveries).toHaveLength(3);
     enabled = true;
     vi.setSystemTime('2026-12-03T12:00:00Z');
     await live.flushDaily();
-    expect(deliveries).toHaveLength(2);
+    expect(deliveries).toHaveLength(3);
     await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
     expect((await send('stop')).status).toBe(200);
     expect((await send('enroll')).status).toBe(409);
     enabled = false;
+    expect((await send('erase')).status).toBe(503);
+    expect((await (await send('status')).json()).data).toMatchObject({
+      enrolled: true,
+      active: false,
+    });
     expect((await send('erase')).status).toBe(200);
     expect(worker.rows('SELECT * FROM installation_days')).toHaveLength(0);
     enabled = true;
