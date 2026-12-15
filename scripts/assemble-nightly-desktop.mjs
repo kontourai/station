@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { LINUX_IMAGE } from './lib/linux-nightly.mjs';
 import { verifyTauriUpdaterSignature } from './lib/release-artifacts.mjs';
 import {
   assembleNightlyDesktopManifest,
@@ -37,6 +38,7 @@ const builds = [
     'cohort-windows',
     'station-nightly-desktop-windows-x86_64-setup.exe',
   ],
+  ['linux-x86_64', 'cohort-linux', LINUX_IMAGE],
 ].map(([platform, directory, name]) => {
   const updater = join(root, directory, name);
   const signature = `${updater}.sig`;
@@ -49,7 +51,11 @@ const builds = [
     // Native signatures are checked by the platform build jobs; the admission
     // and protected verifier additionally require their exact workflow attestations.
     platformSigningState:
-      platform === 'windows-x86_64' ? receipt.platformSigningState : 'VERIFIED',
+      platform === 'windows-x86_64'
+        ? receipt.platformSigningState
+        : platform === 'linux-x86_64'
+          ? 'NOT_APPLICABLE'
+          : 'VERIFIED',
     updaterSigningState: 'VERIFIED',
     assetName: desktopPublishedAssetName(
       name,

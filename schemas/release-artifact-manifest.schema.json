@@ -69,7 +69,17 @@
         },
         "architecture": { "enum": ["universal", "aarch64", "x86_64"] },
         "packageType": {
-          "enum": ["tar.gz", "dmg", "msi", "appimage", "apk", "aab", "ipa"]
+          "enum": [
+            "tar.gz",
+            "dmg",
+            "msi",
+            "appimage",
+            "deb",
+            "rpm",
+            "apk",
+            "aab",
+            "ipa"
+          ]
         },
         "distribution": { "enum": ["distributable", "verification-only"] },
         "platformSigning": { "$ref": "#/$defs/signing" },

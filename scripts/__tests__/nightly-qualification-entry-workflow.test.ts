@@ -186,12 +186,18 @@ it('requests one hosted macOS runner at a time while staging the native cohort',
     'stage-android',
     'stage-macos',
     'stage-ios',
+    'stage-linux',
     'stage-windows',
   ]);
   const guard = expr(
     "github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.plan-cohort.outputs.build == 'true'",
   );
-  for (const id of ['stage-android', 'stage-macos', 'stage-windows']) {
+  for (const id of [
+    'stage-android',
+    'stage-macos',
+    'stage-windows',
+    'stage-linux',
+  ]) {
     expect([...ancestors(id)], id).toEqual(['plan-cohort']);
     expect(stage.jobs[id].if, id).toBe(guard);
   }
@@ -203,9 +209,10 @@ it('requests one hosted macOS runner at a time while staging the native cohort',
       "!cancelled() && needs.plan-cohort.result == 'success' && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && needs.plan-cohort.outputs.build == 'true'",
     ),
   );
-  // The desktop manifest still needs both desktop builds.
+  // The desktop manifest needs all three desktop builds.
   expect(needsOf(stage.jobs['assemble-desktop']).sort()).toEqual([
     'plan-cohort',
+    'stage-linux',
     'stage-macos',
     'stage-windows',
   ]);
