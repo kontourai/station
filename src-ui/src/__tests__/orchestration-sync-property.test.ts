@@ -231,6 +231,9 @@ async function clientGraph(
   const { ensureOrchestrationEventStream } = await import(
     '../hooks/orchestration/ensureOrchestrationEventStream'
   );
+  const { getStreamConnectionState } = await import(
+    '../hooks/orchestration/streamConnectionState'
+  );
   const { childWorkRegistrySnapshot } = await import(
     '../hooks/orchestration/childWorkHandlers'
   );
@@ -376,6 +379,7 @@ async function clientGraph(
     close,
     outboundData,
     ensure: () => ensureOrchestrationEventStream(apiBase),
+    streamPhase: () => getStreamConnectionState(apiBase).phase,
     disconnect: () => page.dispatchEvent(new Event('pagehide')),
     settleTranscript,
     remountTranscript,
@@ -559,6 +563,9 @@ async function assertClientsConverged(
       const activity =
         b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
       expect(activity?.asOfSequence, label).toBe(expectedHead);
+      // After a reload, the history request can supply the latest activity
+      // before the stream snapshot restores the open turn and approvals.
+      expect(b.streamPhase(), label).toBe('caught-up');
     },
     { timeout: 5_000 },
   );
