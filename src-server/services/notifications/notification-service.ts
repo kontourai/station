@@ -230,6 +230,7 @@ export const INTERNAL_NOTIFICATION_SOURCES: ReadonlySet<string> = new Set([
   // Project-room mentions of a person (#4799).
   'project-room',
   'scheduler',
+  'work-follow-up',
   TURN_COMPLETION_NOTIFICATION_SOURCE,
   PULL_REQUEST_FEEDBACK_NOTIFICATION_SOURCE,
 ]);

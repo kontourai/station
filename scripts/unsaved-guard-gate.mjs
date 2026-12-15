@@ -128,6 +128,7 @@ export function scanForBannedConfirmPrompt(file, content) {
 // ---------------------------------------------------------------------------
 
 export const KNOWN_DIRTY_STATE_EDITORS = [
+  'src-ui/src/views/work-follow-up/WorkEditor.tsx',
   'src-ui/src/views/learning-review/LearningReviewPanel.tsx',
   'src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx',
   'src-ui/src/views/apps/AppDetailsDialog.tsx',
