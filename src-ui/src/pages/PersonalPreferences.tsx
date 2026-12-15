@@ -1,4 +1,4 @@
-import { Select } from '@kontourai/ui/react';
+import { Input, Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { useAccountIdentity } from '../components/header/AccountIdentity';
@@ -7,11 +7,8 @@ export function PersonalPreferences() {
   const [notice, setNotice] = useState('');
   return (
     <details>
-      <summary>Edit appearance on this device</summary>
-      <p>
-        Only your account menu and account page use these labels. Your shared
-        identity stays the same.
-      </p>
+      <summary>Edit profile on this device</summary>
+      <p>Your shared name and avatar stay the same.</p>
       <form
         className="account-preferences"
         onChange={() => setNotice('')}
@@ -30,18 +27,20 @@ export function PersonalPreferences() {
           );
         }}
       >
-        <label>
+        <label htmlFor="account-name">
           Display name{' '}
-          <input
+          <Input
+            id="account-name"
             name="name"
             maxLength={48}
             defaultValue={preferences.name}
             placeholder="Use account name"
           />
         </label>
-        <label>
+        <label htmlFor="account-avatar">
           Avatar{' '}
-          <input
+          <Input
+            id="account-avatar"
             name="avatar"
             maxLength={2}
             defaultValue={preferences.avatar}
@@ -57,8 +56,8 @@ export function PersonalPreferences() {
             ))}
           </Select>
         </label>
-        <Button type="submit">Save appearance</Button>
-        <span role="status">{notice}</span>
+        <Button type="submit">Save profile</Button>
+        {notice && <span role="status">{notice}</span>}
       </form>
     </details>
   );

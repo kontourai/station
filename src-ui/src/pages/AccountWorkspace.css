@@ -4,6 +4,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
+  --account-ink: color-mix(in srgb, var(--st-accent) 72%, var(--k-text));
+  --account-wash: color-mix(in srgb, var(--st-accent) 8%, var(--k-panel));
+  gap: var(--k-space-3);
+  padding-block: 0;
 }
 .account-workspace :is(h1, h2, p) {
   margin: 0;
@@ -29,7 +33,7 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
-.account-workspace input:not([type="checkbox"]) {
+.account-workspace input:not([type="checkbox"], .control) {
   background: var(--k-panel);
   color: var(--k-text);
   border: 1px solid var(--k-line);
@@ -60,17 +64,8 @@
   width: 100%;
   min-width: 0;
 }
-.account-avatar {
-  display: grid;
-  place-items: center;
-  background: var(--k-panel);
-  border: 1px solid var(--k-line);
-  border-radius: 50%;
-  width: 56px;
-  height: 56px;
-  font-size: var(--k-text-lg);
-}
 .account-preferences {
+  padding: 0 var(--k-space-4) var(--k-space-4);
   display: grid;
   gap: var(--k-space-3);
   margin-block-start: var(--k-space-3);
@@ -79,12 +74,6 @@
   display: grid;
   gap: var(--k-space-1);
   min-width: 0;
-}
-.account-workspace {
-  --account-ink: color-mix(in srgb, var(--st-accent) 72%, var(--k-text));
-  --account-wash: color-mix(in srgb, var(--st-accent) 8%, var(--k-panel));
-  gap: var(--k-space-3);
-  padding-block: 0;
 }
 .account-banner {
   display: flex;
@@ -123,6 +112,7 @@
   box-shadow: var(--st-elev-1);
 }
 .account-banner .account-avatar {
+  border: 1px solid var(--k-line);
   border-radius: 50%;
   width: 64px;
   height: 64px;
@@ -303,8 +293,18 @@
   border-radius: 0;
   border: 0;
 }
-.account-identity details {
+.account-identity summary {
+  min-height: 44px;
   padding: var(--k-space-3) var(--k-space-4);
+}
+.account-identity details > p {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  padding-inline: var(--k-space-4);
+}
+.account-preferences :is(.control, .select) {
+  width: 100%;
+  min-width: 0;
 }
 
 .account-role {

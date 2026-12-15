@@ -95,23 +95,26 @@ function Identity() {
           <TimeGlyph /> Device time zone ·{' '}
           {Intl.DateTimeFormat().resolvedOptions().timeZone}
         </p>
-        {Object.entries({
-          'account-preferences': 'Account preferences',
-          appearance: 'Appearance',
-          notifications: 'Notifications',
-        }).map(([key, label]) => (
-          <Button
-            key={key}
-            variant="ghost"
-            onClick={() => navigate('/settings', { section: key })}
-          >
-            {key === 'appearance' ? (
-              <SunGlyph />
-            ) : key === 'notifications' ? (
-              <BellGlyph />
-            ) : (
-              <SettingsGlyph />
-            )}
+        {[
+          {
+            label: 'Account preferences',
+            icon: SettingsGlyph,
+            open: () =>
+              navigate('/settings', { section: 'account-preferences' }),
+          },
+          {
+            label: 'Appearance',
+            icon: SunGlyph,
+            open: () => navigate('/appearance'),
+          },
+          {
+            label: 'Notifications',
+            icon: BellGlyph,
+            open: () => navigate('/settings', { section: 'notifications' }),
+          },
+        ].map(({ label, icon: Icon, open }) => (
+          <Button key={label} variant="ghost" onClick={open}>
+            <Icon />
             <span>{label}</span> →
           </Button>
         ))}
