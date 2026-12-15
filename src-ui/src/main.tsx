@@ -149,10 +149,15 @@ const loadMobileConnectionStartup = async () => {
   };
 };
 
-// Home can paint its composer before microphone support is known. Other
-// routes (and restored workspaces that never paint Home) also need voice.
+// Only defer for the Home composer. A chat link can open over Home
+// without painting that composer, so it needs its providers on arrival.
 const registerVoice = () => void import('./providers/voice/index');
-if (['/', '/home'].includes(window.location.pathname)) {
+const entryQuery = new URLSearchParams(window.location.search);
+if (
+  ['/', '/home'].includes(window.location.pathname) &&
+  !entryQuery.has('chat') &&
+  entryQuery.get('dock') !== 'open'
+) {
   const timer = window.setTimeout(() => {
     unsubscribe();
     registerVoice();

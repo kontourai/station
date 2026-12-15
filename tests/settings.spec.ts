@@ -7,6 +7,7 @@ import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -781,7 +782,9 @@ test.describe('Settings', () => {
     ).toBeHidden();
     const picker = page.getByRole('combobox', { name: 'Settings section' });
     await expect(picker).toBeVisible();
-    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
     await picker.selectOption({ label: 'Notifications' });
     await expect(page).toHaveURL(/view=alerts/);
     await page
@@ -791,7 +794,7 @@ test.describe('Settings', () => {
     for (const name of ['Agent notifications', 'Approval requests sound']) {
       expect(
         (await page.getByRole('combobox', { name }).boundingBox())!.height,
-      ).toBeGreaterThanOrEqual(44);
+      ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     }
     await picker.selectOption({ label: 'Keyboard shortcuts' });
     await expect(page).toHaveURL(/view=keyboard-shortcuts/);
@@ -907,10 +910,19 @@ test.describe('Settings', () => {
     ).not.toBeVisible();
   });
 
-  test('notifications switch announces its description', async ({ page }) => {
-    await page
-      .getByRole('link', { name: 'Notifications', exact: true })
-      .click();
+  test('notifications switch announces its description', async ({
+    page,
+    isMobile,
+  }) => {
+    if (isMobile) {
+      await page
+        .getByRole('combobox', { name: 'Settings section' })
+        .selectOption({ label: 'Notifications' });
+    } else {
+      await page
+        .getByRole('link', { name: 'Notifications', exact: true })
+        .click();
+    }
     const toggle = page.locator('#section-notifications [role="switch"]');
     await expect(toggle).toHaveAccessibleDescription(
       'Receive alerts from this Station in this browser.',

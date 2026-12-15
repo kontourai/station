@@ -18,7 +18,6 @@ import { expect } from '@playwright/test';
 import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
 import { test } from './helpers/fixture-audit';
 import {
-  openChatRegion,
   seedActiveChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
@@ -401,6 +400,9 @@ test('dictation retries a denied microphone and appends once without sending', a
 });
 
 test.describe('Voice Providers — Station Voice calls', () => {
+  // Keep the fixture's conversation and preview requests under Playwright routing.
+  test.use({ serviceWorkers: 'block' });
+
   test.beforeEach(async ({ page }) => {
     // This suite exercises the chat control, not first-run onboarding. Keep the
     // independently tested engine picker from intercepting the dock controls.
@@ -409,11 +411,11 @@ test.describe('Voice Providers — Station Voice calls', () => {
     });
     await seedActiveChats(page, [
       {
-        sessionId: 'session-voice',
+        sessionId: 'conv-1',
         conversationId: 'conv-1',
         agentSlug: 'dev-agent',
         model: 'claude-sonnet',
-        provider: 'bedrock',
+        provider: 'station-agent',
         providerOptions: {},
         orchestrationSessionStarted: false,
         ephemeralMessages: [],
@@ -469,8 +471,7 @@ test.describe('Voice Providers — Station Voice calls', () => {
         )
           sends.push(request.url());
       });
-      await page.goto('/projects/dev/layouts/code?chat=conv-1');
-      await openChatRegion(page);
+      await page.goto('/?dock=open&maximize=true&chat=conv-1');
       await page.getByRole('button', { name: 'Talk', exact: true }).click();
       const call = page.getByRole('dialog', { name: /Voice with/ });
       await expect(call.getByRole('checkbox')).not.toBeChecked();
