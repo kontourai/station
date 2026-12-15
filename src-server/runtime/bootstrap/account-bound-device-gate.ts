@@ -572,6 +572,11 @@ export function installAccountBoundDeviceGate(
         // status, management and execution leaves stay forbidden.
         (path === '/api/system/identity' &&
           (method === 'GET' || method === 'HEAD')) ||
+        // Shell startup reads two recovery flags before loading bundles.
+        // Keep personal tokens, plugin inventory and recovery writes out.
+        (!accountToken &&
+          method === 'GET' &&
+          path === '/api/plugins/safe-mode') ||
         path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH ||
         path === PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH;
       if (!permitted) {

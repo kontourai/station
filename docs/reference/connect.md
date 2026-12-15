@@ -122,6 +122,13 @@ The [application-channel tests](../../packages/connect/src/__tests__/application
 exercise the Fetch adapter through frames and the server request boundary;
 they do not establish physical native-client or relay-only acceptance.
 
+The [self-hosted browser adapter](../../packages/connect/src/core/selfHostedApplicationTransport.ts)
+opens at most six application channels per transport and queues up to 128
+additional opens in order. Waiting counts toward the existing 15-second open
+deadline. Cancelling a queued request removes it before dispatch. Closing a
+channel releases its slot, including on failure or response cancellation.
+A full queue refuses the request without replay or direct HTTP fallback.
+
 ### Bounded response credit window
 
 The reliable ordered `station.application-channel/v1` frames retain their exact

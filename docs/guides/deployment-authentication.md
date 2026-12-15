@@ -471,6 +471,12 @@ person and trusted tenant on this Station, and grant no Device or execution
 authority. See [account preferences](../design/settings-architecture.md#account-preferences-and-device-settings)
 and [person notifications](../reference/api.md#person-notifications).
 
+Before loading plugins, the browser reads `GET /api/plugins/safe-mode` with
+the signed-in account and paired Device. This returns only `bootRequested`
+and `canManage`. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+does not admit personal tokens for this check, plugin inventory, or writes
+to recovery settings. The Device still needs the ordinary read scope.
+
 ### Account-bound collaborator Devices
 
 A collaborator Device uses an explicit second pairing ceremony after account

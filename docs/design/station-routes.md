@@ -56,7 +56,10 @@ requires permission to create a pairing offer. Only a matching answer for the
 exact submitted origin enables an explicit save on an editable browser profile.
 A changed address discards the answer. A public ID match alone conveys no
 trust. For a self-hosted relay, Computers owns invitations and independent
-Station key approval. Automatic switching to a relay remains phase 3.
+Station key approval. A browser with the device preview already enabled can
+also open **Advanced: broker setup** on the [welcome screen](../../src-ui/src/components/GuidedConnect.tsx).
+The Station-wide switch alone cannot enable this before sign-in. Automatic
+switching to a relay remains phase 3.
 
 ## Model
 
