@@ -38,7 +38,11 @@
 
     "src-ui/src/lib/custom-appearance/visual-css.ts",
 
-    "packages/contracts/src/custom-appearance-parse.ts"
+    "packages/contracts/src/custom-appearance-parse.ts",
+
+    "src-ui/src/__tests__/SessionContextCard.dock.test.tsx",
+
+    "src-ui/src/__tests__/custom-appearance.browser.test.ts"
   ],
 
   "checks": [
