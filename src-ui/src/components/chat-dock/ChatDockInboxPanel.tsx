@@ -17,12 +17,12 @@ import { NewChatAction } from '../NewChatAction';
 import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
+import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import {
   type CollapsibleInboxSectionId,
   InboxGroupList,
   type InboxGroupListProps,
-} from './ChatDockInboxRows';
-import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
+} from './InboxGroupList';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
   type InboxPanelControllerOptions,

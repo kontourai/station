@@ -11,6 +11,7 @@ export interface RegistryItem
     | 'toolOrigin'
     | 'mcpServer'
     | 'app'
+    | 'showcase'
   > {
   id: string;
   displayName?: string;
