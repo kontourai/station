@@ -18,13 +18,22 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs';
 import { PageFrame } from '../components/page-frame';
 import {
   codingDiffProcessFixture as codingDiffFixture,
   THREE_NEW_FILES,
 } from './fixtures/coding-diff-process';
+import { installCodeViewViewport } from './helpers/code-view-viewport';
 
 vi.mock('../views/task-workspace/TaskRelationships', () => ({
   TaskRelationships: () => null,
@@ -2430,13 +2439,7 @@ describe('TaskWorkspaceView', () => {
 
   test('renders route-produced new files in the real shared panel from the Task binding', async () => {
     realDiffFixture = codingDiffFixture(makeDiffTempDir('station-task-patch-'));
-    if (typeof globalThis.ResizeObserver === 'undefined') {
-      globalThis.ResizeObserver = class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      } as unknown as typeof ResizeObserver;
-    }
+    onTestFinished(installCodeViewViewport());
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -2492,6 +2495,7 @@ describe('TaskWorkspaceView', () => {
       realDiffFixture = codingDiffFixture(
         makeDiffTempDir('station-task-patch-state-'),
       );
+      onTestFinished(installCodeViewViewport());
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
