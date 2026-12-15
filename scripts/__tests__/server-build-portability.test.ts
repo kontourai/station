@@ -2055,6 +2055,15 @@ describe('bundled registry distribution', () => {
       }),
     );
     writeFileSync(
+      join(root, 'examples/registry/kontour.json'),
+      JSON.stringify({
+        version: 1,
+        plugins: [
+          { id: 'external', source: 'https://example.org/plugin.git#v1' },
+        ],
+      }),
+    );
+    writeFileSync(
       join(root, 'examples/rounds/plugin.json'),
       '{"name":"rounds","version":"1.0.0"}',
     );
@@ -2106,6 +2115,10 @@ describe('bundled registry distribution', () => {
         ),
       ).plugins[0].source,
     ).toBe('../rounds');
+    expect(
+      readFileSync(join(outputRoot, 'examples/registry/kontour.json'), 'utf8'),
+    ).toBe(readFileSync(join(root, 'examples/registry/kontour.json'), 'utf8'));
+    expect(existsSync(join(outputRoot, 'examples/external'))).toBe(false);
     expect(
       existsSync(join(outputRoot, 'examples/rounds/private-untracked.txt')),
     ).toBe(false);
