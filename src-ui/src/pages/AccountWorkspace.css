@@ -65,25 +65,22 @@
   min-width: 0;
 }
 .account-preferences {
-  max-width: 36rem;
-  padding: 0 var(--k-space-4) var(--k-space-4);
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--k-space-3);
+  max-width: 40rem;
+  padding: 0 var(--k-space-4) var(--k-space-4);
   margin-block-start: var(--k-space-3);
 }
-.account-preferences button[type="submit"] {
-  justify-self: start;
+.account-preferences label[for="account-name"] {
+  flex: 2 1 20rem;
 }
-@container (min-width: 34rem) {
-  .account-preferences {
-    grid-template-columns: minmax(0, 1fr) 12rem;
-  }
-  .account-preferences
-    > :is(label[for="account-zone"], button, [role="status"]) {
-    grid-column: 1 / -1;
-  }
+.account-preferences label[for="account-avatar"] {
+  flex: 1 1 11rem;
 }
 .account-preferences label {
+  flex-basis: 100%;
   display: grid;
   gap: var(--k-space-1);
   min-width: 0;
@@ -199,6 +196,9 @@
   align-items: center;
   gap: var(--k-space-2);
 }
+.account-links p {
+  gap: var(--k-space-3);
+}
 .account-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
@@ -310,9 +310,6 @@
 .account-identity .account-banner {
   border-radius: 0;
   border: 0;
-}
-.account-identity details {
-  container-type: inline-size;
 }
 .account-identity summary {
   min-height: 44px;
