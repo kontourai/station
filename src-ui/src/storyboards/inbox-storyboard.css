@@ -5,7 +5,7 @@
 }
 
 .storyboard-toolbar,
-.inbox-row__task-attention-actions {
+.inbox-storyboard .inbox-row__task-attention-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
@@ -40,29 +40,6 @@
   display: block;
   width: 100%;
   margin-block: var(--k-space-2);
-}
-
-.inbox-row.inbox-row--task-attention
-  .inbox-row__open:has(.inbox-row__status-column)
-  > .inbox-row__title {
-  grid-row: 2;
-}
-
-.inbox-row--task-attention .inbox-row__project-line {
-  grid-row: 1;
-}
-
-.inbox-row--task-attention .inbox-row__status-column {
-  grid-row: 2;
-}
-
-.inbox-row__task-attention-details {
-  padding: 0 var(--k-space-3) var(--k-space-3);
-  color: var(--k-text-muted);
-}
-
-.inbox-row__task-attention-actions {
-  margin-top: var(--k-space-2);
 }
 
 .storyboard-swipe {

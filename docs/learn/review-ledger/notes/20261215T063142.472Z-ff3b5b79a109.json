@@ -1,0 +1,9 @@
+{
+  "revision": "b390413db1c67b484a771e800098646710bcf17a",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Station Fleet preview and Other Stations connection instructions against the rendered route fixture. It now uses the same Station stylesheet as direct navigation, without injecting a second copy of the shared layout. Connection details, preview eligibility, device authority and the Connect for tasks flow are unchanged.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Station Fleet preview and Other Stations connection instructions against the rendered route fixture. It now uses the same Station stylesheet as direct navigation, without injecting a second copy of the shared layout. Connection details, preview eligibility, device authority and the Connect for tasks flow are unchanged.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]}
+  ]
+}

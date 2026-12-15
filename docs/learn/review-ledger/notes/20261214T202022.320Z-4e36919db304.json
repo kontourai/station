@@ -1,0 +1,7 @@
+{
+  "revision": "6121a08aa2b7a2a0a50bc584a1fe87e2aac2c5b8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked Devices with access and nearby discovery against StationPage. The route now loads the shared row styles on direct entry. Device access, Wi-Fi preview conditions and operator authority remain unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/station/StationPage.tsx"]}
+  ]
+}

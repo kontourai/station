@@ -222,7 +222,11 @@
 
     "src-ui/src/__tests__/room-agent-profile.browser.test.tsx",
 
-    "src-ui/src/components/room/RoomAgentProfileDetails.tsx"
+    "src-ui/src/components/room/RoomAgentProfileDetails.tsx",
+
+    "config/feature-previews/task-inbox-actions.json",
+
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
   ],
 
   "checks": [

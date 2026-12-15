@@ -1170,7 +1170,6 @@ test.skipIf(!browserAvailable)(
     const css = [
       '../../../index.css',
       '../station.css',
-      '../../page-layout.css',
       '../../../components/PageGroup.css',
       '../../../components/ActionRow.css',
       '../../../components/DisclosureToggle.css',

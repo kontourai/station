@@ -5,6 +5,7 @@ import {
   type ReactNode,
   Suspense,
   useContext,
+  useMemo,
   useState,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -29,6 +30,7 @@ export interface WorkState {
       facts?: WorkFacts,
     ): boolean;
   };
+  taskInboxScope?: string;
   supported: boolean;
   settled: Readonly<Record<string, string>>;
   /**
@@ -87,9 +89,17 @@ export function ConversationWorkStateProvider({
       : null;
   // Loading or switching the preview never suspends or remounts the app.
   const value = snapshot?.activation === activation ? snapshot : inactive;
+  const taskInboxScope =
+    flags.has('task-inbox-actions') && namespace && scope?.isCurrent()
+      ? JSON.stringify([scope.apiBase, scope.authorityKey, namespace])
+      : undefined;
+  const state = useMemo(
+    () => (taskInboxScope ? { ...value, taskInboxScope } : value),
+    [value, taskInboxScope],
+  );
   return createElement(
     WorkStateContext.Provider,
-    { value },
+    { value: state },
     children,
     activation &&
       scope &&

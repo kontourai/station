@@ -607,7 +607,10 @@ import { createPersonalLayoutRoutes } from '../../routes/me/personal-layouts.js'
 import { createActionOperationRoutes } from '../../routes/operations/action-operations.js';
 import { createAgentNotificationRoutes } from '../../routes/operations/agent-notifications.js';
 import { createAnalyticsRoutes } from '../../routes/operations/analytics.js';
-import { automationOperatorProof } from '../../routes/operations/automation-operator-proof.js';
+import {
+  automationOperatorProof,
+  automationReviewerProof,
+} from '../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../routes/operations/automations.js';
 import { createFeedbackRoutes } from '../../routes/operations/feedback.js';
 import { createInsightsRoutes } from '../../routes/operations/insights.js';
@@ -16114,6 +16117,10 @@ export function configureRuntimeRoutes(
       }),
     );
   }
+  context.app.post(
+    '/automations/runs/:target/answer',
+    primeRoomRequestPrincipal,
+  );
   context.app.route(
     '/automations',
     createAutomationRoutes(
@@ -16151,6 +16158,15 @@ export function configureRuntimeRoutes(
               stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
               newItemsPreview: automationNewItemsPreview,
               steppedEngine: composeSteppedEngine(context).check,
+              teamRuns: (rules) => automationActions?.teamRuns(rules),
+              teamRun: (rule) => automationActions?.teamRun(rule),
+              reviewerSession: automationReviewerProof({
+                auth: context.deploymentAuthentication?.service,
+                memberId: async (request) =>
+                  (await projectMembershipAuthority(request).current())
+                    .principal.id,
+                principalCurrent: isRequestPrincipalCurrent,
+              }),
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>
                 (await automationActions?.answerStep(input)) ?? {
