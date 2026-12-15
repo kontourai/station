@@ -3,7 +3,7 @@ import type {
   SharedResultRef,
   SharedTaskIdentity,
 } from '@kontourai/station-contracts/task-room-work';
-import { fetchSharedAnswerReview } from '@kontourai/station-sdk/client';
+import { fetchSharedAnswerReview } from '@kontourai/station-sdk/shared-answer-review';
 import { sharedWorkPath } from './account-entry-continuation';
 import type { GuestAgentRead } from './GuestTaskAgent';
 

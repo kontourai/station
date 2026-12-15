@@ -149,7 +149,10 @@ function mount(
           created.audience.version = 'station.agent-audience/v2';
         if (state.returnedPolicy === 'mode')
           created.execution.sharedTurns.mode = 'unknown';
-        state.agents.push(created);
+        state.agents.push({
+          ...created,
+          definitionFingerprint: saved.definitionFingerprint,
+        });
         return ok(created, { warnings: state.warnings });
       }
       if (init?.method === 'PUT' && pathname === '/agents/scout-helper') {
@@ -438,6 +441,10 @@ test('a save warning stays visible without promising readiness', async () => {
   await choose();
   fireEvent.click(create());
   expect(await screen.findByText('Check setup')).toBeTruthy();
+  await manage();
+  fireEvent.click(screen.getByRole('button', { name: 'Close shared models' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByText('Check setup')).toBeTruthy();
   expect(screen.getByText('Model unavailable')).toBeTruthy();
 });
 
@@ -498,6 +505,7 @@ test('a reviewed change saves only the selected shared models and preserves the 
   expect(writes).toEqual([expectedChange(['other'])]);
   expect(setForm).not.toHaveBeenCalled();
   await manage();
+  expect(screen.queryByText('Saved')).toBeNull();
   expect(await screen.findByRole('checkbox', { name: 'other' })).toHaveProperty(
     'checked',
     true,

@@ -234,7 +234,7 @@ function OperatorSetup({
                 agent.slug !== 'station' && (
                   <Button
                     onClick={() => {
-                      setSaved(undefined);
+                      if (justSaved && !needsReview) setSaved(undefined);
                       setReview({
                         agent: structuredClone(agent),
                         principalId: access.data!.principalId,
