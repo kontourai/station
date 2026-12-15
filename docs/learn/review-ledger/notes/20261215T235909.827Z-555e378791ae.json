@@ -1,0 +1,15 @@
+{
+  "revision": "aa58bb05faaa57c3dde39964b2827001ae115462",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared dialog, the schedule row scroll and the mobile close sequence. Focus returns to the original opener on the next frame, now scheduled in layout cleanup. The shell still owns focus and geometry. Styling, plugin and server contracts are unchanged. Confirmed the opener retained focus and the new row stayed visible in Chromium with a slow close.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the shared dialog, the schedule row scroll and the mobile close sequence. Focus returns to the original opener on the next frame, now scheduled in layout cleanup. The shell still owns focus and geometry. Styling, plugin and server contracts are unchanged. Confirmed the opener retained focus and the new row stayed visible in Chromium with a slow close.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the shared dialog, the schedule row scroll and the mobile close sequence. Focus returns to the original opener on the next frame, now scheduled in layout cleanup. The shell still owns focus and geometry. Styling, plugin and server contracts are unchanged. Confirmed the opener retained focus and the new row stayed visible in Chromium with a slow close.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared dialog, the schedule row scroll and the mobile close sequence. Focus returns to the original opener on the next frame, now scheduled in layout cleanup. The shell still owns focus and geometry. Styling, plugin and server contracts are unchanged. Confirmed the opener retained focus and the new row stayed visible in Chromium with a slow close.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the shared dialog, the schedule row scroll and the mobile close sequence. Focus returns to the original opener on the next frame, now scheduled in layout cleanup. The shell still owns focus and geometry. Styling, plugin and server contracts are unchanged. Confirmed the opener retained focus and the new row stayed visible in Chromium with a slow close.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}
