@@ -1,0 +1,403 @@
+{
+  "revision": "2a90af88b1614728be4e86d35af2d85d75bb4da4",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The restricted selection conformance probe covers direct ACP passthrough. Clarified where Station filters plugin catalogs and kept the historical probe results unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/acp-adapter.ts","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"Checked the gateway transport addition against the adapter matrix. Ordinary authored servers still use existing transports and all plugin credentials are resolved outside orchestration metadata.","inputs":["docs/design/agent-engine-unification.md","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the distinction between ordinary passthrough and a Station-hosted endpoint with observed HTTP support. The plugin command and environment stay in Station.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/acp-mcp-passthrough.ts","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified the installed plugin preview against installation ownership, model-only discovery, local process custody, exact live grants, and the Codex and OpenCode scheduled calls. Installation consent and plugin packaging are unchanged.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/plugins/mcp-service.ts","config/feature-previews/plugin-tool-gateway.json","src-server/services/plugins/plugin-tool-gateway.ts","src-server/routes/mcp/plugin-tool-gateway-route.ts","src-server/routes/mcp/__tests__/plugin-tool-gateway.test.ts","src-server/providers/adapters/claude-mcp-passthrough.ts","src-server/providers/adapters/codex-mcp-passthrough.ts","src-server/providers/adapters/opencode-native-mcp.ts","src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the personal-only default-off preview label, eligibility and grant revocation. Other Settings entries and profile controls retain their existing behavior.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The optional gateway marker carries no command, token or environment. Existing provider capabilities, event schemas, native tool policy and connection identity are unchanged.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional gateway marker carries no command, token or environment. Existing provider capabilities, event schemas, native tool policy and connection identity are unchanged.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The optional gateway marker carries no command, token or environment. Existing provider capabilities, event schemas, native tool policy and connection identity are unchanged.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional gateway marker carries no command, token or environment. Existing provider capabilities, event schemas, native tool policy and connection identity are unchanged.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The optional gateway marker carries no command, token or environment. Existing provider capabilities, event schemas, native tool policy and connection identity are unchanged.","inputs":["packages/contracts/src/provider.ts"]},
+
+    {"path":"docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed session handshake, MCP provisioning, permission and lifecycle claims. Only an agent requesting a gateway with observed HTTP support receives the additional header transport. Existing extension events, resume protocol and native approvals are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the new Station-owned HTTP entry and missing-credential refusal. Authored env and remote passthrough restrictions still apply.","inputs":["src-server/providers/adapters/acp-mcp-passthrough.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Verified launch and resume forward the per-session gateway binding to a private SDK server. Existing hooks, permission handling, subprocess lifecycle and built-in tools keep their contracts.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Inspected private thread configuration and per-tool approval delivery. Authored server arguments, native tools, confinement, built-in Control and ordinary approval settings are unchanged.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the engine-change branch for unchanged installed plugin tools. Existing project and person checks, grant mutation restrictions, CRUD shapes and Agent ownership still apply.","inputs":["src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/architecture.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The optional resolvers reach ACP and session provisioning during runtime initialization. Framework selection, service startup and product defaults are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked runtime composition for a personal, default-off selector and live per-call policy. Existing bootstrap, hosting, plugin installation, authentication, project, pairing and provider setup branches are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked independent plugin token purposes and revocation. No change to built-in Control or Knowledge credentials, leases, caller assurance or API authentication.","inputs":["src-server/runtime/mcp/station-control-mcp-token.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked independent plugin token purposes and revocation. No change to built-in Control or Knowledge credentials, leases, caller assurance or API authentication.","inputs":["src-server/runtime/mcp/station-control-mcp-token.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked independent plugin token purposes and revocation. No change to built-in Control or Knowledge credentials, leases, caller assurance or API authentication.","inputs":["src-server/runtime/mcp/station-control-mcp-token.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked independent plugin token purposes and revocation. No change to built-in Control or Knowledge credentials, leases, caller assurance or API authentication.","inputs":["src-server/runtime/mcp/station-control-mcp-token.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The added loopback POST has separate MCP credential authorization. Reviewed existing mount paths and the operator sign-in and step-up flow used by the four captures. No change to those screens, API handlers, pairing, browser, events, or other route contracts.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Revalidation of an existing plugin can use its current installation generation during an engine edit. Ordinary file identity, source consent, project access and grant review remain in force.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Revalidation of an existing plugin can use its current installation generation during an engine edit. Ordinary file identity, source consent, project access and grant review remain in force.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Revalidation of an existing plugin can use its current installation generation during an engine edit. Ordinary file identity, source consent, project access and grant review remain in force.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Revalidation of an existing plugin can use its current installation generation during an engine edit. Ordinary file identity, source consent, project access and grant review remain in force.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Revalidation of an existing plugin can use its current installation generation during an engine edit. Ordinary file identity, source consent, project access and grant review remain in force.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Revalidation of an existing plugin can use its current installation generation during an engine edit. Ordinary file identity, source consent, project access and grant review remain in force.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Revalidation of an existing plugin can use its current installation generation during an engine edit. Ordinary file identity, source consent, project access and grant review remain in force.","inputs":["src-server/runtime/routes/tool-library-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed the new narrow MCP-token POST classification. No pairing scope or public ingress grant was added and existing device, project, relay and peer permissions are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed eligible plugin resolution before the ordinary environment rejection. Session metadata contains only a server identifier and selected names. Existing skill, model, delegation and non-plugin capability resolution remains intact.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"Reviewed eligible plugin resolution before the ordinary environment rejection. Session metadata contains only a server identifier and selected names. Existing skill, model, delegation and non-plugin capability resolution remains intact.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Reviewed eligible plugin resolution before the ordinary environment rejection. Session metadata contains only a server identifier and selected names. Existing skill, model, delegation and non-plugin capability resolution remains intact.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed eligible plugin resolution before the ordinary environment rejection. Session metadata contains only a server identifier and selected names. Existing skill, model, delegation and non-plugin capability resolution remains intact.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed eligible plugin resolution before the ordinary environment rejection. Session metadata contains only a server identifier and selected names. Existing skill, model, delegation and non-plugin capability resolution remains intact.","inputs":["src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified gateway invokes only model-visible tools with a matching contributed definition and connection lease. App visibility, UI calls, browser views and resource reads retain their existing checks.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Verified gateway invokes only model-visible tools with a matching contributed definition and connection lease. App visibility, UI calls, browser views and resource reads retain their existing checks.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified gateway invokes only model-visible tools with a matching contributed definition and connection lease. App visibility, UI calls, browser views and resource reads retain their existing checks.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Verified gateway invokes only model-visible tools with a matching contributed definition and connection lease. App visibility, UI calls, browser views and resource reads retain their existing checks.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Verified gateway invokes only model-visible tools with a matching contributed definition and connection lease. App visibility, UI calls, browser views and resource reads retain their existing checks.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified gateway invokes only model-visible tools with a matching contributed definition and connection lease. App visibility, UI calls, browser views and resource reads retain their existing checks.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"README.md","note":"Verified the installed plugin preview against installation ownership, model-only discovery, local process custody, exact live grants, and the Codex and OpenCode scheduled calls. Installation consent and plugin packaging are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Verified the installed plugin preview against installation ownership, model-only discovery, local process custody, exact live grants, and the Codex and OpenCode scheduled calls. Installation consent and plugin packaging are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the installed plugin preview against installation ownership, model-only discovery, local process custody, exact live grants, and the Codex and OpenCode scheduled calls. Installation consent and plugin packaging are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the installed plugin preview against installation ownership, model-only discovery, local process custody, exact live grants, and the Codex and OpenCode scheduled calls. Installation consent and plugin packaging are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the personal-only default-off preview label, eligibility and grant revocation. Other Settings entries and profile controls retain their existing behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the personal-only default-off preview label, eligibility and grant revocation. Other Settings entries and profile controls retain their existing behavior.","inputs":["docs/user/settings.md"]}
+  ]
+}

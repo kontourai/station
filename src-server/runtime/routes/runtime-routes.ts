@@ -76,6 +76,7 @@ import { createDeviceToolsRoutes } from '../../routes/device-tools.js';
 import { createHomeTransferRoomRoutes } from '../../routes/environments/home-transfer-room-routes.js';
 import { createLiveSurfaceRoutes } from '../../routes/live-surface.js';
 import { createEngineOAuthProxyRoutes } from '../../routes/mcp/engine-oauth-proxy-route.js';
+import { createPluginToolGatewayRoutes } from '../../routes/mcp/plugin-tool-gateway-route.js';
 import { createAccountPreferencesRoutes } from '../../routes/me/account-preferences.js';
 import { createCustomAppearanceRoutes } from '../../routes/me/custom-appearance.js';
 import { createPersonNotificationRoutes } from '../../routes/me/person-notifications.js';
@@ -1715,6 +1716,13 @@ export interface ConfigureRuntimeRoutesContext {
   featurePreviews: FeaturePreviewRegistry;
   pluginBrowserRecovery?: PluginBrowserRecovery;
   pluginOperationalContributions?: PluginOperationalContributions;
+  pluginGatewaySource?: (
+    slug: string,
+    id: string,
+  ) => Promise<
+    | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
+    | undefined
+  >;
   localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
@@ -3870,6 +3878,8 @@ export function configureRuntimeRoutes(
   // acting for no one.
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
+  if (context.pluginGatewaySource)
+    context.app.route('', createPluginToolGatewayRoutes());
   context.app.route('', createEngineOAuthProxyRoutes());
   context.app.route(
     '',

@@ -1180,6 +1180,21 @@ reload retry, authority retirement, note conflicts, and unsaved navigation.
 These fixtures do not qualify the integrated server, real browser layout, or
 Agent execution. The parent integration owns those checks and mounts.
 
+### Headless Task room access
+
+In `@kontourai/station-sdk/client`, Task room discovery, history, document
+reads, edit planning and batch submission honor the same per-call
+`credential`, `credentialOrigin` and `requireCredential` options as message
+append. Set `requireCredential: true` to refuse a mismatched Station origin
+before sending. Live presence and event streams have separate transports.
+
+The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
+uses these operations behind Task review on each Station. Each operator
+keeps their own credential. A signed invitation authorizes the example to
+release one Plan revision. It gives the recipient no Task room access.
+Importing a reply posts a human message with attribution and a digest.
+Output review and acceptance remain separate operations.
+
 ### Immutable output review
 
 `@kontourai/station-sdk/project-task-rooms` exports

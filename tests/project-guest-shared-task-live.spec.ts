@@ -926,7 +926,37 @@ test.describe
                 exact: true,
               }),
             ).toBeVisible();
+            const connect = devices
+              .locator('.page__actions')
+              .getByRole('button', {
+                name: 'Connect a device',
+                exact: true,
+              });
+            await expectEndAction(connect);
+            const title = devices.getByRole('heading', {
+              name: 'Devices with access',
+              level: 1,
+            });
+            const heading = (await title.boundingBox())!;
+            const connectBox = (await connect.boundingBox())!;
+            expect(
+              Math.abs(
+                heading.y +
+                  heading.height / 2 -
+                  connectBox.y -
+                  connectBox.height / 2,
+              ),
+            ).toBeLessThanOrEqual(1);
+            expect(heading.x + heading.width).toBeLessThan(connectBox.x);
             await expectEndAction(changeAccess);
+            const rename = guestDevice.getByRole('button', {
+              name: /^Rename /,
+            });
+            await expect(rename).toBeVisible();
+            const renameBox = (await rename.boundingBox())!;
+            const changeBox = (await changeAccess.boundingBox())!;
+            expect(renameBox.x + renameBox.width).toBeLessThan(changeBox.x);
+            expect(Math.abs(renameBox.y - changeBox.y)).toBeLessThanOrEqual(1);
             await changeAccess.click();
             await expect(changeAccess).toBeHidden();
             await expect(participate).toBeChecked();

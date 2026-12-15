@@ -95,6 +95,10 @@ export function formatGalleryCoverage(coverage) {
         : 'Render, diff, and check just those screens:',
       ...coverage.commands.map((command) => `  ${command}`),
     );
-  lines.push(GALLERY_EVIDENCE_REMINDER);
+  lines.push(
+    GALLERY_EVIDENCE_REMINDER,
+    '  gh pr edit --attach before.png --attach after.png',
+    '  See docs/guides/testing.md#attach-pr-screenshots for alt text and placement.',
+  );
   return lines;
 }

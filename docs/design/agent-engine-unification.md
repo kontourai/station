@@ -250,6 +250,14 @@ Seed matrix (initial honest state — entries move as slices land):
 | Model + knobs | native (Model connection) | session (model, effort, thinking, fastMode) | session (model, approvalPolicy, sandbox, serviceTier) | model selection unavailable until the adapter invokes an ACP model-category configuration operation |
 | Approvals / interrupt / resume | per adapter metadata (`ConnectionCapability`) | yes/yes/yes | yes/yes/yes | per-CLI probe |
 
+The optional [plugin tool gateway](../guides/plugins.md) adds a Station-owned
+transport for individually approved tools from the Agent's own installed
+plugin. Session resolution records an ID and a tool ceiling. Claude uses an
+in-process SDK server. Codex receives per-tool approvals and a header in its
+private thread config. Native OpenCode isolates the credential by session.
+Other ACP delivery requires observed HTTP MCP support. Station checks the
+current installation, grant, turn and policy at dispatch.
+
 ### 4.1b Declared vs observed capability basis (archive#1549, slice 1)
 
 A matrix cell is *static per engine*. Some capabilities are not: ACP's HTTP
