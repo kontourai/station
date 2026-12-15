@@ -44,6 +44,7 @@ import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
 import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
+import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -816,7 +817,7 @@ function TaskWorkspaceContent({
         <TaskRoomEditorPane
           taskId={taskId}
           startInPreview
-          linkedIssue={!!graph.task.workItemRef}
+          BriefMarkdown={graph.task.workItemRef ? LazyTaskMarkdown : undefined}
         />
         <TaskMemoryPanel
           taskId={graph.task.id}

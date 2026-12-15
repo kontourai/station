@@ -34,19 +34,25 @@
 }
 
 .task-write-back__entry-heading {
+  margin-block: var(--k-space-1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
 .task-write-back__entries p {
-  margin: var(--k-space-1) 0 0;
+  margin: 0;
 }
 
-.task-write-back__entries time {
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+.task-write-back__entries p:first-child {
+  font-weight: 500;
+}
+
+.task-write-back__entries .tracker-brand {
+  margin-inline-end: var(--k-space-1);
 }
 
 .task-write-back__entries a {

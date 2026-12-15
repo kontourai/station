@@ -198,7 +198,7 @@ describe('TaskWriteBackSection', () => {
     const item = screen.getByRole('listitem');
     expect(within(item).getByText('Skipped')).toBeTruthy();
     expect(within(item).getByText('GitHub').closest('p')?.textContent).toBe(
-      'GitHub · demo/app#4 · Move to ready as @sam',
+      'GitHub demo/app#4 · Move to ready as @sam',
     );
     expect(
       within(item)
@@ -236,6 +236,8 @@ describe('TaskWriteBackSection', () => {
         within(row).getByRole('link', { name: /APP-7/ }).getAttribute('href'),
       ).toBe(destination);
       expect(row.textContent).toContain('Task link');
+      expect(within(row).queryByText(/Attempt \d/)).toBeNull();
+      expect(within(row).getByText('Succeeded')).toBeTruthy();
       expect(row.textContent).not.toContain('1234567890abcdef');
     },
   );

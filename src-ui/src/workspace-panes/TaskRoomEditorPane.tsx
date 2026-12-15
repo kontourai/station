@@ -21,7 +21,6 @@ import {
 } from 'react';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
-import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { SkeletonBlock } from '../components/state';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
@@ -57,15 +56,18 @@ export function TaskRoomEditorPane({
   runtime,
   instanceId,
   startInPreview = false,
-  linkedIssue = false,
+  BriefMarkdown = LazyMarkdown,
 }: {
   taskId: string;
   startInPreview?: boolean;
-  linkedIssue?: boolean;
+  BriefMarkdown?: React.ComponentType<{
+    children: string;
+    loadingProjection?: React.ReactNode;
+    softBreaks?: boolean;
+  }>;
   runtime?: WorkspacePaneHostRuntime;
   instanceId?: WorkspacePaneInstanceId;
 }) {
-  const BriefMarkdown = linkedIssue ? LazyTaskMarkdown : LazyMarkdown;
   const discovery = useProjectTaskRoomDiscoveryQuery(taskId);
   const shared = useProjectTaskRoomContext(taskId);
   const authorizationCurrent = shared?.stream !== 'terminal';

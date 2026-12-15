@@ -88,6 +88,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
   }),
 }));
 
+import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { navigationStore } from '../contexts/navigation-store';
 import {
   type InteractiveWorkspacePerformanceProductMark,
@@ -175,7 +176,11 @@ describe('TaskRoomEditorPane', () => {
       '## Goal\nCheck **progress**.\n\n![Preview](https://example.org/preview.png)';
     mocks.document.data.text = source;
     const view = render(
-      <TaskRoomEditorPane taskId="task-1" startInPreview linkedIssue />,
+      <TaskRoomEditorPane
+        taskId="task-1"
+        startInPreview
+        BriefMarkdown={LazyTaskMarkdown}
+      />,
     );
     expect((await screen.findByText('progress')).tagName).toBe('STRONG');
     expect(view.container.querySelector('img')).toBeNull();

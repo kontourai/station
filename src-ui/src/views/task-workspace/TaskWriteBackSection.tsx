@@ -43,7 +43,7 @@ function AttemptTarget({ target }: Pick<TaskWriteBackEntry, 'target'>) {
     <p>
       {vendor && vendor.toLowerCase() === system && key ? (
         <>
-          <TrackerBrand name={vendor} /> ·{' '}
+          <TrackerBrand name={vendor} />{' '}
           <a href={url} title={url} target="_blank" rel="noreferrer">
             {key}
           </a>
@@ -83,14 +83,16 @@ function WriteBackEntries({
             : stateLabels[entry.state];
         return (
           <li key={entry.id} id={attemptAnchor(entry.ordinal)}>
+            <AttemptTarget target={entry.target} />
             <div className="task-write-back__entry-heading">
-              <strong>Attempt {entry.ordinal}</strong>
+              {(original || retries.length > 0) && (
+                <span>Attempt {entry.ordinal}</span>
+              )}
               <StatusChip tone={state.tone}>{state.label}</StatusChip>
               <time dateTime={entry.attemptedAt}>
                 {formatDateTime(entry.attemptedAt, entry.attemptedAt)}
               </time>
             </div>
-            <AttemptTarget target={entry.target} />
             {entry.failureReason && <p>{entry.failureReason}</p>}
             {original && (
               <p>

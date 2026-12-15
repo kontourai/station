@@ -31,10 +31,11 @@
   border-block-start: 1px solid var(--k-line);
 }
 .issue-import .issue-import__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: var(--k-space-3);
-  padding-inline: var(--k-space-1);
+  gap: var(--k-space-1) var(--k-space-2);
+  padding-inline: 0;
   justify-content: flex-start;
   width: 100%;
   height: auto;
@@ -44,11 +45,12 @@
   overflow-wrap: anywhere;
 }
 .issue-import__row strong {
-  flex: 1;
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-width: 0;
 }
 .issue-import__row .tag {
-  max-width: 36%;
+  max-width: min(12rem, 45vw);
   white-space: normal;
   height: auto;
   min-height: var(--k-space-5);
@@ -139,7 +141,7 @@
   color: var(--k-text-muted);
 }
 .issue-import__filters > :not(.button) {
-  flex: 1 1 0;
+  flex: 1 1 7rem;
   min-width: 0;
 }
 .issue-import__filters :is(select, .button) {
@@ -158,31 +160,7 @@
   width: 100%;
 }
 .issue-import__actions .button {
+  flex: 1 1 9rem;
   min-height: 44px;
   white-space: normal;
-}
-
-@media (max-width: 360px) {
-  .issue-import__filters > :not(.button):first-child:has(+ :not(.button)) {
-    flex-basis: 100%;
-  }
-  .issue-import__actions .button,
-  .issue-import__refinement .issue-import__filters .button {
-    flex: 1 1 100%;
-  }
-}
-@media (max-width: 540px) {
-  .issue-import .issue-import__row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--k-space-1) var(--k-space-2);
-    padding-inline: 0;
-  }
-  .issue-import__row strong {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-  .issue-import__row .tag {
-    max-width: 12rem;
-  }
 }
