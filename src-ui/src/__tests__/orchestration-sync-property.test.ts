@@ -231,6 +231,9 @@ async function clientGraph(
   const { ensureOrchestrationEventStream } = await import(
     '../hooks/orchestration/ensureOrchestrationEventStream'
   );
+  const { getStreamConnectionState } = await import(
+    '../hooks/orchestration/streamConnectionState'
+  );
   const { childWorkRegistrySnapshot } = await import(
     '../hooks/orchestration/childWorkHandlers'
   );
@@ -375,6 +378,7 @@ async function clientGraph(
     backgroundTasksStore,
     close,
     outboundData,
+    streamPhase: () => getStreamConnectionState(apiBase).phase,
     ensure: () => ensureOrchestrationEventStream(apiBase),
     disconnect: () => page.dispatchEvent(new Event('pagehide')),
     settleTranscript,
@@ -546,22 +550,20 @@ async function assertClientsConverged(
     includeOrchestrationStatus: true,
   },
 ) {
-  await vi.waitFor(
-    () => {
-      const activity =
-        a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
-  await vi.waitFor(
-    () => {
-      const activity =
-        b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
+  // After a reload the transcript window can publish the latest activity
+  // before the stream restores the open turn and pending approvals.
+  for (const client of [a, b]) {
+    await vi.waitFor(
+      () => {
+        expect(client.streamPhase(), label).toBe('caught-up');
+        const chat = client.activeChatsStore.getSnapshot()[conversationId];
+        expect(chat?.conversationActivity?.asOfSequence, label).toBe(
+          expectedHead,
+        );
+      },
+      { timeout: 5_000 },
+    );
+  }
   expect(
     b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
     label,
