@@ -1649,6 +1649,12 @@ async function runVitest(
                 : {}),
             }),
           );
+          if (
+            execution.kind === 'shard' &&
+            execution.empty &&
+            execution.exitCode === 0
+          )
+            execution.error = `Vitest ${execution.emptyReason ?? 'selected zero tests'} for a nonempty shard group`;
           if (execution.counts?.failed > 0 || execution.exitCode !== 0)
             execution.structuredErrorReport = structuredReport.omitted
               ? { omitted: structuredReport.omitted }
