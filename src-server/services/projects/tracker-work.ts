@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
-import {
-  type TrackerRequest,
-  type TrackerTarget,
-  trackerWorkItemRef,
-  type WorkItem,
+import type {
+  TrackerRequest,
+  TrackerTarget,
+  WorkItem,
 } from '@kontourai/flow-agents';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
@@ -403,7 +402,7 @@ export function createTrackerWork(deps: Deps) {
         send: deps.send ?? fetch,
       });
       if (!connection) return {};
-      const { adapter, settings, view: account } = connection;
+      const { adapter, reference, view: account } = connection;
       if (
         command.op === 'account' ||
         command.op === 'configure' ||
@@ -433,8 +432,7 @@ export function createTrackerWork(deps: Deps) {
           task.workItemProvenance !== 'project-board')
       )
         throw new TrackerError('Verified Task link unavailable.');
-      const ref = trackerWorkItemRef(
-        settings,
+      const ref = reference(
         'issue' in command ? command.issue : (task?.workItemRef ?? ''),
       );
       if (!ref)

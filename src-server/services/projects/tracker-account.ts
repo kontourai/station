@@ -1,10 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import {
-  createTrackerAdapters,
-  type TrackerSettings,
-  type TrackerTransport,
-  workItemStatuses,
-} from '@kontourai/flow-agents';
+import type { TrackerSettings, TrackerTransport } from '@kontourai/flow-agents';
+import { TASK_STATUSES } from '@kontourai/station-contracts/task-graph';
 import type {
   TrackerAccount,
   TrackerCommand,
@@ -33,9 +29,11 @@ const credentials = {
     .max(4096)
     .regex(/^[!-~]+$/),
 };
+// Build the request schema at boot without loading Flow Agents.
+const trackerStatus = z.enum(TASK_STATUSES).exclude(['triage', 'canceled']);
 const preferences = {
   comments: z.boolean(),
-  statuses: z.record(z.enum(workItemStatuses), text),
+  statuses: z.record(trackerStatus, text),
   stationOrigin: z
     .string()
     .max(400)
@@ -308,7 +306,7 @@ export async function openTracker(input: {
     stationOrigin,
   };
   const map: TrackerSettings['status_map'] = {};
-  for (const status of workItemStatuses) {
+  for (const status of trackerStatus.options) {
     const id = statuses[status];
     if (id && identity.states.some((s) => s.id === id)) map[id] = status;
   }
@@ -331,9 +329,13 @@ export async function openTracker(input: {
   if (comments) settings.supported_operations?.push('comment');
   if (Object.keys(map).length)
     settings.supported_operations?.push('status_transition');
+  const { createTrackerAdapters, trackerWorkItemRef } = await import(
+    '@kontourai/flow-agents'
+  );
   return {
     view,
     settings,
+    reference: (issue: string) => trackerWorkItemRef(settings, issue),
     transport,
     adapter: createTrackerAdapters(settings, transport),
   };
