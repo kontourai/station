@@ -410,7 +410,19 @@
 
     "src-ui/src/views/task-workspace/TaskWriteBackSection.tsx",
 
-    "src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx"
+    "src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx",
+
+    "src-ui/src/components/TaskMarkdown.tsx",
+
+    "src-ui/src/components/TaskMarkdown.css",
+
+    "src-ui/src/components/LazyTaskMarkdown.tsx",
+
+    "src-ui/src/views/project-page/GitHubIssueImport.css",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.css",
+
+    "src-ui/src/__tests__/TaskRoomEditorPane.test.tsx"
   ],
 
   "checks": [
