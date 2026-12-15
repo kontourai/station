@@ -138,6 +138,25 @@ function setup(discover?: PullRequestFeedbackPollerPorts['discover']) {
 }
 
 describe('pull request feedback detection', () => {
+  it('reads on registration, shares concurrent reads, and backs off before the next baseline', async () => {
+    const t = setup();
+    const [a, b] = await Promise.all([
+      t.poller.baseline(pr('1')),
+      t.poller.baseline(pr('1')),
+    ]);
+    expect(a?.identity.ref).toBe('1');
+    expect(b).toEqual(a);
+    expect(t.reads).toEqual(['github.com#1']);
+    t.answers.set('2', () => ({
+      state: 'unavailable',
+      cause: 'rate-limited',
+      reason: 'limit',
+    }));
+    expect(await t.poller.baseline(pr('2'))).toBeUndefined();
+    expect(await t.poller.baseline(pr('1'))).toBeUndefined();
+    expect(t.reads).toEqual(['github.com#1', 'github.com#2']);
+  });
+
   it('reads each due claim once, then waits its interval: 2 minutes while the agent is active, 10 otherwise', async () => {
     const t = setup();
     t.claim(pr('1'), 'chat-active');
@@ -447,6 +466,8 @@ describe('pull request feedback detection', () => {
     expect(t.store.observation(key)?.incompleteSince).toEqual(first);
     const moved = structuredClone(recorded);
     moved.data.repository.pullRequest.headRefOid = 'f'.repeat(40);
+    moved.data.repository.pullRequest.commits.nodes[0].commit.oid =
+      moved.data.repository.pullRequest.headRefOid;
     t.answers.set('1', () => ({
       state: 'observed',
       observation: normalizeGitHubFeedbackObservation(

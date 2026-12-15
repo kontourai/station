@@ -832,6 +832,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     }),
   ),
   ...[
+    '/api/home-authority/rooms/:taskId/replica-approval',
     '/api/home-authority/channels/:channelId/bindings',
     '/api/home-authority/channels/:channelId/bindings/:controllerDeviceId/inspect',
   ].map(
@@ -872,6 +873,15 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     exact: true,
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
+  },
+  {
+    id: '/api/home-authority/project-rooms/status:administration',
+    method: 'GET',
+    prefix: '/api/home-authority/project-rooms/status',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+    personalTokens: 'refused',
   },
   // Home-authority preparation and transfer participation is a separate,
   // explicitly granted capability. Every present and future method beneath
@@ -3526,6 +3536,16 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       reason: 'explicit HEAD semantics for public liveness probe',
     },
     {
+      id: 'mcp-token:plugin-tools',
+      transport: 'http',
+      method: 'POST',
+      prefix: '/mcp/plugin-tools',
+      match: 'prefix',
+      capability: 'mcp-token',
+      reason:
+        'Loopback peer and session credential scoped to one installed plugin server',
+    },
+    {
       id: 'mcp-token:oauth-proxy',
       transport: 'http',
       method: '*',
@@ -3818,18 +3838,47 @@ export interface RuntimeHttpRouteRegistration {
 // PROPFIND) instead of treating `ALL` as a broad authorization grant.
 const HonoAllMethods = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
+// Most mounts share /api, so include the next literal segment there.
+// Parameterized prefixes ignore empty segments. Keep the original path for
+// the actual match, including exact rules where empty segments matter.
+function coverageFamily(path: string): string {
+  const [first, second] = path.split('/').filter(Boolean);
+  if (!first || first.startsWith(':')) return '';
+  if (first !== 'api') return first;
+  return second && !second.startsWith(':') ? `api/${second}` : '';
+}
+
+function indexHttpCoverageRules() {
+  const families = new Map<string, ExternalSurfaceCapabilityRule[]>();
+  for (const rule of EXTERNAL_SURFACE_CAPABILITY_TABLE) {
+    if (rule.transport !== 'http') continue;
+    const family = coverageFamily(rule.prefix);
+    const rules = families.get(family);
+    if (rules) rules.push(rule);
+    else families.set(family, [rule]);
+  }
+  return families;
+}
+
 /** Returns every registered Hono route method that lacks a table entry. */
 export function findUnclassifiedRuntimeHttpRoutes(
   routes: readonly RuntimeHttpRouteRegistration[],
 ): string[] {
+  // Coverage needs any matching rule. Live authorization still resolves the
+  // most specific rule across the entire table, including method tie-breaks.
+  const families = indexHttpCoverageRules();
+  const general = families.get('');
   const uncovered = new Set<string>();
   for (const route of routes) {
+    const rules = families.get(coverageFamily(route.path));
     const methods =
       route.method.toUpperCase() === 'ALL'
         ? HonoAllMethods
         : [route.method.toUpperCase()];
     for (const method of methods) {
-      if (!requiredExternalSurfaceCapability('http', method, route.path)) {
+      const matches = (rule: ExternalSurfaceCapabilityRule) =>
+        ruleMatchesExternalSurface(rule, method, route.path);
+      if (!rules?.some(matches) && !general?.some(matches)) {
         uncovered.add(`${method} ${route.path}`);
       }
     }
@@ -5459,6 +5508,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/memory/:id' },
     { method: 'PUT', path: '/api/projects/:slug/memory/:id' },
     { method: 'DELETE', path: '/api/projects/:slug/memory/:id' },
+    // Current people only. The learning owner checks Project and source Task access.
+    { method: 'GET', path: '/api/projects/:slug/learning/published/lessons' },
     // This Station's Project-scoped learning records and canonical sources.
     // Intents change owner lifecycle state, not execution/installation grants;
     // POST source/evidence reads conservatively retain the operate tier.

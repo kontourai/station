@@ -64,10 +64,24 @@ const identity = { id: 'task-1', createdAt: '2026-09-20T00:00:00.000Z' };
 const task = { ...identity, title: 'Review the launch checklist' };
 const unshared = { kind: 'unshared' as const, project, task: identity };
 
-function wrapper() {
+function wrapper(projects: { id: string; slug: string; name: string }[] = []) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  client.setQueryData(
+    ['projects', 'list', authority.apiBase, authority.authorityKey],
+    projects,
+  );
+  client.setQueryData(
+    ['projects', 'list', authority.apiBase, 'other-account'],
+    [
+      {
+        id: project.localProjectId,
+        slug: project.localProjectSlug,
+        name: 'Other account',
+      },
+    ],
+  );
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -195,8 +209,16 @@ describe('ProjectTaskSharingControl', () => {
       expect(await dialog.findByText('Lin')).toBeTruthy();
       expect(dialog.getByText('Commenter')).toBeTruthy();
       expect(dialog.getByText(task.title)).toBeTruthy();
+      expect(dialog.getByText('example')).toBeTruthy();
+      expect(dialog.queryByText('Other account')).toBeNull();
       expect(
-        dialog.getByText(/Pending Project invitations \(1\)/),
+        dialog.getByText(/all past and future messages from people/i),
+      ).toBeTruthy();
+      expect(
+        dialog.getByText(/Sessions, tool events and attachment details/),
+      ).toBeTruthy();
+      expect(
+        dialog.getByText(/1 pending invitation grants access once accepted/),
       ).toBeTruthy();
       expect(dialog.queryByText('Former member')).toBeNull();
       expect(dialog.queryByText(/private@example/)).toBeNull();
@@ -226,6 +248,38 @@ describe('ProjectTaskSharingControl', () => {
         },
         expect.objectContaining({ requestScope: authority }),
       );
+    },
+  );
+
+  test.each([
+    ['project-1', 'example', 'Release planning'],
+    ['replaced', 'example', 'example'],
+    ['project-1', 'renamed', 'example'],
+  ])(
+    'names only the matching Project in the review (%s, %s)',
+    async (id, slug, label) => {
+      preview.enabled = true;
+      preview.access.mockResolvedValue(audience);
+      getPublication.mockResolvedValue(unshared);
+      render(
+        <ProjectTaskSharingControl
+          slug="example"
+          projectId="project-1"
+          task={task}
+        />,
+        { wrapper: wrapper([{ id, slug, name: 'Release planning' }]) },
+      );
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Review audience' }),
+      );
+      const dialog = within(
+        await screen.findByRole('dialog', { name: 'Review audience' }),
+      );
+      await dialog.findByText('Lin');
+      expect(dialog.getByText(label)).toBeTruthy();
+      if (label === 'example')
+        expect(dialog.queryByText('Release planning')).toBeNull();
+      expect(share).not.toHaveBeenCalled();
     },
   );
 

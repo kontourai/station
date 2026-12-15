@@ -236,16 +236,7 @@ const RESOLVED_FRAMES = ((): Record<
   return resolved;
 })();
 
-// Only Devices contributes a Station header action. Keep the ordinary
-// single-column header for the overview, including its identity controls.
-const STATION_DEVICES_FRAME: PageFrameSpec = {
-  ...RESOLVED_FRAMES.station,
-  className: 'page-frame--mobile-inline-actions',
-};
-
 export function resolvePageFrame(view: NavigationView): PageFrameSpec | null {
-  if (view.type === 'station' && view.section === 'devices')
-    return STATION_DEVICES_FRAME;
   if (view.type === 'connections-engine-edit' && view.id === 'new')
     return RESOLVED_FRAMES['connections-engine-new'];
   return RESOLVED_FRAMES[view.type];

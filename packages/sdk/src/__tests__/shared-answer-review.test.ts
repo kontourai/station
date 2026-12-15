@@ -1,10 +1,10 @@
 import { TASK_ROOM_SHARED_RESULT_VERSION } from '@kontourai/station-contracts/task-room-work';
+import { TaskRoomWorkProtocolError } from '@kontourai/station-sdk/client';
 import {
   appendSharedAnswerReview,
   createSharedAnswerReview,
   fetchSharedAnswerReview,
-  TaskRoomWorkProtocolError,
-} from '@kontourai/station-sdk/client';
+} from '@kontourai/station-sdk/shared-answer-review';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { setClientCredentialResolver } from '../client/http';
 

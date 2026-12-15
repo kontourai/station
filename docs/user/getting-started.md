@@ -205,11 +205,11 @@ replies, continue chats, and review work. Start on your computer:
    HTTPS addresses to switch to. Under the QR code it says which phone app the
    code opens (**Opens Station** or **Opens Station Nightly**); **Change**
    picks the other one. A Nightly computer, and a browser on a Nightly
-   Station, start on Station Nightly. **Connect a device** on the Station page
-   (**Station menu → Manage Station → Devices with access**) opens the same
-   screen. Any of your own paired devices with full access can do this, not
-   only the computer. If your organization's policy allows only this computer
-   to connect, these are turned off and say so.
+   Station, start on Station Nightly. **Station menu → Manage Station →
+   Devices with access → Connect** opens the same screen.
+   Any of your own paired devices with full access can do this. If your
+   organization's policy allows only this computer to connect, these are
+   turned off and say so.
 3. On the phone, scan the QR code with the **Camera** app and tap the Station
    link it shows. The Station app opens and asks you to confirm. A new phone's
    welcome screen explains these steps first, then offers **Enter a pairing
@@ -686,16 +686,17 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, choose **Agent** in
-**Run settings** and select that Station; the dialog becomes **Continue
-elsewhere**. Pick its engine and
-one of its Projects, then **Continue on <Station>**. A new chat opens there,
-and its Agent gets this chat's messages as context. The new chat shows messages
-from the handoff on; this chat keeps the earlier ones. Its first message is your
-draft or a short catch-up request. Files are not copied: the picker lists uncommitted changes and unpushed
-commits that stay on this machine, so commit and push first if you need them.
-The original chat stays here. If Station can't confirm the move, **Retry
-safely** reuses the same request and never creates a second chat. A Station
+To continue an existing chat on a paired Station, wait for its reply and
+any queued messages to finish. Choose **Agent** in **Run settings** and select
+the other Station. In **Continue elsewhere**, pick an engine and Project,
+then choose **Continue on <Station>**. If the chat changes during the check,
+review the latest reply and try again.
+
+The new chat starts with a text copy of recent messages. Its first request
+is your draft or a short catch-up request. The original chat, files and
+provider credentials stay here. The picker lists uncommitted changes and
+unpushed commits. Commit and push first if you need them on the other machine.
+If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
 you added with a device sign-in can't take a chat: pair it as a Station from
 the Station menu first.
 
@@ -787,9 +788,12 @@ refused at **Start** with the message kept, so you can choose another.
 Project settings keeps workspace details and chat defaults together. Use
 **Save** to apply workspace, identity, model, new-chat, execution, Agent, and
 tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. Background refreshes preserve
-unsaved edits. Clearing the working directory removes the configured folder;
-a Project that requires worktree isolation still needs a valid Git directory.
+have their own actions, which apply immediately. With the
+[Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
+**Create agent** saves a separate Project Agent immediately and leaves your
+default Agent unchanged. Background refreshes preserve unsaved edits.
+Clearing the working directory removes the configured folder. A Project
+that requires worktree isolation still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
 back on its own so you can start the chat in a separate folder.
 
@@ -1342,12 +1346,22 @@ ordinary composer, assign files to the named roles when shown, and send
 explicitly to start. Stations that expose inventory without execution support
 show previews and refuse starts.
 
-Guided mode keeps the preparation or recorded stage above the conversation.
+Guided mode keeps preparation above the conversation. After starting, select
+the skill title to see its inputs, expected outputs, history and stage actions.
 Alongside chat places it beside the conversation on wide screens and above it
 on phones. Chat mode keeps the same conversation with a compact skill header.
 Questions, approvals, transcript, artifacts and Stop keep their ordinary
 conversation controls when switching modes. Declared outputs are expectations;
 actual results appear when the Agent produces them.
+
+With **Adaptive skill questions** enabled in Settings → Advanced → Feature
+previews, Guided and Alongside chat show eligible questions one at a time.
+On a phone, choose **Answer** to open the question. For a group, **Next**
+checks the current answer. **Back** lets you change it. **Review** shows
+the whole editable group. Only **Send** sends the answers. A single question
+needs no review step. Switch to Chat for the full form without losing your
+draft. Private questions and tool requests keep their usual controls.
+If the Agent asks in plain text, reply in chat.
 
 The prepared selection, scalar inputs and inert composer file-role choices
 persist with the selected Station's scoped chat draft. Reload restores a bounded

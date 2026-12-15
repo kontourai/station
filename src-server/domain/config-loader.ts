@@ -1342,15 +1342,6 @@ export class ConfigLoader {
    * Set up file watcher for configuration changes
    */
   private setupFileWatcher(): void {
-    // Watch the containing directories, not glob patterns: chokidar dropped
-    // glob support in v4, and a glob silently resolves to watching nothing at
-    // all (`getWatched()` returns `{}`) rather than erroring — config
-    // hot-reload would just stop firing. `isWatchedConfigPath` reproduces the
-    // pattern set as an explicit predicate instead.
-    const roots = WATCHED_ROOT_NAMES.map((name) =>
-      join(this.projectHomeDir, name),
-    );
-
     const appConfigPath = join(this.projectHomeDir, 'config', 'app.json');
     try {
       this.launchabilityFingerprints.set(
@@ -1376,10 +1367,18 @@ export class ConfigLoader {
       this.knownConfigPaths.add(path);
     }
 
-    this.watcher = watch(roots, {
+    // A missing root makes chokidar 6 wait on its parent. Once the root
+    // appears, each unrelated write in the home can then subscribe to that
+    // directory again. Watch the home once and prune unrelated subtrees
+    // before descent, including when a config directory is recreated.
+    this.watcher = watch(this.projectHomeDir, {
       persistent: true,
       ignoreInitial: true,
-      depth: 1,
+      depth: 2,
+      ignored: (path) => {
+        const [root] = relative(this.projectHomeDir, path).split(sep);
+        return root !== '' && !WATCHED_ROOT_NAMES.some((name) => name === root);
+      },
     });
 
     const forward =
@@ -1436,7 +1435,7 @@ export class ConfigLoader {
   /**
    * Every watched config file that exists on disk right now.
    *
-   * Mirrors the watcher's own reach exactly — the three roots at `depth: 1`,
+   * Mirrors the watcher's reach one level below the three config directories,
    * filtered through `isWatchedConfigPath` — so a difference against
    * `knownConfigPaths` means a notification was missed, not that the two are
    * measuring different things.

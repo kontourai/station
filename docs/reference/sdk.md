@@ -1152,6 +1152,21 @@ reload retry, authority retirement, note conflicts, and unsaved navigation.
 These fixtures do not qualify the integrated server, real browser layout, or
 Agent execution. The parent integration owns those checks and mounts.
 
+### Headless Task room access
+
+In `@kontourai/station-sdk/client`, Task room discovery, history, document
+reads, edit planning and batch submission honor the same per-call
+`credential`, `credentialOrigin` and `requireCredential` options as message
+append. Set `requireCredential: true` to refuse a mismatched Station origin
+before sending. Live presence and event streams have separate transports.
+
+The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
+uses these operations behind Task review on each Station. Each operator
+keeps their own credential. A signed invitation authorizes the example to
+release one Plan revision. It gives the recipient no Task room access.
+Importing a reply posts a human message with attribution and a digest.
+Output review and acceptance remain separate operations.
+
 ### Immutable output review
 
 `@kontourai/station-sdk/project-task-rooms` exports
@@ -1268,7 +1283,9 @@ redirects and a separate request scope. Other callers must supply a matching
    sequence, proposal digest and SHA-256 digest of the Markdown bytes.
 
 After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
-Task identity, current actor ID and publication options. Each
+Task identity, current actor ID and publication options. Preserve the exact
+`taskCreatedAt` from the shared Task. The client rejects an invalid publication
+UUID or noncanonical creation time before reading any requests. Each
 `PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
 Agent, model, status and `target`. It omits prompts, Brief text and answer
 text. A new question has target `'new-thread'`. A follow-up has a
@@ -1300,12 +1317,15 @@ the journal. Only a published result proves that an answer is available.
 
 ### Shared answer comments
 
-Use `@kontourai/station-sdk/client` in a signed-in browser on the publishing
-Station's origin. Take `scope` (`SharedTaskIdentity`) and `reference`
-(`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
-Verify the answer with `fetchSharedTaskRoomResult` before anchoring a quote.
+Use `@kontourai/station-sdk/shared-answer-review` in a signed-in browser
+on the publishing Station's origin. Take `scope` (`SharedTaskIdentity`) and
+`reference` (`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
+Before anchoring a quote, verify the answer with `fetchSharedTaskRoomResult`
+from `@kontourai/station-sdk/client`.
 
 ```ts
+import { fetchSharedAnswerReview } from '@kontourai/station-sdk/shared-answer-review'
+
 const options = { authentication: 'omit', shareId, isCurrent, signal } as const
 const args = [apiBase, scope, reference, principalId] as const
 const threads = await fetchSharedAnswerReview(...args, options)
@@ -2219,9 +2239,9 @@ const decision = await host.confirm({ title: 'Delete?', message: 'This cannot be
   `'cancelled'`, with the [pane-host contract](../design/pane-host-contract.md)'s
   semantics; a call after the pane has gone resolves `'cancelled'`.
 
-Both dialogs are Station's standard modal chrome with a close button, drawn by
-the host rather than the plugin, and headed "From <plugin>" (or "From an
-unverified layout"). They are not trust or approval prompts, and an
+The host uses Station's standard modal and close button for both dialogs.
+The subtitle reads `From <plugin>` or `From an unverified layout` below
+the title. These dialogs are not trust or approval prompts, and an
 in-process plugin can draw lookalike dialogs.
 
 #### `useHostFacts(): PaneHostFacts`
@@ -7147,6 +7167,21 @@ Station API base, a `PullRequestReviewTarget` (provider, host, repository owner
 and name, native ref, and resolving Project context), and the host-captured
 `requestScope`. Repository identity never comes from a display URL.
 
+Pass `checks`, `conversation` or `files` as the fourth argument to
+`getPullRequestReview` for a section read. An omitted section requests
+the complete snapshot. Older servers may return that snapshot even for a
+section request. Combine sections only for the same authority, target,
+head and base. The workspace may expose a GitHub Actions `jobId` to the
+operator. `getPullRequestCheckDetails(base, target, { jobId, headSha, page },
+options)` reads one log page and checks the job, revision and page in
+the response. Page zero is the tail. Increase the page while `earlier`
+is true. Keep these reads out of persistent caches.
+
+With the workspace preview enabled and a resolving thread,
+`useOpenPullRequestMutation` can return `linkStatus` of `linked` or
+`unlinked` alongside the provider result. A failed chat link after
+successful creation calls for linking the existing PR.
+
 Review reads validate the returned exact target and revision. Approvals and
 review-origin merges carry the inspected head SHA to the provider. The provider
 CLI owns forge authentication; Station does not store forge credentials.
@@ -8238,6 +8273,15 @@ prepare the source and review the available result. Pass its `ref` as
 for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
+
+Set `publishToProject: true` on both the standing Task proposal and the
+activation intent for member publication. Omit it on both for operator-only
+guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
+list readable revisions. Pass a returned `ref` in place of `undefined` to
+open it. Only `selected` contains wording. A changed Project or substituted
+reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
+selected?)` rechecks on mount, focus and every 30 seconds while active,
+clears the result after a failed read and sets zero inactive retention.
 
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host

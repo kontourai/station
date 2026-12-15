@@ -1,4 +1,45 @@
+// Use the same target lookup and JSON Merge Patch order as tauri-build.
+// A Cargo feature alone cannot remove files from an installer.
+fn check_client_package() {
+    let patch = std::env::var("TAURI_CONFIG").unwrap_or_else(|_| "{}".into());
+    let patch: serde_json::Value = serde_json::from_str(&patch).expect("parse TAURI_CONFIG");
+    let feature = std::env::var_os("CARGO_FEATURE_REMOTE_CLIENT").is_some();
+    let requested = patch
+        .pointer("/build/features")
+        .and_then(|v| v.as_array())
+        .is_some_and(|features| features.iter().any(|f| f == "remote-client"));
+    assert_eq!(
+        feature, requested,
+        "select the client with tauri.client.conf.json"
+    );
+    if !feature {
+        return;
+    }
+    let target = tauri_utils::platform::Target::from_triple(&std::env::var("TARGET").unwrap());
+    let (mut config, _) =
+        tauri_utils::config::parse::read_from(target, &std::env::current_dir().unwrap())
+            .expect("read target configuration");
+    json_patch::merge(&mut config, &patch);
+    assert_eq!(config["bundle"]["externalBin"], serde_json::json!([]));
+    assert_eq!(
+        config["build"]["beforeBuildCommand"],
+        "npm run build:native-client"
+    );
+    for key in [
+        "/bundle/resources",
+        "/bundle/linux/appimage/files",
+        "/bundle/windows/nsis/installerHooks",
+        "/plugins/updater",
+    ] {
+        assert!(
+            config.pointer(key).is_none(),
+            "client build cannot include {key}"
+        );
+    }
+}
+
 fn main() {
+    check_client_package();
     println!("cargo:rustc-env=STATION_NODE_ENGINE={}", read_node_engine());
     stage_client_build_provenance();
     let mut attributes = tauri_build::Attributes::new();

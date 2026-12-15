@@ -362,6 +362,12 @@
 
     "src-ui/src/components/home/first-run-start.tsx",
 
+    "src-ui/src/components/chat-dock/ConversationStationHandoff.tsx",
+
+    "src-ui/src/__tests__/ConversationStationHandoff.test.tsx",
+
+    "tests/station-conversation-handoff.spec.ts",
+
     "src-ui/src/views/account/GuestTaskHistory.tsx"
   ],
 

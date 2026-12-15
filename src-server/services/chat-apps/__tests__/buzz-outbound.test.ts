@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseChatDeliveryLogEntry } from '@kontourai/station-contracts/chat-app';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -12,6 +13,7 @@ import {
   grantPermissions,
   revokeGrants,
 } from '../../plugins/plugin-permissions.js';
+import type { BuzzThread } from '../buzz-thread.js';
 import type { HostConfiguredChatChannelAdapter } from '../chat-channel-adapter-registry.js';
 
 const makeTempDir = trackTempDirs();
@@ -91,8 +93,18 @@ async function fixture({ channelOnly = false } = {}) {
   await renew();
   await previews.setEnabled(previewId, true);
 
-  // Model the pinned Buzz messages.reply call and subsequent outbox state
-  // separately. The reply's synchronous event ID proves only local enqueue.
+  const eventId = 'd'.repeat(64);
+  type Session = BuzzThread['snapshot']['session'];
+  type Observe = NonNullable<Session['outbox']>['observeSend'];
+  let observer: Parameters<Observe>[0] | undefined;
+  const template = (channel: string, root: string, content: string) => ({
+    kind: 9,
+    content,
+    tags: [
+      ['h', channel],
+      ['e', root, '', 'reply'],
+    ],
+  });
   const relay = {
     ready: true,
     viewer: identity.externalUserId,
@@ -100,39 +112,57 @@ async function fixture({ channelOnly = false } = {}) {
     channelId: destination.externalChannelId,
     rootId: destination.externalThreadId,
     members: [identity.externalUserId, 'c'.repeat(64)],
-    delivery: 'accepted' as 'accepted' | 'unknown',
-    reply: vi.fn((_channel: string, _root: string, _text: string) =>
-      'd'.repeat(64),
-    ),
+    delivery: 'accepted' as
+      | 'accepted'
+      | 'unknown'
+      | 'wrong-id'
+      | 'throw'
+      | 'silent',
+    reply: vi.fn((channel: string, root: string, text: string): string => {
+      const lifetime = new AbortController();
+      const complete = observer?.(
+        {
+          ...template(channel, root, text),
+          pubkey: relay.viewer,
+          id: relay.delivery === 'wrong-id' ? 'e'.repeat(64) : eventId,
+        },
+        lifetime.signal,
+      );
+      if (relay.delivery === 'throw')
+        throw new Error('private provider detail');
+      if (relay.delivery === 'unknown') lifetime.abort();
+      else if (relay.delivery !== 'silent' && complete)
+        queueMicrotask(complete);
+      return eventId;
+    }),
   };
-  const reviewedMembers = [...relay.members];
+  const session = {
+    messages: { replyTemplate: template, reply: relay.reply },
+    outbox: {
+      observeSend: vi.fn<Observe>((listener) => {
+        observer = listener;
+        return () => {
+          observer = undefined;
+        };
+      }),
+    },
+  };
   const result = { revision: 7, transcript: 'private conversation' };
-  const selected = Object.freeze({
-    ...destination,
-    revision: result.revision,
-    text: `Reviewed v${result.revision} · Open in Station: <https://station.invalid/tasks/${context.taskId}>`,
-  });
   const adapter: HostConfiguredChatChannelAdapter = {
     id: app,
     version: 1,
     contentDigest,
-    async send(to, text) {
-      if (
-        !relay.ready ||
-        relay.viewer !== identity.externalUserId ||
-        relay.communityId !== to.externalWorkspaceId ||
-        relay.channelId !== to.externalChannelId ||
-        relay.rootId !== to.externalThreadId ||
-        !reviewedMembers.every((member) => relay.members.includes(member)) ||
-        relay.members.length !== reviewedMembers.length ||
-        result.revision !== selected.revision ||
-        text !== selected.text
-      )
-        throw new Error('Review is stale');
-      const eventId = relay.reply(to.externalChannelId, relay.rootId, text);
-      if (relay.delivery !== 'accepted') throw new Error('Unconfirmed');
-      return { externalMessageId: eventId };
-    },
+    readBuzzThread: () => ({
+      channelId: relay.channelId,
+      rootId: relay.rootId,
+      verifiedMembers: relay.members,
+      snapshot: {
+        status: relay.ready ? 'ready' : 'disconnected',
+        viewer: relay.viewer,
+        communityId: relay.communityId,
+        session,
+      },
+    }),
   };
   const core = host.createChatAppCore([adapter]);
   await core.links.link(
@@ -143,73 +173,85 @@ async function fixture({ channelOnly = false } = {}) {
     channelOnly ? { ...binding, externalThreadId: undefined } : binding,
     operator,
   );
-
-  // One selection for this exact result and binding. Consume before awaiting
-  // admission so a double click or an uncertain dispatch cannot repeat it.
-  let attempted = false;
-  async function confirm(choice: typeof selected) {
-    if (choice !== selected || choice.revision !== result.revision)
-      return false;
-    if (attempted) {
-      core.recordDelivery(context, {
-        state: 'refused',
-        reason: 'duplicate-delivery',
-      });
-      return false;
-    }
-    attempted = true;
-    const link = await core.links.lookup(app, identity.externalUserId);
-    if (
-      link.state !== 'linked' ||
-      link.link.principalId !== identity.principalId
-    )
-      return false;
-    const current = await core.resolveBinding(context);
-    if (
-      current?.id !== binding.id ||
-      current.externalThreadId !== choice.externalThreadId
-    )
-      return false;
-    return core.deliver(context, choice.text);
-  }
+  const source = {
+    principalId: identity.principalId,
+    projectId: context.projectId,
+    taskId: context.taskId,
+    stationOrigin: 'https://station.invalid',
+  };
+  const review = (owner = core) =>
+    owner.reviewBuzzTask(app, () => ({ ...source, revision: result.revision }));
   return {
     core,
     host,
     relay,
     result,
-    selected,
-    confirm,
+    source,
+    session,
     adapter,
+    prepare: review,
     renew,
+    reopen: () => host.createChatAppCore([adapter]),
     withdraw: () => revokeGrants(homeDir, plugin, [permission]),
     remove: () => rmSync(root, { recursive: true }),
     disable: () => previews.setEnabled(previewId, false),
   };
 }
 
-test('one reviewed version reaches only the selected Buzz thread, even on double submit', async () => {
+async function reviewed() {
   const f = await fixture();
-  expect(f.selected).toEqual({
+  const choice = await f.prepare();
+  if (!choice) throw new Error('Expected a review');
+  return { ...f, ...choice };
+}
+
+test('an operator sees exactly the one status link and audience before dispatch across competing hosts', async () => {
+  const f = await reviewed();
+  expect(f.review).toEqual({
     ...destination,
-    revision: 7,
+    app,
+    externalUserId: identity.externalUserId,
+    principalId: identity.principalId,
+    projectId: context.projectId,
+    taskId: context.taskId,
+    taskRevision: 7,
+    members: f.relay.members,
     text: 'Reviewed v7 · Open in Station: <https://station.invalid/tasks/result-1>',
   });
   expect(f.relay.reply).not.toHaveBeenCalled();
-  expect(
-    await Promise.all([f.confirm(f.selected), f.confirm(f.selected)]),
-  ).toEqual([true, false]);
+  const other = await f.prepare(f.reopen());
+  if (!other) throw new Error('Expected second review');
+  const results = await Promise.all([f.confirm(), other.confirm()]);
+  expect(results).toContainEqual({
+    state: 'delivered',
+    externalMessageId: 'd'.repeat(64),
+  });
+  expect(results).toContainEqual({
+    state: 'refused',
+    reason: 'duplicate-delivery',
+  });
   expect(f.relay.reply.mock.calls).toEqual([
-    ['review', destination.externalThreadId, f.selected.text],
+    ['review', destination.externalThreadId, f.review.text],
   ]);
-  const receipts = f.host.createChatAppCore().deliveryLog();
-  expect(receipts).toMatchObject([
-    {
-      ...context,
-      outcome: { state: 'delivered', externalMessageId: 'd'.repeat(64) },
-    },
-    { ...context, outcome: { state: 'refused', reason: 'duplicate-delivery' } },
-  ]);
-  expect(JSON.stringify(receipts)).not.toContain(f.result.transcript);
+  const receipts = f.reopen().deliveryLog();
+  expect(receipts).toHaveLength(2);
+  for (const receipt of receipts) {
+    expect(receipt).toMatchObject({ ...context, taskRevision: 7 });
+    expect(parseChatDeliveryLogEntry(receipt)).toEqual(receipt);
+  }
+  expect(JSON.stringify(receipts)).not.toMatch(
+    /private conversation|https:|cccccccc/,
+  );
+  const reopened = await f.prepare(f.reopen());
+  expect(await reopened?.confirm()).toEqual({
+    state: 'refused',
+    reason: 'duplicate-delivery',
+  });
+  expect(f.relay.reply).toHaveBeenCalledOnce();
+  f.result.revision++;
+  const next = await f.prepare();
+  expect(await next?.confirm()).toMatchObject({ state: 'delivered' });
+  expect(f.relay.reply.mock.calls[1][2]).toContain('Reviewed v8');
 });
 
 test('a channel-wide fallback is insufficient for a reviewed thread', async () => {
@@ -217,25 +259,19 @@ test('a channel-wide fallback is insufficient for a reviewed thread', async () =
   expect(await f.core.resolveBinding(context)).toMatchObject({
     id: binding.id,
   });
-  expect(await f.confirm(f.selected)).toBe(false);
+  expect(await f.prepare()).toBeUndefined();
   expect(f.relay.reply).not.toHaveBeenCalled();
 });
 
-test('a different selection or a changed result cannot dispatch', async () => {
-  const f = await fixture();
+test('a reviewed-only adapter cannot send arbitrary text through ordinary delivery', async () => {
+  const f = await reviewed();
+  expect(await f.core.deliver(context, 'private conversation')).toBe(false);
+  expect(f.relay.reply).not.toHaveBeenCalled();
   expect(
-    await f.confirm({ ...f.selected, externalThreadId: 'e'.repeat(64) }),
-  ).toBe(false);
-  f.result.revision++;
-  expect(await f.confirm(f.selected)).toBe(false);
-  expect(f.relay.reply).not.toHaveBeenCalled();
-});
-
-test('the host checks the identity link again after review', async () => {
-  const f = await fixture();
-  await f.core.links.revoke(app, identity.externalUserId, now, operator);
-  expect(await f.confirm(f.selected)).toBe(false);
-  expect(f.relay.reply).not.toHaveBeenCalled();
+    await f.host
+      .createChatAppCore()
+      .reviewBuzzTask(app, () => ({ ...f.source, revision: 7 })),
+  ).toBeUndefined();
 });
 
 test.each([
@@ -245,104 +281,140 @@ test.each([
   'rootId',
   'members',
   'disconnect',
+  'source',
+  'principal',
+  'origin',
+  'write-access',
+  'invocation',
+  'binding',
+  'link',
+  'kill',
+  'withdraw',
+  'disable',
+  'remove',
 ] as const)(
-  'the adapter stops a change to %s before enqueue',
+  'rechecks %s after review before handing anything to Buzz',
   async (change) => {
-    const f = await fixture();
-    if (change === 'members') f.relay.members.push('e'.repeat(64));
-    else if (change === 'disconnect') f.relay.ready = false;
-    else f.relay[change] = 'e'.repeat(64);
-    await expect(f.confirm(f.selected)).rejects.toThrow(
-      'Chat message delivery failed',
-    );
+    const f = await reviewed();
+    switch (change) {
+      case 'members':
+        f.relay.members[1] = 'e'.repeat(64);
+        break;
+      case 'disconnect':
+        f.relay.ready = false;
+        break;
+      case 'source':
+        f.result.revision++;
+        break;
+      case 'principal':
+        f.source.principalId = 'someone-else';
+        break;
+      case 'origin':
+        f.source.stationOrigin = 'https://other.invalid';
+        break;
+      case 'write-access':
+        f.session.messages.replyTemplate = () => {
+          throw new Error('No write access');
+        };
+        break;
+      case 'invocation': {
+        const template = f.session.messages.replyTemplate;
+        f.session.messages.replyTemplate = (...args) => {
+          const reply = template(...args);
+          reply.tags.push(['p', 'c'.repeat(64)]);
+          return reply;
+        };
+        break;
+      }
+      case 'binding':
+        await f.core.bind({ ...binding, id: 'replacement' }, operator);
+        break;
+      case 'link':
+        await f.core.links.revoke(app, identity.externalUserId, now, operator);
+        break;
+      case 'kill':
+        f.core.setKillSwitch(
+          {
+            app,
+            disabled: true,
+            updatedAt: now,
+            updatedByPrincipalId: identity.principalId,
+          },
+          operator,
+        );
+        break;
+      case 'withdraw':
+        await f.withdraw();
+        break;
+      case 'disable':
+        await f.disable();
+        break;
+      case 'remove':
+        f.remove();
+        break;
+      default:
+        f.relay[change] = 'e'.repeat(64);
+    }
+    expect(await f.confirm()).toMatchObject({ state: 'refused' });
     expect(f.relay.reply).not.toHaveBeenCalled();
-    expect(f.core.deliveryLog()[0]).toMatchObject({
-      ...context,
-      outcome: { state: 'failed', reason: 'transport-delivery-failed' },
-    });
   },
 );
 
-test('an uncertain outbox entry cannot be retried or represented as unknown by adapter v1', async () => {
-  const f = await fixture();
-  f.relay.delivery = 'unknown';
-  await expect(f.confirm(f.selected)).rejects.toThrow(
-    'Chat message delivery failed',
-  );
-  expect(await f.confirm(f.selected)).toBe(false);
-  expect(f.relay.reply).toHaveBeenCalledOnce();
-  expect(f.core.deliveryLog().map((entry) => entry.outcome)).toEqual([
-    { state: 'refused', reason: 'duplicate-delivery' },
-    { state: 'failed', reason: 'transport-delivery-failed' },
-  ]);
-});
-
-test('a manifest cannot send alone and the host rechecks withdrawal, preview, and kill switch', async () => {
-  const f = await fixture();
-  const deliver = (core = f.core) => core.deliver(context, f.selected.text);
-  expect(await deliver(f.host.createChatAppCore())).toBe(false);
+test('renewing consent restores review without allowing a second publication', async () => {
+  const f = await reviewed();
+  expect(await f.confirm()).toMatchObject({ state: 'delivered' });
   await f.withdraw();
-  expect(await deliver()).toBe(false);
+  expect(await f.core.isDisabled(app)).toBe(true);
+  expect(await f.prepare()).toBeUndefined();
   await f.renew();
   expect(await f.core.isDisabled(app)).toBe(false);
-  const toggle = (disabled: boolean) =>
-    f.core.setKillSwitch(
-      {
-        app,
-        disabled,
-        updatedAt: now,
-        updatedByPrincipalId: identity.principalId,
-      },
-      operator,
-    );
-  toggle(true);
-  expect(await deliver()).toBe(false);
-  expect(f.core.deliveryLog()[0].outcome).toEqual({
+  const next = await f.prepare();
+  expect(await next?.confirm()).toEqual({
     state: 'refused',
-    reason: 'app-disabled',
+    reason: 'duplicate-delivery',
   });
-  toggle(false);
-  expect(await f.core.isDisabled(app)).toBe(false);
-  await f.disable();
-  expect(await deliver()).toBe(false);
-  expect(f.relay.reply).not.toHaveBeenCalled();
-});
-
-test('removing the installed declaration blocks the otherwise admitted adapter', async () => {
-  const f = await fixture();
-  expect(await f.core.isDisabled(app)).toBe(false);
-  f.remove();
-  expect(await f.core.deliver(context, f.selected.text)).toBe(false);
-  expect(f.core.deliveryLog()[0].outcome).toEqual({
-    state: 'refused',
-    reason: 'not-connected',
-  });
-  expect(f.relay.reply).not.toHaveBeenCalled();
-});
-
-test('returning the enqueue ID alone would give Station a false delivery receipt', async () => {
-  const f = await fixture();
-  f.relay.delivery = 'unknown';
-  const naive = f.host.createChatAppCore([
-    {
-      ...f.adapter,
-      async send(to, text) {
-        if (!to.externalThreadId) throw new Error('Missing thread');
-        return {
-          externalMessageId: f.relay.reply(
-            to.externalChannelId,
-            to.externalThreadId,
-            text,
-          ),
-        };
-      },
-    },
-  ]);
-  expect(await naive.deliver(context, f.selected.text)).toBe(true);
   expect(f.relay.reply).toHaveBeenCalledOnce();
-  expect(f.relay.delivery).toBe('unknown');
-  expect(naive.deliveryLog()[0].outcome).toEqual({
-    state: 'delivered',
-    externalMessageId: 'd'.repeat(64),
-  });
+});
+
+test.each(['unknown', 'wrong-id', 'throw'] as const)(
+  'an enqueue with %s evidence stays unconfirmed across restart',
+  async (delivery) => {
+    const f = await reviewed();
+    f.relay.delivery = delivery;
+    expect(await f.confirm()).toEqual({ state: 'unconfirmed' });
+    const restarted = f.reopen();
+    expect(restarted.deliveryLog()[0]).toMatchObject({
+      ...context,
+      taskRevision: 7,
+      outcome: { state: 'unconfirmed' },
+    });
+    const retry = await f.prepare(restarted);
+    expect(await retry?.confirm()).toEqual({
+      state: 'refused',
+      reason: 'duplicate-delivery',
+    });
+    expect(f.relay.reply).toHaveBeenCalledOnce();
+  },
+);
+
+test('a pending enqueue blocks replay before the acknowledgement deadline', async () => {
+  const f = await reviewed();
+  f.relay.delivery = 'silent';
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const pending = f.confirm();
+    await vi.waitFor(() => expect(f.relay.reply).toHaveBeenCalledOnce());
+    const reopened = f.reopen();
+    expect(reopened.deliveryLog()[0].outcome).toEqual({ state: 'pending' });
+    const retry = await f.prepare(reopened);
+    expect(await retry?.confirm()).toEqual({
+      state: 'refused',
+      reason: 'duplicate-delivery',
+    });
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(await pending).toEqual({ state: 'unconfirmed' });
+    expect(f.relay.reply).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

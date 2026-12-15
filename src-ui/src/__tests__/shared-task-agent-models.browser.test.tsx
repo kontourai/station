@@ -53,6 +53,11 @@ test.each([390, 1440])(
       project: 'scout',
       name: 'Task helper for Scout',
       definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+      audience: {
+        version: 'station.agent-audience/v1',
+        kind: 'project-permission',
+        permission: 'execute',
+      },
       execution: {
         modelConnectionId: 'studio',
         modelId: 'tiny:1b',
@@ -133,6 +138,8 @@ test.each([390, 1440])(
       });
       await styles.evaluate((element) => document.head.prepend(element));
       const manage = page.getByRole('button', { name: 'Manage models' });
+      await manage.waitFor();
+      expect(await page.getByText('Check setup').count()).toBe(0);
       if (touch) await manage.tap();
       else await manage.press('Enter');
       const dialog = page.getByRole('dialog', { name: 'Shared Task models' });

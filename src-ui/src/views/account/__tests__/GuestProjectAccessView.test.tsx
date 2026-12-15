@@ -271,7 +271,7 @@ test('an unconfirmed browser prompts a refresh before suggesting any access chan
     mutate: () => envelope({ changed: true }),
   };
   stubFetch(stub);
-  mount();
+  const { onAccessLost } = mount();
   await screen.findByText(
     'Couldn’t check browser access. Refresh to try again.',
   );
@@ -287,6 +287,7 @@ test('an unconfirmed browser prompts a refresh before suggesting any access chan
   await screen.findByText('Can manage');
   expect(screen.queryByText(/Participate in shared Projects/)).toBeNull();
   expect(stub.posts).toEqual([]);
+  expect(onAccessLost).not.toHaveBeenCalled();
 });
 
 test.each([false, true])(

@@ -1,0 +1,7 @@
+{
+  "revision": "21f97f56c64f00b859e3546e920f10d71e9843d6",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Verified the viewer placeholder appears before any provider call and the shared retry control is offered if loading fails. The documented reservation and close actions are unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceLab.tsx"]}
+  ]
+}

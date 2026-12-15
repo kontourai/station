@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import {
+  AGENT_AUDIENCE_VERSION,
+  AGENT_SHARED_TURNS_VERSION,
+} from '@kontourai/station-contracts/agent';
 import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -61,11 +65,16 @@ const saved = {
   name: 'Scout helper',
   slug: 'scout-helper',
   definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+  audience: {
+    version: AGENT_AUDIENCE_VERSION,
+    kind: 'project-permission',
+    permission: 'execute',
+  },
   execution: {
     modelId: 'tiny:1b',
     modelConnectionId: 'local',
     sharedTurns: {
-      version: 'station.agent-shared-turns/v1',
+      version: AGENT_SHARED_TURNS_VERSION,
       mode: 'model-only',
       allowedModelIds: ['tiny:1b'],
     },
@@ -103,6 +112,7 @@ function mount(
     refuseModels: boolean;
     incompleteSave: boolean;
     rejectedSave: boolean;
+    returnedPolicy: 'turns' | 'audience' | 'mode';
   }> = {},
 ) {
   const state = {
@@ -129,10 +139,20 @@ function mount(
         Response.json({ success: true, data, ...extra });
       if (init?.method === 'POST' && pathname === '/agents') {
         const body = JSON.parse(String(init.body));
-        writes.push(body);
+        writes.push(structuredClone(body));
         const created = { slug: 'scout-helper', ...body };
         if (state.incompleteSave) return ok({ slug: created.slug });
-        state.agents.push(created);
+        if (state.returnedPolicy === 'turns')
+          created.execution.sharedTurns.version =
+            'station.agent-shared-turns/v2';
+        if (state.returnedPolicy === 'audience')
+          created.audience.version = 'station.agent-audience/v2';
+        if (state.returnedPolicy === 'mode')
+          created.execution.sharedTurns.mode = 'unknown';
+        state.agents.push({
+          ...created,
+          definitionFingerprint: saved.definitionFingerprint,
+        });
         return ok(created, { warnings: state.warnings });
       }
       if (init?.method === 'PUT' && pathname === '/agents/scout-helper') {
@@ -239,7 +259,12 @@ test('Project Agents requires an explicit local provider and model and creates o
   expect(create()).toHaveProperty('disabled', true);
   pick('Instructions', ' Read the Brief first. ');
   const save = create();
+  const close = () =>
+    screen.queryByRole('button', { name: 'Close shared Task agent setup' });
+  expect(close()).toBeTruthy();
   fireEvent.click(save);
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(close()).toBeNull();
   fireEvent.click(save);
   expect(await screen.findByText('Saved')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Set up' })).toBeNull();
@@ -252,7 +277,7 @@ test('Project Agents requires an explicit local provider and model and creates o
       prompt: 'Read the Brief first.',
       project: 'scout',
       audience: {
-        version: 'station.agent-audience/v1',
+        version: AGENT_AUDIENCE_VERSION,
         kind: 'project-permission',
         permission: 'execute',
       },
@@ -260,7 +285,7 @@ test('Project Agents requires an explicit local provider and model and creates o
         modelConnectionId: 'second',
         modelId: 'tiny:1b',
         sharedTurns: {
-          version: 'station.agent-shared-turns/v1',
+          version: AGENT_SHARED_TURNS_VERSION,
           mode: 'model-only',
           allowedModelIds: ['tiny:1b'],
         },
@@ -273,6 +298,20 @@ test('Project Agents requires an explicit local provider and model and creates o
   expect(setForm).not.toHaveBeenCalled();
   expect(screen.getByLabelText('Default agent')).toHaveProperty('value', '');
 });
+
+test('accepts emoji but blocks unpaired surrogates in the name and instructions', async () => {
+  const { writes } = mount();
+  await choose();
+  pick('Agent name', 'Scout \ud800');
+  pick('Instructions', 'Read the brief 📋');
+  expect(create()).toHaveProperty('disabled', true);
+  pick('Agent name', 'Scout 🔭');
+  expect(create()).toHaveProperty('disabled', false);
+  pick('Instructions', 'Read the brief \udc00');
+  expect(create()).toHaveProperty('disabled', true);
+  expect(writes).toHaveLength(0);
+});
+
 test.each([
   { preview: false },
   { operator: false },
@@ -303,6 +342,8 @@ test('an existing Project shared agent links to its definition without a second 
   expect(
     await screen.findByRole('link', { name: 'Scout helper' }),
   ).toBeTruthy();
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(screen.queryByText('Check setup')).toBeNull();
   expect(screen.queryByText('Set up')).toBeNull();
   expect(reads).not.toContain('/api/connections/models');
 });
@@ -381,11 +422,29 @@ test.each(['preview', 'project', 'model', 'catalog', 'scope'] as const)(
     expect(writes).toEqual([]);
   },
 );
+test.each(['turns', 'audience', 'mode'] as const)(
+  'an unsupported %s policy stays flagged after a catalog refresh',
+  async (returnedPolicy) => {
+    mount({ returnedPolicy });
+    await choose();
+    fireEvent.click(create());
+    expect(await screen.findByText('Check setup')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Task helper for Scout' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Saved')).toBeNull();
+  },
+);
+
 test('a save warning stays visible without promising readiness', async () => {
   mount({ warnings: ['Model unavailable'] });
   await choose();
   fireEvent.click(create());
   expect(await screen.findByText('Check setup')).toBeTruthy();
+  await manage();
+  fireEvent.click(screen.getByRole('button', { name: 'Close shared models' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByText('Check setup')).toBeTruthy();
   expect(screen.getByText('Model unavailable')).toBeTruthy();
 });
 
@@ -436,12 +495,17 @@ test('a reviewed change saves only the selected shared models and preserves the 
   expect(saveModels()).toHaveProperty('disabled', true);
   fireEvent.click(other);
   const button = saveModels();
+  const close = () =>
+    screen.queryByRole('button', { name: 'Close shared models' });
+  expect(close()).not.toBeNull();
   fireEvent.click(button);
+  expect(close()).toBeNull();
   fireEvent.click(button);
   await screen.findByText('Saved');
   expect(writes).toEqual([expectedChange(['other'])]);
   expect(setForm).not.toHaveBeenCalled();
   await manage();
+  expect(screen.queryByText('Saved')).toBeNull();
   expect(await screen.findByRole('checkbox', { name: 'other' })).toHaveProperty(
     'checked',
     true,
@@ -506,6 +570,7 @@ test('a missing connection never substitutes another and offline turn-off requir
   fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));
   const prompt = await screen.findByRole('alertdialog', {
     name: 'Turn off shared requests?',
+    description: `New and waiting requests for ${saved.name} will stop. Work in progress may continue.`,
   });
   fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
   expect(writes).toEqual([]);

@@ -29,12 +29,10 @@ const loadStationFleet = () => import('./StationFleet');
 const FLEET_SURFACE = { id: 'station-fleet', label: 'Station Fleet' };
 
 /** What each section says it is, under its title. */
-function sectionSubtitle(section: StationSection, name: string): string {
+function sectionSubtitle(section: StationSection): string {
   switch (section) {
     case 'fleet':
       return 'Check task access, connections and activity across your Stations.';
-    case 'devices':
-      return `Choose what each device can do on ${name}.`;
     case 'people':
       return 'Who can sign in to this Station, and the role that caps what their devices can do.';
     case 'stations':
@@ -81,10 +79,13 @@ export function StationPage({
         <PageEyebrowTrail
           segments={[
             { label: 'Station', onClick: () => navigate(STATION_PATH) },
+            ...(section === 'devices' && name !== 'Station'
+              ? [{ label: name }]
+              : []),
           ]}
         />
       ),
-    [section, navigate],
+    [section, navigate, name],
   );
   // The overview's subtitle is the identity line (state, how it is reached,
   // Rename), like every other page's subtitle; the editor Rename opens is in
@@ -101,8 +102,7 @@ export function StationPage({
   usePageHeader({
     eyebrow,
     title: section === 'overview' ? name : stationSectionLabel(section),
-    subtitle:
-      section === 'overview' ? identity : sectionSubtitle(section, name),
+    subtitle: section === 'overview' ? identity : sectionSubtitle(section),
   });
   return (
     <PageHeaderScope>

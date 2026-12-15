@@ -4,7 +4,9 @@ import {
   DEPLOY_LEDGER_MD_PATH,
   entryIdentityKey,
   renderLedgerMarkdown,
+  renderWhatsNewMarkdown,
   validateEntry,
+  WHATS_NEW_MD_PATH,
 } from '../deploy-ledger.mjs';
 import {
   bindingDigest,
@@ -168,7 +170,8 @@ export async function evaluateDocumentationReview(
   let changed = observedChanges;
   let validation;
   const generated =
-    record.path === DEPLOY_LEDGER_MD_PATH &&
+    (record.path === DEPLOY_LEDGER_MD_PATH ||
+      record.path === WHATS_NEW_MD_PATH) &&
     record.kind === 'generated' &&
     record.state === 'source-reviewed';
   if (generated) {
@@ -201,17 +204,18 @@ export async function evaluateDocumentationReview(
           );
         identities.add(identity);
       }
+      const whatsNew = record.path === WHATS_NEW_MD_PATH;
+      const render = whatsNew ? renderWhatsNewMarkdown : renderLedgerMarkdown;
       const markdown = text(await read(record.path));
       if (
         digest(markdown) !== documents.get(record.path) ||
-        markdown !==
-          renderLedgerMarkdown({ entries, githubRepo: 'kontourai/station' })
+        markdown !== render({ entries, githubRepo: 'kontourai/station' })
       )
         throw new Error(
-          'Generated deploy ledger Markdown does not match its captured data',
+          `Generated ${record.path} does not match its captured data`,
         );
       validation = {
-        kind: 'deploy-ledger-projection',
+        kind: whatsNew ? 'whats-new-projection' : 'deploy-ledger-projection',
         dataPath: DEPLOY_LEDGER_JSON_PATH,
         dataDigest: digest(data),
         documentDigest: digest(markdown),

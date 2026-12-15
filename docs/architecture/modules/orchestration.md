@@ -153,6 +153,74 @@ This is the read boundary for a Session’s messages and exact answer/input/resu
 principal and Session checks adjacent to publication. Its selected-row reader
 uses scoped SDK queries; bodies stay outside inventory descriptors. Other inventories remain with their owning modules. Conversation replay carries stored attachment references; the attachment route fetches retained bytes on demand. Large runtime event content is stored out of line in `orchestration_event_content` and the event keeps a typed reference ([event content spill](../../design/event-content-spill.md)); readers that owe exact content opt in to `EventStore.resolveEventContent` or join the table in SQL, and the session content route serves a body on demand under the window read's authority. The request content-binding route returns the server's single definition of what an allow must load (the request and its bound `tool.started` events) and the digest the gate expects. Internal binding and lifecycle readers select their event methods, and inbox existence gates use an authorized session point read. Lifetime usage keeps each session's fold in the event store (`orchestration_usage_projection_cache`) and refolds only sessions with events past a durable `global_sequence` watermark; delete and update triggers drop a session's fold whichever connection edits its events, and a missing, other-version or ahead-of-store watermark, or **Rebuild usage**, refolds every session (#373). Token, cost, activity, attribution and relay-mirror rules still belong to the shared usage fold. These caches hold read results, never authorization. The message-list route maps `not-found` to an empty list; exact-answer routes use non-disclosing refusals. The focused real contract is `src-server/services/orchestration/__tests__/session-query-module.test.ts`. **Do not reintroduce:** route-local authorization plus event replay, or expose the event store as a query Interface.
 
+### Reading the Session inventory
+
+Session and Agent run lists share a [read-only SQLite worker](../../../src-server/services/orchestration/session-inventory-worker.ts).
+The worker reads the inventory, durable owners and revision in one
+transaction and closes the connection before replying. It uses the same
+ownership predicate and ordering as a single Session read. Ownerless rows
+remain invisible to users. Archived and live-only Sessions use the store's
+regular lookup. The inventory's owner facts stay private to that listing.
+Changes to `provider_session_state` and insertion, modification or deletion
+of `session.started` or `session.configured` events advance the revision in
+the same transaction, including changes from a second connection. Each caller checks the revision on the writer before
+using a result. A stale result triggers another read. The service still
+applies its own live permissions and filters.
+
+The service selects readable threads before sending projection work to
+the worker. The [shared projection reader](../../../src-server/services/orchestration/session-projection-reader.ts)
+folds the requested facts and counts events in one read transaction.
+After each asynchronous read, the service checks Session visibility and
+permissions again. The owning connection checks the latest event sequence
+for each selected thread. Only changed threads need another projection.
+The request can reuse raw inventory rows while their revision still matches.
+
+The [queue](../../../src-server/services/orchestration/session-inventory-reader.ts)
+admits 64 consumers and combines identical requests. Aborting one request
+leaves the others active. The last cancellation, a ten-second active read
+timeout or closing the store stops the worker. A failed read propagates to
+the caller. The next read can start a new worker.
+
+In-memory databases and operations inside an existing transaction use
+the owning connection. Indexed freshness checks, attachment hydration,
+lineage and other summary reads, and writes still run on the serving thread.
+
+### Upgrading the orchestration database
+
+Both startup and a direct EventStore open call
+[upgradeOrchestrationSchema](../../../src-server/domain/migrations/003-orchestration-events.ts).
+For a new, bounded SQLite change, append an entry to the
+[ordered registry](../../../src-server/domain/migrations/orchestration-upgrades.ts).
+Use the next consecutive version, a unique name and one statement per entry
+in `statements`. Leave released entries intact. A correction gets another
+version. Earlier migration filenames have overlapping numbers and do not
+determine execution order.
+
+The [runner](../../../src-server/domain/migrations/sqlite-upgrades.ts) takes
+the SQLite writer lock before checking `station_schema_upgrades`. Each row
+records the version, name, SHA-256 of the ordered SQL and application time.
+An existing database without a ledger starts at the original idempotent
+schema. Pending changes and their records commit together. A failure rolls
+them back so reopening retries the same steps. A gap, changed digest or
+unknown newer version stops startup. Use a compatible Station build or
+restore a verified backup. Deleting history can replay data changes.
+Both open paths check the inventory revision row and trigger definitions
+before commit. A missing or changed trigger also stops startup.
+
+The registry runs before the remaining legacy column checks and resumable
+projection backfills. Depend only on the base schema and earlier registry
+entries. Keep long backfills in bounded batches with durable progress.
+For an incompatible layout or a move across files, use the
+[home schema migration](../../../packages/shared/src/station-home-schema.ts)
+and its backup and recovery protocol. A release predating this ledger
+cannot enforce its version checks. Keep old readers working through the
+rollback window before removing any old representation.
+
+[Upgrade tests](../../../src-server/domain/__tests__/sqlite-upgrades.test.ts)
+exercise both open paths, a competing writer, a failed multi-step upgrade
+and a restart. Add a fixture with pre-upgrade data and assert the new
+reader's result for every new step.
+
 ## SessionMessageDelivery
 
 An agent that messages another Session must not deliver twice when it retries,
@@ -946,6 +1014,14 @@ conversation here. The sending side is the
 [peer chat routes](../../../src-server/routes/environments/peer-chat-routes.ts)'
 `conversation-handoffs` leaf, which reads history through
 `ConversationLineage.readConversationCarriedMessages`.
+The [source check](../../../src-server/services/orchestration/conversation-station-handoff.ts)
+requires a settled Session eligible for another turn. Pending sends, uncertain
+provider starts and queued follow-ups hold the handoff. The source checks the
+destination's public handshake without a credential, then rechecks read access,
+the ordered Session IDs and each Session's event sequence before sending the
+copy. A new turn invalidates the copy even if it finished during the handshake.
+The original conversation remains independent. The destination starts a new
+provider Session only when the client sends the first message.
 
 Native-fork persistence has a separate, fail-closed recovery boundary. Its
 [private SQLite intent](../../../src-server/services/orchestration/event-store.ts)

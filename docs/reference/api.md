@@ -78,6 +78,13 @@ confirmed answer. A same-key retry returns the same conversation with
 leaf to the returned conversation. Both Stations advertise the
 `conversationStationHandoff` capability; hosted deployments withdraw it.
 
+The sender checks the public handshake without sending the peer credential.
+A **409** with `conversation_handoff_predecessor_busy` means the source has
+unsettled work or changed during the destination check. Wait for the turn to
+finish, then retry with the same key. This refusal cannot resolve a previous
+unconfirmed import. The destination starts a new Session on the next turn.
+No running provider process, files or credentials move.
+
 ## Session Goals
 
 While the default-off **Session goals** Feature Preview is enabled,
@@ -1772,6 +1779,18 @@ and `project_room_writer_unavailable`. Reconnect to the Station hosting the room
 and retry the same message intent. The next writer continues the existing
 sequence. Clients supply no writer identity.
 
+Version 4 adds durable Project-wide writer fences. The optional
+[personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
+requires separate operator enrollment on both Stations and Station Fleet.
+`GET /api/home-authority/project-rooms/status` returns the operator's local
+`slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
+null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+protocol. Clients continue using the normal room routes. An unconfirmed send
+can have committed on the source. Check status before retrying it and never
+repost it as a new message on another Station without checking history.
+The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
+has separate approvals and never grants a writer.
+
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current
 host execution permission and the selected Project execution root. Membership
@@ -2269,6 +2288,24 @@ index, so downgrade requires an explicit migration. Task deletion clears its
 retained identity reservations only while the Task remains absent under the
 output lock. This module contract has no current mounted cascade caller and
 does not establish a joint transaction with TaskGraph.
+
+### Pull request workspace
+
+`GET /api/pull-requests/:provider/:host/:owner/:repo/:ref/review` takes
+`project` and optional `thread` and `workingDirectory` for checkout resolution.
+Choose `part=checks`, `part=conversation` or `part=files` for a section of
+the [review snapshot](contracts.md). Omit `part` for a full read. For a
+supported GitHub Actions job, the current operator with the workspace
+preview enabled can add `job`, `head` and a zero-based `page` to the checks
+request for a log page counted from the end. The server verifies the job on
+the PR head. Responses are private and carry `no-store`. The provider keeps
+at most one completed redacted log in memory for up to a minute for paging.
+
+`POST /api/pull-requests/:provider/:host/:owner/:repo/open` requires the
+operator and a title, with optional body, base and head. When the preview
+is enabled and the request names a readable thread in the Project, Station
+tries to link the returned PR to its conversation. Check `linkStatus`
+separately from creation. If the link failed, link the PR that was created.
 
 ### Pull request agent feedback
 
@@ -10765,7 +10802,18 @@ required. The disabled route answers 404 with
 command. Only the operator can change provider policy, grant operator
 accounts or reconcile a blocked remote reservation. Returns, screen actions
 and AWS launches identify both the slot and reservation. A remote start
-requires `confirmCharge: true`. A screen read or tap returns PNG data.
+requires `confirmCharge: true`. Operator-only `physical` connections require
+`confirmPersistent: true` on grants and reservations. For cloud accounts
+`connect.storage` accepts `keyring` or `file` (the compatibility default).
+An account administrator can send `protect` with a slot ID to move an idle
+account to the OS keychain.
+`expo` uses the EAS project UUID as `app` and `auto` as `model`.
+
+A `screen` read returns a base64 PNG. A normalized `tap` returns an updated
+image for Appium or a null image for Expo and Simlock. A `stream` request
+with `slot` and `reservation` returns a no-store binary AVCC stream for
+Simlock and Expo iOS. Scope it to the reserving Project. The host rechecks
+authority during streaming and ends access on revocation or expiry.
 The AWS launch response contains a sensitive interactive URL.
 See [provider requirements](browser-and-devices.md#device-lab-preview).
 
@@ -10824,7 +10872,7 @@ This source contract has not established installed/native/release acceptance.
 
 ## Reviewed Project context and learning
 
-These personal-host routes require the operator in person; Station Control cannot
+Except for published lesson reads, these personal-host routes require the operator in person. Station Control cannot
 create its own working rules or learning grants. Working configuration requires no
 preview switch; learning review and reviewed tariffs remain default-off previews.
 Older hosts or disabled previews return unavailable/preview guidance.
@@ -10838,6 +10886,7 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | DELETE | `/api/projects/:slug/library/uploads?path=` | Remove one upload. |
 | GET | `/api/projects/:slug/library/uploads/content?path=` | One upload's bytes; text, JSON and a validated PNG inline, everything else as a download. |
 | GET | `/api/projects/:slug/library/outputs/:outputId/content` | One kept Task output's bytes, also after its Task was deleted. |
+| GET | `/api/projects/:slug/learning/published/lessons` | List readable published titles and references. Supply both `id` and `revision` to open an exact active lesson. |
 | GET | `/api/projects/:slug/learning` | Read the owner queue with complete or partial coverage. |
 | GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection; optional `compareId` selects a comparison. |
 | POST | `/api/projects/:slug/learning/source` | Prepare a standing Task record or rated response for review. Returns its exact reference and editable text when available. |
@@ -10852,6 +10901,15 @@ Preview is on; with it off they answer 404 `feature_preview_disabled`. A
 personal Station advertises the `projectLibrary` capability flag either way, as
 it does `pullRequestFeedback` and `projectSchedules`; a hosted Station mounts
 none of them and withdraws the flag.
+
+Set `publishToProject: true` on both a standing Task proposal and its
+`activate` intent to publish the reviewed title and body. An audience mismatch
+returns 409. A rated response cannot be published (400). Omission on both
+keeps guidance in operator briefs, including older records. The published
+read requires the operator or a current human Project member who can read the
+source Task. It returns `{projectId, lessons, selected?}` under `data`. An
+unreadable, retired, superseded or mismatched revision has no `selected`.
+Responses use `no-store` and recheck access and publication before delivery.
 
 Learning requests include `x-station-learning-project-id` with the immutable
 Project incarnation. It grants no authority; a reused slug refuses before owner
