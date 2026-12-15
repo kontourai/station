@@ -1769,8 +1769,10 @@ Station operator can browse open issues from the Project’s GitHub origin
 using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.
 
 Search by words, issue number, or a plain GitHub issue URL. Try `label:P1` or
-**Assigned to me**. **Save search** keeps the query on this device for this
+**Assigned to me**. The **Save search** pin keeps the query on this device for this
 Project and account. Choose a result to review its description.
+Issue descriptions and Task proposals render Markdown, including read-only
+checklists. Remote images stay unloaded. Open the issue number to see the original.
 
 - **Add to backlog** creates a Task with the issue link, description excerpt
   and recent comments. It starts no agent. **Open Task** returns to work
@@ -1789,7 +1791,7 @@ Project and account. Choose a result to review its description.
   or create without a link. Ask for a correction if the brief itself is wrong.
   Only **Create Task** accepts a proposal. One open Task can use the issue
   as its primary source.
-- To keep a second link, choose **Attach as a reference to an existing Task**.
+- To keep a second link, choose **Attach to an existing Task**.
   This leaves the Task’s primary issue unchanged.
 
 For another tracker, paste a plain HTTPS link without a query or fragment.
@@ -1811,7 +1813,8 @@ GitHub issue and go to **Details → Written to the issue**.
    or status label. For a Task link, enter the HTTPS address your team uses
    to reach Station. The link grants no access.
 2. Select **Review GitHub update**. Check the open issue, the GitHub account
-   and the text. Anyone who can read the issue can see what you post.
+   and the text. **View source** shows the Markdown behind a post. Anyone
+   who can read the issue can see what you post.
 3. Choose **Send to GitHub** or **Cancel**. Each update needs a new review.
    Editing the Task alone sends nothing.
 

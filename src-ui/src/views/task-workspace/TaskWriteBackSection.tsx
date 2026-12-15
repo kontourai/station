@@ -189,11 +189,7 @@ function TaskWriteBackForAuthority({
           ) : log.isFetching || !log.data ? (
             <SkeletonBlock count={2} label="Loading write-back history" />
           ) : log.data.entries.length === 0 ? (
-            <Empty
-              variant="compact"
-              label="Nothing recorded yet"
-              description="Only writes recorded by Station appear here."
-            />
+            <Empty variant="compact" label="Nothing recorded yet" />
           ) : (
             <WriteBackEntries entries={log.data.entries} />
           )}

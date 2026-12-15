@@ -116,6 +116,42 @@ describe('TaskWriteBackSection', () => {
     );
     expect(fixture.refetch).toHaveBeenCalledTimes(1);
   });
+  test('reviews a formatted comment and exposes the exact Markdown before sending', async () => {
+    const content = 'Check **progress**.\n\n<!-- internal detail -->';
+    fixture.review.mockResolvedValue({
+      actor: '@sam',
+      destination: 'github:demo/app#4',
+      content,
+      revision: 'a'.repeat(64),
+      action: 'Post comment',
+    });
+    render(
+      <TaskWriteBackSection
+        taskId="task-1"
+        taskCreatedAt={createdAt}
+        canSend
+      />,
+    );
+    await openSection();
+    fireEvent.change(screen.getByLabelText('GitHub update'), {
+      target: { value: 'comment' },
+    });
+    fireEvent.change(screen.getByLabelText('Issue comment'), {
+      target: { value: content },
+    });
+    fireEvent.click(screen.getByText('Review GitHub update'));
+    expect((await screen.findByText('progress')).tagName).toBe('STRONG');
+    const source = screen.getByText('View source');
+    fireEvent.click(source);
+    expect(source.closest('details')?.querySelector('pre')?.textContent).toBe(
+      content,
+    );
+    expect(fixture.review).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('Send to GitHub'));
+    await screen.findByText('Update confirmed.');
+    expect(fixture.review.mock.calls[1][2].comment).toBe(content);
+  });
+
   test('offers only a local record for an unmapped status and keeps failed sends out of the success state', async () => {
     const blocked = {
       actor: '@sam',

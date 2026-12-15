@@ -4,6 +4,7 @@ import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { TrackerBrand } from '../../components/icons/TrackerBrand';
+import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { describeReadFailure, ErrorState } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
@@ -66,18 +67,34 @@ export function TrackerDelivery({
           <p>
             {preview.action} as {preview.actor}
           </p>
-          <pre className="task-write-back__preview">{preview.content}</pre>
+          {action === 'status' ? (
+            <p className="task-write-back__preview">{preview.content}</p>
+          ) : (
+            <>
+              <div className="task-write-back__preview">
+                <LazyTaskMarkdown>{preview.content}</LazyTaskMarkdown>
+              </div>
+              <details>
+                <summary>View source</summary>
+                <pre className="task-write-back__preview">
+                  {preview.content}
+                </pre>
+              </details>
+            </>
+          )}
           {preview.blocked && <p>{preview.blocked} Nothing will be sent.</p>}
-          <Button
-            variant="primary"
-            pending={pending}
-            onClick={() => void review(preview.revision)}
-          >
-            {preview.blocked ? 'Record skipped update' : 'Send to GitHub'}
-          </Button>
-          <Button disabled={pending} onClick={() => setPreview(undefined)}>
-            Cancel
-          </Button>
+          <div className="task-write-back__actions">
+            <Button disabled={pending} onClick={() => setPreview(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              pending={pending}
+              onClick={() => void review(preview.revision)}
+            >
+              {preview.blocked ? 'Record skipped update' : 'Send to GitHub'}
+            </Button>
+          </div>
         </>
       ) : (
         <>

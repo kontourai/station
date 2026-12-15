@@ -93,3 +93,19 @@
   padding: var(--k-space-3);
   border: 1px solid var(--k-line);
 }
+
+.task-write-back__review > p {
+  margin: 0;
+}
+.task-write-back__review .button {
+  min-height: 44px;
+}
+.task-write-back__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.task-write-back__entries time {
+  margin-inline-start: auto;
+}
