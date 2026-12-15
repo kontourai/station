@@ -117,7 +117,7 @@ export function createWorkItemRoutes(
           success: false,
           error:
             error instanceof TrackerError
-              ? error.message
+              ? error.publicMessage
               : 'Could not verify the tracker. Check the account, board, permissions and host keyring.',
         },
         422,

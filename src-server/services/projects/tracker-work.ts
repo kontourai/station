@@ -154,7 +154,8 @@ async function propose(
     work_item_ref: { id: target.id },
     to_status: status,
   });
-  if (transition.status !== 'observed') return skip(transition.reason);
+  if (transition.status !== 'observed')
+    return skip('The tracker did not verify a unique move to this status.');
   if (
     transition.target.native_id !== target.native_id ||
     transition.target.state_id !== target.state_id
@@ -440,7 +441,11 @@ export function createTrackerWork(deps: Deps) {
         throw new TrackerError('Use an issue key or link from this board.');
       const observed = await adapter.observe({ work_item_ref: ref });
       if (observed.status !== 'observed')
-        throw new TrackerError(observed.reason);
+        throw new TrackerError(
+          observed.status === 'missing'
+            ? 'Issue not found.'
+            : 'Could not verify the issue on this board.',
+        );
       const issue = present(observed.item);
       const review = digest([
         account.account,

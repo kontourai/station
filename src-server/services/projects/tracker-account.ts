@@ -11,7 +11,12 @@ import type {
 } from '@kontourai/station-contracts/work-item-provider';
 import { z } from 'zod/v3';
 
-export class TrackerError extends Error {}
+/** Only Station-authored guidance crosses the route. Provider and keyring failures stay private. */
+export class TrackerError extends Error {
+  constructor(readonly publicMessage: string) {
+    super(publicMessage);
+  }
+}
 const text = z.string().trim().min(1).max(256);
 const provider = z.enum(['linear', 'jira']);
 const command = <T extends z.ZodRawShape>(fields: T) =>
