@@ -1,0 +1,21 @@
+{
+  "revision": "47a90106b836802fe96056e7c9afff8badd55350",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked issue-selection failure and retry against Session relations and task acceptance. The shared compact error offers a retry and creation still waits for the original source check.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked issue-selection failure and retry against Session relations and task acceptance. The shared compact error offers a retry and creation still waits for the original source check.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked issue-selection failure and retry against Session relations and task acceptance. The shared compact error offers a retry and creation still waits for the original source check.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked issue-selection failure and retry against Session relations and task acceptance. The shared compact error offers a retry and creation still waits for the original source check.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked issue-selection failure and retry against Session relations and task acceptance. The shared compact error offers a retry and creation still waits for the original source check.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked issue-selection failure and retry against Session relations and task acceptance. The shared compact error offers a retry and creation still waits for the original source check.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the named draft builder at its only call site. Discuss in chat opens the same editable draft and sends nothing until the person submits it.","inputs":["src-ui/src/views/project-page/GitHubIssueImport.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked customization, storage scope and the renamed draft builder. The helper returns text without opening a browser prompt or triggering any provider action.","inputs":["src-ui/src/views/project-page/IssueRefinement.tsx"]}
+  ]
+}

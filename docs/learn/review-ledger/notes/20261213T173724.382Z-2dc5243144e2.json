@@ -1,0 +1,43 @@
+{
+  "revision": "73e10a46309c117b613365a58fb0bfab197d5f59",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified distinct requests during a cold dock start and the brief shown during control loading or failure. The message suite exercised retry with no Task mutation. The composer suite checked the original text survives the second request. The agent still needs a person to accept the proposal.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/TaskShapingComposer.test.tsx","src-ui/src/components/chat/DeferredTaskShapingHost.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/chat/TaskProposalCard.tsx","src-ui/src/lib/task-shaping.ts","src-ui/src/components/chat/TaskProposalDetails.tsx","src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced valid assistant proposals from the originating Session to the deferred card with unchanged Project and conversation identity. The read-only details remain visible during retry. Checked the chat, settings and checkpoint readers retain their own controls and scope.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced valid assistant proposals from the originating Session to the deferred card with unchanged Project and conversation identity. The read-only details remain visible during retry. Checked the chat, settings and checkpoint readers retain their own controls and scope.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced valid assistant proposals from the originating Session to the deferred card with unchanged Project and conversation identity. The read-only details remain visible during retry. Checked the chat, settings and checkpoint readers retain their own controls and scope.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared brief renderer against the acceptance call and issue-link choices. The four displayed fields are unchanged and only the Create Task action can start acceptance. The SDK and API calls, room document and link remain the same.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared brief renderer against the acceptance call and issue-link choices. The four displayed fields are unchanged and only the Create Task action can start acceptance. The SDK and API calls, room document and link remain the same.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the shared brief renderer against the acceptance call and issue-link choices. The four displayed fields are unchanged and only the Create Task action can start acceptance. The SDK and API calls, room document and link remain the same.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the shared brief renderer against the acceptance call and issue-link choices. The four displayed fields are unchanged and only the Create Task action can start acceptance. The SDK and API calls, room document and link remain the same.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the shared brief renderer against the acceptance call and issue-link choices. The four displayed fields are unchanged and only the Create Task action can start acceptance. The SDK and API calls, room document and link remain the same.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared brief renderer against the acceptance call and issue-link choices. The four displayed fields are unchanged and only the Create Task action can start acceptance. The SDK and API calls, room document and link remain the same.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the Project and opening text both distinguish pending drafts. A repeat does not replace the first draft. Existing navigation and authority checks still guard opening and sending.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the Project and opening text both distinguish pending drafts. A repeat does not replace the first draft. Existing navigation and authority checks still guard opening and sending.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the shorter shaping context to the parser. The same one-block format, four fields, size limits and manual acceptance remain. The agent can follow draft-specific confirmation instructions instead of always proposing immediately.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the shorter shaping context to the parser. The same one-block format, four fields, size limits and manual acceptance remain. The agent can follow draft-specific confirmation instructions instead of always proposing immediately.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the shorter shaping context to the parser. The same one-block format, four fields, size limits and manual acceptance remain. The agent can follow draft-specific confirmation instructions instead of always proposing immediately.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Compared the shorter shaping context to the parser. The same one-block format, four fields, size limits and manual acceptance remain. The agent can follow draft-specific confirmation instructions instead of always proposing immediately.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the shorter shaping context to the parser. The same one-block format, four fields, size limits and manual acceptance remain. The agent can follow draft-specific confirmation instructions instead of always proposing immediately.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked deferred handoff with identical and different issue prompts in one Project. The first text reaches the dock once. Removing the text comparison made the new case fail.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked deferred handoff with identical and different issue prompts in one Project. The first text reaches the dock once. Removing the text comparison made the new case fail.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]}
+  ]
+}

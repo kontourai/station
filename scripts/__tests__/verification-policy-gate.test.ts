@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { VERIFICATION_BEHAVIOR_ENVIRONMENT } from '../lib/test-reliability.mjs';
+import { localGrantInventoryErrors } from '../local-grant-inventory.mjs';
 import { PREPUSH_TEST_FILES } from '../prepush-test-manifest.mjs';
 import { FAST_STATIC_COMMANDS } from '../run-ci-fast.mjs';
 import {
@@ -929,5 +931,38 @@ describe('verification policy gate', () => {
     ).toContain(
       'docs/guides/testing.md must contain exactly one verification-policy start marker (found 2)',
     );
+  });
+});
+
+describe('legacy local grant inventory', () => {
+  const makeTempDir = trackTempDirs();
+  test('checks tracked readers and mint decisions, including additions to known clients', () => {
+    const cwd = makeTempDir('station-legacy-mints-');
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd, windowsHide: true });
+    git('init', '-q');
+    mkdirSync(resolve(cwd, 'src-desktop/src'), { recursive: true });
+    const tray = resolve(cwd, 'src-desktop/src/tray.rs');
+    writeFileSync(tray, 'read_local_grant_secret()\n');
+    writeFileSync(resolve(cwd, 'legacy.test.ts'), "mintKind: 'local-grant'");
+    writeFileSync(resolve(cwd, 'other.ts'), "mintKind: 'remote'");
+    git('add', '.');
+    expect(localGrantInventoryErrors(cwd)).toEqual([]);
+    writeFileSync(tray, 'read_local_grant_secret()\n'.repeat(3));
+    writeFileSync(resolve(cwd, 'other.ts'), "mintKind: 'local-grant'");
+    writeFileSync(resolve(cwd, 'new.rs'), '"local-grant.secret"');
+    writeFileSync(
+      resolve(cwd, 'host.mjs'),
+      'isBoundLocalGrantMintedOperator(req)',
+    );
+    writeFileSync(resolve(cwd, 'watch.swift'), '"/pairing/local-access"');
+    git('add', '.');
+    expect(localGrantInventoryErrors(cwd)).toEqual([
+      expect.stringContaining('host.mjs'),
+      expect.stringContaining('new.rs'),
+      expect.stringContaining('other.ts'),
+      expect.stringContaining('tray.rs'),
+      expect.stringContaining('watch.swift'),
+    ]);
   });
 });

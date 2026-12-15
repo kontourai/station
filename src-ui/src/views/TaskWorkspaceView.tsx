@@ -42,6 +42,7 @@ import {
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -1375,6 +1376,7 @@ function TaskWorkItemHeader({
   const { data, error, isLoading } = useTaskWorkItemQuery(taskId);
   const observation = data?.status === 'observed' ? data.observation : null;
   const url = observation?.url ?? gitHubIssueUrlFromWorkItemRef(workItemRef);
+  const vendor = url && trackerFromUrl(url);
   const newComments =
     observation && data?.commentsSince !== undefined
       ? (observation.comments?.length ?? 0)
@@ -1398,6 +1400,11 @@ function TaskWorkItemHeader({
           target="_blank"
           rel="noreferrer"
         >
+          {vendor && (
+            <>
+              <TrackerBrand name={vendor} markOnly />{' '}
+            </>
+          )}
           {workItemRef}
         </a>
       ) : (

@@ -2398,6 +2398,22 @@ within `TASK_RESUME_WINDOW_MS`, under the record bound) that both the server and
 the UI use. `TASK_STATUS_TRANSITIONS` still gives `done` and `canceled` no
 transitions; only `TaskGraphService.resumeTask` leaves `done`.
 
+### Project issue import
+
+The optional `githubIssues` page on `WorkItemsListResponse` carries
+`WorkItemObservation` entries. Under the GitHub issue import preview,
+`githubIssueImport: true` requests an exact check against the Project’s
+repository for a direct start or an accepted proposal. The
+`work-item-provider` helper `proposalGitHubIssueRef(goal)` recognizes a single
+line beginning with `Source: ` followed by a canonical GitHub issue URL.
+The optional `SessionRelations.shapingIssueRef` identifies the issue from
+the opening line of the first person-authored prompt in a shaping Session.
+It takes precedence over a source named in the proposal. The server still
+checks the accepted goal against the original assistant turn.
+A verified repository import uses the same `project-board` provenance and
+one-open-Task rule as an issue from the ready queue. An external reference
+carries no tracker read authority.
+
 ### Task deliverable and work-chat relationships
 
 `task-graph` exports `TaskIdentity` (`taskId`, `taskCreatedAt`),
