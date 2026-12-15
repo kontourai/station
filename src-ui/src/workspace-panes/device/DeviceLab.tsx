@@ -23,7 +23,7 @@ import {
 } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { Empty, ErrorState } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { DeviceThumbnail } from './DeviceThumbnail';
 import './DeviceLab.css';
@@ -440,7 +440,12 @@ function LabPanel({
                         <LazyBoundary
                           key={viewing}
                           load={loadLabScreen}
-                          pending={<small role="status">Opening screen…</small>}
+                          pending={
+                            <SkeletonBlock
+                              count={1}
+                              label="Opening device screen"
+                            />
+                          }
                           componentProps={{
                             scope,
                             url,
