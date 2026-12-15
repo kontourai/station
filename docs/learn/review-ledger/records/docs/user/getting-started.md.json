@@ -136,6 +136,12 @@
 
     "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx",
 
+    "src-ui/src/components/chat/ChatWork.tsx",
+
+    "src-ui/src/components/chat-dock/chatHeaderActions.ts",
+
+    "src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx",
+
     "src-ui/src/components/chat/chat.css",
 
     "src-ui/src/views/home/work-status.ts",
@@ -354,7 +360,13 @@
 
     "src-ui/src/components/home/__tests__/FoundEngines.test.tsx",
 
-    "src-ui/src/components/home/first-run-start.tsx"
+    "src-ui/src/components/home/first-run-start.tsx",
+
+    "src-ui/src/components/chat-dock/ConversationStationHandoff.tsx",
+
+    "src-ui/src/__tests__/ConversationStationHandoff.test.tsx",
+
+    "tests/station-conversation-handoff.spec.ts"
   ],
 
   "checks": [

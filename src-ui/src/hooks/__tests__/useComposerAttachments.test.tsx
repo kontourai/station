@@ -52,6 +52,38 @@ describe('useComposerAttachments', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  test('a failed composer commit keeps diagnostics out of the notice and intake result without staging', async () => {
+    readChatAttachmentFiles.mockResolvedValue({
+      attachments: [attachment('image')],
+      errors: [],
+    });
+    const onAddAttachments = vi.fn(() => {
+      throw new Error('internal draft storage detail');
+    });
+    const onStagesChange = vi.fn();
+    const { result } = renderHook(() =>
+      useComposerAttachments({
+        apiBase: 'http://station.test',
+        attachments: [],
+        stages: [],
+        capabilities: { images: true, files: true },
+        onAddAttachments,
+        onStagesChange,
+      }),
+    );
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.selectFilesWithResult([
+        new File(['image'], 'image.png'),
+      ]);
+    });
+    expect(onAddAttachments).toHaveBeenCalledOnce();
+    expect(result.current.error).toBe('Could not attach the files. Try again.');
+    expect(outcome).toEqual({ added: 0, errors: [result.current.error] });
+    expect(onStagesChange).not.toHaveBeenCalled();
+    expect(stageComposerAttachments).not.toHaveBeenCalled();
+  });
+
   test('an upload still in flight is progress, not a reason to refuse Send', () => {
     const file = attachment('notes');
     const stageIn = (

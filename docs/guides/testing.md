@@ -650,6 +650,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ci-extended.yml`](../../.github/workflows/ci-extended.yml) | CI Extended | **Tool: CI extended** | manual dispatch. |
 | [`ci.yml`](../../.github/workflows/ci.yml) | CI | **PR: CI** | PR events; merge queue; main pushes (heavy lane skipped when the merge queue already verified that exact SHA and base); manual dispatch. |
 | [`container-smoke.yml`](../../.github/workflows/container-smoke.yml) | Container smoke | **Main: Container smoke** | main pushes; manual dispatch. |
+| [`daily-driver.yml`](../../.github/workflows/daily-driver.yml) | Tool: Daily-driver baseline | **Main: Daily-driver baseline** | Tuesdays at 05:17 UTC (`17 5 * * 2`) and manual dispatch. |
 | [`dated-todo-sweep.yml`](../../.github/workflows/dated-todo-sweep.yml) | Dated TODO sweep | **Repo: Dated TODO sweep** | UTC schedule: `41 4 * * 1`; manual dispatch. |
 | [`dependency-advisory.yml`](../../.github/workflows/dependency-advisory.yml) | Scheduled dependency advisory floor | **Repo: Dependency advisory** | UTC schedule: `23 2,8,14,20 * * *`; manual dispatch. |
 | [`delivery-validation.yml`](../../.github/workflows/delivery-validation.yml) | — | **Delivery validation** | selected after PR core checks; all families after scheduled full qualification. |
@@ -668,7 +669,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | issue events: opened, reopened, labeled; new comments on issues (pull-request comments skip at job level). |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -1179,13 +1180,20 @@ The browser step also defers PRs confined to docs, changesets and UI or
 shared test sources. Its base-controlled classifier defaults to running.
 The merge group runs the full smoke before it can pass.
 
-On merge groups alone, a failed shard stops its matrix siblings. Before
-running shard tests and browser smoke, `scripts/check-queue-failure.mjs`
-checks the public jobs API once. A completed failure of first paint, the
+On merge groups alone, a failed shard stops its matrix siblings.
+The shards and statics check the public jobs API with
+`scripts/check-queue-failure.mjs` before setup and again before their main
+work. Statics also checks before browser smoke. A completed failure of first paint, the
 diff, the plan or statics on this run, attempt and commit stops the job
 with an error. Inspect that original failure first. An unavailable result
 continues verification. A stopped job cannot supply a passing receipt.
-Independent workflows keep their own verdicts.
+Only shards that started upload receipts. Any missing required receipt
+still fails verification. Independent workflows keep their own verdicts.
+
+On a merge group, `Merge-queue regression` checks the diff, integration plan
+and aggregate, then uses the trusted queue base to publish source status on
+the same runner. The separate workflow-run reconciler can recover a missed
+publication. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
@@ -1571,12 +1579,8 @@ screenshot bucket replaces stale green evidence truthfully. CI artifacts cannot
 modify a checkout themselves: run `npm run sync:e2e:latest` (or pass
 `-- --run-id <id>` / `-- --status <conclusion>`) to download and validate the
 latest compatible completed Tool: CI extended artifact. Never paste the directory's
-image bytes or broad logs into agent context. For a change that alters rendered
-UI, inspected before/after screenshots belong in the pull request body itself;
-CI artifacts, logs, or local files alone do not establish a visual claim.
-Upload them with the pull request editor's attachment control. Do not commit
-screenshots to the repository, for example under `.github/`: committed images
-stay in every clone's history after the pull request merges.
+image bytes or broad logs into agent context. For changes to rendered UI,
+[attach the screenshots you inspected](#attach-pr-screenshots) to the PR body.
 
 The Windows portable floor is deliberately not named or treated as
 `test:full`. It combines the physically proven pre-push tier with the portable
@@ -2009,7 +2013,8 @@ composed capture fails, the job captures the failing screens again on the bare
 base, from a worktree of it, and judges both with the base's
 `scripts/gallery-main-attribution.mjs` and findings judge. The job passes with a
 warning naming that `main` commit only when the composed capture is complete
-(a full selection that recorded every expected screen), every failure also fails
+(every expected screen for a full run, or exactly the workflow's requested
+screens in both the selection and the records for a targeted run), every failure also fails
 on `main` the same way, and the screens that rendered still pass the
 report-only comparison's integrity checks. "The same way" is the screen and
 finding identity and, for a screen that did not render or whose audit threw,
@@ -2113,20 +2118,54 @@ Two consequences worth stating plainly:
 
   What is enforced, and what is not: `ci-workflow-contract.test.ts` asserts the
   **version** in every Playwright image reference under `.github/workflows/`
-  (the nightly workflow and the PR Gallery workflow, `gallery-pr-check.yml`)
+  (both Gallery workflows and the weekly daily-driver workflow)
   equals the `@playwright/test` and `playwright-core` version resolved in
   `pnpm-lock.yaml` (the lockfile, not the caret range in
   `package.json`, so a resolved minor bump cannot slip past). A dependency bump
-  that leaves either image behind fails that test, instead of failing every PR
+  that leaves an image behind fails that test, instead of failing every PR
   Gallery with `Executable doesn't exist at /ms-playwright/chromium_headless_shell-…`. The local test
   checks the **digest** syntax, not its registry contents. Before updating the
   pin, verify the published tag's OCI index and selected platform manifest and
   config against their content digests. That registry check is separate from
   an actual container/browser run and Gallery pixel review.
 
+#### Combined-preview journey
+
+The [weekly workflow](../../.github/workflows/daily-driver.yml) runs the
+[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and touch-enabled
+WebKit. After dependency setup and the Connect and SDK builds, run both
+locally or select one with `-- --browser=webkit` or `-- --browser=chromium`.
+
+```bash
+PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium webkit
+npm run typecheck:e2e && npm run test:fixtures:check
+npm run test:ui:journeys
+```
+
+Each invocation writes new JSON reports under
+`.kontourai/browser-evidence/ui-journeys/`. Require a pass for each suite
+and browser on the same revision. Missing, skipped, duplicated, retried or
+expected-failing cases cannot qualify. Add a new critical outcome to the
+journey list with its spec path and exact title. Use the full command to
+verify selection and execution.
+
+To repeat the default text size check and the combined preview journey, run
+`npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
+
+The product runner gives these specs exclusive use of a temporary Station.
+The first case checks phone settings with defaults. The second reads the
+current preview catalog, enables every offered switch, checks the server
+and UI, and turns on the device previews under Developer tools. After reload it visits each registered route, opens a skill by touch and
+keyboard, searches for Text size, changes it, reloads and resets it. The test restores Station switches in cleanup. Device settings
+stay in the temporary browser context.
+
+For a new feature, exercise its own entry, failure, retry, save and return
+in both configurations. A green Settings check only covers that journey.
+Keep an explicit assertion on what persisted and whether the action ran once.
+
 #### Gallery product assertions
 
-Every captured screen also runs three product checks against the state it
+Every captured screen also runs product checks against the state it
 photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
@@ -2157,10 +2196,10 @@ width. Fixed and sticky controls still count as covered if the dock blocks
 them. The browser tests check both a row that scrolls clear and a last row
 whose centre still hits the dock.
 
-At widths up to 600px, Gallery also records editable fields below 16px
-in `uiAudit.measured.smallFieldText`. The findings command prints `REVIEW`
-with the screen, control and computed size. These measurements are advisory.
-They cover text inputs, time inputs, textareas and single selects, including
+At widths up to 600px, Gallery reports editable fields below 16px as
+`field-text:small` findings. New findings fail the product check. The capture
+keeps each computed size in `uiAudit.measured.smallFieldText`.
+This covers text inputs, time inputs, textareas and single selects, including
 controls below the fold. Disabled, read-only and unrendered fields are skipped.
 Open disclosures in a focused test and check the longest selected value fits
 beside the caret. A tall enough control can still clip its text or cause
@@ -2404,8 +2443,34 @@ closure (`scripts/lib/ui-module-graph.mjs`) of each screen's entry modules in
 `tests/gallery-screen-sources.json`; the shell's eager closure counts as every
 screen. A path no screen loads prints "no gallery screen covers this path,
 add one". The capture refuses to start when that map and `SCREENS` disagree.
-Loading a module does not prove it renders on that screen. UI PRs attach the
-before/after PNGs they inspected.
+Loading a module does not prove it renders on that screen.
+
+### Attach PR screenshots
+
+For changes to rendered UI, inspect the before and after PNGs and attach both
+to the PR body. CI artifacts, logs, or local files alone do not establish a
+visual claim. Keep screenshots out of Git because committed images stay in
+every clone's history after the PR merges.
+
+Prefer GitHub CLI. From the PR branch, run this command with your own filenames
+and alt text to append both images while keeping the existing body.
+
+```bash
+gh pr edit --attach './before.png#Picker before the change' \
+           --attach './after.png#Picker after the change'
+```
+
+To place images in a comparison table, pass the complete PR description with
+`--body-file pr.md` and repeat `--attach` for each file. Put the PNGs beside
+`pr.md` and reference them there as `![Picker before the change](./before.png)`
+and `![Picker after the change](./after.png)`. Both `gh pr edit` and
+`gh pr create` replace matching paths with GitHub attachment URLs and keep
+the alt text in the Markdown.
+
+If an upload fails, check the PR body before retrying. GitHub CLI can save
+some images even when the command fails. Retry only the missing files.
+If `gh pr edit --help` lacks `--attach`, upgrade `gh` or use the PR editor's
+attachment control.
 
 ### Region grid parity (`scripts/region-grid-parity.mjs`)
 
@@ -3820,9 +3885,9 @@ starts inside the test runner, beginning after checkout, provisioning and
 install. On those assumptions sixteen legs reach receipt upload in about
 2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
 gives 103. The response also includes the downstream tail: the 10-minute
-`fast-checks` aggregate, then the 5-minute final regression and source policy
-jobs in parallel. Charging those fences gives about 105 minutes with measured
-setup and 118 with five minutes of setup, assuming the other prerequisites
+`fast-checks` aggregate, then the 6-minute job that checks final regression
+and publishes source status. Charging those fences gives about 106 minutes
+with measured setup and 119 with five minutes of setup, assuming the other prerequisites
 finish in time. Runner queueing is excluded from every figure, and the
 eight-minute actionlint producer, which runs alongside the planner, can become
 the longer prerequisite. The twenty-minute shard budget, not the 70-minute job

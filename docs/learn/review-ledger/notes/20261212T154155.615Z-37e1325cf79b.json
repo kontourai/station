@@ -1,0 +1,29 @@
+{
+  "revision": "b284f081f5d614339dd834577251b55744cfab2d",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the folder connection flow against the identity requirement. An older host returning success without an identity still leaves Connect disabled. The shared ErrorState renders the update hint and registration and read contracts stay unchanged.","inputs":["docs/architecture/abstraction-review.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the folder connection flow against the identity requirement. An older host returning success without an identity still leaves Connect disabled. The shared ErrorState renders the update hint and registration and read contracts stay unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the folder connection flow against the identity requirement. An older host returning success without an identity still leaves Connect disabled. The shared ErrorState renders the update hint and registration and read contracts stay unchanged.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Markdown folders link now points at the repository guide, since the public site does not publish that guide. The default-off preview, permission rules and disconnect behavior are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Markdown folders link now points at the repository guide, since the public site does not publish that guide. The default-off preview, permission rules and disconnect behavior are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the folder connection flow against the identity requirement. An older host returning success without an identity still leaves Connect disabled. The shared ErrorState renders the update hint and registration and read contracts stay unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/KnowledgeStoreSection.test.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The obsolete Knowledge settings exception is gone. PageRow and ActionRow now own the connection controls. The responsive inventory and mobile CSS checks pass with fewer exceptions. Theme, server and layout ownership stay unchanged.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The obsolete Knowledge settings exception is gone. PageRow and ActionRow now own the connection controls. The responsive inventory and mobile CSS checks pass with fewer exceptions. Theme, server and layout ownership stay unchanged.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The obsolete Knowledge settings exception is gone. PageRow and ActionRow now own the connection controls. The responsive inventory and mobile CSS checks pass with fewer exceptions. Theme, server and layout ownership stay unchanged.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The obsolete Knowledge settings exception is gone. PageRow and ActionRow now own the connection controls. The responsive inventory and mobile CSS checks pass with fewer exceptions. Theme, server and layout ownership stay unchanged.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/user/settings.md","note":"The Markdown folders link now points at the repository guide, since the public site does not publish that guide. The default-off preview, permission rules and disconnect behavior are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the folder connection flow against the identity requirement. An older host returning success without an identity still leaves Connect disabled. The shared ErrorState renders the update hint and registration and read contracts stay unchanged.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]}
+  ]
+}

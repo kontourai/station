@@ -9,10 +9,12 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { markTranscriptPhase, traceKey } from './transcriptLayoutTrace';
+import type { TranscriptRowIndex } from './transcriptRowIndex';
 
 interface VirtualTranscriptRow {
   readonly id: string;
@@ -21,6 +23,7 @@ interface VirtualTranscriptRow {
 
 interface TranscriptVirtualizerProps<Row extends VirtualTranscriptRow> {
   readonly rows: readonly Row[];
+  readonly rowIndex?: Pick<TranscriptRowIndex, 'keys' | 'indexOf'>;
   readonly scrollElement: RefObject<HTMLElement | null>;
   readonly renderRow: (row: Row) => ReactNode;
   readonly onProgrammaticScroll?: (element: HTMLElement) => void;
@@ -76,6 +79,7 @@ function estimatedStart(rows: readonly VirtualTranscriptRow[], index: number) {
  */
 export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   rows,
+  rowIndex,
   scrollElement,
   renderRow,
   onProgrammaticScroll,
@@ -89,11 +93,24 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   restoreAnchorVersion,
   initialAnchor,
 }: TranscriptVirtualizerProps<Row>) {
+  // TanStack invalidates every measurement when getItemKey changes.
+  const keys = useMemo(
+    () => rowIndex?.keys ?? rows.map((row) => row.id),
+    [rowIndex, rows],
+  );
+  const getItemKey = useCallback(
+    (index: number) => keys[index] ?? index,
+    [keys],
+  );
+  const indexOf = useMemo(
+    () => rowIndex?.indexOf ?? ((key: string) => keys.indexOf(key)),
+    [keys, rowIndex],
+  );
   const [scrollReady, setScrollReady] = useState(false);
   // The handed-over reader row, resolved against the rows this mount sees.
   const [mountAnchor] = useState(() => {
     if (!initialAnchor) return undefined;
-    const index = rows.findIndex((row) => row.id === initialAnchor.key);
+    const index = indexOf(initialAnchor.key);
     return index < 0
       ? undefined
       : { id: initialAnchor.key, index, offset: initialAnchor.offset };
@@ -141,7 +158,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     handoff !== undefined &&
     requestedRowId !== undefined &&
     requestedRowId !== handoff.key &&
-    rows.some((row) => row.id === requestedRowId);
+    indexOf(requestedRowId) >= 0;
   const mountAnchorVersionRef = useRef(anchorVersion);
   const activeHandoff =
     preserveAnchor &&
@@ -197,7 +214,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     // layout effects); the `scrollReady` re-render below attaches it then.
     getScrollElement: () => scrollElement.current,
     estimateSize: (index: number) => estimatedRowHeight(rows[index]),
-    getItemKey: (index: number) => rows[index]?.id ?? index,
+    getItemKey,
     overscan: 8,
     initialRect: {
       width: scrollElement.current?.clientWidth || 1,
@@ -237,6 +254,8 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
 
   const virtualizerRef = useRef(virtualizer);
   virtualizerRef.current = virtualizer;
+  const indexOfRef = useRef(indexOf);
+  indexOfRef.current = indexOf;
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   const previousRowsRef = useRef(rows);
@@ -259,9 +278,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
         ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
       ].find((node) => node.getBoundingClientRect().bottom > elementTop);
       const visibleId = visibleNode?.dataset.transcriptRow;
-      const visibleIndex = visibleId
-        ? rowsRef.current.findIndex((row) => row.id === visibleId)
-        : -1;
+      const visibleIndex = visibleId ? indexOfRef.current(visibleId) : -1;
       if (visibleNode && visibleId && visibleIndex >= 0) {
         virtualAnchorRef.current = {
           id: visibleId,
@@ -331,7 +348,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       return;
     }
     if (revealedRowRef.current === requestedRowId) return;
-    const index = rows.findIndex((row) => row.id === requestedRowId);
+    const index = indexOf(requestedRowId);
     if (index < 0) return;
     virtualizerRef.current.scrollToIndex(index, { align: 'center' });
     markTranscriptPhase('virtualizer-scroll-to-index', {
@@ -339,14 +356,12 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       index,
     });
     revealedRowRef.current = requestedRowId;
-  }, [requestedRowId, rows]);
+  }, [requestedRowId, indexOf]);
 
   const restoringHandoff = !restoreAnchor && activeHandoff !== undefined;
   const restoreAnchorKey = (restoreAnchor ?? activeHandoff)?.key;
   const restoreAnchorOffset = (restoreAnchor ?? activeHandoff)?.offset;
-  const restoreAnchorIndex = restoreAnchorKey
-    ? rows.findIndex((row) => row.id === restoreAnchorKey)
-    : -1;
+  const restoreAnchorIndex = restoreAnchorKey ? indexOf(restoreAnchorKey) : -1;
   useLayoutEffect(() => {
     void restoreAnchorVersion;
     if (
@@ -460,8 +475,10 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     const anchor = virtualAnchorRef.current;
     if (previous !== rows) {
       const nextIndex = anchor
-        ? rows.findIndex((row) => row.id === anchor.id)
-        : rows.findIndex((row) => row.id === previous[0]?.id);
+        ? indexOf(anchor.id)
+        : previous[0]
+          ? indexOf(previous[0].id)
+          : -1;
       const previousIndex = anchor?.index ?? 0;
       if (nextIndex >= 0 && nextIndex !== previousIndex) {
         if (anchor) {
@@ -562,6 +579,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     };
   }, [
     rows,
+    indexOf,
     anchorVersion,
     scrollElement,
     onProgrammaticScroll,

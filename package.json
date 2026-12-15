@@ -271,6 +271,7 @@
     "test:full:shared-output:raw": "node scripts/run-vitest-corpus.mjs --group=shared-output",
     "test:full:dogfood-reconcile:raw": "node scripts/run-vitest-corpus.mjs --group=dogfood-reconcile",
     "test:dogfood-reconcile": "vitest run scripts/__tests__/station-dogfood-reconcile --no-file-parallelism",
+    "test:ui:journeys": "node scripts/ui-journeys.mjs",
     "test:e2e:product": "node scripts/run-e2e-suite.mjs --suite=product",
     "test:e2e:first-run": "node scripts/run-e2e-suite.mjs --suite=first-run",
     "test:e2e:starter-clean-install": "node scripts/run-e2e-suite.mjs --suite=starter-clean-install",
@@ -350,6 +351,7 @@
     "release:nightly-base:check": "node scripts/nightly-release-base.mjs"
   },
   "dependencies": {
+    "@napi-rs/keyring": "2.1.2",
     "@homebridge/ciao": "1.3.12",
     "@hpke/core": "1.10.1",
     "canonicalize": "5.1.0",
@@ -397,10 +399,10 @@
     "@kontourai/thread": "0.7.0",
     "@kontourai/ui": "^1.19.0",
     "@kontourai/veritas": "1.12.4",
-    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@modelcontextprotocol/server": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@opentelemetry/api": "^1.9.1",
     "@opentelemetry/exporter-metrics-otlp-http": "^0.221.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.221.0",
@@ -452,7 +454,7 @@
     "pdfjs-dist": "^6.5.438",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
-    "playwright-core": "1.66.0",
+    "playwright-core": "1.65.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "semver": "7.8.6",
@@ -466,7 +468,7 @@
     "@better-auth/passkey": "1.7.15",
     "@simplewebauthn/browser": "14.2.0",
     "@kontourai/bearing": "0.2.0",
-    "koffi": "3.5.0"
+    "koffi": "3.3.8"
   },
   "devDependencies": {
     "fake-indexeddb": "6.2.9",
@@ -482,10 +484,9 @@
     "@cyclonedx/cyclonedx-npm": "6.0.1",
     "@kontourai/console": "^2.9.0",
     "@kontourai/station-supervisor": "^0.1.0",
-    "@napi-rs/keyring": "2.1.2",
     "@noble/curves": "2.5.0",
     "@noble/hashes": "2.5.0",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.65.1",
     "@shikijs/types": "^4.6.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.13.0",

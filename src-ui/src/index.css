@@ -972,8 +972,11 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
   background: var(--overlay-modal);
+}
+
+.station-dialog__overlay:not(:where(.modal-overlay)) {
+  padding: var(--space-4);
 }
 
 .station-dialog,
@@ -997,7 +1000,10 @@ button:hover:where(:not(:disabled)) {
 /* On a phone the dialog is the shared bottom sheet (`responsive-sheet`, below):
    it rests on the bottom edge with no border under it, and keeps a gap above
    so the screen underneath still shows. */
-.station-dialog__overlay.responsive-sheet[data-sheet] > .station-dialog {
+.station-dialog__overlay.responsive-sheet[data-sheet]:not(
+    :where(.modal-overlay)
+  )
+  > .station-dialog {
   max-height: calc(100% - var(--k-space-6)) !important;
   border-bottom-width: 0;
 }
@@ -1214,11 +1220,15 @@ button:hover:where(:not(:disabled)) {
    bar); `BackgroundTasksSheet` records the bug of dropping them. The bottom
    inset is the consumer's, as the dialog footer and the room panels already
    carry it. */
-.responsive-surface-overlay.responsive-sheet[data-sheet] {
+.responsive-surface-overlay.responsive-sheet[data-sheet]:not(
+  :where(.modal-overlay)
+) {
   align-items: flex-end;
   padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px);
 }
-.responsive-surface-overlay.responsive-sheet[data-sheet]
+.responsive-surface-overlay.responsive-sheet[data-sheet]:not(
+    :where(.modal-overlay)
+  )
   > .responsive-surface-panel {
   /* The shared phone panel caps at 720px with `!important`; docked means edge
      to edge, on a tablet and a landscape phone too. */
@@ -3042,12 +3052,6 @@ button:hover:where(:not(:disabled)) {
   overflow-wrap: anywhere;
 }
 
-/* The dock's "No chat open" card keeps the dock's gutter instead of
-   drawing its dashed edge flush against the screen. */
-.chat-dock__no-chat {
-  margin: var(--k-space-4);
-}
-
 /* Header icon button (settings, collapse) */
 .chat-dock__icon-btn {
   background: none;
@@ -3227,74 +3231,66 @@ button:hover:where(:not(:disabled)) {
   flex-shrink: 0;
 }
 
-/* Chat Settings Modal */
-.chat-settings-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+/* The conversation settings dialog retains its compact centered panel. */
+.chat-settings-overlay.modal-overlay {
   background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
 }
 
-.chat-settings-modal {
-  --chat-settings-padding: 16px;
-  position: relative;
+.chat-settings-panel.station-dialog {
+  --chat-settings-padding: var(--k-space-4);
   box-sizing: border-box;
-  background: var(--st-overlay);
-  border: 1px solid var(--st-line);
-  border-radius: var(--st-radius-card);
-  padding: var(--chat-settings-padding);
+  width: auto;
   min-width: 340px;
   max-width: 440px;
-  /* The panel scrolls rather than outgrowing a short window; the phone sheet
-     rule (`.responsive-surface-panel`) sets its own bound and scroll. */
   max-height: calc(100dvh - 2 * var(--chat-settings-padding));
-  overflow-y: auto;
-  box-shadow: var(--st-elev-2);
 }
 
-.chat-settings-modal__title {
-  margin: 0 0 14px 0;
+.chat-settings-panel > .station-dialog__header {
+  padding: var(--chat-settings-padding) var(--chat-settings-padding) 0;
+  border-bottom: 0;
+}
+
+.chat-settings-panel .station-dialog__title {
   font-size: var(--st-prose);
   font-weight: 600;
 }
 
-/* archive#settings-revamp: persistence-tier caption, styled to
-   match .settings__scope-caption (SettingsView.css) without importing an
-   unrelated view's stylesheet for one class. */
-.chat-settings-modal__caption {
-  margin: -8px 0 14px;
+.chat-settings-panel .station-dialog__subtitle {
+  margin: var(--k-space-1) 0 0;
   font-size: var(--st-meta);
-  color: var(--text-secondary);
 }
 
-.chat-settings-modal__section {
+.chat-settings-panel > .station-dialog__body {
+  padding: var(--chat-settings-padding);
+}
+
+.chat-settings-panel > .station-dialog__footer.responsive-surface-actions {
+  padding: var(--k-space-3) var(--chat-settings-padding)
+    max(var(--chat-settings-padding), var(--safe-bottom, 0px));
+}
+
+.chat-settings__section {
   min-width: 0;
   padding: 0;
   border: 0;
   margin-bottom: 14px;
 }
 
-.chat-settings-modal__label {
+.chat-settings__label {
   display: block;
   margin-bottom: 6px;
   font-size: var(--st-body);
   font-weight: 500;
 }
 
-.chat-settings-modal__control {
+.chat-settings__control {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 
-.chat-settings-modal__btn {
+.chat-settings__btn {
   background: transparent;
   border: 1px solid var(--border-primary);
   color: var(--text-primary);
@@ -3306,22 +3302,22 @@ button:hover:where(:not(:disabled)) {
   white-space: nowrap;
 }
 
-.chat-settings-modal__btn:disabled {
+.chat-settings__btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
 }
 
-.chat-settings-modal__btn--muted {
+.chat-settings__btn--muted {
   opacity: 0.4;
 }
 
-.chat-settings-modal__value {
+.chat-settings__value {
   font-size: var(--st-body);
   color: var(--text-secondary);
   margin-left: 6px;
 }
 
-.chat-settings-modal__checkbox {
+.chat-settings__checkbox {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3330,13 +3326,13 @@ button:hover:where(:not(:disabled)) {
   font-weight: 500;
 }
 
-.chat-settings-modal__checkbox input {
+.chat-settings__checkbox input {
   width: 14px;
   height: 14px;
   cursor: pointer;
 }
 
-.chat-settings-modal__hint {
+.chat-settings__hint {
   margin: 3px 0 0 24px;
   font-size: var(--st-body);
   color: var(--text-secondary);
@@ -3346,7 +3342,7 @@ button:hover:where(:not(:disabled)) {
    section. Styled as a link rather than a button because it navigates away
    instead of changing something here, and it keeps the 44px touch floor every
    other control in this panel clears. */
-.chat-settings-modal__link {
+.chat-settings__link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -3358,43 +3354,6 @@ button:hover:where(:not(:disabled)) {
   font-size: var(--st-body);
   text-decoration: underline;
   cursor: pointer;
-}
-
-/* Done stays on screen however far the panel has scrolled: a sticky footer
-   at the panel's bottom edge, drawn over the content it covers. The negative
-   margins carry its background across the panel's padding so scrolled text
-   never shows beside or below it. Two classes, and `max-width: none`, because
-   the phone rules for `.responsive-surface-actions` cap an action row at
-   100% of its container, which would cancel the right-hand margin. */
-.chat-settings-modal > .chat-settings-modal__actions {
-  max-width: none;
-  position: sticky;
-  bottom: calc(-1 * var(--chat-settings-padding));
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-  margin: 16px calc(-1 * var(--chat-settings-padding))
-    calc(-1 * var(--chat-settings-padding));
-  padding: 12px var(--chat-settings-padding) var(--chat-settings-padding);
-  border-top: 1px solid var(--border-primary);
-  background: var(--bg-primary);
-}
-
-.chat-settings-modal__done {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  border: none;
-  padding: 6px 14px;
-  border-radius: 4px;
-  font-size: var(--st-body);
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.chat-settings-modal__done:hover {
-  background: var(--accent-hover-fill);
-  color: var(--text-on-accent);
 }
 
 .chat-messages--empty {
@@ -5768,18 +5727,20 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      receives focus. Keep browser/user pinch zoom enabled and prevent only
      that focus-triggered jump. Attribute/not selectors intentionally outrank
      compact component classes without an !important override. */
-  :is(
-    input:not([type]),
-    input[type="text"],
-    input[type="search"],
-    input[type="email"],
-    input[type="password"],
-    input[type="url"],
-    input[type="tel"],
-    input[type="number"],
-    textarea:not([readonly]),
-    select:not([multiple])
-  ) {
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
@@ -5914,8 +5875,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      padding with the safe area, which is 0 on a phone without a home
      indicator, leaving every dialog's buttons on its bottom edge. Keep the
      footer's padding, and the safe area when it is larger. */
-  .station-dialog__footer.responsive-surface-actions,
-  .chat-settings-modal__actions.responsive-surface-actions {
+  .station-dialog__footer.responsive-surface-actions {
     padding-bottom: max(16px, var(--safe-bottom, 0px));
   }
 

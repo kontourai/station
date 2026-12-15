@@ -47,8 +47,9 @@ does, and what it leaves to you.
 ### 5. Ask an agent inside the Task
 
 In the Task room, write a message, choose **Ask an agent** and pick an agent.
-Its answer arrives in the same room with the Task brief attached, and the
-**Work chats** tab shows each agent conversation.
+Choose **Preview brief** to see the saved text the request will include.
+If it changes before you send, choose **Use updated brief** or **Leave out brief**.
+Then send. The answer appears in the room and **Work chats** lists the conversations.
 
 ### 6. Answer from your phone
 
@@ -145,7 +146,9 @@ Existing installations retain their choice and previously imported history.
 
 ## Inspect what a chat used
 
-Choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
+**More → Work** in Chats for a chat you can edit on this Station.
+Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
@@ -202,11 +205,11 @@ replies, continue chats, and review work. Start on your computer:
    HTTPS addresses to switch to. Under the QR code it says which phone app the
    code opens (**Opens Station** or **Opens Station Nightly**); **Change**
    picks the other one. A Nightly computer, and a browser on a Nightly
-   Station, start on Station Nightly. **Connect a device** on the Station page
-   (**Station menu → Manage Station → Devices with access**) opens the same
-   screen. Any of your own paired devices with full access can do this, not
-   only the computer. If your organization's policy allows only this computer
-   to connect, these are turned off and say so.
+   Station, start on Station Nightly. **Station menu → Manage Station →
+   Devices with access → Connect** opens the same screen.
+   Any of your own paired devices with full access can do this. If your
+   organization's policy allows only this computer to connect, these are
+   turned off and say so.
 3. On the phone, scan the QR code with the **Camera** app and tap the Station
    link it shows. The Station app opens and asks you to confirm. A new phone's
    welcome screen explains these steps first, then offers **Enter a pairing
@@ -683,16 +686,17 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, choose **Agent** in
-**Run settings** and select that Station; the dialog becomes **Continue
-elsewhere**. Pick its engine and
-one of its Projects, then **Continue on <Station>**. A new chat opens there,
-and its Agent gets this chat's messages as context. The new chat shows messages
-from the handoff on; this chat keeps the earlier ones. Its first message is your
-draft or a short catch-up request. Files are not copied: the picker lists uncommitted changes and unpushed
-commits that stay on this machine, so commit and push first if you need them.
-The original chat stays here. If Station can't confirm the move, **Retry
-safely** reuses the same request and never creates a second chat. A Station
+To continue an existing chat on a paired Station, wait for its reply and
+any queued messages to finish. Choose **Agent** in **Run settings** and select
+the other Station. In **Continue elsewhere**, pick an engine and Project,
+then choose **Continue on <Station>**. If the chat changes during the check,
+review the latest reply and try again.
+
+The new chat starts with a text copy of recent messages. Its first request
+is your draft or a short catch-up request. The original chat, files and
+provider credentials stay here. The picker lists uncommitted changes and
+unpushed commits. Commit and push first if you need them on the other machine.
+If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
 you added with a device sign-in can't take a chat: pair it as a Station from
 the Station menu first.
 
@@ -881,7 +885,14 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-In **Jump to a turn…**, choose **First new message** to return to the
+In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
+file or pull request to inspect it or keep it in a Task. Choose **Before
+handoff** for earlier outputs. Open a file under **Changed files** to see
+its turns. Select a tool outcome or a message count to find the related
+turn. With only part of the history open, **4+** means at least four
+and a dash means none are visible yet.
+
+In **Work** or **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
@@ -1119,9 +1130,14 @@ is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
 
-Escape, Back, or opening another chat closes the draft; collapsing the dock
-keeps it. On a phone the draft opens full screen; closing it, or starting the
-chat, returns the dock to its earlier size. Drop files anywhere on the draft to attach them. **New chat**
+On a computer, an empty chat pane opens straight to **New chat**. In a
+full-screen layout such as Coding, Escape keeps that starting draft in place.
+In the dock, Escape folds the empty dock back to its toolbar.
+
+If you opened a draft yourself, Escape or Back closes it. Opening another
+chat leaves the draft, and collapsing the dock keeps it. On a phone the
+draft opens full screen. Closing it restores the previous dock size.
+Starting the chat keeps it full screen. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
 
@@ -1327,12 +1343,22 @@ ordinary composer, assign files to the named roles when shown, and send
 explicitly to start. Stations that expose inventory without execution support
 show previews and refuse starts.
 
-Guided mode keeps the preparation or recorded stage above the conversation.
+Guided mode keeps preparation above the conversation. After starting, select
+the skill title to see its inputs, expected outputs, history and stage actions.
 Alongside chat places it beside the conversation on wide screens and above it
 on phones. Chat mode keeps the same conversation with a compact skill header.
 Questions, approvals, transcript, artifacts and Stop keep their ordinary
 conversation controls when switching modes. Declared outputs are expectations;
 actual results appear when the Agent produces them.
+
+With **Adaptive skill questions** enabled in Settings → Advanced → Feature
+previews, Guided and Alongside chat show eligible questions one at a time.
+On a phone, choose **Answer** to open the question. For a group, **Next**
+checks the current answer. **Back** lets you change it. **Review** shows
+the whole editable group. Only **Send** sends the answers. A single question
+needs no review step. Switch to Chat for the full form without losing your
+draft. Private questions and tool requests keep their usual controls.
+If the Agent asks in plain text, reply in chat.
 
 The prepared selection, scalar inputs and inert composer file-role choices
 persist with the selected Station's scoped chat draft. Reload restores a bounded
@@ -1694,8 +1720,8 @@ returns you to the latest. **Load earlier messages** appears above the visible
 history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
-with **Retry** and **Open run**. The Brief is shared with agent requests unless
-you turn off **Brief attached**. Saved answers appear in Results, with their
+with **Retry** and **Open run**. The latest saved brief is included by default.
+Clear **Include brief** to leave it out of a new request. Saved answers appear in Results, with their
 source and evidence available through **Answer details**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
@@ -2249,11 +2275,15 @@ request version, once. A review request with recorded evidence offers
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
 while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it. A failed run represents its related
-failure notification, so Mark done on the page clears both.
+during that window also cancels it.
 
-In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+If a chat fails again in a new Session, its row shows the latest cause and
+how many times the chat failed. For a usage or rate limit, it shows the reset
+time when the provider reports one. **Mark done** clears the related failure
+notifications together.
+
+In the bell panel, tap a notification to open its destination. Find **Mark done**
+in **⋯** on failed sessions and approvals. The panel stays open. The
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available

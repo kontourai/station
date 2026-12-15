@@ -20,6 +20,7 @@ import { test } from './helpers/fixture-audit';
 import {
   allocateLiveStation,
   type LiveStation,
+  prepareLiveStationBuild,
   requestGuestBrowserAccess,
   startStation,
   stationRootForLiveHome,
@@ -35,7 +36,7 @@ import { pairBrowser } from './live/helpers/station-instance.mjs';
  * edit, tombstone and file is the server's.
  *
  * The contributor acts through the API from their browser because a browser
- * guest's surface ("Available Projects") does not show the room; their room
+ * guest's surface (the invited Project) does not show the room; their room
  * UI is not exercised here.
  */
 
@@ -157,9 +158,10 @@ test.describe
     test.setTimeout(240_000);
 
     test.beforeAll(async ({ browser }, testInfo) => {
-      testInfo.setTimeout(180_000);
+      testInfo.setTimeout(240_000);
       live = await allocateLiveStation('station-room-actions-', 'room-actions');
-      await startStation(live, true, {
+      await prepareLiveStationBuild(live, localLabEnvironment());
+      await startStation(live, false, {
         logFile: testInfo.outputPath(`${live.instance}.log`),
         environment: {
           ...localLabEnvironment(),
@@ -400,13 +402,10 @@ test.describe
         await guest.getByRole('button', { name: 'Create an account' }).click();
         await guest.getByLabel('Username').fill('room.contributor');
         await guest.getByLabel('Password').fill('Room-actions-Aa1!234567');
-        await guest.getByRole('button', { name: 'Create account' }).click();
-        await guest.getByLabel('Password').fill('Room-actions-Aa1!234567');
-        await guest.getByRole('button', { name: 'Sign in' }).click();
-        await guest.getByRole('button', { name: 'Accept invitation' }).click();
         await guest
-          .getByRole('button', { name: 'Request access for this browser' })
+          .getByRole('button', { name: 'Create account and sign in' })
           .click();
+        await guest.getByRole('button', { name: 'Accept invitation' }).click();
         const pairingRequest = await requestGuestBrowserAccess(guest);
         let requestId = '';
         const deadline = Date.now() + 15_000;
@@ -434,7 +433,7 @@ test.describe
         );
         expect(confirmed.status).toBe(200);
         await expect(
-          guest.getByRole('heading', { name: 'Available Projects' }),
+          guest.getByRole('button', { name: 'All shared Projects' }),
         ).toBeVisible({ timeout: 15_000 });
 
         // The contributor, through their own session: discover, post, and

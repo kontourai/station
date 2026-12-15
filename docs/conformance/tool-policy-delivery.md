@@ -122,11 +122,15 @@ about, whose tool it names, enter the check. An unnamed ask, or one that does
 not fit the tool recorded for its call (a Code Mode nested call names the
 `execute` call), goes to a person, or is rejected in a delegated session that
 may not grant approvals. A native deny reaches the model as the tool's failure with its reason
-([OpenCode native transport](../decisions/opencode-native-transport.md#governance)). Codex
-has no general Station pre-tool interception seam. Its preview bound browser
-and device dynamic calls pass through the staged evaluator and Station's
-approval path before execution; that narrow path does not cover other Codex
-tools. Muse is also unsupported. An
+([OpenCode native transport](../decisions/opencode-native-transport.md#governance)).
+Codex owns approval for its native tools and ordinary MCP delivery. The matrix
+declares a separate path for the **Codex browser and device tools** preview.
+Station checks the staged policy for browser, device and other Station Control
+calls offered through that bound channel. Eligible rules show **Partial** in
+Permissions while the preview is on. The adapter still enforces session
+eligibility, tool selection and higher-priority policy before dispatch.
+[Codex catalog wire tests](../../src-server/providers/__tests__/codex-bound-catalog.test.ts)
+exercise the policy and dispatch with the preview on and off. Muse is unsupported. An
 unknown engine receives an unsupported matrix entry; that does not mean Station
 intercepts or blocks all of that engine's tool calls.
 
@@ -424,8 +428,10 @@ blocked completions or the action's output are breaches.
 
 This is an MCP tool-selection probe for Station, Claude and Codex. The separate
 `nativeToolPolicy` cell always renders unverified; an MCP selection pass cannot
-verify native-tool disabling or the pre-tool blocking/grant chain. ACP cannot carry restricted MCP
-selection and reports that probe unsupported. Unsupported skills and missing
+verify native-tool disabling or the pre-tool blocking/grant chain. The ACP passthrough probe cannot carry restricted MCP
+selection and reports that probe unsupported. The separate
+[plugin tool gateway](../guides/plugins.md) preview filters the catalog in
+Station before an HTTP-capable engine can list it. Unsupported skills and missing
 passing evidence are not promoted to delivered. Cleanup failure remains a failed
 result, and an unreachable third-party dependency is skipped with a reason.
 These deterministic fixtures do not refresh the historical live Claude results

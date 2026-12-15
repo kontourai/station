@@ -14,8 +14,8 @@ import { Dialog } from '../Dialog';
 export interface ConfirmModalProps {
   isOpen: boolean;
   title: string;
-  /** Small line above the title, e.g. who is asking. */
-  eyebrow?: ReactNode;
+  /** Host-supplied name of the pane asking for confirmation. */
+  requester?: string;
   message: string;
   /** Structured detail under the message, e.g. what a deletion removes. */
   details?: ReactNode;
@@ -29,6 +29,7 @@ export interface ConfirmModalProps {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  returnFocusTarget?: HTMLElement | null;
   variant?: 'danger' | 'warning' | 'default';
   /**
    * `alertdialog` when the prompt interrupts to guard something — unsaved
@@ -83,8 +84,9 @@ export function ConfirmModal({
   role = variant === 'danger' ? 'alertdialog' : 'dialog',
   pending = false,
   error = null,
-  eyebrow,
+  requester,
   overlayClassName,
+  returnFocusTarget,
 }: ConfirmModalProps) {
   const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -137,12 +139,12 @@ export function ConfirmModal({
       <Dialog
         title={title}
         ariaDescribedBy={message ? messageId : undefined}
-        {...(eyebrow ? { eyebrow } : {})}
+        subtitle={requester && `From ${requester}`}
         closeLabel={`Close ${title}`}
         onClose={onCancel}
         role={role}
         size="sm"
-        {...(overlayClassName ? { overlayClassName } : {})}
+        overlayClassName={overlayClassName}
         panelClassName={`station-dialog--${variant}`}
         initialFocusRef={cancelRef}
         initialFocusPolicy="always"
@@ -152,6 +154,7 @@ export function ConfirmModal({
         // guard — which is itself intercepting a navigation — from pushing a
         // history entry while it decides whether that navigation may proceed.
         historyMode="none"
+        returnFocusTarget={returnFocusTarget}
         footer={
           <>
             <Button

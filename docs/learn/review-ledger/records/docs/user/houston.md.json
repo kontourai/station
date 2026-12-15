@@ -1,0 +1,29 @@
+{
+  "path": "docs/user/houston.md",
+
+  "kind": "current",
+
+  "state": "partial",
+
+  "summary": "Coordinator preview, designation, Home card and delivery of wake messages.",
+
+  "limits": "UI and orchestration fixtures only. Cross-device use, live tool delivery and every recovery path remain unverified.",
+
+  "sources": [
+    "src-ui/src/components/home/HomeCoordinatorCard.tsx",
+
+    "src-ui/src/lib/productNames.ts",
+
+    "src-server/routes/orchestration/coordinator.ts",
+
+    "src-server/services/orchestration/coordinator-session.ts",
+
+    "src-ui/src/__tests__/Coordinator.test.tsx",
+
+    "src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts"
+  ],
+
+  "checks": [
+    "Traced the preview and off-state withdrawal route. Ran the coordinator UI, routes and wake-dispatch suites."
+  ]
+}

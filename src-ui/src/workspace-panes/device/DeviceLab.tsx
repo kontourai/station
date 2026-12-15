@@ -10,6 +10,7 @@ import { useMobileDeviceInventoryQuery } from '@kontourai/station-sdk/mobile-dev
 import { Select } from '@kontourai/ui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import {
@@ -18,12 +19,16 @@ import {
   PhoneGlyph,
   SettingsGlyph,
   TimeGlyph,
+  TrashGlyph,
 } from '../../components/icons/Glyph';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { Empty, ErrorState } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { DeviceThumbnail } from './DeviceThumbnail';
 import './DeviceLab.css';
+
+const loadLabScreen = () => import('./LabScreen');
 
 const providers = {
   local: [
@@ -32,6 +37,13 @@ const providers = {
     'Installed simulator name',
     '',
   ],
+  physical: [
+    'USB phone',
+    'Appium · Data stays on the phone',
+    'UDID or Android serial',
+    '',
+  ],
+  expo: ['Expo', 'EAS Simulator', 'Automatic', 'EAS project ID'],
   simlock: ['Simlock', 'Virtual device reservation', 'Device model', ''],
   browserstack: [
     'BrowserStack',
@@ -58,13 +70,14 @@ type Props = {
 type Command =
   | DeviceLabCommand
   | {
-      kind: 'launch' | 'screen';
+      kind: 'launch';
       slot: string;
       reservation: string;
-      tap?: { x: number; y: number };
     };
 type Ask = (title: string, message: string, command: Command) => void;
 const errors: Record<string, string> = {
+  keyring:
+    'Unlock the Station host’s keychain or check that a credential store is available.',
   gateway:
     'Remove existing Simlock accounts before changing the trusted gateway.',
   busy: 'This device is busy. Refresh to see who can claim it.',
@@ -120,6 +133,12 @@ export default function DeviceLab({ scope, projectSlug, onClose }: Props) {
     </Dialog>
   );
 }
+const views = [
+  ['Reservations', PhoneGlyph],
+  ['Usage', TimeGlyph],
+  ['Accounts', LockGlyph],
+  ['Providers', SettingsGlyph],
+] as const;
 function LabPanel({
   scope,
   project,
@@ -132,18 +151,14 @@ function LabPanel({
   onClose: () => void;
 }) {
   const inputId = useId();
-  const [page, setPage] = useState<'Reservations' | 'Accounts' | 'Providers'>(
-    'Reservations',
-  );
+  const [page, setPage] = useState<(typeof views)[number][0]>('Reservations');
   const [confirm, setConfirm] = useState<{
     title: string;
     message: string;
     command: Command;
   } | null>(null);
   const [gateway, setGateway] = useState('');
-  const [image, setImage] = useState<{ id: string; value: string } | null>(
-    null,
-  );
+  const [viewing, setViewing] = useState<string | null>(null);
   const url =
     scope.apiBase +
     '/api/mobile-devices/toolchain/lab' +
@@ -153,7 +168,7 @@ function LabPanel({
     queryFn: async ({ signal }) =>
       read<DeviceLabView>(await getJson(url, { requestScope: scope, signal })),
     retry: false,
-    refetchInterval: page === 'Reservations' ? 8000 : false,
+    refetchInterval: page === 'Reservations' || page === 'Usage' ? 8000 : false,
   });
   const action = useMutation({
     gcTime: 0,
@@ -169,10 +184,7 @@ function LabPanel({
         { requestScope: scope, maxResponseBytes: 9 * 1024 * 1024 },
         command,
       );
-      if (command.kind === 'screen') {
-        const { image } = await read<{ image: string }>(response);
-        setImage({ id: command.reservation, value: image });
-      } else if (command.kind === 'launch') {
+      if (command.kind === 'launch') {
         const { launch } = await read<{ launch: string }>(response);
         await openExternalLink(launch);
       } else {
@@ -222,14 +234,14 @@ function LabPanel({
         </Button>
       </div>
       <fieldset className="device-lab__tabs" aria-label="Device lab views">
-        {(['Reservations', 'Accounts', 'Providers'] as const).map((view) => {
+        {views.map(([view, Icon]) => {
           if (view === 'Providers' && !operator) return null;
-          const Icon =
-            view === 'Reservations'
-              ? TimeGlyph
-              : view === 'Accounts'
-                ? LockGlyph
-                : SettingsGlyph;
+          if (
+            view === 'Usage' &&
+            page !== 'Usage' &&
+            !slots.some((slot) => slot.usage)
+          )
+            return null;
           return (
             <Button
               key={view}
@@ -267,7 +279,11 @@ function LabPanel({
                 key={provider}
                 className="device-lab__row device-lab__provider"
               >
-                {provider === 'local' ? <PhoneGlyph /> : <GlobeGlyph />}
+                {provider === 'local' || provider === 'physical' ? (
+                  <PhoneGlyph />
+                ) : (
+                  <GlobeGlyph />
+                )}
                 <div>
                   <strong>{providers[provider][0]}</strong>
                   <small>{providers[provider][1]}</small>
@@ -305,7 +321,8 @@ function LabPanel({
             send={send}
           />
         )}
-        {page !== 'Providers' &&
+        {page === 'Usage' && slots.length > 0 && <Usage slots={slots} />}
+        {(page === 'Reservations' || page === 'Accounts') &&
           slots.map((slot) => {
             const mine =
               slot.owner === 'operator' ? operator : slot.granted || operator;
@@ -318,7 +335,18 @@ function LabPanel({
                   {providers[slot.provider][0]} ·{' '}
                   {slot.platform === 'ios' ? 'iOS' : 'Android'} ·{' '}
                   {slot.owner === 'operator' ? 'Operator' : 'Project'}{' '}
-                  {slot.provider === 'local' ? 'pool' : 'account'}
+                  {slot.provider === 'local'
+                    ? 'pool'
+                    : slot.provider === 'physical'
+                      ? 'phone'
+                      : 'account'}
+                  {page === 'Accounts' && slot.storage && (
+                    <small>
+                      {slot.storage === 'keyring'
+                        ? 'OS keychain'
+                        : 'Private file'}
+                    </small>
+                  )}
                   <small>
                     {slot.remainingMinutes} min left today · {slot.state}
                     {slot.waiting ? ` · ${slot.waiting} waiting` : ''}
@@ -326,6 +354,21 @@ function LabPanel({
                 </DeviceThumbnail>
                 {page === 'Accounts' ? (
                   <div className="device-lab__row">
+                    {slot.storage === 'file' && (
+                      <Button
+                        disabled={slot.state !== 'available'}
+                        onClick={() =>
+                          ask(
+                            'Move this key to the OS keychain?',
+                            'Station will need access to the host keychain for reservations and cleanup.',
+                            { kind: 'protect', slot: slot.id },
+                          )
+                        }
+                      >
+                        <LockGlyph />
+                        Move to keychain
+                      </Button>
+                    )}
                     {operator && slot.owner === 'operator' && project && (
                       <Button
                         onClick={() => {
@@ -333,6 +376,9 @@ function LabPanel({
                             kind: 'grant',
                             slot: slot.id,
                             enabled: !slot.granted,
+                            ...(slot.provider === 'physical'
+                              ? { confirmPersistent: true }
+                              : {}),
                           };
                           if (slot.granted)
                             ask(
@@ -345,9 +391,11 @@ function LabPanel({
                           else
                             ask(
                               `Share with ${project}?`,
-                              slot.provider === 'local'
-                                ? 'Project admins can reserve fresh devices on this Station.'
-                                : 'Project admins can spend minutes on this operator account. Credentials stay private.',
+                              slot.provider === 'physical'
+                                ? 'Project admins can see and control this phone. Data stays on it between Projects.'
+                                : slot.provider === 'local'
+                                  ? 'Project admins can reserve fresh devices on this Station.'
+                                  : 'Project admins can spend minutes on this operator account. Credentials stay private.',
                               cmd,
                             );
                         }}
@@ -357,6 +405,8 @@ function LabPanel({
                       </Button>
                     )}
                     <Button
+                      aria-label={`Remove ${slot.label}`}
+                      title={`Remove ${slot.label}`}
                       disabled={slot.state !== 'available'}
                       onClick={() =>
                         ask(
@@ -366,7 +416,7 @@ function LabPanel({
                         )
                       }
                     >
-                      Remove
+                      <TrashGlyph />
                     </Button>
                   </div>
                 ) : (
@@ -377,41 +427,39 @@ function LabPanel({
                       send={send}
                       ask={ask}
                       onClose={onClose}
+                      showScreen={
+                        project && slot.reservation?.id !== viewing
+                          ? () => setViewing(slot.reservation?.id ?? null)
+                          : undefined
+                      }
                     />
-                    {image &&
-                      image.id === slot.reservation?.id &&
+                    {project &&
+                      viewing &&
+                      viewing === slot.reservation?.id &&
                       slot.state === 'active' && (
-                        <button
-                          className="device-lab__screen"
-                          type="button"
-                          aria-label="Tap remote screen"
-                          onClick={(e) => {
-                            const img = e.currentTarget.querySelector('img');
-                            if (!img || !e.detail) return;
-                            const rect = img.getBoundingClientRect();
-                            send({
-                              kind: 'screen',
-                              slot: slot.id,
-                              reservation: image.id,
-                              tap: {
-                                x: (e.clientX - rect.left) / rect.width,
-                                y: (e.clientY - rect.top) / rect.height,
-                              },
-                            });
+                        <LazyBoundary
+                          key={viewing}
+                          load={loadLabScreen}
+                          pending={
+                            <SkeletonBlock
+                              count={1}
+                              label="Opening device screen"
+                            />
+                          }
+                          componentProps={{
+                            scope,
+                            url,
+                            slot,
+                            onClose: () => setViewing(null),
                           }}
-                        >
-                          <img
-                            alt="Remote device screenshot"
-                            src={`data:image/png;base64,${image.value}`}
-                          />
-                        </button>
+                        />
                       )}
                   </>
                 )}
               </section>
             );
           })}
-        {page === 'Reservations' && !slots.length && (
+        {(page === 'Reservations' || page === 'Usage') && !slots.length && (
           <Empty
             variant="prominent"
             icon={<PhoneGlyph />}
@@ -442,7 +490,9 @@ function LabPanel({
           message={confirm.message}
           confirmLabel={
             confirm.command.kind === 'reserve'
-              ? 'Reserve and charge'
+              ? confirm.command.confirmPersistent
+                ? 'Reserve phone'
+                : 'Reserve and charge'
               : 'Confirm'
           }
           onCancel={() => setConfirm(null)}
@@ -455,22 +505,71 @@ function LabPanel({
     </div>
   );
 }
+function Usage({ slots }: { slots: Slot[] }) {
+  return (
+    <>
+      <div>
+        <strong>Minutes requested today</strong>
+        <small>Resets at midnight UTC. Provider charges may differ.</small>
+      </div>
+      {slots.map(
+        ({ id, label, platform, provider, usage, remainingMinutes }) => {
+          if (!usage)
+            return <small key={id}>{label} · Usage unavailable</small>;
+          const left = `${remainingMinutes} of ${usage.dailyMinutes} min left`;
+          const other =
+            usage.dailyMinutes -
+            remainingMinutes -
+            usage.projects.reduce((sum, row) => sum + row.minutes, 0);
+          return (
+            <section key={id} aria-label={label}>
+              <DeviceThumbnail device={{ name: label, platform }}>
+                {providers[provider][0]} · {left}
+              </DeviceThumbnail>
+              <AllowanceMeter
+                label={label}
+                leftText={left}
+                left={(100 * remainingMinutes) / usage.dailyMinutes}
+              />
+              {usage.projects.map(({ slug, minutes }) => (
+                <div className="device-lab__row" key={slug}>
+                  <span>{slug}</span>
+                  <strong>{minutes} min</strong>
+                </div>
+              ))}
+              {other > 0 && (
+                <div className="device-lab__row">
+                  <span>Other usage</span>
+                  <strong>{other} min</strong>
+                </div>
+              )}
+            </section>
+          );
+        },
+      )}
+    </>
+  );
+}
+
 function Reservation({
   slot,
   enabled,
   send,
   ask,
+  showScreen,
   onClose,
 }: {
   slot: Slot;
   enabled: boolean;
   send: (cmd: Command) => void;
   ask: Ask;
+  showScreen: (() => void) | undefined;
   onClose: () => void;
 }) {
   const [minutes, setMinutes] = useState(slot.remainingMinutes < 15 ? 5 : 15);
   const { id, provider, position, reservation: r } = slot;
   const local = provider === 'local';
+  const physical = provider === 'physical';
   if (r) {
     const view = () => {
       if (slot.state === 'blocked' && !local && slot.allowReconcile)
@@ -479,7 +578,9 @@ function Reservation({
             onClick={() =>
               ask(
                 'Confirm provider cleanup?',
-                'Only confirm after verifying in the provider console that the session has ended and billing has stopped.',
+                physical
+                  ? 'Verify that the Appium session ended before letting another Project use the phone.'
+                  : 'Only confirm after verifying in the provider console that the session has ended and billing has stopped.',
                 { kind: 'reconcile', slot: id, reservation: r.id },
               )
             }
@@ -499,14 +600,18 @@ function Reservation({
             Open AWS device
           </Button>
         );
-      if (provider === 'sauce' || provider === 'browserstack')
+      if (
+        showScreen &&
+        ['sauce', 'browserstack', 'physical', 'simlock', 'expo'].includes(
+          provider,
+        )
+      )
         return (
           <Button
-            onClick={() =>
-              send({ kind: 'screen', slot: id, reservation: r.id })
-            }
+            disabled={provider === 'expo' && r.status !== 'IN_PROGRESS'}
+            onClick={showScreen}
           >
-            Refresh screen
+            View screen
           </Button>
         );
       return null;
@@ -530,7 +635,9 @@ function Reservation({
               `Return ${slot.label}?`,
               local
                 ? 'The disposable device and its data will be deleted.'
-                : 'The provider session or test will end.',
+                : physical
+                  ? 'This ends Appium control. The phone keeps its data.'
+                  : 'The provider session or test will end.',
               { kind: 'return', slot: id, reservation: r.id },
             )
           }
@@ -569,18 +676,21 @@ function Reservation({
                 kind: 'reserve',
                 slot: id,
                 minutes,
-                confirmCharge: !local,
+                confirmCharge: !local && !physical,
+                ...(physical ? { confirmPersistent: true } : {}),
               };
               if (local) send(cmd);
               else
                 ask(
                   `Reserve ${slot.label}?`,
-                  providers[provider][1] +
-                    ' · ' +
-                    minutes +
-                    ' minutes on the ' +
-                    slot.owner +
-                    ' account. Provider charges may apply.',
+                  physical
+                    ? 'Other Projects may see data you leave on the phone. Use test accounts only.'
+                    : providers[provider][1] +
+                        ' · ' +
+                        minutes +
+                        ' minutes on the ' +
+                        slot.owner +
+                        ' account. Provider charges may apply.',
                   cmd,
                 );
             }}
@@ -612,7 +722,9 @@ function AccountForm({
   send: (cmd: Command) => void;
 }) {
   const inputId = useId();
-  const choices = data.enabled.filter((p) => p !== 'local' || data.operator);
+  const choices = data.enabled.filter(
+    (p) => (p !== 'local' && p !== 'physical') || data.operator,
+  );
   const [selected, select] = useState<DeviceLabProvider>();
   const provider =
     selected && choices.includes(selected) ? selected : choices[0];
@@ -632,7 +744,9 @@ function AccountForm({
       </p>
     );
   const local = provider === 'local';
-  const cloud = !local && provider !== 'simlock';
+  const phone = provider === 'physical';
+  const remote = !local && !phone;
+  const cloud = remote && provider !== 'simlock' && provider !== 'expo';
   const platform = provider === 'firebase' || !ios ? 'android' : 'ios';
   const [name, detail, model, app] = providers[provider];
   return (
@@ -649,12 +763,25 @@ function AccountForm({
           label: value('label'),
           username: value('username'),
           secret: value('secret'),
-          model: local && platform === 'android' ? 'Android' : value('model'),
+          model:
+            provider === 'expo'
+              ? 'auto'
+              : local && platform === 'android'
+                ? 'Android'
+                : value('model'),
           app: value('app'),
           dailyMinutes: Number(value('minutes')),
         };
         send({
           kind: 'connect',
+          ...(remote
+            ? {
+                storage:
+                  value('storage') === 'file'
+                    ? ('file' as const)
+                    : ('keyring' as const),
+              }
+            : {}),
           owner: value('owner') === 'project' ? 'project' : 'operator',
           account,
         });
@@ -676,17 +803,19 @@ function AccountForm({
           ))}
         </Select>
       </label>
-      <label htmlFor={`${inputId}-Account-owner`}>
-        Account owner
-        <Select
-          id={`${inputId}-Account-owner`}
-          name="owner"
-          defaultValue={local || !project ? 'operator' : 'project'}
-        >
-          {data.operator && <option value="operator">Operator</option>}
-          {!local && project && <option value="project">{project}</option>}
-        </Select>
-      </label>
+      {remote && (
+        <label htmlFor={`${inputId}-Account-owner`}>
+          Account owner
+          <Select
+            id={`${inputId}-Account-owner`}
+            name="owner"
+            defaultValue={!project ? 'operator' : 'project'}
+          >
+            {data.operator && <option value="operator">Operator</option>}
+            {project && <option value="project">{project}</option>}
+          </Select>
+        </label>
+      )}
       <label>
         Display name
         <input name="label" required placeholder={name} maxLength={80} />
@@ -723,13 +852,30 @@ function AccountForm({
         ) : (
           <small>Uses the newest installed Android system image.</small>
         )
-      ) : (
+      ) : provider === 'expo' ? null : (
         <label>
           {model}
           <input name="model" required />
         </label>
       )}
-      {cloud && (
+      {phone && (
+        <div className="device-lab__setup">
+          <strong>Use a dedicated test phone.</strong>
+          <small>
+            {platform === 'ios'
+              ? 'Trust this Mac, turn on developer mode and sign WebDriverAgent in Xcode.'
+              : 'Turn on USB debugging and approve this computer.'}
+          </small>
+          <small>
+            Start the server with the driver for{' '}
+            {platform === 'ios' ? 'XCUITest' : 'UiAutomator2'}.
+          </small>
+          <small>
+            <code>appium --address 127.0.0.1 --port 4723</code>
+          </small>
+        </div>
+      )}
+      {(cloud || provider === 'expo') && (
         <label>
           {app}
           <input name="app" required />
@@ -745,21 +891,36 @@ function AccountForm({
           <input name="username" required />
         </label>
       )}
-      {!local && (
+      {remote && (
         <label>
           {provider === 'aws'
             ? 'Secret access key'
             : provider === 'firebase'
               ? 'OAuth access token'
-              : provider === 'simlock'
-                ? 'Agent token'
-                : 'Access key'}
+              : provider === 'expo'
+                ? 'Expo access token'
+                : provider === 'simlock'
+                  ? 'Agent token'
+                  : 'Access key'}
           <input
             name="secret"
             type="password"
             autoComplete="new-password"
             required
           />
+        </label>
+      )}
+      {remote && (
+        <label htmlFor={`${inputId}-storage`}>
+          Save credential in
+          <Select
+            id={`${inputId}-storage`}
+            name="storage"
+            defaultValue="keyring"
+          >
+            <option value="keyring">OS keychain</option>
+            <option value="file">Private file on host</option>
+          </Select>
         </label>
       )}
       <label>
@@ -776,11 +937,13 @@ function AccountForm({
       <small>
         {local
           ? 'Fresh storage each time. Returns after five idle minutes.'
-          : detail +
-            ' · Credentials stay on this Station. Saving starts nothing.'}
+          : phone
+            ? 'Returning the phone leaves all data intact.'
+            : detail +
+              ' · Credentials stay on this Station. Saving starts nothing.'}
       </small>
       <Button variant="primary" type="submit">
-        {local ? 'Create pool' : 'Save account'}
+        {local ? 'Create pool' : phone ? 'Add phone' : 'Save account'}
       </Button>
     </form>
   );

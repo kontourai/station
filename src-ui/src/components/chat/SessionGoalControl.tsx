@@ -117,7 +117,7 @@ function GoalSurface({
     maximumFractionDigits: 1,
   });
   return (
-    <section className="chat-settings-modal__section" aria-label="Session goal">
+    <section className="chat-settings__section" aria-label="Session goal">
       <h4>Session goal</h4>
       {query.isFetching || query.isPending ? (
         <SkeletonBlock count={1} label="Loading goal" />
@@ -213,7 +213,7 @@ function GoalSurface({
                   />
                 </>
               )}
-              <div className="chat-settings-modal__control">
+              <div className="chat-settings__control">
                 <Button
                   type="submit"
                   disabled={mutation.isPending || !objective.trim()}

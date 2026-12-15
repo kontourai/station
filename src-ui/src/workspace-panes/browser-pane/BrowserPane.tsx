@@ -843,7 +843,8 @@ function BrowserSessionPane({
     'none' | 'sessions' | 'console' | 'network'
   >('none');
   const [addressFocused, setAddressFocused] = useState(false);
-  const artifactsEnabled = useSurfaceVisibilityFlags().has('browser-artifacts');
+  const flags = useSurfaceVisibilityFlags();
+  const artifactsEnabled = flags.has('browser-artifacts');
   const paneRef = useRef<HTMLDivElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const shortcutStore = useOptionalKeyboardShortcuts();
@@ -862,6 +863,7 @@ function BrowserSessionPane({
   }, [floating, browserSessionId, floatVersion]);
   const floatAvailable = useFloatHostAvailable();
   const [draft, setDraft] = useState<string | null>(null);
+  const draftRevision = useRef(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const record = session.data;
   const generation = record?.generation;
@@ -946,11 +948,11 @@ function BrowserSessionPane({
     });
   };
   const navigate = useMutation({
-    mutationFn: (url: string) =>
+    mutationFn: ({ url }: { url: string; revision: number }) =>
       api.navigate(browserSessionId, browserAddressInput(url), generation),
-    onSuccess: (result) => {
+    onSuccess: (result, { revision }) => {
       apply(result.session);
-      setDraft(null);
+      if (draftRevision.current === revision) setDraft(null);
       setNotice(
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
@@ -959,7 +961,7 @@ function BrowserSessionPane({
             : null,
       );
     },
-    onError: (error, url) => setNotice(describeBrowserFailure(error, url)),
+    onError: (error, { url }) => setNotice(describeBrowserFailure(error, url)),
   });
   const history = useMutation({
     mutationFn: (
@@ -1177,6 +1179,11 @@ function BrowserSessionPane({
       view: 'advanced',
       highlight: 'browser-project-settings',
       project: projectSlug,
+    });
+  const openCaptureSetup = () =>
+    navigationStore.navigate('/settings', {
+      view: 'advanced',
+      highlight: 'feature-previews',
     });
   const changeZoom = (direction: -1 | 0 | 1) => {
     if (!canDriveLive || zoom.isPending) return;
@@ -1493,7 +1500,7 @@ function BrowserSessionPane({
     // Put a phone's keyboard away: it covers the page being opened.
     addressRef.current?.blur();
     const value = (draft ?? record?.url ?? '').trim();
-    navigate.mutate(value);
+    navigate.mutate({ url: value, revision: draftRevision.current });
   };
 
   /**
@@ -1721,8 +1728,7 @@ function BrowserSessionPane({
   // touch-first tablet with a hardware keyboard loses the hint too.
   const shortcutHint = (shortcut: { label: string; aria: string }) =>
     coarsePointer ? {} : { hint: shortcut.label, hintKeys: shortcut.aria };
-  const menuItems: PaneMenuItem[] = [
-    { kind: 'heading', id: 'capture', label: 'Capture' },
+  const captureItems: PaneMenuItem[] = [
     {
       kind: 'action',
       id: 'screenshot',
@@ -1751,7 +1757,26 @@ function BrowserSessionPane({
             onSelect: recording.toggle,
           },
         ]
-      : []),
+      : [
+          {
+            kind: 'action' as const,
+            id: 'annotation-setup',
+            label: 'Set up annotation…',
+            glyph: <EditGlyph />,
+            hint: 'Browser artifacts',
+            onSelect: openCaptureSetup,
+          },
+          {
+            kind: 'action' as const,
+            id: 'recording-setup',
+            label: 'Set up recording…',
+            glyph: <RecordGlyph />,
+            hint: 'Browser artifacts',
+            onSelect: openCaptureSetup,
+          },
+        ]),
+  ];
+  const menuItems: PaneMenuItem[] = [
     // Zoom, appearance and viewport are the page's, not this pane's: one
     // page is streamed to every viewer and read by agents. Each viewer's own
     // fit and pinch zoom live in the live view and change nothing shared.
@@ -1959,17 +1984,24 @@ function BrowserSessionPane({
               title={record?.url}
               value={draft ?? (blank ? '' : (record?.url ?? ''))}
               placeholder="Search or enter an address"
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                draftRevision.current += 1;
+                setDraft(event.target.value);
+              }}
               onFocus={(event) => {
                 setAddressFocused(true);
                 const input = event.currentTarget;
-                requestAnimationFrame(() => input.select());
+                requestAnimationFrame(() => {
+                  if (input.ownerDocument.activeElement === input)
+                    input.select();
+                });
               }}
               onBlur={() => setAddressFocused(false)}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.preventDefault();
                   event.stopPropagation();
+                  draftRevision.current += 1;
                   setDraft(null);
                   event.currentTarget.blur();
                 }
@@ -2045,6 +2077,13 @@ function BrowserSessionPane({
           </IconButton>
         )}
         <PaneOverflowMenu
+          label="Capture page"
+          triggerLabel="Capture"
+          items={captureItems}
+        >
+          <CameraGlyph />
+        </PaneOverflowMenu>
+        <PaneOverflowMenu
           label={
             errors > 0
               ? `More browser actions, ${errors} new console ${errors === 1 ? 'error' : 'errors'}`
@@ -2109,6 +2148,7 @@ function BrowserSessionPane({
         record &&
         generation !== undefined ? (
           <BrowserAnnotationFlow
+            feedbackEnabled={artifactsEnabled && flags.has('draft-references')}
             key={`${browserSessionId}:${generation}:${record.url}:${record.viewport.width}:${record.viewport.height}:${record.zoomFactor ?? 1}`}
             stageRef={stageRef}
             record={record}

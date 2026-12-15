@@ -450,7 +450,7 @@ const tables = (db: DatabaseSync) =>
 const version = (db: DatabaseSync) =>
   Number(db.prepare('PRAGMA user_version').get()?.user_version);
 
-describe('Project room schema version 2 migration', () => {
+describe('Project room message activity migration', () => {
   it('upgrades a version-1 file in place: history is untouched and messages take reactions, edits and deletes', () => {
     const home = makeTempDir('project-room-v1-');
     const fixture = writeVersion1Fixture(home);
@@ -487,7 +487,7 @@ describe('Project room schema version 2 migration', () => {
     }
     const db = openPrivateSqlite(roomsPath(home), 'Project rooms');
     try {
-      expect(version(db)).toBe(2);
+      expect(version(db)).toBe(4);
       expect(tables(db)).toEqual(
         expect.arrayContaining([
           'project_room_activity',
@@ -499,7 +499,7 @@ describe('Project room schema version 2 migration', () => {
     } finally {
       db.close();
     }
-    // Reopening a version-2 file only reads.
+    // Reopening a current file only reads.
     const again = createProjectRoomRuntime(home);
     try {
       expect(again.store.history(scope).messages[1]?.text).toBe(

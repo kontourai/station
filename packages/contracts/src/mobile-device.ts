@@ -232,6 +232,8 @@ export interface DeviceHostSummary {
 /** A Lab slot is either a disposable local template or a single provider allocation. */
 export type DeviceLabProvider =
   | 'local'
+  | 'physical'
+  | 'expo'
   | 'simlock'
   | 'browserstack'
   | 'sauce'
@@ -259,16 +261,28 @@ export type DeviceLabCommand =
   | {
       kind: 'connect';
       account: DeviceLabAccount;
+      storage?: 'file' | 'keyring';
       owner: 'operator' | 'project';
     }
-  | { kind: 'grant'; slot: string; enabled: boolean }
-  | { kind: 'reserve'; slot: string; minutes: number; confirmCharge: boolean }
+  | {
+      kind: 'grant';
+      slot: string;
+      enabled: boolean;
+      confirmPersistent?: boolean;
+    }
+  | {
+      kind: 'reserve';
+      slot: string;
+      minutes: number;
+      confirmCharge: boolean;
+      confirmPersistent?: boolean;
+    }
   | {
       kind: 'return' | 'retry' | 'reconcile';
       slot: string;
       reservation: string;
     }
-  | { kind: 'disconnect' | 'leave' | 'queue'; slot: string };
+  | { kind: 'protect' | 'disconnect' | 'leave' | 'queue'; slot: string };
 
 export interface DeviceLabView {
   operator: boolean;
@@ -280,9 +294,15 @@ export interface DeviceLabView {
     provider: DeviceLabProvider;
     platform: MobileDevicePlatform;
     owner: 'operator' | 'project';
+    storage?: 'file' | 'keyring';
     granted: boolean;
     allowReconcile: boolean;
     remainingMinutes: number;
+    /** Today's requested minutes. Project views omit other Projects' rows. */
+    usage?: {
+      dailyMinutes: number;
+      projects: Array<{ slug: string; minutes: number }>;
+    };
     state: 'available' | 'starting' | 'active' | 'cleaning' | 'blocked';
     waiting: number;
     position: number;

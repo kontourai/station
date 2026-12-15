@@ -1,0 +1,11 @@
+{
+  "revision": "ed6b0fd9edaf23ba874a33332d9f1a5bfd2d10b0",
+
+  "notes": [
+    {"path":"README.md","note":"At ed6b0fd9ed checked the optional sharing and role limits in README, the adapter contract link in Integrating Station and the setup link in Getting Started. The guide explains when simultaneous browser account checks share one session read. Provider configuration, Project permissions, verified identity and setup requirements are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"At ed6b0fd9ed checked the optional sharing and role limits in README, the adapter contract link in Integrating Station and the setup link in Getting Started. The guide explains when simultaneous browser account checks share one session read. Provider configuration, Project permissions, verified identity and setup requirements are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"At ed6b0fd9ed checked the optional sharing and role limits in README, the adapter contract link in Integrating Station and the setup link in Getting Started. The guide explains when simultaneous browser account checks share one session read. Provider configuration, Project permissions, verified identity and setup requirements are unchanged.","inputs":["docs/guides/deployment-authentication.md"]}
+  ]
+}

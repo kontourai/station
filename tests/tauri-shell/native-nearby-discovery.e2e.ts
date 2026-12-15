@@ -106,7 +106,7 @@ async function clickButton(driver: DirectWebDriver, text: string) {
             (button) =>
               button.textContent?.trim() === label ||
               button
-                .querySelector('.add-machine-modal__option-title')
+                .querySelector('.machine-goal-picker__option-title')
                 ?.textContent?.trim() === label,
           );
           if (!button) return null;

@@ -59,10 +59,13 @@ function setup() {
     },
   });
   const request = (actor: string, slug: string, body?: unknown) =>
-    app.request(`/toolchain/lab?projectSlug=${slug}`, {
-      headers: { actor },
-      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
-    });
+    app.request(
+      slug ? `/toolchain/lab?projectSlug=${slug}` : '/toolchain/lab',
+      {
+        headers: { actor },
+        ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+      },
+    );
   return {
     request,
     enable: () => {
@@ -167,13 +170,52 @@ test('operator opt-in lets an admin add BYOK with no shares and choose a separat
   expect(shares.list('id-alpha')).toEqual([]);
   expect((await op({ kind: 'grant', slot, enabled: false })).status).toBe(200);
   expect(driver.release).toHaveBeenCalledOnce();
+  const grant = { kind: 'grant', slot, enabled: true };
+  expect((await request('operator', 'beta', grant)).status).toBe(200);
+  const beta = await request('admin-id-beta', 'beta', {
+    ...reserve,
+    minutes: 10,
+  });
+  expect(await beta.json()).toMatchObject({
+    data: {
+      slots: [
+        {
+          remainingMinutes: 15,
+          usage: {
+            dailyMinutes: 30,
+            projects: [{ slug: 'beta', minutes: 10 }],
+          },
+        },
+      ],
+    },
+  });
+  const station = await request('operator', '');
+  expect(await station.json()).toMatchObject({
+    data: {
+      slots: [
+        { owner: 'project' },
+        {
+          usage: {
+            dailyMinutes: 30,
+            projects: [
+              { slug: 'alpha', minutes: 5 },
+              { slug: 'beta', minutes: 10 },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  expect(await (await admin()).json()).toMatchObject({
+    data: { slots: [{ owner: 'project', usage: { projects: [] } }] },
+  });
 });
 
 test('provider failures cannot include private error details in a reservation response', async () => {
   const { request, enable, driver } = setup();
   enable();
   const op = (body: unknown) => request('operator', 'alpha', body);
-  const admin = (body: unknown) => request('admin-id-alpha', 'alpha', body);
+  const admin = (body?: unknown) => request('admin-id-alpha', 'alpha', body);
   await op({
     kind: 'policy',
     provider: 'browserstack',
@@ -194,4 +236,119 @@ test('provider failures cannot include private error details in a reservation re
   expect(driver.create).toHaveBeenCalledOnce();
   expect(failed.status).toBe(409);
   expect(await failed.json()).toEqual({ success: false, code: 'start' });
+  expect(await (await admin()).json()).toMatchObject({
+    data: {
+      slots: [
+        {
+          remainingMinutes: 25,
+          usage: {
+            projects: [{ slug: 'alpha', minutes: 5 }],
+          },
+        },
+      ],
+    },
+  });
+});
+test('phone setup accepts only an operator-specified hardware identifier and rejects an emulator or a client endpoint', async () => {
+  const { enable, request } = setup();
+  enable();
+  const op = (body: unknown) => request('operator', 'alpha', body);
+  await op({
+    kind: 'policy',
+    provider: 'physical',
+    enabled: true,
+    gateway: '',
+  });
+  const phone = {
+    ...account,
+    provider: 'physical',
+    model: 'TEST1234',
+    app: '',
+    username: '',
+    secret: '',
+  };
+  const connect = { kind: 'connect', owner: 'operator', account: phone };
+  expect(
+    (await request('admin-id-alpha', 'alpha', { ...connect, owner: 'project' }))
+      .status,
+  ).toBe(403);
+  for (const fields of [
+    { model: 'emulator-5554' },
+    { endpoint: 'http://other.example' },
+    { secret: 'hidden' },
+    { platform: 'ios', model: 'not-a-udid' },
+  ]) {
+    expect(
+      (await op({ ...connect, account: { ...phone, ...fields } })).status,
+    ).toBe(400);
+  }
+  const result = await op(connect);
+  expect(result.status).toBe(200);
+  expect(await result.text()).not.toContain(phone.model);
+});
+test('only the reserving Project can open a binary viewer and its cancellation reaches Simlock', async () => {
+  const { enable, request } = setup();
+  enable();
+  const admin = (body: unknown) => request('admin-id-alpha', 'alpha', body);
+  await request('operator', 'alpha', {
+    kind: 'policy',
+    provider: 'simlock',
+    enabled: true,
+    gateway: 'https://simlock.example',
+  });
+  const connected = await admin({
+    kind: 'connect',
+    owner: 'project',
+    account: { ...account, provider: 'simlock', username: '', app: '' },
+  });
+  const slot = (
+    (await connected.json()) as { data: { slots: [{ id: string }] } }
+  ).data.slots[0].id;
+  const reserved = await admin({
+    kind: 'reserve',
+    slot,
+    minutes: 5,
+    confirmCharge: true,
+  });
+  const reservation = (
+    (await reserved.json()) as {
+      data: { slots: [{ reservation: { id: string } }] };
+    }
+  ).data.slots[0].reservation.id;
+  const cmd = { kind: 'stream', slot, reservation };
+  let aborted = false;
+  const upstream = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url, init) => {
+      if (String(url).endsWith('remote-session'))
+        return Response.json({
+          request: {
+            id: 'remote-session',
+            state: 'granted',
+            lease: { id: 'one' },
+          },
+        });
+      init?.signal?.addEventListener('abort', () => {
+        aborted = true;
+      });
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(Uint8Array.of(0, 0, 0, 1, 7));
+          },
+        }),
+      );
+    });
+  try {
+    expect((await request('admin-id-beta', 'beta', cmd)).status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+    const response = await admin(cmd);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const reader = response.body!.getReader();
+    expect((await reader.read()).value).toEqual(Uint8Array.of(0, 0, 0, 1, 7));
+    await reader.cancel();
+    expect(aborted).toBe(true);
+  } finally {
+    upstream.mockRestore();
+  }
 });

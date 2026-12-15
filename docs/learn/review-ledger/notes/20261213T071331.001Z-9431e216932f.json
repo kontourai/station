@@ -1,0 +1,129 @@
+{
+  "revision": "e3172ccb7c67d290f0f625a9a6a624f604969263",
+
+  "notes": [
+    {"path":"README.md","note":"Checked onboarding and Project invitation guidance against the new optional review. Explicit publication and Project-wide member access remain required, and default-off sharing steps remain valid.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/architecture.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged. Checked the narrow-screen positioning rules scoped to the Task Share menu in the header action row. Closed menu, saved document, onboarding, connection and workspace views retain their previous layout.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/answer-share-permalinks.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/browser-preview-host-spike.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/channel-home-authority.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/local-bootstrap-token.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/operator-device-access.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the narrow-screen positioning rules scoped to the Task Share menu in the header action row. Closed menu, saved document, onboarding, connection and workspace views retain their previous layout.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/survey-flow-review.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared API and runtime changes. Only the shared-work PUT can consult Project administration for a supplied review. No terminal endpoint, PTY lifecycle or transport change.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Task workspace and Project terminology against the optional sharing review. No new domain entity, role or persistent share type.","inputs":["docs/glossary.md","docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the Task collaboration row adds audience review and its member-list prerequisite. Agent efficiency controls and defaults are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced the gated private Task action, Project administration read, host recheck before PUT, and subsequent Project invitation. Clarified present and future viewers, human history, role authority and private data boundaries.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/projects/project-shared-tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/project-shared-task-service.ts","src-ui/src/components/people/InvitationScope.tsx","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/deployment.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the task-collaboration registry, UI flag and reviewed publication path. The opt-in UI adds the check without changing membership, room permission or existing shares.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the SDK, HTTP and contracts changes against the integration guide. An optional operator precondition adds no integration requirement for existing consumers or new external authority.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the PUT-only guarded review and host authority. The remote and lab claims concern read access. List, history, document and connection permissions are unchanged.","inputs":["docs/guides/local-collaboration-lab.md","src-server/routes/projects/project-shared-tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/project-shared-task-service.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the PUT-only guarded review and host authority. The remote and lab claims concern read access. List, history, document and connection permissions are unchanged.","inputs":["docs/guides/machine-relationships.md","src-server/routes/projects/project-shared-tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/project-shared-task-service.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged. Checked the narrow-screen positioning rules scoped to the Task Share menu in the header action row. Closed menu, saved document, onboarding, connection and workspace views retain their previous layout.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/guides/work-board-security.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the narrow-screen positioning rules scoped to the Task Share menu in the header action row. Closed menu, saved document, onboarding, connection and workspace views retain their previous layout.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Verified that Task collaboration retains its existing default and UI preview ownership. The new audience check does not change campaign scope or establish broader live acceptance.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the shared-work PUT route schema, operator and member-administration checks and stale snapshot refusal against the SDK to SQLite route test. Existing identity-only and bodyless forms and room admission remain available.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/reference/config.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked ProjectTaskShareExpectation and projectTaskShareReview against the host and SDK. Only publication accepts the optional snapshot. The Task identity, revocation precondition and shared read projections are unchanged.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the guest browser spec against the stacked-header CSS and dialog. It asserts menu bounds and audience at desktop and phone widths in both themes, sends a reviewed PUT by keyboard, invites a guest and exercises revocation. Local synthetic accounts only.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the client parser and reviewed request through the mounted shared Task route. Documented the optional review, actor and title checks, sorted viewer revisions, pending IDs and refusal on older hosts without an unreviewed retry.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/project-shared-tasks.ts","src-server/routes/projects/project-shared-tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/project-shared-task-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/reference/session-api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the PUT-only guarded review and host authority. The remote and lab claims concern read access. List, history, document and connection permissions are unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/projects/project-shared-tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/project-shared-task-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked onboarding and Project invitation guidance against the new optional review. Explicit publication and Project-wide member access remain required, and default-off sharing steps remain valid.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/user/pull-request-guides.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed the default-off Task collaboration entry now advertises Review audience, with Project administration required. The registry does not change the permissions of a room.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/user/workspace-checkpoints.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["examples/mcp-ui-demo/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["examples/station-sessions-mcp/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the optional reviewed publication input in the existing shared Task subpath. No packaging, import ownership or compatibility requirement changes.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK guidance for optional audience review. Existing subpath, caller obligations for authority and package ownership are preserved.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the narrow-screen positioning rules scoped to the Task Share menu in the header action row. Closed menu, saved document, onboarding, connection and workspace views retain their previous layout.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Inspected the runtime registration diff. Only the shared Task authority gains a request-scoped Project administration read for reviewed publication. Other route handlers, transport, sign-in and step-up screens are unchanged.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

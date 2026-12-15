@@ -22,6 +22,7 @@ import {
   type HtmlReplyReference,
   isHtmlReplyPublication,
 } from '@kontourai/station-contracts/html-reply';
+import { MARKDOWN_FOLDER_ADAPTER_ID } from '@kontourai/station-contracts/knowledge-store';
 import {
   pairingApprovalCopy,
   pairingUpgradeCopy,
@@ -75,6 +76,7 @@ import { createDeviceToolsRoutes } from '../../routes/device-tools.js';
 import { createHomeTransferRoomRoutes } from '../../routes/environments/home-transfer-room-routes.js';
 import { createLiveSurfaceRoutes } from '../../routes/live-surface.js';
 import { createEngineOAuthProxyRoutes } from '../../routes/mcp/engine-oauth-proxy-route.js';
+import { createPluginToolGatewayRoutes } from '../../routes/mcp/plugin-tool-gateway-route.js';
 import { createAccountPreferencesRoutes } from '../../routes/me/account-preferences.js';
 import { createCustomAppearanceRoutes } from '../../routes/me/custom-appearance.js';
 import { createPersonNotificationRoutes } from '../../routes/me/person-notifications.js';
@@ -347,6 +349,10 @@ import {
 } from '../request-read-authority-context.js';
 import { createProjectRoomAccess } from './project-room-access.js';
 import { projectRoomAgentExecution } from './project-room-agent-runtime.js';
+import {
+  createProjectRoomContinuity,
+  createProjectRoomContinuityRoutes,
+} from './project-room-continuity.js';
 import { composeProjectRoomCoordinatorRuntime } from './project-room-coordinator-runtime.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
@@ -481,6 +487,7 @@ import type { IPtyAdapter } from '../../domain/pty-adapter.js';
 import { resolveEffectiveAppSetting } from '../../domain/settings-effective.js';
 import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapter-registry.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
+import { createMarkdownFolderDescriptor } from '../../knowledge-store/adapters/markdown-folder.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import {
@@ -552,6 +559,7 @@ import { createConsentNativeRoutes } from '../../routes/consent/consent-native-r
 import { createHomeAuthorityRoutes } from '../../routes/environments/home-authority-routes.js';
 import { createPeerChatRoutes } from '../../routes/environments/peer-chat-routes.js';
 import { createPeerCredentialRoutes } from '../../routes/environments/peer-credential-routes.js';
+import { createPeerReadinessRoutes } from '../../routes/environments/peer-readiness-routes.js';
 import {
   createDiffCommentRoutes,
   createDiffCommentsAggregateRoutes,
@@ -1017,6 +1025,7 @@ import { inspectStandingAgentPeer } from '../../services/orchestration/standing-
 import {
   StandingAgentError,
   StandingAgentsService,
+  standingAgentHomeProject,
   standingAgentRoutineTurnKey,
   standingAgentSetupMessage,
 } from '../../services/orchestration/standing-agents-service.js';
@@ -1703,6 +1712,13 @@ export interface ConfigureRuntimeRoutesContext {
   featurePreviews: FeaturePreviewRegistry;
   pluginBrowserRecovery?: PluginBrowserRecovery;
   pluginOperationalContributions?: PluginOperationalContributions;
+  pluginGatewaySource?: (
+    slug: string,
+    id: string,
+  ) => Promise<
+    | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
+    | undefined
+  >;
   localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
@@ -3494,7 +3510,10 @@ export function configureRuntimeRoutes(
         context.configLoader.getProjectHomeDir(),
         process.env[HOME_AUTHORITY_DATABASE_ENV],
       ),
-      { peers: peerCredentialStore },
+      {
+        peers: peerCredentialStore,
+        preview: context.featurePreviews.stationFleet,
+      },
     ),
   );
   // Shared resolver keeps project and Registry catalog projections identical.
@@ -3855,6 +3874,8 @@ export function configureRuntimeRoutes(
   // acting for no one.
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
+  if (context.pluginGatewaySource)
+    context.app.route('', createPluginToolGatewayRoutes());
   context.app.route('', createEngineOAuthProxyRoutes());
   context.app.route(
     '',
@@ -4166,12 +4187,8 @@ export function configureRuntimeRoutes(
     },
     readDownloadPolicy: async () =>
       (await context.configLoader.loadAppConfig()).serverUpdateDownloadPolicy,
-    // Every session's active-turn state, ephemeral ones included: what the
-    // restart would stop, not what any reader may list.
-    listRunningTurns: async () =>
-      context.orchestrationService
-        .listActiveTurnThreadIds()
-        .map((sessionId) => ({ sessionId })),
+    reserveIdleRestart: async () =>
+      context.orchestrationService.reserveIdleRestart(),
     subscribe: (listener) => context.eventBus.subscribe(listener),
     publish: (state) =>
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
@@ -5531,7 +5548,7 @@ export function configureRuntimeRoutes(
         id: 'browser-experience',
         label: 'Browser experience',
         description:
-          'Try Browser zoom, appearance and agent action visualization.',
+          'Try Browser zoom and appearance, Device commands, and visible agent actions in both panes.',
       })
     : undefined;
   const browserExperienceEnabled = () =>
@@ -5920,6 +5937,7 @@ export function configureRuntimeRoutes(
       accessProposals = new DeviceAccessProposals(devices);
       agentDeviceAutomation = new DeviceAutomation({
         artifacts,
+        agentActionsEnabled: browserExperienceEnabled,
         projectRoot: (projectId) => {
           const project = context.projectService
             .listProjects()
@@ -7707,6 +7725,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/home-authority/rooms',
     createHomeTransferRoomRoutes({
+      preview: context.featurePreviews.stationFleet,
       security: context.environmentSecurityService,
       roomRuntime: projectTaskRoomRuntime,
     }),
@@ -7955,12 +7974,11 @@ export function configureRuntimeRoutes(
     channels: (conversationId, userId) =>
       context.discordGateway?.standingAgentChannels?.(conversationId, userId) ??
       [],
-    ownsHome: (conversationId, userId) =>
-      context.orchestrationService.sessionRecordedOwnerId(
-        context.orchestrationService.currentConversationSessionId(
-          conversationId,
-        ),
-      ) === userId,
+    homeProject: standingAgentHomeProject(
+      context.orchestrationService,
+      projectIdForSlug,
+      principalMayInProject,
+    ),
     start: stationServerEntry(async (agent, { userId, recheck }) => {
       const conversationId = agent.home.conversationId;
       let forwarder: typeof remoteStations | undefined;
@@ -8159,6 +8177,7 @@ export function configureRuntimeRoutes(
           input.conversationId,
           input.clientTurnId,
           input.payload.actor.userId,
+          input.payload.message,
         ) ??
         coordinatorPlacement?.placementRefusal({
           conversationId: input.conversationId,
@@ -9619,8 +9638,14 @@ export function configureRuntimeRoutes(
       '/api/orchestration/session-control',
       createSessionAgentControlRoutes({
         delegationResults,
-        watchPullRequest: (source, projectId, ref, owner) =>
-          pullRequestFeedback?.subscribeStatus(source, projectId, ref, owner),
+        watchPullRequest: (source, projectId, ref, owner, options) =>
+          pullRequestFeedback?.subscribeStatus(
+            source,
+            projectId,
+            ref,
+            owner,
+            options,
+          ),
         waiter: sessionTurnWaiter,
         orchestrationService: context.orchestrationService,
         eventStore: context.orchestrationEventStore,
@@ -11048,6 +11073,8 @@ export function configureRuntimeRoutes(
           principalId: (await membership.current()).principal.id,
         }),
         operator: () => membership.operator(),
+        administration: (slug: string) =>
+          context.projectMembership!.administration(slug, membership),
         requireProjectRead: (
           scope: import('@kontourai/station-contracts/project-membership').ProjectMembershipScope,
         ) =>
@@ -11481,7 +11508,27 @@ export function configureRuntimeRoutes(
   const roomHome = context.configLoader.getProjectHomeDir();
   const roomStore = createProjectRoomRuntime(roomHome);
   let roomClosed = false;
+  const mirrorPath = process.env.STATION_PROJECT_ROOM_MIRROR;
+  const roomMirror =
+    mirrorPath &&
+    !sharedProjectRooms &&
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired()
+      ? createProjectRoomContinuity({
+          path: mirrorPath,
+          home: roomHome,
+          rooms: roomStore.store,
+          storage: context.storageAdapter,
+          manifests: contributionResolution.manifests as ProjectManifestStore,
+          peers: peerCredentialStore,
+          security: context.environmentSecurityService,
+          preview: context.featurePreviews.stationFleet,
+        })
+      : undefined;
+  if (roomMirror)
+    context.app.route('/', createProjectRoomContinuityRoutes(roomMirror));
   const roomAccess = createProjectRoomAccess({
+    mirrorWrite: roomMirror?.write,
     stationId: context.environmentSecurityService.devicePairing.environmentId(),
     storage: context.storageAdapter,
     manifests: contributionResolution.manifests as ProjectManifestStore,
@@ -11611,6 +11658,7 @@ export function configureRuntimeRoutes(
       contextEfficiency?.close();
       if (roomClose) return roomClose;
       roomClosed = true;
+      roomMirror?.close();
       projectRoomService.close();
       roomClose = (async () => {
         try {
@@ -13053,6 +13101,11 @@ export function configureRuntimeRoutes(
           ),
         }),
     );
+  const pullRequestWorkspaceEnabled = () =>
+    context.featurePreviews.pullRequestWorkspace.select({
+      enabled: () => true,
+      disabled: () => false,
+    });
   context.app.route(
     '/api/pull-requests',
     createPullRequestRoutes(
@@ -13103,6 +13156,22 @@ export function configureRuntimeRoutes(
       },
       {
         guides: reviewGuides,
+        workspaceEnabled: pullRequestWorkspaceEnabled,
+        linkOpened: async (request, thread, identity, actor) => {
+          const conversationId = conversationIdForResolution(thread) ?? thread;
+          await conversationPullRequestLinks.link(
+            conversationId,
+            identity,
+            actor,
+            () =>
+              isRequestPrincipalCurrent(request) &&
+              ownerIdentityForRequest(request) === actor &&
+              pullRequestWorkspaceEnabled() &&
+              (conversationIdForResolution(thread) ?? thread) ===
+                conversationId &&
+              canReadConversation(request, conversationId),
+          );
+        },
         guideWriterIdentityForRequest: (routeContext) => {
           const authority = stationControlRequestAuthority(
             routeContext.req.raw,
@@ -13162,6 +13231,15 @@ export function configureRuntimeRoutes(
       undefined,
       runtimeRemoteStationReadAuthority(context.environmentSecurityService),
     ),
+  );
+  context.app.route(
+    '/api/environments/peers',
+    createPeerReadinessRoutes({
+      store: peerCredentialStore,
+      readiness: peerReadiness,
+      current: isRequestPrincipalCurrent,
+      preview: context.featurePreviews.stationFleet,
+    }),
   );
   // station#1123 slice 2: outbound peer-credential admin routes. Gated to
   // access:manage in pairing-route-scopes.ts (see that module and
@@ -14055,6 +14133,21 @@ export function configureRuntimeRoutes(
     if (authority) knowledgeReadAuthorities.set(c.req.raw, authority);
     await next();
   });
+  const scopedRecall = context.featurePreviews.bind({
+    id: 'scoped-recall',
+    label: 'Scoped recall',
+    description:
+      'Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings.',
+  });
+  const scopedRecallEnabled = () =>
+    scopedRecall.select({ enabled: () => true, disabled: () => false }) ===
+    true;
+  context.knowledgeStoreProvider.registerAdapter(
+    createMarkdownFolderDescriptor(
+      context.configLoader.getProjectHomeDir(),
+      scopedRecallEnabled,
+    ),
+  );
   const privateMemoryPreview = isPersonalHost
     ? context.featurePreviews.bind({
         id: 'private-memory',
@@ -14166,13 +14259,49 @@ export function configureRuntimeRoutes(
     }
     return roots;
   };
+  // A verified Project takes precedence over the owner's broader access.
+  // A reused slug must never carry an old Session into another Project.
+  const inRecallScope = (request: Request, projectId?: string) => {
+    const authority = stationControlRequestAuthority(request);
+    if (!authority || authority.kind === 'server' || !scopedRecallEnabled())
+      return true;
+    if (authority.kind !== 'caller') return false;
+    const caller = resolveStationControlCallerForRequest(
+      request,
+      resolveStationControlCallerRecord,
+    );
+    if (
+      !caller?.principal ||
+      caller.sessionId !== authority.caller.sessionId ||
+      caller.principal.id !== authority.caller.principal?.id ||
+      caller.localProjectId !== authority.caller.localProjectId ||
+      caller.projectIdSource !== authority.caller.projectIdSource
+    )
+      return false;
+    if (projectId !== undefined)
+      return (
+        !!projectId &&
+        caller.projectIdSource === 'session-record' &&
+        caller.localProjectId === projectId
+      );
+    return !caller.localProjectId && !caller.projectSlug;
+  };
   const mayUseKnowledgeRoot = async (
     request: Request,
     root: Awaited<ReturnType<KnowledgeStoreProvider['getRoot']>>,
     action: 'view' | 'edit',
     snapshot?: Awaited<ReturnType<KnowledgeStoreProvider['listRoots']>>,
   ): Promise<boolean> => {
-    if (!root) return false;
+    if (
+      !root ||
+      (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID &&
+        !scopedRecallEnabled()) ||
+      !inRecallScope(
+        request,
+        root.scope.kind === 'project' ? (root.projectId ?? '') : undefined,
+      )
+    )
+      return false;
     if (
       root.adapterId === MEMORY_ADAPTER_ID &&
       (!memoryEnabled() || !memoryRootManager.isMemoryRoot(root))
@@ -14337,6 +14466,7 @@ export function configureRuntimeRoutes(
       mayReadHitRoot: (request, root) =>
         mayUseKnowledgeRoot(request, root, 'view'),
       guardReadResponse: guardKnowledgeReadResponse,
+      scopedRecallEnabled,
       indexProvider: knowledgeIndexProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       getEmbedder: () => context.resolveEmbeddingProvider(),
@@ -14348,6 +14478,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeStoreRoutes({
+      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       projectIdForSlug: (slug) => {
@@ -14471,6 +14602,7 @@ export function configureRuntimeRoutes(
           !current?.principal ||
           current.sessionId !== caller.sessionId ||
           current.principal.id !== caller.principal.id ||
+          !inRecallScope(request, project.id) ||
           !agentOwnerMayUseProject(request, project.id, 'view')
         )
           throw new ProjectS3SourceError('Agent source authority ended.', 403);
@@ -14571,6 +14703,7 @@ export function configureRuntimeRoutes(
     createNeo4jGraphRoutes({
       store: context.knowledgeStoreProvider,
       mayUseRoot: async (request, root, action) => {
+        if (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID) return false;
         const authority = projectMembershipAuthority(request);
         await authority.current();
         if (

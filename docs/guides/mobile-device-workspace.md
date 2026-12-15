@@ -2,8 +2,9 @@
 
 The Device pane shows an iOS simulator or Android emulator running on one of
 your Station's device hosts. You and authorized Agents can watch and use the
-same screen. This guide covers simulators and emulators, not physical
-phones.
+same screen. To reserve a USB test phone or a cloud device, use the
+[Device lab preview](#reserve-a-fresh-device). Its viewer is for people
+with Project administration access.
 
 Limits, refusal codes, the single-frame API and evidence live in the
 [Device reference](../reference/browser-and-devices.md#devices).
@@ -47,6 +48,9 @@ To return to setup, choose **Manage devices** in the local Device picker.
 With **Developer tools** enabled, the operator can also open it from
 **Settings → Advanced → Browser & devices**.
 
+A newly created simulator must be booted once in Xcode before the current device
+helper lists it. After that first boot, Station can start it from the picker.
+
 To use another machine as a device host, turn on **Developer tools**
 (Settings → Advanced), then add it under **Settings → Advanced → Device
 hosts**; the section is for the operator and is hidden otherwise. See
@@ -65,8 +69,10 @@ hosts**; the section is for the operator and is hidden otherwise. See
    device buttons. See
    [viewing a live surface](../reference/browser-and-devices.md#viewing-a-live-surface-zoom-full-screen-and-the-chat-floater).
 
-Everything else is in **⋯**: **Save screenshot**, **Record to Task**, **Logs**,
-**Apps**, **Device settings**, **Recents** (Android), **Float over chat** and
+**Capture** offers **Save screenshot** and **Record to Task**. Recording setup
+opens Feature previews; it needs a Project, **Device developer loop** and
+**Walkthroughs**. **⋯** holds **Logs**, **Apps**, **Device settings**,
+**Recents** (Android), **Float over chat** and
 **Close**; managers also see **Power off** and **End for everyone**, last.
 
 - **Close** only closes your view. An unwatched session ends after ten
@@ -76,6 +82,17 @@ Everything else is in **⋯**: **Save screenshot**, **Record to Task**, **Logs**
 - In a chat floater, **×** dismisses the view. **End** asks before
   disconnecting everyone. Return a reservation separately in **Device lab**.
 
+Mod+Shift+S saves a screenshot while this pane has focus, including from its
+keyboard input. With **Browser experience** enabled, the command palette also
+offers this device's menu actions, hardware controls, Take control and Hand
+control back to agent. Commands follow current permissions and input liveness;
+focus another pane to leave this device's command scope. Tab leaves the streamed
+screen without sending a key to the device.
+
+The same preview shows accepted agent taps and swipes on the screen. Keyboard
+and app actions appear as brief status messages, without typed text, app IDs or
+URLs. These messages describe an accepted action, not proof the app applied it.
+With reduced motion enabled, tap feedback uses a near-instant animation.
 On a phone, **Device settings** fills the Device pane. Press Escape or use Close
 to return focus to the **⋯** button. On a wide screen the drawer sits beside
 the device when there is room. Location distinguishes a position reported by
@@ -106,21 +123,42 @@ Only one person or Agent drives at a time. For a clean device between
 Projects, turn on **Device lab** under **Settings → Advanced → Feature
 previews** on a personal Station.
 
-1. In **Device → Device lab → Providers**, the operator allows **Local** or a
-   remote service. Allowing an integration saves no credentials.
+1. In **Device → Device lab → Providers**, the operator allows **Local**,
+   **USB phone** or a remote service. Allowing an integration saves no credentials.
 2. Under **Accounts**, choose the owner. A Project admin or owner can supply
    a Project key without an existing device share. The operator can also
    create an operator account or local pool, select a Project, and choose
-   **Share with**. Repeat for each Project.
+   **Share with**. Repeat for each Project. New remote accounts default to
+   the host OS keychain. If it is unavailable, unlock it or explicitly choose
+   **Private file on host**. For an idle file account,
+   choose **Move to keychain** to keep its grants and usage.
 3. In **Reservations**, pick a device and duration. Remote runs ask you to
    confirm which account pays. **Join queue** saves your place. Claim it
    within two minutes of availability. Waiting never starts a paid session.
 4. For local reservations, choose **View devices** and start the matching
    **Lab** device. The local helper must be enabled. The iOS model determines
    the runtime and hardware. Android uses an installed system image.
-5. Choose **Return device** when finished. Station deletes the disposable
+5. For an interactive provider or USB phone, select the Project and choose
+   **View screen**. Tap the picture to control the device. **Close screen**
+   stops viewing without returning the reservation or stopping charges.
+6. Choose **Return device** when finished. Station deletes the disposable
    copy and frees the slot after cleanup. Local copies also return after five
    idle minutes. A blocked slot needs **Retry cleanup**.
+
+For a dedicated USB test phone, install Appium on the Station host with the
+XCUITest (iOS) or UiAutomator2 (Android) driver. Run
+`appium --address 127.0.0.1 --port 4723` only while needed. For iOS, trust
+the Mac, enable Developer Mode and configure WebDriverAgent signing. For
+Android, enable USB debugging and approve the host. In **Accounts → USB
+phone**, the operator enters the iOS UDID from Xcode or the Android serial.
+Share only with trusted Projects. **Returning a phone ends the Appium
+session and keeps the phone's data.** Remove sensitive information before
+sharing. Use a local pool when Projects need isolation.
+
+Open **Usage** to check today's remaining minutes for each account or pool.
+Choose **This Station** as the operator to see which Projects requested them.
+A Project sees its own requests and the shared balance. The allowance resets
+at midnight UTC. Failed starts and early returns still use the minutes requested.
 
 See [provider requirements and limits](../reference/browser-and-devices.md#device-lab-preview)
 for account setup, cleanup and the differences between interactive and test runs.
@@ -206,8 +244,8 @@ any Android foldable emulator have only fixture evidence.
 
 ## Screenshots, recordings and logs
 
-- **⋯ → Save screenshot** downloads a PNG.
-- **⋯ → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the
+- **Capture → Save screenshot** downloads a PNG.
+- **Capture → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the
   **Device developer loop** and **Walkthroughs** previews.
 - **⋯ → Logs** samples recent logs for one running app.
 

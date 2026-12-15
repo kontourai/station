@@ -1,0 +1,9 @@
+{
+  "revision": "a6fb49732a3fd293965150cd13ceee54308df6e4",
+
+  "notes": [
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the HTML tool titles against the Station Control registration and transcript viewer. The changed display titles preserve tool IDs, selection and approval policy. Interactive pages still use the separate HTML viewer, with no MCP Apps bridge. Codex CLI and Chromium exercised synthetic data only.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the HTML tool titles against the Station Control registration and transcript viewer. The changed display titles preserve tool IDs, selection and approval policy. Interactive pages still use the separate HTML viewer, with no MCP Apps bridge. Codex CLI and Chromium exercised synthetic data only.","inputs":["src-server/tools/station-control-mcp-server.ts"]}
+  ]
+}

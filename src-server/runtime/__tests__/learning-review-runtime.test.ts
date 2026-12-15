@@ -112,10 +112,13 @@ test('real owner activation contributes the exact revision after restart; retire
     true,
   );
   const scope = { kind: 'project' as const, id: 'project-one' };
+  const prepared = await access.service.prepare(scope, source);
+  if (prepared.state !== 'available') throw new Error('Task source missing');
   const proposal = await access.service.propose(scope, {
     intentId: 'propose-one',
     learningId: 'learning-one',
     source,
+    expectedSourceRef: prepared.ref,
     kind: 'guideline',
     title: 'Retain evidence',
     body: 'Attach immutable source references.',
@@ -158,10 +161,27 @@ test('real owner activation contributes the exact revision after restart; retire
     ),
     f.options,
   );
-  const contributed = (await restarted.forTask(f.task, 'person:operator'))
+  const laterTask = {
+    ...f.task,
+    id: 'another-task',
+    status: 'in_progress' as const,
+  };
+  const readTask = f.options.readTask;
+  f.options.readTask = (id) => (id === laterTask.id ? laterTask : readTask(id));
+  const contributed = (await restarted.forTask(laterTask, 'person:operator'))
     ?.text;
   expect(contributed).toContain('Attach immutable source references.');
   expect(contributed).toMatch(/learning learning-one, revision [a-f0-9]{64}/);
+  expect(contributed).not.toContain(prepared.body);
+  expect((await restarted.forTask(laterTask, 'person:member'))?.text).toContain(
+    'Attach immutable',
+  );
+  f.options.mayReadTask = (id) => id !== source.taskId;
+  const withheld = await restarted.forTask(laterTask, 'person:member');
+  expect(withheld?.contributions).toEqual([]);
+  expect(withheld?.text).not.toContain('Attach immutable');
+  expect(withheld?.text).not.toContain('learning-one');
+  f.options.mayReadTask = () => true;
   await access.service.apply(scope, 'learning-one', {
     intentId: 'retire-one',
     expectedRevision: 4,
@@ -169,7 +189,7 @@ test('real owner activation contributes the exact revision after restart; retire
     reason: 'Replaced by an improved practice.',
   });
   expect(
-    (await restarted.forTask(f.task, 'person:operator'))?.text,
+    (await restarted.forTask(laterTask, 'person:operator'))?.text,
   ).not.toContain('Attach immutable');
   const retained = await access.service.get(scope, 'learning-one');
   expect(retained.state).toBe('available');
@@ -195,10 +215,13 @@ test('stale canonical source versions, revoked access and replacement Project id
     false,
   );
   const scope = { kind: 'project' as const, id: 'project-one' };
+  const prepared = await access.service.prepare(scope, source);
+  if (prepared.state !== 'available') throw new Error('Task source missing');
   await access.service.propose(scope, {
     intentId: 'propose-one',
     learningId: 'learning-one',
     source,
+    expectedSourceRef: prepared.ref,
     kind: 'guideline',
     title: 'Retain evidence',
     body: 'Protected guidance',
@@ -217,6 +240,34 @@ test('stale canonical source versions, revoked access and replacement Project id
       },
     }).kind,
   ).toBe('recorded');
+  const next = f.runtime.forProject(
+    'project-one',
+    'person:operator',
+    () => {},
+    true,
+  );
+  const staleDraft = {
+    intentId: 'late-proposal',
+    learningId: 'late-learning',
+    source,
+    expectedSourceRef: prepared.ref,
+    kind: 'guideline' as const,
+    title: 'Old draft',
+    body: 'Old guidance',
+    expectedEffect: 'Keep evidence',
+  };
+  await expect(next.service.propose(scope, staleDraft)).rejects.toMatchObject({
+    code: 'restricted',
+  });
+  await expect(
+    next.service.propose(scope, {
+      ...staleDraft,
+      source: { ...source, version: 2 },
+    }),
+  ).rejects.toMatchObject({ code: 'stale' });
+  expect(await next.service.get(scope, 'late-learning')).toEqual({
+    state: 'not-captured',
+  });
   expect(await access.service.get(scope, 'learning-one')).toEqual({
     state: 'restricted',
   });

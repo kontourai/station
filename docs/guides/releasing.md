@@ -4,6 +4,18 @@ Station integrates small changes quickly, qualifies the combined application
 after main pushes and on a six-hour schedule, and publishes deliberate releases from an immutable source.
 A merged PR is integration evidence. It does not establish release readiness.
 
+## Desktop compatibility for host releases
+
+Stable and Nightly host publication sign a v2 installer manifest and a
+versioned v3 companion named `station-server-client-manifest-v3.json`.
+The [signer](../../scripts/ecosystem-manifest.mjs) reads
+`STATION_COMPAT_MIN_CLIENT_PROTOCOL` from the contracts source at the
+host's exact `sourceSha`. The signing checkout must contain that commit.
+A missing or ambiguous value stops publication. The app can check the
+signed minimum before it installs the host. Keep the rolling pointer on
+v2 for installed clients. See the [compatibility decision](../decisions/desktop-host-lifecycle.md)
+and [host release procedure](release-rings.md#signed-host-stream-manifests).
+
 ## Release flow
 
 Nightly publishes usable main-edge builds after its source and artifact gates.
@@ -657,6 +669,13 @@ nightly-desktop … from run <id>`), and the helper refuses a subject that
 would not peel. A failure of `record-cli-ledger` counts against the CLI leg in
 health monitoring. Stable releases and package publication still write one
 record per commit.
+
+Before minting the ledger token, the Nightly cohort gives the oldest active
+main merge group one 90-second window to land if its current attempt passed
+`fast-checks`, first paint and the diff and shows no failure or cancellation.
+This costs at most 90 seconds of runner time plus an eight-second lookup.
+An unavailable queue or an unfinished check skips the wait. A group can still
+rebuild if it misses the window. The ledger writer always proceeds.
 
 If the combined commit fails for any reason, the record job falls back to the
 earlier behaviour. It records the Android and then the desktop row in their own

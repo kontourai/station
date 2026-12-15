@@ -38,6 +38,7 @@ import type { ApprovalStatus } from '@kontourai/station-contracts/runtime-events
  * asked for would return content the source did not get to ask about.
  */
 export const INPUT_REQUEST_MAX_FIELDS = 32;
+export const HARNESS_QUESTION_MESSAGE = 'The agent has questions for you';
 export const INPUT_REQUEST_MAX_OPTIONS = 64;
 export const INPUT_REQUEST_MAX_MESSAGE_CHARS = 8000;
 export const INPUT_REQUEST_MAX_TEXT_CHARS = 12000;
@@ -655,7 +656,7 @@ export function inputRequestFromRequestEvent(
     message:
       typeof event.title === 'string' && event.title.trim()
         ? event.title
-        : 'The agent has questions for you',
+        : HARNESS_QUESTION_MESSAGE,
     body: { kind: 'form', fields: legacy.map(harnessQuestionField) },
   });
 }

@@ -140,7 +140,7 @@
     {
       "id": "local-accounts",
       "label": "Accounts and sign-in",
-      "help": "Manage who can sign in to this Station when local accounts are enabled.",
+      "help": "Set up sign-in for invited people and manage their accounts.",
       "scope": "station",
       "section": "system",
       "route": "/settings?view=system&highlight=local-accounts"
@@ -181,6 +181,15 @@
       "section": "developer-tools",
       "route": "/settings?view=developer-tools&highlight=enable-developer-tools",
       "configKey": "developerToolsEnabled"
+    },
+    {
+      "id": "experimental-account",
+      "label": "Account and usage preview",
+      "help": "Try separate account, usage and access pages on this device.",
+      "scope": "device",
+      "section": "developer-tools",
+      "route": "/settings?view=developer-tools&highlight=experimental-account",
+      "configKey": "experimentalAccountEnabled"
     },
     {
       "id": "experimental-flow",

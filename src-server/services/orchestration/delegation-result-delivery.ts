@@ -99,6 +99,12 @@ import {
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
 import type { PullRequestFeedbackObservation } from '@kontourai/station-contracts/pull-request-feedback';
+import {
+  PR_WAIT_EVENTS,
+  type PullRequestWaitOptions,
+  type PullRequestWaitResult,
+  pullRequestWaitStatus,
+} from '@kontourai/station-contracts/pull-request-watch';
 import type {
   CanonicalRuntimeEvent,
   RequestOpenedEvent,
@@ -472,12 +478,18 @@ export interface DelegationResultOwner {
   readonly startFailureReason?: string;
 }
 
-interface PullRequestWatchAuthorization {
+interface PullRequestWatchAuthorization extends PullRequestWaitOptions {
   readonly sourceConversationId: string;
   readonly projectId: string;
 }
 
 interface PullRequestWatchStatus {
+  readonly reviewIds?: string[];
+  readonly decision?: string;
+  readonly approvalRequired?: boolean;
+  readonly conflict?: boolean;
+  readonly checks?: 'passed' | 'failed' | 'pending';
+
   readonly state: PullRequestFeedbackObservation['state'];
   readonly head: string;
   readonly required?: 'failed' | 'passed';
@@ -977,7 +989,9 @@ export function createSqliteDelegationResultStore(
                 .prepare(
                   `UPDATE delegation_result_pull_request_watches
                  SET authorization_json = ?, status_json = NULL, closed = 0, cancelled = 0
-                 WHERE watch_id = ? AND pr_key = ? AND cancelled = 1`,
+                 WHERE watch_id = ? AND pr_key = ? AND (cancelled = 1 OR closed = 1)
+                    AND NOT EXISTS (SELECT 1 FROM delegation_result_deliveries delivery
+                      WHERE delivery.child_conversation_id = watch_id AND delivery.state IN ('pending','claimed') AND delivery.fence IS NULL)`,
                 )
                 .run(binding, owner.childConversationId, prKey),
             )
@@ -995,6 +1009,26 @@ export function createSqliteDelegationResultStore(
             this.touchOwner(owner.childConversationId);
             return 'armed';
           }
+          const original = this.pullRequestWatchAuthorization(
+            owner.childConversationId,
+          );
+          if (
+            !original ||
+            db
+              .prepare(
+                'SELECT 1 FROM delegation_result_pull_request_watches WHERE watch_id = ? AND closed = 1',
+              )
+              .get(owner.childConversationId) ||
+            previous?.actor.userId !== owner.actor.userId ||
+            previous.parentConversationId !== owner.parentConversationId ||
+            original.sourceConversationId !==
+              authorization.sourceConversationId ||
+            original.projectId !== authorization.projectId ||
+            original.until !== authorization.until ||
+            JSON.stringify(original.notifyOn) !==
+              JSON.stringify(authorization.notifyOn)
+          )
+            return 'conflict' as const;
         }
         return result;
       });
@@ -1004,7 +1038,7 @@ export function createSqliteDelegationResultStore(
     ): (PullRequestWatchAuthorization & { generation?: string }) | undefined {
       const row = db
         .prepare(
-          'SELECT authorization_json FROM delegation_result_pull_request_watches WHERE watch_id = ?',
+          'SELECT authorization_json FROM delegation_result_pull_request_watches WHERE watch_id = ? AND cancelled = 0',
         )
         .get(watchId) as { authorization_json: string | null } | undefined;
       if (!row?.authorization_json) return undefined;
@@ -1019,6 +1053,8 @@ export function createSqliteDelegationResultStore(
       return {
         sourceConversationId: value.sourceConversationId,
         projectId: value.projectId,
+        ...(value.until ? { until: value.until } : {}),
+        ...(value.notifyOn ? { notifyOn: value.notifyOn } : {}),
         ...(value.generation ? { generation: value.generation } : {}),
       };
     },
@@ -1057,7 +1093,7 @@ export function createSqliteDelegationResultStore(
       event: (
         prior: PullRequestWatchStatus | undefined,
         owner: DelegationResultOwner,
-      ) => boolean,
+      ) => boolean | 'finish',
     ): string[] {
       return atomically(() => {
         const rows = db
@@ -1077,13 +1113,14 @@ export function createSqliteDelegationResultStore(
           const prior = row.status_json
             ? (JSON.parse(row.status_json) as PullRequestWatchStatus)
             : undefined;
-          if (!event(prior, owner)) continue;
+          const outcome = event(prior, owner);
+          if (!outcome) continue;
           db.prepare(
             `UPDATE delegation_result_pull_request_watches SET status_json = ?, closed = ?
              WHERE watch_id = ?`,
           ).run(
             JSON.stringify(status),
-            Number(status.state !== 'OPEN'),
+            Number(outcome === 'finish' || status.state !== 'OPEN'),
             row.watch_id,
           );
           this.touchOwner(row.watch_id);
@@ -2045,6 +2082,13 @@ export class DelegationResultDelivery {
     string,
     { owner: DelegationResultOwner; timer: ReturnType<typeof setTimeout> }
   >();
+  // Each child has one outstanding timer or queue entry. A slow remote
+  // Station can hold one slot while other Stations and local deadlines run.
+  private readonly dueChildPolls = new Map<
+    string | undefined,
+    Map<string, DelegationResultOwner>
+  >();
+  private readonly pollingRunners = new Set<string>();
   private readonly activeChildPolls = new Map<string, Promise<void>>();
 
   constructor(private readonly ports: DelegationResultDeliveryPorts) {}
@@ -2128,8 +2172,59 @@ export class DelegationResultDelivery {
       owner,
       prKey,
       identity,
-      authorization,
+      authorization.notifyOn
+        ? {
+            ...authorization,
+            notifyOn: [...new Set(authorization.notifyOn)].sort(),
+          }
+        : authorization,
     );
+  }
+
+  // A scheduler tick can join the registration read. The registering call
+  // owns its first observation so a completed goal produces just one answer.
+  private readonly registeringWatches = new Map<string, string>();
+
+  async startPullRequestWatch(
+    owner: DelegationResultArm,
+    prKey: string,
+    identity: PullRequestLinkIdentity,
+    authorization: PullRequestWatchAuthorization,
+    read: () => Promise<PullRequestFeedbackObservation | undefined>,
+  ): Promise<PullRequestWaitResult | undefined> {
+    const id = owner.childConversationId;
+    const status = this.watchPullRequest(owner, prKey, identity, authorization);
+    if (status !== 'armed') return { id, status };
+    const generation =
+      this.ports.store.pullRequestWatchAuthorization(id)?.generation;
+    if (!generation) return;
+    this.registeringWatches.set(id, generation);
+    let observation: PullRequestFeedbackObservation | undefined;
+    try {
+      observation = await read();
+    } finally {
+      if (this.registeringWatches.get(id) === generation)
+        this.registeringWatches.delete(id);
+    }
+    if (this.stopped) return;
+    const stored = this.ports.store.owner(id);
+    if (
+      !stored ||
+      this.ports.store.pullRequestWatchAuthorization(id)?.generation !==
+        generation
+    )
+      return;
+    if (!this.mayReadPullRequestWatch(stored)) {
+      this.cancelWatch(id, owner.parentConversationId, owner.actor.userId);
+      return;
+    }
+    if (!observation) return { id, status };
+    const settled = this.observePullRequest(prKey, observation, id);
+    return {
+      id,
+      status: settled ? 'settled' : status,
+      baseline: pullRequestWaitStatus(observation),
+    };
   }
 
   watchedPullRequests() {
@@ -2139,26 +2234,29 @@ export class DelegationResultDelivery {
   observePullRequest(
     prKey: string,
     observation: PullRequestFeedbackObservation,
-  ): void {
+    registering?: string,
+  ) {
     if (this.stopped) return;
-    const requiredChecks = observation.checks.filter((check) => check.required);
-    const required = requiredChecks.some(
-      (check) =>
-        check.completed &&
-        check.conclusion !== null &&
-        !['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(check.conclusion),
-    )
-      ? 'failed'
-      : !observation.checksTruncated &&
-          requiredChecks.length > 0 &&
-          requiredChecks.every(
-            (check) => check.completed && check.conclusion !== null,
-          )
-        ? 'passed'
+    let settled = false;
+    const current = pullRequestWaitStatus(observation);
+    const required =
+      current.required && current.checks !== 'pending'
+        ? current.checks
         : undefined;
+    const reviewIds = [
+      ...observation.reviews.map((r) => [r.id, r.state].join('/')),
+      ...observation.threads
+        .filter((t) => !t.resolved && !t.outdated)
+        .map((t) => [t.id, t.comments.at(-1)?.id].join('/')),
+    ].sort();
     const landing = observation.snapshot?.landing;
     const removal = landing?.state === 'removed' ? landing : undefined;
     const status: PullRequestWatchStatus = {
+      reviewIds,
+      decision: current.review,
+      approvalRequired: current.approvalRequired,
+      conflict: current.conflict,
+      checks: current.checks,
       state: observation.state,
       head: observation.headSha,
       ...(required ? { required } : {}),
@@ -2168,10 +2266,13 @@ export class DelegationResultDelivery {
       prKey,
       status,
       (prior, owner) => {
+        if (this.registeringWatches.has(owner.childConversationId))
+          return false;
         if (!this.mayReadPullRequestWatch(owner)) return false;
-        const generation = this.ports.store.pullRequestWatchAuthorization(
+        const options = this.ports.store.pullRequestWatchAuthorization(
           owner.childConversationId,
-        )?.generation;
+        );
+        const generation = options?.generation;
         const identity = observation.identity;
         const record = (key: string, message: string, details?: string) => {
           const transitionKey = `pull_request:${generation ?? 'initial'}:${key}`;
@@ -2192,25 +2293,90 @@ export class DelegationResultDelivery {
             ].join('\n'),
           });
         };
+        const starting = owner.childConversationId === registering && !prior;
         if (status.state !== 'OPEN') {
-          record(status.state, status.state === 'MERGED' ? 'merged' : 'closed');
+          if (starting) settled = true;
+          else
+            record(
+              status.state,
+              status.state === 'MERGED' ? 'merged' : 'closed',
+            );
           return true;
         }
-        if (removal && prior && prior.removal !== removal.id)
-          record(
-            `queue:${removal.id}`,
-            'was removed from the merge queue',
-            removal.reason,
-          );
+        const until = options?.until;
+        const changedHead = prior?.head !== status.head;
+        const notify =
+          options?.notifyOn ??
+          (until ? PR_WAIT_EVENTS : (['queue-removal'] as const));
+        const wants = (event: (typeof PR_WAIT_EVENTS)[number]) =>
+          notify.some((key) => key === event);
+        const reviewed =
+          !!prior &&
+          ((!!current.review && current.review !== prior.decision) ||
+            (!!prior.reviewIds &&
+              reviewIds.some((id) => !prior.reviewIds?.includes(id))));
+        const reached =
+          until === 'checks'
+            ? current.checks !== 'pending'
+            : until === 'review'
+              ? reviewed || (!prior && !!current.review)
+              : until === 'ready'
+                ? current.ready
+                : false;
+        if (starting && reached) {
+          settled = true;
+          return 'finish';
+        }
+        const changes: string[] = [];
         if (
-          required &&
           prior &&
-          (prior.head !== status.head || prior.required !== required)
+          status.approvalRequired &&
+          (!prior.approvalRequired || changedHead) &&
+          wants('failure')
         )
-          record(
-            `checks:${status.head}:${required}:${observation.observedAt}`,
-            `required checks ${required}`,
+          changes.push('needs workflow approval');
+        if (
+          removal &&
+          prior &&
+          prior.removal !== removal.id &&
+          wants('queue-removal')
+        )
+          changes.push('was removed from the merge queue');
+        if (
+          prior &&
+          status.conflict &&
+          (!prior.conflict || changedHead) &&
+          wants('conflict')
+        )
+          changes.push('has a merge conflict');
+        if ((reviewed && wants('review')) || (until === 'review' && reached))
+          changes.push('has a review update');
+        if (until === 'ready' && reached)
+          changes.push('is ready for your review');
+        if (
+          (until === 'checks' && reached) ||
+          (prior &&
+            !until &&
+            required &&
+            (changedHead || prior.required !== required)) ||
+          (prior &&
+            wants('failure') &&
+            current.checks === 'failed' &&
+            (changedHead || prior.checks !== 'failed'))
+        )
+          changes.push(
+            (current.required ? 'required checks ' : 'checks ') +
+              current.checks,
           );
+        if (changes.length)
+          record(
+            `status:${status.head}:${observation.observedAt}:${changes.join(',')}`,
+            `${changes.join(', ')} on ${status.head.slice(0, 8)}`,
+            changes.includes('was removed from the merge queue')
+              ? removal?.reason
+              : undefined,
+          );
+        if (reached) return 'finish';
         return true;
       },
     );
@@ -2218,6 +2384,7 @@ export class DelegationResultDelivery {
       for (const row of this.ports.store.listForChild(watchId))
         if (row.state === 'pending' || row.state === 'claimed')
           this.drive(row, true);
+    return settled;
   }
 
   handlesApprovalWake(
@@ -2444,8 +2611,14 @@ export class DelegationResultDelivery {
   }
 
   private stopChildPoll(id: string): void {
-    clearTimeout(this.childPolls.get(id)?.timer);
+    const poll = this.childPolls.get(id);
+    if (!poll) return;
+    clearTimeout(poll.timer);
     this.childPolls.delete(id);
+    const runner = poll.owner.remoteEnvironmentId;
+    const due = this.dueChildPolls.get(runner);
+    due?.delete(id);
+    if (due?.size === 0) this.dueChildPolls.delete(runner);
   }
 
   private needsChildPoll(owner: DelegationResultOwner): boolean {
@@ -2480,48 +2653,80 @@ export class DelegationResultDelivery {
       !this.needsChildPoll(owner)
     )
       return;
-    const deadline =
-      owner.armedAt + (this.ports.startDeadlineMs ?? DEFAULT_START_DEADLINE_MS);
-    const poll = {
-      owner,
-      timer: setTimeout(
-        () => {
-          this.childPolls.delete(id);
-          if (!this.needsChildPoll(owner)) return;
-          if (this.activeChildPolls.size >= MAX_CONCURRENT_CHILD_POLLS) {
-            this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
-            return;
-          }
-          let retry = owner.remoteEnvironmentId !== undefined;
-          const pending = this.pollChild(owner, deadline)
-            .catch((error) => {
-              retry = true;
-              this.ports.logger.warn('delegated child observation failed', {
-                taskId: owner.taskId,
-                error: errorMessage(error),
-              });
-            })
-            .finally(() => {
-              this.activeChildPolls.delete(id);
-              if (retry && !this.stopped && this.ports.store.owner(id))
-                this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
-            });
-          this.activeChildPolls.set(id, pending);
-        },
-        delay ??
-          (owner.remoteEnvironmentId ? 0 : Math.max(0, deadline - Date.now())),
-      ),
-    };
-    poll.timer.unref();
-    this.childPolls.set(id, poll);
+    const runner = owner.remoteEnvironmentId;
+    const timer = setTimeout(
+      () => {
+        const due =
+          this.dueChildPolls.get(runner) ??
+          new Map<string, DelegationResultOwner>();
+        due.set(id, owner);
+        this.dueChildPolls.set(runner, due);
+        this.startDueChildPoll();
+      },
+      delay ??
+        (runner ? 0 : Math.max(0, this.startDeadline(owner) - Date.now())),
+    );
+    timer.unref();
+    this.childPolls.set(id, { owner, timer });
   }
 
-  private async pollChild(
-    owner: DelegationResultOwner,
-    deadline: number,
-  ): Promise<void> {
+  private startDeadline(owner: DelegationResultOwner): number {
+    return (
+      owner.armedAt + (this.ports.startDeadlineMs ?? DEFAULT_START_DEADLINE_MS)
+    );
+  }
+
+  private nextChildRunner(): string | undefined {
+    if (this.dueChildPolls.has(undefined)) return;
+    for (const runner of this.dueChildPolls.keys()) {
+      if (runner !== undefined && !this.pollingRunners.has(runner))
+        return runner;
+    }
+  }
+
+  // One timer firing or one completion opens at most one slot. Drain local
+  // deadlines first, then rotate runners with more than one child waiting.
+  private startDueChildPoll(): void {
+    if (
+      this.stopped ||
+      this.activeChildPolls.size >= MAX_CONCURRENT_CHILD_POLLS
+    )
+      return;
+    const runner = this.nextChildRunner();
+    const due = this.dueChildPolls.get(runner);
+    const owner = due?.values().next().value;
+    if (!owner || !due) return;
+    const id = owner.childConversationId;
+    this.stopChildPoll(id);
+    if (runner !== undefined) {
+      this.pollingRunners.add(runner);
+      if (due.size) {
+        this.dueChildPolls.delete(runner);
+        this.dueChildPolls.set(runner, due);
+      }
+    }
+    let retry = runner !== undefined;
+    const pending = this.pollChild(owner)
+      .catch((error) => {
+        retry = true;
+        this.ports.logger.warn('delegated child observation failed', {
+          taskId: owner.taskId,
+          error: errorMessage(error),
+        });
+      })
+      .finally(() => {
+        this.activeChildPolls.delete(id);
+        if (runner !== undefined) this.pollingRunners.delete(runner);
+        this.startDueChildPoll();
+        if (retry && !this.stopped && this.ports.store.owner(id))
+          this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
+      });
+    this.activeChildPolls.set(id, pending);
+  }
+
+  private async pollChild(owner: DelegationResultOwner): Promise<void> {
     const currentOwner = this.ports.store.owner(owner.childConversationId);
-    if (!currentOwner) return;
+    if (!currentOwner || !this.needsChildPoll(owner)) return;
     const child = await this.ports.readChild?.(currentOwner);
     if (!child || !this.needsChildPoll(owner)) return;
     const failure = this.ports.store.owner(
@@ -2534,7 +2739,7 @@ export class DelegationResultDelivery {
       this.recordRemoteSettlement(owner, child.sessionId, child.settlement);
     } else if (
       (child.status === 'queued' || failure !== undefined) &&
-      Date.now() >= deadline
+      Date.now() >= this.startDeadline(owner)
     ) {
       this.recordObservation(
         owner,

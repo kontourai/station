@@ -162,6 +162,9 @@ describe('Markdown relative-link gate', () => {
         '[current](https://github.com/kontourai/station/blob/current-sha/docs/guide.md#missing)',
         '[historical](https://github.com/kontourai/station/blob/old-sha/docs/guide.md#missing)',
         '[other repository](https://github.com/other/station/blob/main/docs/guide.md#missing)',
+        '[removed](https://github.com/kontourai/station/blob/main/docs/gone.md)',
+        '[removed source](https://github.com/kontourai/station/blob/current-sha/src/gone.ts)',
+        '[old](https://github.com/kontourai/station/blob/old-sha/docs/gone.md)',
         '[valid](docs/guide.md?view=1#existing)',
       ].join('\n'),
     );
@@ -180,6 +183,14 @@ describe('Markdown relative-link gate', () => {
       expect.objectContaining({
         label: 'current',
         reason: 'missing anchor #missing',
+      }),
+      expect.objectContaining({
+        label: 'removed',
+        reason: 'untracked repository target',
+      }),
+      expect.objectContaining({
+        label: 'removed source',
+        reason: 'untracked repository target',
       }),
     ]);
   });

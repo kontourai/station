@@ -180,6 +180,17 @@ and `install.sh`'s inline copy, and their golden vectors change together. This
 is an owner-level change under ADR 0020 D4's one-verifier rule: no third
 verifier is added.
 
+**Compatibility sequencing.** The rolling pointer remains schema v2.
+Existing copies of `install.sh` and `install.ps1`, archive updaters and
+desktop shells can continue to use it. The signed, versioned release also
+carries `station-server-client-manifest-v3.json`. It signs all v2 fields
+with the same key, changing only `schemaVersion` and adding
+`minClientProtocol`. A desktop updater must verify both signatures and
+require matching release, artifact and launcher fields. If the companion
+is unavailable, mismatched or too new, hold the host update. Never infer a
+minimum from the launcher version. A client can continue to connect to
+a running Station using its normal handshake.
+
 The Updates panel's target state has two rows, **Station app** and **Station
 server**, and an **Update all** action.
 

@@ -9,6 +9,8 @@ import { isNonPersonCaller } from './plugins/plugin-person-approval.js';
 
 const provider = z.enum([
   'local',
+  'physical',
+  'expo',
   'simlock',
   'aws',
   'browserstack',
@@ -37,7 +39,22 @@ const account = z
   .strict()
   .refine((a) => {
     if (a.provider === 'local') return !a.username && !a.app && !a.secret;
+    if (a.provider === 'physical')
+      return (
+        !a.username &&
+        !a.app &&
+        !a.secret &&
+        (a.platform === 'ios'
+          ? /^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{8}-[a-fA-F0-9]{16})$/.test(a.model)
+          : /^(?!emulator-)[a-zA-Z0-9][a-zA-Z0-9_.-]{2,127}$/.test(a.model))
+      );
     if (!a.secret) return false;
+    if (a.provider === 'expo')
+      return (
+        !a.username &&
+        a.model === 'auto' &&
+        z.string().uuid().safeParse(a.app).success
+      );
     if (a.provider === 'simlock') return !a.username && !a.app;
     if (!a.username || a.username.includes(':')) return false;
     switch (a.provider) {
@@ -79,16 +96,25 @@ const schema = z.union([
     .object({
       kind: z.literal('connect'),
       owner: z.enum(['project', 'operator']),
+      storage: z.enum(['keyring', 'file']).optional(),
       account,
     })
     .strict(),
-  z.object({ kind: z.literal('grant'), slot, enabled: z.boolean() }).strict(),
+  z
+    .object({
+      kind: z.literal('grant'),
+      slot,
+      enabled: z.boolean(),
+      confirmPersistent: z.boolean().optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('reserve'),
       slot,
       minutes: z.number().int().min(5).max(60),
       confirmCharge: z.boolean(),
+      confirmPersistent: z.boolean().optional(),
     })
     .strict(),
   z
@@ -98,7 +124,10 @@ const schema = z.union([
       reservation: slot,
     })
     .strict(),
-  z.object({ kind: z.enum(['disconnect', 'leave', 'queue']), slot }).strict(),
+  z
+    .object({ kind: z.enum(['protect', 'disconnect', 'leave', 'queue']), slot })
+    .strict(),
+  z.object({ kind: z.literal('stream'), slot, reservation: slot }).strict(),
   z.object({ kind: z.literal('launch'), slot, reservation: slot }).strict(),
   z
     .object({
@@ -178,10 +207,35 @@ export function createDeviceLabRoutes(
           if (!(await authorize()) || !current()) return c.json(denied, 403);
           return c.json({ success: true, data: { launch } });
         }
+        if (result.data.kind === 'stream') {
+          const { slot, reservation } = result.data;
+          const stream = await lab.stream(
+            actor,
+            slot,
+            reservation,
+            request.signal,
+            async () => current() && (await authorize()),
+          );
+          return new Response(stream, {
+            headers: {
+              'Content-Type': 'application/octet-stream',
+              'Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+            },
+          });
+        }
         if (result.data.kind === 'screen') {
           const { slot, reservation, tap } = result.data;
-          const image = await lab.screen(actor, slot, reservation, tap);
+          const image = await lab.screen(
+            actor,
+            slot,
+            reservation,
+            tap,
+            request.signal,
+            current,
+          );
           if (!(await authorize()) || !current()) return c.json(denied, 403);
+          c.header('Cache-Control', 'no-store');
           return c.json({ success: true, data: { image } });
         }
         await lab.run(actor, result.data satisfies DeviceLabCommand, current);
@@ -189,7 +243,11 @@ export function createDeviceLabRoutes(
       if (!(await authorize()) || !current()) return c.json(denied, 403);
       const data = lab.view(
         actor,
-        operator ? deps.listProjects().map((p) => p.slug) : [],
+        operator
+          ? deps.listProjects()
+          : project && slug
+            ? [{ id: project, slug }]
+            : [],
       );
 
       return c.json({ success: true, data });

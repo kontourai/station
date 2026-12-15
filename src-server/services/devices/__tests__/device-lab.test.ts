@@ -1,17 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { cpSync } from 'node:fs';
+import { join } from 'node:path';
 import type {
   DeviceLabAccount,
   DeviceLabCommand,
 } from '@kontourai/station-contracts/mobile-device';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ToolServerCredentialStore } from '../../plugins/tool-server-credential-store.js';
 import {
   type Allocation,
   DeviceLab,
   type LabActor,
   type LabDriver,
 } from '../device-lab.js';
+import * as keychain from '../device-lab-keyring.js';
 import { appiumScreen, remoteLab } from '../device-lab-providers.js';
 
 const temp = trackTempDirs();
@@ -176,6 +179,40 @@ test('a restarted host cleans up the recorded resource without granting or start
   );
   expect(driver.create).toHaveBeenCalledOnce();
   expect(driver.release).toHaveBeenCalledOnce();
+});
+test('daily usage accumulates across returns and restart, then resets at UTC midnight', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-12-13T23:59:00Z'));
+    const { run, home, driver, reserve, lab, slot } = await setup();
+    await run(a, reserve);
+    await run(a, {
+      kind: 'return',
+      slot,
+      reservation: lab.view(a, []).slots[0]!.reservation!.id,
+    });
+    await run(a, { ...reserve, minutes: 10 });
+    await lab.dispose();
+    const restored = open(home, driver);
+    const read = () =>
+      restored.view(operator, [{ id: 'alpha', slug: 'renamed' }]).slots[0];
+    expect(read()).toMatchObject({
+      remainingMinutes: 5,
+      usage: { projects: [{ slug: 'renamed', minutes: 25 }] },
+    });
+    vi.setSystemTime(new Date('2026-12-14T00:00:00Z'));
+    expect(read()).toMatchObject({
+      remainingMinutes: 30,
+      usage: { projects: [] },
+    });
+    await restored.run(a, reserve, () => true);
+    expect(read()).toMatchObject({
+      remainingMinutes: 15,
+      usage: { projects: [{ slug: 'renamed', minutes: 15 }] },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 test('unwatched local devices are returned after the idle grace', async () => {
   const { run, lab, driver, reserve } = await setup();
@@ -386,4 +423,386 @@ test('a cloud start with an unknown outcome cannot replay or be cleared by a Pro
   await run(operator, reconcile);
   expect(lab.view(a, []).slots[0]?.state).toBe('available');
   expect(driver.create).toHaveBeenCalledOnce();
+});
+
+test('a keychain slot keeps only a reference across restarts, refuses a locked key before debit and deletes it on disconnect', async () => {
+  const home = temp('lab-keyring-');
+  const token = randomUUID();
+  const key = {
+    read: vi.fn(async () => token),
+    write: vi.fn(async () => {}),
+    remove: vi.fn(async () => true),
+  };
+  const entry = vi.spyOn(keychain, 'labKey').mockResolvedValue(key);
+  const driver = {
+    create: vi.fn(async () => 'session'),
+    release: vi.fn(async () => {}),
+  };
+  const lab = open(home, driver);
+  const account = {
+    ...local,
+    provider: 'expo' as const,
+    secret: token,
+    app: randomUUID(),
+  };
+  await lab.run(
+    operator,
+    { kind: 'policy', provider: 'expo', enabled: true, gateway: '' },
+    () => true,
+  );
+  await lab.run(
+    a,
+    { kind: 'connect', account, owner: 'project', storage: 'keyring' },
+    () => true,
+  );
+  const slot = lab.view(a, []).slots[0]!.id;
+  expect(entry).toHaveBeenCalledWith(home, slot);
+  expect(key.write).toHaveBeenCalledWith(token);
+  const disk = new ToolServerCredentialStore(join(home, 'devices', 'lab'));
+  expect(disk.get(slot, 'LAB')).not.toContain(token);
+  await lab.dispose();
+  const restart = open(home, driver);
+  const reserve = {
+    kind: 'reserve' as const,
+    slot,
+    minutes: 5,
+    confirmCharge: true,
+  };
+  key.read.mockRejectedValueOnce(new Error('locked'));
+  await expect(restart.run(a, reserve, () => true)).rejects.toThrow('keyring');
+  expect(driver.create).not.toHaveBeenCalled();
+  expect(restart.view(a, []).slots[0]).toMatchObject({
+    remainingMinutes: 30,
+    storage: 'keyring',
+  });
+  await restart.run(a, reserve, () => true);
+  expect(driver.create).toHaveBeenCalledWith(account, expect.anything(), '');
+  expect(disk.get(slot, 'LAB')).not.toContain(token);
+  const reservation = restart.view(a, []).slots[0]!.reservation!.id;
+  await restart.run(a, { kind: 'return', slot, reservation }, () => true);
+  await restart.run(a, { kind: 'disconnect', slot }, () => true);
+  expect(key.remove).toHaveBeenCalledOnce();
+});
+test.each(['ios', 'android'] as const)(
+  'physical %s grants require explicit consent and only the named Appium session is ended',
+  async (platform) => {
+    const account = {
+      ...local,
+      platform,
+      provider: 'physical' as const,
+      model: platform === 'ios' ? '00008030-001234567890ABCD' : 'R3ABC1234',
+    };
+    const lab = open(temp('lab-usb-'), remoteLab);
+    const run = (actor: LabActor, cmd: DeviceLabCommand) =>
+      lab.run(actor, cmd, () => true);
+    await run(operator, {
+      kind: 'policy',
+      enabled: true,
+      provider: 'physical',
+      gateway: '',
+    });
+    await expect(
+      run(a, { kind: 'connect', account, owner: 'project' }),
+    ).rejects.toThrow('denied');
+    const cmd = { kind: 'connect', account, owner: 'operator' } as const;
+    await run(operator, cmd);
+    await expect(run(operator, cmd)).rejects.toThrow('busy');
+    const slot = lab.view(operator, []).slots[0]!.id;
+    const grant = { kind: 'grant', slot, enabled: true } as const;
+    await expect(run({ ...a, operator: true }, grant)).rejects.toThrow(
+      'confirm',
+    );
+    await run({ ...a, operator: true }, { ...grant, confirmPersistent: true });
+    const reserve = {
+      kind: 'reserve',
+      slot,
+      minutes: 5,
+      confirmCharge: true,
+    } as const;
+    await expect(run(a, reserve)).rejects.toThrow('confirm');
+    const fetch = vi.fn(async (url: string) =>
+      Response.json({
+        value: url.endsWith('/session')
+          ? { sessionId: 'phone-1', capabilities: { udid: account.model } }
+          : url.endsWith('/screenshot')
+            ? 'iVBORw0KGgoAAA'
+            : null,
+      }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    await run(a, { ...reserve, confirmPersistent: true });
+    const reservation = lab.view(a, []).slots[0]!.reservation!.id;
+    const base = 'http://127.0.0.1:4723/session';
+    expect(fetch).toHaveBeenCalledWith(
+      base,
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"appium:noReset":true'),
+      }),
+    );
+    await expect(lab.screen(b, slot, reservation)).rejects.toThrow('denied');
+    expect(await lab.screen(a, slot, reservation)).toBe('iVBORw0KGgoAAA');
+    await run(a, { kind: 'return', slot, reservation });
+    expect(fetch).toHaveBeenLastCalledWith(
+      `${base}/phone-1`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(fetch).toHaveBeenCalledTimes(3);
+  },
+);
+test('Expo start, preview and stop separate account and preview credentials and confirm the session identity', async () => {
+  const account = {
+    ...local,
+    provider: 'expo' as const,
+    secret: 'account-key',
+    app: randomUUID(),
+    model: 'auto',
+    platform: 'android' as const,
+  };
+  const lab = open(temp('lab-expo-'), remoteLab);
+  await lab.run(
+    operator,
+    { kind: 'policy', provider: 'expo', enabled: true, gateway: '' },
+    () => true,
+  );
+  await lab.run(a, { kind: 'connect', owner: 'project', account }, () => true);
+  const slot = lab.view(a, []).slots[0]!.id;
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    const auth = new Headers(init.headers).get('authorization');
+    if (url === 'https://api.expo.dev/graphql') {
+      expect(auth).toBe('Bearer account-key');
+      const { query, variables } = JSON.parse(String(init.body));
+      if (query.includes('mutation Start')) {
+        expect(variables.input).toMatchObject({
+          platform: 'ANDROID',
+          type: 'AGENT_DEVICE',
+          appId: account.app,
+          maxRunTimeMinutes: 5,
+        });
+        return Response.json({
+          data: {
+            deviceRunSession: { createDeviceRunSession: { id: 'run1' } },
+          },
+        });
+      }
+      expect(variables.id).toBe('run1');
+      if (query.includes('mutation Stop'))
+        return Response.json({
+          data: {
+            deviceRunSession: {
+              ensureDeviceRunSessionStopped: { id: 'run1', status: 'STOPPED' },
+            },
+          },
+        });
+      return Response.json({
+        data: {
+          deviceRunSessions: {
+            byId: {
+              id: 'run1',
+              status: 'IN_PROGRESS',
+              remoteConfig: {
+                previewApiUrl: 'https://preview.example/',
+                webPreviewToken: 'preview-key',
+              },
+            },
+          },
+        },
+      });
+    }
+    expect(auth).toBe('Bearer preview-key');
+    if (url === 'https://preview.example/vendor/serve-emu/api')
+      return Response.json({ serial: 'emulator-5554' });
+    expect(url).toBe(
+      'https://preview.example/vendor/serve-emu/api/screenshot?device=emulator-5554',
+    );
+    return new Response(Buffer.from('iVBORw0KGgoAAA==', 'base64'));
+  });
+  vi.stubGlobal('fetch', fetch);
+  await lab.run(
+    a,
+    { kind: 'reserve', slot, minutes: 5, confirmCharge: true },
+    () => true,
+  );
+  const reservation = lab.view(a, []).slots[0]!.reservation!.id;
+  expect(await lab.screen(a, slot, reservation)).toBe('iVBORw0KGgoAAA==');
+  expect(JSON.stringify(lab.view(a, []))).not.toContain('-key');
+  await lab.run(a, { kind: 'return', slot, reservation }, () => true);
+  expect(fetch).toHaveBeenCalledTimes(6);
+});
+
+test('Simlock video stays scoped and revoking the grant cancels an in-flight feed', async () => {
+  const lab = open(temp('lab-stream-'), {
+    create: async () => 'req-1',
+    release: async () => {},
+  });
+  const account = { ...local, provider: 'simlock' as const, secret: 'fixture' };
+  await lab.run(
+    operator,
+    {
+      kind: 'policy',
+      provider: 'simlock',
+      gateway: 'https://pool.example',
+      enabled: true,
+    },
+    () => true,
+  );
+  await lab.run(
+    operator,
+    { kind: 'connect', owner: 'operator', account },
+    () => true,
+  );
+  const slot = lab.view(operator, []).slots[0]!.id;
+  await lab.run(
+    { ...a, operator: true },
+    { kind: 'grant', slot, enabled: true },
+    () => true,
+  );
+  await lab.run(
+    a,
+    { kind: 'reserve', slot, minutes: 5, confirmCharge: true },
+    () => true,
+  );
+  const reservation = lab.view(a, []).slots[0]!.reservation!.id;
+  let signal: AbortSignal | undefined;
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith('req-1'))
+      return Response.json({
+        request: { id: 'req-1', state: 'granted', lease: { id: 'lease-1' } },
+      });
+    expect(url).toBe('https://pool.example/v1/leases/lease-1/stream');
+    signal = init.signal!;
+    return new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new Uint8Array([1, 2]));
+          signal?.addEventListener('abort', () => c.error(new Error('ended')));
+        },
+      }),
+    );
+  });
+  vi.stubGlobal('fetch', fetch);
+  const stream = (actor: LabActor) =>
+    lab.stream(
+      actor,
+      slot,
+      reservation,
+      new AbortController().signal,
+      async () => true,
+    );
+  await expect(stream(b)).rejects.toThrow('denied');
+  expect(fetch).not.toHaveBeenCalled();
+  const reader = (await stream(a)).getReader();
+  expect((await reader.read()).value).toEqual(new Uint8Array([1, 2]));
+  await lab.run(
+    { ...a, operator: true },
+    { kind: 'grant', slot, enabled: false },
+    () => true,
+  );
+  expect(signal?.aborted).toBe(true);
+  await expect(reader.read()).rejects.toThrow();
+});
+
+test('moving an idle account to the keychain preserves its grant and refuses access by a grantee', async () => {
+  const home = temp('lab-move-');
+  const lab = open(home, remoteLab);
+  const token = randomUUID();
+  const key = {
+    read: vi.fn(async () => token),
+    write: vi.fn(async () => {}),
+    remove: vi.fn(async () => true),
+  };
+  vi.spyOn(keychain, 'labKey').mockResolvedValue(key);
+  const account = {
+    ...local,
+    provider: 'expo' as const,
+    secret: token,
+    app: randomUUID(),
+  };
+  await lab.run(
+    operator,
+    { kind: 'policy', provider: 'expo', enabled: true, gateway: '' },
+    () => true,
+  );
+  await lab.run(
+    operator,
+    { kind: 'connect', owner: 'operator', account },
+    () => true,
+  );
+  const slot = lab.view(operator, []).slots[0]!.id;
+  await lab.run(
+    { ...a, operator: true },
+    { kind: 'grant', slot, enabled: true },
+    () => true,
+  );
+  const protect = { kind: 'protect', slot } as const;
+  await expect(lab.run(a, protect, () => true)).rejects.toThrow('denied');
+  expect(key.write).not.toHaveBeenCalled();
+  key.write.mockRejectedValueOnce(new Error('locked'));
+  await expect(lab.run(operator, protect, () => true)).rejects.toThrow(
+    'keyring',
+  );
+  const disk = new ToolServerCredentialStore(join(home, 'devices', 'lab'));
+  expect(disk.get(slot, 'LAB')).toContain(token);
+  await lab.run(operator, protect, () => true);
+  expect(key.write).toHaveBeenCalledWith(token);
+  expect(disk.get(slot, 'LAB')).not.toContain(token);
+  expect(lab.view(a, []).slots[0]).toMatchObject({
+    id: slot,
+    storage: 'keyring',
+    granted: true,
+  });
+});
+
+test('an Appium identity mismatch ends the newly created session without exposing the wrong phone', async () => {
+  const lab = open(temp('lab-mismatch-'), remoteLab);
+  const account = {
+    ...local,
+    provider: 'physical' as const,
+    platform: 'android' as const,
+    model: 'SERIAL123',
+  };
+  await lab.run(
+    operator,
+    { kind: 'policy', provider: 'physical', enabled: true, gateway: '' },
+    () => true,
+  );
+  await lab.run(
+    operator,
+    { kind: 'connect', account, owner: 'operator' },
+    () => true,
+  );
+  const slot = lab.view(operator, []).slots[0]!.id;
+  await lab.run(
+    { ...a, operator: true },
+    { kind: 'grant', slot, enabled: true, confirmPersistent: true },
+    () => true,
+  );
+  const fetch = vi.fn(async () =>
+    Response.json({
+      value: {
+        sessionId: 'wrong-phone',
+        capabilities: { deviceUDID: 'OTHER456' },
+      },
+    }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    lab.run(
+      a,
+      {
+        kind: 'reserve',
+        slot,
+        minutes: 5,
+        confirmPersistent: true,
+        confirmCharge: false,
+      },
+      () => true,
+    ),
+  ).rejects.toThrow('start');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch).toHaveBeenLastCalledWith(
+    'http://127.0.0.1:4723/session/wrong-phone',
+    expect.objectContaining({ method: 'DELETE' }),
+  );
+  expect(lab.view(a, []).slots[0]?.state).toBe('available');
 });

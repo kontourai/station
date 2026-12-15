@@ -13,8 +13,15 @@ import {
   learningHref,
   renderLearningDocument,
 } from '../build-learning-guide.mjs';
-import { checkMarkdownLinks } from '../check-markdown-links.mjs';
-import { renderLedgerMarkdown } from '../deploy-ledger.mjs';
+import {
+  checkMarkdownLinks,
+  listTrackedMarkdownFiles,
+} from '../check-markdown-links.mjs';
+import {
+  renderLedgerMarkdown,
+  renderWhatsNewMarkdown,
+  WHATS_NEW_MD_PATH,
+} from '../deploy-ledger.mjs';
 import {
   compileStationDocs,
   readStationDocsBundle,
@@ -22,6 +29,7 @@ import {
   stationDocsDigest,
   validateStationDocsBundle,
 } from '../generate-station-docs.mjs';
+import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import {
   assertDocumentationFresh,
   checkDocumentationFreshness,
@@ -111,6 +119,44 @@ describe('machine-maintained documentation review boundaries', () => {
       });
     return { sources, documents, record, tracked, read, update, evaluate };
   }
+
+  it('checks the public release page against its own renderer and still requires generator reviews', async () => {
+    const f = fixture();
+    const path = WHATS_NEW_MD_PATH;
+    const record = { ...f.record, path };
+    const evaluate = () =>
+      evaluateDocumentationReview(record, f.documents, f.tracked, f.read, {
+        requireFresh: true,
+      });
+    const update = (page: string) => {
+      f.sources.set(path, page);
+      f.documents.set(path, hash(page));
+    };
+    f.tracked.add(path);
+    update(
+      renderWhatsNewMarkdown({
+        entries: [entry],
+        githubRepo: 'kontourai/station',
+      }),
+    );
+    await expect(evaluate()).resolves.toMatchObject({
+      state: 'generated-validated',
+      validation: { kind: 'whats-new-projection', entryCount: 1 },
+    });
+    update(f.sources.get(document)!);
+    await expect(evaluate()).rejects.toThrow(
+      'does not match its captured data',
+    );
+    f.sources.set(owners[0], 'edited generator');
+    await expect(evaluate()).rejects.toThrow(
+      'Documentation review needs refresh',
+    );
+    f.sources.set(owners[0], `reviewed ${owners[0]}`);
+    f.sources.set(dataPath, JSON.stringify([entry, entry]));
+    await expect(evaluate()).rejects.toThrow(
+      'Duplicate generated deploy ledger identity',
+    );
+  });
 
   it('validates new generated data without refreshing historical human evidence', async () => {
     const f = fixture();
@@ -483,20 +529,45 @@ describe('immutable source publication', () => {
 // docs/README.md indexed roughly half the docs tree when this was written —
 // 17 ADRs and eight whole directories were unreachable from the map that calls
 // itself the map. Directory-level reachability is enforced here (the README
-// stays curated prose); file-level completeness for the two drift-prone
-// directories is enforced by the generated docs-index blocks.
+// stays curated prose). Check individual links for guides and user pages.
+// The generated docs-index blocks cover design and plan documents.
 
 function tracked(args: string[]): string[] {
-  return execFileSync('git', ['ls-files', '--', ...args], {
+  return execFileSyncBounded('git', ['ls-files', '-z', '--', ...args], {
     encoding: 'utf8',
     windowsHide: true,
   })
-    .split('\n')
+    .split('\0')
     .filter(Boolean);
 }
 
 describe('docs index reachability', () => {
   const index = readFileSync('docs/README.md', 'utf8');
+
+  it('links every tracked guide and user page from the rendered map', () => {
+    const files = new Set(listTrackedMarkdownFiles());
+    const { links } = renderLearningDocument(
+      index,
+      'docs/README.md',
+      files,
+      'main',
+    );
+    const destinations = new Set(
+      links
+        .filter(({ destination }) => destination.kind === 'local')
+        .map(({ destination }) => destination.file),
+    );
+    const guides = [...files].filter((file) =>
+      /^docs\/(guides|user)\//.test(file),
+    );
+    expect(guides).toEqual(
+      expect.arrayContaining([
+        'docs/guides/acp.md',
+        'docs/user/getting-started.md',
+      ]),
+    );
+    expect(guides.filter((file) => !destinations.has(file))).toEqual([]);
+  });
 
   it('mentions every top-level docs/ directory', () => {
     const directories = new Set(
@@ -851,6 +922,14 @@ describe('learning atlas', () => {
     const advisory = formatFreshnessAdvisory(result.policy, result.advisory);
     if (advisory) console.warn(advisory);
     expect(() => assertDocumentationFresh(result)).not.toThrow();
+    const missingGuides = listTrackedMarkdownFiles().filter(
+      (file) =>
+        /^docs\/(guides|user)\//.test(file) && !result.reviews.has(file),
+    );
+    expect(
+      missingGuides,
+      'Add a review record with scope and limits for each guide',
+    ).toEqual([]);
     expect(result.reviews.size).toBe(ledger.records.length);
     expect(result.reviews.size).toBeGreaterThan(0);
     // On a change that advances coverageBaseline, the scoped check proves the

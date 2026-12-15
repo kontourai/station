@@ -9,7 +9,9 @@ import type {
   MobileDeviceSummary,
 } from '@kontourai/station-contracts/mobile-device';
 import { ToolServerCredentialStore } from '../plugins/tool-server-credential-store.js';
+import { labKey } from './device-lab-keyring.js';
 import { appiumScreen } from './device-lab-providers.js';
+import { cloudScreen, cloudStream } from './device-lab-stream.js';
 import type { DeviceShare } from './device-shares.js';
 
 export interface LabActor {
@@ -49,11 +51,13 @@ export interface LabDriver {
 interface Slot {
   id: string;
   account: DeviceLabAccount;
+  keyring?: boolean;
   owner: string | null;
   grants: string[];
   queue: { project: string; until: number }[];
   day: string;
   spent: number;
+  requested?: Array<{ project: string; minutes: number }>;
   lease?: Allocation;
   gateway: string;
 }
@@ -65,6 +69,7 @@ type LabErrorCode =
   | 'denied'
   | 'busy'
   | 'cleanup'
+  | 'keyring'
   | 'gateway'
   | 'limit'
   | 'invalid'
@@ -98,6 +103,7 @@ export class DeviceLab {
   private readonly writes = new Map<string, Promise<void>>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private stopping = false;
+  private readonly viewers = new Map<Allocation, Set<AbortController>>();
   private readonly recovered = new Set<string>();
 
   constructor(
@@ -195,7 +201,18 @@ export class DeviceLab {
     }
     return shares;
   }
-  view(actor: LabActor, projects: string[]): DeviceLabView {
+  view(
+    actor: LabActor,
+    projects: Array<{ id: string; slug: string }>,
+  ): DeviceLabView {
+    const today = day();
+    const visibleSlugs = new Map(
+      projects
+        .filter(({ id }) =>
+          actor.project ? id === actor.project : actor.operator,
+        )
+        .map(({ id, slug }) => [id, slug]),
+    );
     const slots: DeviceLabView['slots'] = [];
     for (const slot of this.slots.values()) {
       const granted =
@@ -213,6 +230,9 @@ export class DeviceLab {
         label: account.label,
         platform: account.platform,
         provider: account.provider,
+        ...(account.secret || slot.keyring
+          ? { storage: slot.keyring ? ('keyring' as const) : ('file' as const) }
+          : {}),
         owner: slot.owner ? 'project' : 'operator',
         granted,
         allowReconcile:
@@ -220,7 +240,17 @@ export class DeviceLab {
           slot.account.provider !== 'local' &&
           lease?.state === 'blocked',
         remainingMinutes:
-          account.dailyMinutes - (slot.day === day() ? slot.spent : 0),
+          account.dailyMinutes - (slot.day === today ? slot.spent : 0),
+        usage: {
+          dailyMinutes: account.dailyMinutes,
+          projects:
+            slot.day !== today
+              ? []
+              : (slot.requested ?? []).flatMap(({ project, minutes }) => {
+                  const slug = visibleSlugs.get(project);
+                  return slug ? [{ slug, minutes }] : [];
+                }),
+        },
         state: lease?.state ?? 'available',
         waiting: slot.queue.length,
         position: slot.queue.findIndex((q) => q.project === actor.project) + 1,
@@ -240,7 +270,7 @@ export class DeviceLab {
     }
     return {
       operator: actor.operator,
-      projects: actor.operator ? projects : [],
+      projects: actor.operator ? projects.map(({ slug }) => slug) : [],
       enabled: [...this.policy.enabled],
       slots,
     };
@@ -281,13 +311,30 @@ export class DeviceLab {
     return slot.queue.length !== before.length;
   }
 
+  private async credentials(s: Slot) {
+    if (!s.keyring) return s.account;
+    const secret = await this.key(s.id, (k) => k.read());
+    requireLab(secret, 'keyring');
+    return { ...s.account, secret };
+  }
+  private async key<T>(
+    id: string,
+    fn: (key: Awaited<ReturnType<typeof labKey>>) => Promise<T>,
+  ) {
+    try {
+      return await fn(await labKey(this.home, id));
+    } catch {
+      throw new LabError('keyring');
+    }
+  }
   private async release(s: Slot) {
     const lease = s.lease;
     if (!lease) return;
     lease.state = 'cleaning';
+    for (const viewer of this.viewers.get(lease) ?? []) viewer.abort();
     await this.save(s);
     try {
-      await this.driver.release(s.account, lease, s.gateway);
+      await this.driver.release(await this.credentials(s), lease, s.gateway);
     } catch {
       lease.state = 'blocked';
       await this.save(s);
@@ -307,15 +354,19 @@ export class DeviceLab {
     requireLab(
       lease && lease.id === reservation && lease.project === actor.project,
     );
-    await this.driver.inspect?.(slot.account, lease, slot.gateway);
+    await this.driver.inspect?.(
+      await this.credentials(slot),
+      lease,
+      slot.gateway,
+    );
     requireLab(this.live(slot) === lease && lease.launch);
     return lease.launch;
   }
-  async screen(
+  private viewer(
     actor: LabActor,
     slotId: string,
     reservation: string,
-    tap?: { x: number; y: number },
+    signal: AbortSignal,
   ) {
     const slot = this.slots.get(slotId);
     requireLab(slot);
@@ -323,9 +374,120 @@ export class DeviceLab {
     requireLab(
       lease && lease.id === reservation && lease.project === actor.project,
     );
-    const image = await appiumScreen(slot.account, lease, tap);
-    requireLab(this.live(slot) === lease);
-    return image;
+    const viewers = this.viewers.get(lease) ?? new Set<AbortController>();
+    requireLab(viewers.size < 6, 'busy');
+    this.viewers.set(lease, viewers);
+    const controller = new AbortController();
+    viewers.add(controller);
+    const done = () => {
+      controller.abort();
+      viewers.delete(controller);
+      if (!viewers.size) this.viewers.delete(lease);
+    };
+    const combined = AbortSignal.any([
+      signal,
+      controller.signal,
+      AbortSignal.timeout(Math.max(1, lease.expiresAt - Date.now())),
+    ]);
+    return {
+      slot,
+      lease,
+      done,
+      signal: combined,
+      current: () => !combined.aborted && this.live(slot) === lease,
+    };
+  }
+  async stream(
+    actor: LabActor,
+    slotId: string,
+    reservation: string,
+    signal: AbortSignal,
+    authorize: () => Promise<boolean>,
+  ) {
+    const view = this.viewer(actor, slotId, reservation, signal);
+    const { slot, lease } = view;
+    let checking = false;
+    const timer = setInterval(async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        if (!view.current() || !(await authorize())) view.done();
+      } catch {
+        view.done();
+      } finally {
+        checking = false;
+      }
+    }, 1000);
+    timer.unref();
+    const close = () => {
+      clearInterval(timer);
+      view.done();
+    };
+    view.signal.addEventListener('abort', close, { once: true });
+    try {
+      const account = await this.credentials(slot);
+      requireLab(view.current() && (await authorize()));
+      const reader = await cloudStream(
+        account,
+        lease,
+        slot.gateway,
+        view.signal,
+      );
+      requireLab(view.current() && (await authorize()));
+      return new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          try {
+            const chunk = await reader.read();
+            requireLab(view.current());
+            if (chunk.done) {
+              controller.close();
+              close();
+            } else controller.enqueue(chunk.value);
+          } catch (error) {
+            close();
+            controller.error(error);
+          }
+        },
+        cancel() {
+          close();
+          return reader.cancel();
+        },
+      });
+    } catch (error) {
+      close();
+      throw error;
+    }
+  }
+  async screen(
+    actor: LabActor,
+    slotId: string,
+    reservation: string,
+    tap?: { x: number; y: number },
+    signal: AbortSignal = new AbortController().signal,
+    current = () => true,
+  ) {
+    const view = this.viewer(actor, slotId, reservation, signal);
+    const { slot, lease } = view;
+    try {
+      const account = await this.credentials(slot);
+      const check = () => requireLab(view.current() && current());
+      check();
+      const image =
+        account.provider === 'expo' || account.provider === 'simlock'
+          ? await cloudScreen(
+              account,
+              lease,
+              slot.gateway,
+              tap,
+              view.signal,
+              check,
+            )
+          : await appiumScreen(account, lease, tap, view.signal, check);
+      check();
+      return image;
+    } finally {
+      view.done();
+    }
   }
   async run(
     actor: LabActor,
@@ -365,7 +527,9 @@ export class DeviceLab {
       requireLab(
         owner === 'operator'
           ? actor.operator
-          : project && account.provider !== 'local',
+          : project &&
+              account.provider !== 'local' &&
+              account.provider !== 'physical',
       );
       await this.exclusive('policy', async () => {
         requireLab(
@@ -380,16 +544,39 @@ export class DeviceLab {
             ).length < 10,
           'limit',
         );
-        await this.save({
-          id: randomUUID(),
-          owner: owner === 'operator' ? null : project,
-          account,
-          grants: [],
-          queue: [],
-          day: day(),
-          spent: 0,
-          gateway: account.provider === 'simlock' ? this.policy.gateway : '',
-        });
+        if (account.provider === 'physical') {
+          requireLab(
+            ![...this.slots.values()].some(
+              (s) =>
+                s.account.provider === 'physical' &&
+                s.account.model.toLowerCase() === account.model.toLowerCase(),
+            ),
+            'busy',
+          );
+        }
+        const id = randomUUID();
+        const keyring = command.storage === 'keyring';
+        if (keyring) {
+          requireLab(account.secret, 'invalid');
+          await this.key(id, (k) => k.write(account.secret));
+        }
+        try {
+          requireLab(current() && this.enabled());
+          await this.save({
+            id,
+            keyring,
+            owner: owner === 'operator' ? null : project,
+            account: keyring ? { ...account, secret: '' } : account,
+            grants: [],
+            queue: [],
+            day: day(),
+            spent: 0,
+            gateway: account.provider === 'simlock' ? this.policy.gateway : '',
+          });
+        } catch (error) {
+          if (keyring) await this.key(id, (k) => k.remove());
+          throw error;
+        }
       });
       return;
     }
@@ -401,15 +588,39 @@ export class DeviceLab {
         (!!project && slot.owner === project);
       const allowed =
         project && (slot.owner === project || slot.grants.includes(project));
+      if (command.kind === 'protect') {
+        requireLab(admin && !slot.keyring && slot.account.secret);
+        requireLab(!slot.lease, 'busy');
+        await this.key(slot.id, (k) => k.write(slot.account.secret));
+        try {
+          requireLab(current() && this.enabled());
+          await this.save({
+            ...slot,
+            keyring: true,
+            account: { ...slot.account, secret: '' },
+          });
+        } catch (error) {
+          await this.key(slot.id, (k) => k.remove());
+          throw error;
+        }
+        return;
+      }
       if (command.kind === 'disconnect') {
         requireLab(admin);
         requireLab(!slot.lease, 'busy');
+        if (slot.keyring) await this.key(slot.id, (k) => k.remove());
         await this.store.remove(slot.id, 'LAB');
         this.slots.delete(slot.id);
         return;
       }
       if (command.kind === 'grant') {
         requireLab(actor.operator && !slot.owner && project);
+        requireLab(
+          !command.enabled ||
+            slot.account.provider !== 'physical' ||
+            command.confirmPersistent,
+          'confirm',
+        );
         slot.grants = slot.grants.filter((p) => p !== project);
         if (command.enabled) {
           requireLab(slot.grants.length < 100, 'limit');
@@ -467,18 +678,28 @@ export class DeviceLab {
       if (command.kind !== 'reserve') throw new LabError('invalid');
       requireLab(!slot.lease && (!slot.queue.length || position === 0), 'busy');
       requireLab(
-        slot.account.provider === 'local' || command.confirmCharge,
+        slot.account.provider === 'physical'
+          ? command.confirmPersistent
+          : slot.account.provider === 'local' || command.confirmCharge,
         'confirm',
       );
-      if (slot.day !== day()) {
-        slot.day = day();
+      const today = day();
+      if (slot.day !== today) {
+        slot.day = today;
+        slot.requested = [];
         slot.spent = 0;
       }
       requireLab(
         slot.spent + command.minutes <= slot.account.dailyMinutes,
         'limit',
       );
+      const account = await this.credentials(slot);
+      requireLab(current() && this.enabled() && !this.stopping);
       slot.spent += command.minutes;
+      slot.requested ??= [];
+      const row = slot.requested.find((entry) => entry.project === project);
+      if (row) row.minutes += command.minutes;
+      else slot.requested.push({ project, minutes: command.minutes });
       if (position === 0) slot.queue.shift();
       const lease: Allocation = {
         id: randomUUID(),
@@ -495,11 +716,7 @@ export class DeviceLab {
             this.enabled() &&
             this.policy.enabled.includes(slot.account.provider),
         );
-        lease.resource = await this.driver.create(
-          slot.account,
-          lease,
-          slot.gateway,
-        );
+        lease.resource = await this.driver.create(account, lease, slot.gateway);
         await this.save(slot);
         requireLab(
           current() &&
@@ -547,8 +764,15 @@ export class DeviceLab {
             if (lease.idleSince && Date.now() - lease.idleSince >= 300_000)
               return this.release(slot);
           }
-          if (this.driver.inspect && account.provider !== 'local')
-            await this.driver.inspect(account, lease, slot.gateway);
+          if (
+            this.driver.inspect &&
+            ['aws', 'firebase', 'simlock', 'expo'].includes(account.provider)
+          )
+            await this.driver.inspect(
+              await this.credentials(slot),
+              lease,
+              slot.gateway,
+            );
         }).catch(() => {
           /* Failed cleanup remains blocked for explicit retry. */
         });

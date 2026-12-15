@@ -4610,6 +4610,12 @@ describe('merge-queue regression workflow policy', () => {
 
   test.each([
     [
+      'an aggregate publishing with candidate code',
+      (steps: Array<Record<string, unknown>>) => {
+        steps[1].with = { ref: 'HEAD' };
+      },
+    ],
+    [
       'an aggregate that runs an action',
       (steps: Array<Record<string, unknown>>) =>
         steps.push({ uses: 'example/reusable@full-sha' }),

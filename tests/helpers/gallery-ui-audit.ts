@@ -159,6 +159,10 @@ interface LayoutAudit {
   elements: Array<{ name: string; left: number; right: number }>;
 }
 
+export async function auditPageLayout(page: Page): Promise<LayoutAudit> {
+  return page.evaluate(LAYOUT_AUDIT);
+}
+
 export interface GalleryUiAudit {
   findings: GalleryUiFinding[];
   overlapDiagnostics: HitTargetAudit['overlapDiagnostics'] & {
@@ -225,7 +229,12 @@ export async function auditGalleryScreen(
         : {}),
     });
 
-  const overflow = (await page.evaluate(LAYOUT_AUDIT)) as LayoutAudit;
+  const overflow = await auditPageLayout(page);
+  for (const { anchor, pixels } of overflow.smallFieldText)
+    findings.push({
+      identity: `field-text:small:${anchor}`,
+      detail: `${pixels}px text, under the 16px phone minimum`,
+    });
   if (overflow.documentOverflow > 1)
     findings.push({
       identity: 'overflow:document',

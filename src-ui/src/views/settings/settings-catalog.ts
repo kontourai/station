@@ -418,8 +418,19 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'local-accounts',
     title: 'Accounts and sign-in',
     section: 'system',
-    help: 'Manage who can sign in to this Station when local accounts are enabled.',
-    keywords: ['local accounts', 'sign-in', 'login', 'account administration'],
+    help: 'Set up sign-in for invited people and manage their accounts.',
+    keywords: [
+      'local accounts',
+      'sign-in',
+      'login',
+      'account administration',
+      'username and password',
+      'social login',
+      'passkey',
+      'OpenID Connect',
+      'OIDC',
+      'Project sharing',
+    ],
   },
   {
     id: 'backup-restore',
@@ -452,6 +463,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['developer', 'logs', 'telemetry', 'debug', 'advanced'],
 
     configKeys: ['developerToolsEnabled'],
+  },
+  {
+    id: 'experimental-account',
+    title: 'Account and usage preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    configKeys: ['experimentalAccountEnabled', 'accountDisplay'],
   },
   {
     id: 'experimental-flow',

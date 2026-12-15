@@ -63,7 +63,12 @@
   background: transparent;
   border: 0;
 }
-.device-lab__screen img {
+.device-lab__setup {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--k-space-1);
+}
+.device-lab__screen :is(img, canvas) {
   display: block;
   max-width: 100%;
   max-height: 45dvh;
@@ -73,6 +78,10 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--k-space-1);
+}
+.device-lab .device-lab__tabs:has(button:nth-child(4)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }
 .device-lab__provider input {
   order: 1;
