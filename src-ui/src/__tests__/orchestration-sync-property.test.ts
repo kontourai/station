@@ -290,6 +290,9 @@ async function clientGraph(
       useActiveChatTranscript(apiBase, session),
     { initialProps: buildSession() },
   );
+  // The transcript window can deliver current activity before the stream
+  // snapshot restores the active session and open turn on a fresh client.
+  await until(() => getStreamConnectionState(apiBase).phase === 'caught-up');
   /**
    * Rerenders with the store's current snapshot and waits past any
    * catching-up reload before reading the transcript — the quiesce point
@@ -379,7 +382,6 @@ async function clientGraph(
     close,
     outboundData,
     ensure: () => ensureOrchestrationEventStream(apiBase),
-    streamPhase: () => getStreamConnectionState(apiBase).phase,
     disconnect: () => page.dispatchEvent(new Event('pagehide')),
     settleTranscript,
     remountTranscript,
@@ -563,9 +565,6 @@ async function assertClientsConverged(
       const activity =
         b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
       expect(activity?.asOfSequence, label).toBe(expectedHead);
-      // After a reload, the history request can supply the latest activity
-      // before the stream snapshot restores the open turn and approvals.
-      expect(b.streamPhase(), label).toBe('caught-up');
     },
     { timeout: 5_000 },
   );
