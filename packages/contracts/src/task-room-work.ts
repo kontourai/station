@@ -7,8 +7,7 @@ import {
 } from './contract-validation.js';
 import type { ExecutionModelRequest } from './execution-target.js';
 import type { TaskRoomAttachment } from './project-task-room.js';
-
-import { TASK_REVIEW_LIMITS } from './task-review.js';
+import { TASK_REVIEW_LIMITS } from './task-review-limits.js';
 
 export const TASK_ROOM_WORK_VERSION = 'station.task-room-work/v1' as const;
 

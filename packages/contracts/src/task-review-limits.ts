@@ -1,0 +1,20 @@
+/** Every bound is a refusal, never truncation or eviction. Text uses UTF-16 code units. */
+export const TASK_REVIEW_LIMITS = Object.freeze({
+  threadsPerTask: 500,
+  eventsPerThread: 200,
+  capturesPerTask: 200,
+  captureHomeBytes: 512 * 1024 * 1024,
+  captureBytes: 16 * 1024 * 1024,
+  captureDimension: 32768,
+  artifactIdChars: 512,
+  artifactRevisionChars: 256,
+  authorIdChars: 256,
+  anchorJsonChars: 4096,
+  quoteChars: 2000,
+  bodyChars: 4000,
+  reasonChars: 500,
+  evidenceJsonChars: 4096,
+  pageUrlChars: 2048,
+  labelChars: 120,
+  documentChars: 1024 * 1024,
+});

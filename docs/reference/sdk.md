@@ -1304,12 +1304,15 @@ the journal. Only a published result proves that an answer is available.
 
 ### Shared answer comments
 
-Use `@kontourai/station-sdk/client` in a signed-in browser on the publishing
-Station's origin. Take `scope` (`SharedTaskIdentity`) and `reference`
-(`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
-Verify the answer with `fetchSharedTaskRoomResult` before anchoring a quote.
+Use `@kontourai/station-sdk/shared-answer-review` in a signed-in browser
+on the publishing Station's origin. Take `scope` (`SharedTaskIdentity`) and
+`reference` (`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
+Before anchoring a quote, verify the answer with `fetchSharedTaskRoomResult`
+from `@kontourai/station-sdk/client`.
 
 ```ts
+import { fetchSharedAnswerReview } from '@kontourai/station-sdk/shared-answer-review'
+
 const options = { authentication: 'omit', shareId, isCurrent, signal } as const
 const args = [apiBase, scope, reference, principalId] as const
 const threads = await fetchSharedAnswerReview(...args, options)
