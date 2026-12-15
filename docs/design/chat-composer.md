@@ -40,7 +40,7 @@ Agent now points at another engine (and its Session has not ended; see 3.1), the
 adds "· Default differs" at every width, 8px after the label and with a plain space after
 the dot. The label gives way before it, and in narrow composers the label hides,
 keeping marks, the hint without its dot, and caret. The trigger’s accessible
-description names the session engine and Agent default. On phones, More draft options groups Saved drafts
+description names the session engine and Agent default. On phones and wider touch screens, More draft options groups Saved drafts
 and Clear message to preserve the toolbar targets. The full summary remains in the accessible name
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
@@ -1597,7 +1597,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   recovery**.
 - The capsule owns one textarea focus ring. Keyboard-focused toolbar controls retain
   their individual focus indicator.
-- Drafts and Clear message are icon actions in the secondary row, leaving the
+- On a wide fine-pointer display, Drafts and Clear message are icon actions in the secondary row, leaving the
   textarea its full width. Hover, keyboard focus and touch hold reveal their
   labels; accessible names remain available. Drafts retains unsent composer
   content, distinct from Message history and Playbooks. Clear appears only
@@ -1983,6 +1983,17 @@ headers omit the future-chat Project control; the conversation's own project
 remains in its session context card's Workspace row.
 
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
+
+**Discuss in chat** opens an editable draft for the selected issue. Its
+instructions guide the discussion, including when to wait for confirmation.
+If the dock is still opening, a second request with different text keeps
+the original draft and asks the person to try again. Repeating the same
+request opens a single draft.
+
+A completed answer with a valid proposal and a known source Session displays
+the brief while Station loads its controls. If loading fails, the title, goal,
+checklist and first step remain readable. **Retry** loads the controls again
+without creating a Task.
 
 Chat actions offers **New Task from this** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and

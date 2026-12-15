@@ -1,0 +1,9 @@
+{
+  "revision": "2864299d511565735e027ffab58561703db8fcf7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the attachment fallback in the composer and getting started guidance. Attachments release the Laptop split so the Send control can keep its space. File handling and saved draft actions are unchanged.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the attachment fallback in the composer and getting started guidance. Attachments release the Laptop split so the Send control can keep its space. File handling and saved draft actions are unchanged.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

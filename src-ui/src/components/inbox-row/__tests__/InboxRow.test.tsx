@@ -40,7 +40,8 @@ import {
   publishReferenceableConversations,
   type ReferenceableConversations,
 } from '../../chat/conversationReferenceDrag';
-import { InboxGroupList, InboxRow } from '../../chat-dock/ChatDockInboxRows';
+import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
+import { InboxGroupList } from '../../chat-dock/InboxGroupList';
 import {
   resetPendingUndoForTest,
   undoLatestAction,

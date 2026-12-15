@@ -73,6 +73,7 @@
  * named; if the parent has moved to another Session, the row is settled
  * `undeliverable` (possibly delivered) rather than started again.
  */
+
 import { createHash, randomUUID } from 'node:crypto';
 import {
   deliverSessionMessage,
@@ -116,6 +117,7 @@ import {
 } from '@kontourai/station-contracts/session-lifecycle';
 import { frameAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { errorMessage } from '../../utils/error-message.js';
+import { isRecord } from '../../utils/is-record.js';
 import {
   sharedUntrustedContentLedger,
   type UntrustedContentLedger,
@@ -1065,6 +1067,33 @@ export function createSqliteDelegationResultStore(
             'SELECT 1 FROM delegation_result_pull_request_watches WHERE watch_id = ?',
           )
           .get(watchId),
+      );
+    },
+    activePullRequestWaits() {
+      const rows = db
+        .prepare(`SELECT w.pr_key, o.parent_conversation_id, o.armed_at,
+        json_extract(w.authorization_json,'$.sourceConversationId') AS source,
+        json_extract(w.authorization_json,'$.until') AS goal
+        FROM delegation_result_pull_request_watches w JOIN delegation_result_owners o
+        ON w.watch_id=o.child_conversation_id
+        WHERE w.cancelled=0 AND w.closed=0`)
+        .all();
+      return rows.flatMap((row) =>
+        isRecord(row) &&
+        typeof row.pr_key === 'string' &&
+        typeof row.parent_conversation_id === 'string' &&
+        typeof row.armed_at === 'number' &&
+        typeof row.source === 'string'
+          ? [
+              {
+                key: row.pr_key,
+                chat: row.parent_conversation_id,
+                source: row.source,
+                since: new Date(row.armed_at).toISOString(),
+                until: typeof row.goal === 'string' ? row.goal : 'status',
+              },
+            ]
+          : [],
       );
     },
     watchedPullRequests(): {
@@ -2227,6 +2256,9 @@ export class DelegationResultDelivery {
     };
   }
 
+  activePullRequestWaits() {
+    return this.ports.store.activePullRequestWaits();
+  }
   watchedPullRequests() {
     return this.ports.store.watchedPullRequests();
   }

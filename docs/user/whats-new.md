@@ -2,6 +2,96 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-15
+
+Nightly npm package `0.13.0-nightly.20261215.49603016283`
+
+[`3f023c5`](https://github.com/kontourai/station/commit/3f023c50037bddfc2887ccf87b00969d3ea9473e)
+
+### Features
+
+- [#6477](https://github.com/kontourai/station/pull/6477) feat(release): ship Linux desktop packages and reuse verified Windows dependencies
+- [#6449](https://github.com/kontourai/station/pull/6449) feat(automations): require the assigned human reviewer for team triage runs
+- [#6456](https://github.com/kontourai/station/pull/6456) feat(ui): open pending Task requests and review failed checks in Chats
+- [#6460](https://github.com/kontourai/station/pull/6460) feat(apps): show plugin walkthroughs and ship the Kontour AI catalog
+- [#6404](https://github.com/kontourai/station/pull/6404) feat(tasks): import Project issues directly or refine them in chat
+- [#6452](https://github.com/kontourai/station/pull/6452) feat(learning): publish reviewed Task lessons to Project members with source access
+- [#6373](https://github.com/kontourai/station/pull/6373) feat(ui): preview separate account, usage and access pages
+- [#6439](https://github.com/kontourai/station/pull/6439) feat(devices): add cloud viewing, USB phone reservations and OS keychain storage
+- [#6445](https://github.com/kontourai/station/pull/6445) feat(sharing): show who can see a Task before publishing it
+
+### Fixes
+
+- [#6471](https://github.com/kontourai/station/pull/6471) fix(chat): keep replies in their worktree and recover stalled connections and shell navigation
+- [#6495](https://github.com/kontourai/station/pull/6495) fix(deps): resolve patched ws through the GitLab provider transport
+- [#6472](https://github.com/kontourai/station/pull/6472) fix(ci): select inline browser fixtures and normalize UI importer paths
+- [#6473](https://github.com/kontourai/station/pull/6473) fix(providers): protect saved check results, receipts and diagnostic logs
+- [#6466](https://github.com/kontourai/station/pull/6466) fix(devices): keep Station Overview tappable and addresses readable on first open
+- [#6496](https://github.com/kontourai/station/pull/6496) fix(desktop): update the Windows archive reader and native TLS and cookie dependencies
+- [#6464](https://github.com/kontourai/station/pull/6464) fix(plugins): serve desktop bundles with correct media types and show pane recovery actions
+- [#6457](https://github.com/kontourai/station/pull/6457) fix(devices): keep guest access and editing controls together across layouts
+
+## 2026-12-15
+
+Nightly desktop `0.2.0-nightly.20261215`
+
+[`d9282b7`](https://github.com/kontourai/station/commit/d9282b789d307dd931064a397a64403c9ae559d7)
+
+### Features
+
+- [#6453](https://github.com/kontourai/station/pull/6453) feat(chat): confirm reviewed Buzz replies and prevent replay across restarts
+- [#6450](https://github.com/kontourai/station/pull/6450) feat(sdk): support signed Task Plan reviews between headless clients
+- [#6446](https://github.com/kontourai/station/pull/6446) feat(plugins): deliver approved tools to external engines through Station
+- [#6442](https://github.com/kontourai/station/pull/6442) feat(release): sign the host’s minimum desktop client protocol
+- [#6436](https://github.com/kontourai/station/pull/6436) feat(desktop): build a remote Station client without Node or the server
+- [#6422](https://github.com/kontourai/station/pull/6422) feat(pull-requests): coordinate agent waits and open failed CI first on desktop and mobile
+- [#6410](https://github.com/kontourai/station/pull/6410) feat(rooms): inspect the Agent behind a published answer
+- [#6427](https://github.com/kontourai/station/pull/6427) feat(ui): guide live visual skill questions and let users add draft references
+- [#6425](https://github.com/kontourai/station/pull/6425) feat(server): mirror Project rooms and safely continue work on paired Stations
+- [#6413](https://github.com/kontourai/station/pull/6413) feat(sharing): review the Project audience before publishing a Task
+- [#6391](https://github.com/kontourai/station/pull/6391) feat(settings): set up local accounts and see available sign-in methods in one place
+- [#6428](https://github.com/kontourai/station/pull/6428) feat(devices): show Device lab usage by Project and account
+- [#6402](https://github.com/kontourai/station/pull/6402) feat(rooms): turn a reviewed Agent answer into a Task proposal
+- [#6412](https://github.com/kontourai/station/pull/6412) feat(learning): review lesson wording, source revision and audience before proposing
+- [#6337](https://github.com/kontourai/station/pull/6337) feat(sharing): invite teammates from a private Task and bring them back to permitted work
+- [#6320](https://github.com/kontourai/station/pull/6320) feat(knowledge): search scoped sources, connect live folders and resume standing routines
+
+### Fixes
+
+- [#6432](https://github.com/kontourai/station/pull/6432) fix(server): stop config watcher subscriptions accumulating during home writes
+- [#6429](https://github.com/kontourai/station/pull/6429) fix(docs): validate generated pages before reporting stale reviews
+- [#6358](https://github.com/kontourai/station/pull/6358) fix(sharing): simplify invitations and align guest and Device controls
+- [#6388](https://github.com/kontourai/station/pull/6388) fix(chat): distinguish static PNG previews from interactive HTML replies
+- [#6426](https://github.com/kontourai/station/pull/6426) fix(docs): validate guide examples and preview names and expose review gaps
+- [#6342](https://github.com/kontourai/station/pull/6342) fix: report provider and Codex rule coverage accurately (UI refresh closeout)
+- [#6361](https://github.com/kontourai/station/pull/6361) fix(ui): open empty chat panes on New chat and improve the first Task message
+- [#4541](https://github.com/kontourai/station/pull/4541) fix(browser): recover failed reads and preserve Device selection and capture controls
+- [#6376](https://github.com/kontourai/station/pull/6376) fix(attention): show one failure per chat and the provider’s reset time
+- [#6419](https://github.com/kontourai/station/pull/6419) fix(ui): separate row actions, simplify skill imports and enforce phone layout checks
+- [#6411](https://github.com/kontourai/station/pull/6411) fix(sdk): identify the initial turn for a published peer revision
+
+## 2026-12-15
+
+Nightly for Android `0.2.0-nightly.20261215` · Nightly npm package `0.13.0-nightly.20261215.49472946007`
+
+[`d9282b7`](https://github.com/kontourai/station/commit/d9282b789d307dd931064a397a64403c9ae559d7)
+
+### Features
+
+- [#6453](https://github.com/kontourai/station/pull/6453) feat(chat): confirm reviewed Buzz replies and prevent replay across restarts
+- [#6450](https://github.com/kontourai/station/pull/6450) feat(sdk): support signed Task Plan reviews between headless clients
+- [#6446](https://github.com/kontourai/station/pull/6446) feat(plugins): deliver approved tools to external engines through Station
+- [#6442](https://github.com/kontourai/station/pull/6442) feat(release): sign the host’s minimum desktop client protocol
+- [#6436](https://github.com/kontourai/station/pull/6436) feat(desktop): build a remote Station client without Node or the server
+- [#6422](https://github.com/kontourai/station/pull/6422) feat(pull-requests): coordinate agent waits and open failed CI first on desktop and mobile
+- [#6410](https://github.com/kontourai/station/pull/6410) feat(rooms): inspect the Agent behind a published answer
+
+### Fixes
+
+- [#6432](https://github.com/kontourai/station/pull/6432) fix(server): stop config watcher subscriptions accumulating during home writes
+- [#6429](https://github.com/kontourai/station/pull/6429) fix(docs): validate generated pages before reporting stale reviews
+- [#6358](https://github.com/kontourai/station/pull/6358) fix(sharing): simplify invitations and align guest and Device controls
+
 ## 2026-12-14
 
 Nightly for Android `0.2.0-nightly.20261214.1` · Nightly npm package `0.13.0-nightly.20261214.49335635062`
@@ -172,98 +262,3 @@ Nightly desktop `0.2.0-nightly.20261212` · Nightly for Android `0.2.0-nightly.2
 - [#6159](https://github.com/kontourai/station/pull/6159) fix(chat): refine the Chat workspace preview
 - [#6217](https://github.com/kontourai/station/pull/6217) fix(boards): keep Board names when moving into Projects
 - [#6158](https://github.com/kontourai/station/pull/6158) fix(e2e): preserve focus in cold Settings and chat journeys
-
-## 2026-12-12
-
-Nightly npm package `0.13.0-nightly.20261212.48968912111`
-
-[`1b81b48`](https://github.com/kontourai/station/commit/1b81b48aac6e1345c50cc96451157ce030dbea62)
-
-### Features
-
-- [#6297](https://github.com/kontourai/station/pull/6297) feat(tasks): retain verified revisions for prepared remote work
-- [#6300](https://github.com/kontourai/station/pull/6300) feat(previews): graduate Continue after restart, Visual skills and Inbox Task questions
-- [#6296](https://github.com/kontourai/station/pull/6296) feat(tasks): show retained remote delegation attempts
-- [#6299](https://github.com/kontourai/station/pull/6299) feat(session-control): say when a waited-on Session is blocked on a person
-- [#6295](https://github.com/kontourai/station/pull/6295) feat(previews): require a lifecycle record and review date for every Feature Preview
-- [#6104](https://github.com/kontourai/station/pull/6104) feat(ui): first-release Agents, Skills and tool servers, and Automations (Phase 5 part 2)
-
-### Fixes
-
-- [#6308](https://github.com/kontourai/station/pull/6308) fix(tasks): confirm delivered room answers after a lost receipt
-- [#6298](https://github.com/kontourai/station/pull/6298) fix(ui): keep Station switching available during recovery
-- [#6309](https://github.com/kontourai/station/pull/6309) fix(chat): retry a failed read marker when the pane is reopened
-- [#6290](https://github.com/kontourai/station/pull/6290) fix(chat): keep reconnect fallback in the composer status area
-- [#6272](https://github.com/kontourai/station/pull/6272) fix(ui): enforce sentence case in Station copy (UI refresh closeout)
-- [#6275](https://github.com/kontourai/station/pull/6275) fix(ui): keep the desktop New Chat location in view (UI refresh closeout)
-- [#6283](https://github.com/kontourai/station/pull/6283) fix(ui): close Usage presentation gaps (UI refresh closeout)
-- [#6282](https://github.com/kontourai/station/pull/6282) fix(ui): unify work status and header copy (UI refresh closeout)
-- [#6291](https://github.com/kontourai/station/pull/6291) fix(delegation): apply the parallel-writer policy to conversations agents start
-
-## 2026-12-11
-
-Nightly npm package `0.13.0-nightly.20261211.48879187406`
-
-[`1d1b543`](https://github.com/kontourai/station/commit/1d1b5430931a7a5def9b511cd79fa1800aa9c143)
-
-### Features
-
-- [#6254](https://github.com/kontourai/station/pull/6254) feat(orchestration): recover peer delegation after restart
-- [#6262](https://github.com/kontourai/station/pull/6262) feat(chat): attach turn patch line comments (UI refresh closeout)
-- [#6261](https://github.com/kontourai/station/pull/6261) feat(chat): customizable reply signature (UI refresh closeout)
-- [#6156](https://github.com/kontourai/station/pull/6156) feat(plugins): add Ops Cockpit reference plugin and SDK work-lane projections
-- [#6155](https://github.com/kontourai/station/pull/6155) feat(plugins): wire consented channel adapters, trigger/template discovery, and knowledge boundary
-
-### Fixes
-
-- [#6277](https://github.com/kontourai/station/pull/6277) fix(chat): fill out Details and Setup (UI refresh closeout)
-- [#6278](https://github.com/kontourai/station/pull/6278) fix(ci): don't charge first-paint assets that start early only some of the time
-- [#6268](https://github.com/kontourai/station/pull/6268) fix(e2e): preserve cold Home starts and palette queries
-- [#6274](https://github.com/kontourai/station/pull/6274) fix(devices): refresh Android helper dependencies and discovery
-- [#6266](https://github.com/kontourai/station/pull/6266) fix(e2e): skip occupied Station ports on macOS
-- [#6221](https://github.com/kontourai/station/pull/6221) fix(chat): repair Claude task notices (UI refresh closeout)
-- [#6267](https://github.com/kontourai/station/pull/6267) fix(e2e): recover missing Activity replies and honor Room rate limits
-- [#6222](https://github.com/kontourai/station/pull/6222) fix(ui): one Agent & model name, ungated, with a copy ratchet (UI refresh 3.1) (UI refresh closeout)
-- [#6230](https://github.com/kontourai/station/pull/6230) fix(ui): close Settings overview and Permissions gaps (UI refresh closeout)
-- [#6219](https://github.com/kontourai/station/pull/6219) fix(ui): close chip, alert and text size gaps (UI refresh closeout)
-- [#6220](https://github.com/kontourai/station/pull/6220) fix(orchestration): preserve unconfirmed peer delegation attempts
-- [#6256](https://github.com/kontourai/station/pull/6256) fix(chat): link delegation results and report capped subagent replies (UI refresh closeout)
-- [#6259](https://github.com/kontourai/station/pull/6259) fix(chat): restore compact mobile drafts while reading
-- [#6253](https://github.com/kontourai/station/pull/6253) fix(chat): keep live update retries running after reader errors
-- [#6250](https://github.com/kontourai/station/pull/6250) fix(e2e): land Task, custody, and browser follow-ups
-- [#6224](https://github.com/kontourai/station/pull/6224) fix(agents): report missing Ollama capabilities (UI refresh closeout)
-- [#6223](https://github.com/kontourai/station/pull/6223) fix(pairing): close pairing and deduplicate device status (UI refresh closeout)
-- [#6218](https://github.com/kontourai/station/pull/6218) fix(chat): open tool groups inline (UI refresh closeout)
-- [#6159](https://github.com/kontourai/station/pull/6159) fix(chat): refine the Chat workspace preview
-- [#6217](https://github.com/kontourai/station/pull/6217) fix(boards): keep Board names when moving into Projects
-- [#6158](https://github.com/kontourai/station/pull/6158) fix(e2e): preserve focus in cold Settings and chat journeys
-
-## 2026-12-11
-
-Nightly desktop `0.2.0-nightly.20261211` · Nightly for Android `0.2.0-nightly.20261211` · Nightly npm package `0.13.0-nightly.20261211.48709059332`
-
-[`0351318`](https://github.com/kontourai/station/commit/03513187f337843525ff0f58323842a08172ee04)
-
-### Features
-
-- [#6144](https://github.com/kontourai/station/pull/6144) feat(ui): refresh Station chat surfaces
-- [#6152](https://github.com/kontourai/station/pull/6152) feat(plugins): escalate repeated required-slot render failures to safe mode
-- [#6151](https://github.com/kontourai/station/pull/6151) feat(orchestration): add event routines, peer validation, and channels to Standing Agents
-- [#6157](https://github.com/kontourai/station/pull/6157) feat(chat): add trusted beside and Board pin actions to MCP App previews
-- [#6142](https://github.com/kontourai/station/pull/6142) feat(ui): refresh Settings, permissions and usage
-- [#6146](https://github.com/kontourai/station/pull/6146) feat(worktrees): discard the branch while leaving the folder (#6049)
-- [#6149](https://github.com/kontourai/station/pull/6149) feat(analytics): add private report explorer and saved views preview
-- [#6141](https://github.com/kontourai/station/pull/6141) feat(ui): refresh Station primitives and transcript details
-- [#6121](https://github.com/kontourai/station/pull/6121) feat(chat): send and start another, and effort per model when starting on several (#5866)
-- [#6147](https://github.com/kontourai/station/pull/6147) feat(ui): app-wide audit follow-ups 1: held-read age, compact sidebar failures, phone sheets, Stop as danger, one pending count
-- [#6133](https://github.com/kontourai/station/pull/6133) feat(engines): program path override and write-only environment editor
-- [#6072](https://github.com/kontourai/station/pull/6072) feat(connections): accept connections from this Wi-Fi on a loopback-only host
-- [#5949](https://github.com/kontourai/station/pull/5949) feat(ui): app-wide audit wave 2: truthful saves, failures that never look empty, one overlay, visual system step 2
-
-### Fixes
-
-- [#6148](https://github.com/kontourai/station/pull/6148) fix(e2e): verify browser readiness and preserve saved chat titles
-- [#6153](https://github.com/kontourai/station/pull/6153) fix(chat): keep visible approvals in place and use an icon-only scroll-to-bottom button
-- [#6080](https://github.com/kontourai/station/pull/6080) fix(pairing): one word per pairing action, a Camera-first phone welcome, and the app a QR code opens
-- [#6135](https://github.com/kontourai/station/pull/6135) fix(ui): keep each Station's open chats and place when switching Stations (#6116)
-- [#6090](https://github.com/kontourai/station/pull/6090) fix(plugins): removing a plugin removes its unchanged pane apps; Discover opensAs matches Library

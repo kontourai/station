@@ -1,0 +1,283 @@
+{
+  "revision": "d41bc8060f502069d8d324a0679ddece828a402c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked each entry point, filter and reminder against the owner preview and the Playwright project flow. The GitHub board starts a Task only on explicit request. Jira and Linear URLs remain references.","inputs":["docs/user/getting-started.md","src-ui/src/pages/NotificationsPage.tsx","src-ui/src/views/ProjectPage.tsx","src-ui/src/views/work-follow-up/WorkFollowUp.tsx","src-ui/src/views/work-follow-up/WorkDetail.tsx","tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The personal preview starts off. It has a lifecycle record, an opt-in description and no agent, model or tracker write-back permission. Checked UTC summary, notification toggles and disabled behavior.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/pull-requests/github-feedback-observation.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-server/runtime/routes/runtime-work-follow-up.ts","config/feature-previews/work-follow-up.json","src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the feature and subtask example against parent identity links, independent statuses and the Task room navigation. No acceptance inferred from a PR.","inputs":["docs/user/concepts.md","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked preview, owner and exact source checks, 12 KiB writes, current-key deltas and stale update conflicts against the mounted route and request tests.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/notifications/notification-service.ts","src-server/services/projects/task-graph-service.ts","src-server/runtime/routes/runtime-work-follow-up.ts","src-server/routes/orchestration/work-follow-up.ts","src-server/routes/orchestration/__tests__/work-follow-up.test.ts","src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the work-follow-up export, grouping identifiers, PR observation fields, revisioned edits and detached reminder projection against implementation and focused tests.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","packages/contracts/src/conversation-pull-request-links.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-graph-service.ts","src-server/services/pull-requests/github-feedback-observation.ts","packages/contracts/src/work-follow-up.ts","packages/contracts/src/__tests__/work-follow-up.test.ts","src-server/services/projects/work-map.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Optional PR branch metadata supports grouping. No change to identity, match semantics, issue linkage or provider permissions.","inputs":["packages/contracts/src/conversation-pull-request-links.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"One validated candidate read reuses existing Tasks and kept links. Verified subsequent access filtering. Task dispatch, assignment, parents and lifecycle writes stay with their existing owners.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"One validated candidate read reuses existing Tasks and kept links. Verified subsequent access filtering. Task dispatch, assignment, parents and lifecycle writes stay with their existing owners.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"One validated candidate read reuses existing Tasks and kept links. Verified subsequent access filtering. Task dispatch, assignment, parents and lifecycle writes stay with their existing owners.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"One validated candidate read reuses existing Tasks and kept links. Verified subsequent access filtering. Task dispatch, assignment, parents and lifecycle writes stay with their existing owners.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"One validated candidate read reuses existing Tasks and kept links. Verified subsequent access filtering. Task dispatch, assignment, parents and lifecycle writes stay with their existing owners.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"One validated candidate read reuses existing Tasks and kept links. Verified subsequent access filtering. Task dispatch, assignment, parents and lifecycle writes stay with their existing owners.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"One validated candidate read reuses existing Tasks and kept links. Verified subsequent access filtering. Task dispatch, assignment, parents and lifecycle writes stay with their existing owners.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The additive SQLite query lists active PR wait recipients and goals. No ownership, replay, timeout, lifecycle or release semantics changed.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The additive SQLite query lists active PR wait recipients and goals. No ownership, replay, timeout, lifecycle or release semantics changed.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"The additive SQLite query lists active PR wait recipients and goals. No ownership, replay, timeout, lifecycle or release semantics changed.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The projection also carries the source and target branch names. It does not change forge requests, review gates or write-back conditions.","inputs":["src-server/services/pull-requests/github-feedback-observation.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The projection also carries the source and target branch names. It does not change forge requests, review gates or write-back conditions.","inputs":["src-server/services/pull-requests/github-feedback-observation.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the mount under the existing authenticated PR feedback prefix and the optional scheduler port. Personal host only. No change to the browser, sign-in, step-up, SSE, terminal, MCP, sharing or hosted route flows, including the recorded sign-in walkthroughs.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Optional scheduler tick reads private reminders when enabled. No change to the existing automation and PR feedback schedules or plugin roles.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Optional scheduler tick reads private reminders when enabled. No change to the existing automation and PR feedback schedules or plugin roles.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Optional scheduler tick reads private reminders when enabled. No change to the existing automation and PR feedback schedules or plugin roles.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Optional scheduler tick reads private reminders when enabled. No change to the existing automation and PR feedback schedules or plugin roles.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Optional scheduler tick reads private reminders when enabled. No change to the existing automation and PR feedback schedules or plugin roles.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Optional scheduler tick reads private reminders when enabled. No change to the existing automation and PR feedback schedules or plugin roles.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Optional scheduler tick reads private reminders when enabled. No change to the existing automation and PR feedback schedules or plugin roles.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"New local claim, snapshot and derived-link reads reuse preview switches. Existing poller and delivery behavior stays intact.","inputs":["src-server/runtime/routes/runtime-pull-request-feedback.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"An optional map entry is lazy on Project Overview. Project creation, shared channels, board mounting, selection and the default walkthrough captures have no new steps.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"A lazy preview entry in Overview opens the existing room and plan. Task editor, room visibility, revision authority, dispatch, review and the existing shared document capture retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Work map appears above the notification inbox only under the preview. Default empty copy, existing attention handling and the inspection walkthrough stay the same.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Work map appears above the notification inbox only under the preview. Default empty copy, existing attention handling and the inspection walkthrough stay the same.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Work map appears above the notification inbox only under the preview. Default empty copy, existing attention handling and the inspection walkthrough stay the same.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Work map appears above the notification inbox only under the preview. Default empty copy, existing attention handling and the inspection walkthrough stay the same.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Work map appears above the notification inbox only under the preview. Default empty copy, existing attention handling and the inspection walkthrough stay the same.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"An opt-in private follow-up uses a completed answer. The action cannot publish or expand sharing. Existing answer, fork and permalink actions keep their behavior.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the personal Work map entry and opt-in summary against its binding. Existing settings, preview lifecycle and defaults remain intact.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the personal Work map entry and opt-in summary against its binding. Existing settings, preview lifecycle and defaults remain intact.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/terminal.md","note":"An owner-only projection and private follow-up edits were added to the existing PR feedback prefix. No change to integration setup or terminal routes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"An owner-only projection and private follow-up edits were added to the existing PR feedback prefix. No change to integration setup or terminal routes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the new Work map projection and private edit contract. No provider capability, integration execution or Task write-back was added.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new Work map projection and private edit contract. No provider capability, integration execution or Task write-back was added.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the new Work map projection and private edit contract. No provider capability, integration execution or Task write-back was added.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/architecture.md","note":"New work-follow-up subpath exports environment-free Work map types and classifiers. Existing export paths, SDK ownership and versioning are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"New work-follow-up subpath exports environment-free Work map types and classifiers. Existing export paths, SDK ownership and versioning are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"New work-follow-up subpath exports environment-free Work map types and classifiers. Existing export paths, SDK ownership and versioning are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"New work-follow-up subpath exports environment-free Work map types and classifiers. Existing export paths, SDK ownership and versioning are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"New work-follow-up subpath exports environment-free Work map types and classifiers. Existing export paths, SDK ownership and versioning are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only read helpers for session metadata and source turn membership were added. The ephemeral filter and turn lookup were exercised in SQLite. No migration, projection writes or history retention change.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The existing host transcript passes a preview flag to the answer menu, excluding replay and read-only records. Transcript transport, composer, attachments and delivery stay unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The existing host transcript passes a preview flag to the answer menu, excluding replay and read-only records. Transcript transport, composer, attachments and delivery stay unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The existing host transcript passes a preview flag to the answer menu, excluding replay and read-only records. Transcript transport, composer, attachments and delivery stay unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The existing host transcript passes a preview flag to the answer menu, excluding replay and read-only records. Transcript transport, composer, attachments and delivery stay unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The existing host transcript passes a preview flag to the answer menu, excluding replay and read-only records. Transcript transport, composer, attachments and delivery stay unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Pass the visible message identifier through the existing host answer target. Rendering, send and share flows stay unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Pass the visible message identifier through the existing host answer target. Rendering, send and share flows stay unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Pass the visible message identifier through the existing host answer target. Rendering, send and share flows stay unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Two inspection surfaces added to the inventory. The shared pane and dialog rules remain unchanged. Verified both sizes and themes with Playwright.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Two inspection surfaces added to the inventory. The shared pane and dialog rules remain unchanged. Verified both sizes and themes with Playwright.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Two inspection surfaces added to the inventory. The shared pane and dialog rules remain unchanged. Verified both sizes and themes with Playwright.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Two inspection surfaces added to the inventory. The shared pane and dialog rules remain unchanged. Verified both sizes and themes with Playwright.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reserved the internal reminder source. Its owner-only envelopes use the existing notification writer. No delivery, audience or authentication contract changed.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reserved the internal reminder source. Its owner-only envelopes use the existing notification writer. No delivery, audience or authentication contract changed.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reserved the internal reminder source. Its owner-only envelopes use the existing notification writer. No delivery, audience or authentication contract changed.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reserved the internal reminder source. Its owner-only envelopes use the existing notification writer. No delivery, audience or authentication contract changed.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Registered the follow-up editor as a guarded form. It imports the existing unsaved guard and the validation policy stays intact.","inputs":["scripts/unsaved-guard-gate.mjs"]}
+  ]
+}

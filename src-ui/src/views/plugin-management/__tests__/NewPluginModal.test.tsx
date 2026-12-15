@@ -197,6 +197,8 @@ test('creates the Project, then scaffolds into it, opens it, and offers a primed
   expect(message).toContain('`plugin-authoring`');
   expect(message).toContain('`validate_plugin`');
   expect(message).toContain("Don't install, update or remove plugins");
+  expect(message).toContain('how to verify it with sample data');
+  expect(message).toContain('Leave extension trust decisions to me');
   // Offered for the composer, not sent: the text says so to the person.
   expect(request.composerDraft?.description).toMatch(/nothing is sent/);
 });

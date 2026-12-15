@@ -1,3 +1,6 @@
+export const DIAGNOSTICS_SHARING_WARNING =
+  'Before sharing, check the logs for private host names, file paths and tokens that redaction may miss.';
+
 export function downloadDiagnosticsBundle(
   blob: Blob,
   now: Date = new Date(),

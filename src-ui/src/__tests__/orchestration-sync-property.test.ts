@@ -295,6 +295,15 @@ async function clientGraph(
       useActiveChatTranscript(apiBase, session),
     { initialProps: buildSession() },
   );
+  function dispose() {
+    liveClients.delete(dispose);
+    transcriptView.unmount();
+    for (const release of releases) release();
+  }
+  liveClients.add(dispose);
+  // The transcript window can deliver current activity before the stream
+  // snapshot restores the active session and open turn on a fresh client.
+  await until(() => getStreamConnectionState(apiBase).phase === 'caught-up');
   /**
    * Rerenders with the store's current snapshot and waits past any
    * catching-up reload before reading the transcript — the quiesce point
@@ -342,16 +351,6 @@ async function clientGraph(
       { initialProps: buildSession() },
     );
   }
-  function dispose() {
-    liveClients.delete(dispose);
-    transcriptView.unmount();
-    for (const release of releases) release();
-  }
-  liveClients.add(dispose);
-  // The transcript window can deliver the latest activity before the stream
-  // snapshot has restored the open turn, approvals and sending status.
-  await until(() => getStreamConnectionState(apiBase).phase === 'caught-up');
-
   /**
    * The whole conversation, read by a reader of its own that loads older
    * pages until there are none: the oracle for what a kept window holds.
@@ -390,6 +389,7 @@ async function clientGraph(
     backgroundTasksStore,
     dispose,
     outboundData,
+    streamPhase: () => getStreamConnectionState(apiBase).phase,
     ensure: () => {
       releases.push(ensureOrchestrationEventStream(apiBase));
     },
@@ -562,22 +562,20 @@ async function assertClientsConverged(
     includeOrchestrationStatus: true,
   },
 ) {
-  await vi.waitFor(
-    () => {
-      const activity =
-        a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
-  await vi.waitFor(
-    () => {
-      const activity =
-        b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
+  // After a reload the transcript window can publish the latest activity
+  // before the stream restores the open turn and pending approvals.
+  for (const client of [a, b]) {
+    await vi.waitFor(
+      () => {
+        expect(client.streamPhase(), label).toBe('caught-up');
+        const chat = client.activeChatsStore.getSnapshot()[conversationId];
+        expect(chat?.conversationActivity?.asOfSequence, label).toBe(
+          expectedHead,
+        );
+      },
+      { timeout: 5_000 },
+    );
+  }
   expect(
     b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
     label,

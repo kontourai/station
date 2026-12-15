@@ -5,6 +5,7 @@ export const MAX_SIDE_DOCK_WIDTH_FRACTION = 0.6;
 
 export interface ChatWorkspacePreview {
   enabled: boolean;
+  bookPanels?: boolean;
   foldLeft: boolean;
   foldRight: boolean;
   foldSidebar: boolean;

@@ -517,6 +517,9 @@ test.describe
         await expect(
           audience.getByText('Review the launch checklist', { exact: true }),
         ).toBeVisible();
+        await expect(
+          audience.getByText('Release planning', { exact: true }),
+        ).toBeVisible();
         const viewers = audience.getByRole('list', {
           name: 'Current Project members',
         });
@@ -530,6 +533,12 @@ test.describe
           await operator.setViewportSize({ width, height: 900 });
           await settleSharingDialog(audience);
           await expect(publish).toBeInViewport();
+          const bounds = await audience.boundingBox();
+          const action = await publish.boundingBox();
+          if (!bounds || !action) throw new Error('Missing audience controls');
+          expect(
+            bounds.x + bounds.width - action.x - action.width,
+          ).toBeLessThanOrEqual(32);
           expect(
             await audience.evaluate(
               (node) => node.scrollWidth - node.clientWidth,
@@ -994,6 +1003,28 @@ test.describe
             await expect(participate).toBeChecked();
             await expect(saveAccess).toBeDisabled();
             await cancelAccess.click();
+
+            // A direct Devices visit must lay out the rows before Settings opens.
+            const addresses = devices.getByRole('region', {
+              name: /Allowed addresses/,
+            });
+            const operatorNote = addresses.getByText(
+              'Only the Station’s operator can change this list.',
+            );
+            await expect(operatorNote).toBeVisible();
+            await expect(addresses.getByRole('textbox')).toHaveCount(0);
+            await expect(addresses.getByRole('button')).toHaveCount(0);
+            const firstNote = addresses
+              .getByText('This computer', { exact: true })
+              .first();
+            const nextAddress = addresses.getByRole('code').nth(1);
+            await expect(nextAddress).toBeVisible();
+            const note = (await firstNote.boundingBox())!;
+            expect(
+              (await nextAddress.boundingBox())!.y - note.y - note.height,
+            ).toBeGreaterThanOrEqual(8);
+            await operatorNote.scrollIntoViewIfNeeded();
+            await capture(`operator-addresses-${width}-${theme}.png`, devices);
           }
         }
         await devices.close();

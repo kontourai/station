@@ -51,6 +51,7 @@ export function useInboxDismissals(
   const heldItems = useHeldLifecycles(items);
   const workState = useConversationWorkState();
   const { hidden } = workState;
+  const taskInbox = Boolean(workState.taskInboxScope);
   const { visible, dismissed, woken, adopted } = useMemo(() => {
     const visible: HomeWorkItem[] = [];
     const dismissed: HomeWorkItem[] = [];
@@ -62,12 +63,12 @@ export function useInboxDismissals(
       const itemFacts = facts?.get(item.id);
       if (
         isHostHidden(item, hidden, itemFacts) ||
-        isInboxDismissed(item, entries, itemFacts)
+        isInboxDismissed(item, entries, itemFacts, taskInbox)
       )
         dismissed.push(item);
       else {
         visible.push(item);
-        if (hasInboxDismissal(item, entries)) woken.push(item);
+        if (hasInboxDismissal(item, entries, taskInbox)) woken.push(item);
         const threadId =
           item.kind === 'orchestration' && !item.environmentId
             ? (item.orchestrationThreadId ?? item.id)
@@ -81,7 +82,7 @@ export function useInboxDismissals(
       }
     }
     return { visible, dismissed, woken, adopted };
-  }, [heldItems, entries, facts, hidden]);
+  }, [heldItems, entries, facts, hidden, taskInbox]);
   useEffect(() => {
     if (!woken.length) return;
     try {
@@ -154,7 +155,8 @@ export function useInboxDismissActions(
         await workState.hide.mutateAsync({ sessionId: target, hidden: true });
       } else dismissInboxItem(item, facts?.get(item.id), namespace);
     },
-    dismiss: (item: HomeWorkItem) => {
+    dismiss: (item: HomeWorkItem, reviewedChecks?: string) => {
+      if (currentNamespace.current !== namespace) return;
       const target = hostTarget(item);
       if (target) {
         workState.hide.mutate({ sessionId: target, hidden: true });
@@ -163,7 +165,7 @@ export function useInboxDismissActions(
         return;
       }
       try {
-        dismissInboxItem(item, facts?.get(item.id), namespace);
+        dismissInboxItem(item, facts?.get(item.id), namespace, reviewedChecks);
       } catch {
         setError('Could not save dismissal. Try again.');
         return;
@@ -171,8 +173,11 @@ export function useInboxDismissActions(
       // The dismissal is saved; a toast failure must not report otherwise,
       // and ⌘Z and Restore still reach it.
       setError(null);
-      offerInboxUndo(localDoneNotice(item, workState.supported), () =>
-        restore(item),
+      offerInboxUndo(
+        reviewedChecks
+          ? 'Marked reviewed on this device'
+          : localDoneNotice(item, workState.supported),
+        () => restore(item),
       );
     },
     /**

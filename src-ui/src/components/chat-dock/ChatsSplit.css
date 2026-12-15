@@ -35,3 +35,8 @@
   border-block-start: 1px solid var(--k-line);
   font-size: var(--st-body);
 }
+
+.chat-dock__workspace[data-fold-split="vertical"] > .chats-split[data-open] {
+  flex-basis: var(--fold-split-start);
+  margin-right: var(--fold-split-gap);
+}

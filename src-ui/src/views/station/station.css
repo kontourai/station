@@ -1,3 +1,6 @@
+/* Keep direct-entry row styles in the Station chunk, out of Home's preload map. */
+@import "../page-layout.css";
+
 /* The Station page. Spacing, type and colour come from the shared tokens; the
    phone layout is chosen in markup (the section list, stacked device cards),
    not by a page-local breakpoint. */
@@ -411,17 +414,6 @@
   display: grid;
   gap: var(--k-space-2);
   padding-top: var(--k-space-3);
-}
-
-.station-address-add {
-  display: flex;
-  gap: var(--k-space-2);
-  align-items: center;
-}
-
-.station-address-add > input {
-  flex: 1;
-  min-width: 0;
 }
 
 .station-nearby {

@@ -1,0 +1,7 @@
+{
+  "revision": "882c3bf327425ff16db22cd3a662c5ba7d70fde1",
+
+  "notes": [
+    {"path":"docs/user/engines.md","note":"Checked the local use guidance against requiredConfinementLevel, the desktop lifetime decision and the engine catalogue. The text distinguishes the planned default from current engine-specific isolation. docs:engines:check matched 24 built-in engines. No vendor or platform isolation qualification is claimed.","inputs":["docs/user/engines.md"]}
+  ]
+}

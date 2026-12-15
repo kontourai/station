@@ -116,6 +116,10 @@
 
     "packages/sdk/src/client/pull-request-review.ts",
 
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
+
     "packages/sdk/src/client/quote-source.ts",
 
     "packages/sdk/src/client/relay-enrollment.ts",
@@ -231,6 +235,8 @@
     "packages/sdk/src/query-domains/taskGraph.ts",
 
     "packages/sdk/src/query-domains/taskRoomWork.ts",
+
+    "packages/sdk/src/query-domains/workItems.ts",
 
     "packages/sdk/src/query-domains/workspace.ts",
 
@@ -824,6 +830,8 @@
 
     "src-ui/src/components/chat/TranscriptTurnBrowser.tsx",
 
+    "src-ui/src/components/chat/TaskProposalCard.tsx",
+
     "packages/sdk/src/query-domains/learningReview.ts",
 
     "src-ui/src/views/learning-review/LearningRecordActions.tsx",
@@ -932,11 +940,7 @@
 
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
-    "packages/sdk/src/__tests__/resourcePosture.test.ts",
-
-    "packages/sdk/src/query-domains/pullRequests.ts",
-
-    "packages/sdk/src/__tests__/pull-request-review-client.test.ts"
+    "packages/sdk/src/__tests__/resourcePosture.test.ts"
   ],
 
   "checks": [
