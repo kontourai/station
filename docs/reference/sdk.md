@@ -1246,7 +1246,9 @@ redirects and a separate request scope. Other callers must supply a matching
    sequence, proposal digest and SHA-256 digest of the Markdown bytes.
 
 After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
-Task identity, current actor ID and publication options. Each
+Task identity, current actor ID and publication options. Preserve the exact
+`taskCreatedAt` from the shared Task. The client rejects an invalid publication
+UUID or noncanonical creation time before reading any requests. Each
 `PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
 Agent, model and status. It omits prompts, Brief text and selected answers.
 

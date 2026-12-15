@@ -3393,7 +3393,11 @@ release availability.
 ### Shared Task agent request contracts
 
 `task-room-work` also declares separately negotiated shared work, context, and
-result versions. Shared requests bind an expected actor, Task incarnation,
+result versions. `hasSharedTaskIdentity` checks the Project ID, Task ID and
+canonical UTC creation time with millisecond precision. Use the enclosing
+message validator to check its remaining fields.
+
+Shared requests bind an expected actor, Task incarnation,
 operation, Agent, exact model, brief revision and digest, selected published
 results, prompt, and new or existing thread. The expected actor is an equality
 precondition; it is not authority. Result content digests cover the published

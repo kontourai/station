@@ -47,7 +47,8 @@ instructions. Keep secrets out of them.
 2. Open **Project settings → Agents → Shared Task agent → Set up**.
    Choose the connection and model, review the name and instructions,
    then select **Create agent**. This leaves the default Agent
-   for personal work unchanged.
+   for personal work unchanged. If the row says **Check setup**, open the
+   Agent and review its model and shared Task policy before trying again.
 3. Have a Contributor open the published Task on a participating browser
    and choose **Ask agent**. Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
