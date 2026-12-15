@@ -85,24 +85,13 @@ export function ScreenReview({
                 Retake
               </Button>
             )}
-            {frames.length > 1 && shown && (
-              <Button
-                disabled={locked}
-                onClick={() => {
-                  remove(shown);
-                  setSelected(undefined);
-                }}
-              >
-                Remove picture {frames.indexOf(shown) + 1}
-              </Button>
-            )}
             {point && shown === last && (
               <Button disabled={locked} onClick={() => setPoint(undefined)}>
                 Clear point
               </Button>
             )}
           </div>
-          {frames.length > 1 && (
+          {frames.length > 1 && shown && (
             <div className="visual-assist__row">
               {frames.map((frame, i) => (
                 <Button
@@ -118,6 +107,15 @@ export function ScreenReview({
                   {((frame.at - frames[0]!.at) / 1000).toFixed(1)}s
                 </Button>
               ))}
+              <Button
+                disabled={locked}
+                onClick={() => {
+                  remove(shown);
+                  setSelected(undefined);
+                }}
+              >
+                Remove picture {frames.indexOf(shown) + 1}
+              </Button>
             </div>
           )}
         </>

@@ -56,6 +56,7 @@ prove.
 | Example | Focus |
 | --- | --- |
 | [MCP UI Demo](mcp-ui-demo/README.md) | Sandboxed MCP App resource |
+| [Freefall guidance](freefall/README.md) | Optional Mac desktop guidance over MCP with a separate Python setup and test |
 | [Station Sessions MCP](station-sessions-mcp/README.md) | Authenticated read-only session snapshot with distinct empty and unavailable states |
 | [Self-Configuring Agent](self-configuring-agent/README.md) | Agent-authored configuration pattern |
 | [Example Registry](registry/README.md) | Reproducible local registry manifest |

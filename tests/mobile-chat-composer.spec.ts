@@ -1447,7 +1447,7 @@ test.describe('Visual assistance', () => {
         value: async () => stream,
       });
       window.addEventListener('change-screen', () => {
-        color = 'red';
+        color = color === 'blue' ? 'lime' : 'red';
       });
       window.addEventListener('check-track', () => {
         document.body.dataset.track = stream.getVideoTracks()[0]!.readyState;
@@ -1465,23 +1465,28 @@ test.describe('Visual assistance', () => {
     const dialog = page.getByRole('dialog', { name: 'Ask about a screen' });
     await dialog.getByRole('button', { name: 'Share a window' }).click();
     await expect(dialog.getByText('Tap the picture to point')).toBeVisible();
+    const picture = dialog.locator('img[alt="Screen to share"]');
     const screenColor = () =>
-      dialog
-        .locator('img[alt="Screen to share"]')
-        .evaluate(async (image: HTMLImageElement) => {
-          await image.decode();
-          const context = document.createElement('canvas').getContext('2d')!;
-          context.drawImage(image, 0, 0);
-          const [r, , b] = context.getImageData(0, 0, 1, 1).data;
-          return r! > 200 ? 'red' : b! > 200 ? 'blue' : 'other';
-        });
+      picture.evaluate(async (image: HTMLImageElement) => {
+        await image.decode();
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        if (g! > 200) return 'green';
+        return r! > 200 ? 'red' : b! > 200 ? 'blue' : 'other';
+      });
     expect(await screenColor()).toBe('blue');
+    const blue = await picture.getAttribute('src');
     await dialog.getByRole('button', { name: 'Hold to talk' }).focus();
     await page.keyboard.down('Space');
     await expect(dialog.getByText('Listening…')).toBeVisible();
     await page.evaluate(() => window.dispatchEvent(new Event('change-screen')));
     await expect(dialog.getByText('2 pictures')).toBeVisible();
+    expect(await screenColor()).toBe('green');
+    await page.evaluate(() => window.dispatchEvent(new Event('change-screen')));
+    await expect(dialog.getByText('3 pictures')).toBeVisible();
     expect(await screenColor()).toBe('red');
+    const red = await picture.getAttribute('src');
     await page.keyboard.up('Space');
     await expect(dialog.getByRole('textbox')).toHaveValue('the release notes');
     await dialog.getByRole('button', { name: 'View picture 1' }).click();
@@ -1490,6 +1495,9 @@ test.describe('Visual assistance', () => {
       dialog.getByRole('button', { name: 'Earlier picture' }),
     ).toBeDisabled();
     await dialog.getByRole('button', { name: 'View picture 2' }).click();
+    expect(await screenColor()).toBe('green');
+    await dialog.getByRole('button', { name: 'Remove picture 2' }).click();
+    await expect(dialog.getByText('2 pictures')).toBeVisible();
     expect(await screenColor()).toBe('red');
     expect(requests).toEqual([]);
     await dialog.getByRole('button', { name: 'Get answer' }).click();
@@ -1501,10 +1509,7 @@ test.describe('Visual assistance', () => {
         prompt: expect.stringMatching(/Images in order .+0, [1-9]/),
         visual: {
           mode: 'ask',
-          frames: [
-            expect.stringContaining('data:image/jpeg'),
-            expect.stringContaining('data:image/jpeg'),
-          ],
+          frames: [blue, red],
         },
       },
     ]);
