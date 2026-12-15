@@ -16,6 +16,16 @@ where — see
 
 ---
 
+## Checking an HTTPS route
+
+The package root exports [`checkPairingEndpoint(fetcher, endpoint)`](../../packages/connect/src/core/pairingEndpointCheck.ts).
+Supply a fetcher bound to the current Station. It posts the candidate HTTPS
+origin to `/api/pairing/endpoint-check` there. The result is `same-station`,
+`different-station` or `unreachable`. A refusal, missing route, network error,
+malformed answer or mismatched response origin yields `unchecked`. Callers
+decide whether to continue. The helper neither saves the address nor sends
+Station credentials to it.
+
 ## Native relay link publication
 
 The `/native-relay-link` source entry re-exports `nativeRelayLinkScheme`,

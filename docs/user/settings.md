@@ -826,6 +826,18 @@ and fresh public proof. Nearby hints alone never authorize credential use.
 Installed-shell failover remains NOT_VERIFIED; see
 [Station routes](https://github.com/kontourai/station/blob/main/docs/design/station-routes.md).
 
+In **Settings → Devices → Routes**, open **Set up remote access**. Pick
+Tailscale for a private network, Caddy for your own HTTPS proxy, Cloudflare
+for an outbound tunnel, or a self-hosted relay to keep the Station itself
+private. **Setup instructions** shows the steps for the selected route.
+Choosing one leaves your network unchanged.
+
+For the first three, enter an HTTPS address you control. **Check address**
+asks the host to read the public Station ID. A match cannot prove domain
+ownership or that your phone can connect. **Save route** adds the address
+only to an editable browser connection. Try it with Wi-Fi off and pair the
+device separately. Relay invitations open a separate setup in **Computers**.
+
 ## GitHub automations
 
 With **GitHub automation observations** on, this section lists the Automation

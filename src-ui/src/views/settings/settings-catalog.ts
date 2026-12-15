@@ -1216,7 +1216,17 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'Routes',
     section: 'station-routes',
     conditional: 'experimental-station-routes',
-    keywords: ['tailscale', 'lan', 'address', 'failover', 'connection'],
+    keywords: [
+      'tailscale',
+      'lan',
+      'address',
+      'failover',
+      'connection',
+      'remote access',
+      'caddy',
+      'cloudflare',
+      'relay',
+    ],
     configKeys: ['trustedConsentOrigin'],
   },
   {

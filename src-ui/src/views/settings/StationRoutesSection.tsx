@@ -34,6 +34,7 @@ import {
   probeServerConnection,
 } from '../../lib/serverHealth';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { RemoteAccessGuide } from './RemoteAccessGuide';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 import './StationRoutesSection.css';
@@ -61,11 +62,19 @@ function routeNote(result: ConnectionRouteResult | undefined): string | null {
 export function StationRoutesSection() {
   const { activeConnection } = useConnections();
   if (!useStationRoutesPreview() || !activeConnection) return null;
-  return <StationRoutes connection={activeConnection} />;
+  return (
+    <StationRoutes
+      key={JSON.stringify([
+        activeConnection.id,
+        activeConnection.environmentId,
+      ])}
+      connection={activeConnection}
+    />
+  );
 }
 
 function StationRoutes({ connection }: { connection: SavedConnection }) {
-  const { addRoute, removeRoute } = useConnections();
+  const { apiBase, addRoute, removeRoute } = useConnections();
   const health = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
@@ -106,7 +115,10 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
     event.preventDefault();
     setError(null);
     try {
-      addRoute?.(connection.id, address);
+      if (!addRoute?.(connection.id, address)) {
+        setError('No route was added. Check the saved addresses above.');
+        return;
+      }
       setAddress('');
       setAdding(false);
       health.recheck();
@@ -226,6 +238,13 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
             </li>
           ))}
         </ul>
+        {!adding && !editing && (
+          <RemoteAccessGuide
+            key={apiBase}
+            connection={connection}
+            onAdded={health.recheck}
+          />
+        )}
         {editable &&
           (adding ? (
             <form className="station-routes__add" onSubmit={submit}>
