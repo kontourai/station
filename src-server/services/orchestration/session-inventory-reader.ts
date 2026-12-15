@@ -1,20 +1,23 @@
 import { Worker } from 'node:worker_threads';
 import type { InventorySnapshot } from './session-inventory.js';
+import type { ListingSelection } from './session-listing-facts.js';
 import type { ProjectionSnapshot } from './session-projection-reader.js';
 
-type Request = 'read' | readonly string[];
+export type InventoryRequest =
+  | 'read'
+  | { ids: readonly string[]; selection?: ListingSelection };
 type Response = InventorySnapshot | ProjectionSnapshot;
 type Pending = {
   resolve: (result: Response) => void;
   reject: (error: unknown) => void;
 };
-type Job = { request: Request; consumers: Set<Pending> };
+type Job = { request: InventoryRequest; consumers: Set<Pending> };
 
 // One physical read at a time. Only identical requests share a transaction.
 // Each caller validates the result and reapplies live authority before use.
 export class SessionInventoryReader {
   private worker?: Worker;
-  private readonly jobs = new Map<string, Job>();
+  private readonly jobs = new Map<string | symbol, Job>();
   private active?: Job;
   private pending = 0;
   private closed = false;
@@ -88,15 +91,18 @@ export class SessionInventoryReader {
   async project(
     ids: readonly string[],
     signal?: AbortSignal,
+    selection?: ListingSelection,
   ): Promise<ProjectionSnapshot> {
-    const result = await this.enqueue([...ids], signal);
+    const result = await this.enqueue({ ids: [...ids], selection }, signal);
     if (!('threads' in result))
       throw new Error('Invalid session projection response');
+    if (selection && !result.listing)
+      throw new Error('Missing session listing facts');
     return result;
   }
 
   private async enqueue(
-    input: Request,
+    input: InventoryRequest,
     signal?: AbortSignal,
   ): Promise<Response> {
     if (this.retiring) await this.retiring;
@@ -105,7 +111,10 @@ export class SessionInventoryReader {
     if (this.pending >= 64)
       throw new Error('Too many pending session inventory reads');
     const worker = this.worker ?? this.start();
-    const key = JSON.stringify(input);
+    // Receipts, ownership and wake-ups can change without an event.
+    // A new listing must never join an already running read.
+    const key =
+      input !== 'read' && input.selection ? Symbol() : JSON.stringify(input);
     const job = this.jobs.get(key) ?? {
       request: input,
       consumers: new Set<Pending>(),

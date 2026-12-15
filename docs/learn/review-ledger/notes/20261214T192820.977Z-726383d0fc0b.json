@@ -1,0 +1,15 @@
+{
+  "revision": "eaffc32ed6000d10d662d1a9e551682c46bc4e23",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the added Task Inbox entry against the 390px and desktop Chromium fixture and the responsive, theme and component guides. It records the existing ActionRow, Snooze menu and swipe evidence without changing inventory rules or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the added Task Inbox entry against the 390px and desktop Chromium fixture and the responsive, theme and component guides. It records the existing ActionRow, Snooze menu and swipe evidence without changing inventory rules or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the added Task Inbox entry against the 390px and desktop Chromium fixture and the responsive, theme and component guides. It records the existing ActionRow, Snooze menu and swipe evidence without changing inventory rules or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the added Task Inbox entry against the 390px and desktop Chromium fixture and the responsive, theme and component guides. It records the existing ActionRow, Snooze menu and swipe evidence without changing inventory rules or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the revised empty-state wording against the preview journey in Getting started. Both empty states still keep attention visible and offer no acknowledgement of a question or thread.","inputs":["src-ui/src/components/chat-dock/TaskInboxAttention.tsx"]}
+  ]
+}

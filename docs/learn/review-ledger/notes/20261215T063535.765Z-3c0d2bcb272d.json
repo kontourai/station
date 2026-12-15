@@ -1,0 +1,25 @@
+{
+  "revision": "228f4ccee9863db492fc819da94da8e24fdeaf46",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Checked the shared renderer in Settings and Task Details. Team and steps still shows the assignment, and Started by automation still uses launch facts. Preview checks and the signed-in reviewer requirement are unchanged.","inputs":["docs/user/automations.md","src-ui/src/components/TeamRunDetails.tsx","src-ui/src/views/settings/AutomationsSection.tsx","src-ui/src/components/AutomationStepList.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the Task caller only changes its import. The assignment rows and preview check in Details are identical. Task navigation, permissions, room behavior and the captured Plan tab stay unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

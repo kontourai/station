@@ -341,6 +341,50 @@ function expectFacets(group: string, names: string[]) {
 }
 
 describe('Apps › Discover', () => {
+  test('a publisher walkthrough explains setup before any package review or install', () => {
+    state.rows = [
+      ...catalogRows(),
+      {
+        id: 'catalog.selection',
+        displayName: 'Team digest',
+        catalogSourceName: 'Team catalog',
+        showcase: {
+          cover: 'broken',
+          alt: 'A report grouped by owner',
+          steps: [
+            { title: 'Gather', detail: 'Choose a Project.' },
+            { title: 'Share', detail: 'Review each handoff.' },
+          ],
+          setup: 'Connect a calendar.',
+        },
+      },
+    ];
+    render(<DiscoverView />);
+    expect(cardNames()[0]).toBe('Team digest');
+    fireEvent.error(screen.getByAltText('A report grouped by owner'));
+    const open = screen.getByRole('button', {
+      name: 'How it works for Team digest',
+    });
+    fireEvent.click(open);
+    const dialog = screen.getByRole('dialog', { name: 'Team digest' });
+    expect(within(dialog).getByText('Review each handoff.')).toBeTruthy();
+    expect(within(dialog).getByText('Connect a calendar.')).toBeTruthy();
+    expect(within(dialog).queryByRole('img')).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close walkthrough' }),
+    );
+    expect(state.previewCalls).toEqual([]);
+    fireEvent.click(open);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review installation' }),
+    );
+    expect(state.previewCalls).toEqual(['catalog.selection']);
+    expect(state.pluginCalls).toEqual([]);
+    expect(
+      screen.getByRole('dialog', { name: 'Install preview' }),
+    ).toBeTruthy();
+  });
+
   test('offers only the facets the example manifests declare, with their counts', () => {
     render(<DiscoverView />);
 

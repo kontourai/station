@@ -46,7 +46,9 @@ const VARIABLE = 'STATION_NIGHTLY_DESKTOP_PRUNE';
 
 it('runs only after the publication and its recorded claims, and never fails the job', () => {
   expect(NIGHTLY_DESKTOP_PRUNE_VARIABLE).toBe(VARIABLE);
-  const publish = index('Upload both desktops, then publish latest.json last');
+  const publish = index(
+    'Upload all desktop packages, then publish latest.json last',
+  );
   const claims = steps.findIndex((step) => step.id === 'macos_provider_state');
   expect(publish).toBeGreaterThanOrEqual(0);
   expect(claims).toBeGreaterThan(publish);

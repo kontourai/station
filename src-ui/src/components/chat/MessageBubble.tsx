@@ -40,7 +40,7 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import { UserIcon } from '../icons/UserIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { agentAccentStyle } from './agent-message/agentSenderAccent';
 import {
@@ -81,7 +81,7 @@ import {
 } from './message-bubble/visibleContent';
 import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
-import { TaskProposalCard } from './TaskProposalCard';
+import { TaskProposalDetails } from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
@@ -103,6 +103,11 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadConnectedAnswerBasisAffordance = () =>
   import('./ConnectedAnswerBasisAffordance').then((module) => ({
     default: module.ConnectedAnswerBasisAffordance,
+  }));
+
+const loadTaskProposalCard = () =>
+  import('./TaskProposalCard').then(({ TaskProposalCard }) => ({
+    default: TaskProposalCard,
   }));
 
 const loadTurnActionsMenu = () => import('./TurnActionsMenu');
@@ -130,6 +135,7 @@ const loadShareAnswerButton = () =>
  * churns per token would have defeated the memo just as thoroughly.
  */
 export interface MessageBubbleSession {
+  followUpEnabled?: boolean;
   id: string;
   agentSlug: string;
   /**
@@ -896,22 +902,25 @@ function MessageBubbleComponent({
   // by the answer's opening words (or, wordless, its settle time), so a
   // screen reader's list of buttons is not a column of identical "Basis".
   const basisLabels = answerBasisLabels(textContent, settledAt);
+  const answerTurnId = msg.turnId;
+  const answerReady =
+    answerTurnId &&
+    answerSessionId &&
+    msg.answerEligible === true &&
+    (!isLastMessage || !activeSession.isThinking);
   const basisChip =
     !connection?.record &&
     isAssistant &&
-    msg.turnId &&
-    answerSessionId &&
-    msg.answerEligible === true &&
+    answerReady &&
     turnCompletedNormally(msg) &&
-    hasAnswerText(msg) &&
-    (!isLastMessage || !activeSession.isThinking) ? (
+    hasAnswerText(msg) ? (
       <LazyBoundary
         load={loadConnectedAnswerBasisAffordance}
         componentProps={{
           projectSlug: activeSession.projectSlug,
           chatStoreId: activeSession.id,
           sessionId: answerSessionId,
-          turnId: msg.turnId,
+          turnId: answerTurnId,
           answerName: basisLabels.answer,
         }}
         pending={null}
@@ -936,10 +945,7 @@ function MessageBubbleComponent({
   const showSignatureActions = chatWorkspace && showReplySignature;
   const turnActions = (
     <>
-      {((msg.turnId &&
-        answerSessionId &&
-        msg.answerEligible === true &&
-        (!isLastMessage || !activeSession.isThinking)) ||
+      {(answerReady ||
         (!chatWorkspace &&
           ((turnForkSource && onForkFromTurn) || regenerate)) ||
         showSignatureActions ||
@@ -949,14 +955,13 @@ function MessageBubbleComponent({
           load={loadTurnActionsMenu}
           componentProps={{
             taskTarget:
-              hostTaskActions &&
-              msg.turnId &&
-              answerSessionId &&
-              msg.answerEligible === true &&
-              (!isLastMessage || !activeSession.isThinking)
+              hostTaskActions && answerReady
                 ? {
                     sessionId: answerSessionId,
-                    turnId: msg.turnId,
+                    followUpMessageId: activeSession.followUpEnabled
+                      ? msg.id
+                      : undefined,
+                    turnId: answerTurnId,
                     excerpt: textContent,
                     projectId: activeSession.projectSlug,
                   }
@@ -1436,12 +1441,26 @@ function MessageBubbleComponent({
             />
           </HostImagesContext.Provider>
           {taskProposal && msg.turnId && answerSessionId && (
-            <TaskProposalCard
-              proposal={taskProposal}
-              sessionId={answerSessionId}
-              conversationId={activeSession.conversationId}
-              turnId={msg.turnId}
-              projectId={activeSession.projectSlug}
+            <LazyBoundary
+              load={loadTaskProposalCard}
+              shareAcrossMounts
+              componentProps={{
+                proposal: taskProposal,
+                sessionId: answerSessionId,
+                conversationId: activeSession.conversationId,
+                turnId: msg.turnId,
+                projectId: activeSession.projectSlug,
+              }}
+              pending={<TaskProposalDetails proposal={taskProposal} />}
+              unavailable={(retry) => (
+                <>
+                  <TaskProposalDetails proposal={taskProposal} />
+                  <LazyBoundaryError
+                    surface={{ id: 'task-proposal', label: 'Task proposal' }}
+                    onRetry={retry}
+                  />
+                </>
+              )}
             />
           )}
         </div>

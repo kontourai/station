@@ -581,6 +581,8 @@ jobs:
       - name: Stage canonical signed Linux artifacts
         run: |
           mkdir release-assets
+          cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb "release-assets/station-${RELEASE_TAG}-linux-x86_64.deb"
+          cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/rpm/*.rpm "release-assets/station-${RELEASE_TAG}-linux-x86_64.rpm"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.tar.gz "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage.tar.gz"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.tar.gz.sig "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage.tar.gz.sig"
