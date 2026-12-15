@@ -236,7 +236,9 @@
 
     "src-ui/src/components/chat/MessageBubble.tsx",
 
-    "src-ui/src/__tests__/ChatMessageList.test.tsx"
+    "src-ui/src/__tests__/ChatMessageList.test.tsx",
+
+    "src-ui/src/components/room/AgentProfileTrigger.tsx"
   ],
 
   "checks": [
