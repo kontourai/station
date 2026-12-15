@@ -100,8 +100,9 @@ while keeping your other changes.
 
 Choose **Preview** to try it across Station, then **Keep** within 20 seconds
 to apply it. **Discard** or Escape restores your previous appearance. The
-landscape stays behind your work as you scroll. Opaque panels can cover it,
-and Station hides it in forced colors and higher contrast modes. You can also
+background extends across the chat list, conversation and inline details.
+Menus and sheets keep their own surface. Station hides the landscape in
+forced colors and higher contrast modes. You can also
 adjust panel opacity, corner rounding and text size, or expand **Advanced CSS**.
 
 To replace the valley, choose or drop a PNG, JPEG or WebP image. The browser opens it, scales it

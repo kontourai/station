@@ -7463,7 +7463,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 />
                               </div>
                             ) : null}
-                            {workspaceShown && <LandscapeSlot />}
                           </SplitPaneCompanion>
                         </div>
                       </div>
@@ -7544,6 +7543,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           pending={null}
                         />
                       ) : null}
+                      {workspaceShown && <LandscapeSlot />}
                     </div>
                   </>
                 )}
