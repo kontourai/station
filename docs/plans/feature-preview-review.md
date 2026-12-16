@@ -82,6 +82,26 @@ one lands. The disabled cases in [IntegrationsView.test.tsx](../../src-ui/src/__
 check that an ordinary save omits trust fields while the preview is off,
 unavailable or loading.
 
+## Plugin recovery inventory stays in preview
+
+The command `station plugin recovery-backups` failed to authenticate even
+when the operator supplied a credential. It now uses the CLI's credential
+resolver. The December 16 review moved the deadline to **January 22**.
+
+In a second drill, the operator used a sample retained backup to restore one
+plugin manifest from version 2 to version 1 with Station stopped. After
+restart, the installed plugin list showed version 1. Before and after the
+restore, the CLI and the API listed the same backup while the preview was on
+and omitted a backup belonging to another home. The API denied a paired
+reader in every state and denied the operator when the preview was off.
+
+The sample used the production ownership and retention markers. It did not
+exercise a failed install and rollback. Check that path with a real retained
+backup, preserve newer grants and verify 30 days without a further fix
+after the CLI change lands. The disabled route test is “recovery inventory
+is available to the operator and refuses other callers” in
+[plugin-person-approval.routes.test.ts](../../src-server/routes/plugins/__tests__/plugin-person-approval.routes.test.ts).
+
 ## Next stability checks
 
 These disabled cases passed in the December 16 focused run. Before retiring
