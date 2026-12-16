@@ -2877,7 +2877,11 @@ div.chat-input
   min-height: var(--touch-target-min, 44px);
   padding-inline: var(--k-space-1);
   line-height: 1.4;
-  padding-block: max(var(--k-space-1), (var(--touch-target-min, 44px) - 1lh) / 2);
+  padding-block: max(
+    var(--k-space-1),
+    (var(--touch-target-min, 44px) - 1lh) /
+    2
+  );
 }
 
 .chat-input[data-phone-compact] .composer-run-control .composer-choice__value {
@@ -2970,7 +2974,7 @@ div.chat-input
 }
 
 .chat-input .chat-input__whisper-controls .chat-input__stop-btn {
-  color: var(--k-danger, var(--color-error));
+  color: var(--st-danger-ink);
 }
 
 .chat-input .chat-input__whisper-controls .chat-input__send-mode--whisper {
