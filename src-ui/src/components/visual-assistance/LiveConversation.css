@@ -6,7 +6,7 @@
   min-width: 0;
   max-height: 48%;
   overflow: auto;
-  padding: var(--k-space-2) var(--k-space-3);
+  padding: var(--k-space-2);
   --icon-button-size: 44px;
   color: var(--k-text);
   overflow-wrap: anywhere;
@@ -100,6 +100,9 @@
   min-width: 0;
   color: var(--k-brand);
 }
+.view-talk__bar [role="status"]:has(.view-talk__wave) {
+  gap: var(--k-space-1);
+}
 .view-talk__bar [data-paused] {
   color: var(--k-text-muted);
 }
@@ -109,6 +112,7 @@
 .view-talk__detail {
   display: flex;
   flex-wrap: wrap;
+  line-height: var(--st-leading-tight);
   color: var(--k-text-muted);
   font-size: var(--st-meta);
 }

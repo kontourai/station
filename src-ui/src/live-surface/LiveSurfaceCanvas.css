@@ -573,9 +573,9 @@
   border: 3px solid var(--k-brand);
   border-radius: 50%;
   mask: repeating-conic-gradient(
-    transparent 0deg 12deg,
-    black 12deg 78deg,
-    transparent 78deg 90deg
+    transparent 0deg 20deg,
+    black 20deg 70deg,
+    transparent 70deg 90deg
   );
   box-shadow: var(--st-elev-1);
   outline: 2px solid white;
