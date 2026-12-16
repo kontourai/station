@@ -62,6 +62,26 @@ existing status read and starts no workloads.
   previews enabled together, the editor remained visible, its old switch was
   absent and Chat workspace was still listed. The check restored the choices.
 
+## Content trust settings stay in preview
+
+The December 16 review moved the January 8 deadline to **January 22**.
+On an isolated Station, switching the editor off hid the controls and
+switching it back on showed the saved policy. Restarting twice reproduced
+a reset to trusted on Station Docs. A custom server kept the policy.
+
+Built-in definitions now refresh without replacing the person's trust
+choices. With the switch off, two restarts preserved Untrusted, the Deny
+default, the read-only hint choice and the original history entry for
+Station Docs, Station Control and Station Knowledge. The second restart
+left all three definition files untouched. The fix cannot recover choices
+already lost to a previous reset.
+
+Before promotion, verify actual tool approvals on supported engines, check
+restricted accounts and allow 30 days without a relevant fix after this
+one lands. The disabled cases in [IntegrationsView.test.tsx](../../src-ui/src/__tests__/IntegrationsView.test.tsx)
+check that an ordinary save omits trust fields while the preview is off,
+unavailable or loading.
+
 ## Next stability checks
 
 These disabled cases passed in the December 16 focused run. Before retiring
