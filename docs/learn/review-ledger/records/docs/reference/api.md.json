@@ -756,6 +756,14 @@
 
     "src-server/services/installation-analytics.ts",
 
+    "packages/contracts/src/standing-agents.ts",
+
+    "src-server/routes/orchestration/standing-agents.ts",
+
+    "src-server/services/orchestration/orbit-receipt.ts",
+
+    "src-server/services/orchestration/standing-agents-service.ts",
+
     "packages/contracts/src/project-shared-task.ts",
 
     "src-server/routes/projects/shared-task-presence.ts",
