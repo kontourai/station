@@ -288,7 +288,13 @@
 
     "scripts/desktop-host/activation.ts",
 
-    "packages/shared/src/station-home-restore-record.ts"
+    "packages/shared/src/station-home-restore-record.ts",
+
+    "src-desktop/src/managed_update.rs",
+
+    "src-ui/src/platform/native/managedUpdate.ts",
+
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx"
   ],
 
   "checks": [
