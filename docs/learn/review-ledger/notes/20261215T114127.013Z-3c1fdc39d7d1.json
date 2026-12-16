@@ -1,0 +1,9 @@
+{
+  "revision": "bf3ac508f54f816f2b72e16992d24f91f072a166",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged Task proposal and Talk sections against MessageBubble, TaskProposalDetails, ConversationBody and ChatVoiceCall. Proposal details remain visible while controls load. Talk requires an empty draft and reads the accepted assistant turn. TaskProposalFlow, MessageBubble identity, ConversationBody and ChatVoiceCall tests passed.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked ConversationBody's draft target against the page selection guide. An editable host chat with a matching draft preview can append the selection to the composer. Talk requires a clear draft and cannot send over that reference. HTML reply integration, ConversationBody and ChatVoiceCall tests passed.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

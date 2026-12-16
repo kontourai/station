@@ -4,6 +4,11 @@ These examples are developer-facing fixtures, not marketing demos. Each one
 names the contract it exercises and the verification boundary it can actually
 prove.
 
+For the released Product Workshop, Engineering Toolkit and Knowledge Library,
+use the [public plugin repository](https://github.com/kontourai/station-plugins).
+The copies below support Station development and contract tests. The
+[release catalog](registry/README.md) points to separately reviewed versions.
+
 ## Start Here
 
 | Example | Focus |

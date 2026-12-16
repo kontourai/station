@@ -301,6 +301,33 @@
   font-size: var(--k-text-sm);
 }
 
+.station-mcp__copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+.station-mcp__copy pre {
+  flex: 1 1 22rem;
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  user-select: text;
+}
+
+.station-mcp__copy .station-mcp__copy-button,
+.station-mcp__toggle {
+  min-height: var(--st-touch);
+}
+
 /* The access editor under a row. */
 .station-access-editor {
   display: flex;

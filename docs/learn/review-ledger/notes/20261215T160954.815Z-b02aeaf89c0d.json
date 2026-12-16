@@ -1,0 +1,19 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked frozen bootstrap against the lifecycle fixture and managed install path. Early root version rejection keeps the pnpm pin, inert install, installed hook review, native proofs and governance entry points intact.","inputs":["scripts/dependency-lifecycle.mjs"]},
+
+    {"path":"AGENTS.md","note":"Checked frozen bootstrap against the lifecycle fixture and managed install path. Early root version rejection keeps the pnpm pin, inert install, installed hook review, native proofs and governance entry points intact.","inputs":["scripts/dependency-lifecycle.mjs"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked frozen bootstrap against the lifecycle fixture and managed install path. Early root version rejection keeps the pnpm pin, inert install, installed hook review, native proofs and governance entry points intact.","inputs":["scripts/dependency-lifecycle.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked frozen bootstrap against the lifecycle fixture and managed install path. Early root version rejection keeps the pnpm pin, inert install, installed hook review, native proofs and governance entry points intact.","inputs":["scripts/dependency-lifecycle.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked frozen bootstrap against the lifecycle fixture and managed install path. Early root version rejection keeps the pnpm pin, inert install, installed hook review, native proofs and governance entry points intact.","inputs":["scripts/dependency-lifecycle.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked frozen bootstrap against the lifecycle fixture and managed install path. Early root version rejection keeps the pnpm pin, inert install, installed hook review, native proofs and governance entry points intact.","inputs":["scripts/dependency-lifecycle.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked frozen bootstrap against the lifecycle fixture and managed install path. Early root version rejection keeps the pnpm pin, inert install, installed hook review, native proofs and governance entry points intact.","inputs":["scripts/dependency-lifecycle.mjs"]}
+  ]
+}

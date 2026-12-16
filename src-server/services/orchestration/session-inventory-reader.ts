@@ -1,14 +1,26 @@
 import { Worker } from 'node:worker_threads';
+import type {
+  HistoryQuery,
+  HistorySelection,
+} from './conversation-history-query.js';
 import type { InventorySnapshot } from './session-inventory.js';
-import type { ListingSelection } from './session-listing-facts.js';
+import type {
+  ListingSelection,
+  WorkerProjectionReader,
+} from './session-listing-facts.js';
 import type { ProjectionSnapshot } from './session-projection-reader.js';
 
 export type InventoryRequest =
   | 'read'
+  | { history: HistoryQuery }
+  | { historyFacts: HistorySelection }
   | { ids: readonly string[]; selection?: ListingSelection };
-type Response = InventorySnapshot | ProjectionSnapshot;
+export type InventoryResponse =
+  | InventorySnapshot
+  | ProjectionSnapshot
+  | ReturnType<WorkerProjectionReader['rankHistory' | 'historyFacts']>;
 type Pending = {
-  resolve: (result: Response) => void;
+  resolve: (result: InventoryResponse) => void;
   reject: (error: unknown) => void;
 };
 type Job = { request: InventoryRequest; consumers: Set<Pending> };
@@ -67,7 +79,7 @@ export class SessionInventoryReader {
       },
     );
     this.worker = worker;
-    worker.on('message', (snapshot: Response) => {
+    worker.on('message', (snapshot: InventoryResponse) => {
       if (this.worker !== worker || !this.active) return;
       const job = this.active;
       this.active = undefined;
@@ -101,10 +113,24 @@ export class SessionInventoryReader {
     return result;
   }
 
+  async rankHistory(history: HistoryQuery, signal?: AbortSignal) {
+    const result = await this.enqueue({ history }, signal);
+    if (!('page' in result))
+      throw new Error('Invalid conversation history page');
+    return result;
+  }
+
+  async historyFacts(historyFacts: HistorySelection, signal?: AbortSignal) {
+    const result = await this.enqueue({ historyFacts }, signal);
+    if (!('tails' in result))
+      throw new Error('Invalid conversation history facts');
+    return result;
+  }
+
   private async enqueue(
     input: InventoryRequest,
     signal?: AbortSignal,
-  ): Promise<Response> {
+  ): Promise<InventoryResponse> {
     if (this.retiring) await this.retiring;
     signal?.throwIfAborted();
     if (this.closed) throw new Error('Session inventory reader closed');
@@ -114,7 +140,9 @@ export class SessionInventoryReader {
     // Receipts, ownership and wake-ups can change without an event.
     // A new listing must never join an already running read.
     const key =
-      input !== 'read' && input.selection ? Symbol() : JSON.stringify(input);
+      input === 'read' || ('ids' in input && !input.selection)
+        ? JSON.stringify(input)
+        : Symbol();
     const job = this.jobs.get(key) ?? {
       request: input,
       consumers: new Set<Pending>(),

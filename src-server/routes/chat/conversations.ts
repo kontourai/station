@@ -417,7 +417,12 @@ interface SessionMessageReader {
   ): LineageUsageAggregate;
   listConversationHistoryPage(
     authority: SessionReadAuthority,
-    options: { limit: number; cursor?: string; agentSlug?: string },
+    options: {
+      limit: number;
+      cursor?: string;
+      agentSlug?: string;
+      signal?: AbortSignal;
+    },
   ): Promise<{
     items: ConversationListItem[];
     hasMore: boolean;
@@ -1963,6 +1968,7 @@ export function createConversationRoutes(
         ? await sessionMessageReader.listConversationHistoryPage(authority, {
             limit: pageQuery.data.limit,
             cursor: pageQuery.data.cursor,
+            signal: c.req.raw.signal,
             agentSlug: slug,
           })
         : { items: [], hasMore: false };
@@ -3042,7 +3048,7 @@ interface ConversationInventoryDeps {
   > & {
     listConversationHistoryPage(
       authority: SessionReadAuthority,
-      options: { limit: number; cursor?: string },
+      options: { limit: number; cursor?: string; signal?: AbortSignal },
     ): Promise<{
       items: ConversationListItem[];
       hasMore: boolean;
@@ -3066,7 +3072,7 @@ async function readConversationInventoryPage(
     eventStore,
   }: ConversationInventoryDeps,
   authority: SessionReadAuthority,
-  query: { limit: number; cursor?: string },
+  query: { limit: number; cursor?: string; signal?: AbortSignal },
   /**
    * Whether the page's fork facts include side chats. Absent: the store's own
    * answer (the gated store applies the preview). The read-marker versions pass
@@ -3262,7 +3268,7 @@ export function createAgentConversationVersionSource(
       const page = await readConversationInventoryPage(
         deps,
         authority,
-        { limit: 100 },
+        { limit: 100, signal: request.signal },
         { includeSideChats: false },
       );
       const wanted = new Set(conversationIds);
@@ -3313,7 +3319,7 @@ export function createGlobalConversationRoutes(
   > & {
     listConversationHistoryPage(
       authority: SessionReadAuthority,
-      options: { limit: number; cursor?: string },
+      options: { limit: number; cursor?: string; signal?: AbortSignal },
     ): Promise<{
       items: ConversationListItem[];
       hasMore: boolean;
@@ -3548,7 +3554,7 @@ export function createGlobalConversationRoutes(
       const page = await readConversationInventoryPage(
         { memoryAdapters, sessionConversationReader, eventStore },
         authority,
-        pageQuery.data,
+        { ...pageQuery.data, signal: c.req.raw.signal },
       );
       conversationOps.add(1, {
         operation: 'history_page',

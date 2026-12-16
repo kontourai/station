@@ -16,7 +16,11 @@ export async function installSpeechInput(page: Page, denyFirst = false) {
           );
         }
         void audio.close();
+        document.documentElement.dataset.micStarted = 'yes';
         this.onstart?.();
+      }
+      abort() {
+        this.onend?.();
       }
       stop() {
         this.onresult?.({

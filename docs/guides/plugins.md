@@ -629,8 +629,11 @@ catalogue pages, reached from Skills, Tools and a project's **Add layout**.
 When `registryUrl` is unset,
 Station serves a bundled manifest at `examples/registry/default.json`, so a
 checkout or distribution carrying that catalog can browse its local examples
-without a separate registry account. These are templates, not preconfigured
-external services. Building a source plugin may still prepare npm dependencies
+without a separate registry account. In **Apps → Discover**, select **Show
+examples** or choose **Station** under **From** to see the templates. On a
+phone, open **More filters** first. A source containing only examples shows
+them immediately. Installed plugins stay in **Library**. These templates
+do not include configured external services. Building a source plugin may still prepare npm dependencies
 and need registry access; a local catalog does not promise a network-free build.
 
 | Plugin | What it shows |
@@ -641,13 +644,12 @@ and need registry access; a local catalog does not promise a network-free build.
 | `minimal-layout` | The smallest useful layout surface |
 | `demo-layout` | A tour of Station capabilities, no external services |
 | `smart-routing` | A provider plugin with no UI entrypoint |
-| `matt-pocock-engineering` | Attributed pinned Skills and five visual entry definitions; agent, project/tracker setup and authority remain prerequisites |
 
 ### Kontour AI
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/e26cfe52c8c673679288379238f5dd9a0a365f84/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/distributions/kontour-default/manifest.json).
 Browsing the listings works offline. Installing downloads the selected Git
 tag and may need npm access. Review the preview and grant only the permissions
 you want. The source has no bundled trust exemption. Managed registry limits
@@ -659,14 +661,32 @@ A configured `registryUrl` replaces both default catalogs.
   assistant, local speech and call alerts each require setup. The external
   plugin shares the older text example's ID. Review an existing installation
   before replacing it.
+- [Product Workshop](https://github.com/kontourai/station-plugins/tree/main/plugins/product-workshop)
+  adds a visual skill for exploring a product decision. In **New chat**,
+  choose **More start options → Use a visual skill**, then choose a focus.
+  An interactive prototype needs an agent with publishing tools.
+- [Engineering Toolkit](https://github.com/kontourai/station-plugins/tree/main/plugins/matt-pocock-engineering)
+  adds five visual skills for clarifying decisions, writing specifications,
+  planning tickets and implementing reviewed work. The package retains the
+  `matt-pocock-engineering` ID and Matt Pocock’s MIT attribution. Review an
+  existing local copy before replacing it. Tracker access, project tools and
+  authorization for writes depend on your agent and environment.
+- [Knowledge Library](https://github.com/kontourai/station-plugins/tree/main/plugins/knowledge-library)
+  adds a read-only Project layout. Filter records in a registered Knowledge
+  root and follow links to their sources and the records that cite them.
 - [Drops](https://github.com/kontourai/drops) helps prepare for timed product
   releases. Checkout stays manual.
 
-A plugin listing can include a [publisher walkthrough](https://github.com/kontourai/station-plugins/blob/e26cfe52c8c673679288379238f5dd9a0a365f84/docs/listings.md).
+A plugin listing can include a [publisher walkthrough](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/docs/listings.md).
 Choose **How it works** to see the steps and setup without fetching the
 plugin. **Review** still checks the selected package and requested access.
 For a personal Drops sidebar app, enable **Plugin apps**. Scheduled checks
 need a model with tool support and [unattended approval](agent-configuration.md#unattended-runs).
+
+Catalog authors can include `"tags": ["example"]` on tutorials. When a
+source selection includes other apps, Discover excludes examples from
+the initial results and facet counts until **Show examples** is selected.
+The tag does not change availability or access.
 
 Catalog authors can add `showcase` to a plugin entry. Use a plain-text
 `alt` (160 characters), `setup` (240), and two to four `steps` with

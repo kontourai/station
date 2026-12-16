@@ -125,7 +125,7 @@ test('insights renders the operator JSON as headline numbers and charts', async 
       'Daily usage reports',
       'First activity by week',
       'First activity by month',
-      'New-install reports per day',
+      'New telemetry histories per day',
       'Reported harnesses',
       'Version adoption',
       'Surfaces used',
@@ -138,6 +138,28 @@ test('insights renders the operator JSON as headline numbers and charts', async 
   // These seeded pings carry no token field, so there is no token panel.
   expect(titles(document)).not.toContain('Token throughput by engine');
   expect(document.getElementById('report-explorer')).toBeNull();
+  const overview = document.querySelector<HTMLElement>('#view-overview')!;
+  const reports = document.querySelector<HTMLElement>('#view-reports')!;
+  expect(overview.hidden).toBe(false);
+  expect(overview.textContent).toContain(
+    'Use outside your own testing is unknown',
+  );
+  expect(reports.hidden).toBe(true);
+  expect(
+    document.querySelector('#population-label')?.hasAttribute('hidden'),
+  ).toBe(true);
+  document.querySelector<HTMLButtonElement>('[data-view="reports"]')!.click();
+  expect(overview.hidden).toBe(true);
+  expect(reports.hidden).toBe(false);
+  document.querySelector<HTMLButtonElement>('[data-view="overview"]')!.click();
+  document.querySelector<HTMLButtonElement>('[data-days="7"]')!.click();
+  expect(document.querySelector('#period-label')?.textContent).toContain(
+    '7 closed UTC arrival days',
+  );
+  // All three reports arrived on the open day. They belong in today's
+  // delivery card but do not belong in a comparison of closed periods.
+  expect(document.querySelector('#cohort-stats .value')?.textContent).toBe('0');
+  expect(requests).toEqual(['/insights/data']);
 });
 
 test('the opted-in explorer groups actual received marginals without inventing cross-dimension filters', async () => {
@@ -167,7 +189,11 @@ test('the opted-in explorer groups actual received marginals without inventing c
   );
   const root = document.getElementById('report-explorer') as HTMLDetailsElement;
   expect(root.open).toBe(false);
-  root.open = true;
+  document.querySelector<HTMLButtonElement>('[data-view="explorer"]')!.click();
+  expect(root.open).toBe(true);
+  expect(document.querySelector<HTMLElement>('#view-explorer')!.hidden).toBe(
+    false,
+  );
   root.dispatchEvent(new window.Event('toggle'));
   const input = (id: string) => document.getElementById(id) as HTMLInputElement;
   input('explorer-from').value = '2026-11-02';
@@ -235,8 +261,10 @@ test('the opted-in explorer groups actual received marginals without inventing c
   const linkedRoot = linked.document.getElementById(
     'report-explorer',
   ) as HTMLDetailsElement;
-  linkedRoot.open = true;
-  linkedRoot.dispatchEvent(new linked.window.Event('toggle'));
+  expect(linkedRoot.open).toBe(true);
+  expect(
+    linked.document.querySelector<HTMLElement>('#view-explorer')!.hidden,
+  ).toBe(false);
   expect(linked.document.getElementById('explorer-from')).toHaveProperty(
     'value',
     '2026-11-02',
@@ -371,6 +399,25 @@ test('the public page explains an uncertain release without filling the page wit
   expect(requests[0]).toBe('/v1/public/aggregates');
   expect(requests.length).toBeGreaterThanOrEqual(1);
   expect(titles(document)).toEqual(['No reliable public estimates yet']);
+  // Finalization publishes all four closed weeks, even the three without
+  // reports. The publication log must never expose which weeks had traffic.
+  expect(
+    [...document.querySelectorAll('.week-entry b')].map((el) => el.textContent),
+  ).toEqual([
+    'Week of Oct 26',
+    'Week of Oct 19',
+    'Week of Oct 12',
+    'Week of Oct 5',
+  ]);
+  expect(document.querySelector('.week-entry')?.textContent).toContain(
+    'Activity within noise',
+  );
+  expect(document.querySelector('#view-overview svg.chart')).toBeNull();
+  document.querySelector<HTMLButtonElement>('[data-view="downloads"]')!.click();
+  expect(requests.at(-1)).toBe('/v1/public/downloads');
+  expect(
+    document.querySelector('#view-downloads')?.hasAttribute('hidden'),
+  ).toBe(false);
   expect(document.body.textContent).toContain(
     'does not mean there was no activity',
   );
@@ -517,6 +564,17 @@ test("the headline's previous-week note appears only when that week clears the n
   expect(above.document.querySelector('.tile.hero .note')?.textContent).toBe(
     'Previous week ≈ 3,000',
   );
+  const picker =
+    below.document.querySelector<HTMLSelectElement>('#public-week')!;
+  picker.value = '2026-10-19';
+  picker.dispatchEvent(new below.window.Event('change'));
+  expect(below.document.querySelector('.tile.hero .value')?.textContent).toBe(
+    'Too few to show',
+  );
+  expect(below.document.querySelector('.tile.hero .note')).toBeNull();
+  expect(below.document.getElementById('publication')?.textContent).toContain(
+    '2026-10-25',
+  );
 });
 
 test('the public page never sums clipped cells and names a top value only above the noise', async () => {
@@ -654,12 +712,112 @@ test('insights tiles and period charts count the right flags on seeded pings', a
   expect(tile('Yesterday')).toBe('0');
   expect(tile('First activity this week')).toBe('2');
   expect(tile('First activity this month')).toBe('1');
-  expect(tile('New-install reports')).toBe('3');
-  expect(tile('New-install reports in window')).toBe('3');
+  expect(tile('New telemetry histories')).toBe('3');
+  expect(tile('New telemetry histories in window')).toBe('3');
   const endLabel = (title: string) =>
     [...document.querySelectorAll('.card')]
       .find((card) => card.querySelector('h2')?.textContent === title)
       ?.querySelector('svg text.end')?.textContent;
   expect(endLabel('First activity by week')).toBe('2');
   expect(endLabel('First activity by month')).toBe('1');
+});
+
+test('signed-in participation excludes internal traffic until selected and never joins anonymous reports', async () => {
+  const receiver = fakeReceiver();
+  onTestFinished(() => receiver.storage.db.close());
+  const env = testEnv(receiver, { INSTALLATION_ANALYTICS_ENABLED: 'true' });
+  const row = {
+    protocol: 'station-installation/v1',
+    code: 'a'.repeat(64),
+    eventId: crypto.randomUUID(),
+    day: '2026-11-03',
+    population: 'internal',
+    platform: 'darwin',
+    channel: 'nightly',
+    version: '1.2.3',
+    completed: 3,
+    failed: 2,
+    aborted: 1,
+    enrollment: true,
+  };
+  vi.setSystemTime(new Date('2026-10-07T12:00:00Z'));
+  expect(
+    (
+      await post(env, '/v1/installation/station', {
+        ...row,
+        day: '2026-10-06',
+        eventId: crypto.randomUUID(),
+        completed: 3,
+        failed: 7,
+        enrollment: false,
+      })
+    ).status,
+  ).toBe(202);
+  vi.setSystemTime(new Date('2026-11-04T12:00:00Z'));
+  expect((await post(env, '/v1/installation/station', row)).status).toBe(202);
+  expect(
+    (
+      await post(env, '/v1/installation/station', {
+        ...row,
+        day: '2026-11-01',
+        eventId: crypto.randomUUID(),
+        completed: 0,
+        failed: 0,
+        enrollment: false,
+      })
+    ).status,
+  ).toBe(202);
+  const { document, window } = await openPage(
+    env,
+    '/insights',
+    '/insights/insights.js',
+    OPERATOR_KEY,
+  );
+  const tiles = document.querySelector('#cohort-stats')!;
+  expect(tiles.querySelectorAll('.value')[0]?.textContent).toBe('No report');
+  const choose = (id: string, v: string) => {
+    const el = document.querySelector<HTMLSelectElement>(`#${id}`)!;
+    el.value = v;
+    el.dispatchEvent(new window.Event('change'));
+  };
+  choose('population', 'internal');
+  expect(tiles.querySelectorAll('.value')[0]?.textContent).toBe('1');
+  expect(document.querySelector('#returning')?.textContent).toContain('1 / 1');
+  const plot = document.querySelector('#plot')!;
+  expect(plot.querySelectorAll('path.line')).toHaveLength(0);
+  expect(plot.querySelectorAll('circle.dot.s1')).toHaveLength(2);
+  expect(document.querySelector('#comparison')?.textContent).toContain(
+    '1 of 28 days paired',
+  );
+  choose('display', 'Bars');
+  expect(plot.querySelectorAll('.missing')).toHaveLength(26);
+  expect(plot.querySelectorAll('.zero')).toHaveLength(1);
+  choose('display', 'Table');
+  const values = [...plot.querySelectorAll('tr')]
+    .slice(1, 4)
+    .map((tr) =>
+      [...tr.querySelectorAll('td')].map((cell) => cell.textContent),
+    );
+  expect(values.map((row) => row[1])).toEqual(['1', 'No report', '0']);
+  expect(values[0]?.slice(2, 6)).toEqual([
+    'Provisional',
+    '2026-10-06',
+    '1',
+    'Closed',
+  ]);
+  choose('measure', 'failed');
+  expect(document.querySelector('#comparison b')?.textContent).toBe(
+    '2 failed turns vs 7',
+  );
+  expect(
+    document.querySelector(
+      '#cohort-charts table tbody tr, #cohort-charts table tr:nth-child(2)',
+    )?.textContent,
+  ).toContain('2026-11-032');
+  expect(document.querySelector('#tiles .value')?.textContent).toBe('0');
+  expect(document.body.textContent).not.toContain(row.code);
+  const publicData = await call(env, '/v1/public/aggregates');
+  expect(await publicData.text()).not.toMatch(
+    /installations|enrolled|activated|internal/,
+  );
 });

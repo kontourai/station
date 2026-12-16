@@ -7,6 +7,7 @@ import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
 async function goToSettings(page: import('@playwright/test').Page) {
@@ -782,8 +783,10 @@ test.describe('Settings', () => {
     ).toBeHidden();
     const picker = page.getByRole('combobox', { name: 'Settings section' });
     await expect(picker).toBeVisible();
-    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await picker.selectOption({ label: 'Notifications & voice' });
+    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    await picker.selectOption({ label: 'Notifications' });
     await expect(page).toHaveURL(/view=alerts/);
     await page
       .locator('summary')
@@ -792,7 +795,7 @@ test.describe('Settings', () => {
     for (const name of ['Agent notifications', 'Approval requests sound']) {
       expect(
         (await page.getByRole('combobox', { name }).boundingBox())!.height,
-      ).toBeGreaterThanOrEqual(44);
+      ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     }
     await picker.selectOption({ label: 'Keyboard shortcuts' });
     await expect(page).toHaveURL(/view=keyboard-shortcuts/);
@@ -908,13 +911,22 @@ test.describe('Settings', () => {
     ).not.toBeVisible();
   });
 
-  test('notifications switch announces its description', async ({ page }) => {
-    await page
-      .getByRole('link', { name: 'Notifications & voice', exact: true })
-      .click();
+  test('notifications switch announces its description', async ({
+    page,
+    isMobile,
+  }) => {
+    if (isMobile) {
+      await page
+        .getByRole('combobox', { name: 'Settings section' })
+        .selectOption({ label: 'Notifications' });
+    } else {
+      await page
+        .getByRole('link', { name: 'Notifications', exact: true })
+        .click();
+    }
     const toggle = page.locator('#section-notifications [role="switch"]');
     await expect(toggle).toHaveAccessibleDescription(
-      'Turn off to unsubscribe this browser from Web Push.',
+      'Receive alerts from this Station in this browser.',
     );
   });
 });
@@ -1570,4 +1582,78 @@ test.describe('Back and Forward on a phone', () => {
       await expect(history).toHaveCount(0);
     });
   });
+});
+
+test('voice settings persist without downloading speech tools', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  expect(process.env.STATION_E2E_HOME).toBeTruthy();
+  const operator = createAuthenticatedE2ERequest(request);
+  const downloads: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/media-tools/download')
+      downloads.push(request.method());
+  });
+  await page.goto('/settings?view=feature-previews');
+  const changed: string[] = [];
+  try {
+    for (const [id, label] of [
+      ['station-voice', 'Station Voice'],
+      ['local-speech', 'Local speech'],
+    ] as const) {
+      const toggle = page.getByRole('switch', {
+        name: `Enable ${label}`,
+        exact: true,
+      });
+      await expect(toggle).not.toBeChecked();
+      changed.push(id);
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+    }
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto('/settings?view=voice');
+        const rate = page.getByRole('combobox', { name: 'Playback speed' });
+        await rate.selectOption('1.25');
+        await page.reload();
+        await expect(rate).toHaveValue('1.25');
+        await page.screenshot({
+          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
+        });
+        await page
+          .getByRole('link', { name: 'Manage speech services' })
+          .click();
+        const group = page.getByRole('region', { name: 'Speech services' });
+        await expect(group.getByText('Parakeet · English')).toBeVisible();
+        await group
+          .getByRole('button', { name: 'Set up', exact: true })
+          .click();
+        await expect(group.getByLabel('Server address')).toHaveValue(
+          'http://localhost:8000',
+        );
+        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+        });
+        expect(
+          await group.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(downloads).toEqual([]);
+  } finally {
+    for (const id of changed.reverse()) {
+      const restored = await operator.put(
+        `${resolveE2EApiBase()}/api/feature-previews/${id}`,
+        { data: { enabled: false } },
+      );
+      expect.soft(restored.ok(), id).toBe(true);
+    }
+  }
 });

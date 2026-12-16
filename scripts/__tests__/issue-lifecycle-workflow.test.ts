@@ -40,13 +40,15 @@ describe('issue lifecycle workflow', () => {
   // A comment on a pull request raises issue_comment with
   // `issue.pull_request` set; the job is skipped before a runner starts.
   // Issue events and comments on issues carry no `pull_request` key.
-  test('skips pull-request comments at the job, keeping issue events', () => {
+  test('admits only actionable label and reporter events in addition to issue creation and reopening', () => {
     const document = load(workflow, { schema: JSON_SCHEMA }) as {
       jobs: Record<string, { if?: string }>;
     };
     expect(document.jobs.reduce.if).toBe(
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-      '${{ !github.event.issue.pull_request }}',
+      `\${{ !github.event.issue.pull_request &&
+  (github.event_name == 'issues' && (github.event.action != 'labeled' || github.event.label.name == 'needs:reporter') ||
+   github.event_name == 'issue_comment' && github.event.comment.user.login == github.event.issue.user.login &&
+   contains(github.event.issue.labels.*.name, 'needs:reporter')) }}`,
     );
   });
   test('checks maintainer permission and delegates all label decisions to the reducer', () => {

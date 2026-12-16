@@ -1,0 +1,161 @@
+{
+  "revision": "17c210073ca132eaac84e0d9854e077723baa038",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified Talk is limited to eligible existing host chats and uses the existing send path, per-call consent and foreground release. The draft mic remains independent.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useSTT.ts","src-ui/src/components/voice/ChatVoiceCall.tsx","src-ui/src/providers/voice/voicePlayback.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the topic split, unchanged section and deep-link ids, and device storage for playback choices.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the separation of engine configuration and speech in Providers against the preview gate and the bound Station request scope. Pairing and machine relationships are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/providers/ProvidersPage.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Traced capture, silence detection, cancellation, matched replies, consented host downloads and the optional Speaches connection. Walkthroughs retain the same pinned runtime and transcription contract. Physical audio hardware was not exercised.","inputs":["docs/guides/local-speech.md","src-ui/src/providers/voice/LocalSpeechSTTProvider.ts","src-ui/src/providers/voice/__tests__/LocalSpeechSTTProvider.test.ts","src-ui/src/providers/voice/__tests__/local-speech-registration.test.tsx","src-ui/src/providers/voice/useLocalSpeechProvider.ts","src-ui/src/views/providers/SpeechServices.tsx","src-ui/src/views/providers/SpeechEndpoint.tsx","src-ui/src/providers/voice/EndpointSpeechProviders.ts","src-ui/src/providers/voice/voiceActivity.ts","src-ui/src/views/settings/VoicePreferences.tsx","src-ui/src/components/voice/ChatVoiceCall.tsx","src-ui/src/components/voice/useCallKeys.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified unsupported server placeholders and registry replacement against the capability hook and SDK registry. No changes to public plugin methods or registration disposal semantics.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/VoiceProviderContext.tsx","src-ui/src/hooks/useSTT.ts","src-ui/src/hooks/useServerCapabilities.ts","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the preview table and Chat and voice paths against the disabled registry entry, topic routing and mounted voice controls. The feature preview process and developer overrides are unchanged.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/contexts/VoiceProviderContext.tsx","src-ui/src/hooks/useServerCapabilities.ts","src-ui/src/providers/voice/useLocalSpeechProvider.ts","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked voice selectors, service availability and compatibility with the meeting transcription example. The public registration API is unchanged.","inputs":["examples/meeting-transcription/README.md","src-ui/src/hooks/useSTT.ts","src-ui/src/hooks/useServerCapabilities.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the separation of engine configuration and speech in Providers against the preview gate and the bound Station request scope. Pairing and machine relationships are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Traced capture, silence detection, cancellation, matched replies, consented host downloads and the optional Speaches connection. Walkthroughs retain the same pinned runtime and transcription contract. Physical audio hardware was not exercised.","inputs":["docs/guides/local-speech.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified unsupported server placeholders and registry replacement against the capability hook and SDK registry. No changes to public plugin methods or registration disposal semantics.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Verified unsupported server placeholders and registry replacement against the capability hook and SDK registry. No changes to public plugin methods or registration disposal semantics.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the preview table and Chat and voice paths against the disabled registry entry, topic routing and mounted voice controls. The feature preview process and developer overrides are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the preview table and Chat and voice paths against the disabled registry entry, topic routing and mounted voice controls. The feature preview process and developer overrides are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked new optional speech fields against device defaults and validation. Existing chat, layout, placement and starting preferences retain their storage semantics.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked new optional speech fields against device defaults and validation. Existing chat, layout, placement and starting preferences retain their storage semantics.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked new optional speech fields against device defaults and validation. Existing chat, layout, placement and starting preferences retain their storage semantics.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked new optional speech fields against device defaults and validation. Existing chat, layout, placement and starting preferences retain their storage semantics.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked new optional speech fields against device defaults and validation. Existing chat, layout, placement and starting preferences retain their storage semantics.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified Station Voice is a default-off consumer entry. Local speech and all other rollout states remain independent.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Verified Station Voice is a default-off consumer entry. Local speech and all other rollout states remain independent.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified Station Voice is a default-off consumer entry. Local speech and all other rollout states remain independent.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked optional Talk control beside dictation. Draft creation, text submission and attachment behavior retain their current owners.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked optional Talk control beside dictation. Draft creation, text submission and attachment behavior retain their current owners.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified answer text and agent identity reach per-reply actions without changing signatures, checkpoints or delivery controls.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified answer text and agent identity reach per-reply actions without changing signatures, checkpoints or delivery controls.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified answer text and agent identity reach per-reply actions without changing signatures, checkpoints or delivery controls.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Checked the gated playback item and menu row count. Link sharing and other answer actions retain their handlers.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the host-only call against connection authority, preview flags, normal submission and accepted session and turn identity. The shell, approvals, record adapters and remote transport retain their owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the host-only call against connection authority, preview flags, normal submission and accepted session and turn identity. The shell, approvals, record adapters and remote transport retain their owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the host-only call against connection authority, preview flags, normal submission and accepted session and turn identity. The shell, approvals, record adapters and remote transport retain their owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the host-only call against connection authority, preview flags, normal submission and accepted session and turn identity. The shell, approvals, record adapters and remote transport retain their owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the host-only call against connection authority, preview flags, normal submission and accepted session and turn identity. The shell, approvals, record adapters and remote transport retain their owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked separate mute positioning on desktop and touch screens. Audio-level transform timing and reduced motion rules remain unchanged.","inputs":["src-ui/src/components/voice/VoicePill.css"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified available services follow registry subscriptions, saved unavailable providers stay unavailable and endpoint registrations are disposed on a Station change.","inputs":["src-ui/src/contexts/VoiceProviderContext.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified available services follow registry subscriptions, saved unavailable providers stay unavailable and endpoint registrations are disposed on a Station change.","inputs":["src-ui/src/contexts/VoiceProviderContext.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked direct provider options, capture ownership, interrupted recording and late-result handling. Existing providers retain their start and stop contract.","inputs":["src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked direct provider options, capture ownership, interrupted recording and late-result handling. Existing providers retain their start and stop contract.","inputs":["src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked direct provider options, capture ownership, interrupted recording and late-result handling. Existing providers retain their start and stop contract.","inputs":["src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/architecture.md","note":"Verified that a server declaration without an implementation is marked unsupported. Plugin replacement and route-scoped cleanup are unchanged.","inputs":["src-ui/src/hooks/useServerCapabilities.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified that a server declaration without an implementation is marked unsupported. Plugin replacement and route-scoped cleanup are unchanged.","inputs":["src-ui/src/hooks/useServerCapabilities.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that a server declaration without an implementation is marked unsupported. Plugin replacement and route-scoped cleanup are unchanged.","inputs":["src-ui/src/hooks/useServerCapabilities.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Verified that a server declaration without an implementation is marked unsupported. Plugin replacement and route-scoped cleanup are unchanged.","inputs":["src-ui/src/hooks/useServerCapabilities.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed validation for voice name, agent voice map and speed. No changes to existing storage keys, migrations, connection profiles, layout, theme or shortcut preferences.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked deferred browser voice registration after Home paint and on other routes. Native boot, recovery, answer links, theming, plugin runtime, environment and responsive startup remain unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked single-turn detection, stream teardown and external batch delegation. Station transcription keeps the authenticated SDK upload and existing limits.","inputs":["src-ui/src/providers/voice/LocalSpeechSTTProvider.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked single-turn detection, stream teardown and external batch delegation. Station transcription keeps the authenticated SDK upload and existing limits.","inputs":["src-ui/src/providers/voice/LocalSpeechSTTProvider.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked the controlled speech and silence trace reaches a single upload and releases both capture and the analyser.","inputs":["src-ui/src/providers/voice/__tests__/LocalSpeechSTTProvider.test.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Verified removal of a selected local provider leaves capture unavailable, even if another service remains registered.","inputs":["src-ui/src/providers/voice/__tests__/local-speech-registration.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Station change and preview cleanup. Station speech still loads only for the independent local speech preview.","inputs":["src-ui/src/providers/voice/useLocalSpeechProvider.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Reviewed Station change and preview cleanup. Station speech still loads only for the independent local speech preview.","inputs":["src-ui/src/providers/voice/useLocalSpeechProvider.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed Station change and preview cleanup. Station speech still loads only for the independent local speech preview.","inputs":["src-ui/src/providers/voice/useLocalSpeechProvider.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Confirmed the voice preview gates additional preferences. The existing section renderer and notification routing remain available.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Confirmed the voice preview gates additional preferences. The existing section renderer and notification routing remain available.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Confirmed the voice preview gates additional preferences. The existing section renderer and notification routing remain available.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Confirmed the voice preview gates additional preferences. The existing section renderer and notification routing remain available.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Confirmed the voice preview gates additional preferences. The existing section renderer and notification routing remain available.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the preview-gated speech group uses the selected authority and remains distinct from the engine accounts list.","inputs":["src-ui/src/views/providers/ProvidersPage.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked additional preview preferences and the unsupported provider choice. Web Push status, subscription and notification controls are unchanged.","inputs":["src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked Chat and voice and Notifications titles and grouping. Existing chat, voice, alerts and browser deep links retain their IDs.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked Chat and voice and Notifications titles and grouping. Existing chat, voice, alerts and browser deep links retain their IDs.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Chat and voice and Notifications titles and grouping. Existing chat, voice, alerts and browser deep links retain their IDs.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the new preview journey at desktop and phone widths, reload persistence, no automatic downloads and notification accessibility. The three selected journeys passed in Chromium.","inputs":["tests/settings.spec.ts"]}
+  ]
+}
