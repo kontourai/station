@@ -312,7 +312,9 @@
 
     "src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx",
 
-    "src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx"
+    "src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx",
+
+    "src-ui/src/contexts/useContextualChat.ts"
   ],
 
   "checks": [
