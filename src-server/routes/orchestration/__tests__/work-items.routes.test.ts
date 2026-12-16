@@ -65,6 +65,88 @@ function createApp(
 }
 
 describe('work item provider routes', () => {
+  test('issue search checks the live preview, operator and repository before any tracker read', async () => {
+    const service = createMockService();
+    const enabled = vi.fn(() => false);
+    const operator = vi.fn(() => false);
+    const repository = vi.fn(async () => ({ owner: 'Acme', name: 'Widgets' }));
+    const searchOpenIssues = vi.fn(async () => ({
+      repository: 'acme/widgets',
+      items: [],
+      hasMore: false,
+      partial: false,
+    }));
+    const observeWorkItem = vi.fn();
+    const app = new Hono();
+    app.route(
+      '/api/projects/:slug/work-items',
+      createWorkItemRoutes(service, {
+        getWorkspacePath: () => '/workspace/demo',
+        githubIssueImport: {
+          enabled,
+          operator,
+          repository,
+          reader: { searchOpenIssues, observeWorkItem },
+        },
+      }),
+    );
+    const get = (query: string) =>
+      app.request(
+        '/api/projects/demo/work-items?githubIssues=' +
+          encodeURIComponent(query) +
+          '&page=2',
+      );
+    expect(await (await get('')).json()).toMatchObject({
+      code: 'feature_preview_disabled',
+    });
+    enabled.mockReturnValue(true);
+    expect((await get('')).status).toBe(403);
+    expect(repository).not.toHaveBeenCalled();
+    operator.mockReturnValue(true);
+    for (const query of [
+      'https://github.com/other/repo/issues/9',
+      'repo:other/widgets',
+      'https://github.com/acme/widgets/pull/42',
+    ]) {
+      expect((await get(query)).status).toBe(422);
+    }
+    expect(searchOpenIssues).not.toHaveBeenCalled();
+    expect(observeWorkItem).not.toHaveBeenCalled();
+    expect(await (await get('label:bug')).json()).toMatchObject({
+      data: { githubIssues: { repository: 'acme/widgets' } },
+    });
+    expect(searchOpenIssues).toHaveBeenCalledWith(
+      'acme/widgets',
+      'label:bug',
+      2,
+      expect.anything(),
+    );
+    observeWorkItem.mockResolvedValue({
+      status: 'observed',
+      observation: {
+        workItemRef: 'github:acme/widgets#42',
+        url: 'https://github.com/acme/widgets/issues/42',
+        state: 'open',
+      },
+    });
+    expect((await get('#42')).status).toBe(200);
+    expect(observeWorkItem).toHaveBeenCalledWith(
+      'github:acme/widgets#42',
+      expect.anything(),
+    );
+    expect(service.listWorkItems).not.toHaveBeenCalled();
+    searchOpenIssues.mockRejectedValueOnce(new Error('private diagnostic'));
+    const unavailable = await get('filter');
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toEqual({
+      success: false,
+      error:
+        'GitHub search failed. Check the Station host’s GitHub CLI login and retry.',
+    });
+    enabled.mockReturnValue(false);
+    expect((await get('')).status).toBe(404);
+    expect(searchOpenIssues).toHaveBeenCalledTimes(2);
+  });
   test('GET / aggregates provider results for the resolved workspace', async () => {
     const { app, service, getWorkspacePath } = createApp();
     const response = await app.request('/api/projects/demo/work-items');

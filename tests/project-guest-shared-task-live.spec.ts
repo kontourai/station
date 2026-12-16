@@ -13,6 +13,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
 import {
   allocateLiveStation,
@@ -227,7 +228,8 @@ async function reviewOffer(
 
 test.describe
   .serial('real guest shared Task acceptance (#488/#497)', () => {
-    test.setTimeout(240_000);
+    const pilotModel = process.env.STATION_GUEST_AGENT_PILOT_MODEL;
+    test.setTimeout(pilotModel === undefined ? 240_000 : 900_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
     let operatorCredential = '';
 
@@ -517,6 +519,9 @@ test.describe
         await expect(
           audience.getByText('Review the launch checklist', { exact: true }),
         ).toBeVisible();
+        await expect(
+          audience.getByText('Release planning', { exact: true }),
+        ).toBeVisible();
         const viewers = audience.getByRole('list', {
           name: 'Current Project members',
         });
@@ -530,6 +535,12 @@ test.describe
           await operator.setViewportSize({ width, height: 900 });
           await settleSharingDialog(audience);
           await expect(publish).toBeInViewport();
+          const bounds = await audience.boundingBox();
+          const action = await publish.boundingBox();
+          if (!bounds || !action) throw new Error('Missing audience controls');
+          expect(
+            bounds.x + bounds.width - action.x - action.width,
+          ).toBeLessThanOrEqual(32);
           expect(
             await audience.evaluate(
               (node) => node.scrollWidth - node.clientWidth,
@@ -926,7 +937,37 @@ test.describe
                 exact: true,
               }),
             ).toBeVisible();
+            const connect = devices
+              .locator('.page__actions')
+              .getByRole('button', {
+                name: 'Connect a device',
+                exact: true,
+              });
+            await expectEndAction(connect);
+            const title = devices.getByRole('heading', {
+              name: 'Devices with access',
+              level: 1,
+            });
+            const heading = (await title.boundingBox())!;
+            const connectBox = (await connect.boundingBox())!;
+            expect(
+              Math.abs(
+                heading.y +
+                  heading.height / 2 -
+                  connectBox.y -
+                  connectBox.height / 2,
+              ),
+            ).toBeLessThanOrEqual(1);
+            expect(heading.x + heading.width).toBeLessThan(connectBox.x);
             await expectEndAction(changeAccess);
+            const rename = guestDevice.getByRole('button', {
+              name: /^Rename /,
+            });
+            await expect(rename).toBeVisible();
+            const renameBox = (await rename.boundingBox())!;
+            const changeBox = (await changeAccess.boundingBox())!;
+            expect(renameBox.x + renameBox.width).toBeLessThan(changeBox.x);
+            expect(Math.abs(renameBox.y - changeBox.y)).toBeLessThanOrEqual(1);
             await changeAccess.click();
             await expect(changeAccess).toBeHidden();
             await expect(participate).toBeChecked();
@@ -964,6 +1005,28 @@ test.describe
             await expect(participate).toBeChecked();
             await expect(saveAccess).toBeDisabled();
             await cancelAccess.click();
+
+            // A direct Devices visit must lay out the rows before Settings opens.
+            const addresses = devices.getByRole('region', {
+              name: /Allowed addresses/,
+            });
+            const operatorNote = addresses.getByText(
+              'Only the Station’s operator can change this list.',
+            );
+            await expect(operatorNote).toBeVisible();
+            await expect(addresses.getByRole('textbox')).toHaveCount(0);
+            await expect(addresses.getByRole('button')).toHaveCount(0);
+            const firstNote = addresses
+              .getByText('This computer', { exact: true })
+              .first();
+            const nextAddress = addresses.getByRole('code').nth(1);
+            await expect(nextAddress).toBeVisible();
+            const note = (await firstNote.boundingBox())!;
+            expect(
+              (await nextAddress.boundingBox())!.y - note.y - note.height,
+            ).toBeGreaterThanOrEqual(8);
+            await operatorNote.scrollIntoViewIfNeeded();
+            await capture(`operator-addresses-${width}-${theme}.png`, devices);
           }
         }
         await devices.close();
@@ -1368,6 +1431,24 @@ test.describe
           session: JSON.stringify(sessionStorage),
         }));
         expect(JSON.stringify(storage)).not.toContain(operatorCredential);
+
+        if (pilotModel !== undefined) {
+          if (!pilotModel.trim() || !shareId)
+            throw Error('A local model and active publication are required.');
+          await exerciseGuestAgentHandoff({
+            operator,
+            api: live.api,
+            slug: shared.slug,
+            taskId: sharedTask.id,
+            shareId,
+            modelId: pilotModel,
+            guest,
+            viewer,
+            operatorHeaders,
+            operatorOptions,
+            capture,
+          });
+        }
 
         // Start with visible history. The Brief tab alone hides the messages.
         await guest.getByRole('tab', { name: 'Chat', exact: true }).click();

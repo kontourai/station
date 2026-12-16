@@ -1,0 +1,7 @@
+{
+  "revision": "072bd922aa4f42166b67b59a4cb0daa4743951cd",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified that a 240-character Task title now wraps in the scrollable review without changing the selected Project, audience snapshot or publication action. Checked 320, 390 and 1440 px, both themes at 125% Compact with long members and two pending invitations.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/project-page/TaskAudienceDialog.tsx"]}
+  ]
+}

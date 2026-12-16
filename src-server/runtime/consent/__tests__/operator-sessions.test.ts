@@ -23,7 +23,10 @@ import {
   StationHttpError,
   setClientCredentialResolver,
 } from '../../../../packages/sdk/src/client/http.js';
-import { fetchPairedDevices } from '../../../../packages/sdk/src/query-domains/devicePairingRequests.js';
+import {
+  fetchAllowedAddresses,
+  fetchPairedDevices,
+} from '../../../../packages/sdk/src/query-domains/devicePairingRequests.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenticator.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -3463,6 +3466,40 @@ describe('allowed addresses (first-release 2.5)', () => {
   async function store() {
     return new AllowedAddressStore({ securityDir: makeTemp('station-addr-') });
   }
+
+  test('Devices keeps a local grant signed in when address administration is refused', async () => {
+    const h = await build({ allowedAddresses: await store() });
+    const local = h.pair('Desktop', 'access:manage', 'device', false, true);
+    const onUnauthorized = vi.fn();
+    let credential = local.credential;
+    setClientCredentialResolver(() => ({
+      origin: APP,
+      credential,
+      onUnauthorized,
+    }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('origin', APP);
+      return h.api.request(String(input), { ...init, headers });
+    });
+
+    await expect(fetchPairedDevices(APP)).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: local.device.id }),
+      ]),
+    );
+    await expect(fetchAllowedAddresses(APP)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    credential = 'invalid';
+    await expect(fetchAllowedAddresses(APP)).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
   async function addThroughPasskey(
     h: StepUpHarness,
     signed: SignedOperator,

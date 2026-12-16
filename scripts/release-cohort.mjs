@@ -6,7 +6,8 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 
 const SHA1 = /^[a-f0-9]{40}$/;
 const SHA256 = /^[a-f0-9]{64}$/;
-const PLATFORMS = Object.freeze(['android', 'macos', 'windows']);
+const PLATFORMS = Object.freeze(['android', 'linux', 'macos', 'windows']);
+const PRE_LINUX_PLATFORMS = Object.freeze(['android', 'macos', 'windows']);
 const LEGACY_PLATFORMS = Object.freeze(['android', 'macos']);
 /**
  * Nightly publishes per platform (#1774): each required platform carries its
@@ -80,10 +81,11 @@ function facts(input = {}) {
   const requiredPlatforms = [...(input.requiredPlatforms ?? [])].sort();
   if (
     canonicalJson(requiredPlatforms) !== canonicalJson(PLATFORMS) &&
+    canonicalJson(requiredPlatforms) !== canonicalJson(PRE_LINUX_PLATFORMS) &&
     canonicalJson(requiredPlatforms) !== canonicalJson(LEGACY_PLATFORMS)
   )
     fail(
-      'requiredPlatforms must exactly be android, macos and windows (or the legacy two-platform cohort)',
+      'requiredPlatforms must exactly match the Android and desktop cohort or a legacy cohort',
     );
   if (
     !plain(input.versionIdentities) ||
@@ -545,17 +547,24 @@ export function unshippedState(claimOutcome, jobResult) {
     return 'NOT_PUBLISHED';
   return 'NOT_VERIFIED';
 }
-/** Persist the two claims for one desktop publication in one atomic file. */
+/** Persist the claims for one desktop publication in one atomic file. */
 export function groupDesktopPromotionStates(inputs) {
   const states = inputs.map((value) => state(value));
   const claims = states.map((value) => value.promotionReceipts[0]);
   if (
-    states.length !== 2 ||
-    states.some((value) => value.promotionReceipts.length !== 1) ||
+    states.length < 2 ||
+    states.some(
+      (value) =>
+        value.promotionReceipts.length !== 1 ||
+        value.admissionContentDigest !== states[0].admissionContentDigest,
+    ) ||
     canonicalJson(claims.map((claim) => claim.platform).sort()) !==
-      canonicalJson(['macos', 'windows']) ||
-    states[0].admissionContentDigest !== states[1].admissionContentDigest ||
-    claims[0].outcome !== claims[1].outcome
+      canonicalJson(
+        states[0].admission.plan.requiredPlatforms.filter(
+          (p) => p !== 'android',
+        ),
+      ) ||
+    claims.some((claim) => claim.outcome !== claims[0].outcome)
   ) {
     fail('desktop promotion states must bind one admission and shared outcome');
   }
@@ -672,7 +681,7 @@ export function main(argv = process.argv.slice(2)) {
     result = beginPromotion(json(paths[0]));
   else if (cmd === 'promotion-receipt' && paths.length === 2)
     result = recordProviderPromotion(json(paths[0]), json(paths[1]));
-  else if (cmd === 'group-desktop-states' && paths.length === 2)
+  else if (cmd === 'group-desktop-states' && [2, 3].includes(paths.length))
     result = groupDesktopPromotionStates(paths.map(json));
   else if (cmd === 'finalize' && paths.length >= 1)
     result = finalizeCohort(paths.map(json));

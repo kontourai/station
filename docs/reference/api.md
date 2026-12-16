@@ -1284,6 +1284,24 @@ updated Tasks within the Project before work-chat, memory, summary and worktree
 enrichment. Omitting `limit` returns the complete list. The canonical store
 read remains a full read; this limit bounds enrichment and response rows.
 
+## Personal Work map
+
+The [Work map routes](../../src-server/routes/orchestration/work-follow-up.ts)
+run on personal Stations for the current human operator. Disabled preview
+requests return 404. Other callers are refused. Reads are private, no-store.
+
+- `GET /api/pull-request-feedback/work-map` returns a snapshot with items,
+  notification preferences, observation time and revision. Pass `?since=`
+  with the previous revision. A delta includes every current key in order
+  and the changed rows. Drop keys absent from the response. A response
+  without keys replaces the entire snapshot.
+- `POST /api/pull-request-feedback/work-map` accepts a strict
+  [WorkEdit](../../packages/contracts/src/work-follow-up.ts), up to 12 KiB.
+  A create requires a UUID and an accessible Task incarnation or session.
+  An exact retry reuses the record. Updates use the current history length
+  as revision. Settings carry their own revision. Invalid input returns 400
+  and a stale edit or changed source returns 409. Refetch after a write.
+
 ## Pull request facts for the Task board
 
 `GET /api/tasks/pull-request-facts?projectId=` answers
@@ -1327,7 +1345,29 @@ from these facts with `deriveTaskLane`
 
 ## Start a Task from a tracker item
 
-`POST /api/tasks/from-work-item` takes `{projectId, workItemRef, agentId?,
+With **GitHub issue import** enabled on a personal Station, the operator
+can request `GET /api/projects/:slug/work-items?githubIssues=&page=1`.
+An empty search lists open issues from the local Project’s GitHub origin.
+Supply words, `label:`, `assignee:`, a number or a canonical issue URL to
+filter. The search accepts up to 160 characters and pages 1 through 50.
+The response contains `providers: []` and `githubIssues` with `repository`,
+`items` (up to 20 observations), `hasMore` and `partial`. Omitting the
+`githubIssues` parameter preserves the ordinary provider listing.
+
+Set `githubIssueImport: true` on either create request below to use a
+fresh read of an open issue in that repository in place of board membership.
+On `POST /api/tasks` this requires a verified shaping proposal. For the
+operator, `GET /api/tasks/sessions/:sessionId/relations` can return
+`shapingIssueRef` from the first person-authored prompt in that Session.
+When present, only that issue can be imported from this proposal. Otherwise
+the goal must have one `Source: https://github.com/owner/repo/issues/42`
+line naming the requested issue. The accepted proposal supplies the brief.
+The preview is checked at request time. It returns `404` when disabled,
+`403` for a non-operator, `422` for an ineligible issue or missing GitHub
+origin, and `503` for an unavailable tracker. A successful import records
+the same Project provenance and uses the same duplicate checks as the board.
+
+By default, `POST /api/tasks/from-work-item` takes `{projectId, workItemRef, agentId?,
 workspaceBinding?}`, where `workItemRef` is a `github:owner/repo#N` issue the
 Project's board lists; owner and repository compare case-insensitively and
 are stored lowercase. The board is checked first. When the issue already has
@@ -1341,13 +1381,13 @@ that is not a github.com issue is `422`, a ref the board does not list is
 `404`, and a failed read is `404` (not found), `422` (unsupported) or `503`
 (no `gh` login, or unavailable).
 
-`POST /api/tasks` with a `workItemRef` in the `github:` namespace accepts it
+By default, `POST /api/tasks` with a `workItemRef` in the `github:` namespace accepts it
 only when it is a github.com issue ref (else `422`) and the Project's board
 lists it (else `404`), and records `workItemProvenance: "project-board"`.
 Any create naming a work item that already has a Task that is not done or
 canceled is `409` `work_item_has_open_task`, with `data: {taskId,
-projectId}`. A board-checked GitHub ref is matched across Projects (against
-other board-checked Tasks); every other ref only within the same Project.
+projectId}`. A Project-verified GitHub ref is matched across Projects (against
+other Project-verified Tasks); every other ref only within the same Project.
 `workItemRef` is at most 512 characters and `sourceProvider` at most 128.
 
 `GET /api/tasks/:taskId/work-item` re-reads the linked item for the Task
@@ -1373,14 +1413,14 @@ revision and current transport/account authority are checked again before
 effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
-Account-bound Devices cannot settle `/room/batches` or reach room attachments,
-memory, review or agent-request leaves in this slice; the discovery response
-does not advertise document writing for them. Member-started agent turns are
-not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation and adds a [publication review](#review-a-task-audience-before-publishing).
-Room permissions stay the same. These are personal runtime routes;
-local route and fixture-render evidence does not establish hosted or real
-two-person/device acceptance.
+Account-bound Devices cannot settle `/room/batches` or reach attachments,
+memory, review or personal agent requests. Discovery omits document writing.
+[Shared Task agent requests](#shared-task-agent-requests) use a separate
+preview, publication check and execute permission. General member history
+and live history updates exclude these answers. The default-off
+`task-collaboration` preview changes member presentation and adds a
+[publication review](#review-a-task-audience-before-publishing).
+Room permissions stay the same. Hosted and human acceptance remain open.
 
 ### Shared Task updates
 
@@ -1980,6 +2020,36 @@ The sync response includes `contextSync`. On group GET and list requests,
 pass `includeContextSync=1` to inspect a receipt. Older clients can continue
 reading the original group view. A receipt identifies observed completion
 and does not grant native, portable, or financial authority.
+
+## Shared Task agent requests
+
+The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
+uses a personal host. Append each path below to `/api/tasks/:taskId/room`
+and supply exactly one `share` query parameter with the current publication
+UUID. Each call needs a direct local account, its participating browser
+(`orchestration:operate`) and current Project execute access. The response
+is never cached. A disabled preview returns 404 with
+`feature_preview_disabled`. Missing access or a changed publication can
+also return 404. A failed response cannot establish a command's outcome.
+
+| Method | Path | Result or input |
+| --- | --- | --- |
+| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs, exact local model IDs and the current Brief snapshot. |
+| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` as JSON. Keep its operation ID and selected context for reconciliation. |
+| GET | `/agent-requests/shared` | Request records for this requester, original sign-in, browser grant and membership revision. |
+| DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
+| GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
+| GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
+
+A POST can return `not-sent` for a new request when the selected context
+no longer matches (`context`) or the request exceeds the journal limits
+(`capacity`). Check the actor, Project, Task, creation time, operation ID
+and input digest before treating that reply as proof of non-acceptance.
+An exact retry of an accepted request uses its original snapshot even if
+the Brief has since changed.
+
+See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
+and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 
 ## Personal Task room agent requests
 
@@ -3961,6 +4031,17 @@ and qualification limits.
 
 ### Telemetry tiers
 
+`POST /api/usage-telemetry/installation` accepts a JSON action under
+`access:manage` from an operator or managing device. Agents and plugin panes
+cannot use it. The supported actions are `status`, `enroll`, `stop` and
+`erase`. Enrollment requires `revision: "station-installation/v1"` and
+`population` set to `external`, `internal` or `test`. A disabled or unsupported
+preview returns 404. Existing enrollments remain manageable for withdrawal
+and erasure. A consent mismatch returns 409. An unconfirmed deletion returns
+503 and leaves sending stopped. Successful replies carry status, group,
+pending and expired counts and recent day summaries, excluding secrets and
+codes. See [installation analytics](usage-telemetry.md#installation-analytics-feature-preview).
+
 `GET /api/usage-telemetry/status` uses the existing `orchestration:read` read
 scope and returns `data.publishers.kontour` and `data.publishers.operator`, each
 with an effective `tier` (`off`, `lite`, `full`) and `reason` (`DNT`, `policy`,
@@ -4660,6 +4741,9 @@ naming this route.
 
 `POST /api/connections/:id/test` returns `{success: true, data}` with
 `healthy`, `status`, `prerequisites`, and optional `reason`/`checkedAt`.
+For model providers, the test and saved check receipts use fixed failure
+messages selected from the available status, code or failure category.
+Transport error text is excluded from `reason` and the readiness summary.
 This is a readiness/health check, not the separate bounded-turn smoke at
 `POST /api/connections/:id/smoke`. A false `healthy` value remains a successful
 HTTP response describing an unsuccessful check. Unknown connections return 404;
@@ -7226,6 +7310,15 @@ Skills after a successful removal.
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
 
+A manifest can supply `tags` (up to 32 strings of 100 characters each).
+The `example` tag lets Discover separate tutorials from other apps. Listing
+and installing an item through the API are independent of this filter.
+
+A listing may carry a publisher's optional [`showcase`](../guides/plugins.md#kontour-ai)
+with a base64 WebP cover, alternative text, walkthrough steps and setup
+instructions. Discover can display it without fetching the package.
+Invalid presentation data is omitted. It conveys no trust or permissions.
+
 Each entry whose package is local carries `app`, derived from its
 `plugin.json` and the layout files it names when the catalog is listed:
 `{kind: 'none'}` for a plugin with no layout and no Workspace Pane, or
@@ -7865,8 +7958,10 @@ restart or a revocation reads `failed`. Use the
 The rest of `AUTOMATION_OPERATOR_SURFACE` (#4513) is served from the same
 [source](../../src-server/routes/operations/automations.ts), all `no-store`,
 404 in hosted mode, and under the `access:manage` pairing scope for every
-method. Every mutation also requires the operator in person (the same proof as
-`/api/isolated-repairs`); anything else answers 403 `operator_required`.
+method. Configuration changes, retries and ordinary step answers require the
+operator in person (the same proof as `/api/isolated-repairs`). Team step
+answers require the assigned reviewer in a current direct deployment session.
+A missing proof returns 403.
 
 | Method and path | Behavior |
 | --- | --- |
@@ -7875,7 +7970,7 @@ method. Every mutation also requires the operator in person (the same proof as
 | `PUT /automations/sources/:target/enable` | `{expectedFingerprint}`; 409 `repair_surface_required` for a source granting `isolated-repair` or `publish-branch`. |
 | `PUT /automations/sources/:target/disable` | Optional `{expectedFingerprint}`. |
 | `DELETE /automations/sources/:target` | Only once no rule names the source. |
-| `GET /automations/rules` | `{configurationFingerprint, rules}`. |
+| `GET /automations/rules` | `{configurationFingerprint, rules, teamRuns?}`. The optional map gives current names and limits by verified rule ID. |
 | `POST /automations/rules` | A `dispatch-task` rule with `sourceId`, created in `observe` (201). `action.projectId` is a Project id or slug; the id is stored. |
 | `PUT /automations/rules/:target` | Replaces a `dispatch-task` rule's name, matcher, episode, action and rate limit at `expectedFingerprint`; never its source or mode. |
 | `PUT /automations/rules/:target/enable` | `{expectedFingerprint}`; sets `live` (`dispatch-task` only). |
@@ -7894,6 +7989,12 @@ refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
 `no-intent`, `stale`, `policy-unavailable` or `task-live` (the Task a failed
 start created is still live; cancel it first). See
 [Operator surface](../design/automations.md#operator-surface).
+
+A stepped rule may include [`action.responsibility`](../user/automations.md#assign-recurring-triage-to-a-team)
+under the same preview. Use the local Project ID, portable Project identity
+and current membership revisions. Creating, updating or enabling a rule
+with unverifiable assignments returns 409 `team-access-changed`. Answering
+without the named reviewer can return 403 `reviewer-required`.
 
 A `dispatch-task` rule's `action.steps` is accepted only while the
 `automation-steps` Feature Preview is on; off, it is refused with 400 like
@@ -10623,7 +10724,18 @@ required. The disabled route answers 404 with
 command. Only the operator can change provider policy, grant operator
 accounts or reconcile a blocked remote reservation. Returns, screen actions
 and AWS launches identify both the slot and reservation. A remote start
-requires `confirmCharge: true`. A screen read or tap returns PNG data.
+requires `confirmCharge: true`. Operator-only `physical` connections require
+`confirmPersistent: true` on grants and reservations. For cloud accounts
+`connect.storage` accepts `keyring` or `file` (the compatibility default).
+An account administrator can send `protect` with a slot ID to move an idle
+account to the OS keychain.
+`expo` uses the EAS project UUID as `app` and `auto` as `model`.
+
+A `screen` read returns a base64 PNG. A normalized `tap` returns an updated
+image for Appium or a null image for Expo and Simlock. A `stream` request
+with `slot` and `reservation` returns a no-store binary AVCC stream for
+Simlock and Expo iOS. Scope it to the reserving Project. The host rechecks
+authority during streaming and ends access on revocation or expiry.
 The AWS launch response contains a sensitive interactive URL.
 See [provider requirements](browser-and-devices.md#device-lab-preview).
 
@@ -10682,7 +10794,7 @@ This source contract has not established installed/native/release acceptance.
 
 ## Reviewed Project context and learning
 
-These personal-host routes require the operator in person; Station Control cannot
+Except for published lesson reads, these personal-host routes require the operator in person. Station Control cannot
 create its own working rules or learning grants. Working configuration requires no
 preview switch; learning review and reviewed tariffs remain default-off previews.
 Older hosts or disabled previews return unavailable/preview guidance.
@@ -10696,6 +10808,7 @@ Older hosts or disabled previews return unavailable/preview guidance.
 | DELETE | `/api/projects/:slug/library/uploads?path=` | Remove one upload. |
 | GET | `/api/projects/:slug/library/uploads/content?path=` | One upload's bytes; text, JSON and a validated PNG inline, everything else as a download. |
 | GET | `/api/projects/:slug/library/outputs/:outputId/content` | One kept Task output's bytes, also after its Task was deleted. |
+| GET | `/api/projects/:slug/learning/published/lessons` | List readable published titles and references. Supply both `id` and `revision` to open an exact active lesson. |
 | GET | `/api/projects/:slug/learning` | Read the owner queue with complete or partial coverage. |
 | GET | `/api/projects/:slug/learning/:id` | Inspect one owner projection; optional `compareId` selects a comparison. |
 | POST | `/api/projects/:slug/learning/source` | Prepare a standing Task record or rated response for review. Returns its exact reference and editable text when available. |
@@ -10710,6 +10823,15 @@ Preview is on; with it off they answer 404 `feature_preview_disabled`. A
 personal Station advertises the `projectLibrary` capability flag either way, as
 it does `pullRequestFeedback` and `projectSchedules`; a hosted Station mounts
 none of them and withdraws the flag.
+
+Set `publishToProject: true` on both a standing Task proposal and its
+`activate` intent to publish the reviewed title and body. An audience mismatch
+returns 409. A rated response cannot be published (400). Omission on both
+keeps guidance in operator briefs, including older records. The published
+read requires the operator or a current human Project member who can read the
+source Task. It returns `{projectId, lessons, selected?}` under `data`. An
+unreadable, retired, superseded or mismatched revision has no `selected`.
+Responses use `no-store` and recheck access and publication before delivery.
 
 Learning requests include `x-station-learning-project-id` with the immutable
 Project incarnation. It grants no authority; a reused slug refuses before owner

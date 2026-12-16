@@ -102,14 +102,19 @@ describe('gallery screen sources', () => {
   it('narrows only fully mapped PRs and widens mixed, deleted and shared paths', () => {
     const paths = [
       'src-ui/src/views/schedule/automation-page.css',
+      'src-ui/src/components/monitoring/event-entry/utils.ts',
+      'scripts/verification-policy-gate.mjs',
       'docs/guides/testing.md',
     ];
     const selection = selectGalleryScreens(paths);
     expect(selection).toContain('schedule');
+    expect(selection).toContain('developer-telemetry');
     expect(selection).not.toContain('home');
     for (const path of [
       'src-ui/src/main.tsx',
       'src-ui/src/Deleted.tsx',
+      'src-ui/src/Deleted.ts',
+      'src-ui/src/views/schedule/automationRow.d.ts',
       'package.json',
       'tests/screenshots.spec.ts',
     ]) {

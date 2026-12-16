@@ -74,6 +74,9 @@ test.each(
       await page.addStyleTag({ content: css });
       await local.waitFor();
       const dialog = page.getByRole('dialog');
+      const namedDialog = (name: string) =>
+        page.getByRole('dialog', { name, exact: true });
+      await namedDialog('Welcome to Station').waitFor();
       expect(
         await dialog.evaluate((el) => el.contains(document.activeElement)),
       ).toBe(true);
@@ -176,6 +179,7 @@ test.each(
       ).toBe(true);
       await button('Skip for now').click();
       await button('Add Station').click();
+      await namedDialog('Add a Station').waitFor();
       expect(await page.locator('.station-landscape').count()).toBe(0);
       const toggle = page.getByRole('switch');
       await toggle.click();
@@ -185,6 +189,7 @@ test.each(
       await page.getByText('Connect to the internet and try again.').waitFor();
       await capture('retry');
       await local.click();
+      await namedDialog('Your local Station is ready').waitFor();
       await button('Restart Station').waitFor();
       await capture('ready');
       await button('Restart Station').click();

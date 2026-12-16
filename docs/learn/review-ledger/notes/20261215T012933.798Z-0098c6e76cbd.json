@@ -1,0 +1,7 @@
+{
+  "revision": "4ff8de51c2eb1a8d63de3338c39160252bac1120",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked View screen and Close screen after splitting the viewer into an on-demand module. Focused tests and Chromium confirmed that viewing, tap dispatch and cancellation retain their behavior.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceLab.tsx"]}
+  ]
+}

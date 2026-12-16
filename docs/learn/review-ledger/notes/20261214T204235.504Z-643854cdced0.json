@@ -1,0 +1,7 @@
+{
+  "revision": "89a3b28d18a5bb019db70f777af750c5f02eb660",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified the paired browser receives the list and the operator-only message with no edit controls. The allowed-addresses route reserves edits for the operator or an operator session. This differs from the guest device access change the same paired browser can make.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

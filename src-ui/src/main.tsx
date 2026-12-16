@@ -3,6 +3,7 @@ import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { afterHomeStartPaint } from './app-shell/after-home-paint';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
@@ -13,7 +14,6 @@ import { installPluginSharedRuntime } from './core/pluginSharedRuntime';
 import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
-import { installFoldGeometry } from './platform/fold/foldSources';
 import { hasTauriRuntime } from './platform/native';
 import { DesktopWindowShortcuts } from './platform/native/DesktopWindowShortcuts';
 import { NativeRelayEntryBoundary } from './platform/native/NativeRelayEntryBoundary';
@@ -38,9 +38,28 @@ installAndroidSafeArea();
 // The visible-viewport bottom inset, on the document element, so every fixed
 // surface reads one value instead of the one its own subtree happens to carry.
 installVisualViewportInset();
-// A foldable display's crease (iOS shell plugin, else CSS Viewport Segments),
-// published once for every layout that has to keep text off it.
-installFoldGeometry();
+// A flat browser can acquire a second segment without resizing. Load the
+// platform readers once, when the shell or a segmented window needs them.
+function startFoldReader() {
+  const viewport = (window as Window & { viewport?: { segments?: DOMRect[] } })
+    .viewport;
+  if (!hasTauriRuntime() && viewport?.segments?.length !== 2) return;
+  document.removeEventListener('DOMContentLoaded', startFoldReader);
+  window.removeEventListener('resize', startFoldReader);
+  document.removeEventListener('visibilitychange', startFoldReader);
+  folded.removeEventListener('change', startFoldReader);
+  void import('./platform/fold/foldSources')
+    .then(({ installFoldGeometry }) => installFoldGeometry())
+    .catch((error) => console.warn('Fold geometry unavailable', error));
+}
+const folded = window.matchMedia(
+  '(device-posture: folded), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2)',
+);
+document.addEventListener('DOMContentLoaded', startFoldReader, { once: true });
+window.addEventListener('resize', startFoldReader);
+document.addEventListener('visibilitychange', startFoldReader);
+folded.addEventListener('change', startFoldReader);
+startFoldReader();
 
 import App from './App';
 import { NativeConnectionStartup } from './components/NativeConnectionStartup';
@@ -148,9 +167,24 @@ const loadMobileConnectionStartup = async () => {
   };
 };
 
-// Voice providers subscribe through VoiceProviderContext, so they can load off
-// the startup bundle and notify the mounted tree when registration completes.
-void import('./providers/voice/index');
+// Only defer for the Home composer. A chat link can open over Home
+// without painting that composer, so it needs its providers on arrival.
+const registerVoice = () => void import('./providers/voice/index');
+const entryQuery = new URLSearchParams(window.location.search);
+if (
+  ['/', '/home'].includes(window.location.pathname) &&
+  !entryQuery.has('chat') &&
+  entryQuery.get('dock') !== 'open'
+) {
+  const timer = window.setTimeout(() => {
+    unsubscribe();
+    registerVoice();
+  }, 30000);
+  const unsubscribe = afterHomeStartPaint(() => {
+    window.clearTimeout(timer);
+    registerVoice();
+  });
+} else registerVoice();
 
 // The recovery boundary mounts this bootstrap under the authority query
 // client only after plugin admission. Keep its client bundle off first paint.

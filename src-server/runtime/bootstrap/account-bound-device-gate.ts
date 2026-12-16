@@ -121,6 +121,21 @@ export function isTaskRoomHttpLeaf(method: string, path: string): boolean {
   );
 }
 
+// Unlike discussion, shared compute always requires the direct account
+// session. Do not include these paths in the Device-only observation exception.
+function sharedTaskAgentLeaf(method: string, path: string): boolean {
+  if (method === 'GET')
+    return /^\/api\/tasks\/[^/]+\/room\/(?:agent-requests\/shared(?:-capabilities)?|agent-results\/(?:shared|[^/]+\/[^/]+))$/.test(
+      path,
+    );
+  if (method === 'POST')
+    return /^\/api\/tasks\/[^/]+\/room\/agent-requests\/shared$/.test(path);
+  return (
+    method === 'DELETE' &&
+    /^\/api\/tasks\/[^/]+\/room\/agent-requests\/shared\/[^/]+$/.test(path)
+  );
+}
+
 /** Layout transport only; principal ownership and Project action checks remain in their routes. */
 function isAccountBoundLayoutLeaf(path: string, method: string): boolean {
   if (method === 'GET' || method === 'HEAD')
@@ -537,6 +552,10 @@ export function installAccountBoundDeviceGate(
         (getRuntimeNativeDeviceProofPrincipal(c.req.raw) &&
           isRelayManagementHttpLeaf({ method, path })) ||
         path === '/api/projects' ||
+        (method === 'GET' &&
+          /^\/api\/projects\/[^/]+\/learning\/published\/lessons$/.test(
+            path,
+          )) ||
         /^\/api\/projects\/[^/]+$/.test(path) ||
         /^\/api\/projects\/[^/]+\/shared-work(?:\/[^/]+\/(?:history|document|publication))?$/.test(
           path,
@@ -546,6 +565,7 @@ export function installAccountBoundDeviceGate(
         isAccountBoundLayoutLeaf(path, method) ||
         isTaskRelationshipHttpLeaf(method, path) ||
         isTaskRoomHttpLeaf(method, path) ||
+        sharedTaskAgentLeaf(method, path) ||
         isAccountBoundOwnTokenLeaf(path, method) ||
         isAccountBoundPersonNotificationLeaf(path, method) ||
         (path === '/api/me/preferences' &&

@@ -1184,6 +1184,15 @@ wake-from-cold can be verified without a sender — see
   short-circuits before TLS is negotiated — it passed with no TLS backend at
   all. It now runs against a live local listener.
 
+## Native status indicators
+
+The [native status previews](../../src-ui/src/platform/native/NativeShellPreviews.tsx)
+run only in the main shell. On iOS, the app icon mirrors the bell's pending
+total including the Undo window. It needs existing badge permission and a
+running client. It adds no background delivery or permission prompt. On Linux,
+tray activation opens Station and the tooltip shows the local access request
+count. Neither preview sends notification content to the tray or icon.
+
 ## Desktop local access review
 
 The desktop tray now owns a separate, narrow access-request watch (`src-desktop/src/local_access_watch.rs`). It watches only the local instance selected by native ownership, proving possession of that instance's owner-only boot secret through the local-access route. It does not depend on a mounted WebView. Pending requests remain in the tray menu; OS notification activation opens the exact still-pending request for Approve, Deny or Not now. Closing the dialog never grants access. Expired requests and changed instance ownership cannot be acted on through a stale notification.

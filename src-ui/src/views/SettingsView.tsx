@@ -94,7 +94,10 @@ import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
-import { downloadDiagnosticsBundle } from './settings/diagnostics-download';
+import {
+  DIAGNOSTICS_SHARING_WARNING,
+  downloadDiagnosticsBundle,
+} from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
 import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
@@ -1482,7 +1485,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               {isOperator && <StorageReportPanel apiBase={currentApiBase} />}
               <PageRow
                 {...settingsRow('diagnostics-bundle')}
-                description="Redacted health, configuration, and recent logs when logging is enabled."
+                description={`Includes health, configuration and any recent logs. ${DIAGNOSTICS_SHARING_WARNING}`}
                 control={
                   <button
                     type="button"
@@ -1981,7 +1984,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
           {sectionVisible('notifications') && <NotificationsSection />}
 
-          {sectionVisible('voice') && <VoiceFeaturesSection />}
+          {sectionVisible('voice') && (
+            <VoiceFeaturesSection
+              stationVoice={previews.data?.some(
+                (p) => p.id === 'station-voice' && p.enabled,
+              )}
+            />
+          )}
 
           {/* #2182: pairing is not a voice feature, and now says so. */}
           {sectionVisible('pairing') && <PairingSection />}

@@ -29,6 +29,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useAttentionPendingTotal } from '../hooks/useAttentionPendingTotal';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import {
   countPendingAttention,
   isAcknowledgeableAttentionItem,
@@ -40,6 +41,7 @@ import {
   notificationCategoryLabel,
 } from '../utils/notificationLabels';
 import { StationUiError } from '../utils/StationUiError';
+import { LazyWorkMap } from '../views/work-follow-up/LazyWorkMap';
 import '../views/page-layout.css';
 import './NotificationsPage.css';
 import { Button } from '../components/Button';
@@ -82,6 +84,7 @@ export function NotificationsPage() {
   const { navigate } = useNavigation();
   const { apiBase } = useApiBase();
   const inbox = useAttentionInbox();
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const [showDismissConfirm, setShowDismissConfirm] = useState(false);
   const [filters, setFilters] = useState(() =>
     readNotificationHistoryFilters(new URLSearchParams(window.location.search)),
@@ -383,6 +386,7 @@ export function NotificationsPage() {
             navigate('/settings', { view: 'notifications' })
           }
         />
+        {workMap && <LazyWorkMap />}
         {inbox.pendingCount === 0 &&
         inbox.notifications.length === 0 &&
         // A snoozed item still has a row to lift its snooze from.
@@ -405,8 +409,12 @@ export function NotificationsPage() {
             empty={
               <Empty
                 variant="prominent"
-                label="All caught up"
-                description="Nothing needs your attention right now."
+                label={workMap ? 'No notifications' : 'All caught up'}
+                description={
+                  workMap
+                    ? 'No pending notifications or requests.'
+                    : 'Nothing needs your attention right now.'
+                }
               />
             }
           />

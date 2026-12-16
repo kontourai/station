@@ -1,20 +1,35 @@
 import { Worker } from 'node:worker_threads';
+import type {
+  HistoryQuery,
+  HistorySelection,
+} from './conversation-history-query.js';
 import type { InventorySnapshot } from './session-inventory.js';
+import type {
+  ListingSelection,
+  WorkerProjectionReader,
+} from './session-listing-facts.js';
 import type { ProjectionSnapshot } from './session-projection-reader.js';
 
-type Request = 'read' | readonly string[];
-type Response = InventorySnapshot | ProjectionSnapshot;
+export type InventoryRequest =
+  | 'read'
+  | { history: HistoryQuery }
+  | { historyFacts: HistorySelection }
+  | { ids: readonly string[]; selection?: ListingSelection };
+export type InventoryResponse =
+  | InventorySnapshot
+  | ProjectionSnapshot
+  | ReturnType<WorkerProjectionReader['rankHistory' | 'historyFacts']>;
 type Pending = {
-  resolve: (result: Response) => void;
+  resolve: (result: InventoryResponse) => void;
   reject: (error: unknown) => void;
 };
-type Job = { request: Request; consumers: Set<Pending> };
+type Job = { request: InventoryRequest; consumers: Set<Pending> };
 
 // One physical read at a time. Only identical requests share a transaction.
 // Each caller validates the result and reapplies live authority before use.
 export class SessionInventoryReader {
   private worker?: Worker;
-  private readonly jobs = new Map<string, Job>();
+  private readonly jobs = new Map<string | symbol, Job>();
   private active?: Job;
   private pending = 0;
   private closed = false;
@@ -64,7 +79,7 @@ export class SessionInventoryReader {
       },
     );
     this.worker = worker;
-    worker.on('message', (snapshot: Response) => {
+    worker.on('message', (snapshot: InventoryResponse) => {
       if (this.worker !== worker || !this.active) return;
       const job = this.active;
       this.active = undefined;
@@ -88,24 +103,46 @@ export class SessionInventoryReader {
   async project(
     ids: readonly string[],
     signal?: AbortSignal,
+    selection?: ListingSelection,
   ): Promise<ProjectionSnapshot> {
-    const result = await this.enqueue([...ids], signal);
+    const result = await this.enqueue({ ids: [...ids], selection }, signal);
     if (!('threads' in result))
       throw new Error('Invalid session projection response');
+    if (selection && !result.listing)
+      throw new Error('Missing session listing facts');
+    return result;
+  }
+
+  async rankHistory(history: HistoryQuery, signal?: AbortSignal) {
+    const result = await this.enqueue({ history }, signal);
+    if (!('page' in result))
+      throw new Error('Invalid conversation history page');
+    return result;
+  }
+
+  async historyFacts(historyFacts: HistorySelection, signal?: AbortSignal) {
+    const result = await this.enqueue({ historyFacts }, signal);
+    if (!('tails' in result))
+      throw new Error('Invalid conversation history facts');
     return result;
   }
 
   private async enqueue(
-    input: Request,
+    input: InventoryRequest,
     signal?: AbortSignal,
-  ): Promise<Response> {
+  ): Promise<InventoryResponse> {
     if (this.retiring) await this.retiring;
     signal?.throwIfAborted();
     if (this.closed) throw new Error('Session inventory reader closed');
     if (this.pending >= 64)
       throw new Error('Too many pending session inventory reads');
     const worker = this.worker ?? this.start();
-    const key = JSON.stringify(input);
+    // Receipts, ownership and wake-ups can change without an event.
+    // A new listing must never join an already running read.
+    const key =
+      input === 'read' || ('ids' in input && !input.selection)
+        ? JSON.stringify(input)
+        : Symbol();
     const job = this.jobs.get(key) ?? {
       request: input,
       consumers: new Set<Pending>(),

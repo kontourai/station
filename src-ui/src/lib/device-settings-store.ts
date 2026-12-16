@@ -311,6 +311,25 @@ function validateFeatureSettings(
     return { valid: false };
   }
 
+  if (
+    candidate.speechVoice !== undefined &&
+    typeof candidate.speechVoice !== 'string'
+  )
+    return { valid: false };
+  if (
+    candidate.speechRate !== undefined &&
+    (typeof candidate.speechRate !== 'number' ||
+      ![0.75, 1, 1.25, 1.5, 2].includes(candidate.speechRate))
+  )
+    return { valid: false };
+  if (
+    candidate.agentVoices !== undefined &&
+    (!isRecord(candidate.agentVoices) ||
+      Object.values(candidate.agentVoices).some(
+        (voice) => typeof voice !== 'string',
+      ))
+  )
+    return { valid: false };
   const sounds = candidate.notificationSounds;
   if (sounds !== undefined) {
     if (!isRecord(sounds)) return { valid: false };
@@ -488,6 +507,12 @@ function validateImportedValue<K extends keyof DeviceSettings>(
     case 'composite': {
       if (!isRecord(candidate)) return { valid: false };
 
+      if (
+        definition.key === 'accountDisplay' &&
+        !Object.values(candidate).every((value) => typeof value === 'string')
+      ) {
+        return { valid: false };
+      }
       if (definition.key === 'featureSettings') {
         const outcome = validateFeatureSettings(candidate);
         return outcome.valid

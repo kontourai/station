@@ -1,0 +1,123 @@
+{
+  "revision": "530a1eb1832a7ec345d0980c536a6d7ee8c34353",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Updated ready and auto-merge instructions for deferred platform admission and full-checks. Linux service budgets, server lifecycle and development commands are unchanged.","inputs":["docs/guides/development.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Verified base-only policy checkout, status-write isolation, completion triggers and exact attempt validation for Windows and iOS. Dependency review and audit scope are unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml",".github/workflows/source-verification-policy.yml","scripts/actionlint-gate.mjs","scripts/classify-ci-change.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked PR arming, Windows and iOS proof, Gallery slots, screen routing, skipped first paint retirement, and issue label admission against workflows and tests. Local test commands, receipt meaning and host limits remain unchanged.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml",".github/workflows/gallery-pr-check.yml",".github/workflows/windows-pr-verification.yml","docs/guides/development.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/pr-ci-supersession.test.ts","scripts/__tests__/source-verification-policy.test.ts","scripts/actionlint-gate.mjs","scripts/lib/gallery-screen-coverage.mjs","scripts/pr-ci-supersession.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Updated ready and auto-merge instructions for deferred platform admission and full-checks. Linux service budgets, server lifecycle and development commands are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Updated ready and auto-merge instructions for deferred platform admission and full-checks. Linux service budgets, server lifecycle and development commands are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Updated ready and auto-merge instructions for deferred platform admission and full-checks. Linux service budgets, server lifecycle and development commands are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Updated ready and auto-merge instructions for deferred platform admission and full-checks. Linux service budgets, server lifecycle and development commands are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Updated ready and auto-merge instructions for deferred platform admission and full-checks. Linux service budgets, server lifecycle and development commands are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked PR arming, Windows and iOS proof, Gallery slots, screen routing, skipped first paint retirement, and issue label admission against workflows and tests. Local test commands, receipt meaning and host limits remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked PR arming, Windows and iOS proof, Gallery slots, screen routing, skipped first paint retirement, and issue label admission against workflows and tests. Local test commands, receipt meaning and host limits remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked PR arming, Windows and iOS proof, Gallery slots, screen routing, skipped first paint retirement, and issue label admission against workflows and tests. Local test commands, receipt meaning and host limits remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked PR arming, Windows and iOS proof, Gallery slots, screen routing, skipped first paint retirement, and issue label admission against workflows and tests. Local test commands, receipt meaning and host limits remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked PR arming, Windows and iOS proof, Gallery slots, screen routing, skipped first paint retirement, and issue label admission against workflows and tests. Local test commands, receipt meaning and host limits remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked PR arming, Windows and iOS proof, Gallery slots, screen routing, skipped first paint retirement, and issue label admission against workflows and tests. Local test commands, receipt meaning and host limits remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":".veritas/README.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only the mergeability step display name changes to distinguish older source evidence. Reviewed job permissions, scripts, runner assignments, gates, artifact and queue behavior are unchanged.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":".veritas/README.md","note":"Reviewed the ready, armed and fork conditions. Every merge candidate retains the portable floor. The read-only checkout, Rust classification, verification commands and evidence are unchanged.","inputs":[".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the ready, armed and fork conditions. Every merge candidate retains the portable floor. The read-only checkout, Rust classification, verification commands and evidence are unchanged.","inputs":[".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the ready, armed and fork conditions. Every merge candidate retains the portable floor. The read-only checkout, Rust classification, verification commands and evidence are unchanged.","inputs":[".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the ready, armed and fork conditions. Every merge candidate retains the portable floor. The read-only checkout, Rust classification, verification commands and evidence are unchanged.","inputs":[".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed arming on ready PRs and explicit negative classifier evidence. Native input scope, synthesized merge checks, main and dispatch builds, simulator packaging and signing boundaries are unchanged.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed arming on ready PRs and explicit negative classifier evidence. Native input scope, synthesized merge checks, main and dispatch builds, simulator packaging and signing boundaries are unchanged.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed arming on ready PRs and explicit negative classifier evidence. Native input scope, synthesized merge checks, main and dispatch builds, simulator packaging and signing boundaries are unchanged.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed arming on ready PRs and explicit negative classifier evidence. Native input scope, synthesized merge checks, main and dispatch builds, simulator packaging and signing boundaries are unchanged.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed arming on ready PRs and explicit negative classifier evidence. Native input scope, synthesized merge checks, main and dispatch builds, simulator packaging and signing boundaries are unchanged.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed arming on ready PRs and explicit negative classifier evidence. Native input scope, synthesized merge checks, main and dispatch builds, simulator packaging and signing boundaries are unchanged.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed arming on ready PRs and explicit negative classifier evidence. Native input scope, synthesized merge checks, main and dispatch builds, simulator packaging and signing boundaries are unchanged.","inputs":[".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed exact admission and publisher pins and the bounded Gallery FIFO exception for actionlint. Runner trust, credentials, dependency scans, qualification and release policies remain intact.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Confirmed the additional Gallery queue mutation test rejects a changed concurrency group without changing release workflow policy.","inputs":["scripts/__tests__/actionlint-gate.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Only Gallery excludes named CI-only files. Dependency scopes, container selection and native release classification are unchanged.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Only Gallery excludes named CI-only files. Dependency scopes, container selection and native release classification are unchanged.","inputs":["scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked platform completion triggers, main guard, serialization and pinned checkout. Publisher permissions and queue-base isolation are unchanged.","inputs":[".github/workflows/source-verification-policy.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked platform completion triggers, main guard, serialization and pinned checkout. Publisher permissions and queue-base isolation are unchanged.","inputs":[".github/workflows/source-verification-policy.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked same-head ownership, base ancestry, current attempt, classifier evidence and pre-rollout behavior. Queue decisions continue to use synthesized-source proof and no candidate code is executed.","inputs":["scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked same-head ownership, base ancestry, current attempt, classifier evidence and pre-rollout behavior. Queue decisions continue to use synthesized-source proof and no candidate code is executed.","inputs":["scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked same-head ownership, base ancestry, current attempt, classifier evidence and pre-rollout behavior. Queue decisions continue to use synthesized-source proof and no candidate code is executed.","inputs":["scripts/source-verification-policy.mjs"]}
+  ]
+}

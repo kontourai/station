@@ -1,0 +1,13 @@
+{
+  "revision": "52be5ded7cb6c28eb35bad3acc9721c4892251e3",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the two new guest action rows with the responsive, theming and contributor guides. Pending requests wrap and keep Withdraw right-aligned at 44px in both themes at 390 and 1440 pixels, including Compact at 125 percent in a mounted Chromium fixture. The handoff checks the explicit send button and wrapping draft in both widths. The inventory adds no new UI primitive, service boundary or phone hardware claim.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the two new guest action rows with the responsive, theming and contributor guides. Pending requests wrap and keep Withdraw right-aligned at 44px in both themes at 390 and 1440 pixels, including Compact at 125 percent in a mounted Chromium fixture. The handoff checks the explicit send button and wrapping draft in both widths. The inventory adds no new UI primitive, service boundary or phone hardware claim.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Compared the two new guest action rows with the responsive, theming and contributor guides. Pending requests wrap and keep Withdraw right-aligned at 44px in both themes at 390 and 1440 pixels, including Compact at 125 percent in a mounted Chromium fixture. The handoff checks the explicit send button and wrapping draft in both widths. The inventory adds no new UI primitive, service boundary or phone hardware claim.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the two new guest action rows with the responsive, theming and contributor guides. Pending requests wrap and keep Withdraw right-aligned at 44px in both themes at 390 and 1440 pixels, including Compact at 125 percent in a mounted Chromium fixture. The handoff checks the explicit send button and wrapping draft in both widths. The inventory adds no new UI primitive, service boundary or phone hardware claim.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

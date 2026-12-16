@@ -25,6 +25,24 @@ current [host resolver](../../src-server/services/browser/browser-host.ts)
 accepts only `local`, meaning the selected Station host, even when the viewer
 is on another machine.
 
+### Separate native site windows
+
+The [native site action](../../src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx)
+checks the live session, Project, profile and drive access again after
+confirmation. Only the HTTPS origin and non-secret partition fields cross
+the [native command boundary](../../src-desktop/src/project_browser.rs).
+The native shell derives the profile identifier. A distinct iOS modal uses
+a [dedicated WebKit store](../../src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift).
+Linux uses an ephemeral child WebView. These views have no shared target,
+Agent input, Station IPC or session replay. The existing loopback preview
+still requires its own single-use grant.
+
+The [CEF evaluation](https://github.com/kontourai/station/issues/3527)
+requires a sandboxed renderer and simultaneous local and remote views of
+one target. The [Tauri CEF alpha.8 sandbox implementation](https://github.com/tauri-apps/tauri/blob/tauri-runtime-cef-v3.0.0-alpha.8/crates/tauri-runtime-cef/src/sandbox.rs)
+cannot enforce a required sandbox on Windows. Keep Chromium on the Station
+host while that requirement and shared-target verification remain open.
+
 ### Open and use a session
 
 Use a personal Station deployment and a Project. Hosted tenant runtimes do not
@@ -649,18 +667,31 @@ accepts one reservation at a time. A regular device share stays independent.
 | Provider | Setup | What Station offers |
 | --- | --- | --- |
 | Local | Managed hub, Xcode simulator or Android SDK with latest command-line tools and a matching system image | Fresh simulator or AVD, normal pane and chat controls. Local pool creation is for the operator on macOS or Linux, with iOS on macOS only. |
-| Simlock | Operator-approved HTTPS gateway, agent token, virtual model | Lease request, status, lease ID and release. Use a separately authorized Simlock client for the device. |
-| BrowserStack | App Automate username, key, model and existing `bs://` app | Appium screenshots and taps |
-| Sauce Labs | US West username, access key, model and existing `storage:` app | Appium screenshots and taps |
+| USB phone | Operator only, dedicated phone, UDID or serial and loopback Appium | Auto-refresh screenshots and taps. No reset or power off. |
+| Expo | Expo access token with EAS Simulator access and EAS project ID (`extra.eas.projectId`) | Automatic model, iOS video where available, Android screenshots and taps |
+| Simlock | Operator-approved HTTPS gateway, agent token, virtual model | Lease request, status, H.264 video and taps |
+| BrowserStack | App Automate username, key, model and existing `bs://` app | Auto-refresh Appium screenshots and taps |
+| Sauce Labs | US West username, access key, model and existing `storage:` app | Auto-refresh Appium screenshots and taps |
 | AWS Device Farm | US West (Oregon) project and device ARNs, access key ID and secret | Open a running remote access session in the provider viewer |
 | Firebase Test Lab | Project ID, OAuth access token, Android model ID/API level and APK at `gs://` | One Android Robo matrix, status and cancellation. Results go under `station-results` beside the APK. |
 
 Accounts belong to the operator or a canonical Project. Project admins and
 owners may use their own account or an explicitly shared operator account.
-The account selected at reservation time pays. Station stores credentials
-on the host in a private file under `devices/lab/security`. Anyone with the
-same operating-system account can read that file. Use a trusted Station
-and narrow provider permissions. No automatic key renewal is provided.
+The account selected at reservation time pays. New connections in the
+dialog default to the Station host's OS credential store (Keychain,
+Credential Manager or Linux Secret Service). An unavailable keychain
+blocks access. Station never silently switches storage. Existing file
+accounts and explicit private-file connections store secrets under
+`devices/lab/security`. The same OS user can read that file. Choose **Move to
+keychain** on an idle account to preserve its grants and usage. Use a trusted Station and
+narrow provider permissions. No automatic key renewal is provided.
+
+**View screen** uses H.264 WebCodecs for Simlock and supported Expo iOS
+sessions. Expo can fall back to screenshots. The screenshot viewer waits
+for each response before requesting the next image. Hiding the tab pauses
+viewing. A closed viewer leaves the reservation active. The lab supports
+taps, not the complete simulator gesture and agent controls. The operator
+selects a Project to use its viewer.
 
 The daily allowance is a per-connection limit on requested minutes, reset at
 UTC midnight. It includes early returns and attempted starts. It cannot cap
@@ -672,8 +703,11 @@ selected Project, removed Projects and requests made before tracking began.
 Removing the connection also removes its counters.
 
 A reservation lasts 5–60 minutes. The queue expires
-after an hour. Local devices are created with empty storage. Cleanup
-targets only the generated device, never the source or a physical phone.
+after an hour. Local pool copies start with empty storage. Cleanup
+deletes only the generated device. USB phone access goes through
+`127.0.0.1:4723`. Other local processes can also reach that Appium server.
+The phone keeps its data across reservations. Appium can install automation
+helpers, so use a dedicated test phone and keep the host trusted.
 
 The host checks for expired or idle reservations every 15 seconds. A return
 withdraws temporary access before cleanup. Revoking a grant, disabling a

@@ -22,6 +22,11 @@ import { composerEnterAction, useTouchKeyboard } from './composerKeys';
 import './RoomComposer.css';
 import { useKeepAboveKeyboard } from './useKeepAboveKeyboard';
 
+function fitDraft(element: HTMLTextAreaElement) {
+  element.style.height = 'auto';
+  element.style.height = `${element.scrollHeight}px`;
+}
+
 /** The attachment port a room offers when its messages can carry files. */
 export type RoomComposerAttachments = Pick<
   ReturnType<typeof useRoomAttachments>,
@@ -49,6 +54,7 @@ export function RoomComposer({
   canSend,
   pending = false,
   sendLabel,
+  sendOnEnter = true,
   readOnly = false,
   disabled = false,
   textareaRef,
@@ -71,6 +77,8 @@ export function RoomComposer({
   pending?: boolean;
   /** Accessible name of the send button, such as "Send to task room". */
   sendLabel: string;
+  /** Set false for requests that require the explicit send control. */
+  sendOnEnter?: boolean;
   readOnly?: boolean;
   /** Locks the field (an unconfirmed send is held); sending follows `canSend`. */
   disabled?: boolean;
@@ -111,10 +119,27 @@ export function RoomComposer({
   useLayoutEffect(() => {
     void value;
     const element = field.current;
-    if (!element) return;
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight}px`;
+    if (element) fitDraft(element);
   }, [value]);
+
+  // Wrapping also changes when a pane narrows or a hidden draft reopens.
+  useLayoutEffect(() => {
+    const element = field.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    let width = element.clientWidth;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      cancelAnimationFrame(frame);
+      if (width) frame = requestAnimationFrame(() => fitDraft(element));
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   const port = attachments?.port;
   const attachLocked = !port || !!attachments?.locked || disabled;
@@ -143,7 +168,7 @@ export function RoomComposer({
     // list nor sending may act on it (#4810 review 4).
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     inputProps?.onKeyDown?.(event);
-    if (event.defaultPrevented) return;
+    if (event.defaultPrevented || !sendOnEnter) return;
     const action = composerEnterAction(
       {
         key: event.key,
@@ -219,7 +244,7 @@ export function RoomComposer({
           placeholder={placeholder}
           readOnly={readOnly}
           disabled={disabled}
-          enterKeyHint={touchKeyboard ? 'enter' : 'send'}
+          enterKeyHint={touchKeyboard || !sendOnEnter ? 'enter' : 'send'}
           onChange={(event) =>
             onValueChange(
               event.currentTarget.value,

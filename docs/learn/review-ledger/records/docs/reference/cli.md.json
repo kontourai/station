@@ -292,9 +292,19 @@
 
     "packages/cli/src/commands/prompt.ts",
 
+    "packages/cli/src/commands/conversation-mcp.ts",
+
+    "packages/cli/src/__tests__/conversation-mcp.test.ts",
+
+    "packages/cli/src/commands/profile-command.ts",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
     "src-ui/src/components/LocalManagementLaunch.tsx",
 
     "src-ui/src/lib/local-management-destination.ts",
+
+    "packages/cli/src/commands/conversation-mcp-targets.ts",
 
     "src-server/services/server-update/server-update-coordinator.ts",
 

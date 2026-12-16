@@ -1289,6 +1289,14 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
   },
   {
+    id: '/api/usage-telemetry/installation:manage',
+    method: 'POST',
+    prefix: '/api/usage-telemetry/installation',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
     id: '/api/usage-telemetry/feedback:manage',
     method: 'POST',
     prefix: '/api/usage-telemetry/feedback',
@@ -1356,6 +1364,25 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
   },
+  // Shared model discovery, requester status and published answers all
+  // require a participating browser. Personal Task history stays readable.
+  ...[
+    '/api/tasks/:taskId/room/agent-requests/shared-capabilities',
+    '/api/tasks/:taskId/room/agent-requests/shared',
+    '/api/tasks/:taskId/room/agent-results/shared',
+    '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId',
+  ].flatMap((prefix) =>
+    READ_METHODS.map(
+      (method): PairingScopeRouteRule => ({
+        id: `${prefix}:${method}:operate`,
+        method,
+        prefix,
+        exact: true,
+        scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+        origin: 'explicit',
+      }),
+    ),
+  ),
   // The preview request uses POST only so the selected file path and line
   // range stay out of URLs and proxies. It is nevertheless a bounded,
   // project-owned read: no mutation, caller-supplied root, or cross-project
@@ -4495,6 +4522,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // The personal Activity roster composes only current, visibility-filtered
     // room publications and an identity-free connected-client aggregate.
     { method: 'GET', path: '/api/live-activity' },
+    { method: 'POST', path: '/api/tasks/:taskId/room/agent-requests/shared' },
+    {
+      method: 'DELETE',
+      path: '/api/tasks/:taskId/room/agent-requests/shared/:operationId',
+    },
     { method: 'POST', path: '/api/tasks/:taskId/room/messages' },
     // Human review appends to the caller's authorized personal Task room;
     // it neither invokes an agent nor changes Task/workflow acceptance.
@@ -5470,6 +5502,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/memory/:id' },
     { method: 'PUT', path: '/api/projects/:slug/memory/:id' },
     { method: 'DELETE', path: '/api/projects/:slug/memory/:id' },
+    // Current people only. The learning owner checks Project and source Task access.
+    { method: 'GET', path: '/api/projects/:slug/learning/published/lessons' },
     // This Station's Project-scoped learning records and canonical sources.
     // Intents change owner lifecycle state, not execution/installation grants;
     // POST source/evidence reads conservatively retain the operate tier.

@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import {
   PUBLIC_HANDSHAKE_SCHEMA_VERSION,
   PUBLIC_STATION_HANDSHAKE_PATH,
@@ -71,6 +72,7 @@ const userId = 'sync-property-user';
 const makeTempDir = trackTempDirs();
 const services: Array<{ shutdown(): Promise<unknown> }> = [];
 const stores: Array<{ close(): void }> = [];
+const liveClients = new Set<() => void>();
 const requests: Array<{
   url: string;
   method: string;
@@ -110,6 +112,9 @@ function publicHandshakeResponse() {
 }
 
 afterEach(async () => {
+  for (const dispose of liveClients) dispose();
+  // React's scheduled passive effects still read window after unmount.
+  await setImmediate();
   vi.unstubAllGlobals();
   if (hadActEnvironmentBeforeThisFile) {
     (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT =
@@ -231,6 +236,9 @@ async function clientGraph(
   const { ensureOrchestrationEventStream } = await import(
     '../hooks/orchestration/ensureOrchestrationEventStream'
   );
+  const { getStreamConnectionState } = await import(
+    '../hooks/orchestration/streamConnectionState'
+  );
   const { childWorkRegistrySnapshot } = await import(
     '../hooks/orchestration/childWorkHandlers'
   );
@@ -264,7 +272,7 @@ async function clientGraph(
     provider: 'claude',
     orchestrationSessionStarted: true,
   });
-  const close = ensureOrchestrationEventStream(apiBase);
+  const releases = [ensureOrchestrationEventStream(apiBase)];
   // This client's own React/testing-library instance: `vi.resetModules()`
   // above gives every client a fresh module registry, and the transcript
   // hook must be rendered with the SAME `react` instance it was imported
@@ -287,6 +295,15 @@ async function clientGraph(
       useActiveChatTranscript(apiBase, session),
     { initialProps: buildSession() },
   );
+  function dispose() {
+    liveClients.delete(dispose);
+    transcriptView.unmount();
+    for (const release of releases) release();
+  }
+  liveClients.add(dispose);
+  // The transcript window can deliver current activity before the stream
+  // snapshot restores the active session and open turn on a fresh client.
+  await until(() => getStreamConnectionState(apiBase).phase === 'caught-up');
   /**
    * Rerenders with the store's current snapshot and waits past any
    * catching-up reload before reading the transcript — the quiesce point
@@ -334,9 +351,6 @@ async function clientGraph(
       { initialProps: buildSession() },
     );
   }
-  function unmountTranscript(): void {
-    transcriptView.unmount();
-  }
   /**
    * The whole conversation, read by a reader of its own that loads older
    * pages until there are none: the oracle for what a kept window holds.
@@ -373,13 +387,15 @@ async function clientGraph(
     childWorkRegistrySnapshot,
     childWorkGlobalStore,
     backgroundTasksStore,
-    close,
+    dispose,
     outboundData,
-    ensure: () => ensureOrchestrationEventStream(apiBase),
+    streamPhase: () => getStreamConnectionState(apiBase).phase,
+    ensure: () => {
+      releases.push(ensureOrchestrationEventStream(apiBase));
+    },
     disconnect: () => page.dispatchEvent(new Event('pagehide')),
     settleTranscript,
     remountTranscript,
-    unmountTranscript,
     fullTranscript,
     setReaderPlace: (place: { away: boolean; turnId?: string }) =>
       transcriptView.result.current.setReaderPlace(place),
@@ -546,22 +562,20 @@ async function assertClientsConverged(
     includeOrchestrationStatus: true,
   },
 ) {
-  await vi.waitFor(
-    () => {
-      const activity =
-        a.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
-  await vi.waitFor(
-    () => {
-      const activity =
-        b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity;
-      expect(activity?.asOfSequence, label).toBe(expectedHead);
-    },
-    { timeout: 5_000 },
-  );
+  // After a reload the transcript window can publish the latest activity
+  // before the stream restores the open turn and pending approvals.
+  for (const client of [a, b]) {
+    await vi.waitFor(
+      () => {
+        expect(client.streamPhase(), label).toBe('caught-up');
+        const chat = client.activeChatsStore.getSnapshot()[conversationId];
+        expect(chat?.conversationActivity?.asOfSequence, label).toBe(
+          expectedHead,
+        );
+      },
+      { timeout: 5_000 },
+    );
+  }
   expect(
     b.activeChatsStore.getSnapshot()[conversationId]?.conversationActivity,
     label,
@@ -697,7 +711,7 @@ async function reconnectClient(params: {
     // new one against the same in-process EventStore, which stacks up
     // needless concurrent SQLite traffic across a long seed run.
     b.disconnect();
-    b.unmountTranscript();
+    b.dispose();
     b = await clientGraph(conversationId, { outboundData: b.outboundData });
     return b;
   }
@@ -1229,7 +1243,7 @@ async function seededConvergence(aAway: boolean) {
     // the FINAL reconnect only.
     const before = requests.length;
     if (seed === 30) {
-      b.unmountTranscript();
+      b.dispose();
       b = await clientGraph(conversationId, { outboundData: b.outboundData });
       trace.push('client.reload');
     } else {

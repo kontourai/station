@@ -1390,3 +1390,53 @@ test.describe('Coding stack — wide touch screen (1440px, coarse pointer)', () 
     await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
   });
 });
+
+test.describe('foldable Coding workspace', () => {
+  test.use({
+    viewport: { width: 951, height: 669 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test('Book keeps the draft beside a diff and restores the single tool when flat', async ({
+    page,
+  }) => {
+    await seed(page);
+    await enableChatWorkspacePreview(page);
+    await landOnChat(page);
+    const draft = centreChat(page).locator('.chat-input textarea');
+    await draft.fill('Review the changed line');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 951,
+      height: 669,
+      mobile: true,
+      deviceScaleFactor: 1,
+      displayFeature: { orientation: 'vertical', offset: 456, maskLength: 40 },
+    });
+    await cdp.send('Emulation.setDevicePostureOverride', {
+      posture: { type: 'folded' },
+    });
+    const workbench = page.locator('.coding-workbench');
+    await expect(workbench).toHaveAttribute('data-mode', 'panels');
+    await openCodingView(page, 'Diff');
+    await expect(drillInPage(page).locator('.diff-panel')).toBeVisible();
+    await expect(draft).toBeVisible();
+    await expect(draft).toHaveValue('Review the changed line');
+    await expect
+      .poll(() =>
+        chatPage(page).evaluate((el) => el.getBoundingClientRect().right),
+      )
+      .toBeCloseTo(456, 0);
+    await expect
+      .poll(() =>
+        drillInPage(page).evaluate((el) => el.getBoundingClientRect().left),
+      )
+      .toBeCloseTo(496, 0);
+    await cdp.send('Emulation.setDevicePostureOverride', {
+      posture: { type: 'continuous' },
+    });
+    await expect(workbench).toHaveAttribute('data-mode', 'stack');
+    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
+    await expect(chatPage(page)).not.toHaveAttribute('data-active', 'true');
+  });
+});

@@ -12,6 +12,7 @@ import {
 } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { MarketplaceSources } from '../../components/registry/MarketplaceSources';
@@ -39,6 +40,7 @@ import {
   RemovePluginModal,
 } from '../plugin-management/RemovePluginModal';
 import { usePluginCatalogInstall } from '../plugin-management/usePluginCatalogInstall';
+import { AppShowcase } from './AppShowcase';
 import { AppsLoadFailure } from './AppsLoadFailure';
 import {
   appFactsOf,
@@ -68,6 +70,7 @@ export function DiscoverView() {
     opensAs: null,
     query: '',
   });
+  const [showExamples, setShowExamples] = useState(false);
   const [source, setSource] = useState('all');
   // On a phone the other filters fold under one control so the apps stay
   // near the top; on a wider screen they are always shown.
@@ -132,11 +135,19 @@ export function DiscoverView() {
     const id = getRegistryItemId(item);
     return overrides.get(id) ?? (installedIds.has(id) || !!item.installed);
   };
-  const fromSource =
+  const sourceItems =
     source === 'all'
       ? available
       : available.filter((item) => item.catalog?.sourceId === source);
-  const shown = filterDiscover(fromSource, filter);
+  // A source containing only examples must still be browsable on its own.
+  const apps = sourceItems.filter((item) => !item.tags?.includes('example'));
+  const mixed = apps.length > 0 && apps.length < sourceItems.length;
+  const fromSource = mixed && !showExamples ? apps : sourceItems;
+  const resetFacets = () =>
+    setFilter((current) => ({ ...current, worksWith: null, opensAs: null }));
+  const shown = filterDiscover(fromSource, filter).sort(
+    (a, b) => Number(Boolean(b.showcase)) - Number(Boolean(a.showcase)),
+  );
   // Each facet counts what the search and the other facet leave, so a value
   // offered always has apps behind it; the chosen value stays to be cleared.
   const worksWith = facetCounts(
@@ -161,13 +172,14 @@ export function DiscoverView() {
     0;
   // What the folded filters are doing, named on their control.
   const activeMoreFilters = [
+    mixed && showExamples ? 'Examples' : undefined,
     OPENS_AS_LABELS.find(([value]) => value === filter.opensAs)?.[1],
     source === 'all'
       ? undefined
       : (available.find((item) => item.catalog?.sourceId === source)
           ?.catalogSourceName ?? 'one source'),
   ].filter((label): label is string => label !== undefined);
-  const stale = available.some((item) => item.catalogFreshness === 'stale');
+  const stale = fromSource.some((item) => item.catalogFreshness === 'stale');
   const pendingId = previewMutation.isPending
     ? previewMutation.variables
     : pluginMutation.isPending
@@ -237,7 +249,10 @@ export function DiscoverView() {
                 <h2 className="discover__facet-title">From</h2>
                 <MarketplaceSources
                   selected={source}
-                  onSelect={(id) => setSource(id)}
+                  onSelect={(id) => {
+                    setSource(id);
+                    resetFacets();
+                  }}
                   kinds={['plugins']}
                   manage="dialog"
                   // Discover is where sources are managed: every source is
@@ -250,6 +265,17 @@ export function DiscoverView() {
                   // with its location in the option's tooltip.
                   pathsInOptions={false}
                 />
+                {mixed && (
+                  <Checkbox
+                    checked={showExamples}
+                    onChange={(checked) => {
+                      setShowExamples(checked);
+                      resetFacets();
+                    }}
+                  >
+                    Show examples
+                  </Checkbox>
+                )}
               </div>
               {/* The sentence ends before the links, so a phone that puts
                   each link on its own touch target never strands a word or
@@ -515,11 +541,24 @@ function DiscoverCard({
     .join(' · ');
   return (
     <li className="discover__card" aria-labelledby={headingId}>
+      {item.showcase && (
+        <AppShowcase
+          showcase={item.showcase}
+          name={name}
+          from={from}
+          added={added}
+          busy={pending || checking}
+          onReview={onReview}
+          onManage={onManage}
+        />
+      )}
       <div className="discover__card-head">
         <h3 id={headingId} className="discover__card-name">
           {name}
         </h3>
-        {from && <p className="discover__card-from">{from}</p>}
+        {from && (!item.showcase || trust) && (
+          <p className="discover__card-from">{from}</p>
+        )}
       </div>
       {item.description && (
         <p className="discover__card-description">{item.description}</p>
@@ -553,7 +592,7 @@ function DiscoverCard({
             </div>
           )}
         </dl>
-      ) : (
+      ) : item.showcase && kind === 'unknown' ? null : (
         <p className="discover__card-kind">
           {kind === 'no-screen'
             ? 'No screen of its own: it adds skills, agents or providers.'
@@ -563,6 +602,8 @@ function DiscoverCard({
       <div className="discover__card-footer">
         {outcome ? (
           outcome
+        ) : item.showcase && !trust ? (
+          <p className="discover__card-from">{from}</p>
         ) : trust === 'in-window' ? (
           <span className="discover__trust">Runs in Station's window</span>
         ) : trust === 'sandboxed' ? (
@@ -597,7 +638,7 @@ function DiscoverCard({
           ) : (
             <Button
               ref={reviewRef}
-              variant="secondary"
+              variant={item.showcase ? 'primary' : 'secondary'}
               size="sm"
               disabled={pending || checking}
               aria-label={`Review ${name}`}

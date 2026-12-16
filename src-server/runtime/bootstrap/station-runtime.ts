@@ -2129,6 +2129,13 @@ export class StationRuntime {
         projectHomeDir,
         watchFiles: true,
         enforceHomeSchema: true,
+        // The runtime opens its EventStore after constructing the loader.
+        sharedComputePublication: {
+          begin: (kind, id) =>
+            this.orchestrationEventStore
+              .sharedComputeGenerations()
+              .begin(kind, id),
+        },
         integrationSources: [agentPluginLoader],
         pluginAgentAdmission: (pluginId, generation, composition) =>
           agentPluginLoader.admitsPluginAgent(
@@ -4469,6 +4476,14 @@ export class StationRuntime {
         continue;
       // HTTP is already listening: a saved withdrawal must survive late construction.
       const telemetry = new UsageTelemetryService({
+        installationPreview: isHostedTenantExecutionRequired()
+          ? undefined
+          : this.featurePreviews.bind({
+              id: 'installation-analytics',
+              label: 'Installation analytics',
+              description:
+                'Offer optional linked usage reports in Privacy & sharing. Sharing requires a separate choice.',
+            }),
         pluginTelemetry: this.registryTrustPolicyAuthority
           ? {
               homeDir: this.configLoader.getProjectHomeDir(),
@@ -5394,16 +5409,17 @@ export class StationRuntime {
                   memory: () => this.orchestrationEventStore?.taskMemoryStore(),
                   mayReadProject: (projectId, actorId) =>
                     actorId === LOCAL_OPERATOR_PRINCIPAL_ID ||
-                    Boolean(
-                      this.projectMembership?.service
-                        .admissionsForResolvedPrincipal(actorId)
-                        .some(
-                          (entry) =>
-                            entry.scope.localProjectId === projectId &&
-                            entry.member.status === 'active' &&
-                            entry.member.actions.includes('view'),
-                        ),
-                    ),
+                    (isDeploymentAccountPrincipalId(actorId) &&
+                      Boolean(
+                        this.projectMembership?.service
+                          .admissionsForResolvedPrincipal(actorId)
+                          .some(
+                            (entry) =>
+                              entry.scope.localProjectId === projectId &&
+                              entry.member.status === 'active' &&
+                              entry.member.actions.includes('view'),
+                          ),
+                      )),
                   mayReadTask: (taskId, actorId, shares) =>
                     readLearningTaskSource(taskId, actorId, {
                       operatorInPerson: actorId === LOCAL_OPERATOR_PRINCIPAL_ID,

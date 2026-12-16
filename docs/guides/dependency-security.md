@@ -17,8 +17,12 @@ A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
 run and source and asks the owner to separate findings from scan errors and
-coordinate one compatible repair. The next complete successful scan closes the
-tracker. The schedule is nominal, not a detection deadline.
+coordinate one compatible repair. After 20 hours without a scheduled run,
+Main: Health puts a notice above the last failure on the same tracker.
+It assigns the policy owner even if the schedule has never run. Check the
+workflow status and the linked run before dispatching a diagnostic scan.
+A manual run cannot clear a missed schedule. Recovery requires a successful
+scheduled audit of every scope and the usual day without a failed run.
 
 Stable RC/final publication requires a fresh blocking scan of the
 exact candidate graph. [The release gate](../../scripts/release-advisory-gate.mjs)
@@ -347,6 +351,13 @@ managed entry point bootstraps the exact pnpm version in `package.json`, forces
 an inert install, and validates every installed lifecycle package's locked
 identity and complete hook set before running approved commands. Keep npm for
 script execution and publication; do not use raw npm to install this workspace.
+
+Before a frozen install, Station checks direct root resolutions in the pnpm
+lockfile against approvals for the same root package path. A version mismatch
+stops the install even if a nested dependency still needs the approved version.
+Review the new package and hooks before updating the approval. Intentional
+dependency updates can still regenerate the lockfile. The full installed
+inventory check covers nested copies, aliases and unfamiliar lockfile shapes.
 
 On GitHub Actions, approved native hooks use headers bundled with the running
 Node distribution when available, avoiding a separate header download during
@@ -878,6 +889,14 @@ concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a
 skipped run waiting there would replace and cancel a pending one that would
 have published.
+
+When `STATION_PR_HEAVY_CHECKS=when-armed` defers PR platform work,
+completions of the Windows and iOS workflows can also trigger reconciliation.
+The publisher re-reads the trusted workflow IDs, exact owner, base ancestry
+and current attempt jobs. Windows must succeed. A skipped iOS build needs a
+successful classifier step confirming no native inputs. The automation
+app's release branch and fork smoke keep their existing admission paths.
+A pre-rollout success remains valid until the first new admission on the head.
 
 The policy binds the exact head, repository and every current main-target PR
 sharing that head. It checks recorded base ancestry and the current run attempt;

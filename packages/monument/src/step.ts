@@ -5,6 +5,7 @@ import type {
   ParticipantRefusal,
 } from './commands.js';
 import {
+  decideInboxAdvanceQueued,
   decideInboxCancel,
   decideInboxClaimNext,
   decideInboxRelease,
@@ -658,6 +659,14 @@ function dispatch(
       if (decision.put) tx.inbox.put(decision.put);
       return decision.result;
     }
+    case 'inbox.advanceQueued': {
+      const decision = decideInboxAdvanceQueued(
+        tx.inbox.listInbox(command.inboxId),
+        command,
+      );
+      if (decision.put) tx.inbox.put(decision.put);
+      return decision.result;
+    }
     case 'inbox.settle': {
       const decision = decideInboxSettle(
         tx.inbox.get(command.inboxId, command.key),
@@ -786,6 +795,7 @@ export const KERNEL_COMMAND_READ_ONLY: Readonly<
   'steerReceipts.forgetThread': false,
   'inbox.submit': false,
   'inbox.claimNext': false,
+  'inbox.advanceQueued': false,
   'inbox.settle': false,
   'inbox.release': false,
   'inbox.move': false,

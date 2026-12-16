@@ -341,6 +341,91 @@ function expectFacets(group: string, names: string[]) {
 }
 
 describe('Apps › Discover', () => {
+  test('mixed sources offer examples on demand and a source of examples stays browsable', () => {
+    const examples = catalogRows().map((entry) => ({
+      ...entry,
+      tags: ['example'],
+    }));
+    state.rows = [
+      ...examples,
+      { id: 'digest', displayName: 'Team digest', tags: ['reports'] },
+    ];
+    state.sources = [
+      {
+        id: 'bundled',
+        displayName: 'Tutorials',
+        kind: 'plugins',
+        origin: 'user',
+        adapter: 'directory',
+        enabled: true,
+        status: 'ready',
+      },
+    ];
+    render(<DiscoverView />);
+    const toggle = screen.getByRole('checkbox', { name: 'Show examples' });
+    const search = screen.getByRole('searchbox');
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    expect(screen.queryByText('Works with')).toBeNull();
+    fireEvent.change(search, { target: { value: 'Knowledge Docs Starter' } });
+    expect(screen.queryByText('Knowledge Docs Starter')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Knowledge [0-9]/ }));
+    fireEvent.click(toggle);
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Show apps from' }), {
+      target: { value: 'bundled' },
+    });
+    expect(screen.queryByText('Show examples')).toBeNull();
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    expect(screen.queryByText('Team digest')).toBeNull();
+  });
+
+  test('a publisher walkthrough explains setup before any package review or install', () => {
+    state.rows = [
+      ...catalogRows(),
+      {
+        id: 'catalog.selection',
+        displayName: 'Team digest',
+        catalogSourceName: 'Team catalog',
+        showcase: {
+          cover: 'broken',
+          alt: 'A report grouped by owner',
+          steps: [
+            { title: 'Gather', detail: 'Choose a Project.' },
+            { title: 'Share', detail: 'Review each handoff.' },
+          ],
+          setup: 'Connect a calendar.',
+        },
+      },
+    ];
+    render(<DiscoverView />);
+    expect(cardNames()[0]).toBe('Team digest');
+    fireEvent.error(screen.getByAltText('A report grouped by owner'));
+    const open = screen.getByRole('button', {
+      name: 'How it works for Team digest',
+    });
+    fireEvent.click(open);
+    const dialog = screen.getByRole('dialog', { name: 'Team digest' });
+    expect(within(dialog).getByText('Review each handoff.')).toBeTruthy();
+    expect(within(dialog).getByText('Connect a calendar.')).toBeTruthy();
+    expect(within(dialog).queryByRole('img')).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close walkthrough' }),
+    );
+    expect(state.previewCalls).toEqual([]);
+    fireEvent.click(open);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review installation' }),
+    );
+    expect(state.previewCalls).toEqual(['catalog.selection']);
+    expect(state.pluginCalls).toEqual([]);
+    expect(
+      screen.getByRole('dialog', { name: 'Install preview' }),
+    ).toBeTruthy();
+  });
+
   test('offers only the facets the example manifests declare, with their counts', () => {
     render(<DiscoverView />);
 

@@ -501,7 +501,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
       - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
         with: { targets: x86_64-unknown-linux-gnu }
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libjavascriptcoregtk-4.1-dev rpm2cpio cpio
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libsoup-3.0-dev libjavascriptcoregtk-4.1-dev rpm libarchive-tools
       - run: npm run dependencies:ci
       - run: npm run build:sdk && npm run build:connect
       - name: Stage the preflight-bound native client provenance bytes
@@ -550,37 +550,15 @@ jobs:
       - name: Verify every Linux package carries the exact preflight provenance bytes
         run: |
           set -euo pipefail
-          expected=src-desktop/station-client-build.json
-          sha='${{ needs.preflight.outputs.sha }}'
-          bundle_root=src-desktop/target/x86_64-unknown-linux-gnu/release/bundle
-          deb=$(find "$bundle_root/deb" -maxdepth 1 -type f -name '*.deb' -print -quit)
-          deb_entry=$(dpkg-deb --fsys-tarfile "$deb" | tar -tf - | grep '/station-build.json$')
-          test "$(printf '%s\n' "$deb_entry" | sed '/^$/d' | wc -l | tr -d ' ')" = 1
-          dpkg-deb --fsys-tarfile "$deb" | tar -xOf - "$deb_entry" > "$RUNNER_TEMP/station-deb-build.json"
-          node scripts/release-client-build-provenance.mjs verify --source-sha "$sha" --expected "$expected" --actual "$RUNNER_TEMP/station-deb-build.json"
-          rpm=$(find "$bundle_root/rpm" -maxdepth 1 -type f -name '*.rpm' -print -quit)
-          rpm_root="$RUNNER_TEMP/station-rpm-provenance"
-          mkdir -p "$rpm_root"
-          rpm2cpio "$rpm" | (cd "$rpm_root" && cpio -idmu --quiet)
-          rpm_manifest=$(find "$rpm_root" -type f -name station-build.json -print)
-          test "$(printf '%s\n' "$rpm_manifest" | sed '/^$/d' | wc -l | tr -d ' ')" = 1
-          node scripts/release-client-build-provenance.mjs verify --source-sha "$sha" --expected "$expected" --actual "$rpm_manifest"
-          appimage=$(find "$bundle_root/appimage" -maxdepth 1 -type f -name '*.AppImage' -print -quit)
-          appimage=$(cd "$(dirname "$appimage")" && pwd)/$(basename "$appimage")
-          appimage_root="$RUNNER_TEMP/station-appimage-provenance"
-          mkdir -p "$appimage_root"
-          (cd "$appimage_root" && "$appimage" --appimage-extract >/dev/null)
-          appimage_manifest=$(find "$appimage_root/squashfs-root" -type f -name station-build.json -print)
-          appimage_runtime="$appimage_root/squashfs-root/usr/share/Station"
-          test "$appimage_manifest" = "$appimage_runtime/dist-server/station-build.json"
-          test -f "$appimage_runtime/dist-server/command-station.js"
-          test -f "$appimage_runtime/dist-server/instance-registry-bridge.js"
-          test -d "$appimage_runtime/node_modules"
-          test -d "$appimage_runtime/schemas/agent-plugins"
-          node scripts/release-client-build-provenance.mjs verify --source-sha "$sha" --expected "$expected" --actual "$appimage_manifest"
+          bundle=src-desktop/target/x86_64-unknown-linux-gnu/release/bundle
+          bash scripts/verify-linux-packages.sh stable '${{ needs.preflight.outputs.sha }}' \
+            release-client-build-provenance/station-client-build.json \
+            "$bundle"/deb/*.deb "$bundle"/rpm/*.rpm "$bundle"/appimage/*.AppImage
       - name: Stage canonical signed Linux artifacts
         run: |
           mkdir release-assets
+          cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb "release-assets/station-${RELEASE_TAG}-linux-x86_64.deb"
+          cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/rpm/*.rpm "release-assets/station-${RELEASE_TAG}-linux-x86_64.rpm"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.tar.gz "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage.tar.gz"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.tar.gz.sig "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage.tar.gz.sig"

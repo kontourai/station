@@ -902,6 +902,7 @@ const MERGE_QUEUE_WORKFLOWS = new Set([
   '.github/workflows/build-ios.yml',
   '.github/workflows/ci.yml',
   '.github/workflows/merge-queue-regression.yml',
+  SECRET_SCAN_WORKFLOW,
   '.github/workflows/security-analysis.yml',
   '.github/workflows/windows-pr-verification.yml',
 ]);
@@ -2539,9 +2540,15 @@ function hasExactPullRequestSecretScanWorkflow(file, document) {
       'jobs',
     ]) &&
     document.name === 'PR: Secret scan' &&
-    hasExactKeys(document.on, ['push', 'pull_request', 'workflow_dispatch']) &&
+    hasExactKeys(document.on, [
+      'push',
+      'pull_request',
+      MERGE_GROUP,
+      'workflow_dispatch',
+    ]) &&
     hasExactMainBranchTrigger(document.on.push) &&
     hasExactMainBranchTrigger(document.on.pull_request) &&
+    hasExactMergeGroupTrigger(document) &&
     document.on.workflow_dispatch === null &&
     hasOnlyReadContentsPermission(document.permissions) &&
     hasExactKeys(document.concurrency, ['group', 'cancel-in-progress']) &&
@@ -2594,9 +2601,10 @@ function mergeQueueWorkflowFindings(file, document) {
   // Synthetic runner-policy fixtures intentionally omit the workflow trigger
   // surface. Enforce this contract only on a candidate-routing document; the
   // real workflow corpus and trigger-deletion mutations all retain
-  // pull_request_target and therefore remain covered.
+  // pull_request_target or pull_request and therefore remain covered.
   if (
     !workflowHasTrigger(document, PULL_REQUEST_TARGET) &&
+    !workflowHasTrigger(document, 'pull_request') &&
     !workflowHasTrigger(document, MERGE_GROUP)
   )
     return [];
@@ -2887,7 +2895,7 @@ function isExactPrAdmission(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'a1efe8c2dcdd7d21c6f333d68cbd1ce67798f4c5f2afce9cc1212cecd400cf0a'
+    'd6c81b813d562dd4ff7ab6b6063721aa472641df1226fb71f006e5921409bd41'
   );
 }
 
@@ -2908,7 +2916,7 @@ function isExactActionlintArtifactProducer(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'a196af019371800fd200274758c681aa4c6024d83ecdb7712b439b1c7a207fc3'
+    '56a9d7161b901f02de9bb36ac5248bb6b2c1a69edb2e705caace2a2a5ae3ea6b'
   );
 }
 
@@ -3462,7 +3470,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '0015fb13d8585349eb2a55c9d37533927d88c1188574954ae83945cf137fb047'
+      'dcce2d313f1e34522fb90f961d0feb8ed0678fa6764d9587c14c2186259b5f19'
       ? []
       : [
           {
@@ -3987,7 +3995,9 @@ export function legacyActionlintSources(workflows) {
           : file === '.github/workflows/landing-automation.yml' &&
               jobId === 'dequeue'
             ? 'landing-dequeue'
-            : undefined;
+            : file === GALLERY_PR_WORKFLOW && jobId === 'gallery-diff'
+              ? `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}`
+              : undefined;
       if (group) {
         const concurrency = job?.concurrency;
         if (

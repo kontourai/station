@@ -20,7 +20,7 @@ const ACTIONS_ARM = '[class*="__actions"]';
 const normalize = (value: string) => value.trim().replace(/\s+/g, ' ');
 
 /** The body of every `@media` block whose prelude is exactly `prelude`. */
-function mediaBlocks(css: string, prelude: string): string[] {
+export function mediaBlocks(css: string, prelude: string): string[] {
   const blocks: string[] = [];
   for (
     let at = css.indexOf(prelude);

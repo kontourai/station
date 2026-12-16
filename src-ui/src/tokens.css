@@ -407,3 +407,10 @@
   transition-duration: 0ms !important;
   scroll-behavior: auto !important;
 }
+
+/* Controls remain finger-sized when a touch display opens to desktop width. */
+@media (max-width: 768px), (pointer: coarse) {
+  :root {
+    --touch-target-min: var(--st-touch);
+  }
+}

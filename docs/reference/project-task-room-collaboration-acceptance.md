@@ -6,8 +6,9 @@ In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message and edits the brief in a private Task.
 **Share** opens setup. **Enable sharing** must leave the Project’s invitation
 and publication lists empty. With Task collaboration enabled, the operator
-reviews the Task title and current members at 390 and 1440 pixels in both
-themes. The test closes one review and checks that the Task remains private.
+reviews the Project name, Task title and current members in both themes.
+At 390 and 1440 pixels, **Share Task** stays visible on the right.
+The test closes one review and checks that the Task remains private.
 It then confirms by keyboard, checks the review sent to the host and
 verifies that only this Task was published. The operator opens **Invite**,
 compares roles by keyboard and invites a Commenter. They check which of two
@@ -28,6 +29,9 @@ The test saves each theme through Appearance and reopens Devices at 390 and
 1440 pixels. The list and editor must agree on the saved grant each time.
 Select **Read-only** and choose **Cancel**. Focus must return to **Change
 access** and reopening must show the saved participation grant.
+The operator uses a paired browser here. It can change the guest’s device
+access, but **Allowed addresses** remains read-only. Check that the list
+shows who can edit it and offers no address field, **Add** or **Remove**.
 At both widths, keep **Copy link** and **Invite** together on the right.
 For a loopback address, show **This computer only** and the settings action
 before copying or creating a link. Check that the final action in each
@@ -155,3 +159,22 @@ described in `interactive-workspace-performance.md`; an absent target or bridge
 is `NOT_VERIFIED`, never a substitute PASS.
 
 The [revision evidence composition suite](../../src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts) and composed Task Review routes own exact plan-reference freezing. Saving alone no longer publishes an immutable revision link; the [freeze policy](../decisions/revision-evidence-freeze-policy.md) separates those outcomes.
+
+## Shared agent extension
+
+Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
+To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
+set it to an exact installed local Ollama tag for the guest suite. Use an
+isolated Station, approved compute and synthetic content. The operator API sets
+the provider, preview and roles. The operator creates the Agent in Project
+settings and checks the saved audience, connection and model.
+
+| Step | Required observation |
+| --- | --- |
+| Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
+| Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
+| Second person refines | **Refine** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
+| Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
+
+Report the model, host, actual browser locations, assistance, revision and
+outcome. This extension cannot establish unassisted setup or two human users.

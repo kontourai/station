@@ -413,6 +413,8 @@ export function normalizeGitHubFeedbackObservation(
             pullRequestState: state,
             url: pr.url,
             head: pr.headRefOid,
+            sourceBranch: pr.headRefName,
+            targetBranch: pr.baseRefName,
             observedAt,
             isDraft: typeof pr.isDraft === 'boolean' ? pr.isDraft : undefined,
             checks: snapshotChecks(rollup, contextNodes),

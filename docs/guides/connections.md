@@ -15,6 +15,12 @@ address also opens for the relay invites that name it. The Customize landing als
 which finds screens built for one job and manages the ones you added; Apps is not a Customize
 item.
 
+With **Station Voice** enabled, **Customize → Providers** also lists
+**Speech services**. Follow the device row to select recognition and playback.
+With **Local speech** enabled the Station operator can inspect and install
+[local speech tools](local-speech.md). Speech services stay out of the chat
+model picker and do not change the engine or its account.
+
 For the precise vocabulary used below, see [docs/glossary.md](../glossary.md).
 
 ---
@@ -944,6 +950,11 @@ removes its metadata without changing the Station or its trust record; other
 newer profile fields may still require an updated reader.
 
 ## Providers
+
+Saved provider tests and the checks shown on the connection list use fixed
+messages for failures. A network error can contain private details. When a
+provider supplies only text, Station may only be able to suggest checking
+the address and key. The local operator can inspect debug logs for details.
 
 **Customize → Providers** lists every provider in two groups.
 
@@ -3067,9 +3078,15 @@ enter the number and confirm an ordinary pairing request on the consent origin. 
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as
-**Full device access**. A Device paired by an older Station may still hold
-`access:manage` from the historical default grant; its first access change, in
-either place, removes it for good and says so.
+**Full device access**.
+
+A Device may already hold `access:manage` from the historical default grant.
+In **Change access**, **Read-only**, **Delegation** and **Standard** preserve
+extra permissions, including that grant. **Participate in shared Projects**
+replaces the grant with read and operate only. Station warns before saving
+if this removes other permissions. The CLI drops `access:manage` on a scope
+change and shows the before and after values. Once removed, it cannot be
+added back through either editor.
 
 An operator can separately grant **Manage device access** (`access:devices`)
 to an already-paired Device. Its CLI and Devices with access panel can then list,
@@ -3393,10 +3410,10 @@ as before. The route has the authority of creating the code and refuses agents
 <a id="the-connect-a-device-screen"></a>
 ## The Connect a device screen
 
-**Connect a device** (the Station menu, the Station page's **Devices with
-access**, the Overview, the Computers chooser and the command palette all open
-it) takes its pairing address from `GET /api/system/routes`, the addresses this
-Station reports it is reached on, and opens straight to a code on the best one
+Choose **Connect a device** in the Station menu, Overview, Computers chooser
+or command palette. On **Devices with access**, choose **Connect** beside the
+page title. Station reads its reachable addresses from `GET /api/system/routes`
+and opens straight to a code on the best one
 ([routes](../../packages/connect/src/core/pairingRoutes.ts)). The screen shows,
 top to bottom:
 

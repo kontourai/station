@@ -252,6 +252,12 @@
 
     "scripts/__tests__/desktop-client-package.test.ts",
 
+    "scripts/lib/windows-runtime-installer.mjs",
+
+    "scripts/lib/windows-runtime-check.cjs",
+
+    "src-desktop/nsis-hooks.nsh",
+
     "scripts/__tests__/desktop-host-installer.test.ts",
 
     "scripts/build-desktop-host-installer.mjs",

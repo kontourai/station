@@ -132,16 +132,21 @@ export * from './skills';
 export * from './task-basis';
 export * from './task-outputs';
 export {
+  fetchPendingSharedTaskRoomRequests,
   fetchSharedTaskRoomCapabilities,
   fetchSharedTaskRoomRequests,
   fetchSharedTaskRoomResult,
+  fetchSharedTaskRoomResults,
   fetchTaskRoomAgentRequests,
+  type PendingSharedTaskRoomRequest,
+  type SharedTaskRoomResultSummary,
   type SharedWorkRequestOptions,
   submitSharedTaskRoomAgentRequest,
   submitTaskRoomAgentRequest,
   TaskRoomWorkNotSentError,
   TaskRoomWorkProtocolError,
   taskRoomModelOptionsDigest,
+  withdrawPendingSharedTaskRoomRequest,
   withdrawSharedTaskRoomRequest,
 } from './task-room-work';
 export * from './task-tool-results';
