@@ -2,7 +2,13 @@
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -72,7 +78,8 @@ test('the Project rail Search scopes to the Project slug and stays out of the co
         </NavigationProvider>
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    const trigger = screen.getByRole('button', { name: 'Search' });
+    fireEvent.click(trigger);
     const input = await screen.findByRole('combobox', {
       name: "Search this Project's work",
     });
@@ -89,6 +96,8 @@ test('the Project rail Search scopes to the Project slug and stays out of the co
       null,
     );
     expect(openedPalette).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close search' }));
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   } finally {
     window.removeEventListener('open-command-palette', openedPalette);
     client.clear();
