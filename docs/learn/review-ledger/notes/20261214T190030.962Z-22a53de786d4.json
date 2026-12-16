@@ -1,0 +1,117 @@
+{
+  "revision": "9249be160c45d76c571be706b8e6016045178398",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified that the mounted setup factory and authenticated test use the same operator, exchange and copy handlers. The pairing scope scanner can enumerate each method without a special case. Other runtime mounts, existing device scopes, and controller operations are unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]}
+  ]
+}

@@ -444,6 +444,8 @@
 
     "src-server/services/projects/__tests__/task-close-out.test.ts",
 
+    "src-server/capabilities/__tests__/consumed-capability-flag-names.ts",
+
     "packages/contracts/src/pull-request-watch.ts",
 
     "packages/contracts/src/pull-request-feedback.ts",

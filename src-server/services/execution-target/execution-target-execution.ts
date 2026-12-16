@@ -1397,7 +1397,7 @@ export async function executeForegroundMessage(
       deps.getProviderAdapter(resolved.provider)?.metadata,
     )?.contextCarriage.history === 'station-memory' &&
     deps.nativeMemoryOwnsTranscript
-      ? undefined
+      ? initialContext?.checkpointContext
       : continuation?.transcriptSeed;
   const sendClientTurnId =
     effectiveClientTurnId ??

@@ -1,0 +1,103 @@
+.visual-assist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.visual-assist__modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--k-space-1);
+}
+.visual-assist button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--k-brand) 12%, transparent);
+  border-color: var(--k-brand);
+  color: var(--k-brand);
+}
+.visual-assist button {
+  min-height: 44px;
+}
+.visual-assist__row {
+  display: flex;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.visual-assist__row:empty {
+  display: none;
+}
+.visual-assist__source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  opacity: 0;
+}
+.visual-assist__row img {
+  width: 44px;
+  height: 32px;
+  object-fit: contain;
+}
+.visual-assist__row span,
+.visual-assist > p {
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+.visual-assist p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.visual-assist textarea {
+  resize: vertical;
+  width: 100%;
+  min-height: 64px;
+  padding: var(--k-space-3);
+  background: var(--k-panel);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  color: inherit;
+  font-size: max(var(--st-field-floor), var(--st-body));
+}
+.visual-assist__preview {
+  display: flex;
+  justify-content: center;
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-raised);
+}
+.visual-assist .visual-assist__picture {
+  display: block;
+  position: relative;
+  cursor: crosshair;
+  overflow: hidden;
+  min-height: 0;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.visual-assist__picture img {
+  display: block;
+  max-width: 100%;
+  max-height: 32dvh;
+}
+.visual-assist__point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--k-brand);
+  border-radius: 50%;
+  outline: 2px solid white;
+  box-shadow: var(--st-elev-1);
+}
+.visual-assist__talk {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

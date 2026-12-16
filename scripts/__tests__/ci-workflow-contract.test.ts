@@ -3646,6 +3646,50 @@ describe('every pinned Playwright image matches the lockfile', () => {
     });
   });
 
+  it('checks macOS speech and Keychain weekly and limits paid voice to manual runs on main', () => {
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: {
+        macos: {
+          strategy: unknown;
+          steps: Array<{
+            run?: string;
+            if?: string;
+            env?: Record<string, string>;
+          }>;
+        };
+      };
+    };
+    expect(jobs.macos.strategy).toMatchObject({
+      'fail-fast': false,
+      matrix: { check: ['speech', 'keychain'] },
+    });
+    const { steps } = jobs.macos;
+    const speech = steps.find((step) =>
+      step.run?.includes('sherpa-transcriber.real.test.ts'),
+    );
+    expect(speech?.if).toBe("matrix.check == 'speech'");
+    expect(speech?.env?.STATION_REAL_SPEECH).toBe('1');
+    expect(speech?.run).toContain(
+      'map(.kind) == ["download", "short", "long"]',
+    );
+    expect(
+      steps.some(
+        (step) =>
+          step.if === "matrix.check == 'keychain'" &&
+          step.run ===
+            'npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
+      ),
+    ).toBe(true);
+    const live = steps.filter((step) => step.env?.OPENAI_API_KEY);
+    expect(live).toHaveLength(1);
+    expect(live[0].if).toBe(
+      "matrix.check == 'speech' && github.event_name == 'workflow_dispatch' && inputs.live_voice && github.ref == 'refs/heads/main' && github.repository == 'kontourai/station'",
+    );
+    expect(live[0].run).toContain(
+      'voice-realtime-live-smoke.mjs --provider openai-realtime-compatible',
+    );
+  });
+
   it('pins each browser workflow to the resolved playwright-core version', () => {
     const lockfile = readPnpmLockfile(root) as {
       importers: Record<

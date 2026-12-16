@@ -146,6 +146,27 @@
   min-width: 0;
 }
 
+.device-pane__toolbar:has(.live-surface__handoff) {
+  --icon-button-size: 44px;
+
+  .device-pane__icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .device-pane__identity {
+    flex-basis: 0;
+    white-space: nowrap;
+    overflow: hidden;
+
+    > span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
 .device-pane__identity-name {
   font-size: var(--st-body);
   font-weight: 600;

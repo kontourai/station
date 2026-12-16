@@ -195,6 +195,16 @@ history, host file contents and identity. The local file digest detects
 damage. A process with the user's full permissions can rewrite both the
 files and their local receipt.
 
+The embedded installer also has private `check` and `stage` operations for
+[host updates](../decisions/desktop-host-lifecycle.md#l7-the-host-updates-on-its-own-train).
+A check verifies the running installation and both signed manifests. If a
+newer host requires a newer client, the result says **Update the Station app
+first**. A download must match the exact signed offer from the check. The
+installer publishes the verified files under `staged` and rechecks them
+offline on subsequent checks. Staging leaves `active` and its accepted
+version unchanged. The setup preview does not schedule these operations,
+change the running host or restart it.
+
 This build is for development only. Before changing release packaging,
 verify clean installation, offline restart, refusal of incompatible hosts,
 ownership conflicts and shutdown on signed builds with published releases.

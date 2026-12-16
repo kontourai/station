@@ -1122,6 +1122,19 @@ or into what an agent reads about it; the station-control monitoring tool
 also labels producer rows as external, unverified data. Paired credentials with
 `orchestration:operate` keep their existing access to the ingest leaves.
 
+[Project room standby setup](../guides/home-transfer-controller.md#start-from-the-project-room)
+requires the operator credential or a current desktop local grant with
+`access:manage` on each host. A launcher browser or paired Device cannot
+approve a copy. Setup uses an existing `home:transfer` grant. It never creates
+or expands one. The protocol rechecks the remote Station identity over HTTPS
+(IP loopback is allowed for local tests) before transmitting the initial
+shared key to the approved receiver. Both hosts retain that key outside their
+Station homes. The approval expires after five minutes. Enrolled copies and
+writer fences survive a restart. Setup creates a passive copy. Only an explicit
+move after a fresh acknowledgement and a durable source seal allows activation.
+Separate message authentication domains isolate this protocol from automatic
+failover.
+
 The pairing UI offers two presets when creating an offer: **Read-only**
 (`orchestration:read` alone) and **Standard** (`orchestration:read
 orchestration:operate terminal:operate`), the default *radio selection* in

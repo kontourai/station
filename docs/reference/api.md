@@ -51,7 +51,7 @@ and [connection design](../design/station-connection.md) for limits and evidence
 ### Continue a conversation on a paired Station
 
 `POST /api/environments/peers/:id/conversation-handoffs` takes
-`{idempotencyKey, conversationId, targetAgent, projectSlug?}`
+`{idempotencyKey, conversationId, targetAgent, projectSlug?, checkpointDigest?}`
 (`PeerConversationHandoffRequestV1`). Admission matches the tunnel: an owner
 Device or the operator, the preview on, never an agent. The source reads the
 conversation's text history with the caller's own authority (the lineage and
@@ -83,7 +83,17 @@ A **409** with `conversation_handoff_predecessor_busy` means the source has
 unsettled work or changed during the destination check. Wait for the turn to
 finish, then retry with the same key. This refusal cannot resolve a previous
 unconfirmed import. The destination starts a new Session on the next turn.
-No running provider process, files or credentials move.
+No running provider process, checkout or credentials move.
+
+To review a patch, send the same selection with `reviewKey` in place of
+`idempotencyKey` and omit `checkpointDigest`. With **Parallel worktree changes**
+enabled on the sender, this returns `data: { digest, patch }` for the last
+completed turn without importing anything. Review the text before sharing.
+Use that key as `idempotencyKey` and that digest as `checkpointDigest` to send.
+The receiver must advertise `conversationStationCheckpoint` and return the
+matching digest. It saves the patch as quoted context, never applying it.
+If the source changed, a retry looks up the original receipt without sending
+new text. Keep the original key and digest until the outcome is known.
 
 ## Session Goals
 
@@ -1807,14 +1817,52 @@ sequence. Clients supply no writer identity.
 Version 4 adds durable Project-wide writer fences. The optional
 [personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
 requires separate operator enrollment on both Stations and Station Fleet.
+
+With no manual mirror, use the operator credential or the desktop's current
+local grant on each personal POSIX host. `GET /api/home-authority/project-rooms/setup/:slug/:projectId`
+returns available paired Stations or the current setup phase. POST to the same
+path using the local Project ID on that host.
+
+| Where | Body | Result |
+| --- | --- | --- |
+| Empty standby | `{"kind":"allow","deviceId":"…"}` | Reserve for the selected source for five minutes |
+| Empty standby | `{"kind":"cancel"}` | Release a pending approval |
+| Source | `{"kind":"check","peerId":"…"}` | Verify the partner and get an expiring review ticket |
+| Source | `{"kind":"start","ticket":"…"}` | Start background copying, leaving writes local |
+| Source | `{"kind":"move","ticket":"…"}` | Verify the latest copy, seal the source and open only the destination |
+
+Use the current `moveTicket` from a `ready` or `behind` source after explicit
+confirmation. The initial check ticket cannot authorize a move. `version` and
+`updatedAt` describe the last confirmed copy. An interrupted copy can be
+stale. After an uncertain move, read the state again. The source reports
+`moving` until activation is acknowledged and `moved` afterward. The destination
+reports `active` when writable. A passive copy cannot promote on timeout.
+
+For a 409, check `room_standby_files` (linked files), `room_standby_capacity`
+(snapshot over 1 MiB) or `room_standby_conflict` (check pending Agent requests).
+Otherwise read the setup again. A refused or unsupported read
+can return 403 or 404. Setup never returns a credential or the mirror key.
+The paired `standby` and `mirror` exchanges are private server protocols.
+
 `GET /api/home-authority/project-rooms/status` returns the operator's local
 `slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
-null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+null) and `lastAttemptFailed`. A background copy adds `manualMove: true`.
+The paired mirror POST is a private replication
 protocol. Clients continue using the normal room routes. An unconfirmed send
 can have committed on the source. Check status before retrying it and never
 repost it as a new message on another Station without checking history.
+With a third Station, the mirror reports `witnessed: true` and the source
+also reports `standbyVersion` (null until known). The witness reports only
+`role: "witness"`, phase, version and update time. Authenticated Project room
+discovery with `?continuity=1` can return a takeover hint. A following client
+verifies the active copy through its own saved Device connection.
+
 The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
-has separate approvals and never grants a writer.
+reserves an empty target before sealing the source. Both copies stay sealed
+after replication. Only a separate target approval and controller
+`POST /api/home-authority/transfers/:operationId/activate` can open the
+verified copy for edits. Retry the same operation after a lost response.
+The stored activation receipt protects edits made after the first success.
 
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current
@@ -8423,6 +8471,17 @@ body also accepts `schema`, `model`, `structureModel`, and `system`. Model
 selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
+
+With [Visual assistance](../guides/visual-assistance.md) enabled, a nonblank
+`prompt` can include `visual` alongside it. Set `visual.mode` to `ask` or
+`guide` and `visual.frames` to one through four JPEG data URLs in time order
+(`data:image/jpeg;base64,` prefix, at most 700,000 characters each).
+The [route](../../src-server/routes/agents/invoke.ts) requires Station Agent
+access and uses only the configured invoke or default model, one step and
+no tools. Omit schema, tools, model selectors, system and maxSteps. A disabled
+preview returns 404 with `code: "feature_preview_disabled"`. Guide may end
+the response with `POINT x y` in percentages from the last image's top left.
+A point is advisory. Draft uses chat attachment intake separately.
 
 Without a schema, the JSON response carries text, usage, step count, and a
 `runId`. With a schema, a second, tool-free Agent formats the first result using

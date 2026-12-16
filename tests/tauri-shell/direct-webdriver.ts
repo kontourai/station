@@ -699,7 +699,7 @@ export async function startTauriShellFixture(
       `${JSON.stringify(
         {
           schemaVersion: 1,
-          revision: 0,
+          revision: options.seedRelayRoute ? 1 : 0,
           defaultProfile: null,
           profiles: options.seedRelayRoute
             ? [
