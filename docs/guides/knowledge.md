@@ -119,9 +119,9 @@ you to choose again. A read-only folder cannot receive lessons. Create a
 writable store in the Project first. Agents can find the published text
 through direct search.
 
-**Standing Agents.** Give the agent its own instructions and memory notes.
+**Orbit.** Give the agent its own instructions and memory notes.
 Each routine keeps a separate checkpoint. When you
-[bind a Discord channel](discord-gateway.md#bind-a-standing-agent), the
+[bind a Discord channel](discord-gateway.md#bind-an-orbit-agent), the
 home chat and its routines stop using personal Knowledge sources and
 private memory. Only the home's recorded Project can supply registered
 sources. A personal home has none while bound. Earlier messages and
@@ -395,7 +395,7 @@ appears, choose **Review** or open **Your saved memories** later. Choose
 **Remember** to approve it. An agent reply alone cannot confirm a save.
 
 This works for a fresh message typed by the host operator. It skips Project,
-Task, delegated and Standing Agent work, quoted text, messages with recognized
+Task, delegated and Orbit work, quoted text, messages with recognized
 credentials and topics already on file. The preview does not scan chat
 history or schedule background extraction.
 
