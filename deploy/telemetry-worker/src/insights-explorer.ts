@@ -1,6 +1,6 @@
-export const EXPLORER_HTML = `<details id="report-explorer">
-<style>#report-explorer{margin:1rem 0;padding:1rem;border:1px solid var(--axis);border-radius:8px}#explorer-form{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end}#report-explorer label{display:inline-flex;flex-direction:column;gap:.3rem;max-width:100%;margin:.3rem 0}#report-explorer input,#report-explorer select{font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--axis);border-radius:6px;padding:.4rem;min-width:0;max-width:100%}#report-explorer button{margin:.3rem 0}#explorer-results{overflow:auto}</style>
-<summary>Try the report explorer (Feature Preview)</summary>
+export const EXPLORER_HTML = `<details class="sheet" id="report-explorer">
+<style>#report-explorer{margin:1rem 0}#report-explorer summary{font-weight:620;font-size:1rem}#report-explorer p{max-width:52rem;color:var(--ink2)}#explorer-form{background:var(--soft);padding:1rem;border-radius:10px}#explorer-form{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end}#report-explorer label{display:inline-flex;flex-direction:column;gap:.3rem;max-width:100%;margin:.3rem 0}#report-explorer input,#report-explorer select{font:inherit;background:var(--surface);color:var(--ink);border:1px solid var(--axis);border-radius:6px;padding:.4rem;min-width:0;max-width:100%}#report-explorer button{margin:.3rem 0}#explorer-results{overflow:auto}</style>
+<summary>Filters and saved views · Feature Preview</summary>
 <p>Explore received report counts by one dimension and UTC arrival window. These are separate daily totals: platform and version cannot be cross-filtered, and reports cannot identify returning installations or people. The controls below affect this explorer only.</p>
 <form id="explorer-form">
 <label>From <input id="explorer-from" type="date" required></label>
@@ -8,7 +8,7 @@ export const EXPLORER_HTML = `<details id="report-explorer">
 <label>Group dates <select id="explorer-period"><option value="day">Day</option><option value="week">ISO week</option><option value="month">Month</option></select></label>
 <label>Dimension <select id="explorer-dimension"></select></label>
 <label>Value <select id="explorer-value"></select></label>
-<button type="submit">Apply</button>
+<button class="primary" type="submit">Apply</button>
 </form>
 <p id="explorer-status" role="status"></p>
 <p><button id="explorer-copy" type="button">Put view in address bar</button> <button id="explorer-export" type="button">Download CSV</button></p>
@@ -135,10 +135,12 @@ export const EXPLORER_JS = String.raw`
       var link = document.createElement('a'); link.href = url; link.download = 'station-reports.csv'; link.click();
       setTimeout(function () { URL.revokeObjectURL(url); }, 0);
     });
+    if (root.open) render();
     if (location.hash.startsWith('#reports=')) {
       try {
         var params = new URLSearchParams(decodeURIComponent(location.hash.slice(9)));
-        if (!apply(Object.fromEntries(params))) status.textContent = 'The linked filters are invalid or outside the retained window. Choose updated filters.';
+        if (apply(Object.fromEntries(params))) render();
+        else status.textContent = 'The linked filters are invalid or outside the retained window. Choose updated filters.';
       } catch { status.textContent = 'The linked filters could not be read.'; }
     }
   };

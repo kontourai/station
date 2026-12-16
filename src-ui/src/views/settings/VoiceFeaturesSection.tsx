@@ -13,6 +13,7 @@ import { FeatureToggle, SettingsToggle } from './feature-toggle';
 import { NotificationSoundSettings } from './NotificationSoundSettings';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
+import { VoicePreferences } from './VoicePreferences';
 
 // #2586: Station-wide delivery preferences; its SDK queries load with it.
 const loadNotificationDeliverySettings = () =>
@@ -69,8 +70,10 @@ function VoiceService({
         value={selected ?? ''}
         onChange={(event) => onSelect(event.currentTarget.value)}
       >
-        {providers.length === 0 && (
-          <option value="">No services available</option>
+        {!selected && (
+          <option value="" disabled>
+            {providers.length ? 'Choose a service' : 'No services available'}
+          </option>
         )}
         {providers.map((provider) => (
           <option
@@ -92,7 +95,11 @@ function VoiceService({
   );
 }
 
-export function VoiceFeaturesSection() {
+export function VoiceFeaturesSection({
+  stationVoice = false,
+}: {
+  stationVoice?: boolean;
+} = {}) {
   const { settings, toggle } = useFeatureSettings();
   const {
     availableSTT,
@@ -120,6 +127,7 @@ export function VoiceFeaturesSection() {
         onSelect={setTTSProvider}
       />
 
+      {stationVoice && <VoicePreferences />}
       <div
         className="context-provider-section"
         {...settingsRow('message-context')}

@@ -350,7 +350,7 @@ const VERBS: Record<string, VerbSpec> = {
     usage: [
       'station stations list',
       'station stations show <name>',
-      'station stations add <name> <endpoint> [--pair] [--default] [--force]',
+      'station stations add <name> <endpoint> [--pair [--read-only]] [--default] [--force]',
       'station stations edit <name> <endpoint> [--pair] [--default] [--force]',
       'station stations pair <name> [--force]',
       'station stations use <name>',
@@ -1270,10 +1270,11 @@ const VERBS: Record<string, VerbSpec> = {
   },
   'mcp-clients': {
     group: 'Core Workspace',
-    summary: 'Connect an external client to selected local Station tools',
+    summary: 'Connect an external client to Station tools',
     targets: true,
-    actions: ['authorize', 'create', 'revoke'],
+    actions: ['authorize', 'create', 'revoke', 'serve'],
     detail: [
+      'serve --station=<paired-profile> [--access=read-only|control] [--include=<profile>:read-only|control] runs a stdio server for up to eight paired HTTPS or loopback Stations. Enable Station in other apps under Settings → Advanced → Feature previews. Defaults to read-only.',
       'authorize explicitly uses the existing owner-home local grant for the selected installed profile; it prints no credential and starts no service.',
       'create requires --session=<id> --tools=<comma-separated names> --ttl-seconds=<60..3600> --output=<absolute new path>.',
       'Uses a file-proven local operator profile; remote, browser and internal-process credentials cannot issue leases.',

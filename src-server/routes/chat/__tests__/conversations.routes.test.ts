@@ -1198,7 +1198,12 @@ describe('Conversation Routes', () => {
     });
     expect(reader.listConversationHistoryPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ mode: 'personal' }),
-      { agentSlug: 'station', limit: 1, cursor: continuation },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'station',
+        limit: 1,
+        cursor: continuation,
+      },
     );
   });
 
@@ -1316,7 +1321,12 @@ describe('Conversation Routes', () => {
     const body = await json(await app.request('/claude/conversations'));
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-      { agentSlug: 'claude', cursor: undefined, limit: 100 },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'claude',
+        cursor: undefined,
+        limit: 100,
+      },
     );
     expect(reader.listSessionConversations).not.toHaveBeenCalled();
     expect(body.data.items).toEqual([
@@ -1403,7 +1413,12 @@ describe('Conversation Routes', () => {
     expect(adapter.getMessages).not.toHaveBeenCalled();
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       alphaAuthority(),
-      { agentSlug: 'station', cursor: undefined, limit: 100 },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'station',
+        cursor: undefined,
+        limit: 100,
+      },
     );
     expect(reader.readSessionMessages).toHaveBeenCalledWith(
       'alpha-thread',
@@ -3304,8 +3319,11 @@ describe('Global Conversation Routes', () => {
     const invalid = await json(await app.request('/?limit=101'));
     expect(invalid).toMatchObject({ success: false });
 
+    const controller = new AbortController();
     const response = await json(
-      await app.request('/?limit=2&cursor=opaque-current-cursor'),
+      await app.request('/?limit=2&cursor=opaque-current-cursor', {
+        signal: controller.signal,
+      }),
     );
     expect(response).toEqual({
       success: true,
@@ -3317,7 +3335,18 @@ describe('Global Conversation Routes', () => {
     });
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'alpha-user', mode: 'hosted' }),
-      { limit: 2, cursor: 'opaque-current-cursor' },
+      {
+        signal: expect.objectContaining({ aborted: false }),
+        limit: 2,
+        cursor: 'opaque-current-cursor',
+      },
+    );
+    controller.abort();
+    expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'alpha-user', mode: 'hosted' }),
+      expect.objectContaining({
+        signal: expect.objectContaining({ aborted: true }),
+      }),
     );
   });
 
@@ -3360,7 +3389,7 @@ describe('Global Conversation Routes', () => {
     expect(adapter.getConversation).not.toHaveBeenCalled();
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       alphaAuthority(),
-      { limit: 100, cursor: undefined },
+      { signal: expect.any(AbortSignal), limit: 100, cursor: undefined },
     );
     expect(reader.readSessionConversation).toHaveBeenCalledWith(
       'alpha-thread',
@@ -3540,7 +3569,7 @@ describe('Global Conversation Routes', () => {
     // session leg, which is where the ACL check (`canReadSession`) lives.
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-      { limit: 100, cursor: undefined },
+      { signal: expect.any(AbortSignal), limit: 100, cursor: undefined },
     );
     expect(adapter.queryConversations).toHaveBeenCalledWith({
       userId: 'bound-user',

@@ -1841,6 +1841,11 @@ simple per-device preference rather than claiming to detect an attached keyboard
   dictation and takes the transcript with it. An unavailable mic stays focusable;
   tapping or activating it opens its reason, including when the composer cannot
   accept dictation.
+  With the Station Voice preview, Talk in an existing writable host chat
+  sends a separate speech turn through the same composer controller. It
+  requires a clear draft and binds playback to the accepted provider turn.
+  The [voice guide](../guides/local-speech.md#talk-in-an-existing-chat)
+  describes consent, interruption and lifecycle.
   Reply and start composers accept images delivered by the browser's paste
   event into the textarea, including Ctrl/Cmd+V on desktop. They do not offer
   a separate clipboard-reading button. The room composer retains its existing
@@ -2258,7 +2263,11 @@ returns focus to that row. With the device Linked pull requests preview on, the
 chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
 its tooltip and accessible name, and inbox search and Search's Chats rows also
 match a linked pull request's number, `owner/repo#N`, URL or observed title
-through one shared matcher (`linked-pull-request-search.ts`).
+through `matchLinkedPullRequests` in the conversation pull request links
+contract. The matching link leads the row without removing other choices.
+Search also requests linked chats from the
+[Station history provider](../architecture/modules/workspace-surfaces.md#unifiedsearchservice)
+and combines each with its loaded row by conversation ID.
 Mark done offers a
 transient Undo toast, which **Undo last action** (⌘Z / Ctrl+Z, rebindable)
 also reaches while the toast is shown. Native editor and terminal undo retain

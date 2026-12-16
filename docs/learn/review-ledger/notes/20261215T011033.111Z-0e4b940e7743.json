@@ -1,0 +1,7 @@
+{
+  "revision": "e61899d29c2af7daca38f3378b79ebdc075b6216",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the merged preview catalog and Settings guide against the tested defaults. Station Voice starts disabled, Local speech remains a separate opt-in, and the additional upstream previews retain their documented behavior. The registry, conversation and call tests passed.","inputs":["src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts"]}
+  ]
+}

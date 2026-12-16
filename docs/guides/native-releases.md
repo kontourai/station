@@ -677,8 +677,14 @@ the server, Node dependencies, examples, and schemas to `usr/share/Station`
 and enables the Rust `appimage-runtime` feature. The
 [native host](../../src-desktop/src/lib.rs) resolves that runtime relative to
 the executable in the same AppDir. The registry bridge, desktop sidecar,
-and tray build label use this path. The packaging check extracts the AppImage
-and verifies the resource layout and build identity. A working startup still
+and tray build label use this path.
+
+Nightly and tagged releases use the [Linux package verifier](../../scripts/verify-linux-packages.sh)
+to extract one package at a time, check both executables and the runtime layout,
+and compare the packaged build manifest byte for byte with the expected manifest.
+The verifier checks RPM digests with `rpm --checksig` and extracts with
+`bsdtar` from `libarchive-tools`. Ubuntu 22.04's `rpm2cpio` can return a failure
+for valid Tauri RPMs that omit the archive size. Confirming startup still
 requires a launch on Linux.
 
 The staged server and `node_modules` are adjacent for ordinary Node module

@@ -107,7 +107,15 @@ fn service_birth<R: tauri::Runtime>(
     app: &AppHandle<R>,
     home: &Path,
 ) -> Result<Option<String>, String> {
-    let resource = crate::desktop_runtime_resource_dir(app).map_err(|error| error.to_string())?;
+    // The client bundle has no registry bridge. Only use the runtime
+    // selected by startup after the installer verified it.
+    let resource = if cfg!(feature = "managed-host") {
+        app.try_state::<crate::DesktopServerState>()
+            .map(|state| state.supervisor.context.launch.resource_dir.clone())
+    } else {
+        crate::desktop_runtime_resource_dir(app).ok()
+    }
+    .ok_or("Cannot read service ownership")?;
     let entries = crate::read_registry_bridge(&resource, home)
         .map_err(|_| "Cannot read service ownership")?;
     let services = entries
@@ -201,6 +209,7 @@ const QUIT_MENU_ID: &str = "station-desktop-quit";
 #[cfg(target_os = "macos")]
 fn desktop_menu<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
+    custom_frontend: bool,
 ) -> tauri::Result<tauri::menu::Menu<R>> {
     use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
     fn replace<R: tauri::Runtime>(
@@ -229,18 +238,69 @@ fn desktop_menu<R: tauri::Runtime>(
             replace(app, &submenu, &quit_text)?;
         }
     }
+    if custom_frontend {
+        add_custom_frontend_items(app, &menu)?;
+    }
     Ok(menu)
+}
+
+/// #6060: the only way to choose or clear a custom frontend is from the
+/// native View menu, which works even when the custom interface is blank.
+#[cfg(target_os = "macos")]
+fn add_custom_frontend_items<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    menu: &tauri::menu::Menu<R>,
+) -> tauri::Result<()> {
+    use crate::custom_frontend::{RESTORE_MENU_ID, RESTORE_MENU_TEXT, USE_MENU_ID, USE_MENU_TEXT};
+    use tauri::menu::{MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
+    let existing = menu.items()?.into_iter().find_map(|item| match item {
+        MenuItemKind::Submenu(submenu) if submenu.text().ok().as_deref() == Some("View") => {
+            Some(submenu)
+        }
+        _ => None,
+    });
+    let view = match existing {
+        Some(view) => view,
+        None => {
+            let view = Submenu::new(app, "View", true)?;
+            menu.append(&view)?;
+            view
+        }
+    };
+    view.append(&PredefinedMenuItem::separator(app)?)?;
+    view.append(&MenuItem::with_id(
+        app,
+        USE_MENU_ID,
+        USE_MENU_TEXT,
+        true,
+        None::<&str>,
+    )?)?;
+    view.append(&MenuItem::with_id(
+        app,
+        RESTORE_MENU_ID,
+        RESTORE_MENU_TEXT,
+        true,
+        None::<&str>,
+    )?)?;
+    Ok(())
 }
 
 pub(crate) fn with_desktop_menu<R: tauri::Runtime>(
     builder: tauri::Builder<R>,
+    custom_frontend: bool,
 ) -> tauri::Builder<R> {
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(desktop_menu).on_menu_event(|app, event| {
-        if event.id().as_ref() == QUIT_MENU_ID {
-            let _ = request_quit_or_dialog(app);
-        }
-    });
+    let builder = builder
+        .menu(move |app| desktop_menu(app, custom_frontend))
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == QUIT_MENU_ID {
+                let _ = request_quit_or_dialog(app);
+            } else {
+                crate::custom_frontend::on_menu_event(app, event.id().as_ref());
+            }
+        });
+    #[cfg(not(target_os = "macos"))]
+    let _ = custom_frontend;
     builder
 }
 
@@ -325,7 +385,7 @@ mod tests {
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     #[test]
     fn desktop_starts_without_an_app_menu() {
-        let app = with_desktop_menu(tauri::test::mock_builder())
+        let app = with_desktop_menu(tauri::test::mock_builder(), true)
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         assert!(app.menu().is_none());

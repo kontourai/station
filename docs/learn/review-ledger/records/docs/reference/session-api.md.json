@@ -170,6 +170,8 @@
 
     "src-server/services/orchestration/__tests__/session-agent-resolution.test.ts",
 
+    "packages/cli/src/commands/conversation-mcp.ts",
+
     "src-server/providers/__tests__/codex-bound-catalog.test.ts",
 
     "src-server/providers/adapters/codex-adapter-notifications.ts"

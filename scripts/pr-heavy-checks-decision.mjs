@@ -19,13 +19,10 @@
  * Reads GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_RUN_ATTEMPT,
  * GITHUB_REPOSITORY, GITHUB_API_URL, GH_TOKEN and STATION_PR_HEAVY_CHECKS;
  * writes `heavy=true|false` to GITHUB_OUTPUT and prints the reason.
- * Workflows other than ci.yml can run it as a step and gate their own heavy
- * job on `heavy != 'false'`, but only once their required check cannot pass
- * as `skipped` before arming: GitHub counts a skipped required check as
- * passing, and today only `Source verification policy` holds an unarmed head.
- * Such an adopter also needs the source policy to wait for its check on the
- * head (a non-skipped success of that check name) and to be re-run when the
- * adopter's run completes.
+ * Gallery, Windows and iOS use the same mode at job admission, before
+ * assigning a runner. They always admit explicit reruns. The source
+ * publisher rechecks required platform evidence on completion because
+ * GitHub would accept a skipped required job as passing.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 import { invokedDirectly } from './lib/module-entry.mjs';

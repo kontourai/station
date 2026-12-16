@@ -296,6 +296,51 @@ operator's browser for the installed UI on the target Station's own ports.
 The Browser pane blocks those ports and can open the explicitly admitted dev
 origin on its separate port.
 
+### Use a custom frontend in the desktop app
+
+The Nightly and Dev desktop apps on macOS can load a UI build folder, such as
+a worktree's `dist-ui`, in place of the bundled interface. The app keeps its
+sign-ins, running Stations and agents. This is phase 1 of
+[#6060](https://github.com/kontourai/station/issues/6060): pinned build folders
+only, with no Vite dev server and no live reload.
+
+1. Build the UI in the worktree: `npm run build:native-client`. Build from the
+   same release as the installed app when you can, because a UI from another
+   version may call native commands or server routes the app lacks.
+2. In the desktop app, choose **View › Use Custom Frontend…**, then pick the
+   build folder. Station shows the folder, its file count and a fingerprint.
+   Choose **Use Custom Frontend** to approve it, and the windows reload with
+   that build.
+3. To go back, choose **View › Restore Bundled Frontend**. It works even when
+   the custom interface is blank.
+
+The custom frontend has everything the bundled interface has on this device:
+native commands, saved credentials and the sign-in of every Station the app
+uses. Nothing else changes. The server sees the same Device and person, and no
+Station, command, Station Control tool or CLI action can choose or clear the
+frontend. Only the native menu and dialogs can.
+
+The approval pins one exact build:
+
+- Station reads the folder into memory when you approve it and serves that
+  copy. Later edits on disk, by you or by an agent, are never served.
+- Links inside the folder are refused, and the folder must have a top-level
+  `index.html`.
+- The choice is saved for this device only, as `custom-frontend.json` in the
+  app's config directory. It is outside the Station home and never synced.
+- At each launch, the app starts on the bundled interface. It loads the custom
+  frontend only after you confirm it again, and only if the folder is still at
+  the same real path with the same fingerprint. Otherwise it forgets the choice
+  and tells you why. To use a new build, choose the folder again.
+- The build gets no Content Security Policy hashes from the bundled build. It
+  runs under the app's configured policy plus the per-response nonce Tauri adds
+  where the HTML carries its token.
+
+The menu items are absent from Stable builds, from `npm run dev:desktop` (a
+`tauri dev` build loads its UI from the Vite server, so there is nothing to
+replace), from Windows and Linux (which have no app menu to restore from), and
+from any machine with a [managed policy](managed-policy.md) installed.
+
 ### Running a second Station in development mode
 
 To edit Station's own code while a browser workspace shows the change live, run
@@ -1115,16 +1160,15 @@ gh api repos/kontourai/station/rules/branches/main
 - **Iterate as a draft; mark it ready once, to land.** While a PR is a draft,
   and for the automation app's `changeset-release/main` PR, the heavy platform
   jobs (`build-ios-verification`, `Windows PR portable floor`, and the Gallery
-  capture) skip on PR events and report `skipped`. Marking the PR ready for
-  review runs them on its head, and every later push to the ready PR runs them
-  again, so open the PR as a draft (`gh pr create --draft`) and run
-  `gh pr ready <n> --repo kontourai/station` when you intend to land it. Let
-  the ready run's checks appear on the PR before arming auto-merge: until they
-  do, the newest check on that head is the draft's `skipped`, which GitHub
-  counts as passing, so arming at once can enqueue without the PR-level run.
-  The merge queue is the gate either way; the post-ready run is early
-  feedback. The
-  merge queue runs the Windows floor, and the iOS build when native inputs
+  capture) skip on PR events and report `skipped`. Open the PR as a draft
+  (`gh pr create --draft`) and run
+  `gh pr ready <n> --repo kontourai/station` when you intend to land it.
+  With `STATION_PR_HEAVY_CHECKS=when-armed`, ready same-repository PRs
+  wait for arming or explicit opt-in before spending platform runners.
+  GitHub accepts skipped checks, so the source policy holds the head
+  until Windows succeeds and iOS succeeds or explicitly finds no native
+  inputs. In every-push mode, let the ready checks appear before arming.
+  The merge queue runs the Windows floor, and the iOS build when native inputs
   changed, for every candidate either way; the Gallery capture runs on ready
   PRs only. Pre-landing iOS builds
   cover native inputs only; a change confined to the rest of `src-ui/` or
@@ -1152,8 +1196,9 @@ gh api repos/kontourai/station/rules/branches/main
   check or one cancelled at or after the removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
-  Convert the PR to draft to opt out. Automation can wait once for up to
-  90 seconds for another candidate's iOS classification. It skips the retry
+  Convert the PR to draft to opt out. If another candidate is still classifying
+  its iOS changes, automation checks again after 30, 60 and 90 seconds.
+  The two eligibility checks share this three-minute limit. Automation skips the retry
   for that removal if the other iOS build is active, its classification is
   still unresolved, or the app already has a queue entry. Read the report
   before requeuing manually.
@@ -1172,7 +1217,8 @@ gh api repos/kontourai/station/rules/branches/main
   armed" until the run that arming starts (`PR armed`) passes on that head;
   a push to an armed PR runs everything. Arm at your final push as before. For
   a full run before arming, add the `full-checks` label and push or use
-  **Re-run all jobs** (**Re-run failed jobs** repeats the old decision).
+  **Re-run all jobs** on CI and the platform workflows. Retrying only
+  failed jobs repeats the earlier CI admission decision.
   Unset or `every-push` (the default), every push runs everything. See
   [heavy checks when armed](testing.md#heavy-checks-when-armed).
 - **Pass no merge-method flag.** The `merge_queue` rule's `merge_method` owns
@@ -1319,7 +1365,10 @@ locally merely because `main` moved.
 
 For a same-repository UI build change, check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
-the PR head and its merge base using the two existing builds. Look for the
+two builds, the fetched tip of `main` and the PR merged into that tip.
+If the fetched tip is unavailable or does not descend from the event's base,
+the comparison uses the event's base. A merge conflict stops measurement
+before either install. Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.

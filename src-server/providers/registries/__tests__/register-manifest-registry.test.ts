@@ -54,6 +54,9 @@ describe('registerManifestRegistryProvider', () => {
     expect(ids).toContain('minimal-layout');
     expect(ids).not.toContain('meeting-notes');
     expect(ids).not.toContain('drops');
+    expect(ids).not.toContain('product-workshop');
+    expect(ids).not.toContain('knowledge-library');
+    expect(ids).not.toContain('matt-pocock-engineering');
     reopened.setEnabled(source!.id, true);
     expect(
       (await reopened.catalog('plugins')).map((item) => item.catalog?.itemId),

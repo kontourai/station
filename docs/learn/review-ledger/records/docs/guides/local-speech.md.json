@@ -66,7 +66,21 @@
 
     "packages/shared/src/station-home-store-registry.ts",
 
-    "src-server/services/media-tools/__tests__/media-tools-acquisition.test.ts"
+    "src-server/services/media-tools/__tests__/media-tools-acquisition.test.ts",
+
+    "src-ui/src/views/providers/SpeechServices.tsx",
+
+    "src-ui/src/views/providers/SpeechEndpoint.tsx",
+
+    "src-ui/src/providers/voice/EndpointSpeechProviders.ts",
+
+    "src-ui/src/providers/voice/voiceActivity.ts",
+
+    "src-ui/src/views/settings/VoicePreferences.tsx",
+
+    "src-ui/src/components/voice/ChatVoiceCall.tsx",
+
+    "src-ui/src/components/voice/useCallKeys.ts"
   ],
 
   "checks": [

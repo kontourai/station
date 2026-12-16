@@ -26,6 +26,7 @@ import type {
   PullRequestResult,
 } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -43,12 +44,14 @@ import { TaskGraphService } from '../../../services/projects/task-graph-service.
 import { TaskWorktreeStore } from '../../../services/projects/task-worktree-store.js';
 import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
 import { ConversationPullRequestLinkStore } from '../../../services/pull-requests/conversation-pull-request-link-store.js';
+import { LinkedPullRequestSnapshots } from '../../../services/pull-requests/linked-pull-request-snapshots.js';
 import { NativeDeclaredPullRequestResolver } from '../../../services/pull-requests/native-declared-pull-request-resolver.js';
 import {
   PullRequestFeedbackStore,
   pullRequestFeedbackStorePath,
 } from '../../../services/pull-requests/pull-request-feedback-store.js';
 import type { PullRequestRepositoryContextResolver } from '../../../services/pull-requests/pull-request-repository-context-resolver.js';
+import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import {
   getInternalApiToken,
@@ -215,6 +218,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
   async function setup(
     options: {
       git?: boolean;
+      search?: boolean;
       /** The Agent whose conversation the session is; a person can settle it. */
       agent?: string;
       /** Who the session is recorded to; the operator unless given. */
@@ -415,7 +419,20 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       level: 'error',
     });
     const featurePreviews = new FeaturePreviewRegistry(homeDir, logger);
+    if (options.search) orchestration.initialize();
+    const runtimeSearch = options.search
+      ? createRuntimeSearch({
+          stationId: 'station-test',
+          tasks: taskGraph,
+          transcripts: orchestration,
+        })
+      : undefined;
+    if (runtimeSearch)
+      closers.unshift(async () => {
+        await runtimeSearch.close();
+      });
     const context = deepStub({
+      runtimeSearch,
       featurePreviews,
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -638,6 +655,124 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     repository: { owner: 'kontourai', name: 'station' },
     ref: '7',
   };
+
+  const OTHER_PR = { ...PR, ref: '8' };
+
+  test('Search finds an explicitly linked chat before status is observed, only with feedback enabled', async () => {
+    const e = await setup({ search: true, agent: 'codex' });
+    const links = new ConversationPullRequestLinkStore(e.homeDir);
+    await links.link(THREAD, PR, 'operator', () => true);
+    const search = () =>
+      e.asOperator('POST', '/api/search', {
+        version: UNIFIED_SEARCH_V1,
+        query: '#7',
+        filters: { kinds: ['session'] },
+      });
+    const disabled = await search();
+    expect(disabled.status).toBe(200);
+    expect(disabled.json.data).toMatchObject({
+      state: 'restricted',
+      results: [],
+    });
+    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    const response = await search();
+    expect(response.status).toBe(200);
+    expect(response.json.data).toMatchObject({
+      state: 'complete',
+      results: [
+        {
+          providerId: 'station.linked-pull-requests',
+          kind: 'session',
+          id: THREAD,
+          snippet: '#7 · kontourai/station · Status unavailable',
+          openIntent: {
+            kind: 'station-resource',
+            resourceKind: 'session',
+            resourceId: THREAD,
+          },
+        },
+      ],
+    });
+    expect(feedbackReads).toEqual([]);
+  });
+
+  test('Search batches stored titles, ignores stale ones and does not schedule forge refreshes', async () => {
+    const e = await setup({ search: true, agent: 'codex' });
+    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    const links = new ConversationPullRequestLinkStore(e.homeDir);
+    const store = new PullRequestFeedbackStore(
+      pullRequestFeedbackStorePath(e.homeDir),
+    );
+    try {
+      for (const [identity, title, age] of [
+        [PR, 'Current release', 0],
+        [OTHER_PR, 'Outdated release', 300_000],
+      ] as const) {
+        await links.link(THREAD, identity, 'operator', () => true);
+        const observedAt = new Date(Date.now() - age).toISOString();
+        store.writeObservation(pullRequestFeedbackKey(identity), {
+          observation: {
+            identity,
+            url: `https://forge.test/kontourai/station/pull/${identity.ref}`,
+            state: 'OPEN',
+            draft: false,
+            headSha: 'head',
+            baseSha: 'base',
+            headRefName: 'fix',
+            baseRefName: 'main',
+            mergeable: 'unknown',
+            checks: [],
+            checksTruncated: false,
+            threads: [],
+            threadsTotal: 0,
+            reviews: [],
+            observedAt,
+            snapshot: { title, pullRequestState: 'OPEN', observedAt },
+          },
+          observedAt,
+          unchangedSince: observedAt,
+          digest: identity.ref,
+        });
+      }
+    } finally {
+      store.close();
+    }
+    const batch = vi.spyOn(
+      PullRequestFeedbackStore.prototype,
+      'workMapSnapshots',
+    );
+    const enroll = vi.spyOn(LinkedPullRequestSnapshots.prototype, 'get');
+    try {
+      const search = (query: string) =>
+        e.asOperator('POST', '/api/search', {
+          version: UNIFIED_SEARCH_V1,
+          query,
+          filters: { kinds: ['session'] },
+        });
+      const current = await search('Current release');
+      expect(current.status).toBe(200);
+      expect(current.json.data).toMatchObject({
+        state: 'complete',
+        results: [
+          {
+            id: THREAD,
+            snippet: expect.stringContaining('#7 Current release'),
+          },
+        ],
+      });
+      expect(batch).toHaveBeenCalledExactlyOnceWith(
+        [PR, OTHER_PR].map(pullRequestFeedbackKey),
+      );
+      const stale = await search('Outdated release');
+      expect(stale.status).toBe(200);
+      expect(stale.json.data).toMatchObject({ state: 'complete', results: [] });
+      expect(enroll).not.toHaveBeenCalled();
+      expect(feedbackReads).toEqual([]);
+    } finally {
+      batch.mockRestore();
+      enroll.mockRestore();
+    }
+  });
 
   test('declared through the engine’s MCP connection, listed after the turn, kept onto the Task', async () => {
     const e = await setup();
@@ -1019,7 +1154,6 @@ describe('an external engine declares a pull request: the Task shows it, a merge
   });
 
   // ── #5105: a chat settles when its last pull request is seen merged ──────
-  const OTHER_PR = { ...PR, ref: '8' };
   const FEEDBACK_ON = {
     fixFailingChecks: true,
     addressReviewComments: true,
