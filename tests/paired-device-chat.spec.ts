@@ -527,12 +527,26 @@ test.describe('Paired-device chat round trip', () => {
               name: 'Message',
               exact: true,
             });
+            const phoneAnswer = peerTranscript.getByText(answer, {
+              exact: true,
+            });
+            const draftAfterReconnect = 'Verify access after revocation.';
             for (const height of [430, 844]) {
               await peer.setViewportSize({ width: 390, height });
-              await expect(
-                peerTranscript.getByText(answer, { exact: true }),
-              ).toBeInViewport({ ratio: 1 });
+              if (height === 430) {
+                await phoneComposer.click();
+                await phoneComposer.fill(draftAfterReconnect);
+              }
+              await expect(phoneComposer).toHaveValue(draftAfterReconnect);
+              await expect(phoneAnswer).toBeInViewport({ ratio: 1 });
               await expect(phoneComposer).toBeInViewport({ ratio: 1 });
+              const bottom = await phoneAnswer.evaluate(
+                (el) => el.getBoundingClientRect().bottom,
+              );
+              const top = await phoneComposer.evaluate(
+                (el) => el.getBoundingClientRect().top,
+              );
+              expect(bottom).toBeLessThanOrEqual(top);
             }
             await expect(phoneComposer).toBeEnabled();
             await expect(
@@ -562,7 +576,7 @@ test.describe('Paired-device chat round trip', () => {
               ).toString(),
             );
             expect(denied.status()).toBe(401);
-            await phoneComposer.fill('Verify access after revocation.');
+            await expect(phoneComposer).toHaveValue(draftAfterReconnect);
             await peer
               .getByRole('button', { name: 'Send', exact: true })
               .click();

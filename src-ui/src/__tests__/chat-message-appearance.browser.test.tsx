@@ -196,17 +196,23 @@ test.each([false, true])(
         await signature
           .getByText(/^atlas/i)
           .waitFor({ state: 'visible', timeout: 3000 });
-        const box = await signature.evaluate((el) => ({
-          overflow: el.scrollWidth - el.clientWidth,
-          bottom: el.getBoundingClientRect().bottom,
-        }));
+        const box = await signature.evaluate((el) => {
+          const { left, right, bottom } = el.getBoundingClientRect();
+          return {
+            left,
+            right,
+            bottom,
+            overflow: el.scrollWidth - el.clientWidth,
+          };
+        });
+        const action = await copy.evaluate((el) => {
+          const { left, right, top } = el.getBoundingClientRect();
+          return { left, right, top };
+        });
         expect(box.overflow, String(width)).toBeLessThanOrEqual(1);
-        if (!workspace) {
-          const top = await copy.evaluate(
-            (el) => el.getBoundingClientRect().top,
-          );
-          expect(box.bottom).toBeLessThanOrEqual(top);
-        }
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(Math.max(action.right, box.right)).toBeLessThanOrEqual(width);
+        expect(box.bottom <= action.top || box.right <= action.left).toBe(true);
         await copy.click({ trial: true, timeout: 3000 });
       }
       expect(errors).toEqual([]);
