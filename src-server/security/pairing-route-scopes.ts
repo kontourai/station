@@ -1289,6 +1289,14 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
   },
   {
+    id: '/api/usage-telemetry/installation:manage',
+    method: 'POST',
+    prefix: '/api/usage-telemetry/installation',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
     id: '/api/usage-telemetry/feedback:manage',
     method: 'POST',
     prefix: '/api/usage-telemetry/feedback',
@@ -5470,6 +5478,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/memory/:id' },
     { method: 'PUT', path: '/api/projects/:slug/memory/:id' },
     { method: 'DELETE', path: '/api/projects/:slug/memory/:id' },
+    // Current people only. The learning owner checks Project and source Task access.
+    { method: 'GET', path: '/api/projects/:slug/learning/published/lessons' },
     // This Station's Project-scoped learning records and canonical sources.
     // Intents change owner lifecycle state, not execution/installation grants;
     // POST source/evidence reads conservatively retain the operate tier.

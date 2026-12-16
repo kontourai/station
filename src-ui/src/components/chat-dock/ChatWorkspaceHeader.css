@@ -84,7 +84,8 @@
   gap: var(--k-space-1);
   min-inline-size: 0;
   padding-inline: var(--k-space-1);
-  font-weight: 600;
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-strong);
 }
 
 .chat-workspace-header[data-mobile] .chat-workspace-header__title {
@@ -200,4 +201,8 @@
 .chat-workspace-header__child .child-chat-trail__segment:last-child {
   flex: 0 1 auto;
   font-weight: 600;
+}
+
+.chat-workspace-header__title-zone[data-fold-split="vertical"] > * {
+  max-inline-size: var(--fold-split-start);
 }

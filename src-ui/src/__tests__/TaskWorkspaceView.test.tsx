@@ -816,6 +816,7 @@ describe('TaskWorkspaceView', () => {
       const header = screen.getByRole('region', { name: 'Linked work item' });
       expect(useTaskWorkItemQuery).toHaveBeenCalledWith('task-alpha');
       const link = within(header).getByRole('link', { name: ref });
+      expect(link.querySelector('[data-tracker="GitHub"]')).toBeTruthy();
       expect(link.getAttribute('href')).toBe(
         'https://github.com/acme/widgets/issues/42',
       );
@@ -1202,6 +1203,13 @@ describe('TaskWorkspaceView', () => {
         mandate: {
           ruleId: 'rule-1',
           ruleName: 'Diagnose',
+          teamRun: {
+            ownerName: 'Jo',
+            reviewerName: 'Mira',
+            maxStartsPerHour: 3,
+            maxActivePerRule: 1,
+            maxConcurrentActions: 2,
+          },
           sourceId: 'source-1',
           episodeId: '42',
           policyFingerprint: 'a'.repeat(64),
@@ -1225,6 +1233,12 @@ describe('TaskWorkspaceView', () => {
             agentId: 'agent-alpha',
             instructions: 'Diagnose the failing run.',
             budget: { maxTurns: 2, maxTokens: 1000, maxWallRuntimeMs: 60000 },
+            responsibility: {
+              team: 'Platform',
+              portableProjectId: 'shared-alpha',
+              owner: { principalId: 'human:deployment:jo', revision: 1 },
+              reviewer: { principalId: 'human:deployment:mira', revision: 1 },
+            },
             steps: [
               {
                 id: 'look',
@@ -1254,6 +1268,7 @@ describe('TaskWorkspaceView', () => {
     expect(screen.queryByTestId('automation-step-choices')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.queryByTestId('automation-step-list')).toBeNull();
+    expect(screen.queryByText('Mira')).toBeNull();
     expect(screen.queryByTestId('automation-step-choices')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open it' })).toBeNull();
   });
@@ -1284,6 +1299,10 @@ describe('TaskWorkspaceView', () => {
     const block = screen.getByRole('region', { name: 'Started by automation' });
     expect(within(block).getByRole('button', { name: 'Open it' })).toBeTruthy();
     expect(within(block).getByText('Step 1 of 2')).toBeTruthy();
+    expect(within(block).getByText('Mira')).toBeTruthy();
+    expect(within(block).getByText('Jo')).toBeTruthy();
+    expect(within(block).getByText('Platform')).toBeTruthy();
+    expect(within(block).getByText(/3 starts per hour/)).toBeTruthy();
     // A run in steps answers in text: no approval posture is claimed.
     expect(
       within(block).getByText('None: answers in text, no tools'),

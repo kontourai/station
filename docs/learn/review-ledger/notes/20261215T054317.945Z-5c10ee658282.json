@@ -1,0 +1,19 @@
+{
+  "revision": "324da9b94997254ab6fbced2740da5647910a731",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified that the Gallery attribution step passes the requested screens to the base judge, which checks both the selection and actual capture records. Explicit reruns request all screens.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The Gallery clarification matches the base judge and explicit rerun behavior. The cited local verification, performance, fixture and release guidance remains unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The Gallery clarification matches the base judge and explicit rerun behavior. The cited local verification, performance, fixture and release guidance remains unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The Gallery clarification matches the base judge and explicit rerun behavior. The cited local verification, performance, fixture and release guidance remains unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The Gallery clarification matches the base judge and explicit rerun behavior. The cited local verification, performance, fixture and release guidance remains unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The Gallery clarification matches the base judge and explicit rerun behavior. The cited local verification, performance, fixture and release guidance remains unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The Gallery clarification matches the base judge and explicit rerun behavior. The cited local verification, performance, fixture and release guidance remains unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

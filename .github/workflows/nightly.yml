@@ -62,7 +62,7 @@ jobs:
 
   station-weight:
     needs: [test-gate]
-    if: ${{ needs.test-gate.outputs.source_sha == github.sha }}
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs.test-gate.result == 'success' && needs.test-gate.outputs.source_sha == github.sha }}
     permissions: { contents: read }
     uses: ./.github/workflows/station-weight.yml
     with:

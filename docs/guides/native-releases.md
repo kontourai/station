@@ -234,7 +234,7 @@ when the gated SHA is the workflow event SHA.
 Phase one, `nightly-native-stage.yml`, needs the source usability gate: it reserves the cohort
 identity, then stages a signed Android AAB (arm64-v8a only, #1456), notarized
 macOS downloads, a Windows NSIS installer with a mandatory Tauri updater signature
-(Authenticode is optional for Nightly), one shared desktop
+(Authenticode is optional for Nightly), Linux x86_64 packages and a signed AppImage, one shared desktop
 manifest, and the signed, audited iOS package (#1454)
 as run artifacts with content-bound stage receipts. It performs no product publication: no Play upload, release asset, rolling
 tag move, TestFlight upload or deploy-ledger write. It does create the immutable
@@ -247,13 +247,13 @@ ref, saved only from `main`, #1455).
 Phase two, `nightly-native-cohort.yml`, needs the exact-SHA source usability gate and phase one, and receives the reserved identity as
 inputs. It admits the staged bytes against their stage receipts, creates the
 promotion fence, and then publishes **per platform** (#1774): Android (Play
-internal), the shared macOS/Windows desktop prerelease, and the already-audited iOS package
+internal), the shared macOS, Windows and Linux desktop prerelease, and the already-audited iOS package
 (`testflight-delivery.yml` in `delivery: upload` mode, which never rebuilds)
 each run from that one admission and fence, in parallel, and none of them
 waits on or is withheld by another provider's outcome. The desktop publisher
-waits for both desktop builds, verifies their version-specific uploads, then
-replaces `latest.json` last. It records separate macOS and Windows claims for
-that one provider operation; the two desktop outcomes must agree. The Android
+waits for all three desktop builds, verifies their version-specific uploads, then
+replaces `latest.json` last. It records separate macOS, Windows and Linux claims for
+that one provider operation. All desktop outcomes must agree. The Android
 job records its own provider claim — `reported_success` from a provider readback, or `unknown`
 with the run reference when its provider step did not succeed — as a
 per-platform state artifact. The Play readback
@@ -294,13 +294,13 @@ Four Nightly runs (43418305981, 43530636495, 44019513466 and 44705853565) went
 red because a single 15 s attempt stalled after a committed upload.
 
 The protected verifier (`protected-finalize`) runs whenever at least one of
-Android or the shared desktop release published. It joins all three platform
+Android or the shared desktop release published. It joins the Android and shared desktop
 state files into one
 verification candidate (a platform that never retained its state is joined as
 an explicit `unknown` claim, never inferred), observes the provider of every
 platform that reported success — Play track and AAB identity for Android;
-release assets, rolling tag, both updater signatures and the shared manifest
-for macOS/Windows, plus the attested Windows signing and payload receipt — and
+release assets, rolling tag, all three updater signatures and the shared manifest
+for macOS, Windows and Linux, plus the attested Windows signing and payload receipt — and
 emits the attested final receipt. That receipt's `state` is derived from what
 was observed: `complete` when every required platform was verified as
 published, `partial` when only a subset was, and its `platforms` map names
@@ -462,9 +462,9 @@ release deadline; notarization acceptance, staple validation and Gatekeeper
 assessment remain required before artifact admission.
 
 The independently published CLI remains outside this cohort. The Nightly
-Android, macOS, and Windows matrix cells carry `requiredForPromotion: true` and the
+Android, macOS, Windows and Linux matrix cells carry `requiredForPromotion: true` and the
 `per-platform-native-cohort` availability policy; these are invariants
-`scripts/release-platform-matrix.mjs` asserts for those three cells so a matrix
+`scripts/release-platform-matrix.mjs` asserts for those four cells so a matrix
 edit cannot silently demote a required platform, not properties the cohort derives at
 run time. This is only an available configured subset, and fleet/CLI
 completion remains `NOT_VERIFIED`.
@@ -665,7 +665,7 @@ belongs in the maintained post-init helper/template and its regeneration tests.
 ## Linux AppImage runtime layout
 
 The Linux desktop overlay normally puts the bundled Station server, seed data,
-schemas, and Node dependencies under `usr/lib/Station`. That layout remains
+schemas, and Node dependencies under the application directory in `usr/lib`. That layout remains
 the `.deb` and `.rpm` contract. AppImage is deliberately different: linuxdeploy
 walks `usr/lib` and invokes `ldd` while constructing its AppDir, which is not
 safe for the staged vendor executables in the Node dependency tree.
@@ -692,8 +692,15 @@ archive, license and separate macOS Node signature. The
 refuses missing or over-budget runtime inputs. That is packaging evidence,
 not proof that the current AppImage can start or execute a staged Agent.
 
-Tauri constructs and signs the final AppImage and then produces the updater
-archive and signature. Station deliberately selects Tauri's `v1Compatible`
+Nightly and tagged GitHub Releases include x86_64 `.deb` (Ubuntu/Debian),
+`.rpm` and AppImage downloads. Install a newer package to update a DEB or
+RPM installation. Nightly signs the AppImage itself for the Tauri v2 updater.
+The Nightly website links use `station-nightly-linux-x86_64` with the
+`.deb`, `.rpm` and `.AppImage` extensions. The updater uses immutable
+versioned names. CI extracts all three packages and checks their embedded
+build identities against the same source revision.
+
+Tagged releases use Tauri's `v1Compatible`
 updater mode because the cross-platform release inventory is archive-based
 (`.app.tar.gz`, `.msi.zip`, and `.AppImage.tar.gz`, each with its signature).
 Changing that mode requires migrating the workflow, inventory schema,
@@ -908,9 +915,9 @@ provisioning, keystore, updater-key, or store credential files.
 The tag workflow fails closed when a required credential is absent. It verifies
 macOS code signing and the notarization staple, Windows Authenticode when it is
 configured, Android APK/AAB signatures, and Tauri updater signatures before
-inventory assembly. An unsigned APK, IPA, macOS or Linux desktop bundle, or
-updater is never uploaded as a distributable release asset; the Windows MSI is
-the one recorded exception above. Tagged Android releases require the configured
+inventory assembly. The Linux DEB and RPM are standalone downloads with
+release checksums and provenance. They carry no Tauri updater signature or
+distribution repository signature. Tagged Android releases require the configured
 keyless Play path and fail closed if signing retrieval or upload fails; the
 Nightly staging also fails when its required signing setup is absent.
 Stable and Nightly TestFlight upload is required and fail-closed once a

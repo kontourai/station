@@ -392,7 +392,7 @@ The resolver validates its profile and exact-source reuse without waiting on
 an occupancy snapshot. `release-pipeline.mjs observe` remains available as a
 single diagnostic inventory of configured repositories; its output explicitly
 reports observed headroom, not admission. An API error fails the observation,
-with no retry loop or work allocation. Native staging starts Android, macOS
+with no retry loop or work allocation. Native staging starts Android, Linux, macOS
 and Windows from the same cohort plan. iOS waits for the macOS job to finish,
 so one Nightly requests only one hosted macOS runner at a time. This adds the
 iOS build to the macOS critical path. Other workflows still compete for the
@@ -547,8 +547,9 @@ workflow run to the recorded removal and PR head. It reserves each of the
 two attempts in the app's report before calling GitHub. An app-origin enqueue
 can continue only when the app's report links it to the preceding automatic
 iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
-The job gives another merge group's iOS classifier one 90-second wait. A
-skipped iOS build leaves room for the retry. An active iOS build, unresolved
+While another merge group is classifying iOS changes, the job checks again
+after 30, 60 and 90 seconds. Both eligibility checks share the three-minute
+wait budget. A skipped iOS build leaves room for the retry. An active iOS build, unresolved
 classification, or existing app queue entry skips the retry for this removal.
 Read the report before requeuing manually. Convert the PR to draft to opt out.
 

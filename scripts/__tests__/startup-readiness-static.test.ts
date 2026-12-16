@@ -312,10 +312,10 @@ describe('desktop startup readiness static boundary', () => {
     const readinessManagement = lib.indexOf('app.manage(DesktopServerState {');
     const readinessSetup = lib.slice(
       readinessManagement,
-      lib.indexOf('tray::init(app.handle())?;', readinessManagement),
+      lib.indexOf('tray::init(app)?;', readinessManagement),
     );
     expect(readinessSetup).toContain(
-      'replay_native_startup_renderer_observations(app.handle());',
+      'replay_native_startup_renderer_observations(app);',
     );
     expect(lib).not.toContain('NATIVE_STARTUP_BOOTSTRAP_SCRIPT');
     expect(lib).not.toContain("invoke('renderer_startup_ready')");
@@ -401,7 +401,7 @@ describe('desktop startup readiness static boundary', () => {
     const readinessManagement = lib.indexOf('app.manage(DesktopServerState {');
     const replay = lib.lastIndexOf('replay_pending_main_window_activation(');
     const nativeRendererReplay = lib.lastIndexOf(
-      'replay_native_startup_renderer_observations(app.handle());',
+      'replay_native_startup_renderer_observations(app);',
     );
 
     expect(handler).toBeGreaterThanOrEqual(0);

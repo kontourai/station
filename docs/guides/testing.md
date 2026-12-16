@@ -258,6 +258,26 @@ Commit first, then run `npm run test:journeys:profile -- --samples=3`. `--allow-
 
 The workloads are a 10,000-turn corpus with bounded loaded windows and streaming updates, an authoritative two-conversation round trip, Home with 1,000 session records at desktop and mobile widths, multiline reply typing and clearing over a 400-turn transcript, and desktop files/task-context/editor navigation beside usable chat. Home navigation and subsequent composer typing have separate profiles. The initial Home phase awaits the four parsed session, Task, conversation-inventory and supported remote-session responses inside its measured callback, then checks the visible form and history row; its workload records `authoritativeReads: 4`. This includes those responses, not universal downstream quiescence. Establish a fresh baseline rather than comparing it with historical initial-load captures that could end before all four responses arrived. Reply typing retains the existing frame-by-frame transcript-bottom and composer-seam assertions, 4x CPU throttle, video, and layout tracing. Do not compare that workload directly with unthrottled Home typing. The harness records its actual build mode and host/browser versions, plus observed long tasks and their blocking duration above 50 ms during the measured phase. These are journey diagnostics, not Lighthouse TBT or field INP. CPU profiles include idle time; use script/layout metrics and source maps to locate work. Heap allocation is sampled, not an exact allocation census. Storage counters cover the browser's synchronous Storage calls, not server filesystem I/O. Instrumentation adds overhead; compare like-for-like samples and use the established production reference performance contract for release claims.
 
+For a typing sample under load, run
+`npm run test:journeys:profile -- --ui-only --group=five-stream-typing --samples=3 --trace=off`.
+The 1600×1000 Chromium fixture sends 240 text deltas to each of five open
+conversations over the mock orchestration stream. One reader stays visible.
+Four rounds surround each of 60 keyboard presses, with a repeatable target
+interval of 200–300 ms. The journey checks the entire draft and opens each
+conversation to verify every numbered delta in order.
+
+`composerEchoMs` records the time from each trusted keydown to the first
+captured frame with a change in at least three composer pixel columns.
+That excludes an ordinary caret blink. Each probe retains the most recent
+frame before the browser keydown timestamp and up to six subsequent frames.
+A missing baseline, a moved composer or an echo missing within that window
+and before the next key invalidates the sample. The summary reports the
+median across runs of each run's nearest-rank p50 and p95, plus
+the slowest observed echo. Only the timings persist. Chromium screencasting
+and CPU profiling add overhead, and a captured frame can lag the actual
+paint. Compare matching runs. This measures a browser fixture and cannot
+qualify native display latency or live provider performance.
+
 The long-transcript and conversation-switch profiles opt into a quiet, open legacy `/events` feed. An empty-data `ping` on the orchestration stream must show Catching up before `orchestration:caughtUp` clears recovery through the production event parser. Both measured phases start after reconnecting, catching-up, unavailable and restored status pills disappear; switching checks settlement at each destination. Streaming also requires the rendered Working status before the first content delta. Receipts record `caughtUpMarkers: 1` and `keepaliveFrames: 1`; establish a fresh baseline rather than comparing these workloads with historical reconnect/catch-up captures. These are settled checkpoints, not proof of uninterrupted health between them. The fixture does not qualify real-server replay, multiplexed transport or reconnect behavior. Explicit outage scenarios keep their own recovery fixtures.
 
 Home also records a separate explicit-refresh phase at each width (`home-refresh` and `home-refresh-mobile`). It starts after the initial session, task, conversation-inventory and supported remote-session reads. The fixture keeps session identity, ordering and timestamps stable while changing a Recent work title and adding one Task. The measured action uses **Refresh recent work**, requires successful responses to requests issued after the actual click from all four sources, the new rendered title and Task, success feedback, and retained draft and refresh-control focus. A held Task-read failure checks that both rows and the draft remain usable while pending and after failure; recovery is checked afterward. Failure and recovery are outside the successful profile. This covers fixture-backed read/render behavior, not backend refresh latency, scroll retention or Inbox refresh.
@@ -465,7 +485,8 @@ publication fails; no source job or candidate is rerun by this handling.
 
 `Repo: Superseded PR checks` runs when `PR: CI` is requested and when a
 same-repository main-target PR closes merged. The merged-close path retires
-qualified optional delivery as described below. On a new CI request, it reads the
+qualified optional delivery as described below. It accepts the queue-only
+`Cold Home first paint` job on a PR only when GitHub reports it skipped. On a new CI request, it reads the
 current same-repository PR head and cancels queued, pending or running checks for older
 heads in CI, iOS, Windows, security, Gallery and Docs kit workflows. Each
 cancellation rechecks the PR head and run attempt. The PR-head path never cancels
@@ -541,9 +562,9 @@ which read a successful push run for the exact main SHA, keep working.
 `PR: Docs kit` has no push trigger: its merge-group run is a superset of a
 push run and nothing consumes a main-push result; the next merge-group run
 checks the whole corpus, including any commit that reached main outside the
-queue. `PR: Secret scan` keeps its push trigger: it has no merge-group run,
-it is the only scan of main's own history (including bot ledger commits that
-bypass the queue), and `Main: Health` tracks its main-push result.
+queue. `PR: Secret scan` scans the history reachable from the PR merge ref
+and again from the merge queue candidate. Its main-push scan also covers
+bot ledger commits that bypass the queue. `Main: Health` tracks that result.
 
 ### Scheduled workflow failures
 
@@ -667,7 +688,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`interactive-workspace-performance.yml`](../../.github/workflows/interactive-workspace-performance.yml) | Interactive Workspace Performance | **Tool: Interactive workspace performance** | manual dispatch. |
 | [`internal-testflight.yml`](../../.github/workflows/internal-testflight.yml) | Internal iOS TestFlight cohort | **Release: Internal TestFlight cohort** | manual dispatch. |
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
-| [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | issue events: opened, reopened, labeled; new comments on issues (pull-request comments skip at job level). |
+| [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
@@ -691,7 +712,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by tagged staging, protected release publication, manual npm publication and Stable TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
-| [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events; main pushes; manual dispatch. |
+| [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
 | [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events (dependency review; CodeQL only when the PR changes `.github/`, otherwise reported skipped); merge queue; UTC schedule: `11 9 * * *`; manual dispatch. |
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
@@ -978,6 +999,13 @@ hosted shard plan keeps every one. It does not see a path built from several seg
 substitution, a literal inside a longer string, or a suite under `tests/`, which
 a pull-request shard cannot run. For a path that also escalates, such as
 `Dockerfile`, the escalation is still reported and the named tests run beside it.
+Hosted planning also checks [inline browser fixtures](../../scripts/lib/dependency-change-scan.mjs)
+for literal imports starting with `./src-ui/src/` in UI `*.browser.test.ts(x)` files.
+A changed TypeScript component selects a fixture that imports it directly or
+through one intermediate module. Vite sees the fixture program as a string.
+This extra selection preserves normal related discovery and does not follow
+computed paths or longer chains inside the fixture.
+
 A fourth kind is derived per diff, from its base content: when a `package.json`
 dependency section or a `pnpm-lock.yaml` importer's resolved version changes
 for a sibling `@kontourai/*` package that is not a workspace package, the
@@ -1113,7 +1141,7 @@ by the `PR source admission` job (`scripts/pr-source-admission.mjs`) before the
 plan, shards and statics run, because it cannot merge and that work would be
 discarded. Only the job's explicit `admitted=false` output defers: mergeability
 still being computed, an API failure or the job failing to start admit the run.
-A deferred run fails `fast-checks` with the annotation naming the conflict. The
+A conflict fails `fast-checks` with an annotation naming the conflict. The
 pre-push hook warns about the same conflict before the push, against the
 `origin/main` the checkout last fetched (`scripts/prepush-main-conflict.mjs`);
 that `main` may be stale, so the warning never refuses a push. Merge `main`
@@ -1121,6 +1149,13 @@ that `main` may be stale, so the warning never refuses a push. Merge `main`
 the conflict without a head change, use "Re-run failed jobs" on the run: the
 source-policy publisher reads each run's newest attempt, so the rerun supersedes
 the deferred verdict. Merge-queue, dispatch and push runs never evaluate it.
+
+For same-repository Dependabot PRs, source admission also reads the lockfile
+and lifecycle approvals at the event's head SHA. A confirmed root version
+mismatch fails admission before the plan, shards and statics. Review the
+[dependency change](dependency-security.md#lifecycle-scripts-are-reviewed-capabilities)
+and push the correction. If the files are unavailable, normal checks run.
+Independent workflows can still start and enforce the frozen install checks.
 
 #### Heavy checks when armed
 
@@ -1161,20 +1196,30 @@ run's earlier decision. To roll back, set the variable to `every-push` or
 delete it; a head left pending by a cheap-only run needs one push or **Re-run
 all jobs**.
 
+Ready same-repository PRs also defer Gallery capture, Windows and native iOS
+work under `when-armed`. An armed push, arming event, `full-checks` on the
+event or an explicit platform rerun admits them. Arming refreshes these
+workflows even under `every-push`. To request early platform feedback after
+adding the label, push or rerun each workflow as well as `PR: CI`. The
+automation app's release PR retains its exception. The merge queue still
+runs the Windows floor and classifies native iOS inputs on every candidate.
+
+With deferral enabled, source approval also requires the latest Windows
+and iOS evidence for the same PR head on a compatible base. A skipped iOS
+build needs a successful base-controlled classification explicitly confirming
+no native inputs. Platform completions can wake the publisher if CI finishes
+first. It reads both platforms again before publishing. A verified head
+from before rollout keeps its prior approval until a new admission runs.
+
 The saving for `PR: CI` alone is modest: on the 2026-11-09 to 11-16 runs,
 roughly 350–480 runner-minutes a day (about 3,330 a week: 11,871 heavy minutes
 before arming, less a full run for each first arm and a cheap run for each
-re-arm), about 1.6% of daily runner time. The switch is meant to be turned on
-together with the Gallery, iOS and Windows adoptions of the same decision.
-Before turning it on, with it still off: arm one pull request and confirm a
+re-arm), about 1.6% of daily runner time. Before enabling deferral, with the switch still off, arm one pull request and confirm a
 `PR armed` run appears (GitHub delivered the event), then push to that armed
 pull request and confirm its `Decide whether the heavy checks run` step prints
 `pull_request.auto_merge populated`. Under `when-armed` an arming run's step
 prints which path it took: `head already verified: cheap`, `not verified:
-heavy` or `status unreadable: heavy`. A workflow whose own required check would skip before arming
-cannot adopt the switch by itself: a `skipped` required check passes, so the
-source policy must also hold the head until that check has run (see the
-decision script's header).
+heavy` or `status unreadable: heavy`.
 
 The browser step also defers PRs confined to docs, changesets and UI or
 shared test sources. Its base-controlled classifier defaults to running.
@@ -1632,7 +1677,7 @@ Full Windows Vitest parity
 remains failing closed under issue #1420; do not add exclusions or
 `continue-on-error` to relabel that gap green.
 
-Every synthesized merge-queue candidate runs that bounded floor. On ready
+Every synthesized merge-queue candidate runs that bounded floor. On admitted ready
 PRs, the base classifier can defer the duplicate Windows work for changes
 confined to docs, changesets and TypeScript or CSS in UI components, views
 and UI tests. This requires both a negative Windows classification and a
@@ -1998,7 +2043,11 @@ resolve at the caller's workflow commit, while `inputs.source_sha` continues to
 select only the application source being qualified.
 
 `.github/workflows/gallery-pr-check.yml` runs the same capture and exact diff
-on ready (non-draft) pull requests, in the same container (#2428, #3342). It
+on admitted ready pull requests, in the same container (#2428, #3342).
+Four FIFO groups, assigned by PR number modulo four, limit PR captures
+to four runners. Another PR in that group waits. Newer events on the same
+PR still supersede obsolete work. An explicit rerun captures all screens.
+Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
 stale merge base, and `refs/pull/N/merge` moves after the event), so a PR that
@@ -2079,6 +2128,12 @@ whole product through `./station start`, not just `src-ui/`. Review changed imag
 Rendered screens retain bounded browser errors in `capture.json` beside their
 UI audit, so a valid PNG with a failing product assertion keeps its runtime
 diagnostics. These errors do not change the capture or findings verdict.
+
+The PR and Nightly Gallery workflows skip Playwright trace recording for the
+screenshot project. Neither workflow publishes the trace. Local captures and
+full Playwright coverage still retain it on failure. The accessibility check
+keeps every violating node and requests less detail for other axe results.
+
 When an intentional change should become the new reference, download that
 hosted artifact and run `npm run screenshot:baseline -- --gallery=<download dir>`.
 Commit reviewed baseline updates separately; they are optional for a green
@@ -2087,13 +2142,13 @@ The baseline writer refuses a capture whose screen name is
 not a slug or whose file resolves outside the gallery directory, because for a
 fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
-of screens loading the changed UI components and styles using the
+of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
 the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
 selection, a failed selector and the `full-checks` label use all screens.
-A targeted failure stays red because main attribution requires a complete
-capture. Nightly captures all screens. A computed import the graph cannot
-follow can leave an affected screen out until Nightly.
+Attribution requires the exact requested set of screens and their capture
+records, including on a targeted run. Nightly captures all screens. A computed
+import the graph cannot follow can leave an affected screen out until Nightly.
 
 The check compares each composed PR against the composed baseline; landings that compose after a
 PR's last event are first captured by the next day's `Nightly: Gallery` on

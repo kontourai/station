@@ -24,9 +24,10 @@ function build(platform: string) {
     version,
     bytes,
     sha256: createHash('sha256').update(bytes).digest('hex'),
-    assetName: `station-${version}-${platform === 'darwin-aarch64' ? 'macos-aarch64.app.tar.gz' : 'windows-x86_64-setup.exe'}`,
+    assetName: `station-${version}-${platform === 'darwin-aarch64' ? 'macos-aarch64.app.tar.gz' : platform === 'linux-x86_64' ? 'linux-x86_64.AppImage' : 'windows-x86_64-setup.exe'}`,
     signature: signed,
-    platformSigningState: 'VERIFIED',
+    platformSigningState:
+      platform === 'linux-x86_64' ? 'NOT_APPLICABLE' : 'VERIFIED',
     updaterSigningState: 'VERIFIED',
   };
 }
@@ -35,7 +36,11 @@ const input = () => ({
   sourceSha,
   pubDate: '2026-09-09T00:00:00Z',
   notes: '## Features\n- New workspace tools',
-  builds: [build('darwin-aarch64'), build('windows-x86_64')],
+  builds: [
+    build('darwin-aarch64'),
+    build('windows-x86_64'),
+    build('linux-x86_64'),
+  ],
 });
 describe('Windows Nightly', () => {
   it('uses the shared Nightly versions with Tauri NSIS and per-user installation', () => {
@@ -62,20 +67,20 @@ describe('Windows Nightly', () => {
       ).toThrow();
     },
   );
-  it('assembles both platforms from the same verified source and version', () => {
+  it('assembles all desktop platforms from the same verified source and version', () => {
     expect(assembleNightlyDesktopManifest(input()).notes).toContain(
       'New workspace tools',
     );
     expect(
       Object.keys(assembleNightlyDesktopManifest(input()).platforms),
-    ).toEqual(['darwin-aarch64', 'windows-x86_64']);
+    ).toEqual(['darwin-aarch64', 'windows-x86_64', 'linux-x86_64']);
   });
   it('publishes Windows without Authenticode while still requiring updater and macOS signing', () => {
     const candidate = input();
     candidate.builds[1].platformSigningState = 'NOT_SIGNED';
     expect(
       Object.keys(assembleNightlyDesktopManifest(candidate).platforms),
-    ).toEqual(['darwin-aarch64', 'windows-x86_64']);
+    ).toEqual(['darwin-aarch64', 'windows-x86_64', 'linux-x86_64']);
     candidate.builds[1].updaterSigningState = 'NOT_VERIFIED';
     expect(() => assembleNightlyDesktopManifest(candidate)).toThrow();
     candidate.builds[1].updaterSigningState = 'VERIFIED';
@@ -93,6 +98,13 @@ describe('Windows Nightly', () => {
     Object.assign(candidate.builds[1], { [field]: 'wrong' });
     expect(() => assembleNightlyDesktopManifest(candidate)).toThrow();
   });
+  it('refuses unsigned Linux updates', () => {
+    const candidate = input();
+    candidate.builds[2].updaterSigningState = 'NOT_VERIFIED';
+    expect(() => assembleNightlyDesktopManifest(candidate)).toThrow(
+      'signatures',
+    );
+  });
   it('rejects missing, duplicate, or unversioned builds', () => {
     const candidate = input();
     expect(() =>
@@ -104,7 +116,7 @@ describe('Windows Nightly', () => {
     expect(() =>
       assembleNightlyDesktopManifest({
         ...candidate,
-        builds: [candidate.builds[0], candidate.builds[0]],
+        builds: [candidate.builds[0], candidate.builds[0], candidate.builds[2]],
       }),
     ).toThrow();
     candidate.builds[1].assetName = 'station-nightly-windows-x86_64-setup.exe';
@@ -164,10 +176,10 @@ it('requires attested Windows signature, payload and packaged provenance facts',
 it('binds the Windows feed entry to the same version and updater signature', () => {
   const manifest = assembleNightlyDesktopManifest(input());
   expect(() =>
-    assertWindowsNightlyManifest(manifest, version, Buffer.from(signed)),
+    assertWindowsNightlyManifest(manifest, version, Buffer.from(signed), true),
   ).not.toThrow();
   expect(() =>
-    assertWindowsNightlyManifest(manifest, version, Buffer.from('wrong')),
+    assertWindowsNightlyManifest(manifest, version, Buffer.from('wrong'), true),
   ).toThrow();
   Object.assign(manifest.platforms, {
     'windows-x86_64': {
@@ -176,6 +188,6 @@ it('binds the Windows feed entry to the same version and updater signature', () 
     },
   });
   expect(() =>
-    assertWindowsNightlyManifest(manifest, version, Buffer.from(signed)),
+    assertWindowsNightlyManifest(manifest, version, Buffer.from(signed), true),
   ).toThrow();
 });

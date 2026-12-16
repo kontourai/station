@@ -250,7 +250,27 @@
 
     "src-desktop/src/profile_process_identity.rs",
 
-    "scripts/__tests__/desktop-client-package.test.ts"
+    "scripts/__tests__/desktop-client-package.test.ts",
+
+    "scripts/lib/windows-runtime-installer.mjs",
+
+    "scripts/lib/windows-runtime-check.cjs",
+
+    "src-desktop/nsis-hooks.nsh",
+
+    "scripts/__tests__/desktop-host-installer.test.ts",
+
+    "scripts/build-desktop-host-installer.mjs",
+
+    "scripts/desktop-host/entry.ts",
+
+    "scripts/desktop-host/installer.ts",
+
+    "src-desktop/src/managed_host.rs",
+
+    "src-desktop/tauri.managed.conf.json",
+
+    "config/portable-server-node-runtime.json"
   ],
 
   "checks": [

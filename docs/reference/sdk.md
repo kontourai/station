@@ -2275,10 +2275,19 @@ request and no data. Query keys include exact API base and authority epoch;
 authority changes fence delayed responses through the existing credential
 resolver. Cached snippets are hidden until a fresh successful read, and while
 refetching or after failure; they never authorize opening. `unifiedSearchQueries`
-exposes the same scoped key for explicit invalidation. Only personal Tasks and authorized indexed messages are
-searched; hosted Task reads are restricted until a tenant-owned Task store is
-composed. Files, receipts, external projections and arbitrary plugin sources
-are not supported by this initial runtime composition.
+exposes the same scoped key for explicit invalidation. The default sources are
+personal Tasks and authorized indexed messages. Hosted Task reads are restricted
+until a tenant-owned Task store is composed.
+
+Include `session` in `filters.kinds` to search for chats by linked pull request.
+The `station.linked-pull-requests` source requires **Pull request agent feedback**
+on a personal Station. It checks up to 500 recent history rows and returns up
+to eight chats. A partial source means the search or result window was limited.
+For these results the `station-resource` intent's `resourceId` is the conversation
+ID. Use `resolveConversationOpen` from `@kontourai/station-sdk/conversation-open`
+with the captured request scope to resolve the current Session before opening.
+Older hosts can omit this source. Files, receipts, external projections and
+arbitrary plugin sources remain outside this search.
 
 The [SDK parser](../../packages/sdk/src/client/unified-search.ts),
 [HTTP routes](../../src-server/routes/search.ts),
@@ -4509,7 +4518,15 @@ frame.
 
 ### `AutoSelectModal`
 
-Keyboard-navigable search/select modal.
+The picker keeps focus in the search field as you use the arrow keys. Enter
+chooses the highlighted result. Give each item a stable, unique `id` so the
+highlight follows that item when the results change order. If the item
+disappears, the picker highlights the first match. Loading disables selection.
+
+Pass an `error` element with a retry action for a failed read. Once loading
+finishes, the picker shows it above any retained results or in place of the
+empty message when there are no items. A search that hides every retained
+result still offers **Clear search**.
 
 ```tsx
 interface AutoSelectItem<T = any> {
@@ -4530,6 +4547,7 @@ interface AutoSelectModalProps<T = any> {
   items: AutoSelectItem<T>[];
   loading?: boolean;
   emptyMessage?: string;
+  error?: ReactNode;
   onSelect: (item: AutoSelectItem<T>) => void;
   onClose: () => void;
   renderIcon?: (item: AutoSelectItem<T>) => ReactNode;
@@ -5588,6 +5606,18 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
+- With the personal **GitHub issue import** preview enabled, pass
+  `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
+  The separate query key returns `githubIssues` with up to 20 open issues,
+  `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent
+  `githubIssues` means the host did not offer import. Ordinary provider reads
+  keep their original response and polling behavior.
+- Pass `githubIssueImport: true` with the exact `workItemRef` on direct import
+  or when accepting a shaping proposal. Check `useSessionRelationsQuery` for
+  `shapingIssueRef` first. When the proposal omits or changes that source,
+  ask whether to link the original or omit both import fields. The host rechecks
+  the Project origin and current open issue. Normal board starts still require
+  ready queue membership.
 - `startTaskFromWorkItem` and `useStartTaskFromWorkItemMutation` call
   `POST /api/tasks/from-work-item` and resolve `{ task, existing, briefSaved }`;
   when the open Task is in another Project, `task` is only `{ id, projectId }`
@@ -8098,8 +8128,13 @@ update functions name. Rule functions take `AutomationDispatchRuleInput`
 (`dispatch-task` only); sources are disabled `github-poll` sources
 (`AutomationPollSourceInput`).
 
-Reads need a management caller; every change is refused unless the operator
-makes it in person (never an agent session). Everything except the disable and
+Use the local Project ID for an assigned
+[team rule](../user/automations.md#assign-recurring-triage-to-a-team).
+The optional `teamRuns` map on the rule list gives current names and limits
+by rule ID. All calls need management access. For a stepped rule with
+`action.responsibility`, only the assigned reviewer can answer from a
+current direct deployment session. The operator must make every other
+change in person. Everything except the disable and
 delete functions needs **GitHub automation observations** in Feature previews.
 A `StationHttpError` preserves the server's code: `feature_preview_disabled`
 with its Settings link, `automation_not_found` for a missing rule, source or
@@ -8159,6 +8194,15 @@ prepare the source and review the available result. Pass its `ref` as
 for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
+
+Set `publishToProject: true` on both the standing Task proposal and the
+activation intent for member publication. Omit it on both for operator-only
+guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
+list readable revisions. Pass a returned `ref` in place of `undefined` to
+open it. Only `selected` contains wording. A changed Project or substituted
+reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
+selected?)` rechecks on mount, focus and every 30 seconds while active,
+clears the result after a failed read and sets zero inactive retention.
 
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host

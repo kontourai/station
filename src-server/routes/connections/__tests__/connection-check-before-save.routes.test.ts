@@ -783,6 +783,47 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
     expectNoneOfItsOwnWords(text);
   });
 
+  test('a saved provider keeps transport details out of discovery, test and receipt', async () => {
+    const { app, providerService, service } = buildApp([
+      {
+        id: 'stored',
+        name: 'Saved provider',
+        type: 'openai-compat',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { baseUrl: LAN, apiKey: GOOD_KEY },
+      },
+    ]);
+    providerService.checkHealth.mockResolvedValue(false);
+    const outbound = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(networkFailure('ENOTFOUND'));
+    const view = await json(await app.request('/stored'));
+    expect(outbound).toHaveBeenCalled();
+    expect(view.data.readinessEvidence.check).toMatchObject({
+      source: 'catalog-discovery',
+      status: 'unreachable',
+    });
+    expectNoneOfItsOwnWords(JSON.stringify(view));
+
+    const response = await app.request('/stored/test', { method: 'POST' });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expectNoneOfItsOwnWords(text);
+    const result = JSON.parse(text).data;
+    expect(result.healthy).toBe(false);
+    expect(result.reason).toBe(
+      'The address could not be found. Check the host name in the address.',
+    );
+    const receipt = service.getModelConnectionCheck('stored');
+    expect(receipt).toMatchObject({
+      source: 'explicit-test',
+      status: 'unreachable',
+      reason: result.reason,
+    });
+    expectNoneOfItsOwnWords(JSON.stringify(receipt));
+  });
+
   test('only the documented fields leave the route on a failure', async () => {
     const { body } = await checkAgainst(() => {
       throw networkFailure('ENOTFOUND');

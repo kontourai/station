@@ -11,6 +11,7 @@ import {
 } from '../../services/orchestration/orchestration-session-state.js';
 import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
 import { PROJECT_TASK_ROOM_RUNTIME_MIGRATION } from './006-project-task-room-runtime.js';
+import { CONVERSATION_SESSION_LINEAGE_MIGRATION } from './010-conversation-session-lineage.js';
 import { ensureTurnBoundarySequenceFence } from './014-turn-boundary-sequence-fence.js';
 import { ensureTurnDedupInputDigest } from './015-turn-dedup-input-digest.js';
 import { ensureConversationHistoryTitleSourceColumn } from './025-conversation-history-title-source.js';
@@ -1549,22 +1550,20 @@ export function upgradeOrchestrationSchema(
     () => {
       db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
       db.exec(PROJECT_TASK_ROOM_RUNTIME_MIGRATION);
+      db.exec(CONVERSATION_SESSION_LINEAGE_MIGRATION);
     },
     () => {
       // A ledger records what ran, not whether a subsequent repair or table
       // rebuild silently removed the triggers used to authorize snapshots.
       const triggers = new Set(
         db
-          .prepare(
-            "SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name IN ('provider_session_state','orchestration_events')",
-          )
+          .prepare("SELECT sql FROM sqlite_schema WHERE type='trigger'")
           .all()
           .map((row) => row.sql),
       );
-      for (const sql of [
-        ...ORCHESTRATION_UPGRADES[1].statements,
-        ...ORCHESTRATION_UPGRADES[2].statements,
-      ]) {
+      for (const sql of ORCHESTRATION_UPGRADES.flatMap((step) => [
+        ...step.statements,
+      ])) {
         if (
           sql.startsWith('CREATE TRIGGER') &&
           !triggers.has(sql.replaceAll('\r\n', '\n').trim())

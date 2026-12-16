@@ -65,6 +65,14 @@ const SCOPES = [
   ],
   [
     'nightly-native-stage.yml',
+    'stage-linux',
+    'Build the exact reserved Linux version',
+    NIGHTLY,
+    'STATION_CHANNEL',
+    'nightly',
+  ],
+  [
+    'nightly-native-stage.yml',
     'stage-windows',
     'Build the exact reserved Windows version',
     NIGHTLY,

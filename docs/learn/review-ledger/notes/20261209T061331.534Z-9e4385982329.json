@@ -1,0 +1,11 @@
+{
+  "revision": "e609125b01753eab4ab3c583a98928861250d47f",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Added 'Use a custom frontend in the desktop app'. Checked each claim against src-desktop/src/custom_frontend.rs and its wiring in lib.rs and desktop_companion.rs: View menu items exist only in the macOS menu; offered only for nightly/dev channels, !tauri::is_dev(), and no managed policy (managed_update_policy::installed_anywhere); the folder is read into memory and served from that copy; links are refused; index.html is required; the record is custom-frontend.json in app_config_dir; launch starts bundled and loads only after confirmation with the same canonical path and digest; csp_hashes are empty for a custom build and Tauri's set_csp still replaces nonce tokens. Covered by the custom_frontend unit tests, including one through Tauri's AssetResolver. Native menu and dialog behavior is not yet observed on an installed build.","inputs":["docs/guides/development.md","src-desktop/src/custom_frontend.rs"]},
+
+    {"path":"SECURITY.md","note":"Added the custom frontend trust statement. Checked that only native menu items and dialogs in src-desktop/src/custom_frontend.rs choose or clear the frontend (no Tauri command, server route, Station Control tool or CLI action was added), and that SwitchableAssets serves only the approved in-memory build.","inputs":["SECURITY.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Added the custom frontend CSP sentence. Checked against tauri 2.12.1 manager::set_csp/get_asset (CSP header built per response from the asset provider's csp_hashes plus nonce replacement) and SwitchableAssets::csp_hashes, and the resolver test. The menu change in desktop_companion.rs only appends View items on macOS when offered; Windows and Linux still have no application menu, as this guide states.","inputs":["docs/guides/desktop-build.md","src-desktop/src/desktop_companion.rs","src-desktop/src/lib.rs","src-desktop/src/custom_frontend.rs"]}
+  ]
+}

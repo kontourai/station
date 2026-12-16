@@ -22,8 +22,8 @@ import {
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
-import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
+import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
@@ -445,7 +445,7 @@ function MobileInboxPanelImpl({
             activeChatSessionId={activeChatSessionId}
             now={now}
             agents={agents}
-            workFacts={workFacts}
+            workFacts={controller.rowFacts}
             gitLocationByThreadId={gitLocationByThreadId}
             projectAccentBySlug={projectAccentBySlug}
             projectNames={scope.projectNames}

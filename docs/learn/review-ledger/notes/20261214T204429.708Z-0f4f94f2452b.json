@@ -1,0 +1,7 @@
+{
+  "revision": "3780c7b4a536e086d372dd6f0ab32e4afbb83c86",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the Work map read of open PR waits against delivery and recovery. The query joins existing watch and owner rows and omits cancelled and closed waits. Original-turn settlement, four-runner scheduling, and local deadline priority are unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts","src-server/services/orchestration/delegation-result-delivery.ts"]}
+  ]
+}

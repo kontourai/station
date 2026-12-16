@@ -59,11 +59,14 @@ name: "PR: iOS build"
 #
 # Draft pull requests, and the same-repository release PR the automation app
 # regenerates on every main push, do not build on PR events (see the build
-# job's `if`). Marking a draft ready for review (`ready_for_review`) builds
-# it; both still build in the merge queue.
+# job's `if`). Ready PRs follow the arming policy below. Both still
+# use the native classifier in the merge queue.
+# In when-armed mode a same-repo ready PR waits for arming, full-checks
+# or an explicit rerun. Required platforms are verified by the source
+# publisher. Arming refreshes the PR run even in every-push mode.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, auto_merge_enabled]
   merge_group:
     branches: [main]
     types: [checks_requested]
@@ -87,6 +90,7 @@ concurrency:
 
 jobs:
   classify:
+    if: github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     outputs:
@@ -146,6 +150,10 @@ jobs:
               ;;
           esac
 
+      - name: Confirm no native iOS inputs
+        if: steps.relevance.outputs.relevant == 'false'
+        run: echo "Native iOS build not required by the trusted classifier"
+
   build-ios-verification:
     needs: classify
     # On PR events only, a draft and the automation app's same-repository
@@ -161,7 +169,7 @@ jobs:
     # an unknown answer builds, as everywhere else in this workflow. It is not
     # `always()`, which would also start a 25-minute build in a run that was
     # cancelled (a superseded PR head, a dropped merge group).
-    if: "!cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true') && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]')))"
+    if: "!cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true') && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))"
     # One running plus one pending post-merge build on main; a newer push
     # replaces the pending one and never cancels the running one. A job whose
     # `if` is false never joins the group. Every other event gets a group of

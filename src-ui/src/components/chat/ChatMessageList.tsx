@@ -166,6 +166,7 @@ const loadTurnBrowser = () =>
   }));
 
 interface ChatMessageListProps {
+  followUpEnabled?: boolean;
   recordAgents?: ReturnType<typeof useAgents>;
   externalScrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   preserveReading?: boolean;
@@ -502,6 +503,7 @@ function TranscriptRowContent({
 }
 
 function ChatMessageListComponent({
+  followUpEnabled,
   externalScrollContainerRef,
   preserveReading = false,
   sendMessage,
@@ -2903,6 +2905,7 @@ function ChatMessageListComponent({
       pendingApprovalCount: waitingApprovalCount,
       activityShownElsewhere: statusShownElsewhere,
       foldSettledWork: true,
+      followUpEnabled,
       // The server's open turn decides liveness (`isTurnStreamLive`), so it
       // also names the live turn; `openTurnId` is the pre-record fallback.
       liveTurnId: turnLive
@@ -2923,6 +2926,7 @@ function ChatMessageListComponent({
       activeSession.conversationId,
       callerContinue,
       callerStartChat,
+      followUpEnabled,
       activeSession.isThinking,
       waitingApprovalCount,
       statusShownElsewhere,

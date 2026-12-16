@@ -175,15 +175,49 @@ permissions again. The owning connection checks the latest event sequence
 for each selected thread. Only changed threads need another projection.
 The request can reuse raw inventory rows while their revision still matches.
 
+Session lists also read [listing facts](../../../src-server/services/orchestration/session-listing-facts.ts)
+in the projection transaction. These include conversation lineage and first
+prompts, draft and receipt state, open requests, child history needed for
+cold reconstruction, owned activity, pending cascade stops and wake-ups.
+A receipt or schedule can change without appending an event. Each listing
+therefore takes a new snapshot even if every projection is cached. The
+service rechecks the selection, inventory revision and event sequences
+before applying the result. It resolves local adapter bindings at delivery.
+Agent run lists skip the extra queries.
+
+[Conversation history](../../../src-server/services/orchestration/conversation-history-read-service.ts)
+uses the same worker. It first [ranks rows](../../../src-server/services/orchestration/conversation-history-query.ts)
+by owner, tenant, Environment and conversation. The service hydrates the
+persisted Session once per row, checks live access and selects the readable
+conversations. The worker then reads provider and model history, owned work
+and the latest 1,000 events per selected Session, including archived tails.
+It runs the [same lifecycle and model fold](../../../src-server/services/orchestration/session-summary-facts.ts)
+as full summaries. Only summary fields and activity observations return.
+History skips lifetime event counts and workspace folder classification.
+
+A cold activity projection follows the whole conversation so a long turn
+can remain active even after its start leaves the tail. The writer checks
+each cold Session's latest sequence before installing that observation.
+Only stale observations need another read. The service observes live
+answerability, yields between rows and rechecks access before delivery.
+Changes to history membership, owner, tenant, Agent binding or Session
+lineage advance the inventory revision. A changed revision or personal
+owner set discards the page. Ordinary message counts can advance during
+the read. [History tests](../../../src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts)
+cover these races, cursor order, archived reads and cancellation.
+
 The [queue](../../../src-server/services/orchestration/session-inventory-reader.ts)
-admits 64 consumers and combines identical requests. Aborting one request
+admits 64 consumers. Identical inventory and projection-only requests can
+share a read. Listing facts and history reads belong to a single request. Aborting one request
 leaves the others active. The last cancellation, a ten-second active read
 timeout or closing the store stops the worker. A failed read propagates to
 the caller. The next read can start a new worker.
 
 In-memory databases and operations inside an existing transaction use
-the owning connection. Indexed freshness checks, attachment hydration,
-lineage and other summary reads, and writes still run on the serving thread.
+the owning connection. The serving thread retains indexed freshness
+checks, attachment hydration, live authorization, initialization of the
+schedule store and writes. Retention decisions still use a transaction on
+the owning connection.
 
 ### Upgrading the orchestration database
 
