@@ -169,7 +169,8 @@ jobs:
         env:
           STATION_REAL_SPEECH: '1'
         run: |
-          export STATION_REAL_SPEECH_EVIDENCE="$(mktemp "$RUNNER_TEMP/speech.XXXXXX")"
+          STATION_REAL_SPEECH_EVIDENCE="$(mktemp "$RUNNER_TEMP/speech.XXXXXX")"
+          export STATION_REAL_SPEECH_EVIDENCE
           npm run test:focused -- src-server/services/transcription/__tests__/sherpa-transcriber.real.test.ts
           jq -es 'map(.kind) == ["download", "short", "long"] and
             .[1].result.status == "transcribed" and .[2].result.durationMs >= 600000' "$STATION_REAL_SPEECH_EVIDENCE"
