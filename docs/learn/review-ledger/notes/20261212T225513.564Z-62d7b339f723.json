@@ -1,0 +1,51 @@
+{
+  "revision": "a19c98f1f12524af92fe8778e87235402562d2ea",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Reviewed serve argument parsing, origin and credential binding, per-target dispatch and setup. Checked the two-profile examples against the mixed control and search tests and the CLI subprocess with distinct keyring entries. The separate Session lease still requires local owner proof.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/conversation-mcp.test.ts","packages/cli/src/commands/conversation-mcp.ts","packages/cli/src/commands/mcp-clients.ts","packages/cli/src/help.ts","src-ui/src/views/station/ConversationMcpSetup.tsx","packages/cli/src/commands/conversation-mcp-targets.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the generated pairing command and --include spelling against the Devices panel and serve parser. The app launches the CLI locally, and an HTTPS profile can name a different Station.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/commands/conversation-mcp.ts","packages/cli/src/help.ts"]},
+
+    {"path":"README.md","note":"Checked the CLI reference links from the README, distribution review, triage design and integration guide. The existing local stdio anchor now covers multiple independently authorized origins. Other command targeting, CLI install and diagnostic entry points are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the CLI reference links from the README, distribution review, triage design and integration guide. The existing local stdio anchor now covers multiple independently authorized origins. Other command targeting, CLI install and diagnostic entry points are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the CLI reference links from the README, distribution review, triage design and integration guide. The existing local stdio anchor now covers multiple independently authorized origins. Other command targeting, CLI install and diagnostic entry points are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the CLI reference links from the README, distribution review, triage design and integration guide. The existing local stdio anchor now covers multiple independently authorized origins. Other command targeting, CLI install and diagnostic entry points are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the CLI reference links from the README, distribution review, triage design and integration guide. The existing local stdio anchor now covers multiple independently authorized origins. Other command targeting, CLI install and diagnostic entry points are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Reviewed mcp-clients help against serve. The new include flag leaves skill commands, the historical playbook decision and build or installation help unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Reviewed mcp-clients help against serve. The new include flag leaves skill commands, the historical playbook decision and build or installation help unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed mcp-clients help against serve. The new include flag leaves skill commands, the historical playbook decision and build or installation help unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed mcp-clients help against serve. The new include flag leaves skill commands, the historical playbook decision and build or installation help unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Reviewed the device administration and deployment authentication descriptions. A successful device list and preview are still required for setup. HTTPS clients can now see pairing instructions. Nearby discovery remains local, and device approval and revocation still go through the existing authenticated routes.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the device administration and deployment authentication descriptions. A successful device list and preview are still required for setup. HTTPS clients can now see pairing instructions. Nearby discovery remains local, and device approval and revocation still go through the existing authenticated routes.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the serve branch before the loopback guard. Only paired profiles may use HTTPS. Authorize, create and revoke still require a local origin for the documented short-lived Session lease.","inputs":["packages/cli/src/commands/mcp-clients.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the serve branch before the loopback guard. Only paired profiles may use HTTPS. Authorize, create and revoke still require a local origin for the documented short-lived Session lease.","inputs":["packages/cli/src/commands/mcp-clients.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced the local stdio transport through list, search and control. Only explicit profiles participate. A multi-Station call requires stationId for every tool except discovery and aggregate search. Each target checks its preview and device access, independently of the Session lease API.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced the local stdio transport through list, search and control. Only explicit profiles participate. A multi-Station call requires stationId for every tool except discovery and aggregate search. Each target checks its preview and device access, independently of the Session lease API.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the local stdio transport through list, search and control. Only explicit profiles participate. A multi-Station call requires stationId for every tool except discovery and aggregate search. Each target checks its preview and device access, independently of the Session lease API.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the local stdio transport through list, search and control. Only explicit profiles participate. A multi-Station call requires stationId for every tool except discovery and aggregate search. Each target checks its preview and device access, independently of the Session lease API.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Traced the local stdio transport through list, search and control. Only explicit profiles participate. A multi-Station call requires stationId for every tool except discovery and aggregate search. Each target checks its preview and device access, independently of the Session lease API.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked both approved origins, concurrent search, same conversation ID routing, access refusal and independent withdrawal. These tests use HTTP fixtures. Separate keyring and TLS subprocess checks establish native transport behavior.","inputs":["packages/cli/src/__tests__/conversation-mcp.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed preview gating, the generated profile-specific JSON key and read-only additional profiles. Setup remains a local stdio process with device pairing, including when that process reaches another computer over HTTPS.","inputs":["src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed preview gating, the generated profile-specific JSON key and read-only additional profiles. Setup remains a local stdio process with device pairing, including when that process reaches another computer over HTTPS.","inputs":["src-ui/src/views/station/ConversationMcpSetup.tsx"]}
+  ]
+}

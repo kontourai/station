@@ -91,6 +91,7 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
       expect.objectContaining({
         id: 'station-fleet-dashboard',
         enabled: false,
@@ -132,6 +133,7 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
       expect.objectContaining({
         id: 'station-fleet-dashboard',
         enabled: false,
@@ -250,6 +252,7 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'global-find', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
       expect.objectContaining({
         id: 'station-fleet-dashboard',
         enabled: false,
