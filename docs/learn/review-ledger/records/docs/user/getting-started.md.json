@@ -416,6 +416,12 @@
 
     "src-ui/src/views/station/__tests__/StationOverview.test.tsx",
 
+    "src-ui/src/pages/NotificationInbox.tsx",
+
+    "src-ui/src/pages/notificationRows.ts",
+
+    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
+
     "src-ui/src/views/account/GuestTaskHistory.tsx"
   ],
 

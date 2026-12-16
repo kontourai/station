@@ -252,6 +252,8 @@
 
     "packages/contracts/src/project.ts",
 
+    "packages/contracts/src/knowledge-memory.ts",
+
     "packages/contracts/src/knowledge-store.ts",
 
     "packages/contracts/src/engine-sign-in.ts",

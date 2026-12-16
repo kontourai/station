@@ -79,10 +79,29 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
    time spent reviewing, unnecessary recalls and token use. Retain negative
    cases where memory should stay silent.
 
+## What the previews cover
+
+The [source picker](../../src-ui/src/views/KnowledgeSearchPanel.tsx) can
+search across file registrations by text or combine their text and index
+rankings. Tasks and messages use the workspace search resolver with their
+own permissions. An answer's recorded context links to the current controls.
+A private correction targets one current personal fact. A repeated approved
+routine can become a downloaded skill after review.
+
+The [snapshot command](../guides/knowledge.md#copy-one-item-from-another-system)
+imports one selected item. It does not provide continuous sync, remote
+revocation or publishing. Keep those checks open per provider.
+The [retrieval comparison](../guides/knowledge.md#compare-retrieval-on-synthetic-notes)
+measures local source selection and support in the returned excerpts.
+Qualify independently on held-out questions and fresh accounts before
+drawing conclusions about answer quality or competing products.
+
 ## Evidence owners
 
 | Evidence | What it can establish |
 | --- | --- |
+| [Snapshot integration](../../scripts/__tests__/knowledge-snapshot-integration.test.ts) | CLI through a local HTTP fixture, real registry, search, citation read and disconnect. External credentials and service availability require separate checks. |
+| [Retrieval scorer](../../scripts/__tests__/knowledge-retrieval-bench.test.ts) | Real folder reads plus controls for forged evidence, changed question order and missing cases. |
 | [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and preview toggle. The live folder journey checks an ordinary vault note, a change on disk and disconnect separately from the writable Kit connection. |
 | [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision, live folder reads, Project and Task room restrictions, binding a Standing Agent during a read, preview disable and disconnect. No model reasoning. |
 | [Source and inspector browser](../../src-ui/src/__tests__/memory-sources.browser.test.tsx) | Production picker, search and Standing Agent note controls with fixture data, hit testing and keyboard focus in both themes. |

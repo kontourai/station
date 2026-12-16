@@ -40,6 +40,14 @@
   overflow-wrap: anywhere;
 }
 
+.memory-review__routine {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .memory-review__claim {
   display: grid;
   gap: var(--k-space-1);
