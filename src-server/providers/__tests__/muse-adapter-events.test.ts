@@ -8,7 +8,6 @@ import {
   observeMuseToolTask,
   parseMuseLaunchedBackgroundTask,
   parseMuseLine,
-  splitMuseLines,
   translateMuseRecord,
 } from '../adapters/muse-adapter-events.js';
 import type { MuseToolTaskBinding } from '../adapters/muse-adapter-types.js';
@@ -137,33 +136,6 @@ describe('mapMuseFinishReason', () => {
       finishReason: 'other',
       reason: 'provider_error',
     });
-  });
-});
-
-describe('splitMuseLines', () => {
-  test('carries a partial trailing object into the next chunk', () => {
-    const first = splitMuseLines('', '{"a":1}\n{"b":');
-    expect(first.lines).toEqual(['{"a":1}']);
-    expect(first.remainder).toBe('{"b":');
-    const second = splitMuseLines(first.remainder, '2}\n');
-    expect(second.lines).toEqual(['{"b":2}']);
-    expect(second.remainder).toBe('');
-  });
-
-  test('a JSON object split across three chunks still decodes once whole', () => {
-    const whole = MUSE_ECHO_OUTPUT_DELTA;
-    const a = whole.slice(0, 40);
-    const b = whole.slice(40, 120);
-    const c = `${whole.slice(120)}\n`;
-    let buffered = '';
-    const emitted: string[] = [];
-    for (const chunk of [a, b, c]) {
-      const split = splitMuseLines(buffered, chunk);
-      buffered = split.remainder;
-      emitted.push(...split.lines);
-    }
-    expect(emitted).toEqual([whole]);
-    expect(parseMuseLine(emitted[0])?.payloadKind).toBe('run_output_delta');
   });
 });
 

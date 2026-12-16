@@ -1,0 +1,7 @@
+{
+  "revision": "8bb892c92d4bf01fd49ef0e61e4022f3f6c533af",
+
+  "notes": [
+    {"path":"docs/reference/verification-receipts.md","note":"Checked the verification redactor, shared field classifier and persistence tests against the revised masking and truncation guidance. Synthetic log inputs demonstrated the old partial-value leak. The checks cover known shapes only.","inputs":["docs/reference/verification-receipts.md","scripts/lib/verification-redaction.mjs"]}
+  ]
+}

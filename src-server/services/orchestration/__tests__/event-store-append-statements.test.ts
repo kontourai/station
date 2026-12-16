@@ -81,6 +81,34 @@ function committedRows(path: string) {
   }
 }
 
+test('append reuses the writer reservation and sequence lookups without caching their results', () => {
+  const path = join(
+    makeTempDir('event-store-append-lookups-'),
+    'events.sqlite',
+  );
+  const store = open(path);
+  const prepare = vi.spyOn(store['db'], 'prepare');
+  expect(store.appendEvent(started('a', 'one'))).toBe(1);
+  expect(store.appendEvent(started('b', 'two'))).toBe(1);
+  expect(store.appendEvent(started('c', 'one'))).toBe(2);
+  expect(committedRows(path).map((row) => row.global_sequence)).toEqual([
+    1, 2, 3,
+  ]);
+  const expected =
+    process.env.STATION_DISABLE_EVENT_STORE_CACHES === '1' ? 3 : 1;
+  for (const query of [
+    'SET high_water = high_water',
+    'SELECT observed_at, typeof(observed_at)',
+    'SELECT COALESCE(MAX(sequence), 0)',
+    'SELECT high_water AS max_sequence',
+  ]) {
+    expect(
+      prepare.mock.calls.filter(([sql]) => sql.includes(query)),
+      query,
+    ).toHaveLength(expected);
+  }
+});
+
 // One explicit prepare call per selected shape and connection; execution stays fresh.
 // SQLite automatic recompilation after DDL is not counted by the spy.
 // Projection equivalence remains owned by the unchanged high-cardinality case.

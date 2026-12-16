@@ -482,10 +482,6 @@ export function detectNpmVersion({ cwd = process.cwd() } = {}) {
   return version;
 }
 
-export function resetToolchainCacheForTesting() {
-  npmVersionCache.clear();
-}
-
 /**
  * Toolchain identity captures the package manager by name and version — it
  * must not duplicate the Node version (already its own request field) so a
