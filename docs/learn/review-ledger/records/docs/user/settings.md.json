@@ -5,9 +5,9 @@
 
   "state": "source-reviewed",
 
-  "summary": "User page for the Feature previews, Developer tools, Shared answers and Device hosts settings sections, traced from the settings page and catalog definitions to the feature-preview registry/route, the developer-tools device setting, and the device-host panel and store.",
+  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent and GitHub automation rule details.",
 
-  "limits": "Source evidence only; the rendered Settings UI and a live device host were not exercised. The listed preview reflects the registry bindings at this revision.",
+  "limits": "Source and component evidence. No physical foldable, live device host, provider, shared deployment or packaged telemetry sender was used.",
 
   "sources": [
     "src-ui/src/views/settings/settings-pages.ts",
@@ -270,6 +270,10 @@
 
     "config/feature-previews/installation-analytics.json",
 
+    "src-ui/src/views/settings/AutomationsSection.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx",
+
     "src-ui/src/views/standing-agents/OrbitPatch.tsx",
 
     "src-ui/src/views/standing-agents/OrbitSetup.tsx",
@@ -298,6 +302,10 @@
   ],
 
   "checks": [
-    "Checked section placement, labels, defaults, persistence scope, operator gating and host limit against source."
+    "Checked section placement, labels, defaults, persistence scope, operator gating and host limit against source.",
+
+    "Matched the Advanced settings route and Team and steps disclosure to AutomationsSection. Verified the stepped rule validator requires different human principals, a deployment reviewer and no automatic completion on recovery.",
+
+    "Rechecked the merged preview table, separate enrollment action, personal history search scope and Team and steps disclosure."
   ]
 }

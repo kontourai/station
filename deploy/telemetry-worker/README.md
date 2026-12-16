@@ -169,9 +169,14 @@ cost ceilings, not accounting:
 
 | Binding | Applies to | Key | Limit |
 | --- | --- | --- | --- |
-| `LITE_PER_IP_LIMITER` | every `POST /v1/lite/*`, including refused and oversized bodies | IPv4 address or IPv6 /64 | 60 per 60 s |
-| `LITE_GLOBAL_LIMITER` | `POST /v1/lite/*` that passed the per-network limit | one shared key | 1,200 per 60 s |
-| `READ_PER_IP_LIMITER` | public aggregate cache misses and every operator request, checked before the key | IPv4 address or IPv6 /64 | 60 per 60 s |
+| `LITE_PER_IP_LIMITER` | `POST /v1/lite/<source>`, including refused and oversized bodies, plus installation requests described below | IPv4 address or IPv6 /64 | 60 per 60 s |
+| `LITE_GLOBAL_LIMITER` | Lite and installation requests that passed the per-network limit | one shared key | 1,200 per 60 s |
+| `READ_PER_IP_LIMITER` | public aggregate cache misses, enabled download reads, `GET /insights/data` before session verification and every operator request before key verification | IPv4 address or IPv6 /64 | 60 per 60 s |
+
+At `/v1/installation/station`, both limiters for Lite ingestion also apply to
+`DELETE` and, when installation analytics is enabled, `POST`. The Worker
+rejects query strings on those requests and on `GET /v1/public/downloads`
+before checking the limits. Download reads require distribution history.
 
 The limiters' `namespace_id`s (4201–4203) must not collide with other Workers
 on the same account; the push gateway uses 4101–4110.
