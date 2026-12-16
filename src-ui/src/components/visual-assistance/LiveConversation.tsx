@@ -102,7 +102,7 @@ function Choose(props: Source) {
       </strong>
       <p>
         {target
-          ? 'Saves up to 4 pictures per message in chat. The Agent can use tools.'
+          ? 'Chat saves up to 4 pictures per message. Agents can use tools.'
           : 'Station sees up to 4 pictures per question. You stay in control.'}{' '}
         Charges may apply.
       </p>

@@ -85,20 +85,18 @@
   line-height: var(--st-leading);
 }
 
-/* In a shallow dock the controls would leave only a sliver of the picture. */
-.live-surface:not([data-immersive]):has(> .view-talk) {
-  container: live-view / size;
+/* A shallow dock needs the full height for the picture. */
+.live-surface[data-side-by-side]:has(> .view-talk) {
   position: relative;
-}
-@container live-view (min-width: 720px) and (max-height: 480px) {
-  .live-surface > .live-surface__stage {
+
+  > .live-surface__stage {
     position: absolute;
     inset: 0 calc(50% + var(--k-space-2)) 0 0;
   }
-  .live-surface > :not(.live-surface__stage) {
+  > :not(.live-surface__stage) {
     margin-inline-start: 50%;
   }
-  .view-talk {
+  > .view-talk {
     max-height: none;
     min-height: 0;
     flex: 1 1 0;

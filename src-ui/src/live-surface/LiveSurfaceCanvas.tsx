@@ -769,6 +769,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   // Fit: the stage's size, measured, so the surface is the largest box at
   // the frame's aspect (a device screen is drawn exactly, never letterboxed).
   const stageRef = useRef<HTMLDivElement>(null);
+  const [sideBySide, setSideBySide] = useState(false);
   const [stageBox, setStageBox] = useState<{
     width: number;
     height: number;
@@ -779,7 +780,12 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     const stage = stageRef.current;
     if ((!fitting && !props.agentActionsEnabled && !assisting) || !stage)
       return;
+    const pane = assisting && containerRef.current;
     const measure = () => {
+      if (pane) {
+        const { width, height } = pane.getBoundingClientRect();
+        setSideBySide(width >= 720 && height <= 480);
+      }
       const rect = stage.getBoundingClientRect();
       setStageBox((previous) =>
         previous?.width === rect.width && previous.height === rect.height
@@ -791,6 +797,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
+    if (pane) observer.observe(pane);
     return () => observer.disconnect();
   }, [fitting, props.agentActionsEnabled, assisting]);
   let fitStyle: CSSProperties | undefined;
@@ -1658,6 +1665,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       className="live-surface"
       ref={containerRef}
       data-immersive={immersive ? '' : undefined}
+      data-side-by-side={assisting && sideBySide && !immersive ? '' : undefined}
       data-compact={immersive && narrowViewport ? '' : undefined}
       // Immersive owns Escape (it leaves full screen): the app's own Escape
       // shortcuts, such as "Go up one level", yield while it is active.
