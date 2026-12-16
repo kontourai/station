@@ -298,11 +298,7 @@ export async function fetchAgentConversationPage(
   return listAgentConversationPage(apiBase, agentSlug, options);
 }
 
-/**
- * `GET /api/conversations` — the global conversation-inventory endpoint
- * (S2 of #1302). Ships dark alongside `useConversationInventoryQuery` below:
- * no UI surface calls either yet.
- */
+/** Fetch one page of the global Conversation inventory. */
 export async function fetchConversationInventory(
   apiBase?: string,
   options?: {
@@ -515,13 +511,6 @@ export function useConversationsQuery(
   });
 }
 
-/**
- * S2 of #1302: query hook for the global conversation-inventory endpoint,
- * following the same `useApiQuery` + `queryFactories` shape as
- * `useOrchestrationSessionsQuery`. Ships dark — no view wires this up yet;
- * a later slice (S3 the ⌘O picker, S4 the history panel) is the first
- * consumer.
- */
 export function useConversationInventoryQuery(
   config?: QueryConfig<ConversationListItem[]>,
 ) {

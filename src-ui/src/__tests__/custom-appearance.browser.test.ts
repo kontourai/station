@@ -306,12 +306,10 @@ describe('custom appearance in Chromium', () => {
       property,
     );
   const harness = <T>(fn: string, ...args: unknown[]) =>
-    page.evaluate(
-      ({ fn, args }) =>
-        // biome-ignore lint/suspicious/noExplicitAny: fixture bridge.
-        (window as any).harness[fn](...args) as T,
-      { fn, args },
-    );
+    page.evaluate(({ fn, args }) => (window as any).harness[fn](...args) as T, {
+      fn,
+      args,
+    });
 
   test('the guard drops escaped, obfuscated and indirect fetches and keeps the rest', async () => {
     const hostile = [

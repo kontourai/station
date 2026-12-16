@@ -6265,16 +6265,6 @@ textarea {
   cursor: pointer;
   font-size: 0.875rem;
 }
-.log-activity__load-more-btn {
-  padding: 0.5rem;
-  background: transparent;
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  color: var(--accent-primary);
-  cursor: pointer;
-  font-size: 0.875rem;
-}
-
 /* Log Activity: Empty state */
 .log-activity__empty-form {
   display: flex;

@@ -1,0 +1,89 @@
+{
+  "revision": "f6625d6c2b1f7e5a3e6f515e2f2a499908b2eb6b",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the shared redactor against tool policy, CLI triage and desktop logs. The scanner retains assignment spelling and skips public quoted examples while continuing to inspect adjacent fields. Credential containers still consume through their closing bracket or the end of the capture.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the shared redactor against tool policy, CLI triage and desktop logs. The scanner retains assignment spelling and skips public quoted examples while continuing to inspect adjacent fields. Credential containers still consume through their closing bracket or the end of the capture.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the shared redactor against tool policy, CLI triage and desktop logs. The scanner retains assignment spelling and skips public quoted examples while continuing to inspect adjacent fields. Credential containers still consume through their closing bracket or the end of the capture.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked notification API, push and delivery events. The delivery validator retains the status, time, action lease and revision checks. Every stored row still needs all mandatory fields and consistent state before publication.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked notification API, push and delivery events. The delivery validator retains the status, time, action lease and revision checks. Every stored row still needs all mandatory fields and consistent state before publication.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked notification API, push and delivery events. The delivery validator retains the status, time, action lease and revision checks. Every stored row still needs all mandatory fields and consistent state before publication.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked notification API, push and delivery events. The delivery validator retains the status, time, action lease and revision checks. Every stored row still needs all mandatory fields and consistent state before publication.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked transcript projections, Task evidence, usage and retention against descriptor reads. The attachment reader validates the same metadata before a bounded append. The five-item cap, ordering, corruption result and exclusion of blob contents remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Reviewed plugin installation, native origins, shell recovery and the example loaders. Layout authorization remains inside the registry, whose three checks still call the same predicate. No plugin SDK export changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Reviewed SDK layering, dependency sharing and example registration against the runtime. The client remains a dynamic import inside the on-demand module promise. The external readiness hook and shared client key are unchanged.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Reviewed SDK layering, dependency sharing and example registration against the runtime. The client remains a dynamic import inside the on-demand module promise. The external readiness hook and shared client key are unchanged.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed SDK layering, dependency sharing and example registration against the runtime. The client remains a dynamic import inside the on-demand module promise. The external readiness hook and shared client key are unchanged.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed SDK layering, dependency sharing and example registration against the runtime. The client remains a dynamic import inside the on-demand module promise. The external readiness hook and shared client key are unchanged.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed SDK layering, dependency sharing and example registration against the runtime. The client remains a dynamic import inside the on-demand module promise. The external readiness hook and shared client key are unchanged.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Reviewed SDK layering, dependency sharing and example registration against the runtime. The client remains a dynamic import inside the on-demand module promise. The external readiness hook and shared client key are unchanged.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed SDK layering, dependency sharing and example registration against the runtime. The client remains a dynamic import inside the on-demand module promise. The external readiness hook and shared client key are unchanged.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked session metadata, composer and contract docs. Title projection is internal to derived sessions. Saved title precedence, orchestration fallback and non-ephemeral plan selection still apply.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked session metadata, composer and contract docs. Title projection is internal to derived sessions. Saved title precedence, orchestration fallback and non-ephemeral plan selection still apply.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked session metadata, composer and contract docs. Title projection is internal to derived sessions. Saved title precedence, orchestration fallback and non-ephemeral plan selection still apply.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked keyboard behavior against the responsive menu. The index calculation preserves Home, End, arrow wrapping, entry from outside the rows and the text input exclusion.","inputs":["src-ui/src/hooks/useMenuFocus.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked connection setup and the Agent editor API. Existing saves return before creation. After creation, the assigned slug is selected only on the same visit and after the form becomes clean.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked connection setup and the Agent editor API. Existing saves return before creation. After creation, the assigned slug is selected only on the same visit and after the form becomes clean.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]}
+  ]
+}

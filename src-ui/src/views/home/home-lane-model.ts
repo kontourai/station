@@ -286,11 +286,8 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
     settled,
     external,
   ];
-  const locations = new Map(
-    lanes.flatMap((lane, index) =>
-      lane.map((item) => [item.id, index] as const),
-    ),
-  );
+  const snoozedIds = new Set(snoozed.map((item) => item.id));
+  const family = new Map<string, T>();
   const byId = new Map(items.map((item) => [item.id, item]));
   const childrenById = new Map<string, T[]>();
   for (const item of items) {
@@ -305,26 +302,29 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
     if (shouldFoldMember && !shouldFoldMember(item, root)) continue;
     // A snoozed member keeps its own shelf and wake control. In particular,
     // snoozing a parent must never conceal an unsnoozed child's approval.
-    if (locations.get(item.id) === 5 || locations.get(rootId) === 5) continue;
+    if (snoozedIds.has(item.id) || snoozedIds.has(rootId)) continue;
+    family.set(item.id, root);
+    family.set(rootId, root);
     const children = childrenById.get(rootId) ?? [];
     children.push(item);
     childrenById.set(rootId, children);
   }
-  for (const [rootId, children] of childrenById) {
-    const root = byId.get(rootId)!;
-    const memberIds = new Set([rootId, ...children.map((child) => child.id)]);
-    const destination = Math.min(
-      ...[...memberIds].map((id) => locations.get(id)!),
-    );
-    const position = lanes[destination].findIndex((item) =>
-      memberIds.has(item.id),
-    );
+  // Lanes are in priority order. The first member encountered reserves the
+  // family's position, including when a child is more urgent than its root.
+  if (family.size) {
+    const placed = new Set<string>();
     for (const lane of lanes) {
-      for (let index = lane.length - 1; index >= 0; index--) {
-        if (memberIds.has(lane[index].id)) lane.splice(index, 1);
+      let write = 0;
+      for (const item of lane) {
+        const root = family.get(item.id);
+        if (root) {
+          if (placed.has(root.id)) continue;
+          placed.add(root.id);
+        }
+        lane[write++] = root ?? item;
       }
+      lane.length = write;
     }
-    lanes[destination].splice(position, 0, root);
   }
   return {
     childrenById,

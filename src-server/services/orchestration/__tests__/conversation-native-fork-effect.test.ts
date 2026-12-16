@@ -839,6 +839,17 @@ describe('native fork SQLite effect and publication ownership', () => {
     },
   );
 
+  test('commit verification reads only the sealed events without materializing a transcript', () => {
+    const f = fixture();
+    const effect = f.reserve();
+    effect.sessionStart.beginInvocation(NOW);
+    f.observe(effect);
+    const fullHistory = vi.spyOn(f.store, 'listEvents');
+    effect.commit(f.commit);
+    expect(f.store.hasEventId(f.commit.forkEvent.eventId)).toBe(true);
+    expect(fullHistory).not.toHaveBeenCalled();
+  });
+
   test('committed observation preserves later current state/cursor/history and performs zero writes or claim acquisition', () => {
     const f = fixture();
     const effect = f.reserve();

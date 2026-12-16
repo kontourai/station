@@ -1,13 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  type AnySessionInventoryGroup,
   type AnySessionInventoryGroupPage,
   type AnySessionInventoryProjection,
   SESSION_INVENTORY_V1,
   SESSION_INVENTORY_V1_GROUP_IDS,
+  SESSION_INVENTORY_V2,
+  SESSION_INVENTORY_V2_GROUP_IDS,
+  type SessionInventoryGroup,
+  type SessionInventoryGroupPage,
+  type SessionInventoryProjection,
+  type SessionInventoryRow,
   type SessionInventoryScope,
   type SessionInventoryV2GroupId,
-  type SessionInventoryV2GroupPage,
-  type SessionInventoryV2Projection,
 } from '@kontourai/station-contracts/session-inventory';
 import {
   buildStationSessionInventoryMcpEnvelope,
@@ -98,41 +103,70 @@ type State = {
 };
 
 /** v1 callers never observe v2's added owner group or v2 version marker. */
+function asV1Group({
+  id,
+  items,
+  ...group
+}: AnySessionInventoryGroup): SessionInventoryGroup | null {
+  if (id === 'work-items') return null;
+  const rows: SessionInventoryRow[] = [];
+  for (const row of items) {
+    if (row.kind !== 'station-session-work-item') rows.push(row);
+  }
+  return { ...group, id, items: rows };
+}
 function asV1(
   projection: AnySessionInventoryProjection,
-): import('@kontourai/station-contracts/session-inventory').SessionInventoryProjection {
+): SessionInventoryProjection {
   return {
     ...projection,
     version: SESSION_INVENTORY_V1,
-    groups: projection.groups
-      .filter((group) =>
-        SESSION_INVENTORY_V1_GROUP_IDS.includes(group.id as any),
-      )
-      .map((group) => ({
-        ...group,
-        items: group.items.filter(
-          (row) => row.kind !== 'station-session-work-item',
-        ),
-      })) as any,
+    groups: projection.groups.map(asV1Group).filter((group) => group !== null),
   };
 }
+
+function openEnvelope(
+  version: State['version'],
+  projection: AnySessionInventoryProjection,
+) {
+  if (version === STATION_SESSION_INVENTORY_MCP_VERSION) {
+    const projected = asV1(projection);
+    const envelope = buildStationSessionInventoryMcpEnvelope(projected);
+    return envelope && parseStationSessionInventoryMcpEnvelope(envelope)
+      ? { projected, envelope }
+      : null;
+  }
+  if (projection.version !== SESSION_INVENTORY_V2) return null;
+  const envelope = buildStationSessionInventoryMcpV2Envelope(projection);
+  return envelope && parseStationSessionInventoryMcpV2Envelope(envelope)
+    ? { projected: projection, envelope }
+    : null;
+}
+
+function pageEnvelope(
+  version: State['version'],
+  page: AnySessionInventoryGroupPage,
+) {
+  if (version === STATION_SESSION_INVENTORY_MCP_VERSION) {
+    const projected = asV1Page(page);
+    const envelope =
+      projected && buildStationSessionInventoryMcpGroupPageEnvelope(projected);
+    return envelope && parseStationSessionInventoryMcpEnvelope(envelope)
+      ? envelope
+      : null;
+  }
+  if (page.version !== SESSION_INVENTORY_V2) return null;
+  const envelope = buildStationSessionInventoryMcpV2GroupPageEnvelope(page);
+  return envelope && parseStationSessionInventoryMcpV2Envelope(envelope)
+    ? envelope
+    : null;
+}
+
 function asV1Page(
   page: AnySessionInventoryGroupPage,
-):
-  | import('@kontourai/station-contracts/session-inventory').SessionInventoryGroupPage
-  | null {
-  if (!SESSION_INVENTORY_V1_GROUP_IDS.includes(page.group.id as any))
-    return null;
-  return {
-    ...page,
-    version: SESSION_INVENTORY_V1,
-    group: {
-      ...page.group,
-      items: page.group.items.filter(
-        (row) => row.kind !== 'station-session-work-item',
-      ),
-    } as any,
-  };
+): SessionInventoryGroupPage | null {
+  const group = asV1Group(page.group);
+  return group && { ...page, version: SESSION_INVENTORY_V1, group };
 }
 
 /**
@@ -247,6 +281,21 @@ export function createSessionInventoryAppReadModule(input: {
         });
       }
   };
+  function publish(
+    state: State,
+    envelope:
+      | StationSessionInventoryMcpEnvelope
+      | StationSessionInventoryMcpV2Envelope,
+  ): SessionInventoryAppReadOutcome {
+    state.pages += 1;
+    state.expiresAt = now() + SESSION_INVENTORY_APP_READ_TTL_MS;
+    return {
+      status: 'available',
+      occurrenceId: state.occurrenceId,
+      data: envelope,
+      continuations: continuations(state),
+    };
+  }
   const renderOpen = async (
     state: State,
     authority: SessionReadAuthority,
@@ -287,6 +336,7 @@ export function createSessionInventoryAppReadModule(input: {
       });
       if (
         second.status !== 'found' ||
+        !(await input.isEnabled()) ||
         !current(state, authority, request) ||
         JSON.stringify(second.projection.scope) !== state.scopeKey ||
         fingerprintProjection(first.projection) !==
@@ -295,31 +345,13 @@ export function createSessionInventoryAppReadModule(input: {
         terminate(state);
         return unavailable();
       }
-      const v1 = state.version === STATION_SESSION_INVENTORY_MCP_VERSION;
-      const projected = v1 ? asV1(second.projection) : second.projection;
-      const envelope = v1
-        ? buildStationSessionInventoryMcpEnvelope(projected)
-        : buildStationSessionInventoryMcpV2Envelope(
-            projected as SessionInventoryV2Projection,
-          );
-      if (
-        !envelope ||
-        !(v1
-          ? parseStationSessionInventoryMcpEnvelope(envelope)
-          : parseStationSessionInventoryMcpV2Envelope(envelope))
-      ) {
+      const result = openEnvelope(state.version, second.projection);
+      if (!result) {
         terminate(state);
         return unavailable();
       }
-      captureContinuations(state, projected.groups);
-      state.pages += 1;
-      state.expiresAt = now() + SESSION_INVENTORY_APP_READ_TTL_MS;
-      return {
-        status: 'available',
-        occurrenceId: state.occurrenceId,
-        data: envelope,
-        continuations: continuations(state),
-      };
+      captureContinuations(state, result.projected.groups);
+      return publish(state, result.envelope);
     } catch {
       terminate(state);
       return unavailable();
@@ -378,6 +410,7 @@ export function createSessionInventoryAppReadModule(input: {
       });
       if (
         second.status !== 'found' ||
+        !(await input.isEnabled()) ||
         !current(state, authority, request) ||
         fingerprintPage(first.page) !== fingerprintPage(second.page)
       ) {
@@ -385,18 +418,9 @@ export function createSessionInventoryAppReadModule(input: {
         return unavailable();
       }
       const page = second.page;
-      const v1 = state.version === STATION_SESSION_INVENTORY_MCP_VERSION;
-      const v1Page = v1 ? asV1Page(page) : null;
-      const envelope = v1
-        ? v1Page && buildStationSessionInventoryMcpGroupPageEnvelope(v1Page)
-        : buildStationSessionInventoryMcpV2GroupPageEnvelope(
-            page as SessionInventoryV2GroupPage,
-          );
+      const envelope = pageEnvelope(state.version, page);
       if (
         !envelope ||
-        !(v1
-          ? parseStationSessionInventoryMcpEnvelope(envelope)
-          : parseStationSessionInventoryMcpV2Envelope(envelope)) ||
         JSON.stringify(page.scope) !== state.scopeKey ||
         page.group.id !== groupId
       ) {
@@ -410,14 +434,7 @@ export function createSessionInventoryAppReadModule(input: {
           cursor: page.group.continuation,
         });
       }
-      state.pages += 1;
-      state.expiresAt = now() + SESSION_INVENTORY_APP_READ_TTL_MS;
-      return {
-        status: 'available',
-        occurrenceId: state.occurrenceId,
-        data: envelope,
-        continuations: continuations(state),
-      };
+      return publish(state, envelope);
     } catch {
       terminate(state);
       return unavailable();
@@ -463,6 +480,7 @@ export function createSessionInventoryAppReadModule(input: {
       return renderOpen(state, authority, request);
     },
     async page({
+      version = STATION_SESSION_INVENTORY_MCP_VERSION,
       scope,
       routeFamily,
       occurrenceId,
@@ -474,30 +492,18 @@ export function createSessionInventoryAppReadModule(input: {
     }) {
       purge();
       const state = sessions.get(occurrenceId);
+      const groups: readonly string[] =
+        version === STATION_SESSION_INVENTORY_MCP_VERSION
+          ? SESSION_INVENTORY_V1_GROUP_IDS
+          : SESSION_INVENTORY_V2_GROUP_IDS;
       if (
         !validScope(scope) ||
         !validBinding(callerBinding) ||
         !validToken(occurrenceId) ||
         !validToken(continuationToken) ||
-        !(
-          state?.version === STATION_SESSION_INVENTORY_MCP_VERSION
-            ? (SESSION_INVENTORY_V1_GROUP_IDS as readonly string[])
-            : [
-                'inputs',
-                'sources',
-                'work-items',
-                'execution',
-                'decisions',
-                'outputs',
-                'verification-delivery',
-                'live-now',
-                'kept',
-                'attention',
-                'resources',
-              ]
-        ).includes(groupId) ||
+        !groups.includes(groupId) ||
+        state?.version !== version ||
         !takeRate(callerBinding) ||
-        !state ||
         state.revoked ||
         state.inFlight ||
         state.scopeKey !== JSON.stringify(scope) ||
