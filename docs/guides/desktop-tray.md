@@ -4,6 +4,12 @@ The [client-only preview](desktop-build.md#client-only-build-preview)
 shows **Remote Station client** and omits local service controls. The
 server actions below apply to the standard desktop build.
 
+In the [app-only preview](desktop-build.md#app-only-host-download-preview),
+choose **Set up on this computer…** to reopen setup after skipping it.
+The menu opens the same choices as Settings. Downloading requires
+confirmation. After installation, restart the app to start the local host.
+Use **Quit Station** to stop it. Closing just the window keeps the tray open.
+
 The menu bar or system tray controls the **local Station server** for this
 desktop app. Check the server state and owner at the top of the menu. Choose
 **Refresh server status** to check again without waiting for the next poll.

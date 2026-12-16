@@ -1,0 +1,7 @@
+{
+  "revision": "3da2593851857fe4ef21c73639d768adb2a6aaaa",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the member and operator catalog paths through the Agent audience gate, the Project admin and tool review assertions, and shared Task host startup. The audience fixture now binds the real preview registry in its isolated home. Preview selection grants no membership, device scope or execution permission. The guide still separates those grants. This fixture change adds no transport or device qualification.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]}
+  ]
+}

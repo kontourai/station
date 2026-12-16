@@ -192,6 +192,19 @@ beforeEach(() => {
   mocks.message.mockReset().mockResolvedValue({ kind: 'committed' });
 });
 
+test('only the preview in a readable, writable Task offers team invitations', () => {
+  const view = render(<TaskRoomComposer {...props} />);
+  const invite = () => screen.queryByRole('button', { name: 'Invite team' });
+  expect(invite()).toBeNull();
+  previews.add('task-collaboration');
+  view.rerender(<TaskRoomComposer {...props} />);
+  expect(invite()).toBeTruthy();
+  view.rerender(<TaskRoomComposer {...props} writable={false} />);
+  expect(invite()).toBeNull();
+  view.rerender(<TaskRoomComposer {...props} readable={false} />);
+  expect(invite()).toBeNull();
+});
+
 test('keyboard autocomplete selects an exact recipient and only Send invokes it', async () => {
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole('textbox', { name: 'Message the Task' });

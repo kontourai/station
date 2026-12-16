@@ -55,6 +55,8 @@ import {
 } from './task-room-draft-recovery';
 import './TaskRoomComposer.css';
 
+const TaskTeamInvitation = lazy(() => import('./TaskTeamInvitation'));
+
 const TaskReferenceMenu = lazy(
   () => import('../components/task-references/TaskReferenceMenu'),
 );
@@ -333,6 +335,19 @@ export function TaskRoomComposer({
   const recoveryLocked =
     !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
   const locked = pending || checkingBrief || recoveryLocked;
+  const [teamOwner, setTeamOwner] = useState<string>();
+  const canInvite =
+    flags.has('task-collaboration') &&
+    readable &&
+    writable &&
+    projectSlug &&
+    taskCreatedAt &&
+    !recipient &&
+    !locked &&
+    scope?.isCurrent();
+  useEffect(() => {
+    if (!canInvite || teamOwner !== owner) setTeamOwner(undefined);
+  }, [canInvite, teamOwner, owner]);
   const showReferences =
     flags.has('draft-references') &&
     readable &&
@@ -1013,6 +1028,16 @@ export function TaskRoomComposer({
                 Ask an agent
               </Button>
             )}
+            {canInvite && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-haspopup="dialog"
+                onClick={() => setTeamOwner(owner)}
+              >
+                Invite team
+              </Button>
+            )}
             {showReferences && recipient && (
               <fieldset
                 className="task-room-recipient"
@@ -1139,6 +1164,22 @@ export function TaskRoomComposer({
           </>
         }
       />
+      {canInvite && scope && teamOwner === owner && (
+        <Suspense fallback={<SkeletonBlock label="Loading team" />}>
+          <TaskTeamInvitation
+            key={owner}
+            scope={scope}
+            projectSlug={projectSlug}
+            taskId={taskId}
+            taskCreatedAt={taskCreatedAt}
+            onClose={() => setTeamOwner(undefined)}
+            onPosted={() => {
+              setTeamOwner(undefined);
+              setNotice('Invitation posted. Request work separately.');
+            }}
+          />
+        </Suspense>
+      )}
       {notice ? (
         <p className="task-room-inline-status" role="status">
           {notice}

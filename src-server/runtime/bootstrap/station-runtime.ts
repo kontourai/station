@@ -2140,6 +2140,13 @@ export class StationRuntime {
         projectHomeDir,
         watchFiles: true,
         enforceHomeSchema: true,
+        // The runtime opens its EventStore after constructing the loader.
+        sharedComputePublication: {
+          begin: (kind, id) =>
+            this.orchestrationEventStore
+              .sharedComputeGenerations()
+              .begin(kind, id),
+        },
         integrationSources: [agentPluginLoader],
         pluginAgentAdmission: (pluginId, generation, composition) =>
           agentPluginLoader.admitsPluginAgent(

@@ -123,6 +123,23 @@ actions do not populate this history.
 If the workspace is not ready, Station keeps the relevant Customize action
 visible. Run `station doctor` for a local diagnosis.
 
+### Invite a team
+
+Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
+Open **Conversation → Invite team** in a Task you can read and write. Select
+the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
+Choose up to 12 Agents. **Save team** keeps their IDs for other Tasks in this
+Project in the same tab. Clear the selection and choose **Remove saved team**
+to forget it. Each invitation has its own deliverable and proposed sign-off.
+
+Choose **Review invitation** to see the exact message. **Post invitation**
+shares it with everyone who can read this Task conversation, including future
+readers. It grants no access, approves no spending and starts no work. Station
+checks every selected Agent again. If a member becomes unavailable, wait or
+explicitly remove that member and review the remaining team.
+
+Use **Ask an agent** separately to request work. The invitation does not
+deliver the brief to an Agent, assign the Task or record acceptance.
 
 ## Continue an Attached Session
 

@@ -28,6 +28,7 @@ export type OpenConnectionsModalDetail = {
   deviceSelected?: boolean;
   peerSelected?: boolean;
   mode?:
+    | 'desktop-setup'
     | 'connect-station'
     | 'list'
     | 'pair-device'
