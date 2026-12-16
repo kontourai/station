@@ -76,8 +76,9 @@ export function customAppearanceVisualCss(
       // Back the text with the same surface its theme is rated against.
       // Leave the gaps clear and avoid inspecting photos on every scroll.
       `
+        :where(.chat-dock__workspace) .inbox-row { background-color: var(--k-panel); }
         .chat-dock__workspace :is(
-          .inbox-row, .chat-dock-inbox__toolbar, .chat-inspector__tabs,
+          .chat-dock-inbox__toolbar, .chat-inspector__tabs,
           .session-context-card__section, .session-context-card__title,
           .session-context-card__rows, .session-context-card__summary,
           .session-context-card__usage, .session-context-card__footer

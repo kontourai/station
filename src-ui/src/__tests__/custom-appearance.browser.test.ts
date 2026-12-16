@@ -238,7 +238,8 @@ describe('custom appearance in Chromium', () => {
   test('photos leave gaps visible and protect reading surfaces across theme switches', async () => {
     const style = await page.addStyleTag({
       content: `${readFileSync(resolve(REPO_ROOT, 'src-ui/src/tokens.css'), 'utf8')}
-        :root { --k-bg:#0a0e13; --k-panel:#101820; }
+        ${readFileSync(resolve(REPO_ROOT, 'src-ui/src/components/inbox-row/InboxRow.css'), 'utf8')}
+        :root { --k-bg:#0a0e13; --k-panel:#101820; --bg-tertiary:#283040; }
         :root.light-photo { --k-bg:#f5f4ef; --k-panel:#ffffff; }`,
     });
     const dock = page.locator('.chat-dock__workspace');
@@ -281,6 +282,12 @@ describe('custom appearance in Chromium', () => {
         'rgb(10, 14, 19)',
         'rgb(16, 24, 32)',
       ]);
+      const inboxRow = dock.locator('.inbox-row[data-photo-probe]');
+      await inboxRow.evaluate((el) =>
+        el.classList.add('inbox-row--touch', 'is-current'),
+      );
+      expect((await colors())[0]).toBe('rgb(40, 48, 64)');
+      await inboxRow.evaluate((el) => el.classList.remove('is-current'));
       await page.evaluate(() =>
         document.documentElement.classList.add('light-photo'),
       );
