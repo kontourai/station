@@ -611,7 +611,7 @@ export async function scheduleRehearsal(
       : job.target)
   )
     throw new Error(
-      'Could not verify the scheduled rehearsal. Check Automations before trying again.',
+      'Check the rehearsal in Automations before trying again.',
     );
   return { name, jobId };
 }
