@@ -296,16 +296,10 @@ describe('Devices with access', () => {
   });
 
   it('opens MCP setup from Devices only when the preview and device access are enabled', async () => {
-    const view = renderDevices();
+    const { refresh } = renderDevices();
     const setup = { name: /Use Station in another app/ };
     expect(screen.queryByRole('button', setup)).toBeNull();
     state.preview = true;
-    const refresh = () =>
-      view.rerender(
-        <QueryClientProvider client={new QueryClient()}>
-          <StationDevices />
-        </QueryClientProvider>,
-      );
     refresh();
     fireEvent.click(await screen.findByRole('button', setup));
     expect(await screen.findByLabelText('Connection name')).toBeTruthy();
