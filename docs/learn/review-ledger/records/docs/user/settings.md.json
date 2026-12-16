@@ -324,7 +324,11 @@
 
     "src-ui/src/components/project-sidebar/SidebarSections.tsx",
 
-    "src-ui/src/components/project-sidebar/SidebarSections.css"
+    "src-ui/src/components/project-sidebar/SidebarSections.css",
+
+    "src-ui/src/views/customize/useSidebarPins.ts",
+
+    "src-ui/src/components/project-sidebar/QuietSidebar.tsx"
   ],
 
   "checks": [
