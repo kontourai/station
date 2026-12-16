@@ -26,6 +26,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openExternalLink } from '../../platform/openExternalLink';
+import { clockTime } from '../../utils/relativeTime';
 import './RoomStandbySetup.css';
 
 interface Props {
@@ -418,7 +419,7 @@ function Setup({
         <>
           <p role="status">
             On <bdi>{view.name}</bdi>, check the destination before{' '}
-            {new Date(view.expiresAt).toLocaleTimeString()}.
+            {clockTime(view.expiresAt, now)}.
           </p>
           <Button
             size="sm"
@@ -463,7 +464,7 @@ function MirrorStatus({
     moving: { tone: 'active', label: 'Moving…' },
     behind: { tone: 'caution', label: 'Copy behind' },
     waiting: { tone: 'active', label: 'Connecting' },
-    interrupted: { tone: 'caution', label: 'Interrupted' },
+    interrupted: { tone: 'caution', label: 'Copy interrupted' },
   } as const;
   return (
     <div

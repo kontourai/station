@@ -42,6 +42,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   setClientCredentialResolver(undefined);
 });
@@ -150,11 +151,14 @@ test('an unopened room offers Open room without a copy status request when Fleet
   expect(requests).toEqual([]);
 });
 
-test('an unopened room grants and withdraws approval for the inbound device', async () => {
+test('an unopened room shows the next day for an overnight approval and allows cancellation', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 14, 23, 58));
+  const expiresAt = Date.now() + 300000;
   const { requests } = openRoom(
     true,
     choose,
-    { phase: 'allowing', name: 'Laptop', expiresAt: Date.now() + 300000 },
+    { phase: 'allowing', name: 'Laptop', expiresAt },
     choose,
   );
   fireEvent.click(await button('Receive a copy'));
@@ -163,6 +167,10 @@ test('an unopened room grants and withdraws approval for the inbound device', as
   });
   fireEvent.click(await button('Allow for 5 minutes'));
   const cancel = await button('Cancel approval');
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+  expect(
+    screen.getByText(/check the destination before/).textContent,
+  ).toContain(weekday.format(expiresAt));
   expect(screen.queryByRole('button', { name: 'Open room' })).toBeNull();
   expect(screen.queryByText('The room has not been opened yet.')).toBeNull();
   fireEvent.click(cancel);
@@ -247,6 +255,7 @@ test('an interrupted standby rediscovers the room after a move and allows anothe
   const reads = () =>
     fetch.mock.calls.filter(([url]) => url.endsWith('/room')).length;
   const check = await button('Check status');
+  expect(screen.getByRole('status').textContent).toBe('Copy interrupted');
   expect(reads()).toBe(1);
   fireEvent.click(check);
   const refresh = await button('Refresh room');
