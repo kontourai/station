@@ -11,7 +11,10 @@ import {
   RESOURCE_ENGINE_START_CAPACITY_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
-import { contextRegistry } from '@kontourai/station-sdk';
+import {
+  contextRegistry,
+  interruptOrchestrationTurn,
+} from '@kontourai/station-sdk';
 import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
@@ -383,9 +386,6 @@ export async function sendPendingMessageNow(
   };
   try {
     if (serverTurnLive(chat) === true || chat.status === 'sending') {
-      const { interruptOrchestrationTurn } = await import(
-        '@kontourai/station-sdk'
-      );
       if (!target.turnId) {
         chatStore.addEphemeralMessage(threadId, {
           role: 'system',

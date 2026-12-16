@@ -1724,6 +1724,30 @@
       "sha256": "d7269ac412ac4d42b6c9ef0a0c73f4dfc9d592fc410a1e144391a3b57626c206"
     },
     {
+      "name": "station-overview-dark-desktop",
+      "width": 1440,
+      "height": 900,
+      "sha256": "d711e6a5c62e119e95841489397f9bc61cff5789d2d7be32b6be08c3e4623c72"
+    },
+    {
+      "name": "station-overview-dark-mobile",
+      "width": 390,
+      "height": 844,
+      "sha256": "b2fd3135d574bfd56cc88d87b8963d092d5ec4535c360920fbcc3526a31b5a15"
+    },
+    {
+      "name": "station-overview-light-desktop",
+      "width": 1440,
+      "height": 900,
+      "sha256": "88bc4a5b78bc5aeb226bfad3dd1626881a75fca3b9a29a64141a5517bb80d131"
+    },
+    {
+      "name": "station-overview-light-mobile",
+      "width": 390,
+      "height": 844,
+      "sha256": "4f86905896319648d377362563f2f81ef0df71667ed7cbee96adad135276c8ce"
+    },
+    {
       "name": "station-switcher-dark-desktop",
       "width": 1440,
       "height": 900,

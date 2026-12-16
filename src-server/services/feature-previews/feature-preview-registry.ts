@@ -129,6 +129,12 @@ export class FeaturePreviewRegistry {
         'Search Tasks, messages and commands together from the header or a Project.',
     });
     this.rememberConsumer({
+      id: 'task-inbox-actions',
+      label: 'Task Inbox actions',
+      description:
+        'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
+    });
+    this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description:

@@ -31,6 +31,9 @@ The test saves each theme through Appearance and reopens Devices at 390 and
 1440 pixels. The list and editor must agree on the saved grant each time.
 Select **Read-only** and choose **Cancel**. Focus must return to **Change
 access** and reopening must show the saved participation grant.
+The operator uses a paired browser here. It can change the guest’s device
+access, but **Allowed addresses** remains read-only. Check that the list
+shows who can edit it and offers no address field, **Add** or **Remove**.
 At both widths, keep **Copy link** and **Invite** together on the right.
 By default, both links use the configured guest HTTPS origin even when the
 operator uses loopback. Choosing an alternate for an invitation leaves member

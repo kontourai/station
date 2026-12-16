@@ -1,5 +1,6 @@
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
+  matchesTaskReviewFilter,
   type TaskReviewAnchor,
   type TaskReviewArtifactKind,
   type TaskReviewItem,
@@ -50,7 +51,11 @@ import { ReviewImageView } from './ReviewImageView';
 import { ReviewItemList } from './ReviewItemList';
 import { ReviewThreadCard } from './ReviewThreadCard';
 import { copyReviewThreadLink, copyReviewThreadsForAgent } from './review-copy';
-import { type ReviewThreadActions, sameReviewArtifact } from './review-types';
+import {
+  inboxReviewVersion,
+  type ReviewThreadActions,
+  sameReviewArtifact,
+} from './review-types';
 import { TaskReviewClips } from './TaskReviewClips';
 import { TaskReviewLayout } from './TaskReviewLayout';
 
@@ -412,6 +417,14 @@ export function TaskReviewTab({
   const kind = useNavigation(() =>
     new URLSearchParams(window.location.search).get('reviewKind'),
   );
+  const requested = useNavigation(() =>
+    new URLSearchParams(window.location.search).get('inboxReview'),
+  );
+  const inboxReview =
+    visible &&
+    previews.data?.some((p) => p.id === 'task-inbox-actions' && p.enabled)
+      ? requested
+      : null;
   const itemId = useNavigation(() =>
     new URLSearchParams(window.location.search).get('reviewItem'),
   );
@@ -493,6 +506,36 @@ export function TaskReviewTab({
       ),
     [summaries, threads, selected],
   );
+  const checked = inboxReview && review.isFetchedAfterMount && !review.error;
+  const match =
+    checked &&
+    review.data?.taskId === task.id &&
+    review.data.taskCreatedAt === task.createdAt &&
+    review.data.capabilities?.view !== false &&
+    selected?.kind === kind &&
+    selected.id === itemId &&
+    threads.find(
+      (thread) =>
+        matchesTaskReviewFilter(thread, 'open') &&
+        inboxReviewVersion(task.createdAt, thread) === inboxReview,
+    );
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    if (!inboxReview) {
+      focused.current = null;
+      return;
+    }
+    if (!match || focused.current === inboxReview) return;
+    if (filter !== 'open') {
+      setFilter('open');
+      return;
+    }
+    const node = document.getElementById(`review-thread-${match.threadId}`);
+    if (!node) return;
+    focused.current = inboxReview;
+    node.focus();
+    node.scrollIntoView?.({ block: 'nearest' });
+  }, [inboxReview, match, filter]);
   const counts = selected?.counts ?? NO_COUNTS;
   const draftScope = JSON.stringify([
     apiBase,
@@ -502,7 +545,11 @@ export function TaskReviewTab({
   ]);
   function select(kind: TaskReviewArtifactKind, id?: string) {
     setFilter('open');
-    updateParams({ reviewKind: kind, reviewItem: id ?? null });
+    updateParams({
+      reviewKind: kind,
+      reviewItem: id ?? null,
+      inboxReview: null,
+    });
   }
   function expand(id: string) {
     setExpanded((previous) => new Set([...previous, id]));
@@ -595,6 +642,11 @@ export function TaskReviewTab({
   const content = item.data;
   return (
     <>
+      {checked && !match && (
+        <p role="status">
+          That review thread changed or closed. Check the current threads below.
+        </p>
+      )}
       {review.error && (
         <ErrorState
           variant="compact"

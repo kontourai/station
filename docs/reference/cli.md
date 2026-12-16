@@ -2646,8 +2646,8 @@ refused before any Task is created.
 Every action takes `--api-base=<url>`. Each is one `AUTOMATION_OPERATOR_SURFACE`
 verb under `/automations` (see
 [Operator surface](../design/automations.md#operator-surface)). Reads need
-management access; every change needs the operator in person, so an agent
-session or Station Control is refused. Everything except `disable`,
+management access. Configuration changes and retries require the operator
+in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
 automation observations** Feature Preview.
 
@@ -2690,7 +2690,10 @@ and the choice ids are on the Task (`automation.steps` in
 `GET /api/tasks/<task-id>`: `runId`, `question.waitId`,
 `question.choices`). The wait id names the question being answered, so an
 answer meant for an earlier question is refused instead of answering the
-next one. Like every automation change it needs the operator in person.
+next one. Ordinary step answers require the operator in person. For a
+[team rule](../user/automations.md#assign-recurring-triage-to-a-team),
+only the assigned reviewer can answer. Use the Task while signed in directly
+as that reviewer. A CLI operator token alone cannot answer for the reviewer.
 
 ### `runs`
 
@@ -4605,7 +4608,9 @@ the payload explicitly contains:
 
 Start Station with `--log` (optionally `--log=<path>`) to include recent server
 logs in the bundle. Log text and JSON-encoded configuration values pass through
-the same diagnostic redaction boundary.
+the same diagnostic redaction boundary. A bundle with log text includes a
+`sharingWarning`. Before sharing, review the logs for private host names,
+file paths and tokens in third-party error text that redaction may miss.
 
 ### `link`
 

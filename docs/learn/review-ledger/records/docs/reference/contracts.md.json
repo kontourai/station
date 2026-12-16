@@ -430,6 +430,8 @@
 
     "packages/contracts/src/__tests__/setup-bundle.test.ts",
 
+    "packages/contracts/src/work-item-provider.ts",
+
     "src-server/services/pull-requests/github-pull-request-provider.ts",
 
     "src-server/services/pull-requests/pull-request-identity-read.ts",
@@ -448,6 +450,12 @@
 
     "src-server/services/pull-requests/gitlab-pull-request-provider.ts",
 
+    "packages/contracts/src/work-follow-up.ts",
+
+    "packages/contracts/src/__tests__/work-follow-up.test.ts",
+
+    "src-server/services/projects/work-map.ts",
+
     "packages/contracts/src/project-shared-task.ts",
 
     "src-server/services/projects/task-review-module.ts",
@@ -460,7 +468,9 @@
 
     "packages/contracts/src/task-review-limits.ts",
 
-    "packages/contracts/src/task-review-recording.ts"
+    "packages/contracts/src/task-review-read.ts",
+
+    "packages/contracts/src/task-review-comments.ts"
   ],
 
   "checks": [

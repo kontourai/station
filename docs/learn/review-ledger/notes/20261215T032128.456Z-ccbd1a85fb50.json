@@ -1,0 +1,23 @@
+{
+  "revision": "d0434be4faa8582447b0ef2e245ad4ee5e292c5d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the catalog and integration guides, SDK boundary and registry contracts. Source configuration now exports the unchanged Kontour AI label. No schema, stored field, listing permission or integration recipe changed.","inputs":["src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the catalog and integration guides, SDK boundary and registry contracts. Source configuration now exports the unchanged Kontour AI label. No schema, stored field, listing permission or integration recipe changed.","inputs":["src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the catalog and integration guides, SDK boundary and registry contracts. Source configuration now exports the unchanged Kontour AI label. No schema, stored field, listing permission or integration recipe changed.","inputs":["src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the catalog and integration guides, SDK boundary and registry contracts. Source configuration now exports the unchanged Kontour AI label. No schema, stored field, listing permission or integration recipe changed.","inputs":["src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Reviewed the catalog and integration guides, SDK boundary and registry contracts. Source configuration now exports the unchanged Kontour AI label. No schema, stored field, listing permission or integration recipe changed.","inputs":["src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced registration and source reads after removing the import of registration from the manager. The same configured label still supplies the source identity and managed policy classification. Discovery, installation, SDK hooks and permissions retain their documented behavior.","inputs":["src-server/providers/registries/registry-source-manager.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced registration and source reads after removing the import of registration from the manager. The same configured label still supplies the source identity and managed policy classification. Discovery, installation, SDK hooks and permissions retain their documented behavior.","inputs":["src-server/providers/registries/registry-source-manager.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced registration and source reads after removing the import of registration from the manager. The same configured label still supplies the source identity and managed policy classification. Discovery, installation, SDK hooks and permissions retain their documented behavior.","inputs":["src-server/providers/registries/registry-source-manager.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced registration and source reads after removing the import of registration from the manager. The same configured label still supplies the source identity and managed policy classification. Discovery, installation, SDK hooks and permissions retain their documented behavior.","inputs":["src-server/providers/registries/registry-source-manager.ts"]}
+  ]
+}
