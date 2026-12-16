@@ -30,10 +30,19 @@ import {
   modelChoiceKey,
   visibleModelChoices,
 } from '../../settings/modelPickerSelection';
-import type { SelectableModel } from '../../utils/modelCapabilities';
+import {
+  effortLabel,
+  type SelectableModel,
+} from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { BrandIcon } from '../icons/BrandIcon';
-import { AgentGlyph } from '../icons/Glyph';
+import {
+  AgentGlyph,
+  ArrowDownGlyph,
+  CheckGlyph,
+  PlusGlyph,
+  SearchGlyph,
+} from '../icons/Glyph';
 import { ModelIcon } from '../icons/ModelIcon';
 import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
@@ -97,6 +106,7 @@ export function AgentModelPicker({
   reset,
   approvals,
   engineModes,
+  autopilot,
   confirmation,
   onClose,
   onSelect,
@@ -119,6 +129,7 @@ export function AgentModelPicker({
   reset?: { label: string; onReset: () => void; disabledReason?: string };
   approvals?: ReactNode;
   engineModes?: ReactNode;
+  autopilot?: ReactNode;
   confirmation?: ReactNode;
   onClose: () => void;
   onSelect: (choice: AgentModelChoice, options: { keepOpen: boolean }) => void;
@@ -131,8 +142,9 @@ export function AgentModelPicker({
   const [railFocus, setRailFocus] = useState<RailSelection>(agentSlug);
   const [query, setQuery] = useState('');
   const [showHidden, setShowHidden] = useState(false);
-  const [optionsPage, setOptionsPage] = useState(false);
+  const [optionsExpanded, setOptionsExpanded] = useState(false);
   const optionId = useId();
+  const optionsDrawerId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   useLayoutEffect(() => {
@@ -157,12 +169,32 @@ export function AgentModelPicker({
       model.executionAgentId === executionAgentId,
   );
   const capabilities = selectedModel?.capabilities;
-  const hasOptions = !!(
+  const effortOptions =
+    capabilities?.supportsEffort === true
+      ? (capabilities.supportedEffortLevels ?? [])
+      : [];
+  const rawEffort = runtimeOptions?.effort ?? runtimeOptions?.reasoningEffort;
+  const activeEffort =
+    typeof rawEffort === 'string' && effortOptions.includes(rawEffort)
+      ? capabilities?.effortLabels?.[rawEffort] &&
+        capabilities.effortLabels[rawEffort].length <= 24
+        ? capabilities.effortLabels[rawEffort]
+        : effortLabel(rawEffort)
+      : undefined;
+  const effortPillLabel =
+    effortOptions.length > 0
+      ? `Effort · ${activeEffort ?? 'Default'}`
+      : 'Run options';
+  const contextPill = capabilities?.contextWindow
+    ? formatContextWindow(capabilities.contextWindow)
+    : undefined;
+  const hasExpandableOptions = !!(
     engineModes ||
     reset ||
     defaultForNewChats ||
     capabilities
   );
+  const hasOptions = !!(hasExpandableOptions || autopilot);
   const viewed =
     rail === COLLECTIONS
       ? undefined
@@ -272,20 +304,29 @@ export function AgentModelPicker({
             choose(model, false);
           }}
         >
-          <ModelIcon model={model} />
-          {badge && (
-            <small aria-hidden="true" title={badge}>
+          <ModelIcon model={model} size={20} />
+          {badge && !viewed && (
+            <small
+              className="agent-model-picker__route-mark"
+              aria-hidden="true"
+              title={badge}
+            >
               {providerBadge(badge)}
             </small>
           )}
           <span>{model.name}</span>
           {rail === COLLECTIONS && (
-            <small>
-              {' '}
+            <small className="agent-model-picker__owner-label">
               {entries.find((entry) => entry.slug === owner)?.name}
             </small>
           )}
           {model.unavailableReason && <small>{model.unavailableReason}</small>}
+          {selected && (
+            <CheckGlyph
+              className="agent-model-picker__check"
+              aria-hidden="true"
+            />
+          )}
         </Button>
         <Button
           variant="ghost"
@@ -332,7 +373,6 @@ export function AgentModelPicker({
     setRailFocus(next);
     setQuery('');
     setShowHidden(false);
-    setOptionsPage(false);
   };
   const optionFields = (section: 'options' | 'speed') => (
     <ModelRuntimeOptionFields
@@ -367,7 +407,7 @@ export function AgentModelPicker({
       sheetGesture
       onClose={onClose}
     >
-      <header className="agent-model-picker__footer">
+      <header className="agent-model-picker__header">
         <strong>{AGENT_MODEL_LABEL}</strong>
         <Button
           variant="ghost"
@@ -378,11 +418,7 @@ export function AgentModelPicker({
         </Button>
       </header>
       {environment}
-      <div
-        className="agent-model-picker__body"
-        data-options={hasOptions}
-        data-page={optionsPage ? 'options' : 'models'}
-      >
+      <div className="agent-model-picker__body" data-options={hasOptions}>
         <nav
           aria-label="Agents"
           className="agent-model-picker__rail"
@@ -424,7 +460,7 @@ export function AgentModelPicker({
                     icon={entry.icon}
                     name={entry.name}
                     engineId={entry.engineId}
-                    size={16}
+                    size={compact ? 22 : 18}
                     fallback={<AgentGlyph />}
                   />
                   <span className="agent-model-picker__rail-label">
@@ -436,7 +472,9 @@ export function AgentModelPicker({
             );
           })}
           <details>
-            <summary aria-label="Add an agent">+</summary>
+            <summary aria-label="Add an agent">
+              <PlusGlyph aria-hidden="true" />
+            </summary>
             <Button
               variant="ghost"
               onClick={() => goToSetup('/customize/engines')}
@@ -457,24 +495,21 @@ export function AgentModelPicker({
             moveFocus(event, '[data-model-row]:not(:disabled)');
           }}
         >
-          <input
-            type="search"
-            ref={searchRef}
-            className="agent-model-picker__search editor-input"
-            aria-label="Search models"
-            placeholder="Search models"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {hasOptions && (
-            <Button
-              variant="ghost"
-              className="agent-model-picker__page-switch"
-              onClick={() => setOptionsPage(true)}
-            >
-              Options ›
-            </Button>
-          )}
+          <div className="agent-model-picker__search-field">
+            <SearchGlyph
+              className="agent-model-picker__search-icon"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              ref={searchRef}
+              className="agent-model-picker__search editor-input"
+              aria-label="Search models"
+              placeholder="Search models"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
           {stale && candidates.length > 0 && (
             <Empty
               variant="compact"
@@ -570,29 +605,59 @@ export function AgentModelPicker({
             </Button>
           )}
         </section>
-        {hasOptions && (
+        {compact && hasOptions && (
+          <div className="agent-model-picker__summary-bar">
+            {hasExpandableOptions && (
+              <button
+                type="button"
+                className="agent-model-picker__summary-toggle"
+                aria-expanded={optionsExpanded}
+                aria-controls={optionsDrawerId}
+                onClick={() => setOptionsExpanded((open) => !open)}
+              >
+                <span>{effortPillLabel}</span>
+                <ArrowDownGlyph
+                  className="agent-model-picker__summary-caret"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+            {contextPill && (
+              <span className="agent-model-picker__summary-meta">
+                {contextPill}
+              </span>
+            )}
+            {autopilot && (
+              <div className="agent-model-picker__summary-slot">
+                {autopilot}
+              </div>
+            )}
+          </div>
+        )}
+        {hasOptions && (!compact || optionsExpanded) && (
           <aside
+            id={optionsDrawerId}
             className="agent-model-picker__options"
             aria-label="Model options"
           >
-            <Button
-              variant="ghost"
-              className="agent-model-picker__page-switch"
-              onClick={() => setOptionsPage(false)}
-            >
-              ‹ Models
-            </Button>
             {defaultForNewChats && (
-              <small>Default for new chats · {defaultForNewChats}</small>
+              <small className="agent-model-picker__meta-note">
+                Default for new chats · {defaultForNewChats}
+              </small>
             )}
             {optionFields('options')}
             {capabilities?.contextWindow && (
-              <p>
+              <p className="agent-model-picker__meta-note">
                 Context window ·{' '}
                 {formatContextWindow(capabilities.contextWindow)}
               </p>
             )}
             {engineModes}
+            {!compact && autopilot && (
+              <div className="agent-model-picker__autopilot-slot">
+                {autopilot}
+              </div>
+            )}
             {reset && (
               <>
                 <Button

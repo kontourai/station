@@ -81,7 +81,7 @@ test('desktop opening scrolls to the selected model and arrow navigation reaches
 });
 
 test.each([360, 390, 412])(
-  'phone %ipx opens the options page and returns to models',
+  'phone %ipx keeps a vertical agent rail beside models with collapsible run-options pills',
   async (width) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       fixture(),
@@ -96,42 +96,64 @@ test.each([360, 390, 412])(
       await page.addStyleTag({ content: cascade });
       await page.getByRole('button', { name: 'Open picker' }).tap();
       const picker = page.getByRole('dialog', { name: 'Agent & model' });
-      const options = picker.getByRole('button', { name: 'Options ›' });
-      await options.waitFor();
       const rail = picker.getByRole('navigation', { name: 'Agents' });
+      const models = picker.getByRole('region', { name: 'Models' });
+      const effortPill = picker.getByRole('button', { name: /^Effort ·/ });
       const agent = rail.getByRole('button', { name: 'Codex', exact: true });
       const row = picker.getByRole('button', {
         name: 'Model 149',
         exact: true,
       });
       const approval = picker.getByRole('button', { name: 'Approvals' });
-      for (const target of [options, agent, row, approval])
+      await effortPill.waitFor();
+      expect(await effortPill.getAttribute('aria-expanded')).toBe('false');
+      expect(await picker.getByRole('group', { name: 'Effort' }).count()).toBe(
+        0,
+      );
+      for (const target of [agent, row, effortPill, approval])
         expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      const [favorites, current] = await Promise.all([
-        rail.getByRole('button', { name: 'Favorites' }).boundingBox(),
-        agent.boundingBox(),
-      ]);
-      expect(favorites!.y).toBe(current!.y);
-      expect(favorites!.x + favorites!.width).toBeLessThanOrEqual(current!.x);
+      const [favoritesBox, currentBox, modelsBox, summaryBox] =
+        await Promise.all([
+          rail.getByRole('button', { name: 'Favorites' }).boundingBox(),
+          agent.boundingBox(),
+          models.boundingBox(),
+          effortPill.boundingBox(),
+        ]);
+      // Vertical rail: Favorites stacks above Codex, and the rail sits left of Models.
+      expect(favoritesBox!.y + favoritesBox!.height).toBeLessThanOrEqual(
+        currentBox!.y + 1,
+      );
+      expect(currentBox!.x + currentBox!.width).toBeLessThanOrEqual(
+        modelsBox!.x + 1,
+      );
+      // Summary pill strip sits pinned below the rail + models while keeping focus on model selection.
+      expect(modelsBox!.y + modelsBox!.height).toBeLessThanOrEqual(
+        summaryBox!.y + 1,
+      );
       await picker.evaluate(async (panel) => {
         await Promise.allSettled(
           panel.getAnimations().map((animation) => animation.finished),
         );
       });
-      const footerBefore = await approval.boundingBox();
-      await picker
-        .getByRole('region', { name: 'Models' })
-        .evaluate((region) => {
-          region.scrollTop = region.scrollHeight;
-        });
+      const [pillBefore, footerBefore] = await Promise.all([
+        effortPill.boundingBox(),
+        approval.boundingBox(),
+      ]);
+      await models.evaluate((region) => {
+        region.scrollTop = region.scrollHeight;
+      });
+      expect(await effortPill.boundingBox()).toEqual(pillBefore);
       expect(await approval.boundingBox()).toEqual(footerBefore);
-      await options.tap();
-      await picker.getByRole('group', { name: 'Effort' }).waitFor();
-      await picker.getByRole('button', { name: '‹ Models' }).tap();
-      await picker.getByRole('searchbox').waitFor();
-      expect(
-        await picker.getByRole('button', { name: 'Approvals' }).isVisible(),
-      ).toBe(true);
+      // Expanding the Effort pill reveals the inline segmented choices; tapping again collapses.
+      await effortPill.tap();
+      const effort = picker.getByRole('group', { name: 'Effort' });
+      await effort.waitFor();
+      expect(await effortPill.getAttribute('aria-expanded')).toBe('true');
+      expect(await effort.isVisible()).toBe(true);
+      await effortPill.tap();
+      expect(await effortPill.getAttribute('aria-expanded')).toBe('false');
+      expect(await picker.getByRole('searchbox').isVisible()).toBe(true);
+      expect(await approval.isVisible()).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -140,7 +162,7 @@ test.each([360, 390, 412])(
 );
 
 test.each([559, 280])(
-  'a %ipx dock keeps the desktop picker inside its boundary with compact options',
+  'a %ipx dock keeps the desktop picker inside its boundary with vertical rail and collapsible options',
   async (width) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       fixture(width),
@@ -153,16 +175,17 @@ test.each([559, 280])(
       await page.addStyleTag({ content: cascade });
       await page.getByRole('button', { name: 'Open picker' }).click();
       const picker = page.getByRole('dialog', { name: 'Agent & model' });
-      const options = picker.getByRole('button', { name: 'Options ›' });
-      await options.waitFor();
+      const effortPill = picker.getByRole('button', { name: /^Effort ·/ });
+      await effortPill.waitFor();
       const bounds = await picker.boundingBox();
       expect(bounds).not.toBeNull();
       expect(bounds!.x).toBeGreaterThanOrEqual(20);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(20 + width);
-      await options.click();
-      await picker.getByRole('group', { name: 'Effort' }).waitFor();
-      await picker.getByRole('button', { name: '‹ Models' }).click();
-      await picker.getByRole('searchbox').waitFor();
+      await effortPill.click();
+      const effort = picker.getByRole('group', { name: 'Effort' });
+      await effort.waitFor();
+      expect(await effort.isVisible()).toBe(true);
+      expect(await picker.getByRole('searchbox').isVisible()).toBe(true);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

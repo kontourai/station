@@ -10,6 +10,7 @@ import {
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AgentModelPicker } from '../components/agent-model/AgentModelPicker';
+import { resolveModelBrandKey } from '../components/icons/ModelIcon';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import {
   type AgentModelEntry,
@@ -221,6 +222,55 @@ test('approval entry gives focus to the footer control', () => {
   expect(document.activeElement).toBe(
     screen.getByRole('button', { name: 'Approvals' }),
   );
+});
+
+test('renders autopilot slot inside the model options region alongside runtime options', () => {
+  mount({
+    autopilot: <button type="button">Autopilot off</button>,
+  });
+  const options = screen.getByRole('complementary', { name: 'Model options' });
+  expect(
+    within(options).getByRole('button', { name: 'Autopilot off' }),
+  ).toBeTruthy();
+  expect(within(options).getByRole('group', { name: 'Effort' })).toBeTruthy();
+});
+
+test('resolves bundled provider and model brand marks across direct and proxy routes', () => {
+  expect(
+    resolveModelBrandKey({
+      id: 'claude-opus-4-5',
+      name: 'Claude Opus 4.5',
+      providerId: 'cliproxy',
+    }),
+  ).toBe('claude');
+  expect(
+    resolveModelBrandKey({
+      id: 'gpt-5-4',
+      name: 'GPT-5.4 Codex',
+      providerId: 'codex',
+    }),
+  ).toBe('codex');
+  expect(
+    resolveModelBrandKey({
+      id: 'gemini-2.5-pro',
+      name: 'Gemini 2.5 Pro',
+      providerId: 'google',
+    }),
+  ).toBe('gemini');
+  expect(
+    resolveModelBrandKey({
+      id: 'grok-4',
+      name: 'Grok 4',
+      providerId: 'xai',
+    }),
+  ).toBe('grok-build');
+  expect(
+    resolveModelBrandKey({
+      id: 'custom-model',
+      name: 'Custom',
+      providerId: 'anthropic',
+    }),
+  ).toBe('claude');
 });
 
 test('the model number shortcut owns the key only while the picker is open', () => {
