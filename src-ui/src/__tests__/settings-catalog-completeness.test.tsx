@@ -100,6 +100,7 @@ vi.mock('@kontourai/station-connect', () => ({
 let storagePreviewEnabled = false;
 let overviewPreviewEnabled = false;
 let permissionsPreviewEnabled = false;
+let legacyBudgetDisabled = false;
 let settingsObservation: AuthorityObservation | null = null;
 let activeOverviewUrl = 'http://station.test';
 let savedOverviewStations: SavedConnection[] = [];
@@ -360,6 +361,11 @@ vi.mock('@kontourai/station-sdk', async () => {
       };
     },
     WorkloadBudgetsUnsupportedError: class extends Error {},
+    useUpdateWorkloadBudgetSettingsMutation: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+      error: null,
+    }),
     useWorkloadBudgetsQuery: () => ({
       isLoading: false,
       error: null,
@@ -390,6 +396,16 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'Show the overview',
           enabled: overviewPreviewEnabled,
         },
+        ...(legacyBudgetDisabled
+          ? [
+              {
+                id: 'workload-budget-settings',
+                enabled: false,
+                label: 'Workload budget settings',
+                description: 'Edit memory budgets.',
+              },
+            ]
+          : []),
         ...(permissionsPreviewEnabled
           ? [
               {
@@ -1361,7 +1377,7 @@ describe('settings catalog completeness', () => {
     expect(screen.queryByText('Unable to load settings')).toBeNull();
   });
 
-  test('Host options lists engine workloads Station couldn’t stop, with the budget preview off', async () => {
+  test('Host options lists engine workloads Station couldn’t stop with Developer tools off', async () => {
     workloadCleanup.current = {
       pending: [],
       abandoned: [
@@ -1390,11 +1406,47 @@ describe('settings catalog completeness', () => {
     ).toBeTruthy();
   });
 
-  test('Host options adds nothing when no workload is abandoned', async () => {
+  test.each([
+    ['owner', false, true],
+    ['member', false, false],
+    ['owner', true, false],
+  ] as const)(
+    'Host options with Developer tools for %s and a disabled legacy preview %s shows the editor %s',
+    async (role, disabled, visible) => {
+      developerToolsEnabled = true;
+      legacyBudgetDisabled = disabled;
+      if (role === 'member') {
+        settingsObservation = {
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'local-station',
+          principal: { kind: 'human', id: 'human:account:member' },
+          grant: {
+            kind: 'device',
+            deviceId: 'paired-device',
+            grantedScopes: ['orchestration:read'],
+          },
+        };
+      }
+      try {
+        window.history.replaceState({}, '', '/settings?view=host-runtime');
+        const { container } = await renderSettings();
+        expect(container.querySelector('#section-host-runtime')).toBeTruthy();
+        expect(
+          Boolean(screen.queryByLabelText('Per-engine memory (MiB)')),
+        ).toBe(visible);
+      } finally {
+        developerToolsEnabled = false;
+        legacyBudgetDisabled = false;
+      }
+    },
+  );
+
+  test('Host options hides the editor with Developer tools off and has no abandoned workload notice when all workloads stopped', async () => {
     window.history.replaceState({}, '', '/settings?view=host-runtime');
     const { container } = await renderSettings();
     expect(container.querySelector('#section-host-runtime')).toBeTruthy();
     expect(screen.queryByText('Workloads Station couldn’t stop')).toBeNull();
+    expect(screen.queryByLabelText('Per-engine memory (MiB)')).toBeNull();
   });
 
   test('the rendered desktop Settings view and catalog enumerate the same exact ids', async () => {
