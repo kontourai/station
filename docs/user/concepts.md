@@ -14,6 +14,12 @@ custom **Agent** when you want reusable instructions and tools. Choose **Run a
 task…** when you want tracked work you can return to. These choices can wait
 until you need them; starting a chat does not require creating each one.
 
+With **Private memory** enabled, choose **Private memory** from **More start
+options** or an existing chat’s **More** menu to decide
+what a chat can use or remember. All modes keep chat history. If Station
+confirms a first message with a restricted setting was never delivered,
+choose **Retry** to resend it with the same setting.
+
 ## Choose a Project, Task, or direct chat
 
 Start a **Project** when several conversations need the same files,

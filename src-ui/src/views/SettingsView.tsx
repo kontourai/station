@@ -40,6 +40,7 @@ import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
+import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
@@ -1162,6 +1163,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             }
             tabIndex={-1}
           >
+            {isDesktop &&
+              !showOverview &&
+              !searchQuery.trim() &&
+              (activeSection === 'general' || activeSection === 'overview') && (
+                <DesktopSetupAction />
+              )}
             <Suspense
               fallback={
                 <SkeletonBlock count={3} label="Loading settings section" />

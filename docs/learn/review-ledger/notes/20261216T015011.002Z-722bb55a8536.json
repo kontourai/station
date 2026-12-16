@@ -1,0 +1,7 @@
+{
+  "revision": "a9cced4ac8b215cad0673b82e711ec80d997f81f",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the separate Task collaboration and installation analytics previews. Room avatars remain visible while the profile button loads. In Chromium at phone and desktop widths, a failed button download offered Retry and the restored button requested catalog access only when opened. Profile permissions and invitation behavior are unchanged.","inputs":["docs/user/settings.md","src-ui/src/components/room/RoomAgentProfile.tsx"]}
+  ]
+}

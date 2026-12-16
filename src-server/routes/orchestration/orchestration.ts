@@ -59,6 +59,7 @@ import {
   environmentId,
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
 import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
@@ -142,6 +143,7 @@ import {
   managedSettingRefusalBody,
   withoutLockedNoOps,
 } from '../../domain/managed-settings.js';
+import type { ChatMemoryTurn } from '../../knowledge-store/chat-memory-capture.js';
 import { PROVIDER_PROVEN_FINISH_REASONS } from '../../providers/finish-reason-authority.js';
 import { providerFailure } from '../../providers/provider-failure.js';
 import type {
@@ -1371,14 +1373,23 @@ function requireForegroundBody(
   requireMessageOrAttachment(value, ctx);
 }
 
+const composerMessageSchema = foregroundMessageObjectSchema.extend({
+  startWorkspaceMode: z.enum(['shared', 'worktree']).optional(),
+});
+
 // #3568: only POST /chat (and its /background sibling, which never queues)
 // takes `whenBusy`. An older Station strips the unknown key and refuses a busy
 // send as it always did, so the client keeps holding the message.
-export const foregroundMessageSchema = foregroundMessageObjectSchema
+export const foregroundMessageSchema = composerMessageSchema
   .extend({
     whenBusy: z.literal('queue').optional(),
-    startWorkspaceMode: z.enum(['shared', 'worktree']).optional(),
     clientObservation: z.unknown().optional(),
+  })
+  .superRefine(requireForegroundBody);
+// A distinct route prevents an older host from silently stripping a privacy choice.
+const initialMemoryMessageSchema = composerMessageSchema
+  .extend({
+    initialChatMemoryMode: z.enum(['read-only', 'temporary']),
   })
   .superRefine(requireForegroundBody);
 const delegatedForegroundMessageSchema = foregroundMessageObjectSchema
@@ -1687,6 +1698,8 @@ interface DelegateTaskRequest {
 }
 
 interface ForegroundMessageRequest extends CoordinatorForegroundTurnContext {
+  initialChatMemoryMode?: InitialChatMemoryMode;
+  initializeChatMemory?: (id: string) => void;
   /** #4827: see `ForegroundMessageInput.personAuthored`. */
   personAuthored?: true;
   skillExperience?: SkillExperienceStartInputV1;
@@ -2482,9 +2495,16 @@ export function createOrchestrationRoutes(
     executeForegroundMessage?: (
       input: ForegroundMessageRequest,
     ) => Promise<unknown>;
+    initializeChatMemory?: (
+      context: Context,
+      owner: string,
+      id: string,
+      mode: InitialChatMemoryMode,
+    ) => void;
     withPrivateMemoryBrief?: (
       context: Context,
       send: () => Promise<unknown>,
+      turn?: ChatMemoryTurn,
     ) => Promise<unknown>;
     /**
      * #2601: the delegation context a dispatch stamps on the session it
@@ -2542,6 +2562,7 @@ export function createOrchestrationRoutes(
       input: z.infer<typeof delegationOptionsSchema>,
     ) => Promise<unknown>;
     listDelegatedTasks?: (input: DelegatedTaskListRequest) => Promise<unknown>;
+    mayReadDelegatedResult?: (c: Context, snapshot: unknown) => boolean;
     observeDelegatedTask?: (
       input: DelegatedTaskReferenceRequest,
     ) => Promise<unknown>;
@@ -3369,6 +3390,7 @@ export function createOrchestrationRoutes(
         startWorkspaceMode?: z.infer<
           typeof foregroundMessageSchema
         >['startWorkspaceMode'];
+        initialChatMemoryMode?: InitialChatMemoryMode;
         clientObservation?: unknown;
       };
       if (!body.clientTurnId)
@@ -3734,6 +3756,25 @@ export function createOrchestrationRoutes(
         // Only the join wait a same-key retry may spend; never the send.
         joinWaitSignal: c.req.raw.signal,
       } as ForegroundMessageRequest;
+      if (body.initialChatMemoryMode) {
+        const mode = body.initialChatMemoryMode;
+        const initialize = deps.initializeChatMemory;
+        if (
+          !initialize ||
+          !foregroundRequest.personAuthored ||
+          resolvedTarget.environment.kind !== 'current'
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'Private memory requires a new personal chat on this Station.',
+            },
+            403,
+          );
+        foregroundRequest.initializeChatMemory = (id) =>
+          initialize(c, userId, id, mode);
+      }
       // Not a delegation or an automatic background send.
       const reopenForSender = () => {
         if (
@@ -3823,7 +3864,7 @@ export function createOrchestrationRoutes(
       // and whom placement would accept (`submit` refuses anyone else); any
       // other send goes on to the dispatch, which answers it as before.
       const followUp =
-        deps.threadInbox && !clientObservation
+        deps.threadInbox && !clientObservation && !body.initialChatMemoryMode
           ? inboxFollowUpOf(body, {
               delegated: Boolean(claimedDelegation || delegation),
               remote: resolvedTarget.environment.kind !== 'current',
@@ -4011,6 +4052,9 @@ export function createOrchestrationRoutes(
           forwarded: resolvedTarget.environment.kind !== 'current',
         });
       reopenForSender();
+      // Keep the notice on this response only. A retry gets the durable chat
+      // handle, even if the owner has already decided the proposal.
+      let pendingMemory = false;
       const data = await runForegroundCreateClaim(
         deps.delegationAttemptClaimStore?.createRequests,
         foregroundRequest,
@@ -4020,7 +4064,23 @@ export function createOrchestrationRoutes(
           const send = () =>
             deps.executeForegroundMessage!(request as ForegroundMessageRequest);
           return foregroundRequest.personAuthored && deps.withPrivateMemoryBrief
-            ? deps.withPrivateMemoryBrief(c, send)
+            ? deps.withPrivateMemoryBrief(
+                c,
+                send,
+                resolvedTarget.environment.kind === 'current' &&
+                  !resolvedTarget.workspace &&
+                  !body.initialChatMemoryMode &&
+                  !body.expectedInputRequest &&
+                  request.message.startsWith('Remember: ')
+                  ? {
+                      message: request.message,
+                      conversationId: request.conversationId,
+                      onPending: () => {
+                        pendingMemory = true;
+                      },
+                    }
+                  : undefined,
+              )
             : send();
         },
         async (id) => orchestrationService.hasSessionStartRecord(id),
@@ -4061,7 +4121,12 @@ export function createOrchestrationRoutes(
           hasAttachments: Boolean(body.attachments?.length),
         });
       }
-      return c.json({ success: true, data });
+      return c.json({
+        success: true,
+        data: pendingMemory
+          ? { ...data, privateMemory: 'pending-review' }
+          : data,
+      });
     } catch (failure) {
       let error = failure;
       const ceilingFailure = managedApprovalCeilingFailure(c, error);
@@ -4279,6 +4344,11 @@ export function createOrchestrationRoutes(
   };
   app.post('/chat', validate(foregroundMessageSchema), (c) =>
     handleForegroundMessage(c, { composer: true }),
+  );
+  app.post(
+    '/chat/with-private-memory',
+    validate(initialMemoryMessageSchema),
+    (c) => handleForegroundMessage(c, { composer: true }),
   );
   app.post('/chat/delegated', validate(delegatedForegroundMessageSchema), (c) =>
     handleForegroundMessage(c),
@@ -6575,6 +6645,16 @@ export function createOrchestrationRoutes(
     }
   });
 
+  // A denied local result must not look like a missing endpoint. Older
+  // clients retry a 404 against the legacy Session API.
+  const refuseDelegatedResult = (c: Context, data: unknown) =>
+    deps.mayReadDelegatedResult?.(c, data) === false
+      ? c.json(
+          { success: false, error: 'Delegated result is unavailable.' },
+          403,
+        )
+      : undefined;
+
   app.get('/delegations/:taskId', async (c) => {
     if (!deps.observeDelegatedTask) {
       return c.json(
@@ -6658,6 +6738,8 @@ export function createOrchestrationRoutes(
       });
       if (settlementAttemptId && !attemptCallerCurrent())
         return refusesSettlement();
+      const refused = refuseDelegatedResult(c, data);
+      if (refused) return refused;
       // #3158: the parent read its own child at rest; that result is not
       // delivered to it again. Background observations do not consume it.
       if (!parsed.data.includeSettlement)
@@ -6739,6 +6821,8 @@ export function createOrchestrationRoutes(
         taskId: param(c, 'taskId'),
         userId: resolveActorPrincipal(deps, c).userId,
       });
+      const refused = refuseDelegatedResult(c, data);
+      if (refused) return refused;
       return c.json({ success: true, data });
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);

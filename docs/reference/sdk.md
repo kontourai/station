@@ -1244,6 +1244,12 @@ redirects and a separate request scope. Other callers must supply a matching
 3. Use `fetchSharedTaskRoomResults` to discover published references and
    `fetchSharedTaskRoomResult` to verify the exact answer, including the
    sequence, proposal digest and SHA-256 digest of the Markdown bytes.
+4. Call `fetchSharedAnswerDecisions` with the same Task and share. A null
+   result means this host or grant does not offer decisions. When
+   `canApprove` is true and the reviewer explicitly accepts, pass the API
+   base, reviewed reference, current principal ID and shared request options
+   to `acceptSharedAnswer`. On an uncertain response read decisions again.
+   Open the exact accepted reference with `fetchSharedTaskRoomResult`.
 
 After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
 Task identity, current actor ID and publication options. Preserve the exact
@@ -1915,6 +1921,22 @@ first: `unsupported` means the host predates the routes or never serves them
 `PrivateMemoryRequestError` with `failure` of `not-available` (the preview is off,
 there is no memory, or you may not read it), `invalid` or `unavailable`. A decision
 request carries no reviewer: the host decides who is reviewing from the request.
+
+Use `propose({requestKey, draft: {topic, value}})` for an owner-written
+memory or `draft: {replaces, value}` to correct a current reviewed claim.
+Both return the proposal ID in `id` and require a separate review decision.
+Call `chatModes()` when opening a new chat’s memory picker. An incomplete
+response refuses the choice. Pass `initialChatMemoryMode` on the first
+`sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
+`read-only` and `temporary`. Omit the field for Normal. Preserve the key and
+mode when retrying a confirmed undelivered message.
+When `sendExecutionMessage` returns `privateMemory: 'pending-review'`,
+refresh the owner's queue and offer **Review**. This receipt only confirms
+a pending proposal. Replayed sends omit it.
+For a recorded chat, `chatMode(conversationId)` and
+`setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
+See [private memory](api.md#private-memory-preview) for availability and
+the first-message route.
 
 ### Project memory client
 
@@ -5680,7 +5702,10 @@ Exported from the SDK root and query barrel; see
   `taskLearningQueryKey(taskId)`). `promoteTaskLearning` and
   `usePromoteTaskLearningMutation` promote one candidate version, as edited,
   into a Project store and resolve `status: "promoted"` or
-  `"already-promoted"`; `dismissTaskLearning` and
+  `"already-promoted"`. Pass the selected store’s `registrationId` as
+  `expectedRegistrationId` when present. On `task_learning_store_changed`,
+  refresh the destinations and ask the person to choose again.
+  `dismissTaskLearning` and
   `useDismissTaskLearningMutation` dismiss one. Types: `TaskLearningView`,
   `TaskLearningCandidate`, `TaskLearningReview`, `TaskLearningStore`,
   `TaskLearningPromotion`, `TaskLearningDismissal`,

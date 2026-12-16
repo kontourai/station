@@ -703,19 +703,28 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
         404,
         'Agent not found',
       ]);
-      const chat = await asAccount(
-        base,
+      for (const path of [
         '/api/orchestration/chat',
-        json({
-          target: { environment: { kind: 'current' }, agent: slug },
-          input: 'hello',
-        }),
-      );
-      expect([slug, chat.status, chat.body?.error]).toEqual([
-        slug,
-        404,
-        'Agent not found',
-      ]);
+        '/api/orchestration/chat/with-private-memory',
+      ]) {
+        const chat = await asAccount(
+          base,
+          path,
+          json({
+            target: { environment: { kind: 'current' }, agent: slug },
+            message: 'hello',
+            ...(path.endsWith('/with-private-memory')
+              ? { initialChatMemoryMode: 'temporary' }
+              : {}),
+          }),
+        );
+        expect([path, slug, chat.status, chat.body?.error]).toEqual([
+          path,
+          slug,
+          404,
+          'Agent not found',
+        ]);
+      }
     }
     const invokeAdmitted = await asAccount(
       base,

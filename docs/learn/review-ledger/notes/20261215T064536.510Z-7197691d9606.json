@@ -1,0 +1,31 @@
+{
+  "revision": "02805f27e6487649ff1d11dd0eb6df99e5a299de",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Verified that one backdrop spans Inbox, the conversation and inline Details. The real dock test checks the shared parent. Chromium checks pane tint, photo placement, and restored opacity during approvals. Menus and sheets remain separate surfaces.","inputs":["docs/user/appearance.md","src-ui/src/components/CustomAppearanceBridge.tsx","src-ui/src/components/StationLandscape.css","src-ui/src/lib/custom-appearance/visual-css.ts","src-ui/src/__tests__/SessionContextCard.dock.test.tsx","src-ui/src/__tests__/custom-appearance.browser.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared the new workspace placement against the reader placement reviewed earlier. Only the noninteractive landscape moves to the end of the same workspace row. Pane ownership, composer state, focus order, shortcuts, plugin slots, HTTP calls and navigation remain unchanged. Checked desktop and phone layouts and the real dock tests.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -246,6 +246,7 @@ import { readAuthorizedUsageInvalidations } from '../../analytics/usage-invalida
 import type { UsagePricingSnapshotCapture } from '../../analytics/usage-pricing-snapshot-capture.js';
 import {
   type MemoryBrief,
+  markFreshMemoryTurn,
   pendingExternalMemoryBrief,
 } from '../../knowledge-store/memory-brief-provider.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
@@ -12499,7 +12500,16 @@ export class OrchestrationService {
                                       conversationId: turnInput.threadId,
                                       ...(workspace ? { workspace } : {}),
                                     });
+                                  if (
+                                    privateBrief &&
+                                    !(await privateBrief.recheck())
+                                  ) {
+                                    privateBrief.abandoned();
+                                    privateBrief = null;
+                                  }
                                 } catch {
+                                  privateBrief?.abandoned();
+                                  privateBrief = null;
                                   // Memory availability does not decide whether the turn may run.
                                 }
                               }
@@ -12598,6 +12608,18 @@ export class OrchestrationService {
                                     turnInput.displayInput ?? turnInput.input,
                                 }
                               : turnInput;
+                            if (
+                              internal?.personAuthored &&
+                              context?.userId &&
+                              !steppedAutomationTurn &&
+                              !workspace &&
+                              !internal.mcpPromptOrigin
+                            )
+                              markFreshMemoryTurn(
+                                turnInput.threadId,
+                                context.userId,
+                                submittedInput.input,
+                              );
                             const sendAdapterTurn = () =>
                               this.sendTurnToAdapter(
                                 adapter,

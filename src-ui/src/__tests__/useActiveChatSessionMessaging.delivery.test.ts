@@ -883,6 +883,7 @@ describe('useSendMessage: durable before the request', () => {
                   turn.expectedDefinitionFingerprint,
                 expectedEngine: turn.expectedEngine,
                 expectedCredential: turn.expectedCredential,
+                initialChatMemoryMode: turn.initialChatMemoryMode,
                 requestedModel: turn.requestedModel,
                 requestedProviderOptions: turn.requestedProviderOptions,
                 model: turn.model,
@@ -908,6 +909,94 @@ describe('useSendMessage: durable before the request', () => {
       return outcomes;
     }
 
+    it('keeps a restricted first send until explicit Retry, repeats its key and releases the setting on receipt', async () => {
+      activeChatsStore.updateChat(chat, { initialChatMemoryMode: 'temporary' });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new TypeError('Failed to fetch'),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(
+          chat,
+          'codex',
+          undefined,
+          'Keep the first turn private',
+        );
+      });
+      const sent = sendExecutionMessageMock.mock.calls[0]?.[1];
+      expect(sent).toMatchObject({
+        initialChatMemoryMode: 'temporary',
+        automaticBackground: false,
+      });
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({
+          initialChatMemoryMode: 'temporary',
+          status: 'invoking',
+        }),
+      ]);
+      await outboundDispatch.reconcile(
+        async (turn) => ({
+          outcome: 'not-received',
+          conversationId: turn.conversationId!,
+          clientTurnId: turn.clientTurnId,
+        }),
+        { station: hostStation },
+      );
+      expect(await replay(result.current)).toEqual([]);
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+      expect(await outboundDispatch.snapshot()).toEqual([
+        expect.objectContaining({ status: 'failed' }),
+      ]);
+      await outboundDispatch.retry(sent.clientTurnId, hostStation, chat);
+      activeChatsStore.updateChat(chat, { initialChatMemoryMode: undefined });
+      sendExecutionMessageMock.mockResolvedValueOnce(receipt());
+      await act(async () => {
+        await replay(result.current);
+      });
+      expect(sendExecutionMessageMock.mock.calls[1]?.[1]).toMatchObject({
+        initialChatMemoryMode: 'temporary',
+        clientTurnId: sent.clientTurnId,
+        automaticBackground: false,
+      });
+      expect(
+        activeChatsStore.getSnapshot()[chat]?.initialChatMemoryMode,
+      ).toBeUndefined();
+    });
+    it('requires the restricted first turn to come from the person on this Station', async () => {
+      activeChatsStore.updateChat(chat, { initialChatMemoryMode: 'read-only' });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(chat, 'codex', undefined, '/mcp:prompt');
+        await result.current(chat, 'codex', 'existing', 'another turn');
+        await result.current(
+          chat,
+          'codex',
+          chat,
+          'replay',
+          undefined,
+          undefined,
+          'turn-key',
+          {
+            dispatch: { indeterminate: async () => 'applied' as const },
+            executionSnapshot: { initialChatMemoryMode: 'read-only' },
+          },
+        );
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()[chat]?.initialChatMemoryMode).toBe(
+        'read-only',
+      );
+      sendExecutionMessageMock.mockResolvedValueOnce(receipt());
+      await act(async () => {
+        await result.current(chat, 'codex', undefined, 'Go');
+      });
+      expect(sendExecutionMessageMock.mock.calls[0]?.[1]).toMatchObject({
+        initialChatMemoryMode: 'read-only',
+      });
+      expect(
+        activeChatsStore.getSnapshot()[chat]?.initialChatMemoryMode,
+      ).toBeUndefined();
+    });
     it('keeps what it was shown in its durable row', async () => {
       showCatalog('codex');
       activeChatsStore.updateChat(chat, {

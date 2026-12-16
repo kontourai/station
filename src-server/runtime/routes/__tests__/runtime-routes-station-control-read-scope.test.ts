@@ -24,6 +24,7 @@
  * operator's own UI (an operator credential, never `kind:'internal'`) is the
  * control that must not move.
  */
+import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
@@ -35,6 +36,7 @@ import {
   AGENT_AUDIENCE_VERSION,
   MEMBER_AGENT_VIEW_VERSION,
 } from '@kontourai/station-contracts/agent';
+import { DELEGATION_PROVENANCE_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { terminalScopeAllows } from '@kontourai/station-contracts/terminal-transport';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
@@ -64,9 +66,11 @@ import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principa
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { StandingAgentsService } from '../../../services/orchestration/standing-agents-service.js';
 import { PluginVisibilityService } from '../../../services/plugins/plugin-visibility-service.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
+import { createProjectRoomRuntime } from '../../../services/projects/project-room-store.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { promoteTaskLearning } from '../../../services/projects/task-learning.js';
@@ -442,6 +446,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const eventBus = new EventBus();
     const monitoringEvents = new EventEmitter();
     const app = new Hono();
+    app.get('/.well-known/station/v1', (c) =>
+      c.json({ environmentId: 'read-scope-test' }),
+    );
     const logger = { debug() {}, info() {}, warn() {}, error() {} };
     const catalog = observeAgentRead
       ? new ConfigLoader({ projectHomeDir: home })
@@ -958,6 +965,84 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     });
     return response.json();
   }
+
+  test('only the owner controls chat memory and new proposals honor the chat setting', async () => {
+    const { base, featurePreviews, home } = await setup();
+    vi.stubEnv('STATION_HOME', home);
+    closers.push(() => {
+      vi.unstubAllEnvs();
+    });
+    const path = '/api/knowledge/memory';
+    const headers = {
+      authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+      'content-type': 'application/json',
+    };
+    const chat = (id: string, mode?: string) =>
+      fetch(base + path + '/chats/' + id, {
+        headers,
+        ...(mode ? { method: 'PUT', body: JSON.stringify({ mode }) } : {}),
+      });
+    expect((await chat('a-chat')).status).toBe(404);
+    expect((await fetch(base + path + '/chat-modes', { headers })).status).toBe(
+      404,
+    );
+    await featurePreviews.setEnabled('private-memory', true);
+    expect(await asOperatorUi(base, path + '/chat-modes')).toMatchObject({
+      data: { modes: ['normal', 'read-only', 'temporary'] },
+    });
+    expect(await (await chat('a-chat')).json()).toEqual({
+      success: true,
+      data: { mode: 'normal' },
+    });
+    expect((await chat('unknown', 'temporary')).status).toBe(403);
+    expect((await chat('b-chat', 'temporary')).status).toBe(403);
+    expect((await chat('a-chat', 'bogus')).status).toBe(400);
+    expect(
+      (await fetch(base + path + '/root', { headers, method: 'POST' })).status,
+    ).toBe(200);
+    const propose = () =>
+      fetch(base + path + '/proposals', {
+        headers,
+        method: 'POST',
+        body: JSON.stringify({
+          requestKey: 'chat-setting-case',
+          candidate: {
+            type: 'raw',
+            title: 'Example',
+            body: 'A chat note',
+            category: 'memory',
+            provenance: { agent: 'test', session_id: 'a-chat' },
+          },
+          evidence: { agent: 'test', proposal: 'A chat note' },
+        }),
+      });
+    for (const mode of ['read-only', 'temporary']) {
+      expect(await (await chat('a-chat', mode)).json()).toEqual({
+        success: true,
+        data: { mode },
+      });
+      expect((await propose()).status).toBe(403);
+      expect(await (await chat('a-agent')).json()).toMatchObject({
+        data: { mode: 'normal' },
+      });
+    }
+    expect(
+      (
+        await asTool(BOUND_OPERATOR, '/knowledge/memory/chats/a-chat', {
+          method: 'PUT',
+          body: JSON.stringify({ mode: 'normal' }),
+        })
+      ).success,
+    ).not.toBe(true);
+    await featurePreviews.setEnabled('private-memory', false);
+    expect((await chat('a-chat', 'normal')).status).toBe(404);
+    await featurePreviews.setEnabled('private-memory', true);
+    expect(await (await chat('a-chat')).json()).toMatchObject({
+      data: { mode: 'temporary' },
+    });
+    expect((await chat('a-chat', 'normal')).status).toBe(200);
+    expect((await propose()).status).toBe(201);
+  });
 
   test('the public MCP client reads a cataloged Agent and reports a missing slug under its caller credential', async () => {
     const { token } = mintStationControlMcpToken(
@@ -1751,6 +1836,368 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       success: true,
       data: [],
     });
+  });
+
+  async function channelBinding(
+    home: string,
+    conversationId: string,
+    projectId: string | null,
+  ) {
+    const channel = { kind: 'discord', id: 'guild/reviews' };
+    const person = {
+      userId: A,
+      operator: () => true,
+      recheck() {},
+      mayMutate: (id: string) => id === conversationId,
+    };
+    const agents = new StandingAgentsService({
+      homeDir: home,
+      enabled: () => true,
+      peers: () => [],
+      scheduler: () => undefined,
+      homeProject: () => projectId,
+      chatHasFullAccess: () => false,
+      channels: () => [{ ...channel, label: 'Reviews', state: 'available' }],
+      async start() {
+        throw new Error('Expected an existing home');
+      },
+    });
+    const agent = await agents.create(person, {
+      name: 'Review',
+      agentSlug: 'station',
+      host: { kind: 'local' },
+      instructions: '',
+      conversationId,
+    });
+    return (bind: boolean) =>
+      agents.changeChannel(person, agent.id, channel, bind);
+  }
+
+  test('binding a personal home during a Knowledge read withholds the record until unbound', async () => {
+    const { base, home, knowledge, featurePreviews } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    await featurePreviews.setEnabled('private-memory', true);
+    const id = 'a-agent';
+    const bind = await channelBinding(home, id, null);
+    const call = nativeKnowledgeCaller(base, id, A);
+    const personal = (await knowledge.listRoots()).find(
+      (root) => root.scope.kind === 'personal',
+    )!;
+    const adapter = await knowledge.adapterFor(personal.id);
+    const [note] = await adapter.listByType('raw');
+    const read = () =>
+      call('get_knowledge_record', { rootId: personal.id, id: note.id });
+    expect((await read()).data.body).toBe(note.body);
+    const get = adapter.get.bind(adapter);
+    const inFlight = vi
+      .spyOn(adapter, 'get')
+      .mockImplementationOnce(async (key) => {
+        const result = await get(key);
+        await bind(true);
+        return result;
+      });
+    const withheld = await read();
+    expect(inFlight).toHaveBeenCalledOnce();
+    expect(withheld.success).toBe(false);
+    expect(JSON.stringify(withheld)).not.toContain(note.body);
+    expect(await call('list_knowledge_roots', {})).toMatchObject({
+      success: true,
+      data: [],
+    });
+    await bind(false);
+    expect((await read()).data.body).toBe(note.body);
+  });
+
+  test.each(['Task room', 'Project room', 'channel-bound Standing Agent'])(
+    'a %s only sees its recorded Project, even before Scoped recall is enabled',
+    async (kind) => {
+      const { base, store, aProject, aTask, featurePreviews, home } =
+        await setup(false, undefined, undefined, true);
+      vi.stubEnv('STATION_HOME', home);
+      closers.push(() => {
+        vi.unstubAllEnvs();
+      });
+      const sessionId = randomUUID();
+      if (kind === 'channel-bound Standing Agent') {
+        const bind = await channelBinding(home, sessionId, aProject.id);
+        await bind(true);
+      } else if (kind === 'Task room') {
+        expect(
+          await store.bindProjectTaskRoomExecution({
+            sessionId,
+            projectId: aProject.id,
+            taskId: aTask.id,
+          }),
+        ).toEqual({ kind: 'bound' });
+      } else {
+        const rooms = createProjectRoomRuntime(home);
+        try {
+          const scope = {
+            stationId: 'station',
+            localProjectId: aProject.id,
+            localProjectSlug: aProject.slug,
+            portableProjectId: 'portable',
+          };
+          const current = () => {};
+          rooms.store.ensureRoom(scope, current);
+          const { channelId } = rooms.store.createChannel(
+            scope,
+            { name: 'reviews' },
+            current,
+          );
+          const { requestId } = rooms.store.reserveRequest(
+            scope,
+            { kind: 'person', id: A, displayName: 'Owner' },
+            {
+              intentId: randomUUID(),
+              agentId: 'reviewer',
+              text: 'Review the release',
+            },
+            current,
+            channelId,
+          );
+          rooms.store.markStarted(scope, requestId, current, channelId);
+          rooms.store.bindSession(
+            scope,
+            requestId,
+            sessionId,
+            current,
+            channelId,
+          );
+        } finally {
+          rooms.close();
+        }
+      }
+      store.appendEvent({
+        eventId: sessionId + ':start',
+        threadId: sessionId,
+        sessionId,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: {
+          userId: A,
+          projectSlug: aProject.slug,
+          localProjectId: aProject.id,
+        },
+      });
+      const room = nativeKnowledgeCaller(base, sessionId, A);
+      const direct = nativeKnowledgeCaller(base, 'a-agent', A);
+      await featurePreviews.setEnabled('private-memory', true);
+      expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
+        expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
+      );
+      for (const enabled of [false, true]) {
+        await featurePreviews.setEnabled('scoped-recall', enabled);
+        expect(await room('list_knowledge_roots', {})).toMatchObject({
+          success: true,
+          data: [{ displayName: 'A-PROJECT-NOTE' }],
+        });
+      }
+      const headers = {
+        authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+        'content-type': 'application/json',
+      };
+      expect(
+        (
+          await fetch(base + '/api/knowledge/memory/root', {
+            method: 'POST',
+            headers,
+          })
+        ).status,
+      ).toBe(200);
+      const response = await fetch(base + '/api/knowledge/memory/proposals', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          requestKey: 'room-capture',
+          candidate: {
+            type: 'raw',
+            title: 'Room note',
+            body: 'Room evidence',
+            category: 'memory',
+            provenance: { agent: 'fixture', session_id: sessionId },
+          },
+          evidence: { agent: 'fixture', proposal: 'Room evidence' },
+        }),
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: 'This chat does not allow new private memories.',
+      });
+    },
+  );
+
+  test('delegated Knowledge uses the child’s verified Project and withholds results after disconnect', async () => {
+    const {
+      base,
+      store,
+      aProject,
+      featurePreviews,
+      knowledge,
+      home,
+      eventBus,
+      orchestration,
+    } = await setup(false, undefined, undefined, true);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const roots = await knowledge.listRoots();
+    const personal = roots.find((root) => root.scope.kind === 'personal')!;
+    const project = roots.find((root) => root.projectId === aProject.id)!;
+    const [note] = await (await knowledge.adapterFor(personal.id)).listByType(
+      'raw',
+    );
+    const parent = 'knowledge-parent';
+    const child = 'task:knowledge-child';
+    const projectScope = {
+      projectSlug: aProject.slug,
+      localProjectId: aProject.id,
+    };
+    for (const id of [parent, child, 'unscoped-child']) {
+      store.upsertSession({
+        threadId: id,
+        provider: 'claude',
+        status: 'ready',
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      store.appendEvent({
+        eventId: id + ':start',
+        threadId: id,
+        sessionId: id,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: {
+          userId: A,
+          ...(id !== 'unscoped-child' && projectScope),
+          ...(id !== parent && {
+            [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived',
+            taskId: id,
+            environmentId: 'read-scope-test',
+            targetKind: 'agent',
+            targetId: 'researcher',
+            delegation: {
+              mode: 'isolated-child',
+              parentConversationId: parent,
+              parentSessionId: parent,
+            },
+          }),
+        },
+      });
+    }
+    const read = (id: string) => nativeKnowledgeCaller(base, id, A);
+    const privateHit = await read('a-agent')('get_knowledge_record', {
+      rootId: personal.id,
+      id: note.id,
+    });
+    expect(privateHit.data.body).toBe(note.body);
+    const restricted = read('unscoped-child');
+    expect(
+      await restricted('search_knowledge', { query: 'knowledge body' }),
+    ).toMatchObject({ success: true, data: [] });
+    expect(
+      (
+        await restricted('get_knowledge_record', {
+          rootId: personal.id,
+          id: note.id,
+        })
+      ).success,
+    ).toBe(false);
+    const call = read(child);
+    const result = await call('search_knowledge', { query: 'knowledge body' });
+    expect(result).toMatchObject({
+      success: true,
+      data: [{ rootId: project.id, excerpt: 'A-PROJECT-NOTE knowledge body' }],
+    });
+    const delivery = store.delegationResultStore();
+    expect(delivery.knowledgeReads(child)).toEqual([
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+    ]);
+    expect(
+      delivery.arm({
+        childConversationId: child,
+        taskId: child,
+        parentConversationId: parent,
+        actor: { userId: A, attribution: 'verified-bound' },
+      }),
+    ).toBe('armed');
+    const inspect = (suffix: string) =>
+      asTool(
+        { session: parent, channel: 'sdk-in-process' },
+        '/api/orchestration/delegations/knowledge-child' + suffix,
+      );
+    for (const suffix of ['', '/events']) {
+      expect(await inspect(suffix)).toMatchObject({
+        success: true,
+        data: { currentSessionId: child },
+      });
+    }
+    const unrelated = await asTool(
+      BOUND_OPERATOR,
+      '/api/orchestration/delegations/knowledge-child/events',
+    );
+    expect(unrelated).toEqual({
+      success: false,
+      error: 'Delegated result is unavailable.',
+    });
+    await featurePreviews.setEnabled('scoped-recall', false);
+    expect((await inspect('/events')).success).toBe(false);
+    expect((await call('list_knowledge_roots', {})).data).toEqual([]);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const dispatch = vi.spyOn(orchestration, 'dispatchWithReceipt');
+    await knowledge.removeRoot(project.id, project);
+    const replacement = await knowledge.createRoot({
+      scope: project.scope,
+      projectId: project.projectId,
+      adapterId: project.adapterId,
+      displayName: project.displayName,
+      storeRoot: project.storeRoot,
+    });
+    expect(replacement.id).toBe(project.id);
+    expect(replacement.registrationId).not.toBe(project.registrationId);
+    const turn = {
+      threadId: child,
+      turnId: 'private-turn',
+      provider: 'claude' as const,
+      createdAt: NOW,
+    };
+    const started = {
+      ...turn,
+      eventId: child + ':start-turn',
+      method: 'turn.started' as const,
+      prompt: 'Read the note',
+    };
+    const completed = {
+      ...turn,
+      eventId: child + ':done',
+      method: 'turn.completed' as const,
+      outputText: result.data[0].excerpt,
+      finishReason: 'stop' as const,
+    };
+    for (const event of [started, completed]) {
+      store.appendEvent(event);
+      eventBus.emit('orchestration:event', { event });
+    }
+    await vi.waitFor(() =>
+      expect(delivery.listForChild(child)[0]?.state).toBe('refused'),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+    for (const suffix of ['', '/events']) {
+      expect(await inspect(suffix)).toEqual({
+        success: false,
+        error: 'Delegated result is unavailable.',
+      });
+    }
+    const storage = new FileStorageAdapter(home);
+    await storage.deleteProject(aProject.slug);
+    await storage.createProject({ ...aProject, id: 'replacement' });
+    expect(
+      await call('search_knowledge', { query: 'knowledge body' }),
+    ).toMatchObject({ success: true, data: [] });
   });
 
   test('native Knowledge can retrieve the current Project through MCP without exposing matching personal or sibling records', async () => {

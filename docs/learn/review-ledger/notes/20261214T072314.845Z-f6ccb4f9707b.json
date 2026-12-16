@@ -1,0 +1,13 @@
+{
+  "revision": "e3fe505bd58fdc96318bf4e19ed3371e40d927c2",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked ProjectRoomStore opening and session lookup against schema v3 and channel ownership. The new session index uses existing Agent request records. Lookup verifies a unique session and its stored channel before returning the local Project ID. It neither takes writer ownership nor changes the channel checkpoint.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the delivery change alongside the runner recovery rules. The source digest check applies to local findings before delivery. Remote result watches retain the original attempt key, accepted turn and concurrency limits, without replay.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the combined chat dock. The Private memory menu action and Work visibility predicate add no shortcut registration. Chat palette, dock opening, focus navigation and text editing shortcuts still have the same handlers.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked buildChatActions and both inventory paths. The Private memory command joins the chat menu independently. More still offers Work for eligible Chats and Chat inventory otherwise, and the Jump to a turn and New chat from here actions keep their existing routing.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/chatHeaderActions.ts"]}
+  ]
+}

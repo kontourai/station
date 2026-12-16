@@ -60,6 +60,8 @@ export interface ResponsiveDialogSurfaceProps {
    * Defaults to `dialog` (archive#3157).
    */
   role?: 'dialog' | 'alertdialog';
+  /** Noninteractive decoration behind the panel, inside the same focus and overlay layer. */
+  backdropArt?: ReactNode;
   overlayClassName?: string;
   panelClassName?: string;
   /** Minimum visible height for an inset phone sheet above the keyboard. */
@@ -232,6 +234,7 @@ function ResponsiveDialogFrame({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
+  backdropArt,
   overlayClassName = '',
   panelClassName = '',
   insetSheetMinHeight,
@@ -726,6 +729,20 @@ function ResponsiveDialogFrame({
         }
       }}
     >
+      {backdropArt && (
+        <div
+          aria-hidden="true"
+          inert
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: -1,
+            pointerEvents: 'none',
+          }}
+        >
+          {backdropArt}
+        </div>
+      )}
       <OverlayLayerContext.Provider value={overlayLayer}>
         {/* A closed surface stays mounted to keep its state, but it is not
             a dialog: no role, no modal claim, and nothing in it reachable

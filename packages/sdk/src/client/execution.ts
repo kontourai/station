@@ -68,7 +68,11 @@ export type ApprovalPickCarry =
     };
 
 export type ForegroundMessageInput = ForegroundMessageFields &
-  ApprovalPickCarry & { skillExperience?: SkillExperienceStartInputV1 };
+  ApprovalPickCarry & {
+    skillExperience?: SkillExperienceStartInputV1;
+    /** Restricted first sends require a route older hosts cannot silently downgrade. */
+    initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
+  };
 
 interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
   /** Hold an eligible follow-up in the server inbox if the conversation is busy. */
@@ -100,6 +104,8 @@ interface ForegroundMessageFields extends CoordinatorForegroundTurnContext {
 export interface ForegroundMessageReceipt {
   conversationId: string;
   sessionId: string;
+  /** Only on the fresh foreground response when Station confirmed a pending proposal. */
+  privateMemory?: 'pending-review';
   /** Exact provider identity required for accepted outbound settlement. */
   providerTurnId: string;
   target: { kind: 'agent'; id: AgentId };
@@ -397,6 +403,17 @@ export async function sendExecutionMessageWithInventory(
   opts = snapshotExecutionOptions(opts);
   const clientTurnId = chooseSentTurnKey(input.clientTurnId);
   try {
+    const mode = input.initialChatMemoryMode;
+    if (
+      mode !== undefined &&
+      ((mode !== 'read-only' && mode !== 'temporary') ||
+        input.automaticBackground ||
+        input.whenBusy ||
+        input.mcpPromptOrigin ||
+        input.target.environment?.kind !== 'current')
+    ) {
+      throw new Error('Choose private memory for a new chat on this Station.');
+    }
     if (input.skillExperience) {
       if (input.automaticBackground)
         throw new Error(
@@ -422,8 +439,13 @@ export async function sendExecutionMessageWithInventory(
         );
     }
     const { automaticBackground, ...body } = input;
+    const route = mode
+      ? '/with-private-memory'
+      : automaticBackground
+        ? '/background'
+        : '';
     const response = await mutateJson(
-      `${apiBase}/api/orchestration/chat${automaticBackground ? '/background' : ''}`,
+      `${apiBase}/api/orchestration/chat${route}`,
       'POST',
       opts,
       { ...body, clientTurnId },
@@ -483,6 +505,11 @@ export async function queueExecutionMessage(
 ): Promise<QueuedFollowUpResult> {
   opts = snapshotExecutionOptions(opts);
   input = { ...input };
+  if (
+    'initialChatMemoryMode' in input &&
+    input.initialChatMemoryMode !== undefined
+  )
+    throw new Error('Private memory choices cannot be queued as a follow-up.');
   const { automaticBackground, ...body } = input;
   const response = await mutateJson(
     `${apiBase}/api/orchestration/chat${automaticBackground ? '/background' : ''}`,
