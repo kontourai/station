@@ -53,6 +53,7 @@ function heldOutboundIntents(
 ): HeldOutboundIntent[] {
   const intents: HeldOutboundIntent[] = [];
   for (const [chatKey, chat] of Object.entries(chats)) {
+    if (!chat.queuedMessages.length && !chat.pendingQueueDispatch) continue;
     if (!chat.agentSlug || !chatBelongsToStation(chat, connection)) continue;
     const base = {
       sessionId: chatKey,
@@ -752,7 +753,6 @@ export function useOutboundQueueFlush(
             ([, chat]) =>
               // Sendable now: open for writing and no turn running (the end
               // of a turn is what lets a message held back by it go).
-              chatBelongsToStation(chat, connection) &&
               conversationCanMutate(chat) &&
               !isTurnInFlight(chat) &&
               chat.outboundQueuedTurns?.some(
@@ -765,7 +765,8 @@ export function useOutboundQueueFlush(
                 (turn) =>
                   (turn.status === 'pending' || turn.status === 'invoking') &&
                   !turn.heldElsewhere,
-              ),
+              ) &&
+              chatBelongsToStation(chat, connection),
           )
           .map(([sessionId]) => sessionId),
       );
@@ -819,7 +820,7 @@ export function useOutboundQueueFlush(
     let writing = false;
     let again = false;
     const sync = () => {
-      if (disposed || (connection && !connection.isCurrent())) return;
+      if (disposed) return;
       const intents = heldOutboundIntents(
         activeChatsStore.getSnapshot(),
         connection,
@@ -827,7 +828,8 @@ export function useOutboundQueueFlush(
       const signature = JSON.stringify(
         intents.map((intent) => [intent.clientTurnId, intent.content]),
       );
-      if (signature === written) return;
+      if (signature === written || (connection && !connection.isCurrent()))
+        return;
       if (writing) {
         again = true;
         return;

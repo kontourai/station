@@ -957,10 +957,13 @@ export function useApiBase() {
  * mutate the new connection's cache.
  */
 export function useHostRequestAuthorityScope() {
-  const { captureCredentialEvidence, isCredentialEvidenceCurrent } =
-    useConnections();
+  const {
+    captureCredentialEvidence,
+    captureRequestAuthority = captureCredentialEvidence,
+    isCredentialEvidenceCurrent,
+  } = useConnections();
   const profile = usePlatformProfile();
-  const evidence = captureCredentialEvidence();
+  const evidence = captureRequestAuthority();
   const relayScopeKey =
     !profile.isTauri && evidence?.brokerRoute
       ? browserRelayAccountScopeKey({
