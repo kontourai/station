@@ -94,7 +94,7 @@ export function recallQuery(text: string) {
   if (words.length)
     patterns.push(`(?<!${boundary})(?:${words.join('|')})(?!${boundary})`);
   if (pairs.length) patterns.push(`(?=(${pairs.join('|')}))`);
-  const question = /[?？]$/.test(phrase);
+  const question = /[?\uff1f]$/.test(phrase);
   const attribute =
     /^what(?:'s| is) (?:the )?(?:[a-z-]+ ){0,4}([a-z]+) (?:of|for|at)\b/.exec(
       phrase,
@@ -120,7 +120,7 @@ export function recallQuery(text: string) {
       question &&
       /\b(?:cheaper|cheapest|expensive|prices?|quotes?)\b/.test(phrase),
     asksForPrice:
-      /^(?:how much .*\b(?:cost|price|fee|rent)\b|¿?cuánto cuesta\b|que coûte\b)/.test(
+      /^(?:how much .*\b(?:cost|price|fee|rent)\b|\u00bf?cu\u00e1nto cuesta\b|que co\u00fbte\b)/.test(
         phrase,
       ),
     asksForMeasure: /\bhow (?:much longer|long|far|often)\b/.test(phrase),
