@@ -46,7 +46,39 @@
 
     "examples/freefall/README.md",
 
-    "examples/freefall/bridge.py"
+    "examples/freefall/bridge.py",
+
+    "src-ui/src/components/visual-assistance/LiveConversation.tsx",
+
+    "src-ui/src/components/visual-assistance/LiveConversation.css",
+
+    "src-ui/src/components/visual-assistance/live-frames.ts",
+
+    "src-ui/src/components/visual-assistance/LiveChatPort.tsx",
+
+    "src-ui/src/components/visual-assistance/useLiveVoice.ts",
+
+    "src-ui/src/components/visual-assistance/__tests__/LiveChatPort.test.tsx",
+
+    "src-ui/src/components/visual-assistance/__tests__/live-frames.test.ts",
+
+    "src-ui/src/components/visual-assistance/__tests__/LiveConversation.test.tsx",
+
+    "src-ui/src/providers/voice/voicePlayback.ts",
+
+    "src-ui/src/hooks/useSTT.ts",
+
+    "src-ui/src/hooks/useTTS.ts",
+
+    "src-ui/src/hooks/useChatInput.ts",
+
+    "tests/helpers/live-conversation.ts",
+
+    "tests/device-pane.spec.ts",
+
+    "tests/browser-pane-standalone.spec.ts",
+
+    "src-ui/src/__tests__/useChatInput.sendAgainStaging.test.tsx"
   ],
 
   "checks": [
