@@ -410,7 +410,9 @@
 
     "src-ui/src/components/chat/TaskProposalDetails.tsx",
 
-    "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx"
+    "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx",
+
+    "src-ui/src/lib/peer-chat-migration.ts"
   ],
 
   "checks": [

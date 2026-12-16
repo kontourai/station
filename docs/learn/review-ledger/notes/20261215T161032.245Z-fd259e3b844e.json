@@ -1,0 +1,17 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the new Dependabot admission path. The source plan can stop on proven drift. Lane ownership, heavy slots, fixture fidelity, gallery, UI and server test guidance are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the new Dependabot admission path. The source plan can stop on proven drift. Lane ownership, heavy slots, fixture fidelity, gallery, UI and server test guidance are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the new Dependabot admission path. The source plan can stop on proven drift. Lane ownership, heavy slots, fixture fidelity, gallery, UI and server test guidance are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the new Dependabot admission path. The source plan can stop on proven drift. Lane ownership, heavy slots, fixture fidelity, gallery, UI and server test guidance are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the new Dependabot admission path. The source plan can stop on proven drift. Lane ownership, heavy slots, fixture fidelity, gallery, UI and server test guidance are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the new Dependabot admission path. The source plan can stop on proven drift. Lane ownership, heavy slots, fixture fidelity, gallery, UI and server test guidance are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

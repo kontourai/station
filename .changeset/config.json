@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/@changesets/config@4.0.0/schema.json",
   "changelog": "../scripts/changeset-changelog.mjs",
   "commit": false,
+  "format": false,
   "fixed": [
     [
       "@kontourai/station-contracts",

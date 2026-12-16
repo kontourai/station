@@ -40,7 +40,7 @@ Agent now points at another engine (and its Session has not ended; see 3.1), the
 adds "· Default differs" at every width, 8px after the label and with a plain space after
 the dot. The label gives way before it, and in narrow composers the label hides,
 keeping marks, the hint without its dot, and caret. The trigger’s accessible
-description names the session engine and Agent default. On phones, More draft options groups Saved drafts
+description names the session engine and Agent default. On phones and wider touch screens, More draft options groups Saved drafts
 and Clear message to preserve the toolbar targets. The full summary remains in the accessible name
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
@@ -1610,7 +1610,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   recovery**.
 - The capsule owns one textarea focus ring. Keyboard-focused toolbar controls retain
   their individual focus indicator.
-- Drafts and Clear message are icon actions in the secondary row, leaving the
+- On a wide fine-pointer display, Drafts and Clear message are icon actions in the secondary row, leaving the
   textarea its full width. Hover, keyboard focus and touch hold reveal their
   labels; accessible names remain available. Drafts retains unsent composer
   content, distinct from Message history and Playbooks. Clear appears only

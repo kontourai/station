@@ -1,13 +1,12 @@
 import { invokeTauri, listenTauriPlugin } from '../native/tauriInvoke';
 import { resolvedPlatformTarget } from '../PlatformProfileContext';
+import type { FoldRect, NativeFoldSnapshot } from './foldGeometry';
 import {
-  type FoldRect,
   geometryFromNativeSnapshot,
   geometryFromViewportSegments,
   isDefinitiveNativeSnapshot,
-  type NativeFoldSnapshot,
   parseNativeFoldSnapshot,
-} from './foldGeometry';
+} from './foldReadings';
 import { publishFoldGeometry } from './foldStore';
 
 /** The CSS Viewport Segments and Device Posture APIs, where an engine has them. */
@@ -157,10 +156,6 @@ export function installFoldGeometry(
       });
   };
 
-  const visible = () => {
-    if (doc?.visibilityState === 'visible') refresh();
-  };
-
   // A resize can move the crease (rotation, a move between displays): read
   // it again in the shell, and recompute either way.
   const resized = () => {
@@ -168,12 +163,15 @@ export function installFoldGeometry(
     refresh();
   };
 
+  const visible = () => {
+    if (doc?.visibilityState === 'visible') resized();
+  };
+  doc?.addEventListener('visibilitychange', visible);
   win.addEventListener('resize', resized);
   devicePosture?.addEventListener('change', recompute);
   const startNative = () => {
     if (disposed) return;
     nativeActive = true;
-    doc?.addEventListener('visibilitychange', visible);
     followUps = FOLD_FOLLOW_UP_READS_MS.map((ms) =>
       setTimer(() => {
         if (!disposed) refresh();
