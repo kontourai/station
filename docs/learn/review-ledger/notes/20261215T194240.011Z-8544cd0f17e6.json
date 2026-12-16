@@ -1,0 +1,7 @@
+{
+  "revision": "142811a7d5c7e7d96d862c3a23b6060f98c05543",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Verified that the build dependency check follows CycloneDX to the optional XML binding before resolving node-gyp. Both installed callers resolve patched tar. The advisory rules and disabled lifecycle policy are unchanged.","inputs":["scripts/__tests__/dependency-availability.test.ts"]}
+  ]
+}

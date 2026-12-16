@@ -196,6 +196,12 @@
 
     "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
 
+    "src-ui/src/views/station/ConversationMcpAccess.tsx",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
+    "packages/cli/src/commands/conversation-mcp.ts",
+
     "src-server/services/plugins/plugin-operational-contributions.ts",
 
     "src-server/services/chat-apps/chat-app-core.ts",
@@ -223,6 +229,12 @@
     "src-ui/src/components/ConnectionGraph.tsx",
 
     "src-ui/src/components/chat/SessionOutline.tsx",
+
+    "config/feature-previews/shared-task-agents.json",
+
+    "src-server/services/projects/task-room-shared-host.ts",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
 
     "src-ui/src/views/settings/LocalAccountsSection.tsx",
 

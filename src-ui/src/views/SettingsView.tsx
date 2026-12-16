@@ -1977,7 +1977,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
           {sectionVisible('notifications') && <NotificationsSection />}
 
-          {sectionVisible('voice') && <VoiceFeaturesSection />}
+          {sectionVisible('voice') && (
+            <VoiceFeaturesSection
+              stationVoice={previews.data?.some(
+                (p) => p.id === 'station-voice' && p.enabled,
+              )}
+            />
+          )}
 
           {/* #2182: pairing is not a voice feature, and now says so. */}
           {sectionVisible('pairing') && <PairingSection />}

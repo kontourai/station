@@ -104,7 +104,7 @@ function SavedSharedModels({ models }: { models: readonly string[] }) {
       <PageRow
         icon={<LockGlyph />}
         title="Shared Task models"
-        description="Shared requests are unavailable. Engine and model locked."
+        description="Shared Task agents preview · Engine and model locked."
         control={
           <Button
             type="button"

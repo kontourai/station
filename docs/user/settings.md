@@ -31,7 +31,7 @@ Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
 The usage disclosure lists what the Station reports for each sharing choice.
 
-Use **Settings → Chat → Show estimated costs** to control estimated amounts
+Use **Settings → Chat and voice → Show estimated costs** to control estimated amounts
 on this device. The **Estimated costs** link under **This device** on the
 Settings overview opens the same switch. Monitoring → Usage, engine account
 activity, Profile insights, and Project Usage share that setting. Estimated
@@ -44,7 +44,7 @@ Inbox with the preview on or off.
 
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
-**More answer actions** menu or from **Settings → Chat → Reply signature**.
+**More answer actions** menu or from **Settings → Chat and voice → Reply signature**.
 Turn model, cost, duration, tokens and settle time on or off for this device.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
@@ -435,6 +435,7 @@ removed, or kept for a stated reason
 | `device-access-chat-approval` | Device access requests in chat | Lets an agent ask the Station operator in chat to allow agent control of simulators and emulators. | Approval enables agent device control and installs the pinned agent-device version from npm. Requests expire after ten minutes. |
 | `device-lab` | Device lab | Lets Projects reserve disposable devices and use approved provider accounts from the Device pane. | Local devices use disk space and memory. Remote runs can incur charges. Turning it off cancels reservations and keeps cleanup available. |
 | `device-developer-loop` | Device developer loop | Enables app-filtered logs, Device clips and agent-open auto-float. | Device clips also require Walkthroughs; logs and recordings may contain private information. |
+| `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and speech management in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
 | `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
 | `chat-host-images` | Chat images from the host | On by default. Shows images an agent saves on this Station and names by absolute path in its reply, on any device, and tells agents where to save them. | Station copies each admitted image (up to 5 per reply, 512 KiB each) into the chat's attachment storage; engines started while it is on get a per-session temporary folder. |
 | `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
@@ -450,12 +451,14 @@ removed, or kept for a stated reason
 | `adaptive-skill-questions` | Adaptive skill questions | [Answer visual skill questions](getting-started.md#prepare-a-visual-skill) one at a time in Guided or Alongside chat. | Grouped questions add a review step before sending. |
 | `draft-references` | Draft references | [Add Task context and visual replies to drafts](html-replies.md#draft-references) and include notes in Browser annotations. | Saved selections enter Task memory. New worktrees use disk space. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Overview, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
+| `shared-task-agents` | Shared Task agents | Let eligible contributors ask an approved agent to answer in a shared Task. | [Set up an agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models) under Project settings → Agents. The host’s local Ollama model receives the Brief and selected answers. Contributors with participating browsers can read and refine answers. |
 | `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
 | `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | Sending comments starts or queues a lead-agent turn; code review may incur provider charges. Screen capture needs a committed workspace. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
 | `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `storage-report` | Database storage report | Shows database sizes, growth and large Sessions under **Settings → Diagnostics**. | Station keeps one local size sample per UTC day. Opening the report can briefly increase disk activity. |
+| `conversation-mcp` | Station in other apps | Adds local MCP setup under Station → Devices with access. Enables the paired CLI server for reading chats and optional control. | Control can spend credits. Turning this off blocks new calls through the CLI. Remove the paired device to revoke access. |
 | `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
 | `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
 | `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
@@ -739,15 +742,15 @@ and cleanup remain available. See [setup and recovery](https://github.com/kontou
 
 Turning a preview on affects everyone who uses this Station.
 
-**Settings → Voice** shows the providers available for this Station and this
+**Settings → Chat and voice → Voice** shows the providers available for this Station and this
 device. If a saved choice disappears after a Station switch or a failed
-capability check, the control shows an available provider or an empty list.
+capability check, choose another service to resume. Station keeps your selection and does not redirect speech to another provider.
 
-For **Local speech**, choose **Station (local)** in **Settings → Voice →
+For **Local speech**, choose **Station (local)** in **Settings → Chat and voice →
 Speech-to-text** after enabling the preview. Click the composer microphone to
-record and click again to stop; final text appears after transcription. Missing
-tools require the Station operator’s explicit `station media-tools download
---yes` consent against this instance; there is no download settings panel yet.
+record and click again to stop; final text appears after transcription. With the **Station Voice** preview also enabled, the operator can check and
+download missing tools in **Customize → Providers → Speech services**.
+The command `station media-tools download --yes` also works.
 Disabling the preview removes the provider when the UI observes the change and
 cancels pending client dictation. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
@@ -837,12 +840,15 @@ With **GitHub automation observations** on, this section lists the Automation
 sources, rules, open episodes and recent deliveries. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
-more attempt under the rule as it is now. A rule that runs in steps
-(**Automation steps** preview) lists them under **Steps**, read-only.
-For a [team assignment](automations.md#assign-recurring-triage-to-a-team),
-open **Team and steps** to check the owner, reviewer and steps.
-Creating and editing rules uses
-`station automation`; see the [CLI reference](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#automation).
+more attempt under the rule as it is now.
+
+With **Automation steps** on, expand **Steps** to inspect a rule. For
+[team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
+to see the owner, reviewer and limits. Only the assigned reviewer can
+answer a team rule’s questions while signed in.
+
+These details are read-only. Use [`station automation`](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#automation)
+to create or edit a rule.
 
 ### Try new-issue triage on Station
 

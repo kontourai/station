@@ -64,14 +64,20 @@ semantics. OS window reveal, startup cover/dialog wiring and physical
 packaged-channel proof remain **NOT_VERIFIED**. Readiness does not depend on a window-state
 plugin; conditional desktop updater registration is a separate owner below.
 
+Only a native shell loads the [saved Station startup code](../../src-ui/src/platform/native/profileBootstrap.ts).
+It restores the device’s selection before the first connection probe. The
+browser skips this step.
+
 Native mobile startup uses a 30-second renderer deadline shared by the
 [platform bootstrap](../../src-ui/src/platform/PlatformProfileContext.tsx) and
 the [pairing controls](../../src-ui/src/components/NativeConnectionStartup.tsx).
-The bootstrap bounds the capability, app identity, and saved-Station waits.
-A stage that stalls shows a fixed explanation and **Reload Station**. A late
-response cannot mount the workspace from that attempt. Reload starts a fresh
-renderer attempt using the existing saved profiles and pairing data. A clean
-unpaired device reaches the welcome screen after the pairing controls load.
+The local app name is optional. If the lookup fails or takes more than one
+second, the shell uses **Station** for that launch. The capability report,
+saved Station list and authorization still share the original deadline.
+If a required stage stalls, Station explains the delay and offers **Reload
+Station**. A late response cannot open the workspace. Reload starts a fresh
+attempt with the existing saved profiles and pairing data. An unpaired device
+reaches the welcome screen after the pairing controls load.
 
 The current host does not emit inbound text share events
 (`station://share-received`) yet. That event name is a future-compatible

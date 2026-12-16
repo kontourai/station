@@ -942,7 +942,9 @@
 
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
-    "packages/sdk/src/__tests__/resourcePosture.test.ts"
+    "packages/sdk/src/__tests__/resourcePosture.test.ts",
+
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
   ],
 
   "checks": [

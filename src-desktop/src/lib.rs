@@ -10,6 +10,8 @@ mod channel_ports_generated;
 #[cfg(target_os = "macos")]
 mod chat_close_shortcut;
 #[cfg(not(mobile))]
+mod custom_frontend;
+#[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod desktop_discovery;
@@ -15233,6 +15235,26 @@ pub fn run() {
         std::process::exit(1);
     }
 
+    // #6060: a person may replace the bundled interface with a pinned build
+    // folder on this device. Offered from this machine's facts alone; when it
+    // is not offered, the bundled assets are served exactly as before.
+    #[cfg(not(mobile))]
+    let custom_frontend_offered = custom_frontend::offered(
+        native_app_channel(&context.config().identifier, cfg!(debug_assertions)),
+        cfg!(target_os = "macos"),
+        !tauri::is_dev(),
+        managed_update_policy::installed_anywhere(
+            std::env::var(managed_update_policy::TEST_FILE_ENV)
+                .ok()
+                .as_deref(),
+        ),
+    );
+    #[cfg(not(mobile))]
+    let mut context = context;
+    #[cfg(not(mobile))]
+    let custom_frontend_state = custom_frontend_offered
+        .then(|| custom_frontend::CustomFrontend::new(custom_frontend::install(&mut context)));
+
     // Dev-build narration, BEFORE any plugin exists. A `tauri dev` build
     // shares its single-instance scope with the installed stable app (both
     // use the base `tauri.conf.json` identifier; only nightly's differs), so
@@ -15516,7 +15538,12 @@ If a stable instance is running, this launch will focus its window and exit.",
         .manage(ssh_launcher::SshLaunches::default());
 
     #[cfg(not(mobile))]
-    let builder = desktop_companion::with_desktop_menu(builder);
+    let builder = match custom_frontend_state {
+        Some(state) => builder.manage(state),
+        None => builder,
+    };
+    #[cfg(not(mobile))]
+    let builder = desktop_companion::with_desktop_menu(builder, custom_frontend_offered);
 
     #[cfg(not(mobile))]
     let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
@@ -15788,6 +15815,12 @@ If a stable instance is running, this launch will focus its window and exit.",
             let allow_host_download = matches!(managed_update_route, managed_update_policy::UpdateRoute::Default);
             #[cfg(not(mobile))]
             desktop_update::manage(app.handle(), updater_configured, managed_update_route);
+            // Starts on the bundled frontend; a saved custom frontend loads
+            // only once its person confirms it again (#6060).
+            #[cfg(not(mobile))]
+            if custom_frontend_offered {
+                custom_frontend::resume_at_launch(app.handle());
+            }
 
             #[cfg(not(mobile))]
             {
