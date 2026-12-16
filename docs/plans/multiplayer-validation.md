@@ -33,14 +33,15 @@ accounts for capacity by requester and handles uncertain outcomes after
 restart. Those are useful tests for a team sharing one host. This comparison
 comes from source and release notes. We have no comparative usability timing.
 
-Use one bug fix for the demonstration. Follow it from a developer's laptop
-to a phone, then to a teammate in the Task. [T3 Code](https://github.com/pingdotgg/t3code)
-shows how little setup a remote developer should have to learn.
-[Buzz](https://github.com/block/buzz) shows a conversation where people
-and agents work together. Keep the evidence near the answer. Show who
-asked, where the work ran, who can approve it and which revision changed.
-Label unknown costs and missing checks. Include the interrupted run and
-recovery before making reliability claims.
+Start a bug fix on a laptop. Time how long it takes the developer to
+connect a phone, find the same Task and inspect the latest test result.
+Record each time they need help or have to copy context between devices.
+
+Ask a teammate to review the fix in the Task conversation. Can they find
+the checks beside the answer and identify which revision changed, who
+requested it, where it ran and who can approve it? Label unknown costs and
+missing checks. Show what happens when a run is interrupted and how the
+team recovers before making reliability claims.
 
 ## Evidence by journey
 
