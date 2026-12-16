@@ -8,6 +8,8 @@ One Details panel with Setup, Usage and Work tabs replaces four separate chat su
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Three surfaces answer "what is this chat?" in three places: the dock's "THIS CHAT" aside, the Conversation Statistics modal, and the Basis or "Chat inventory" dialog. Each has its own entry point.
 - Stats is a ten-section wall of label and value rows, with a helper subtitle under each heading and no visual. On an engine that does not report usage it prints In: 0 / Out: 0 / Total: 0 for figures the engine never reported. It has no answer for "what's left", because the account's 5-hour and 7-day figures show only on the engine page. The slash command posts its result into the transcript as a message. After an engine switch the stats total is wrong, by-model is empty for outside-engine chats, and the context figure stays stale until the first usage report from the new engine.
 - Chat inventory leads with metadata, not results. It has eleven groups in a two-column browser, three "At a glance" tiles that say "Not captured, count unavailable", and Outputs as the sixth group. Its copy explains authorization.
