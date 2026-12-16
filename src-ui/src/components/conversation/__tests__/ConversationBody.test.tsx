@@ -9,13 +9,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { ChatWorkspacePreviewContext } from '../../../app-shell/chat-workspace-preview';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import type { AgentData } from '../../../contexts/AgentsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { useChatInput } from '../../../hooks/useChatInput';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { ChatSession } from '../../../types';
 import type { SelectableModel } from '../../../utils/modelCapabilities';
 import { ConversationBody } from '../ConversationBody';
@@ -71,11 +72,12 @@ vi.mock('../../../hooks/useSTT', () => ({
     stopListening: vi.fn(),
   }),
 }));
+const speak = vi.hoisted(() => vi.fn());
 vi.mock('../../../hooks/useTTS', () => ({
   useTTS: () => ({
-    supported: false,
+    supported: true,
     speaking: false,
-    speak: vi.fn(),
+    speak,
     cancel: vi.fn(),
   }),
 }));
@@ -545,6 +547,60 @@ test('a trusted visual reply choice appends to this conversation’s draft and w
   expect(
     request.mock.calls.some(([, options]) => options?.method === 'POST'),
   ).toBe(false);
+});
+
+test('automatic speech reads only a reply completed in the same host chat', () => {
+  const previous = deviceSettingsStore.get('featureSettings');
+  deviceSettingsStore.set('featureSettings', {
+    ...previous,
+    ttsReadbackEnabled: true,
+  });
+  onTestFinished(() => {
+    deviceSettingsStore.set('featureSettings', previous);
+    speak.mockClear();
+  });
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ success: true, data: [] }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  const chat = (
+    route: 'host' | 'direct' | 'relay',
+    sending: boolean,
+    text: string,
+    id = 'same-tab',
+  ) => (
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route={route}
+          sessionFacts={{
+            id,
+            status: sending ? 'sending' : 'idle',
+            orchestrationTurnOpen: sending,
+            messages: [
+              { id: 'answer', role: 'assistant', content: text, timestamp: 1 },
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>
+  );
+  const view = render(chat('host', true, 'Local reply'));
+  view.rerender(chat('host', false, 'Local reply'));
+  expect(speak).toHaveBeenCalledExactlyOnceWith('Local reply');
+  speak.mockClear();
+  view.rerender(chat('host', true, 'Still sending'));
+  view.rerender(chat('host', false, 'Another chat', 'other-tab'));
+  for (const route of ['direct', 'relay'] as const) {
+    view.rerender(chat(route, true, 'Peer reply'));
+    view.rerender(chat(route, false, 'Peer reply'));
+    view.rerender(chat(route, true, 'Next turn'));
+    view.rerender(chat('host', false, 'Earlier reply'));
+  }
+  expect(speak).not.toHaveBeenCalled();
 });
 
 test.each(['host', 'direct', 'relay'] as const)(

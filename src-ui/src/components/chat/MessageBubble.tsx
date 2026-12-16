@@ -27,7 +27,10 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  supportsHostAnswerActions,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { ConversationDeliveryNotice } from '../conversation/ConversationDeliveryNotice';
 import { FlowGateVerdictCard } from '../flow/FlowGateVerdictCard';
 import { FlowRunAttachedMarker } from '../flow/FlowRunAttachedMarker';
@@ -312,10 +315,7 @@ function MessageBubbleComponent({
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
-  // Task actions and Basis resolve answer IDs on the current host only.
-  const hostAnswerActions =
-    !connection?.record &&
-    (!connection?.station || connection.station.routeKind === 'host');
+  const hostAnswerActions = supportsHostAnswerActions(connection);
   const textContent = typeof msg.content === 'string' ? msg.content : '';
   // The user's own message until the agent has it (`messageDeliveryState`).
   // Hoisted above the early returns below: hooks run unconditionally.

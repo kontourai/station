@@ -158,7 +158,10 @@ import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
 import { AutopilotPostureControl } from './AutopilotPostureControl';
 import { ConversationComposer } from './ConversationComposer';
-import { useConversationConnection } from './ConversationConnectionContext';
+import {
+  supportsHostAnswerActions,
+  useConversationConnection,
+} from './ConversationConnectionContext';
 import {
   ConversationLoadingStage,
   type ConversationLoadingStep,
@@ -666,12 +669,13 @@ function LiveConversationBody({
     useState<HTMLDivElement | null>(null);
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
+  const connection = useConversationConnection();
   const {
     apiBase,
     requestScope: mentionRequestScope,
     station,
     record: connectionRecord,
-  } = useConversationConnection();
+  } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
   const showContextCache =
     visibilityFlags.has('context-cache-inspector') &&
@@ -1450,13 +1454,30 @@ function LiveConversationBody({
     ? (activeOrchestrationSession?.engineStartWait ?? streamedEngineStartWait)
     : undefined;
 
-  // TTS readback when streaming ends
-  const prevStatusRef = useRef(isExecutionActive);
+  // Switching from a running chat to an idle one is not a completed reply.
+  const readbackKey =
+    settings.ttsReadbackEnabled &&
+    !callActive &&
+    !activeSession.replay &&
+    supportsHostAnswerActions(connection)
+      ? JSON.stringify([
+          station?.runtimeKey ?? mentionRequestScope?.authorityKey ?? apiBase,
+          activeSession.id,
+          conversationKey,
+        ])
+      : undefined;
+  const readingTurn = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const wasStreaming = prevStatusRef.current;
-    prevStatusRef.current = isExecutionActive;
-    if (!wasStreaming || isExecutionActive) return;
-    if (callActive || !settings.ttsReadbackEnabled) return;
+    const previous = readingTurn.current;
+    readingTurn.current = isExecutionActive ? readbackKey : undefined;
+    if (
+      isExecutionActive ||
+      !readbackKey ||
+      previous !== readbackKey ||
+      station?.isCurrent() === false ||
+      mentionRequestScope?.isCurrent() === false
+    )
+      return;
     const lastMsg = [...activeSession.messages]
       .reverse()
       .find((m) => m.role === 'assistant');
@@ -1472,8 +1493,9 @@ function LiveConversationBody({
   }, [
     isExecutionActive,
     activeSession.messages,
-    callActive,
-    settings.ttsReadbackEnabled,
+    readbackKey,
+    station,
+    mentionRequestScope,
     tts.speak,
   ]);
 
