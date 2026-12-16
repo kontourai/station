@@ -1,0 +1,7 @@
+{
+  "revision": "d270e28805720fd5e6ecff5526adcde66e99d623",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Verified the shared loading placeholder during sign-out confirmation. It sends no request. The panel still requires confirmation before the shared host login changes, leaves cancellation local, and checks status after the command. Paired-device authorization and the separate managed Kiro path are unchanged. Live provider and phone checks remain outstanding.","inputs":["docs/guides/connections.md","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx"]}
+  ]
+}
