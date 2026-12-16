@@ -463,9 +463,11 @@
     font-size: 16px;
   }
 }
-.pairing-card-connect {
+.pairing-card-connect:enabled {
   position: sticky;
   bottom: 0;
+}
+.pairing-card-connect {
   min-height: 48px;
   width: 100%;
   margin-top: 4px;
