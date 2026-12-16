@@ -32,7 +32,7 @@ const labels: Record<OrbitRunTrigger, string> = {
   unknown: 'Routine',
 };
 
-function recentRuns(
+export function recentRuns(
   routines: StandingAgentRoutineLink[],
   runs: RunSummary[],
   conversationId: string,

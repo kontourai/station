@@ -310,10 +310,17 @@ function StandingAgentWorkspace({
               agent.host.kind === 'local' &&
               activeChat === agent.home.conversationId ? (
               <section
-                className="standing-agent-conversation"
+                className="orbit-conversation"
                 aria-label={`${agent.name} home conversation`}
               >
-                <StandingAgentHomeChat key={agent.home.conversationId} />
+                <StandingAgentHomeChat
+                  key={agent.id}
+                  agent={agent}
+                  scope={scope}
+                  supportsDashboard={inventory.data.supportsDashboard}
+                  onDirty={setDirty}
+                  guard={guard}
+                />
               </section>
             ) : agent.home.started && agent.host.kind === 'local' ? (
               <OrbitRuns

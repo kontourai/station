@@ -1,0 +1,127 @@
+.standing-agent-layout:has(.orbit-chat-workspace),
+.orbit-workspace:has(.orbit-chat-workspace),
+.orbit-conversation,
+.orbit-chat-workspace {
+  display: flex;
+  flex-direction: column;
+}
+
+.orbit-workspace:has(.orbit-chat-workspace),
+.orbit-conversation,
+.orbit-chat-workspace,
+.orbit-chat-body {
+  flex: 1;
+  min-block-size: 20rem;
+}
+
+.orbit-workspace:has(.orbit-chat-workspace) {
+  min-block-size: 29rem;
+}
+
+.orbit-workspace:has(.orbit-chat-workspace) > nav {
+  flex: none;
+}
+
+.orbit-chat-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  position: relative;
+}
+
+.orbit-dashboard {
+  inline-size: clamp(18rem, 23vw, 23rem);
+  min-inline-size: 0;
+  min-block-size: 0;
+  align-content: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--k-line);
+  background: var(--k-panel);
+  padding: var(--k-space-4);
+  gap: var(--k-space-3);
+  overflow-wrap: anywhere;
+}
+
+.orbit-panel-placeholder:not(:only-child) {
+  display: none;
+}
+
+.orbit-dashboard h2,
+.orbit-dashboard h3,
+.orbit-dashboard p,
+.orbit-dashboard fieldset {
+  margin: 0;
+}
+
+.orbit-dashboard h2 {
+  font-size: var(--st-heading);
+}
+
+.orbit-dashboard h3,
+.orbit-dashboard legend {
+  font-size: var(--k-text-md);
+  font-weight: var(--st-w-strong);
+}
+
+.orbit-panel-meta {
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.orbit-panel-line,
+.orbit-panel-line label {
+  display: flex;
+  gap: var(--k-space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.orbit-panel-item {
+  border-block-start: 1px solid var(--k-line);
+  padding-block-start: var(--k-space-3);
+}
+
+.orbit-panel-editor fieldset {
+  border: none;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.orbit-dashboard .button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.orbit-chat-workspace[data-compact] {
+  .orbit-dashboard {
+    position: absolute;
+    inset: 0;
+    block-size: 100%;
+    z-index: 1;
+    inline-size: 100%;
+    border-inline-start: none;
+  }
+
+  .orbit-dashboard .button,
+  .orbit-panel-line label {
+    min-block-size: 44px;
+  }
+
+  .orbit-dashboard textarea,
+  .orbit-dashboard input:not([type="checkbox"]) {
+    font-size: max(var(--st-field-floor), var(--k-text-md));
+  }
+}
+
+.orbit-dashboard ul {
+  list-style: none;
+  padding: 0;
+}
+.orbit-dashboard .content-stack {
+  gap: var(--k-space-2);
+}
+.orbit-panel-reply {
+  line-height: 1.5;
+}

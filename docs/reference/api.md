@@ -7499,6 +7499,15 @@ returns `supportsPatches: true`, creation and update accept an optional
 patch support can omit the field. Clients should omit it when the host
 does not advertise support.
 
+With `supportsDashboard: true`, a person can save an Orbit dashboard on their
+own agent using `PATCH /api/orchestration/standing-agents/:id`. The optional
+`dashboard` contains ordered `sections` (each of `reply`, `pullRequests`,
+`schedule` and `runs` at most once) and up to six `shortcuts`. Each shortcut
+has a unique `label` (48 characters) and a plain text `prompt` (800 characters).
+Both lists are required and at least one must have an entry. A missing or
+unrecognized stored layout falls back to the default cards. Saving a layout
+does not send a message, grant access to a chat or change a routine.
+
 When the inventory returns `supportsCreateRequestId: true`, a client creating
 a local agent with a new chat can send a UUID in `createRequestId`. Reuse the
 same ID and payload when retrying that creation after a lost response. While

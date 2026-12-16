@@ -1,0 +1,265 @@
+/** @vitest-environment jsdom */
+import type {
+  OrbitDashboard,
+  StandingAgentRecord,
+} from '@kontourai/station-contracts/standing-agents';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useContext } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { ConversationCompanionContext } from '../../../components/chat/ChatInteractionContexts';
+import { StandingAgentsView } from '../StandingAgentsView';
+
+const host = vi.hoisted(() => ({
+  mobile: false,
+  current: true,
+  conversationId: 'home',
+  authorityKey: 'owner',
+  answer: 'Two updates',
+  appendDraft: vi.fn(() => true),
+}));
+const scope = {
+  apiBase: 'https://example.test',
+  authorityKey: 'owner',
+  isCurrent: () => host.current,
+};
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(['standing-agents']),
+}));
+vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../hooks/useIsMobile')>()),
+  useIsMobile: () => host.mobile,
+}));
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => scope,
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({
+    activeChat: 'home',
+    setActiveChat: vi.fn(),
+    navigate: vi.fn(),
+  }),
+}));
+vi.mock('../../../components/chat-dock/ChatDock', () => ({
+  ChatWorkspacePane: () => {
+    const companion = useContext(ConversationCompanionContext);
+    return (
+      <>
+        <p>Home transcript</p>
+        {companion?.({
+          apiBase: scope.apiBase,
+          authorityKey: host.authorityKey,
+          conversationId: host.conversationId,
+          appendDraft: host.appendDraft,
+          messages: [
+            { role: 'assistant', content: host.answer },
+            { role: 'assistant', content: 'Removed', rewound: true },
+          ],
+        })}
+      </>
+    );
+  },
+}));
+
+let client: QueryClient;
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    requestAuthority: scope,
+  }));
+  Object.assign(host, {
+    mobile: false,
+    current: true,
+    conversationId: 'home',
+    authorityKey: 'owner',
+    answer: 'Two updates',
+  });
+  host.appendDraft.mockClear();
+});
+afterEach(() => {
+  cleanup();
+  client.clear();
+  setClientCredentialResolver(undefined);
+  vi.unstubAllGlobals();
+});
+
+async function open(
+  supportsDashboard = true,
+  sections: OrbitDashboard['sections'] = ['reply'],
+) {
+  const writes: { dashboard: OrbitDashboard }[] = [];
+  const agent: StandingAgentRecord = {
+    id: 'daybreak',
+    name: 'Daybreak',
+    agentSlug: 'station',
+    instructions: 'Updates',
+    home: { conversationId: 'home', started: true },
+    host: { kind: 'local' },
+    channels: [],
+    memory: [],
+    createdAt: '2026-12-01',
+    updatedAt: '2026-12-01',
+    dashboard: { sections, shortcuts: [] },
+  };
+  const root = `${scope.apiBase}/api/orchestration/standing-agents`;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url) === root && (!init?.method || init.method === 'GET'))
+        return Response.json({
+          success: true,
+          data: { agents: [agent], peers: [], supportsDashboard },
+        });
+      if (String(url) === `${root}/daybreak/routines`)
+        return Response.json({
+          success: true,
+          data: [
+            {
+              id: 'brief',
+              name: 'Morning brief',
+              enabled: true,
+              nextRun: '2030-12-17T12:00:00Z',
+              cron: '0 12 * * *',
+            },
+          ],
+        });
+      if (
+        String(url) ===
+        `${scope.apiBase}/api/runs?source=schedule&providerId=built-in&sourceId=brief`
+      )
+        return Response.json({
+          success: true,
+          data: ['home', 'other'].map((conversationId, index) => ({
+            source: 'schedule',
+            providerId: 'built-in',
+            sourceId: 'brief',
+            runId: conversationId,
+            attempt: 1,
+            startedAt: `2026-12-1${index}T12:00:00Z`,
+            status: index === 0 ? 'failed' : 'completed',
+            metadata: { runTarget: { conversationId } },
+          })),
+        });
+      if (String(url) === `${root}/daybreak` && init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body));
+        writes.push(body);
+        agent.dashboard = body.dashboard;
+        return Response.json({ success: true, data: agent });
+      }
+      throw new Error('Unexpected dashboard request');
+    }),
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <StandingAgentsView agents={[]} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Conversation' }));
+  await screen.findByText('Home transcript');
+  return writes;
+}
+
+test('reviewing a proposal is editable and only an explicit save changes the agent', async () => {
+  host.answer =
+    '\x60\x60\x60orbit-panel\n{"sections":["reply"],"shortcuts":[{"label":"Brief","prompt":"Summarize."}]}\n\x60\x60\x60';
+  const writes = await open();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Review suggestion' }),
+  );
+  fireEvent.change(screen.getByLabelText('Draft message'), {
+    target: { value: 'Check pending reviews.' },
+  });
+  expect(writes).toHaveLength(0);
+  expect(host.appendDraft).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Save dashboard' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Brief' }));
+  expect(host.appendDraft).toHaveBeenCalledWith('Check pending reviews.');
+  expect(writes).toEqual([
+    {
+      dashboard: {
+        sections: ['reply'],
+        shortcuts: [{ label: 'Brief', prompt: 'Check pending reviews.' }],
+      },
+    },
+  ]);
+});
+
+test('invalid suggestions stay plain text and changes can be discarded before leaving', async () => {
+  host.answer =
+    '\x60\x60\x60orbit-panel\n{"sections":["script"],"shortcuts":[]}\n\x60\x60\x60';
+  const writes = await open();
+  await screen.findByText(/orbit-panel/);
+  expect(
+    screen.queryByRole('button', { name: 'Review suggestion' }),
+  ).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
+  fireEvent.click(screen.getByLabelText('Latest reply'));
+  expect(screen.getByRole('button', { name: 'Save dashboard' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add shortcut' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Discard/ }));
+  await screen.findByRole('region', { name: 'Run history' });
+  expect(writes).toHaveLength(0);
+});
+
+test('a phone hands the request back to its home composer and refuses stale authority', async () => {
+  host.mobile = true;
+  const writes = await open();
+  fireEvent.click(screen.getByRole('button', { name: 'Show dashboard' }));
+  await screen.findByText('Two updates');
+  fireEvent.change(screen.getByLabelText('Ask Daybreak to customize'), {
+    target: { value: 'Show deadlines first' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Draft request' }));
+  expect(host.appendDraft).toHaveBeenCalledWith(
+    expect.stringContaining('Show deadlines first'),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Show dashboard' }),
+  );
+  const button = await screen.findByRole('button', { name: 'What changed?' });
+  host.current = false;
+  fireEvent.click(button);
+  expect(host.appendDraft).toHaveBeenCalledTimes(1);
+  expect(writes).toHaveLength(0);
+});
+
+test.each([{ conversationId: 'other' }, { authorityKey: 'another owner' }])(
+  'withholds the panel when the chat belongs elsewhere %o',
+  async (mismatch) => {
+    Object.assign(host, mismatch);
+    await open();
+    expect(
+      screen.getByRole('complementary', { name: 'Daybreak dashboard' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Two updates')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+  },
+);
+
+test('an older host still opens the home chat without dashboard controls', async () => {
+  await open(false);
+  expect(screen.queryByRole('complementary')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Show dashboard' })).toBeNull();
+});
+
+test('the dashboard drafts a follow-up for the home run and ignores a newer run in another chat', async () => {
+  const writes = await open(true, ['schedule', 'runs']);
+  const investigate = await screen.findByRole('button', {
+    name: 'Investigate run',
+  });
+  expect(screen.getAllByText('Morning brief')).toHaveLength(2);
+  expect(
+    screen.getByText('Next run').parentElement?.querySelector('time')?.dateTime,
+  ).toBe('2030-12-17T12:00:00Z');
+  fireEvent.click(investigate);
+  expect(host.appendDraft).toHaveBeenCalledWith(
+    expect.stringMatching(/Morning brief.*Failed/),
+  );
+  expect(writes).toHaveLength(0);
+});

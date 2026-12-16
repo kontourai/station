@@ -148,6 +148,7 @@ function SidebarRows({
 
 export function ChatWorkspaceLists({
   paletteId,
+  paletteOnly,
   paletteOpen,
   anchor,
   isMobile,
@@ -167,6 +168,7 @@ export function ChatWorkspaceLists({
   ...options
 }: Omit<InboxPanelControllerOptions, 'open' | 'panelRef'> & {
   paletteId: string;
+  paletteOnly?: boolean;
   paletteOpen: boolean;
   anchor: () => HTMLElement | null;
   isMobile: boolean;
@@ -201,7 +203,8 @@ export function ChatWorkspaceLists({
   const sidebarSlots = showSidebarRows
     ? slots
     : slots.filter(({ name }) => name.startsWith('start:'));
-  const showRows = (!isMobile && showSidebarRows) || paletteOpen;
+  const showRows =
+    (!isMobile && !paletteOnly && showSidebarRows) || paletteOpen;
   const controller = useInboxPanelController({
     ...options,
     items: showRows ? options.items : NO_ITEMS,
@@ -287,6 +290,7 @@ export function ChatWorkspaceLists({
   return (
     <>
       {!isMobile &&
+        !paletteOnly &&
         sidebarSlots.map(({ name, element }) => {
           if (name === 'tools') {
             return createPortal(

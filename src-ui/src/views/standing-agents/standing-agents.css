@@ -14,8 +14,8 @@
   overflow-wrap: anywhere;
 }
 
-.standing-agent-panel input:not([type="checkbox"]),
-.standing-agent-panel textarea,
+:is(.standing-agent-panel, .orbit-dashboard) input:not([type="checkbox"]),
+:is(.standing-agent-panel, .orbit-dashboard) textarea,
 .standing-agent-panel select {
   inline-size: 100%;
 }
@@ -235,8 +235,8 @@
 .standing-agent-layout:not([data-mobile]) .orbit-preview .orbit-patch {
   inline-size: 12rem;
 }
-.standing-agent-panel input:not([type="checkbox"]),
-.standing-agent-panel textarea,
+:is(.standing-agent-panel, .orbit-dashboard) input:not([type="checkbox"]),
+:is(.standing-agent-panel, .orbit-dashboard) textarea,
 .standing-agent-panel select {
   min-inline-size: 0;
   min-block-size: 44px;
@@ -404,7 +404,8 @@
 .standing-agent-conversation {
   display: flex;
   flex-direction: column;
-  block-size: max(32rem, 70svh);
+  min-block-size: 0;
+  min-inline-size: 0;
   overflow: hidden;
 }
 .standing-agent-layout[data-mobile] {

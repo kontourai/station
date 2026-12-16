@@ -693,6 +693,7 @@ type ChatWorkspacePaneProps = ChatWorkspacePaneSharedProps &
     | {
         placement: 'fullscreen';
         shellChrome?: never;
+        hideInbox?: boolean;
         /**
          * Whether this full-screen placement registers the dock's maximize
          * chord. True for the Chat layout, which owns the whole viewport. The
@@ -2676,13 +2677,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [setActiveWorkPanel],
   );
-  const desktopInboxAvailable = chatWorkspace
-    ? previewInboxColumn
-    : inboxPanelMounts({
-        isMobile,
-        dockMode: effectiveDockSlotPlacement,
-        isFullscreenPlacement,
-      });
+  const hideInbox = isFullscreenPlacement && props.hideInbox;
+  const desktopInboxAvailable =
+    !hideInbox &&
+    (chatWorkspace
+      ? previewInboxColumn
+      : inboxPanelMounts({
+          isMobile,
+          dockMode: effectiveDockSlotPlacement,
+          isFullscreenPlacement,
+        }));
   // Refresh the visible legacy list. Like the inline Retry, only while asking
   // again can help: a refusal that asking again cannot change offers none.
   const refreshChats =
@@ -6215,6 +6219,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             status: workspaceStatus,
             sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
             paletteId,
+            paletteOnly: hideInbox,
             paletteOpen,
             anchor: paletteAnchor,
             isMobile,
@@ -6434,7 +6439,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     paletteAnchor={paletteAnchorRef}
                     inbox={
-                      !isMobile && inChatsRoute
+                      hideInbox || (!isMobile && inChatsRoute)
                         ? undefined
                         : {
                             column: previewInboxColumn,

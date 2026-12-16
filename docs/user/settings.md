@@ -542,6 +542,22 @@ list, then **Run details** to open that run in Automations. Retries share
 one stitch. **Webhook routine** identifies the routine, which you can
 also run manually.
 
+On a Station with dashboard support, open **Conversation** to see the
+dashboard beside the home chat. On a phone or in a narrow pane, choose
+**Show dashboard**. **Customize** lets you choose and reorder cards for
+the latest reply, linked pull requests and routine activity. Add a shortcut
+for a question you ask often. Choose **Save dashboard** to keep the layout
+on this Orbit agent. A shortcut or a card action appends text to the current
+draft. Edit it and choose **Send** when ready. Chat approvals still apply.
+
+To ask the agent for a layout, describe a change in the dashboard and choose
+**Draft request**. Check the message, which includes your current shortcut
+text, before sending it. A compatible reply offers **Review suggestion**.
+Edit the suggested cards and drafts, then save or cancel. If you get a
+regular reply, you can still use **Customize**. Suggestions cannot add
+tools or run code. Check a pull request’s recorded status separately from
+the agent’s explanation.
+
 **Latest** and **Runs** show a report when Station can match the run to
 a turn. The reply is the agent’s account. **Station recorded** shows the
 tool outcomes reported for that turn. A completed run can include a failed
