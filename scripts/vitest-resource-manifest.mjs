@@ -818,6 +818,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // the refusal path's exit STATUS is proven, not just the pure validator;
   // the corpus check additionally drives one `git log` against origin/main.
   'scripts/__tests__/commit-message-gate.test.ts',
+  // Real Git index and hook, and the pinned guidance probe with an isolated
+  // Codex home. Bounded, single-shot CLI processes.
+  'scripts/__tests__/implementation-check.test.ts',
+  'scripts/__tests__/agent-hook-doctor.test.ts',
   // station#625: same shape again — the CodeQL SARIF policy gate runs as
   // bounded single-shot node children so its blocked/stale-baseline refusal
   // paths' EXIT STATUS and printed verdicts are proven, not just the pure

@@ -3056,7 +3056,12 @@ are literal, not regular expressions. Duplicate, empty or whitespace-padded
 names are rejected. With selectors, every requested name must pass exactly once
 in the selected files; an unmatched, skipped or partially matched selection is
 nonpass even if Vitest exits zero. The wrapper checks Vitest's JSON result and
-prints the verified names. Unfiltered runs retain their existing behavior.
+prints the verified names. Without name selectors each requested file must
+report at least one passing case. A file with only skipped or pending cases
+makes the run incomplete (exit 2), even alongside a passing file. Use a host
+that meets its prerequisites or report the missing evidence. A successful
+run also requires a matching set of file results without duplicates, failures
+or inconsistent pass totals. The temporary JSON report is removed on exit.
 
 Name selection still loads the whole selected module and its setup and imports;
 it does not waive dependency, native or fixture prerequisites. The active

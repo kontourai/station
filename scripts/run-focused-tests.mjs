@@ -181,6 +181,59 @@ export function inspectFocusedVitestOutput(output, expectedRoot) {
   };
 }
 
+function fileVerdict(invocation, report) {
+  const requested = new Set(invocation.tests);
+  const suites = new Map();
+  let passed = 0;
+  for (const suite of report?.testResults ?? []) {
+    const file = path
+      .relative(invocation.root, suite.name)
+      .split(path.sep)
+      .join('/');
+    if (suites.has(file) || !requested.has(file)) {
+      return {
+        exitCode: 2,
+        diagnostic: `unexpected or duplicate focused test file: ${file}`,
+      };
+    }
+    suites.set(file, suite);
+    for (const test of suite.assertionResults) {
+      if (test.status === 'passed') passed++;
+      if (test.status === 'failed')
+        return {
+          exitCode: 2,
+          diagnostic: `failed assertion in focused test file: ${file}`,
+        };
+    }
+  }
+  for (const file of requested) {
+    const suite = suites.get(file);
+    if (
+      suite?.status !== 'passed' ||
+      (!invocation.testNames.length &&
+        !suite.assertionResults.some((test) => test.status === 'passed'))
+    ) {
+      return {
+        exitCode: 2,
+        diagnostic: `no passing tests: ${file}. Check collection, platform and prerequisites.`,
+      };
+    }
+  }
+  if (
+    report?.success !== true ||
+    report.numFailedTests !== 0 ||
+    report.numFailedTestSuites !== 0 ||
+    passed === 0 ||
+    report.numPassedTests !== passed
+  ) {
+    return {
+      exitCode: 2,
+      diagnostic: 'Vitest report does not confirm a successful run',
+    };
+  }
+  return { exitCode: 0, diagnostic: null };
+}
+
 /**
  * @param {{
  *   inspection: ReturnType<typeof inspectFocusedVitestOutput>,
@@ -220,8 +273,8 @@ export function focusedVitestVerdict({
   }
   if (
     requireTestResult &&
-    ((exitCode === 0 && (selectionReport?.numPassedTests ?? 0) === 0) ||
-      (exitCode === 1 && (selectionReport?.numFailedTests ?? 0) === 0))
+    exitCode === 1 &&
+    (selectionReport?.numFailedTests ?? 0) === 0
   ) {
     return {
       exitCode: 2,
@@ -235,10 +288,6 @@ export function focusedVitestVerdict({
     );
     const passed = assertions?.filter((test) => test.status === 'passed');
     if (
-      selectionReport?.success !== true ||
-      selectionReport.numFailedTests !== 0 ||
-      selectionReport.numFailedTestSuites !== 0 ||
-      selectionReport.numPassedTests !== invocation.testNames.length ||
       passed?.length !== invocation.testNames.length ||
       invocation.testNames.some((name) => {
         const matching = assertions.filter((test) => test.fullName === name);
@@ -251,7 +300,9 @@ export function focusedVitestVerdict({
       };
     }
   }
-  return { exitCode, diagnostic: null };
+  return exitCode === 0
+    ? fileVerdict(invocation, selectionReport)
+    : { exitCode, diagnostic: null };
 }
 
 /**
@@ -278,20 +329,18 @@ export async function runFocusedTests(
     `[test:focused] root=${invocation.root}; files=${invocation.tests.length}\n`,
   );
 
-  let reportDirectory;
-  let reportPath;
-  if (invocation.testNames.length || requireTestResult) {
-    const reportsRoot =
-      process.env.STATION_TEMP_ROOT || path.join(tmpdir(), 'station');
-    mkdirSync(reportsRoot, { recursive: true });
-    reportDirectory = mkdtempSync(path.join(reportsRoot, 'focused-selection-'));
-    reportPath = path.join(reportDirectory, 'result.json');
-    invocation.args.push(
-      ...(!reportProgress ? ['--reporter=default'] : []),
-      '--reporter=json',
-      `--outputFile.json=${reportPath}`,
-    );
-  }
+  const reportsRoot =
+    process.env.STATION_TEMP_ROOT || path.join(tmpdir(), 'station');
+  mkdirSync(reportsRoot, { recursive: true });
+  const reportDirectory = mkdtempSync(
+    path.join(reportsRoot, 'focused-selection-'),
+  );
+  const reportPath = path.join(reportDirectory, 'result.json');
+  invocation.args.push(
+    ...(!reportProgress ? ['--reporter=default'] : []),
+    '--reporter=json',
+    `--outputFile.json=${reportPath}`,
+  );
 
   try {
     let evidence = '';
@@ -328,9 +377,7 @@ export async function runFocusedTests(
 
     const inspection = inspectFocusedVitestOutput(evidence, invocation.root);
     const selectionReport =
-      reportPath &&
-      existsSync(reportPath) &&
-      (result.exitCode === 0 || requireTestResult)
+      existsSync(reportPath) && (result.exitCode === 0 || requireTestResult)
         ? JSON.parse(readFileSync(reportPath, 'utf8'))
         : null;
     const verdict = focusedVitestVerdict({
@@ -351,8 +398,7 @@ export async function runFocusedTests(
     }
     return verdict.exitCode;
   } finally {
-    if (reportDirectory)
-      rmSync(reportDirectory, { recursive: true, force: true });
+    rmSync(reportDirectory, { recursive: true, force: true });
   }
 }
 
