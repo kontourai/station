@@ -585,7 +585,7 @@ GitHub gives each author an association with the repository. `OWNER`,
 `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR` or `NONE`, lets people outside the
 repository start the rule. Such a rule:
 
-- shows **Outside authors** on its row in **Settings → GitHub automations**;
+- shows **Outside authors** on its row in **Settings → Advanced → GitHub automations**;
 - must ask before each tool call, so it states no `approvalMode` or states
   `ask`, and any other approval mode is refused;
 - marks the Task's chat as having read untrusted content before the Agent
@@ -673,7 +673,7 @@ requests for a pull request rule.
 
 ### Streams and what to do
 
-In **Settings → GitHub automations**, each GitHub source lists its streams:
+In **Settings → Advanced → GitHub automations**, each GitHub source lists its streams:
 workflow runs, new issues and new pull requests. Each stream shows its state,
 when Station last looked and when it looks next, and reads **Overdue** once
 the next look is more than one interval late. The list refreshes every minute
