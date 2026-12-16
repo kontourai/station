@@ -489,7 +489,7 @@ const projectChip = (root: HTMLElement) =>
   within(formOf(root)).getByRole('button', { name: /^Project:/ });
 
 function HomeWithDockToggle() {
-  const [, update] = useState(false);
+  const [, update] = useState(state.dockOpen);
   return (
     <>
       <button

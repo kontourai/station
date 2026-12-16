@@ -14,9 +14,11 @@
  *  - Station Voice starts only on request and reviews speech before sending
  *  - /api/system/capabilities response populates provider dropdowns
  */
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { expect } from '@playwright/test';
 import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -409,27 +411,58 @@ test.describe('Voice Providers — Station Voice calls', () => {
     await page.addInitScript(() => {
       window.localStorage.setItem('station:onboarding-setup-dismissed', '1');
     });
-    await seedActiveChats(page, [
-      {
-        sessionId: 'conv-1',
-        conversationId: 'conv-1',
-        agentSlug: 'dev-agent',
-        model: 'claude-sonnet',
-        provider: 'station-agent',
-        providerOptions: {},
-        orchestrationSessionStarted: false,
-        ephemeralMessages: [],
-        inputHistory: [],
-      },
-    ]);
-    await seedOrchestrationRoutes(page);
-    await mockRuntimeConversation(page, {
+    const conversation = {
       id: 'conv-1',
-      agentSlug: 'dev-agent',
+      agentSlug: agentId('dev-agent'),
       title: 'Dev Agent Chat',
       projectSlug: 'dev',
       provider: 'station-agent',
       model: 'claude-sonnet',
+    };
+    const { id, agentSlug, title, projectSlug, provider, model } = conversation;
+    await seedActiveChats(page, [
+      {
+        sessionId: id,
+        conversationId: id,
+        agentSlug,
+        model,
+        provider,
+        providerOptions: {},
+        orchestrationSessionStarted: true,
+        ephemeralMessages: [],
+        inputHistory: [],
+      },
+    ]);
+    await seedOrchestrationRoutes(page, {
+      conversationLookups: { [id]: { ...conversation, currentSessionId: id } },
+    });
+    // Restored provider chats are reconciled against this catalog on mount.
+    // An empty live catalog can prune the fixture before Talk loads.
+    const session: OrchestrationSessionSummary = {
+      threadId: id,
+      conversationId: id,
+      assignedAgentSlug: agentSlug,
+      displayTitle: title,
+      projectSlug,
+      provider,
+      model,
+      status: 'ready',
+      lifecycleState: 'idle',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 0,
+      createdAt: '2026-07-19T10:00:00Z',
+      updatedAt: '2026-07-19T10:05:00Z',
+    };
+    await page.route('**/api/orchestration/sessions/read-model', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: [session] } })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await mockRuntimeConversation(page, {
+      ...conversation,
       canContinue: true,
       turns: () => [],
     });
