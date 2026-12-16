@@ -307,6 +307,7 @@ test.skipIf(!browserAvailable)(
     fill();
     const css = [
       '../index.css',
+      '../components/control-surfaces.css',
       '../views/project-page/ProjectTasksSection.css',
       '../views/page-layout.css',
       '../components/DisclosureToggle.css',
@@ -341,9 +342,8 @@ test.skipIf(!browserAvailable)(
             const box = select.getBoundingClientRect();
             return {
               lines: rects.length,
-              matchesSelect:
-                getComputedStyle(node).fontSize ===
-                getComputedStyle(select).fontSize,
+              labelSize: Number.parseFloat(getComputedStyle(node).fontSize),
+              selectSize: Number.parseFloat(getComputedStyle(select).fontSize),
               contained: rects.every(
                 (line) =>
                   line.left >= box.left &&
@@ -358,13 +358,15 @@ test.skipIf(!browserAvailable)(
               ),
             };
           });
-          expect(labelLayout).toMatchObject({
-            matchesSelect: true,
-            contained: true,
-            clickable: true,
-          });
-          if (width === 390) expect(labelLayout.lines).toBeGreaterThan(1);
-          else expect(labelLayout.lines).toBe(1);
+          expect(labelLayout.selectSize).toBe(labelLayout.labelSize);
+          expect(labelLayout.contained).toBe(true);
+          expect(labelLayout.clickable).toBe(true);
+          if (width === 390) {
+            expect(labelLayout.selectSize).toBeGreaterThanOrEqual(16);
+            expect(labelLayout.lines).toBeGreaterThan(1);
+          } else {
+            expect(labelLayout.lines).toBe(1);
+          }
           await page.emulateMedia({ forcedColors: 'active' });
           expect(await issueValue.isVisible()).toBe(false);
           expect(await issue.isVisible()).toBe(true);
