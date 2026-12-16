@@ -28,6 +28,7 @@ export type CustomizeNavGroupId = (typeof CUSTOMIZE_NAV_GROUP_ORDER)[number];
 
 export type DestinationIconId =
   | 'chats'
+  | 'orbit'
   | 'agents'
   | 'appearance'
   | 'customize'
@@ -584,9 +585,14 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
   {
     id: 'standing-agents',
     route: '/standing-agents',
-    label: () => 'Standing Agents',
-    icon: 'agents',
-    keywords: ['standing agents', 'routines', 'persistent chat'],
+    label: () => 'Orbit',
+    icon: 'orbit',
+    keywords: [
+      'standing agents',
+      'orbit agents',
+      'routines',
+      'persistent chat',
+    ],
     previewFlag: 'standing-agents',
     sidebar: { order: 65 },
     palette: { order: 68 },

@@ -1,0 +1,33 @@
+{
+  "revision": "a493f865b182e272780bd05ae4654ecb6948d27a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked both More menus and the phone Actions sheet. Opening a side chat and creating a Task retain their documented controls.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/chatHeaderActions.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the conditional Put in Orbit label, command eligibility and shared chat commands for the phone and desktop. The preview, handoff text and paused schedule remain as documented.","inputs":["docs/user/settings.md","src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the standard phone sheet, desktop dock and Chat workspace menus. The optional Orbit action now travels with shared chat commands, leaving existing copy, panel, Board, plugin and keyboard actions intact.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

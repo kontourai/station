@@ -26,18 +26,35 @@ export function buildWorkSearchRow(
   const project = result.scope?.projectId;
   return {
     id: result.key,
-    title: result.title,
-    detail: result.snippet,
-    group: [
-      chat ? 'Linked pull request' : message ? 'Message' : 'Task',
-      project && !projectScope && workSearchProjectName(projects, project),
-      result.currentness.state !== 'current' && result.currentness.state,
-    ]
-      .filter(Boolean)
-      .join(' · '),
+    ...workResultLabel(
+      result,
+      project && !projectScope
+        ? workSearchProjectName(projects, project)
+        : undefined,
+    ),
     action: chat ? 'Open chat' : message ? 'Read matched message' : 'Open Task',
     exactId:
       result.openIntent.kind === 'task' ? result.openIntent.taskId : undefined,
+  };
+}
+
+function workResultLabel(row: UnifiedSearchResult, project?: string) {
+  return {
+    title: row.title,
+    ...(row.kind === 'message'
+      ? { messageExcerpt: row.snippet }
+      : { detail: row.snippet }),
+    group: [
+      row.kind === 'message'
+        ? 'Message'
+        : row.kind === 'session'
+          ? 'Linked pull request'
+          : 'Task',
+      project,
+      row.currentness.state !== 'current' && row.currentness.state,
+    ]
+      .filter(Boolean)
+      .join(' · '),
   };
 }
 

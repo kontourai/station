@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { getOrchestrationDatabasePath } from '../src-server/domain/migrations/003-orchestration-events';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../src-server/services/identity/principal-resolver';
 import { EventStore } from '../src-server/services/orchestration/event-store';
@@ -57,10 +58,111 @@ function runnerOwnedHome(): string {
   return realpathSync(home);
 }
 
-test('global search opens a historical message from the header and restores its selection', async ({
+async function checkWorkspaceSearch(
+  page: Page,
+  needle: string,
+  threadId: string,
+) {
+  const testInfo = test.info();
+  await page.goto('/');
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /Search or run a command/ })
+    .click();
+  await page.getByRole('button', { name: 'Search tasks and messages' }).click();
+  const workspace = page.getByRole('dialog', { name: 'Search this Station' });
+  const field = workspace.getByRole('combobox');
+  await field.fill(needle);
+  const earlier = workspace.getByRole('option', {
+    name: /^Prepare the heliotrope release checklist/,
+  });
+  const recent = workspace.getByRole('option', {
+    name: /^Confirm the heliotrope release date/,
+  });
+  await expect(recent).toHaveAttribute('aria-selected', 'true');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      for (const option of [recent, earlier]) {
+        await expect(option.locator('mark').first()).toBeInViewport({
+          ratio: 1,
+        });
+        expect(
+          await option.evaluate((el) => el.getBoundingClientRect().height),
+        ).toBeGreaterThanOrEqual(44);
+      }
+      await test.info().attach(`workspace-${width}-${theme}`, {
+        contentType: 'image/png',
+        body: await workspace.screenshot({
+          path: testInfo.outputPath(`workspace-${width}-${theme}.png`),
+        }),
+      });
+    }
+  }
+  await earlier.click();
+  const reading = page.getByRole('dialog', { name: 'Matched message' });
+  const text = reading.getByRole('region', { name: 'Exact matched message' });
+  await expect(text).toHaveAttribute(
+    'data-search-event-id',
+    `${threadId}:exact`,
+  );
+  await expect(text).toBeFocused();
+  await expect(reading.getByText(/Text page 1/)).toBeInViewport({ ratio: 1 });
+  await reading.screenshot({ path: testInfo.outputPath('reading.png') });
+  await reading.getByRole('button', { name: 'Next page' }).click();
+  await expect(text).toContainText('Second canonical text page');
+  await reading.getByText('Details', { exact: true }).click();
+  const event = reading.getByText(`${threadId}:exact`, { exact: true });
+  await expect(event).toBeInViewport({ ratio: 1 });
+  expect(
+    await reading.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await reading.screenshot({ path: testInfo.outputPath('details.png') });
+  await reading.getByRole('button', { name: 'Previous page' }).click();
+  await expect(text).toContainText('Prepare the heliotrope release checklist');
+  await expect(text).toBeFocused();
+  await expect(reading.getByText(/Text page 1/)).toBeInViewport({ ratio: 1 });
+  await reading.getByRole('button', { name: 'Back to search' }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(needle);
+  await expect(earlier).toHaveAttribute('aria-selected', 'true');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await field.fill('archived');
+  const matches = workspace.getByRole('option');
+  await expect(matches.nth(5)).toBeVisible();
+  await field.press('ArrowUp');
+  const last = matches.last();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(last).toBeInViewport();
+  await field.press('Enter');
+  await expect(text).toContainText('archived');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.density = 'compact';
+    document.documentElement.style.setProperty('--st-font-scale', '1.25');
+  });
+  await reading.getByRole('button', { name: 'Back to search' }).click();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(last.locator('mark')).toBeInViewport({ ratio: 1 });
+  await workspace.screenshot({ path: testInfo.outputPath('compact.png') });
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty('--st-font-scale', '0.9'),
+  );
+  expect(
+    await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(16);
+  await field.press('Escape');
+  await expect(workspace).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+test('workspace search and Global find restore the selected historical message', async ({
   page,
   authenticatedRequest,
 }) => {
+  test.setTimeout(60_000);
   const home = runnerOwnedHome();
   const store = new EventStore(getOrchestrationDatabasePath(home));
   const a = `search-a-${randomUUID()}`;
@@ -107,7 +209,13 @@ test('global search opens a historical message from the header and restores its 
     });
   };
   const previewUrl = `${resolveE2EApiBase()}/api/feature-previews/global-find`;
-  let restorePreview = false;
+  let original: boolean | undefined;
+  async function setPreview(enabled: boolean) {
+    const result = await authenticatedRequest.put(previewUrl, {
+      data: { enabled },
+    });
+    expect(result.ok()).toBe(true);
+  }
   try {
     const catalog = await authenticatedRequest.get(
       `${resolveE2EApiBase()}/api/feature-previews`,
@@ -117,16 +225,8 @@ test('global search opens a historical message from the header and restores its 
       (entry: { id: string }) => entry.id === 'global-find',
     );
     expect(preview).toBeDefined();
-    if (!preview.enabled) {
-      restorePreview = true;
-      expect(
-        (
-          await authenticatedRequest.put(previewUrl, {
-            data: { enabled: true },
-          })
-        ).ok(),
-      ).toBe(true);
-    }
+    original = preview.enabled;
+    if (original) await setPreview(false);
     seed(a, body, '2026-09-03T00:00:00.000Z');
     store.reserveNextConversationSession({
       conversationId: a,
@@ -147,7 +247,7 @@ test('global search opens a historical message from the header and restores its 
         provider: 'claude',
         method: 'turn.started',
         createdAt: new Date(Date.UTC(2026, 8, 3, 1, index)).toISOString(),
-        prompt: `Later unrelated message ${index}`,
+        prompt: `${'W'.repeat(80)} archived report ${index} ${context.repeat(2)}`,
       });
     expect(store.conversationSessions(a).at(-1)?.sessionId).toBe(b);
     expect(
@@ -155,6 +255,8 @@ test('global search opens a historical message from the header and restores its 
         .listEventWindowByTurn(a, { turnLimit: 10 })
         .events.some((entry) => entry.payload.eventId === `${a}:exact`),
     ).toBe(false);
+    await checkWorkspaceSearch(page, needle, a);
+    await setPreview(true);
     const legacyReads: string[] = [];
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === '/api/conversations/search')
@@ -215,11 +317,12 @@ test('global search opens a historical message from the header and restores its 
       'Confirm the heliotrope release date',
     );
     await expect(inspector).toContainText('Agent: retired-search-agent');
-    await inspector.getByRole('button', { name: 'Next text page' }).click();
+    await inspector.getByRole('button', { name: 'Next page' }).click();
     await expect(exact).toContainText(
       'Second canonical text page from historical A.',
     );
     await expect(inspector).not.toContainText(prefix.trim());
+    await expect(exact).toBeFocused();
     await inspector
       .getByRole('button', { name: /Back to (search|results)/ })
       .click();
@@ -281,12 +384,7 @@ test('global search opens a historical message from the header and restores its 
       store.deleteThread(a);
       await expect.poll(() => store.close().kind).toBe('closed');
     } finally {
-      if (restorePreview) {
-        const restored = await authenticatedRequest.put(previewUrl, {
-          data: { enabled: false },
-        });
-        expect(restored.ok()).toBe(true);
-      }
+      if (original !== undefined) await setPreview(original);
     }
   }
 });

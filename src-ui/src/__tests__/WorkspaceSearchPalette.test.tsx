@@ -222,6 +222,7 @@ test('an unavailable search retries on the same Station', async () => {
 });
 
 test('server-ranked message survives local text mismatch, names partial source, resolves exact event and pages canonical text', async () => {
+  let secondPageAttempts = 0;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
     if (path === '/api/search') return reply(search());
@@ -243,8 +244,10 @@ test('server-ranked message survives local text mismatch, names partial source, 
     expect(body).toEqual({
       sessionId: 'historical-a',
       matchedEventId: 'exact-event',
-      ...(body.continuation ? { continuation: body.continuation } : {}),
+      ...(body.continuation ? { continuation: 'next-page' } : {}),
     });
+    if (body.continuation && secondPageAttempts++ === 0)
+      return reply({ state: 'unavailable' });
     return reply(
       body.continuation
         ? page('Second canonical page')
@@ -262,9 +265,13 @@ test('server-ranked message survives local text mismatch, names partial source, 
       .textContent,
   ).toContain('Canonical historical A text');
   expect(screen.queryByText(/Agent:/)).toBeNull();
-  expect(screen.getByText(/^Read-only · Text page 1/)).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Next text page' }));
+  expect(screen.getByText(/Text page 1/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.queryByText('Canonical historical A text')).toBeNull();
+  fireEvent.click(retry);
   expect(await screen.findByText('Second canonical page')).toBeTruthy();
+  expect(secondPageAttempts).toBe(2);
   expect(screen.queryByText('Canonical historical A text')).toBeNull();
   expect(
     fetch.mock.calls.every(([url]) => !String(url).includes('/conversations/')),
@@ -414,7 +421,7 @@ test('a new query never inherits completed source or empty verdicts during debou
   };
   const fetch = vi
     .fn()
-    .mockResolvedValueOnce(reply(complete))
+    .mockResolvedValueOnce(reply(search()))
     .mockImplementation(
       () =>
         new Promise<Response>((resolve) => {
@@ -424,10 +431,13 @@ test('a new query never inherits completed source or empty verdicts during debou
   vi.stubGlobal('fetch', fetch);
   mount();
   await screen.findByRole('option');
+  expect(screen.getByText('Tasks: unavailable')).toBeTruthy();
+  expect(screen.queryByText('Messages: available')).toBeNull();
   fireEvent.change(screen.getByRole('combobox'), {
     target: { value: 'new query' },
   });
   expect(screen.queryByRole('option')).toBeNull();
+  expect(screen.queryByText('Tasks: unavailable')).toBeNull();
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
   await waitFor(() => expect(finish).toBeTypeOf('function'));
   expect(screen.queryByText('No matching work on this Station')).toBeNull();
@@ -438,6 +448,22 @@ test('a new query never inherits completed source or empty verdicts during debou
     await screen.findByText('No matching work on this Station'),
   ).toBeTruthy();
 });
+
+test.each([
+  ['restricted', 'Access to these results is restricted.'],
+  ['stale', 'Search results may be out of date.'],
+  ['partial', 'Only some results are available.'],
+])(
+  'Project search explains a %s response without source warnings',
+  async (state, message) => {
+    vi.stubGlobal('fetch', async () =>
+      reply({ ...search(), state, results: [], sources: [] }),
+    );
+    mount(undefined, 'alpha');
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(/No matching work/)).toBeNull();
+  },
+);
 
 test('a Project search can retry an unavailable response without losing its scope', async () => {
   const fetch = vi
@@ -1198,7 +1224,7 @@ test('Project search treats a single digit as a linked PR and reports an empty r
     );
     mount(undefined, 'alpha');
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '7' } });
-    await screen.findByText('Linked pull requests: available');
+    await screen.findByText('No matching work in this project');
     expect(requests).toEqual([
       {
         version: UNIFIED_SEARCH_V1,
@@ -1208,6 +1234,7 @@ test('Project search treats a single digit as a linked PR and reports an empty r
     ]);
     expect(screen.queryByText('Enter at least 2 characters.')).toBeNull();
     expect(screen.getByText('No matching work in this project')).toBeTruthy();
+    expect(screen.queryByText('Linked pull requests: available')).toBeNull();
   } finally {
     act(() =>
       deviceSettingsStore.merge({

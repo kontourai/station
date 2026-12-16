@@ -7,7 +7,14 @@ import {
 } from '@kontourai/station-contracts/unified-search';
 import { useUnifiedSearchQuery } from '@kontourai/station-sdk';
 import { Field } from '@kontourai/ui/react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { openChatsStore } from '../../contexts/open-chats-store';
@@ -16,7 +23,6 @@ import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsP
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './WorkspaceSearchPalette.css';
 import { ExactMessageInspector } from './ExactMessageInspector';
@@ -25,13 +31,12 @@ import {
   type FindFilter,
   GlobalFind,
   type GlobalFindShell,
+  restoreSearchPosition,
+  SearchSourceWarnings,
+  searchResultLabel,
 } from './GlobalFind';
 
-import {
-  buildWorkSearchRow,
-  type WorkSearchProject,
-  workSearchSourceLabel,
-} from './work-search-row';
+import { buildWorkSearchRow, type WorkSearchProject } from './work-search-row';
 
 export type { GlobalFindShell } from './GlobalFind';
 
@@ -76,7 +81,9 @@ export default function WorkspaceSearchPalette({
   const searchText = singleRef ? `#${trimmed}` : trimmed;
   const searchesStation = !shellOnly && searchText.length >= 2;
   const [debounced, setDebounced] = useState('');
-  const [active, setActive] = useState(0);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const scrollPosition = useRef<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -208,6 +215,7 @@ export default function WorkspaceSearchPalette({
     flight.current = controller;
     setOpening(true);
     setNotice(null);
+    const position = list.current?.scrollTop ?? null;
     const resolve = async () => {
       if (!current(captured, controller)) return false;
       const { resolveSearchOpen } = await import(
@@ -243,6 +251,7 @@ export default function WorkspaceSearchPalette({
         else if (current(captured, controller))
           setNotice('This Task didn’t open. It may no longer be available.');
       } else if (await resolve()) {
+        scrollPosition.current = position;
         setSelected({ locator, scope: captured });
       } else if (current(captured, controller))
         setNotice(
@@ -321,17 +330,35 @@ export default function WorkspaceSearchPalette({
   const changeQuery = (value: string) => {
     invalidate();
     setNotice(null);
-    setActive(0);
+    scrollPosition.current = null;
+    setActiveKey(null);
+    if (list.current) list.current.scrollTop = 0;
     onQueryChange(value);
   };
   const inspector = selected?.scope.isCurrent() ? (
     <ExactMessageInspector
+      returnFocusTarget={returnFocusTarget}
       locator={selected.locator}
       scope={selected.scope}
       onClose={onClose}
       onBack={() => setSelected(null)}
     />
   ) : null;
+  const active = Math.max(
+    0,
+    rows.findIndex((row) => row.key === activeKey),
+  );
+  useLayoutEffect(() => {
+    if (search.data && list.current && scrollPosition.current !== null) {
+      restoreSearchPosition(list.current, scrollPosition.current);
+      scrollPosition.current = null;
+    }
+  });
+  function openResult(row: UnifiedSearchResult) {
+    if (opening) return;
+    setActiveKey(row.key);
+    void activate(row.openIntent);
+  }
   if (find)
     return (
       <GlobalFind
@@ -421,7 +448,7 @@ export default function WorkspaceSearchPalette({
             type="text"
             placeholder={
               scopeLabel
-                ? scopeLabel + '…'
+                ? `${scopeLabel}…`
                 : linkedSearch
                   ? 'Search work or a pull request…'
                   : 'Search tasks and messages…'
@@ -431,31 +458,28 @@ export default function WorkspaceSearchPalette({
             aria-expanded="true"
             aria-controls="workspace-search-results"
             aria-activedescendant={
-              rows.length
-                ? `workspace-result-${Math.min(active, rows.length - 1)}`
-                : undefined
+              rows.length ? `workspace-result-${active}` : undefined
             }
             onChange={(event) => changeQuery(event.target.value)}
             onKeyDown={(event) => {
-              if (isComposingKeyEvent(event)) return;
-              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+              if (opening || isComposingKeyEvent(event)) return;
+              if (
+                rows.length &&
+                (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+              ) {
                 event.preventDefault();
-                if (!rows.length) return;
-                const direction = event.key === 'ArrowDown' ? 1 : -1;
                 const next =
-                  (Math.min(active, rows.length - 1) +
-                    direction +
-                    rows.length) %
+                  (active + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
                   rows.length;
-                setActive(next);
+                setActiveKey(rows[next].key);
                 document
                   .getElementById(`workspace-result-${next}`)
                   ?.scrollIntoView?.({ block: 'nearest' });
               }
               if (event.key === 'Enter') {
                 event.preventDefault();
-                const row = rows[Math.min(active, rows.length - 1)];
-                if (row) void activate(row.openIntent);
+                const row = rows[active];
+                if (row) openResult(row);
               }
             }}
           />
@@ -479,26 +503,7 @@ export default function WorkspaceSearchPalette({
           />
         ) : null)
       )}
-      {ready &&
-        search.data?.sources.map((source) => {
-          if (source.state === 'available' && !singleRef) return null;
-          return (
-            <div
-              className="workspace-search__source"
-              role="status"
-              key={source.providerId}
-            >
-              {source.state === 'partial' ? (
-                <>
-                  {workSearchSourceLabel(source.providerId)}{' '}
-                  <StatusChip tone="caution">Partial</StatusChip>
-                </>
-              ) : (
-                `${workSearchSourceLabel(source.providerId)}: ${source.state}`
-              )}
-            </div>
-          );
-        })}
+      {ready && search.data && <SearchSourceWarnings data={search.data} />}
       {ready &&
         !search.isFetching &&
         rows.length === 0 &&
@@ -515,17 +520,13 @@ export default function WorkspaceSearchPalette({
         )}
       <div
         className="workspace-search__results"
+        ref={list}
         id="workspace-search-results"
         role="listbox"
         aria-label="Workspace search results"
       >
         {rows.map((row, index) => {
-          const { title, group, detail } = buildWorkSearchRow(
-            row,
-            projects,
-            projectId,
-          );
-          const selected = index === Math.min(active, rows.length - 1);
+          const selected = index === active;
           return (
             <button
               type="button"
@@ -536,13 +537,13 @@ export default function WorkspaceSearchPalette({
               id={`workspace-result-${index}`}
               key={row.key}
               disabled={opening}
-              onClick={() => void activate(row.openIntent)}
+              onClick={() => openResult(row)}
             >
               <span className="workspace-search__result">
-                <span>{title}</span>
-                <span className="workspace-search__metadata">{group}</span>
-                {detail && (
-                  <span className="workspace-search__metadata">{detail}</span>
+                {searchResultLabel(
+                  buildWorkSearchRow(row, projects, projectId),
+                  trimmed,
+                  true,
                 )}
               </span>
             </button>
