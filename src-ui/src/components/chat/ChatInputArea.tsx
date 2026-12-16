@@ -57,6 +57,10 @@ import type { AgentModelChoice } from '../agent-model/AgentModelPicker';
 import { PickerApprovals } from '../agent-model/PickerApprovals';
 import { Button } from '../Button';
 import {
+  ComposerAutopilotStatus,
+  type ComposerAutopilotSummary,
+} from '../ComposerChoiceSummary';
+import {
   ComposerActionsMenu,
   type ComposerActionsMenuProps,
 } from '../chat-dock/ComposerActionsMenu';
@@ -833,6 +837,10 @@ function ChatInputAreaContent({
   }, [textareaDisabled, textareaRef, onEnabledChange]);
   const isMobile = useIsMobile();
   const chatWorkspace = useChatWorkspacePreview().enabled;
+  const phoneCompact = isMobile && !childReply && !editingQueue;
+  const [autopilotSummary, setAutopilotSummary] =
+    useState<ComposerAutopilotSummary | null>(null);
+  const attachPickerOpen = useRef<(() => void) | null>(null);
   const modelReturnDraft = useRef<HTMLTextAreaElement | null>(null);
   const [pendingModel, setPendingModel] = useState<AgentModelChoice>();
   const [requestedEngineMode, setRequestedEngineMode] = useState<{
@@ -888,7 +896,30 @@ function ChatInputAreaContent({
     !workspaceRefused;
   const showSendMode =
     turnInFlight && onQueueFollowUp && (hasSendableDraft || compactSendMode);
-  const hideMobileSubmit = isMobile && !hasSendableDraft && !compactSendMode;
+  const hideMobileSubmit = isMobile && !hasSendableDraft;
+  const phoneWhisperMode =
+    phoneCompact &&
+    Boolean(showSendMode) &&
+    hasSendableDraft &&
+    Boolean(onQueueFollowUp);
+  const phoneWhisperStop =
+    phoneCompact &&
+    Boolean(turnInFlight) &&
+    hasSendableDraft &&
+    Boolean(onCancel) &&
+    !stopInActivity;
+  const startPending = sendQueuedForUploads === 'start';
+  const phoneAttachInMenu =
+    phoneCompact &&
+    !startPending &&
+    Boolean(secondaryActions) &&
+    (!childReply || modelSupportsAttachments);
+  const attachDisabled =
+    disabled ||
+    startPending ||
+    (!modelSupportsAttachments && !fileAttachmentsSupported);
+  const attachUnavailable =
+    disabled || startPending ? undefined : attachUnavailableReason;
   // #3290: while Station governs OpenCode (it reports running a Station
   // mode), only build and plan are offered: the server refuses the user's own
   // agents then. On OpenCode's own settings the full list stays.
@@ -981,7 +1012,6 @@ function ChatInputAreaContent({
   const uploadsInFlight = hasUploadsInFlight(attachmentStages);
   const [sendAfterUploads, setSendAfterUploads] = useState(false);
   const waitingForUploads = Boolean(sendQueuedForUploads || sendAfterUploads);
-  const startPending = sendQueuedForUploads === 'start';
   const startDescriptionId = React.useId();
   const pendingDescription = startPending ? startDescriptionId : undefined;
   const refusalReasons = [
@@ -1703,6 +1733,7 @@ function ChatInputAreaContent({
                 }
               : undefined
           }
+          autopilot={phoneCompact ? autopilot : undefined}
           approvals={
             executionMode === EXECUTION_MODE.EXTERNAL &&
             acpApproval?.control === 'engine' ? (
@@ -1767,11 +1798,50 @@ function ChatInputAreaContent({
       </React.Suspense>
     );
 
+  const sendModeButton = showSendMode ? (
+    <button
+      type="button"
+      className={`chat-input__send-mode ${
+        sendReady ? 'chat-input__send-mode--active' : ''
+      }${phoneWhisperMode ? ' chat-input__send-mode--whisper' : ''}`}
+      aria-label={modeLabel}
+      title={
+        canSteer
+          ? steeringSelected
+            ? 'Switch to Queue'
+            : busySteeringKind === 'safe-stop'
+              ? 'Steer when safe'
+              : 'Switch to Steer'
+          : queuesFiles
+            ? 'Messages with attachments are queued.'
+            : (busySteeringUnavailableReason ?? modeLabel)
+      }
+      aria-pressed={canSteer ? steeringSelected : undefined}
+      tabIndex={hideMobileSubmit ? -1 : 0}
+      aria-haspopup={canSteer ? undefined : 'dialog'}
+      aria-expanded={canSteer ? undefined : sendModeOpen}
+      onClick={() => {
+        if (canSteer) setSendModeOverride(steeringSelected ? 'queue' : 'steer');
+        else setSendModeOpen(true);
+      }}
+    >
+      {(!compactSendMode || phoneWhisperMode) && (
+        <span className="chat-input__mode-label">
+          {steeringSelected ? 'Steer' : 'Queue'}
+        </span>
+      )}
+      <SendModeGlyph />
+    </button>
+  ) : null;
+
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates pointer focus protection for composer buttons.
     <div
       className="chat-input"
       data-surface="composer"
+      data-phone-compact={phoneCompact || undefined}
+      data-turn-live={turnInFlight || undefined}
+      data-has-draft={hasSendableDraft || undefined}
       data-touch={coarsePointer ? (isMobile ? 'phone' : 'wide') : undefined}
       data-rest-while-reading={
         (isMobile && chatWorkspace && !editingQueue) || undefined
@@ -1783,6 +1853,11 @@ function ChatInputAreaContent({
       onPointerDown={keepDraftFocus}
     >
       {modelPicker}
+      {phoneCompact && autopilot && !modelPickerOpen && (
+        <ComposerAutopilotStatus.Provider value={setAutopilotSummary}>
+          <div hidden>{autopilot}</div>
+        </ComposerAutopilotStatus.Provider>
+      )}
 
       {/* Destination notices and conversation status stay above the draft. */}
       <div className="chat-input__meta">
@@ -1815,10 +1890,86 @@ function ChatInputAreaContent({
         )}
         <div className="chat-input__activity" ref={activityRef}>
           {activity}
+          {phoneCompact &&
+            autopilotSummary?.active &&
+            !phoneWhisperStop &&
+            !phoneWhisperMode && (
+              <span className="chat-input__autopilot-whisper">
+                Autopilot
+                {autopilotSummary.remaining
+                  ? ` · ${autopilotSummary.remaining}`
+                  : ''}
+              </span>
+            )}
+          {(phoneWhisperStop || phoneWhisperMode) && (
+            <div
+              className="chat-input__whisper-controls"
+              data-follow-up-mode={steeringSelected ? 'steer' : 'queue'}
+            >
+              {phoneWhisperStop && onCancel && (
+                <ConversationStopControl
+                  onCancel={onCancel}
+                  stopPending={stopPending}
+                />
+              )}
+              {phoneWhisperMode && sendModeButton}
+            </div>
+          )}
         </div>
       </div>
 
       <div className="chat-input__capsule">
+        {phoneCompact && (
+          <div className="chat-input__phone-leading">
+            {(!childReply || modelSupportsAttachments) && (
+              <React.Suspense fallback={null}>
+                <FileAttachmentInput
+                  attachments={attachments}
+                  onFilesSelected={selectAttachmentFiles ?? (async () => {})}
+                  disabled={attachDisabled}
+                  disabledDescriptionId={pendingDescription}
+                  supportsImages={modelSupportsAttachments}
+                  supportsFiles={fileAttachmentsSupported}
+                  unavailableReason={attachUnavailable}
+                  onUnavailable={onAttachUnavailable}
+                  hideTrigger={phoneAttachInMenu}
+                  openPickerRef={
+                    phoneAttachInMenu ? attachPickerOpen : undefined
+                  }
+                />
+              </React.Suspense>
+            )}
+            {!startPending && secondaryActions && (
+              <ComposerActionsMenu
+                {...secondaryActions}
+                hideCommandLauncher
+                onOpenHandoff={undefined}
+                onOpenContextReset={undefined}
+                onOpenCodingLayout={undefined}
+                attachAction={
+                  phoneAttachInMenu
+                    ? {
+                        disabled: attachDisabled,
+                        unavailableReason:
+                          !modelSupportsAttachments && !fileAttachmentsSupported
+                            ? attachUnavailable
+                            : undefined,
+                        count: attachments.length,
+                        onSelect: () => attachPickerOpen.current?.(),
+                      }
+                    : undefined
+                }
+                onOpenSavedDrafts={() => setPortableDraftsOpen(true)}
+                onClearMessage={input ? onClearInput : undefined}
+                onOpenConversationReference={
+                  mentionAuthority && mentionRequestScope?.isCurrent() === true
+                    ? () => setSessionReferencesOpen(true)
+                    : undefined
+                }
+              />
+            )}
+          </div>
+        )}
         <ComposerMessageField>
           <span id={startDescriptionId} className="sr-only" role="status">
             {startPending ? PENDING_START_DRAFT_REASON : null}
@@ -2037,6 +2188,7 @@ function ChatInputAreaContent({
             />
           )}
           <textarea
+            rows={phoneCompact ? 1 : undefined}
             maxLength={
               childReply || editingQueue ? CHAT_INPUT_MAX_CHARS : undefined
             }
@@ -2351,7 +2503,7 @@ function ChatInputAreaContent({
           )}
         </ComposerMessageField>
         <div className="chat-controls-row">
-          {(!childReply || modelSupportsAttachments) && (
+          {!phoneCompact && (!childReply || modelSupportsAttachments) && (
             <React.Suspense fallback={null}>
               <FileAttachmentInput
                 attachments={attachments}
@@ -2360,35 +2512,34 @@ function ChatInputAreaContent({
                 // draft for the next message (`busyAttachmentReason` says why
                 // they cannot steer or queue). Only a composer that cannot
                 // take input at all, or a model that takes nothing, refuses.
-                disabled={
-                  disabled ||
-                  startPending ||
-                  (!modelSupportsAttachments && !fileAttachmentsSupported)
-                }
+                disabled={attachDisabled}
                 disabledDescriptionId={pendingDescription}
                 supportsImages={modelSupportsAttachments}
                 supportsFiles={fileAttachmentsSupported}
-                unavailableReason={
-                  disabled || startPending ? undefined : attachUnavailableReason
-                }
+                unavailableReason={attachUnavailable}
                 onUnavailable={onAttachUnavailable}
               />
             </React.Suspense>
           )}
           {voiceCall}
-          {voiceState !== undefined && onVoiceStart && onVoiceStop && (
-            <VoiceOrb
-              state={voiceState}
-              supported={voiceSupported ?? false}
-              unsupportedReason={voiceUnsupportedReason}
-              // Dictation only writes the draft, so a running turn is no
-              // reason to refuse it.
-              disabled={startPending || (disabled && !allowDraftWhileDisabled)}
-              onStart={onVoiceStart}
-              onStop={onVoiceStop}
-            />
-          )}
-          {!startPending && secondaryActions && (
+          {voiceState !== undefined &&
+            onVoiceStart &&
+            onVoiceStop &&
+            (!phoneCompact || !hasSendableDraft) && (
+              <VoiceOrb
+                state={voiceState}
+                supported={voiceSupported ?? false}
+                unsupportedReason={voiceUnsupportedReason}
+                // Dictation only writes the draft, so a running turn is no
+                // reason to refuse it.
+                disabled={
+                  startPending || (disabled && !allowDraftWhileDisabled)
+                }
+                onStart={onVoiceStart}
+                onStop={onVoiceStop}
+              />
+            )}
+          {!phoneCompact && !startPending && secondaryActions && (
             <ComposerActionsMenu
               {...secondaryActions}
               onOpenConversationReference={
@@ -2418,27 +2569,29 @@ function ChatInputAreaContent({
               />
             </React.Suspense>
           )}
-          {!startPending && (isMobile || coarsePointer) && (
-            <ActionOverflowMenu
-              label="More draft options"
-              actions={[
-                {
-                  key: 'drafts',
-                  label: 'Saved drafts',
-                  onSelect: () => setPortableDraftsOpen(true),
-                },
-                ...(input
-                  ? [
-                      {
-                        key: 'clear',
-                        label: 'Clear message',
-                        onSelect: onClearInput,
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          )}
+          {!startPending &&
+            (isMobile || coarsePointer) &&
+            !(phoneCompact && secondaryActions) && (
+              <ActionOverflowMenu
+                label="More draft options"
+                actions={[
+                  {
+                    key: 'drafts',
+                    label: 'Saved drafts',
+                    onSelect: () => setPortableDraftsOpen(true),
+                  },
+                  ...(input
+                    ? [
+                        {
+                          key: 'clear',
+                          label: 'Clear message',
+                          onSelect: onClearInput,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
           {!startPending && input && !isMobile && !coarsePointer && (
             <ComposerIconAction
               label="Clear message"
@@ -2474,7 +2627,7 @@ function ChatInputAreaContent({
           )}
           <span className="chat-controls-row__spacer" />
           {contextMeter}
-          {autopilot}
+          {!phoneCompact && autopilot}
           <div className="composer-choices chat-input__settings">
             <AgentModelChip
               buttonRef={modelButtonRef}
@@ -2527,7 +2680,7 @@ function ChatInputAreaContent({
             <div
               className="chat-input__submit-controls"
               data-follow-up-mode={
-                compactSendMode
+                compactSendMode || phoneWhisperMode
                   ? steeringSelected
                     ? 'steer'
                     : 'queue'
@@ -2536,42 +2689,7 @@ function ChatInputAreaContent({
               aria-hidden={hideMobileSubmit || undefined}
               data-concealed={hideMobileSubmit || undefined}
             >
-              {showSendMode && (
-                <button
-                  type="button"
-                  className={`chat-input__send-mode ${
-                    sendReady ? 'chat-input__send-mode--active' : ''
-                  }`}
-                  aria-label={modeLabel}
-                  title={
-                    canSteer
-                      ? steeringSelected
-                        ? 'Switch to Queue'
-                        : busySteeringKind === 'safe-stop'
-                          ? 'Steer when safe'
-                          : 'Switch to Steer'
-                      : queuesFiles
-                        ? 'Messages with attachments are queued.'
-                        : (busySteeringUnavailableReason ?? modeLabel)
-                  }
-                  aria-pressed={canSteer ? steeringSelected : undefined}
-                  tabIndex={hideMobileSubmit ? -1 : 0}
-                  aria-haspopup={canSteer ? undefined : 'dialog'}
-                  aria-expanded={canSteer ? undefined : sendModeOpen}
-                  onClick={() => {
-                    if (canSteer)
-                      setSendModeOverride(steeringSelected ? 'queue' : 'steer');
-                    else setSendModeOpen(true);
-                  }}
-                >
-                  {!compactSendMode && (
-                    <span className="chat-input__mode-label">
-                      {steeringSelected ? 'Steer' : 'Queue'}
-                    </span>
-                  )}
-                  <SendModeGlyph />
-                </button>
-              )}
+              {!phoneWhisperMode && sendModeButton}
               <button
                 type="button"
                 onPointerDown={(event) => {
@@ -2660,12 +2778,16 @@ function ChatInputAreaContent({
                 )}
               </button>
             </div>
-            {turnInFlight && onCancel && !stopInActivity && isMobile && (
-              <ConversationStopControl
-                onCancel={onCancel}
-                stopPending={stopPending}
-              />
-            )}
+            {turnInFlight &&
+              onCancel &&
+              !stopInActivity &&
+              isMobile &&
+              !phoneWhisperStop && (
+                <ConversationStopControl
+                  onCancel={onCancel}
+                  stopPending={stopPending}
+                />
+              )}
           </div>
           {sendModeOpen && !canSteer && showSendMode && (
             <ResponsiveDialogSurface
