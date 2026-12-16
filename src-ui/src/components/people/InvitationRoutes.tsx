@@ -10,11 +10,15 @@ import {
   type ApiRequestScope,
   authenticatedFetch,
   getJson,
+  StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { useRetainedReadFailure } from '../state';
 
 export interface InvitationRoutes {
+  failure: ReturnType<typeof useRetainedReadFailure>;
+  retry: () => void;
   origins: string[];
   confirm: (origin: string) => Promise<boolean>;
 }
@@ -51,7 +55,8 @@ export function InvitationRouteOptions({
         `${authority.apiBase}${STATION_ROUTES_PATH}?purpose=invitation`,
         { signal, requestScope: authority, maxResponseBytes: 64 * 1024 },
       );
-      if (!response.ok) return [];
+      if ([401, 403, 404].includes(response.status)) return [];
+      if (!response.ok) throw new StationHttpError(response.status);
       const data = await response.json();
       const report = parseStationRoutesResponse(data);
       if (
@@ -78,6 +83,7 @@ export function InvitationRouteOptions({
     networkMode: 'always',
   });
 
+  const failure = useRetainedReadFailure(routes, { held: true });
   const current = useRef<string[]>([]);
   useLayoutEffect(() => {
     current.current = routes.isSuccess ? routes.data : [];
@@ -117,6 +123,8 @@ export function InvitationRouteOptions({
     );
   }
   return children({
+    failure,
+    retry: () => void routes.refetch({ cancelRefetch: false }),
     origins: routes.isSuccess ? routes.data : [],
     confirm: verifyRoute,
   });

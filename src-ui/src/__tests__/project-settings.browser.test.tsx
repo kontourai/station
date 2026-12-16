@@ -572,6 +572,10 @@ test('invitation setup and its created link remain usable at both widths and the
       const path=new URL(String(input),'http://station.test').pathname;
       if(path==='/api/feature-previews') return Response.json({success:true,data:[{id:'dynamic-route-publications',enabled:true}]});
       if(path==='/api/attention') return Response.json({success:true,data:{items:window.offerRoute?[{kind:'device-pairing',viewerCanDecide:true,requiresAccountBinding:true,source:{requestId:'one'}}]:[]}});
+      if(path==='/api/system/routes' && window.interruptRoutes){
+        window.interruptRoutes=false;
+        throw new TypeError('Network unavailable');
+      }
       if(path==='/api/system/routes') return Response.json({environmentId:'station-one',routes:[{kind:'tailscale-https',url:'https://design.team.example'}],invitation:window.offerRoute ? {defaultOrigin:view.invitationOrigin,passwordOrigins:['https://design.team.example']} : undefined});
       if(path==='/api/pairing/endpoint-check') return Response.json({...JSON.parse(init.body),result:'same-station'});
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
@@ -588,6 +592,7 @@ test('invitation setup and its created link remain usable at both widths and the
       window.offerRoute=false;
       void client.invalidateQueries();
     });
+    window.addEventListener('interrupt-routes',()=>{ window.interruptRoutes=true; });
     window.addEventListener('guest-route-ready',()=>{
       window.offerRoute=true;
       void client.invalidateQueries();
@@ -917,6 +922,38 @@ test('invitation setup and its created link remain usable at both widths and the
           path: `${out}/routes-${width}-${theme}.png`,
           animations: 'disabled',
         });
+        await page.evaluate(() =>
+          window.dispatchEvent(new Event('interrupt-routes')),
+        );
+        await create.click();
+        const retry = page.getByRole('button', { name: 'Retry' });
+        await retry.scrollIntoViewIfNeeded();
+        await retry.focus();
+        expect(await create.isDisabled()).toBe(true);
+        expect(
+          await retry.evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            return (
+              (innerWidth > 390 || box.height >= 44) &&
+              document.documentElement.scrollWidth <= innerWidth &&
+              button.contains(
+                document.elementFromPoint(
+                  box.x + box.width / 2,
+                  box.y + box.height / 2,
+                ),
+              )
+            );
+          }),
+        ).toBe(true);
+        await page.locator('.invite-flow').screenshot({
+          path: `${out}/route-retry-${width}-${theme}.png`,
+          animations: 'disabled',
+        });
+        await retry.press('Enter');
+        await page.getByText('Password only').waitFor();
+        expect(
+          await route.evaluate((el) => el === document.activeElement),
+        ).toBe(true);
       }
     }
     await create.click();

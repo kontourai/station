@@ -51,6 +51,11 @@ The configured address remains the default. The host omits alternate
 sign-in origins from ordinary route discovery. A paired Device, a working
 connection or a successful handshake alone grants no account access.
 
+If the route list fails to load, **Retry** refreshes the choices and keeps
+the selected role. A selected alternate stays blocked until it reappears
+in the approved list. You can still choose the default. Only **Create link**
+can issue an invitation.
+
 On **Create link**, the client refreshes the list and asks the host to check
 the selected alternate using the credential-free handshake, the guest entry
 page and the account descriptor. The password issuer must match this Station. A missing check,

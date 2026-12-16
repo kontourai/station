@@ -798,6 +798,7 @@ function inviteViaRoutes() {
     ],
     outcome: 'same-station',
     includePolicy: true,
+    routeStatus: 200,
     checks: [] as string[],
     invites: [] as Record<string, unknown>[],
   };
@@ -811,6 +812,8 @@ function inviteViaRoutes() {
       target.pathname === '/api/system/routes' &&
       target.search === '?purpose=invitation'
     ) {
+      if (state.routeStatus !== 200)
+        return new Response(null, { status: state.routeStatus });
       return Response.json({
         environmentId: state.environmentId,
         routes: [
@@ -897,6 +900,59 @@ test.each([undefined, share])(
   },
 );
 
+test.each([undefined, share])(
+  'retry restores invitation routes without sending or changing the role (%s)',
+  async (id) => {
+    const state = inviteViaRoutes();
+    if (!id) state.routeStatus = 503;
+    mount(id);
+    if (id) fireEvent.click(await screen.findByText('Link settings'));
+    const retry = () => screen.findByRole('button', { name: 'Retry' });
+    const create = await screen.findByRole('button', { name: 'Create link' });
+
+    if (id) fireEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
+    else {
+      const reload = await retry();
+      expect(create).toHaveProperty('disabled', false);
+      fireEvent.change(screen.getByLabelText('Project role'), {
+        target: { value: 'commenter' },
+      });
+      state.routeStatus = 200;
+      fireEvent.click(reload);
+    }
+    const picker = await screen.findByRole('combobox', {
+      name: 'Guest sign-in address',
+    });
+    const alternate = 'https://tail.example';
+    fireEvent.change(picker, { target: { value: alternate } });
+    if (id)
+      fireEvent.click(screen.getByText('tail.example', { selector: 'bdi' }));
+    state.routeStatus = 503;
+    fireEvent.click(create);
+    const recover = await retry();
+    expect(create).toHaveProperty('disabled', true);
+    state.routeStatus = 200;
+    fireEvent.click(recover);
+    await waitFor(() => expect(create).toHaveProperty('disabled', false));
+    expect(screen.getByLabelText('Guest sign-in address')).toHaveProperty(
+      'value',
+      alternate,
+    );
+    expect(state.checks).toEqual([]);
+    expect(state.invites).toEqual([]);
+    fireEvent.click(create);
+    const link = await screen.findByLabelText('Invitation link');
+    expect(link).toHaveProperty(
+      'value',
+      `${alternate}/account/join#invitation=${'x'.repeat(43)}${id ? `&share=${id}` : ''}`,
+    );
+    expect(state.checks).toEqual([alternate]);
+    expect(state.invites).toMatchObject([
+      { role: id ? 'viewer' : 'commenter' },
+    ]);
+  },
+);
+
 test.each([
   'different-station',
   'unreachable',
@@ -924,23 +980,28 @@ test.each([
   expect(screen.queryByLabelText('Invitation link')).toBeNull();
 });
 
-test('older Stations keep the default invitation without an endpoint check', async () => {
-  const state = inviteViaRoutes();
-  state.includePolicy = false;
-  mount();
-  const create = await screen.findByRole('button', { name: 'Create link' });
-  await waitFor(() => expect(clients[0].isFetching()).toBe(0));
-  expect(
-    screen.queryByRole('combobox', { name: 'Guest sign-in address' }),
-  ).toBeNull();
-  fireEvent.click(create);
-  expect(
-    ((await screen.findByLabelText('Invitation link')) as HTMLInputElement)
-      .value,
-  ).toMatch(/^https:\/\/station\.example\.test\/account\/join#/);
-  expect(state.checks).toEqual([]);
-  expect(state.invites).toHaveLength(1);
-});
+test.each([200, 401, 403, 404])(
+  'missing route policy keeps the default without a retry or endpoint check (%i)',
+  async (status) => {
+    const state = inviteViaRoutes();
+    state.includePolicy = false;
+    state.routeStatus = status;
+    mount();
+    const create = await screen.findByRole('button', { name: 'Create link' });
+    await waitFor(() => expect(clients[0].isFetching()).toBe(0));
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      screen.queryByRole('combobox', { name: 'Guest sign-in address' }),
+    ).toBeNull();
+    fireEvent.click(create);
+    expect(
+      ((await screen.findByLabelText('Invitation link')) as HTMLInputElement)
+        .value,
+    ).toMatch(/^https:\/\/station\.example\.test\/account\/join#/);
+    expect(state.checks).toEqual([]);
+    expect(state.invites).toHaveLength(1);
+  },
+);
 
 test('leaving during the route handshake cancels the invite', async () => {
   const state = inviteViaRoutes();

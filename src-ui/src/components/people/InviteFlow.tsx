@@ -23,6 +23,7 @@ import {
   LockGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { ReadFailure } from '../state';
 import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
 import { InvitationAccess } from './InvitationAccess';
@@ -75,6 +76,7 @@ export function InviteFlow({
   create: (request: InviteRequest) => Promise<boolean>;
 }) {
   const addressId = useId();
+  const focusAfterRetry = useRef(false);
   const settings = useRef<HTMLDetailsElement>(null);
   const [route, setRoute] = useState<string>();
   const [checking, setChecking] = useState(false);
@@ -87,6 +89,7 @@ export function InviteFlow({
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
   const invitationOrigin = guestOrigin(configuredOrigin);
+  const loadFailed = !!routes?.failure;
   const removed = !!route && !routes?.origins.includes(route);
   const needsDefault = !!route && restrictEmail;
   const routeIssue = removed
@@ -98,7 +101,12 @@ export function InviteFlow({
         : undefined;
   useLayoutEffect(() => {
     if (routeIssue && settings.current) settings.current.open = true;
-  }, [routeIssue]);
+    if (!loadFailed && focusAfterRetry.current) {
+      focusAfterRetry.current = false;
+      if (document.activeElement === document.body)
+        document.getElementById(addressId)?.focus();
+    }
+  }, [routeIssue, loadFailed, addressId]);
   if (!invitationOrigin)
     return (
       addressAction ?? (
@@ -151,7 +159,7 @@ export function InviteFlow({
             </option>
             {removed && (
               <option disabled value={route}>
-                Route unavailable
+                {routes?.failure ? new URL(route).host : 'Route unavailable'}
               </option>
             )}
             {routes?.origins.map((origin) => (
@@ -170,7 +178,20 @@ export function InviteFlow({
           </div>
         </div>
       )}
-      {routeIssue && (
+      {routes?.failure && (
+        <div id={`${addressId}-issue`}>
+          <ReadFailure
+            thing="routes"
+            failure={routes.failure}
+            onRetry={() => {
+              setRouteFailed(false);
+              focusAfterRetry.current = true;
+              routes.retry();
+            }}
+          />
+        </div>
+      )}
+      {!loadFailed && routeIssue && (
         <div className="invite-flow__issue">
           <span role="status" id={`${addressId}-issue`}>
             <WarningGlyph /> {routeIssue}
