@@ -294,7 +294,9 @@
 
     "src-ui/src/platform/native/managedUpdate.ts",
 
-    "src-ui/src/components/updates/ManagedHostUpdate.tsx"
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx",
+
+    "src-ui/src/views/settings/ServerUpdateStageApply.tsx"
   ],
 
   "checks": [
