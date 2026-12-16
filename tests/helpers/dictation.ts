@@ -9,12 +9,16 @@ export async function installSpeechInput(page: Page, denyFirst = false) {
 
       start() {
         document.documentElement.dataset.micStarted = 'yes';
+        window.addEventListener('finish-speech', this.finish);
         this.onstart?.();
       }
+      finish = () => this.stop();
       abort() {
+        window.removeEventListener('finish-speech', this.finish);
         this.onend?.();
       }
       stop() {
+        window.removeEventListener('finish-speech', this.finish);
         this.onresult?.({
           results: [[{ transcript: 'the release' }], [{ transcript: 'notes' }]],
         });

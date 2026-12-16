@@ -1,0 +1,13 @@
+{
+  "revision": "4a4fb7461f05c3db12d49bc8d6d06d04e222162a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Ask button and handoff switch use the Station pill radius. The Agent state uses warning ink. These style role changes preserve the Device action, viewer geometry and lease handling.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The Ask button and handoff switch use the Station pill radius. The Agent state uses warning ink. These style role changes preserve the Device action, viewer geometry and lease handling.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the composer field focus treatment, shared motion curves and semantic End colors. The waveform still reflects changes in listening and playback state, with the same consent and controls.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The product case checks for a visible focus outline after typing on resume, then verifies the submitted words. The workflow and capture contract remain unchanged.","inputs":["tests/helpers/live-conversation.ts"]}
+  ]
+}

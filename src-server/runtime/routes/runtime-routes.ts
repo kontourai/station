@@ -10195,6 +10195,12 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/',
     createInvokeRoutes(runtimeContext, {
+      visualAssistance: context.featurePreviews.bind({
+        id: 'visual-assistance',
+        label: 'Visual assistance',
+        description:
+          'Ask about a screen, get a visual guide or draft work for an agent. Sharing images can use model credits.',
+      }),
       readAuthorityForRequest: conversationReadAuthorityForRequest,
     }),
   );

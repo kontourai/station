@@ -2544,6 +2544,10 @@ from it. With `unsignedPackages: false`, no entry can be added from it at all,
 because a tool-server definition carries no signature. Station's curated
 servers are unaffected.
 
+For desktop guidance, the [Freefall example](../../examples/freefall/README.md)
+shows a local tool server restricted to Guide, status and session stop. Review
+the screen access and sharing implications before giving it to an Agent.
+
 ### Tools after untrusted content
 
 Some servers return content written by others, such as email. In a
