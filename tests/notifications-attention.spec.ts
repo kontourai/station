@@ -184,6 +184,41 @@ test.describe('Notifications: attention queue and activity log', () => {
       await expect(toggle).toBeChecked();
       await page.reload();
       await expect(toggle).toBeChecked();
+      await page.goto('/settings?view=notifications');
+      const alerts = page.getByRole('combobox', { name: 'Show alerts' });
+      const animations = page.getByRole('checkbox', {
+        name: 'Animate alerts and celebrate successes',
+      });
+      await expect(alerts).toHaveValue('all');
+      await expect(animations).not.toBeChecked();
+      await animations.check();
+      await alerts.selectOption('important');
+      await page.reload();
+      await expect(animations).toBeChecked();
+      await expect(alerts).toHaveValue('important');
+      await page.getByRole('button', { name: 'Try an alert' }).click();
+      const toast = page
+        .getByTestId('toast-card')
+        .filter({ hasText: 'Your alerts are ready' });
+      await expect(toast).toBeVisible();
+      await expect(page.locator('.notification-container')).toHaveAttribute(
+        'data-toast-motion',
+        'true',
+      );
+      await capture('alert-settings.png');
+      await toast
+        .getByRole('button', { name: 'Open Your alerts are ready' })
+        .press('Enter');
+      await expect(page).toHaveURL(/\/notifications$/);
+      await expect(toast).toHaveCount(0);
+      await expect(
+        page
+          .getByRole('region', { name: 'Recent app messages' })
+          .getByText('Your alerts are ready'),
+      ).toBeVisible();
+      await page.goto('/settings?view=notifications');
+      await alerts.selectOption('all');
+      await animations.uncheck();
       const details = page.getByRole('region', {
         name: 'Notification details',
       });

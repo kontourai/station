@@ -55,6 +55,7 @@ describe('enveloped delivery toast (#2587)', () => {
     });
     expect(actions).toHaveLength(1);
     expect(actions[0].label).toBe('Open');
+    expect(actions[0].opensDestination).toBe(true);
 
     actions[0].onClick();
     await vi.waitFor(() => expect(markRead).toHaveBeenCalledTimes(1));

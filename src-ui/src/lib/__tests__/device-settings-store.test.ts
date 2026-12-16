@@ -423,6 +423,19 @@ describe('device-settings-store', () => {
     });
   });
 
+  test.each([{ toastMode: 'maybe' }, { toastAnimations: 'false' }])(
+    'rejects invalid toast settings %o',
+    async (featureSettings) => {
+      const { deviceSettingsStore } = await freshStore();
+      expect(
+        deviceSettingsStore.importEnvelope({
+          version: 2,
+          values: { featureSettings },
+        }).droppedKeys,
+      ).toEqual(['featureSettings']);
+    },
+  );
+
   test('drops an imported featureSettings value with an invalid notification sound', async () => {
     const { deviceSettingsStore } = await freshStore();
 

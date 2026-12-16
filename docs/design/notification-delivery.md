@@ -55,6 +55,16 @@ cards keep their explicit dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
+With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
+keeps requests and failures ahead of routine updates. **Review** opens the
+specific updates grouped together. Closing the summary or letting a routine
+group settle moves those updates to **Recent app messages** for this Station.
+Live actions stay in memory only. Choosing a card opens its destination or
+details. Commands still require their labeled buttons. Minimizing Undo leaves
+its remaining time intact. Approvals stay in their separate queue.
+Device alert levels and optional animations are independent of sound settings
+and server delivery. Project overrides apply when a Project is identified.
+
 The bell groups **Needs attention** and **Activity** in equal-width tabs.
 Tap a notification to open its destination. A session failure leads with its
 next step: the cause's own recovery when Station knows one, otherwise

@@ -20,6 +20,13 @@ const notifications: Array<Record<string, unknown>> = [
   },
 ];
 
+const visibility = vi.hoisted(() => ({
+  flags: new Set<string>(),
+  previewsLoading: false,
+}));
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibility: () => visibility,
+}));
 vi.mock('../contexts/ToastContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
   useNotificationHistory: () => notifications,
@@ -50,4 +57,16 @@ test('a toast raised before the lazily loaded stack arrives is drawn when it doe
   expect(
     await screen.findByText('Raised before the stack loaded'),
   ).toBeTruthy();
+});
+
+test('an early alert waits for the notification preview setting before starting its timer', async () => {
+  visibility.previewsLoading = true;
+  const { ConnectedNotificationContainer } = await import(
+    '../components/notifications/NotificationContainer'
+  );
+  const view = render(<ConnectedNotificationContainer openRequest={0} />);
+  expect(screen.queryByText('Raised before the stack loaded')).toBeNull();
+  visibility.previewsLoading = false;
+  view.rerender(<ConnectedNotificationContainer openRequest={0} />);
+  expect(screen.getByText('Raised before the stack loaded')).toBeTruthy();
 });

@@ -16,6 +16,8 @@ import { isObjectRecord } from './record-guard.js';
 import type { SettingValueDescriptor } from './settings-registry.js';
 
 export interface FeatureSettings {
+  toastMode?: 'all' | 'important' | 'quiet';
+  toastAnimations?: boolean;
   /** Text-to-speech readback of the latest agent response via the active TTS provider. */
   ttsReadbackEnabled: boolean;
   /** Subscribe to Web Push notifications for high-priority alerts. */

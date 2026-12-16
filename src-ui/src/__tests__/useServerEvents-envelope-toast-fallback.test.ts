@@ -90,6 +90,7 @@ describe('enveloped delivery toast fallback (#2587 review L6)', () => {
       NOTIFICATION_TOAST_DISPLAY_MS,
       undefined,
       { envelope: { v: 1, interrupt: 'silent' } },
+      undefined,
     );
   });
 });
@@ -124,6 +125,7 @@ test('a failed deferred envelope chunk cannot show an A delivery after the SSE a
         NOTIFICATION_TOAST_DISPLAY_MS,
         undefined,
         { envelope: { v: 1 } },
+        undefined,
       ),
     );
     expect(show.mock.calls.map(([message]) => message)).toEqual([

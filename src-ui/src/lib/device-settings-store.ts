@@ -260,6 +260,7 @@ export function parsePriorValue<K extends keyof DeviceSettings>(
  */
 const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   featureSettings: [
+    'toastAnimations',
     'ttsReadbackEnabled',
     'pushNotificationsEnabled',
     'voiceS2SEnabled',
@@ -328,6 +329,13 @@ function validateFeatureSettings(
       Object.values(candidate.agentVoices).some(
         (voice) => typeof voice !== 'string',
       ))
+  )
+    return { valid: false };
+  if (
+    candidate.toastMode !== undefined &&
+    candidate.toastMode !== 'all' &&
+    candidate.toastMode !== 'important' &&
+    candidate.toastMode !== 'quiet'
   )
     return { valid: false };
   const sounds = candidate.notificationSounds;

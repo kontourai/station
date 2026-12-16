@@ -11,6 +11,7 @@ import {
   serverUpdateStateQueryKey,
 } from '@kontourai/station-sdk';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
+import { classifyNotificationCategory } from '@kontourai/station-shared/notification-priority';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import {
@@ -21,7 +22,6 @@ import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceCon
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
-import { playDeliveredNotificationSound } from '../lib/notification-sounds';
 import { GENERAL_EVENTS_RESUMED_EVENT } from './orchestration/resumeCursor';
 import { subscribeSharedOrchestrationStream } from './orchestration/sharedStreamListeners';
 
@@ -77,10 +77,17 @@ export function handleNotificationDeliveredToast(
   if (readNotificationEnvelope({ metadata })?.interrupt === 'silent') return;
   const category = data.category;
   if (typeof category === 'string') {
-    playDeliveredNotificationSound(
-      category,
-      deviceSettingsStore.get('featureSettings').notificationSounds,
-    );
+    void import('../lib/notification-sounds')
+      .then(({ playDeliveredNotificationSound }) => {
+        if (isCurrent())
+          playDeliveredNotificationSound(
+            category,
+            deviceSettingsStore.get('featureSettings').notificationSounds,
+          );
+      })
+      .catch(() => {
+        /* Sound is optional. A dropped chunk must not block delivery. */
+      });
   }
   if (
     category === 'approval-request' ||
@@ -91,6 +98,10 @@ export function handleNotificationDeliveredToast(
   const title = data.title as string | undefined;
   if (!title) return;
   const body = data.body as string | undefined;
+  const outcome =
+    typeof category === 'string'
+      ? classifyNotificationCategory(category)
+      : undefined;
   const showPlainToast = () => {
     if (!isCurrent()) return;
     toastStore.show(
@@ -99,6 +110,13 @@ export function handleNotificationDeliveredToast(
       NOTIFICATION_TOAST_DISPLAY_MS,
       undefined,
       metadata,
+      outcome === 'failed'
+        ? 'error'
+        : outcome === 'needs-input' ||
+            data.priority === 'high' ||
+            data.priority === 'urgent'
+          ? 'warning'
+          : undefined,
     );
   };
   if (metadata?.envelope) {
@@ -154,6 +172,7 @@ const DATA_HANDLERS: Record<
         [
           {
             label: 'View Updates',
+            opensDestination: true,
             variant: 'primary',
             onClick: () => navigationStore.navigate('/apps/library'),
           },
