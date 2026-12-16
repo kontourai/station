@@ -1,3 +1,4 @@
+import { ErrorState } from '../components/state';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
@@ -96,9 +97,10 @@ export function PreviewFilters({
         </div>
       )}
       {!validRange && (
-        <p className="notifications-page__filter-error" role="alert">
-          From date must be on or before To date.
-        </p>
+        <ErrorState
+          variant="compact"
+          title="From date must be on or before To date."
+        />
       )}
     </section>
   );

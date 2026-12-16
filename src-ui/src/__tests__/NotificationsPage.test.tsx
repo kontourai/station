@@ -2525,6 +2525,26 @@ describe('Notification inbox preview', () => {
     expect(screen.getByText('Deploy failed')).toBeTruthy();
   });
 
+  test('reports a reversed date range and restores requests after clearing filters', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.change(screen.getByLabelText('From'), {
+      target: { value: '2026-12-09' },
+    });
+    fireEvent.change(screen.getByLabelText('To'), {
+      target: { value: '2026-12-07' },
+    });
+    expect(
+      screen.getByText('From date must be on or before To date.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Build failed' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(
+      screen.queryByText('From date must be on or before To date.'),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Build failed' })).toBeTruthy();
+  });
+
   test('resolves a pairing link once and keeps a later choice when the target disappears', () => {
     window.history.replaceState({}, '', '/inbox?pairing=target');
     const view = mount();

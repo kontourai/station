@@ -217,13 +217,15 @@
 
 .notifications-page__date-input {
   box-sizing: border-box;
-  min-height: 36px;
+  min-height: var(--st-touch);
+  min-width: 0;
+  flex: 1 1 auto;
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-control);
   background: var(--k-panel);
   color: var(--k-text);
   font: inherit;
-  font-size: var(--k-text-sm);
+  font-size: max(var(--st-field-floor), var(--k-text-sm));
 }
 
 .notifications-page__date-input:focus {
@@ -232,15 +234,19 @@
 
 .notifications-page__date-filter {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: var(--k-space-2);
 }
 
 .notifications-page__date-field {
   display: flex;
+  min-width: 0;
+  flex: 1 1 13rem;
   align-items: center;
   gap: var(--k-space-2);
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+  font-size: max(var(--st-field-floor), var(--k-text-sm));
   font-weight: 600;
 }
 
@@ -282,7 +288,7 @@
 
 .notifications-page__category-chip {
   flex: 0 0 auto;
-  min-height: 30px;
+  min-height: var(--st-touch);
   padding: 0 var(--k-space-3);
   border: 1px solid var(--k-line);
   border-radius: 999px;
@@ -290,7 +296,7 @@
   color: var(--k-text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: var(--k-text-sm);
+  font-size: max(var(--st-field-floor), var(--k-text-sm));
   font-weight: 600;
 }
 
@@ -307,14 +313,14 @@
 
 .notifications-page__reset-filters {
   flex: 0 0 auto;
-  min-height: 30px;
+  min-height: var(--st-touch);
   padding: 0 var(--k-space-2);
   border: none;
   background: none;
   color: var(--k-action);
   cursor: pointer;
   font: inherit;
-  font-size: var(--k-text-sm);
+  font-size: max(var(--st-field-floor), var(--k-text-sm));
   font-weight: 600;
 }
 
@@ -322,40 +328,7 @@
   text-decoration: underline;
 }
 
-.notifications-page__filter-error {
-  margin: 0;
-  color: var(--k-negative);
-  font-size: var(--k-text-sm);
-}
-
 .notification-inbox .notifications-page__category-chips,
 .notification-inbox .notifications-page__chip-row {
   flex-wrap: wrap;
-}
-
-/* ── Phones and touch: 44px targets ── */
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .notification-inbox
-    :is(
-      .notifications-page__category-chip,
-      .notifications-page__date-input,
-      .notifications-page__reset-filters
-    ) {
-    min-height: var(--st-touch);
-    font-size: max(var(--st-field-floor), var(--st-body));
-  }
-
-  .notifications-page__date-filter {
-    flex: 1 1 100%;
-  }
-
-  .notifications-page__date-field {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .notifications-page__date-input {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
 }
