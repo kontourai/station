@@ -331,6 +331,7 @@ describe('Send again with a recovered attachment', () => {
       sessionId: CHAT_A,
       conversationId: CHAT_A,
       agent: 'Codex',
+      agentSlug: 'codex',
       busy: false,
       blocked: false,
       getComposedContext: () => null,
