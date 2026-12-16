@@ -1,3 +1,4 @@
+import type { RunSummary } from '@kontourai/station-contracts/runs';
 import type {
   StandingAgentChannelOption,
   StandingAgentInventory,
@@ -55,7 +56,7 @@ export function useStandingAgentRoutines(
           { requestScope: scope, signal },
         ),
       ),
-    { enabled },
+    { enabled, refetchOnMount: 'always' },
   );
 }
 
@@ -110,4 +111,31 @@ export function useStandingAgentMutation<T = unknown>(scope: ApiRequestScope) {
       ),
     onSettled: () => client.invalidateQueries({ queryKey: queryKey(scope) }),
   });
+}
+
+export function useOrbitHistory(
+  scope: ApiRequestScope,
+  routines: StandingAgentRoutineLink[] | undefined,
+  history: boolean,
+) {
+  const ids = routines?.map((job) => job.id).sort() ?? [];
+  return useApiQuery(
+    [...queryKey(scope), 'run-history', ids],
+    async (signal) => {
+      const runs: RunSummary[] = [];
+      for (const id of ids) {
+        const response = await getJson(
+          `${scope.apiBase}/api/runs?source=schedule&providerId=built-in&sourceId=${encodeURIComponent(id)}`,
+          { requestScope: scope, signal },
+        );
+        runs.push(...(await data<RunSummary[]>(response)));
+      }
+      return runs;
+    },
+    {
+      enabled: ids.length > 0,
+      refetchOnMount: 'always',
+      refetchInterval: history ? 30_000 : undefined,
+    },
+  );
 }

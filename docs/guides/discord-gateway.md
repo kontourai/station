@@ -106,10 +106,10 @@ A missing file means the gateway is off. An invalid file at startup logs
 `Discord gateway configuration is unavailable` and leaves the gateway off;
 Station itself keeps running.
 
-## Bind a Standing Agent
+## Bind an Orbit agent
 
-Configure the channel for the Standing Agent's home conversation using the same
-gateway configuration and identity link. In that agent's inspector, choose
+Configure the channel for the Orbit agent's home conversation using the same
+gateway configuration and identity link. In the agent's **Setup** tab, choose
 **Bind** under **Reach from**. Only the linked owner can send messages to
 the home conversation. A reply also requires `transcript:read`. **Unbind**,
 turning off the preview, or disabling the channel stops delivery. These

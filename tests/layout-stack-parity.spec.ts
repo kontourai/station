@@ -301,7 +301,7 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
       0,
     );
     await expect(
-      work.getByRole('button', { name: 'Standing Agents' }),
+      work.getByRole('button', { name: 'Orbit' }),
     ).toHaveCount(0);
     await railItem(page, 'Work lanes').click();
     await expect(work).toBeHidden();
@@ -317,7 +317,7 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     await page.goto(route);
     await expect(centreChat(page)).toBeVisible();
     await railItem(page, 'Work lanes').click();
-    const standing = page.getByRole('button', { name: 'Standing Agents' });
+    const standing = page.getByRole('button', { name: 'Orbit' });
     const taskRow = work
       .getByRole('region', { name: 'Idle' })
       .getByRole('listitem')

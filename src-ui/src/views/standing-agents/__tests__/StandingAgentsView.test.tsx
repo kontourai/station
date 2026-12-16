@@ -20,6 +20,7 @@ const context = vi.hoisted(() => ({
     isCurrent: () => true,
   },
   setActiveChat: vi.fn(),
+  navigate: vi.fn(),
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
@@ -32,6 +33,7 @@ vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({
     activeChat: null,
     setActiveChat: context.setActiveChat,
+    navigate: context.navigate,
   }),
 }));
 
@@ -67,7 +69,7 @@ test('direct navigation stays inert and the sidebar omits the preview while off'
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
   mount();
-  expect(screen.getByText('Standing Agents is off')).toBeTruthy();
+  expect(screen.getByText('Orbit is off')).toBeTruthy();
   expect(
     APP_DESTINATION_REGISTRY.getSidebar().some(
       (item) => item.id === 'standing-agents',
@@ -81,7 +83,7 @@ test('direct navigation stays inert and the sidebar omits the preview while off'
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test('reviews an intent-first proposal before creating an agent and shows its inspector', async () => {
+test('reviews a new Orbit agent and edits notes in Setup', async () => {
   const writes: unknown[] = [];
   const agents: unknown[] = [];
   vi.stubGlobal(
@@ -103,14 +105,15 @@ test('reviews an intent-first proposal before creating an agent and shows its in
         agents.push(agent);
         return Response.json({ success: true, data: agent }, { status: 201 });
       }
-      return Response.json({ success: true, data: { agents, peers: [] } });
+      return Response.json({
+        success: true,
+        data: { agents, peers: [], supportsPatches: true },
+      });
     }),
   );
 
   mount();
-  fireEvent.click(
-    await screen.findByRole('button', { name: '+ New standing agent' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Add to Orbit' }));
   fireEvent.change(screen.getByLabelText('Starter role'), {
     target: { value: 'morning-brief' },
   });
@@ -120,18 +123,22 @@ test('reviews an intent-first proposal before creating an agent and shows its in
   fireEvent.click(screen.getByRole('button', { name: 'Review proposal' }));
   const proposal = screen.getByRole('form', { name: 'Station proposal' });
   expect(
-    within(proposal).getByText('Proposed · nothing runs until you create it'),
+    within(proposal).getByText(
+      'Creating an agent saves its settings. Start the chat when you’re ready.',
+    ),
   ).toBeTruthy();
   expect(within(proposal).getByText('Ask first')).toBeTruthy();
   expect(writes).toEqual([]);
+  fireEvent.click(within(proposal).getByRole('button', { name: 'Signal' }));
   fireEvent.click(
-    within(proposal).getByRole('button', { name: 'Create standing agent' }),
+    within(proposal).getByRole('button', { name: 'Save to Orbit' }),
   );
   expect(
     await screen.findByRole('button', { name: 'Start home chat' }),
   ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Setup' }));
   expect(
-    screen.getByRole('complementary', { name: 'Standing Agent inspector' }),
+    screen.getByRole('complementary', { name: 'Orbit agent setup' }),
   ).toBeTruthy();
   expect(
     screen.getByText('Start the home chat to manage channels.'),
@@ -151,6 +158,7 @@ test('reviews an intent-first proposal before creating an agent and shows its in
   expect(writes).toEqual([
     {
       name: 'Morning brief',
+      patch: 'signal',
       agentSlug: 'station',
       host: { kind: 'local' },
       instructions: expect.stringContaining('Include release decisions.'),
@@ -168,9 +176,7 @@ test('explains the update path when a host does not support the Standing Agents 
   expect(
     await screen.findByText('Check Feature previews or update this Station.'),
   ).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: '+ New standing agent' }),
-  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add to Orbit' })).toBeNull();
 });
 
 test('creates and removes a signed-webhook routine from the inspector', async () => {
@@ -229,7 +235,7 @@ test('creates and removes a signed-webhook routine from the inspector', async ()
   });
   vi.stubGlobal('fetch', fetch);
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Morning brief' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Setup' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Add routine' }));
   fireEvent.change(await screen.findByLabelText('Trigger'), {
     target: { value: 'webhook' },
@@ -299,7 +305,7 @@ test('binds an available channel and allows unbinding after the channel is disab
     }),
   );
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Morning brief' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Setup' }));
   fireEvent.click(
     await screen.findByRole('button', { name: 'Bind Discord · Releases' }),
   );
@@ -346,7 +352,7 @@ test('explains that the operator manages channels without offering a retry on 40
     }),
   );
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Morning brief' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Setup' }));
   expect(
     await screen.findByText('The Station operator manages channels.'),
   ).toBeTruthy();
@@ -387,7 +393,7 @@ test('shows why routines are held on an unreachable peer', async () => {
   });
   vi.stubGlobal('fetch', fetch);
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Morning brief' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Setup' }));
   expect(
     await screen.findByText('The peer Station is unreachable.'),
   ).toBeTruthy();
@@ -397,4 +403,177 @@ test('shows why routines are held on an unreachable peer', async () => {
     root,
     `${root}/standing-brief/placement`,
   ]);
+});
+
+test('submits the existing chat and its Agent to an older host and shows a refused save', async () => {
+  const writes: unknown[] = [];
+  const root = `${context.scope.apiBase}/api/orchestration/standing-agents`;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === `${context.scope.apiBase}/api/conversations?limit=100`)
+        return Response.json({
+          success: true,
+          data: {
+            items: [
+              {
+                id: 'ship',
+                source: 'runtime',
+                title: 'Friday release',
+                agentSlug: 'writer',
+              },
+            ],
+            hasMore: false,
+          },
+        });
+      expect(url).toBe(root);
+      if (init?.method === 'POST') {
+        writes.push(JSON.parse(String(init.body)));
+        return Response.json(
+          { success: false, error: 'This chat is already in Orbit.' },
+          { status: 409 },
+        );
+      }
+      return Response.json({ success: true, data: { agents: [], peers: [] } });
+    }),
+  );
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add to Orbit' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Choose an existing chat' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Friday release/ }),
+  );
+  expect(screen.getByText(/existing approvals still apply/)).toBeTruthy();
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Patch' })).toBeNull();
+  expect(writes).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Save to Orbit' }));
+  await screen.findByText('Could not add to Orbit');
+  expect(writes).toEqual([
+    {
+      name: 'Friday release',
+      agentSlug: 'writer',
+      conversationId: 'ship',
+      instructions: '',
+      host: { kind: 'local' },
+    },
+  ]);
+  expect(screen.getByDisplayValue('Friday release')).toBeTruthy();
+});
+
+test('stitches the latest attempt for each visible occurrence and opens the selected run', async () => {
+  const root = `${context.scope.apiBase}/api/orchestration/standing-agents`;
+  const row = {
+    id: 'atlas',
+    name: 'Atlas',
+    agentSlug: 'writer',
+    instructions: 'Review',
+    host: { kind: 'local' },
+    home: { started: true, conversationId: 'mine' },
+    memory: [],
+    channels: [],
+  };
+  const run = {
+    providerId: 'built-in',
+    source: 'schedule',
+    sourceId: 'brief',
+    startedAt: '2026-12-10T12:00:00Z',
+    attempt: 1,
+    status: 'failed',
+    runId: 'run-1',
+    metadata: {
+      legacyLogId: 'a-1',
+      manual: false,
+      runTarget: { conversationId: 'mine' },
+    },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === root)
+        return Response.json({
+          success: true,
+          data: { agents: [row], peers: [] },
+        });
+      if (url === `${root}/atlas/routines`)
+        return Response.json({
+          success: true,
+          data: [
+            {
+              name: 'Friday brief',
+              id: 'brief',
+              cron: '0 12 * * 5',
+              enabled: false,
+            },
+          ],
+        });
+      expect(url).toBe(
+        `${context.scope.apiBase}/api/runs?source=schedule&providerId=built-in&sourceId=brief`,
+      );
+      return Response.json({
+        success: true,
+        data: [
+          run,
+          {
+            ...run,
+            runId: 'skipped',
+            metadata: {
+              ...run.metadata,
+              legacyLogId: 'skip-1',
+              skipped: 'late',
+            },
+          },
+          {
+            ...run,
+            attempt: 2,
+            runId: 'run-2',
+            metadata: { ...run.metadata, legacyLogId: 'a-2' },
+            failureMessage: 'Missing release file',
+          },
+          {
+            ...run,
+            runId: 'other',
+            sourceId: 'elsewhere',
+            failureMessage: 'Other agent',
+          },
+          {
+            ...run,
+            runId: 'foreign',
+            metadata: {
+              legacyLogId: 'c-1',
+              runTarget: { conversationId: 'another' },
+            },
+            failureMessage: 'Other chat',
+          },
+          {
+            ...run,
+            runId: 'manual',
+            status: 'completed',
+            startedAt: '2026-12-11T12:00:00Z',
+            metadata: { ...run.metadata, legacyLogId: 'b-1', manual: true },
+          },
+        ],
+      });
+    }),
+  );
+  mount();
+  expect(await screen.findByText('All routines paused')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
+  const patch = within(
+    await screen.findByRole('group', { name: 'Atlas, 2 runs' }),
+  );
+  expect(patch.getAllByRole('button')).toHaveLength(2);
+  const newest = patch.getByRole('button', { name: /Manual/ });
+  newest.focus();
+  fireEvent.keyDown(newest, { key: 'ArrowLeft' });
+  const failed = patch.getByRole('button', { name: /Failed/ });
+  expect(document.activeElement).toBe(failed);
+  fireEvent.keyDown(failed, { key: 'Enter' });
+  expect(await screen.findByText('Missing release file')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Run details' }));
+  expect(context.navigate).toHaveBeenCalledWith('/automations/brief?run=run-2');
+  fireEvent.click(patch.getByRole('button', { name: /Manual/ }));
+  expect(screen.queryByText('Missing release file')).toBeNull();
 });

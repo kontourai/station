@@ -7972,9 +7972,9 @@ export function configureRuntimeRoutes(
 
   const standingAgentsPreview = context.featurePreviews.bind({
     id: 'standing-agents',
-    label: 'Standing Agents',
+    label: 'Orbit',
     description:
-      'Set up named agents with home chats, memory notes and routines. Starting a chat or running a routine can use model credits.',
+      'Give an agent its own chat, notes and routines. Starting a chat or running a routine can use model credits.',
   });
   const inboundWebhooks = new InboundWebhookAuthorizationService(
     context.configLoader.getProjectHomeDir(),

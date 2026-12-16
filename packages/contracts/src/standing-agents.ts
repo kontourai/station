@@ -73,7 +73,11 @@ export type StandingAgentRoutineLink = {
   nextRun?: string;
 };
 
+export const ORBIT_PATCHES = ['orbit', 'signal', 'sunrise', 'stripes'] as const;
+export type OrbitPatchId = (typeof ORBIT_PATCHES)[number];
+
 export type StandingAgentRecord = {
+  patch?: OrbitPatchId;
   id: string;
   name: string;
   agentSlug: string;
@@ -88,11 +92,11 @@ export type StandingAgentRecord = {
 
 export type CreateStandingAgent = Pick<
   StandingAgentRecord,
-  'name' | 'agentSlug' | 'instructions' | 'host'
+  'name' | 'agentSlug' | 'instructions' | 'host' | 'patch'
 > & { conversationId?: string };
 
 export type UpdateStandingAgent = Partial<
-  Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory'>
+  Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'patch'>
 >;
 
 export type CreateStandingAgentRoutine = {
@@ -104,6 +108,7 @@ export type CreateStandingAgentRoutine = {
 );
 
 export type StandingAgentInventory = {
+  supportsPatches?: boolean;
   agents: StandingAgentRecord[];
   peers: { id: string; name: string }[];
 };

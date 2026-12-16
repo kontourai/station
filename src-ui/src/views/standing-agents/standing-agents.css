@@ -1,53 +1,7 @@
-.standing-agent-layout {
-  display: flex;
-  flex-wrap: wrap;
-  overflow: auto;
-  min-block-size: 0;
-  block-size: 100%;
-}
-
-.standing-agent-list,
-.standing-agent-panel {
-  min-inline-size: 0;
-  overflow: auto;
-  padding: var(--k-space-4);
-}
-
-.standing-agent-list {
-  flex: 1 1 10rem;
-  min-inline-size: min(100%, 10rem);
-  border-inline-end: 1px solid var(--k-line);
-}
-
-.standing-agent-inspector {
-  flex: 1 1 16rem;
-  min-inline-size: min(100%, 16rem);
-  border-inline-start: 1px solid var(--k-line);
-}
-
 .standing-agent-inspector h2 {
   margin: 0;
   font-size: var(--st-heading);
   font-weight: var(--st-w-strong);
-}
-
-.standing-agent-setup,
-.standing-agent-conversation {
-  flex: 3 1 24rem;
-  min-inline-size: min(100%, 24rem);
-}
-
-.standing-agent-conversation {
-  min-block-size: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.standing-agent-proposal {
-  padding: var(--k-space-5);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
 }
 
 .standing-agent-routine {
@@ -70,6 +24,340 @@
   inline-size: 100%;
 }
 
-.standing-agent-conversation:has(.chat-workspace-pane) {
-  min-block-size: 70svh;
+.standing-agent-layout {
+  container-type: inline-size;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--k-space-4);
+}
+
+.orbit-workspace {
+  --orbit-ink: #131e2e;
+  --orbit-cream: #fff4dc;
+  --orbit-gold: #ffc05e;
+  margin-inline: auto;
+  max-inline-size: 66rem;
+  min-inline-size: 0;
+  background: var(--k-panel);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-lg);
+  overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.orbit-heading,
+.orbit-tabs,
+.orbit-meta,
+.orbit-preview,
+.orbit-choices {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.orbit-mark {
+  inline-size: 1.3em;
+  color: var(--k-text);
+}
+
+.orbit-welcome {
+  color: var(--orbit-cream);
+  background: var(--orbit-ink);
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  position: relative;
+  align-items: center;
+  gap: var(--k-space-5);
+  padding: var(--k-space-5) var(--k-space-6) var(--k-space-6);
+}
+
+.orbit-welcome .content-stack {
+  padding-block-end: var(--k-space-6);
+  max-inline-size: 27rem;
+  align-items: flex-start;
+  position: relative;
+  z-index: 1;
+}
+
+.orbit-welcome h2 {
+  font-size: var(--st-display);
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.orbit-welcome p {
+  color: var(--orbit-cream);
+  line-height: 1.55;
+}
+.orbit-welcome .button {
+  justify-self: start;
+  min-block-size: 44px;
+  background: var(--orbit-gold);
+  color: var(--orbit-ink);
+  border-color: transparent;
+}
+.orbit-welcome .button:hover {
+  background: var(--orbit-cream);
+}
+.orbit-thread {
+  position: absolute;
+  inline-size: 70%;
+  inset-inline-start: var(--k-space-5);
+  inset-block-end: var(--k-space-2);
+  pointer-events: none;
+}
+.orbit-patch {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 21rem;
+  justify-self: center;
+  position: relative;
+}
+.orbit-patch--compact {
+  inline-size: 3rem;
+  flex: none;
+}
+.orbit-patch-stitch--action {
+  cursor: pointer;
+}
+.orbit-patch-stitch--action:hover .orbit-patch-pin,
+.orbit-patch-stitch--action:focus-visible .orbit-patch-pin {
+  stroke: var(--orbit-gold);
+  stroke-width: 3;
+}
+.orbit-patch-stitch--action:focus-visible {
+  outline: 2px solid var(--k-focus);
+  outline-offset: 2px;
+}
+
+.standing-agent-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(12rem, 1fr);
+  gap: var(--k-space-2);
+  overflow-x: auto;
+  padding: var(--k-space-3);
+  background: var(--orbit-ink);
+  color: var(--orbit-cream);
+  border-block-end: 1px solid var(--k-line);
+}
+
+.standing-agent-list .button,
+.orbit-chat-list .button,
+.orbit-log .button,
+.orbit-choices .button {
+  block-size: auto;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  white-space: normal;
+  text-align: start;
+  justify-content: flex-start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-2);
+}
+
+.standing-agent-list .button {
+  color: var(--orbit-cream);
+}
+.standing-agent-list .button:hover,
+.standing-agent-list .button[aria-current] {
+  background: color-mix(in srgb, var(--orbit-cream) 9%, var(--orbit-ink));
+}
+.standing-agent-list .button[aria-current] {
+  border-block-end: 2px solid var(--orbit-gold);
+}
+.standing-agent-list small {
+  color: color-mix(in srgb, var(--orbit-cream) 75%, var(--orbit-ink));
+  font-size: var(--st-meta);
+}
+.orbit-choices .button[aria-pressed="true"],
+.orbit-log .button[aria-pressed="true"] {
+  background: var(--k-panel);
+  border-color: var(--k-line-strong);
+  border-block-end: 2px solid var(--orbit-gold);
+}
+.standing-agent-list span {
+  min-inline-size: 0;
+}
+.standing-agent-list strong,
+.standing-agent-list small {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.orbit-chat-list small,
+.orbit-meta,
+.orbit-log span {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.orbit-tabs {
+  padding-inline: var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+  overflow-x: auto;
+}
+.orbit-tabs .button {
+  min-block-size: 44px;
+  border-radius: 0;
+  flex: none;
+}
+.orbit-tabs .button[aria-pressed="true"] {
+  border-block-end: 2px solid var(--orbit-gold);
+  color: var(--k-text);
+}
+.standing-agent-panel {
+  min-inline-size: 0;
+  padding: var(--k-space-5);
+}
+.standing-agent-setup,
+.standing-agent-inspector {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+}
+.standing-agent-panel input:not([type="checkbox"]),
+.standing-agent-panel textarea,
+.standing-agent-panel select {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  background: var(--k-bg);
+  border: 1px solid var(--k-line-strong);
+  color: var(--k-text);
+  border-radius: var(--k-radius-md);
+  padding: var(--k-space-2);
+}
+.orbit-preview {
+  gap: var(--k-space-4);
+}
+.orbit-preview .orbit-patch {
+  inline-size: 7rem;
+  flex: none;
+}
+.orbit-choices {
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  border: none;
+  min-inline-size: 0;
+}
+.orbit-choices .button {
+  flex: 1;
+  gap: var(--k-space-1);
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+.orbit-choices legend {
+  padding-block-end: var(--k-space-2);
+}
+.orbit-intro {
+  align-items: center;
+  text-align: center;
+}
+.orbit-intro .button {
+  justify-self: center;
+}
+.orbit-intro p {
+  max-inline-size: 60ch;
+  justify-self: center;
+}
+.orbit-intro .orbit-patch {
+  max-inline-size: 10rem;
+}
+.orbit-meta {
+  flex-wrap: wrap;
+}
+.orbit-report {
+  display: grid;
+  grid-template-columns: minmax(10rem, 32%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--k-space-5);
+}
+.orbit-report .orbit-patch {
+  max-inline-size: 16rem;
+}
+.orbit-log,
+.orbit-chat-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-1);
+}
+.orbit-chat-list {
+  max-block-size: 22rem;
+  overflow: auto;
+}
+.orbit-chat-list .button {
+  justify-content: space-between;
+}
+.orbit-log .button {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1fr 1fr;
+  overflow-wrap: anywhere;
+}
+.standing-agent-conversation {
+  display: flex;
+  flex-direction: column;
+  block-size: max(32rem, 70svh);
+  overflow: hidden;
+}
+@container (max-width: 38rem) {
+  .orbit-welcome,
+  .orbit-report {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--k-space-3);
+  }
+  .orbit-welcome {
+    padding: var(--k-space-4);
+  }
+  .orbit-welcome h2 {
+    font-size: var(--st-hero);
+  }
+  .orbit-welcome .content-stack {
+    padding-block-end: 0;
+  }
+  .orbit-welcome .orbit-patch,
+  .orbit-report .orbit-patch {
+    max-inline-size: 13rem;
+  }
+  .orbit-preview .orbit-patch {
+    inline-size: 5rem;
+  }
+  .standing-agent-list {
+    grid-auto-columns: minmax(6rem, 1fr);
+    gap: var(--k-space-1);
+    padding: var(--k-space-2);
+  }
+  .standing-agent-list .button {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--k-space-1);
+    text-align: center;
+  }
+  .standing-agent-list span {
+    max-inline-size: 100%;
+  }
+  .orbit-log .button {
+    grid-template-columns: 1fr 1fr;
+  }
+  .standing-agent-panel {
+    padding: var(--k-space-3);
+  }
+  .orbit-tabs {
+    gap: 0;
+    padding-inline: 0;
+  }
+  .orbit-tabs .button {
+    padding-inline: var(--k-space-2);
+    font-size: var(--k-text-sm);
+  }
+  .orbit-choices {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .standing-agent-panel input:not([type="checkbox"]),
+  .standing-agent-panel textarea,
+  .standing-agent-panel select {
+    font-size: max(var(--st-field-floor), var(--k-text-md));
+  }
 }

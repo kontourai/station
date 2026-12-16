@@ -162,7 +162,7 @@ export class FeaturePreviewRegistry {
       id: 'ops-cockpit',
       label: 'Ops Cockpit',
       description:
-        'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
+        'Show work lanes and Orbit in the installed Ops Cockpit reference layout.',
     });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',

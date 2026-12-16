@@ -78,8 +78,8 @@ function fixture(conversationId = 'owned-chat') {
   const registry = new FeaturePreviewRegistry(homeDir, logger);
   const preview = registry.bind({
     id: 'standing-agents',
-    label: 'Standing Agents',
-    description: 'Standing Agent test.',
+    label: 'Orbit',
+    description: 'Orbit test.',
   });
   const enabled = () =>
     preview.select({ enabled: () => true, disabled: () => false });
@@ -244,6 +244,9 @@ function fixture(conversationId = 'owned-chat') {
     chatHasFullAccess,
     homeDir,
     home,
+    placementRefusal: (
+      ...args: Parameters<StandingAgentsService['placementRefusal']>
+    ) => service.placementRefusal(...args),
     inbox: () =>
       inboxStation({
         placementRefusal: ({ conversationId, clientTurnId, payload }) =>
@@ -331,6 +334,43 @@ test('refuses the whole preview before state is allocated and reacts to a live t
   await f.registry.setEnabled('standing-agents', true);
   expect((await f.request('POST', '', draft)).status).toBe(201);
   expect(f.start).not.toHaveBeenCalled();
+});
+
+test('persists Orbit patches across restarts and keeps unknown artwork on disk', async () => {
+  const f = fixture();
+  await f.registry.setEnabled('standing-agents', true);
+  const previous = await f.createAgent();
+  const agent = await f.createAgent({ ...draft, patch: 'signal' });
+  expect(agent.patch).toBe('signal');
+  expect(
+    (await f.request('PATCH', `/${agent.id}`, { patch: 'unsupported' })).status,
+  ).toBe(400);
+  expect(
+    (await f.request('PATCH', `/${agent.id}`, { patch: 'stripes' })).status,
+  ).toBe(200);
+  const path = join(f.homeDir, 'config', 'standing-agents.json');
+  const stored = JSON.parse(readFileSync(path, 'utf8'));
+  stored[previous.id].patch = 'future-art';
+  writeFileSync(path, JSON.stringify(stored));
+  f.restart();
+  const inventory = await f.request('GET');
+  expect(inventory.status).toBe(200);
+  expect(await inventory.json()).toMatchObject({
+    data: {
+      supportsPatches: true,
+      agents: expect.arrayContaining([
+        previous,
+        expect.objectContaining({ id: agent.id, patch: 'stripes' }),
+      ]),
+    },
+  });
+  expect(
+    (await f.request('PATCH', `/${previous.id}`, { name: 'Brief' })).status,
+  ).toBe(200);
+  expect(JSON.parse(readFileSync(path, 'utf8'))[previous.id]).toMatchObject({
+    patch: 'future-art',
+    name: 'Brief',
+  });
 });
 
 test('binds an existing Project chat only with its verified original Project', async () => {
@@ -531,7 +571,7 @@ test('creates paused routines and runs them in their existing home chat under th
     const response = await f.request(method, endpoint, body, other);
     expect(response.status, `${method} ${endpoint}`).toBe(404);
     expect(await response.json()).toMatchObject({
-      error: 'Standing Agent not found.',
+      error: 'Orbit agent not found.',
     });
   }
   f.chatHasFullAccess.mockReturnValue(true);
@@ -576,7 +616,7 @@ test.each([
   [
     'preview disabled',
     'standing_agent_preview_disabled',
-    'The Standing Agents preview is off.',
+    'The Orbit preview is off.',
   ],
   ...(
     [
@@ -595,7 +635,7 @@ test.each([
       [
         change,
         'standing_agent_binding_unavailable',
-        'The routine’s Standing Agent binding is unavailable.',
+        'This routine is no longer connected to an available Orbit agent.',
       ] as const,
   ),
   [
@@ -658,6 +698,17 @@ test.each([
       expect(submit.mock.calls[0]![0].payload.message).toContain(
         'Only in this Project.',
       );
+      const current = submit.mock.calls[0]![0].payload.message;
+      const legacy = current.replace('Orbit agent: ', 'Standing Agent: ');
+      expect(legacy).not.toBe(current);
+      expect(
+        f.placementRefusal(CONVERSATION, key, owner, legacy),
+      ).toBeUndefined();
+      expect(
+        f.placementRefusal(CONVERSATION, key, owner, `${legacy} extra`),
+      ).toMatchObject({
+        reasonCode: 'standing_agent_binding_unavailable',
+      });
       if (change === 'Project replaced') {
         f.home.projectId = 'replacement-project';
       } else if (change === 'Project changed') {
