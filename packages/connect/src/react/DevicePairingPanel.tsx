@@ -1463,8 +1463,7 @@ export function JoinDevicePairingPanel({
         )}
         {pending.browserSession && (
           <span className="pairing-wait__help">
-            After approval, this browser stays connected until it is removed
-            from the Station or you clear its site data.
+            If you close this tab, you may need to pair again.
           </span>
         )}
         <button

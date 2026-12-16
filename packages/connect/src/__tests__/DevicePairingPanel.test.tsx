@@ -3957,6 +3957,9 @@ test('pending approval counts down from its saved expiry without announcing ever
       onCancel={vi.fn()}
     />,
   );
+  expect(
+    screen.getByText('If you close this tab, you may need to pair again.'),
+  ).toBeTruthy();
   expect(screen.getByText('Expires in 5m 00s').getAttribute('aria-live')).toBe(
     'off',
   );
