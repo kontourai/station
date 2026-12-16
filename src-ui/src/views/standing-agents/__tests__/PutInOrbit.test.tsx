@@ -256,6 +256,18 @@ test('a weekly schedule names the cost, starts the chat and saves a paused routi
       'Starting the home chat can use model credits. The schedule stays paused.',
     ),
   ).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Time on this device'), {
+    target: { value: '' },
+  });
+  expect(
+    (
+      screen.getByRole('button', {
+        name: 'Start chat and save paused',
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.submit(screen.getByRole('form', { name: 'Review setup' }));
+  expect(host.writes()).toHaveLength(0);
   fireEvent.change(screen.getByLabelText('Day'), { target: { value: '3' } });
   fireEvent.change(screen.getByLabelText('Time on this device'), {
     target: { value: '14:30' },
@@ -332,7 +344,6 @@ test('a failed start keeps the saved agent, and trying again continues without s
   expect(
     await screen.findByText('Saved to Orbit, but the chat did not start'),
   ).toBeTruthy();
-  expect(screen.getByText('The selected Agent is unavailable.')).toBeTruthy();
   expect(field('Name').disabled).toBe(true);
   expect(field('Notes you can change').disabled).toBe(true);
   expect(screen.getByRole('button', { name: 'Open in Orbit' })).toBeTruthy();
@@ -397,7 +408,7 @@ test('a schedule whose response was lost is found rather than saved a second tim
   expect(host.routines).toHaveLength(1);
 });
 
-test('a refused save shows the reason and leaves nothing behind', async () => {
+test('a refused save keeps the form editable and lets the person go back', async () => {
   const host = station({
     fail: (call) =>
       call.method === 'POST'

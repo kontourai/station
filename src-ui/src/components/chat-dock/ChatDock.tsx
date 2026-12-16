@@ -2778,6 +2778,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             return;
           }
           const orbitPath = getPathForView({ type: 'standing-agents' });
+          if (!orbitPath) {
+            showToast('Orbit is unavailable on this Station.');
+            return;
+          }
           offerOrbitChat({
             apiBase: requestAuthority.apiBase,
             authorityKey: requestAuthority.authorityKey,

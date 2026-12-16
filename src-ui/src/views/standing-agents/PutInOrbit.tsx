@@ -83,7 +83,7 @@ export function PutInOrbit({
   const [brief, setBrief] = useState(draft.brief);
   const [includeNotes, setIncludeNotes] = useState(Boolean(draft.notes));
   const [notes, setNotes] = useState(draft.notes);
-  const [agentSlug, setAgentSlug] = useState(
+  const [agentSlug, setAgentSlug] = useState<string>(
     chatAgent?.slug ??
       localTemplates.find((agent) => agent.slug === 'station')?.slug ??
       localTemplates[0]?.slug ??
@@ -151,8 +151,7 @@ export function PutInOrbit({
         });
         keep({ notes: true });
       }
-      if (weekly) {
-        if (!schedule) throw new Error('Choose a day and time.');
+      if (schedule) {
         step = 'start';
         if (!done.started) {
           agent =
@@ -205,7 +204,8 @@ export function PutInOrbit({
         onChange={() => onDirty(true)}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!pending && name.trim() && brief.trim()) void save();
+          if (!pending && name.trim() && brief.trim() && (!weekly || schedule))
+            void save();
         }}
       >
         <div className="orbit-preview">
@@ -384,7 +384,12 @@ export function PutInOrbit({
             <Button
               type="submit"
               variant="primary"
-              disabled={pending || !name.trim() || !brief.trim()}
+              disabled={
+                pending ||
+                !name.trim() ||
+                !brief.trim() ||
+                (weekly && !schedule)
+              }
             >
               {saved.agent
                 ? 'Try again'

@@ -148,6 +148,19 @@ export function OrbitReceipt({
   );
 }
 
+// The scheduler adds a new checkpoint to its first paragraph on each run.
+// Keep it in the exact message above, but exclude it from the comparison.
+function routineInput(message: string) {
+  const boundary = message.indexOf('\n\n');
+  return boundary >= 0 &&
+    message.startsWith('[Station] This is a run of the automation "') &&
+    message
+      .slice(0, boundary)
+      .includes('This message is from Station, not the person.')
+    ? message.slice(boundary + 2)
+    : message;
+}
+
 // Compare only messages Station actually delivered. Keep the whole changed
 // section, including any unchanged lines between edits, in linear time.
 function MessageChanges({
@@ -173,12 +186,14 @@ function MessageChanges({
   if (prior.isPending) return <SkeletonBlock />;
   if (prior.isError || !prior.data)
     return <p>Previous run unavailable for comparison.</p>;
-  if (prior.data.message === message)
+  const earlier = routineInput(prior.data.message);
+  const current = routineInput(message);
+  if (earlier === current)
     return (
       <p>Same instructions and notes as the previous run on {previous.when}.</p>
     );
-  const before = prior.data.message.split('\n');
-  const after = message.split('\n');
+  const before = earlier.split('\n');
+  const after = current.split('\n');
   let start = 0;
   while (start < before.length && before[start] === after[start]) start++;
   let end = 0;

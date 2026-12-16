@@ -514,7 +514,8 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
           success: true,
           data: {
             reply: 'Both products shipped.',
-            message: 'Check the launch notes.\nUse monthly prices.',
+            message:
+              '[Station] This is a run of the automation "Friday brief". This message is from Station, not the person. Last successful run: 2026-12-10T12:00:00Z. Cover what changed since then.\n\nCheck the launch notes.\nUse monthly prices.',
             tools: [
               { name: 'release_page', status: 'error' },
               { name: 'price_list', status: 'success' },
@@ -525,7 +526,8 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
         return Response.json({
           success: true,
           data: {
-            message: 'Check the launch notes.\nUse annual prices.',
+            message:
+              '[Station] This is a run of the automation "Friday brief". This message is from Station, not the person. No earlier run has succeeded.\n\nCheck the launch notes.\nUse annual prices.',
             reply: '',
             tools: [],
           },
@@ -606,7 +608,7 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
     receipt.getByText('Instructions and notes sent with this run'),
   );
   expect(
-    receipt.getByText('Check the launch notes. Use monthly prices.'),
+    receipt.getByText(/Check the launch notes. Use monthly prices./),
   ).toBeTruthy();
   expect(await receipt.findByText('Use annual prices.')).toBeTruthy();
   expect(receipt.getByText('Use monthly prices.')).toBeTruthy();
