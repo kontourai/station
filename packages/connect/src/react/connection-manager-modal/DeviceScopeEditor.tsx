@@ -253,6 +253,15 @@ export function DeviceScopeEditor({
   const [elevated, setElevated] = useState<ReadonlySet<PairingScope>>(
     () => new Set(held),
   );
+  // Never collapse an existing custom grant into a simpler choice.
+  const [expanded, setExpanded] = useState(
+    () =>
+      !accountBound ||
+      !(
+        isExactDelegationScope(openedScope) ||
+        (held.length === 1 && closestBasePreset(openedScope) === 'read-only')
+      ),
+  );
   const participating = choice === COLLABORATOR_MANAGEMENT_CHOICE;
   const scope = scopeChoiceTokens(choice, elevated);
   // Only an inherited grant can carry access:manage across a base edit.
@@ -297,71 +306,80 @@ export function DeviceScopeEditor({
             label: NO_BASE_OPTION.label,
             detail: NO_BASE_OPTION.detail,
           },
-        ].map(({ option, label, detail }) => (
-          <label
-            className="station-connect-scope-editor__option"
-            key={option ?? 'none'}
-          >
-            <input
-              type="radio"
-              name={`scope-${deviceName}`}
-              checked={choice === option}
-              disabled={
-                busy ||
-                (option === COLLABORATOR_MANAGEMENT_CHOICE && !accountBound)
-              }
-              onChange={() => setChoice(option)}
-            />
-            <span>
-              <strong>{label}</strong>
-              <span className="station-connect-scope-editor__detail">
-                {detail}
+        ]
+          .filter(
+            ({ option }) =>
+              expanded ||
+              option === 'read-only' ||
+              option === COLLABORATOR_MANAGEMENT_CHOICE,
+          )
+          .map(({ option, label, detail }) => (
+            <label
+              className="station-connect-scope-editor__option"
+              key={option ?? 'none'}
+            >
+              <input
+                type="radio"
+                name={`scope-${deviceName}`}
+                checked={choice === option}
+                disabled={
+                  busy ||
+                  (option === COLLABORATOR_MANAGEMENT_CHOICE && !accountBound)
+                }
+                onChange={() => setChoice(option)}
+              />
+              <span>
+                <strong>{label}</strong>
+                <span className="station-connect-scope-editor__detail">
+                  {detail}
+                </span>
               </span>
-            </span>
-          </label>
-        ))}
+            </label>
+          ))}
       </div>
 
-      <div className="station-connect-scope-editor__group">
-        <div className="station-connect-scope-editor__elevated-header">
-          Also allowed
-        </div>
-        {participating && held.some((token) => !scope.includes(token)) && (
-          <p className="station-connect-scope-editor__notice">
-            Participation removes extra permissions.
-          </p>
-        )}
-        {grants.map(({ token, label, detail, elevated: isElevated }) => (
-          <label className="station-connect-scope-editor__option" key={token}>
-            <input
-              type="checkbox"
-              checked={!participating && elevated.has(token)}
-              disabled={busy || participating}
-              onChange={(event) => {
-                setElevated((current) => {
-                  const next = new Set(current);
-                  if (event.target.checked) next.add(token);
-                  else next.delete(token);
-                  return next;
-                });
-              }}
-            />
-            <span>
-              <strong>{label}</strong>
-              {isElevated && (
-                <span className="station-connect-scope-editor__elevated-tag">
-                  Elevated
+      {expanded && (
+        <div className="station-connect-scope-editor__group">
+          <div className="station-connect-scope-editor__elevated-header">
+            Also allowed
+          </div>
+          {participating && held.some((token) => !scope.includes(token)) && (
+            <p className="station-connect-scope-editor__notice">
+              Participation removes extra permissions.
+            </p>
+          )}
+          {grants.map(({ token, label, detail, elevated: isElevated }) => (
+            <label className="station-connect-scope-editor__option" key={token}>
+              <input
+                type="checkbox"
+                checked={!participating && elevated.has(token)}
+                disabled={busy || participating}
+                onChange={(event) => {
+                  setElevated((current) => {
+                    const next = new Set(current);
+                    if (event.target.checked) next.add(token);
+                    else next.delete(token);
+                    return next;
+                  });
+                }}
+              />
+              <span>
+                <strong>{label}</strong>
+                {isElevated && (
+                  <span className="station-connect-scope-editor__elevated-tag">
+                    Elevated
+                  </span>
+                )}
+                <span className="station-connect-scope-editor__detail">
+                  {accountBound && token === PAIRING_SCOPE_TERMINAL_OBSERVE
+                    ? 'Guest accounts can’t watch terminals.'
+                    : detail}
                 </span>
-              )}
-              <span className="station-connect-scope-editor__detail">
-                {accountBound && token === PAIRING_SCOPE_TERMINAL_OBSERVE
-                  ? 'Guest accounts can’t watch terminals.'
-                  : detail}
               </span>
-            </span>
-          </label>
-        ))}
-      </div>
+            </label>
+          ))}
+        </div>
+      )}
 
       {inherited && participating && (
         <p className="station-connect-scope-editor__notice">
@@ -377,6 +395,24 @@ export function DeviceScopeEditor({
       )}
 
       <div className="station-connect-row__actions station-connect-row__actions--static">
+        {!expanded && (
+          <button
+            type="button"
+            disabled={busy}
+            className="station-connect-btn station-connect-btn--quiet station-connect-btn--inline"
+            onClick={() => setExpanded(true)}
+          >
+            More options
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+          className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
+        >
+          Cancel
+        </button>
         <button
           type="button"
           // An empty scope is not a valid grant and the server refuses it.
@@ -385,17 +421,9 @@ export function DeviceScopeEditor({
           // the control for "no access at all", and it is right there.
           disabled={busy || scope.length === 0}
           onClick={() => onApply(scope, openedScope)}
-          className="station-connect-btn station-connect-btn--inline"
+          className="station-connect-btn station-connect-btn--primary station-connect-btn--inline"
         >
           Apply
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onCancel}
-          className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
-        >
-          Cancel
         </button>
       </div>
     </div>

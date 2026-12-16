@@ -862,6 +862,16 @@
   padding-top: 10px;
 }
 
+.station-connect-scope-editor > .station-connect-row__actions {
+  align-self: stretch;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.station-connect-scope-editor .station-connect-btn--quiet {
+  margin-inline-end: auto;
+}
+
 .station-connect-scope-editor__group {
   display: flex;
   flex-direction: column;
@@ -869,6 +879,7 @@
 }
 
 .station-connect-scope-editor__option {
+  min-height: 44px;
   align-items: baseline;
   cursor: pointer;
   display: flex;

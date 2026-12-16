@@ -407,6 +407,16 @@ test('selecting collaborator management from a broader grant narrows visibly, wi
 
 test('a guest can participate without being offered a terminal upgrade', () => {
   const onApply = openEditor('orchestration:read', vi.fn(), true);
+  expect(screen.getAllByRole('radio')).toHaveLength(2);
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
+  expect(screen.getByRole('radio', { name: /^Read-only/ })).toHaveProperty(
+    'checked',
+    true,
+  );
+  expect(
+    screen.getByRole('checkbox', { name: /Manage remote access/ }),
+  ).toBeTruthy();
   expect(screen.queryByRole('radio', { name: /^Standard/ })).toBeNull();
   expect(
     screen.queryByRole('checkbox', { name: /Watch terminals/ }),
@@ -460,6 +470,8 @@ test('an account-bound exact read+operate grant reopens as the collaborator choi
       }) as HTMLInputElement
     ).checked,
   ).toBe(true);
+  expect(screen.getAllByRole('radio')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'More options' }));
   expect(
     (screen.getByRole('radio', { name: /^Delegation/ }) as HTMLInputElement)
       .checked,
