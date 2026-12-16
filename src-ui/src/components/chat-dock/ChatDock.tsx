@@ -2692,7 +2692,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inboxRetryableNow
       ? () => inboxRefresh.run()
       : undefined;
-  // Both handoffs must still own the visible transcript after loading the action.
+  // Both handoffs require the visible transcript and its current Station authority.
   const currentTranscript = () => {
     const snapshot = transcriptSnapshotRef.current;
     if (
@@ -2771,10 +2771,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const putInOrbit =
     putInOrbitEnabled && activeSession && requestAuthority
       ? async () => {
-          const action = await import('../../lib/put-in-orbit').catch(
-            () => null,
-          );
-          if (!action) return void showToast("Couldn't load Orbit.");
           const snapshot = currentTranscript();
           if (!snapshot) return;
           const orbitPath = getPathForView({ type: 'standing-agents' });
@@ -2782,6 +2778,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             showToast('Orbit is unavailable on this Station.');
             return;
           }
+          // Navigate in the tap handler. Once the phone sheet unmounts its
+          // history cleanup can otherwise take us back out of Orbit.
+          const returnPath =
+            pathname !== orbitPath
+              ? pathname + window.location.search
+              : undefined;
+          if (returnPath) navigate(orbitPath, { dock: null });
+          const action = await import('../../lib/put-in-orbit').catch(
+            () => null,
+          );
+          if (!action) return void showToast("Couldn't load Orbit.");
+          if (
+            !requestAuthority.isCurrent() ||
+            !snapshot.requestScope.isCurrent()
+          )
+            return;
           action.offerOrbitChat({
             apiBase: requestAuthority.apiBase,
             authorityKey: requestAuthority.authorityKey,
@@ -2789,12 +2801,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             agentSlug: activeSession.agentSlug,
             agentName: activeSession.agentName,
             requests: action.orbitChatRequests(snapshot.messages),
-            ...(pathname !== orbitPath
-              ? { returnPath: pathname + window.location.search }
-              : {}),
+            returnPath,
           });
-          // On Orbit already, its own unsaved-changes guard decides.
-          if (pathname !== orbitPath) navigate(orbitPath, { dock: null });
         }
       : undefined;
 
