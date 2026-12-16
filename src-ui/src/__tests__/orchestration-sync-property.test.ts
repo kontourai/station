@@ -272,7 +272,19 @@ async function clientGraph(
     provider: 'claude',
     orchestrationSessionStarted: true,
   });
-  const releases = [ensureOrchestrationEventStream(apiBase)];
+  const releases: Array<() => void> = [];
+  // A transcript request can supply current activity before SSE reconciles
+  // the open turn and approvals. Require this connection's catch-up marker.
+  let beforeConnect: ReturnType<typeof getStreamConnectionState>;
+  function ensure() {
+    beforeConnect = getStreamConnectionState(apiBase);
+    releases.push(ensureOrchestrationEventStream(apiBase));
+  }
+  function caughtUp() {
+    const current = getStreamConnectionState(apiBase);
+    return current !== beforeConnect && current.phase === 'caught-up';
+  }
+  ensure();
   // This client's own React/testing-library instance: `vi.resetModules()`
   // above gives every client a fresh module registry, and the transcript
   // hook must be rendered with the SAME `react` instance it was imported
@@ -301,9 +313,7 @@ async function clientGraph(
     for (const release of releases) release();
   }
   liveClients.add(dispose);
-  // The transcript window can deliver current activity before the stream
-  // snapshot restores the active session and open turn on a fresh client.
-  await until(() => getStreamConnectionState(apiBase).phase === 'caught-up');
+  await until(caughtUp);
   /**
    * Rerenders with the store's current snapshot and waits past any
    * catching-up reload before reading the transcript — the quiesce point
@@ -389,10 +399,8 @@ async function clientGraph(
     backgroundTasksStore,
     dispose,
     outboundData,
-    streamPhase: () => getStreamConnectionState(apiBase).phase,
-    ensure: () => {
-      releases.push(ensureOrchestrationEventStream(apiBase));
-    },
+    ensure,
+    caughtUp,
     disconnect: () => page.dispatchEvent(new Event('pagehide')),
     settleTranscript,
     remountTranscript,
@@ -562,12 +570,10 @@ async function assertClientsConverged(
     includeOrchestrationStatus: true,
   },
 ) {
-  // After a reload the transcript window can publish the latest activity
-  // before the stream restores the open turn and pending approvals.
   for (const client of [a, b]) {
     await vi.waitFor(
       () => {
-        expect(client.streamPhase(), label).toBe('caught-up');
+        expect(client.caughtUp(), label).toBe(true);
         const chat = client.activeChatsStore.getSnapshot()[conversationId];
         expect(chat?.conversationActivity?.asOfSequence, label).toBe(
           expectedHead,

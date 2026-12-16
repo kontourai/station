@@ -1,0 +1,7 @@
+{
+  "revision": "8bb892c92d4bf01fd49ef0e61e4022f3f6c533af",
+
+  "notes": [
+    {"path":"README.md","note":"Reviewed Inspect the receipt against the updated verification reference. Output redaction leaves the commit and workspace digest requirements for reuse unchanged.","inputs":["README.md","docs/reference/verification-receipts.md"]}
+  ]
+}

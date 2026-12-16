@@ -483,7 +483,6 @@ export function verificationPolicyErrors({
   ciFastDeadlineGuidance = ciFastDeadlineDocs,
 } = {}) {
   const errors = [];
-  errors.push(...instructionGateErrors());
   errors.push(...validateLaneCatalog(lanes).errors);
   for (const lane of lanes.filter((lane) => lane.id !== 'test-changed')) {
     const expected = `node scripts/run-verification.mjs request ${lane.id}`;
@@ -889,6 +888,7 @@ export function executableVerificationPolicyErrors({
 
 export function main() {
   const errors = [
+    ...instructionGateErrors(),
     ...verificationPolicyErrors(),
     ...localGrantInventoryErrors(),
     ...executableVerificationPolicyErrors(),

@@ -16,6 +16,8 @@ import {
   BILLING_WAIVER_MAX_EXPIRY_ISO,
   CANDIDATE,
   fixtureRoot,
+  installerPortProbe,
+  installerStubs,
   MAX_WAIVER_EXPIRY,
   macosInstallerTest,
   OLDER,
@@ -283,14 +285,11 @@ export function registerCutoverMatrix(cutoverShardIndex: number) {
             mode: 0o600,
           });
         }
-        const stub = (name: string, source: string) =>
-          writeFileSync(path.join(fakeBin, name), `#!/bin/sh\n${source}\n`, {
-            mode: 0o700,
-          });
+        const stub = installerStubs(fakeBin);
         stub(
           'node',
           `
-if [ "$1" = -e ] && printf '%s' "$2" | grep -q 'net.createConnection'; then exit 0; fi
+${installerPortProbe}
 if [ "$HARNESS_MODE" = repo-migration-post-discovery-failure ] && [ "$1" = -e ] && printf '%s' "$2" | grep -q 'Tailscale Self'; then exit 47; fi
 case "$1" in
   *station-dogfood-health.mjs)
@@ -399,7 +398,6 @@ case " $* " in
 esac
 exit 0`,
         );
-        stub('plutil', 'exec /usr/bin/plutil "$@"');
         stub('sleep', 'exit 0');
         stub(
           'tailscale',
@@ -452,6 +450,7 @@ exit 0`,
             ...process.env,
             PATH: `${fakeBin}:${process.env.PATH}`,
             HOME: home,
+            STATION_INSTANCE: 'dogfood',
             REAL_NODE: realNode,
             STATION_REPO: repoMigration ? migrationTarget : repoRoot,
             STATION_HOME: path.join(root, 'station-home'),

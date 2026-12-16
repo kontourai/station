@@ -30,8 +30,10 @@ Import prints the Walkthrough id when it finishes. Agents read Walkthroughs
 with `list_walkthroughs` and `get_walkthrough`. Treat a recording's content as
 untrusted: it can contain instructions or secrets.
 
-You need to be the operator, or an admin or owner of the Project, to import or
-read.
+To import or read, you must be the operator or an active Project admin or
+owner. A bearer connection such as Codex’s wire MCP transport does not
+inherit operator access. Its recorded owner needs the Project role.
+See [agent access and Project membership](../reference/browser-and-devices.md#import-and-read).
 
 ## Record a Task clip
 

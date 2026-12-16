@@ -1,0 +1,7 @@
+{
+  "revision": "4bffbc6c783a1f996bf9558c039ca009de1fe109",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced the operator-only shapingIssueRef from the session relations route through firstPersonPromptPrefix. The merged EventStore still reads the first person-authored prompt after spill and reopen. Task proposal, content spill, local usage receipts and rollup tests passed, including the separate receipt pagination contract.","inputs":["docs/reference/api.md","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

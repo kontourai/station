@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import {
@@ -81,6 +82,7 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
+import { createNdjsonLineSplitter } from '../../utils/ndjson-lines.js';
 import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
   type ProviderAdapterModelCatalog,
@@ -138,7 +140,6 @@ import {
   observeMuseToolTask,
   parseMuseLaunchedBackgroundTask,
   parseMuseLine,
-  splitMuseLines,
   translateMuseRecord,
 } from './muse-adapter-events.js';
 import type {
@@ -446,13 +447,7 @@ export function resolveMuseTurnBudget(value: number | undefined): {
  */
 export { MUSE_TURN_IDLE_TIMEOUT_CODE, MUSE_TURN_TOTAL_TIMEOUT_CODE };
 
-/**
- * Cap on the unterminated stdout tail carried across chunk boundaries. muse
- * writes one JSON object per line and the largest observed line is its
- * `run_terminal` (the full turn text), so a partial line past this cap is a
- * child writing without newlines rather than a legitimate record — it is
- * dropped instead of growing the turn's memory without limit.
- */
+// One JSON record, including a terminal record carrying the entire turn text.
 export const MUSE_STDOUT_BUFFER_MAX_CHARS = 1_048_576;
 
 /**
@@ -2032,7 +2027,7 @@ export class MuseAdapter implements ProviderAdapterShape {
           ? { omitEnv: [MUSE_API_KEY_ENV] }
           : {}),
       });
-      if (!result || result.code !== 0) return;
+      if (result?.code !== 0) return;
       const servers = museMcpStatusFromList(result.stdout);
       if (!servers) return;
       // The session may have ended, or been replaced, while muse answered.
@@ -2416,10 +2411,8 @@ export class MuseAdapter implements ProviderAdapterShape {
       outputText: '',
       settled: false,
       interrupted: false,
-      stdoutBuffer: '',
       stderrText: '',
       stderrLogged: false,
-      stdoutOverflowed: false,
     };
     record.activeTurn = turn;
     record.modelId = modelId;
@@ -2929,40 +2922,30 @@ export class MuseAdapter implements ProviderAdapterShape {
   }
 
   private attachProcess(record: MuseSessionRecord, turn: MuseActiveTurn): void {
-    turn.process.stdout.on('data', (chunk: Buffer | string) => {
-      const { lines, remainder } = splitMuseLines(
-        turn.stdoutBuffer,
-        chunk.toString(),
-      );
-      // Bounded like stderr: a child writing without newlines would otherwise
-      // grow this buffer for the life of the turn. An over-long partial line
-      // is unparseable JSON anyway, so it is dropped rather than retained.
-      if (remainder.length > MUSE_STDOUT_BUFFER_MAX_CHARS) {
-        turn.stdoutBuffer = '';
-        if (!turn.stdoutOverflowed) {
-          turn.stdoutOverflowed = true;
+    let warned = false;
+    const stdout = createNdjsonLineSplitter(
+      (line) => this.handleStdoutLine(record, turn, line),
+      {
+        maxChars: MUSE_STDOUT_BUFFER_MAX_CHARS,
+        onOverflow: () => {
+          if (warned) return;
+          warned = true;
           this.options.logger?.warn?.(
-            `Muse wrote an unterminated stdout line over ${MUSE_STDOUT_BUFFER_MAX_CHARS} characters; the partial line was discarded.`,
+            'Muse stdout line exceeded the frame cap and was discarded.',
           );
-        }
-      } else {
-        turn.stdoutBuffer = remainder;
-      }
-      for (const line of lines) {
-        this.handleStdoutLine(record, turn, line);
-      }
-    });
+        },
+      },
+    );
+    turn.process.stdout.on('data', stdout.write);
+    const stderr = new StringDecoder('utf8');
     turn.process.stderr.on('data', (chunk: Buffer | string) => {
-      this.handleStderr(turn, chunk.toString());
+      this.handleStderr(
+        turn,
+        typeof chunk === 'string' ? chunk : stderr.write(chunk),
+      );
     });
     turn.process.on('exit', (code) => {
-      // Flush a final unterminated line: muse's last JSON object can arrive
-      // without a trailing newline.
-      const pending = turn.stdoutBuffer;
-      turn.stdoutBuffer = '';
-      if (pending.trim()) {
-        this.handleStdoutLine(record, turn, pending);
-      }
+      stdout.end();
       // A per-turn child exiting is normal; it is NOT a session exit. But the
       // turn must still close, or `hasOpenTurn` stays true forever.
       if (!turn.settled) {
