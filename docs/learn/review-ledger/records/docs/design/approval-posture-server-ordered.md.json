@@ -24,7 +24,9 @@
 
     "src-server/security/confinement/bubblewrap.ts",
 
-    "src-server/security/confinement/default-confinement-providers.ts"
+    "src-server/security/confinement/default-confinement-providers.ts",
+
+    "src-server/providers/__tests__/codex-project-config.process.test.ts"
   ],
 
   "checks": [
