@@ -318,6 +318,8 @@
 
     "src-server/routes/agents/invoke.ts",
 
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
     "src-server/routes/knowledge/knowledge-source-routes.ts",
 
     "src-server/routes/operations/feedback.ts",
