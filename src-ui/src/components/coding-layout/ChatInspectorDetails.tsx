@@ -1,4 +1,5 @@
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
+import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
@@ -18,7 +19,6 @@ import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
-import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
 import {
   linkKey,
   useConversationPullRequestLinks,

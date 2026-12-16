@@ -196,7 +196,9 @@ beforeEach(() => {
       workingDirectory: '/workspace',
     },
   ];
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: false }),
+  );
 });
 
 afterEach(() => {

@@ -736,18 +736,23 @@ describe('merged optional-tail retirement through the real GitHub HTTP boundary'
     producer.name = 'Pinned actionlint artifact (copy)';
     expect((await exerciseMerged(world)).cancelled).toEqual([]);
   });
-  it.each(['skipped', 'success', 'failure', 'cancelled'])(
-    'a legacy corpus row with %s authorizes retirement only when skipped',
-    async (conclusion) => {
-      const world = mergedWorld();
-      world.jobs.push({
-        ...world.jobs[0],
-        id: 1000,
-        name: 'merge-integration-full-regression',
-        conclusion,
-      });
-      expect((await exerciseMerged(world)).cancelled).toEqual(
-        conclusion === 'skipped' ? [holder.id] : [],
+  describe.each(['merge-integration-full-regression', 'Cold Home first paint'])(
+    '%s',
+    (name) => {
+      it.each(['skipped', 'success', 'failure', 'cancelled'])(
+        'a queue-only row with %s authorizes retirement only when skipped',
+        async (conclusion) => {
+          const world = mergedWorld();
+          world.jobs.push({
+            ...world.jobs[0],
+            id: 1000,
+            name,
+            conclusion,
+          });
+          expect((await exerciseMerged(world)).cancelled).toEqual(
+            conclusion === 'skipped' ? [holder.id] : [],
+          );
+        },
       );
     },
   );

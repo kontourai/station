@@ -13,7 +13,7 @@ import {
 } from '../../../contexts/VoiceProviderContext';
 
 vi.mock('../useLocalSpeechProvider', () => ({
-  useLocalSpeechProvider: () => {},
+  useLocalSpeechProvider: () => ({ stationVoice: false }),
 }));
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({
@@ -74,6 +74,8 @@ test('changing the mounted Station retires its stubs and preserves a plugin repl
   const view = render(voiceTree('a', client()));
   await screen.findByText('Remote STT / Remote TTS');
 
+  expect(voiceRegistry.getSTT('remote-stt')?.isSupported).toBe(false);
+  expect(voiceRegistry.getTTS('remote-tts')?.isSupported).toBe(false);
   const plugin: STTProvider = {
     id: 'remote-stt',
     name: 'Plugin STT',

@@ -178,7 +178,11 @@ They do not replace foreground chat or the Task's current-session association.
 
 ## External clients using Station tools
 
-The public setup seam is personal-host, loopback-only tool access. Its
+For a local app that needs conversation history across Sessions or optional
+turn control, see the paired [stdio server preview](cli.md#local-conversation-server).
+The following HTTP recipe grants selected tools for one Session.
+
+The lease is personal-host, loopback-only tool access. Its
 [operator routes](../../src-server/routes/mcp/station-control-external-client-routes.ts)
 compose the existing token registry, server-recorded caller, selected-tool MCP
 server and per-tool authority. They do not create a Session or Environment,

@@ -14,7 +14,7 @@ import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import { useChatSidebarSlots } from '../project-sidebar/chat-sidebar-slots';
 import { Empty, ErrorState, FilteredEmpty, SkeletonBlock } from '../state';
-import { useInboxGroups } from './useInboxGroups';
+import { useFilteredInboxGroups } from './useFilteredInboxGroups';
 import {
   INBOX_STATUS_LABELS,
   INBOX_STATUSES,
@@ -222,7 +222,7 @@ export function ChatWorkspaceLists({
       sideChatInventory,
     ],
   );
-  const search = useInboxGroups(
+  const search = useFilteredInboxGroups(
     paletteOpen && query.trim() ? controller.scope.items : NO_ITEMS,
     controller.now,
     options.workFacts,
@@ -230,7 +230,7 @@ export function ChatWorkspaceLists({
   );
   const matchingGroups = paletteOpen
     ? groupWorkspaceChats(
-        query.trim() ? search : controller.unfilteredGroups,
+        query.trim() ? search.groups : controller.unfilteredGroups,
         controller.scope.projectNames,
         options.workFacts,
         sideChatInventory,
@@ -405,7 +405,7 @@ export function ChatWorkspaceLists({
               setOpenError(undefined);
             },
             now: controller.now,
-            workFacts: options.workFacts,
+            workFacts: search.rowFacts,
             activeChatSessionId,
             onOpen: activate,
             onClose: () => close(true),

@@ -1,0 +1,39 @@
+{
+  "revision": "4ed0b58051d90a6607b4b41d61d908f6629cca0a",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the build tool overrides against the cited workspace and operational guides. They share node-gyp with the disabled XML installer and remove the unused notifier from VoltAgent CLI 0.1.21. Membership, hook approvals, runner selection and workspace permissions stay unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the build tool graph after updating node-gyp and removing the unused notifier dependency. No runtime data collection or destinations changed. Native build and load, offline CLI update and managed install checks passed. The audit continues to report expired runtime approvals.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the build tool graph after updating node-gyp and removing the unused notifier dependency. No runtime data collection or destinations changed. Native build and load, offline CLI update and managed install checks passed. The audit continues to report expired runtime approvals.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the build tool graph after updating node-gyp and removing the unused notifier dependency. No runtime data collection or destinations changed. Native build and load, offline CLI update and managed install checks passed. The audit continues to report expired runtime approvals.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the build tool graph after updating node-gyp and removing the unused notifier dependency. No runtime data collection or destinations changed. Native build and load, offline CLI update and managed install checks passed. The audit continues to report expired runtime approvals.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the build tool graph after updating node-gyp and removing the unused notifier dependency. No runtime data collection or destinations changed. Native build and load, offline CLI update and managed install checks passed. The audit continues to report expired runtime approvals.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the build tool graph after updating node-gyp and removing the unused notifier dependency. No runtime data collection or destinations changed. Native build and load, offline CLI update and managed install checks passed. The audit continues to report expired runtime approvals.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the installed node-gyp resolutions for Station and libxmljs2. Both selected tar 7.5.22 before the change and 8.1.8 after it. Existing parser, integrity and transport checks remain intact.","inputs":["scripts/__tests__/dependency-availability.test.ts"]}
+  ]
+}

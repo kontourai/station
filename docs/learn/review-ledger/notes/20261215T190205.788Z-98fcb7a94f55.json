@@ -1,0 +1,7 @@
+{
+  "revision": "afda6c611c768071212734dd7860f16c7ab549c3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the merged answer menu against the historical MessageBubble row. Keep follow-up remains available with Station Voice off and Read aloud sends the selected answer to speech only on request when enabled. The existing tests for the originating Session and Task proposal details, retry and acceptance still pass. The proposal controls and composer policy are unchanged.","inputs":["src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx"]}
+  ]
+}

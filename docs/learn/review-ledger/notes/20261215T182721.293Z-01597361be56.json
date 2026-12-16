@@ -1,0 +1,13 @@
+{
+  "revision": "4fdfe5edf27fd632e247f597f837f4b742b1bcc1",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the Project room gallery change against the capture order and the motion, sample automation and telemetry scenes. The reaction picker closes after the photo and audit, and the dialog history entry clears before fixture deletion. The 20 room captures passed with no product findings. The reduced-motion assertions, firstRun seed, usage-sharing fixtures and comparison rules are unchanged. No new platform coverage is claimed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Project room gallery change against the capture order and the motion, sample automation and telemetry scenes. The reaction picker closes after the photo and audit, and the dialog history entry clears before fixture deletion. The 20 room captures passed with no product findings. The reduced-motion assertions, firstRun seed, usage-sharing fixtures and comparison rules are unchanged. No new platform coverage is claimed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Project room gallery change against the capture order and the motion, sample automation and telemetry scenes. The reaction picker closes after the photo and audit, and the dialog history entry clears before fixture deletion. The 20 room captures passed with no product findings. The reduced-motion assertions, firstRun seed, usage-sharing fixtures and comparison rules are unchanged. No new platform coverage is claimed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Project room gallery change against the capture order and the motion, sample automation and telemetry scenes. The reaction picker closes after the photo and audit, and the dialog history entry clears before fixture deletion. The 20 room captures passed with no product findings. The reduced-motion assertions, firstRun seed, usage-sharing fixtures and comparison rules are unchanged. No new platform coverage is claimed.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}
