@@ -451,7 +451,16 @@ function CallPanel({
           </InlineLink>
         </>
       )}
-      {phase === 'review' && <p className="chat-voice-call__words">{text}</p>}
+      {phase === 'review' && (
+        <section
+          className="chat-voice-call__words"
+          aria-label="Transcript"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll the full transcript before sending.
+          tabIndex={0}
+        >
+          {text}
+        </section>
+      )}
       {phase === 'listening' && stt.transcript && (
         <p className="chat-voice-call__words">{stt.transcript}</p>
       )}

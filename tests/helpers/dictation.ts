@@ -1,43 +1,57 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-export async function installSpeechInput(page: Page, denyFirst = false) {
-  await page.addInitScript((denyFirst) => {
-    class Recognition {
-      onstart?: () => void;
-      onspeechstart?: () => void;
-      onresult?: (event: { results: { transcript: string }[][] }) => void;
-      onend?: () => void;
+export async function installSpeechInput(
+  page: Page,
+  denyFirst = false,
+  retryTranscript?: string,
+) {
+  await page.addInitScript(
+    ({ denyFirst, retryTranscript }) => {
+      let finished = false;
+      class Recognition {
+        onstart?: () => void;
+        onspeechstart?: () => void;
+        onresult?: (event: { results: { transcript: string }[][] }) => void;
+        onend?: () => void;
 
-      start() {
-        document.documentElement.dataset.micStarted = 'yes';
-        this.onstart?.();
-        this.onspeechstart?.();
+        start() {
+          document.documentElement.dataset.micStarted = 'yes';
+          this.onstart?.();
+          this.onspeechstart?.();
+        }
+        abort() {
+          this.onend?.();
+        }
+        stop() {
+          this.onresult?.({
+            results:
+              finished && retryTranscript
+                ? [[{ transcript: retryTranscript }]]
+                : [[{ transcript: 'the release' }], [{ transcript: 'notes' }]],
+          });
+          finished = true;
+          this.onend?.();
+        }
       }
-      abort() {
-        this.onend?.();
-      }
-      stop() {
-        this.onresult?.({
-          results: [[{ transcript: 'the release' }], [{ transcript: 'notes' }]],
-        });
-        this.onend?.();
-      }
-    }
-    Object.defineProperty(window, 'SpeechRecognition', { value: Recognition });
-    let denied = denyFirst;
-    Object.defineProperty(navigator, 'mediaDevices', {
-      configurable: true,
-      value: {
-        getUserMedia: async () => {
-          if (denied) {
-            denied = false;
-            throw new DOMException('Microphone blocked', 'NotAllowedError');
-          }
-          return { getTracks: () => [{ stop() {} }] };
+      Object.defineProperty(window, 'SpeechRecognition', {
+        value: Recognition,
+      });
+      let denied = denyFirst;
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: {
+          getUserMedia: async () => {
+            if (denied) {
+              denied = false;
+              throw new DOMException('Microphone blocked', 'NotAllowedError');
+            }
+            return { getTracks: () => [{ stop() {} }] };
+          },
         },
-      },
-    });
-  }, denyFirst);
+      });
+    },
+    { denyFirst, retryTranscript },
+  );
 }
 
 export async function checkDictationRetry(

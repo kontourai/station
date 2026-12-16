@@ -440,7 +440,11 @@ test.describe('Voice Providers — Station Voice calls', () => {
         body: CAPABILITIES_RESPONSE,
       }),
     );
-    await installSpeechInput(page);
+    await installSpeechInput(
+      page,
+      false,
+      `${'Review these release notes. '.repeat(100)}Final sentence.`,
+    );
   });
 
   for (const width of [390, 1440]) {
@@ -552,6 +556,19 @@ test.describe('Voice Providers — Station Voice calls', () => {
         await page.screenshot({
           path: testInfo.outputPath(`call-${width}-${theme}.png`),
         });
+      }
+      if (width === 1440) {
+        await call.getByRole('button', { name: 'Try again' }).click();
+        await call.getByRole('button', { name: 'Done speaking' }).click();
+        const transcript = call.getByRole('region', { name: 'Transcript' });
+        await expect(transcript).toContainText('Final sentence.');
+        await call.getByRole('button', { name: 'Send message' }).focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(transcript).toBeFocused();
+        await page.keyboard.press('End');
+        await expect
+          .poll(() => transcript.evaluate((el) => el.scrollTop))
+          .toBeGreaterThan(0);
       }
       await call.getByRole('button', { name: 'End call' }).click();
       await expect(call).toHaveCount(0);
