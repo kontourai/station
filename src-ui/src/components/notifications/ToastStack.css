@@ -4,7 +4,6 @@
 }
 .toast-card__body {
   position: absolute;
-  z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -15,12 +14,13 @@
   cursor: pointer;
 }
 .toast-card__body:hover {
-  box-shadow: inset 0 0 0 1px var(--st-line-strong);
+  outline: 1px solid var(--st-line-strong);
+  outline-offset: -1px;
 }
 .toast-card:has(.toast-card__body)
   :is(.toast-card__dismiss, .toast-card__actions, .toast-card__diagnostics) {
   position: relative;
-  z-index: 2;
+  z-index: 1;
 }
 .toast-card .toast-card__body:focus-visible {
   /* Keep the product focus ring inside the scrolling stack. */
@@ -112,6 +112,7 @@
   .toast-card--success
   .toast-card__icon {
   position: relative;
+  pointer-events: none;
   animation: toast-check var(--motion-slow) var(--ease-out);
 }
 :root:not([data-motion="reduce"])
