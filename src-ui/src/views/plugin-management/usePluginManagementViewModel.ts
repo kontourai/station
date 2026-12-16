@@ -1,4 +1,3 @@
-import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
 import {
   type PermissionTier,
   PLUGIN_PROPOSAL_QUERY_KEY,
@@ -12,7 +11,6 @@ import {
   reloadPlugins,
   useAddProjectLayoutFromPluginMutation,
   useCreateProjectMutation,
-  usePersonalLayoutsQuery,
   usePluginChangelogQuery,
   usePluginInstallMutation,
   usePluginLifecycleProposalQuery,
@@ -25,7 +23,6 @@ import {
   usePluginsQuery,
   usePluginUpdateCheckQuery,
   usePluginUpdateMutation,
-  useProjectLayoutsQuery,
   useReloadPluginsMutation,
   useRemovePluginPaneAppsMutation,
   useRevokePluginPermissionMutation,
@@ -57,6 +54,7 @@ import {
   type ReadyPlugin,
   type ReinstallFromSource,
 } from './types';
+import { useInstalledAppPlacements } from './useInstalledAppPlacements';
 import {
   buildPluginListItems,
   consentFailureMessage,
@@ -195,29 +193,11 @@ export function usePluginManagementViewModel() {
     ? preferredLocalSource(localSources, selectedReady.name)
     : undefined;
 
-  const target = selectedReady?.layout && soleLayoutTargetProject(projects);
-  const layouts = useProjectLayoutsQuery(target?.slug ?? '', {
-    refetchOnMount: 'always',
-  });
-  const projectViews =
-    target && !layouts.isError && Array.isArray(layouts.data)
-      ? (layouts.data as LayoutMetadata[])
-          .filter((view) => view.plugin === selectedReady.name)
-          .map((view) => ({
-            slug: view.slug,
-            name: view.name,
-            open: () => setLayout(target.slug, view.slug),
-          }))
-      : [];
-  const personal = usePersonalLayoutsQuery({
-    enabled: !!plugins.length,
-    refetchInterval: 0,
-  });
-  const apps = personal.isError
-    ? []
-    : (personal.data ?? []).filter(
-        (app) => app.plugin === selectedReady?.name && !!app.plugin,
-      );
+  const placements = useInstalledAppPlacements(
+    selectedReady,
+    soleLayoutTargetProject(projects),
+    !!plugins.length,
+  );
   const settings = usePluginSettingsQuery(selectedReady?.name, {
     enabled: !!selectedReady?.hasSettings,
   });
@@ -1144,9 +1124,7 @@ export function usePluginManagementViewModel() {
     installSource,
     isLoading,
     items,
-    apps,
-    projectViews,
-    personalApps: personal.isError ? [] : (personal.data ?? []),
+    ...placements,
     retrySettings: settings.isError ? () => void settings.refetch() : undefined,
     layoutAssignment,
     loadingProviderDetails,

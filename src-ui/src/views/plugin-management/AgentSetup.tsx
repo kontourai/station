@@ -1,7 +1,7 @@
 import { useAgentsQuery } from '@kontourai/station-sdk';
 import { agentFixRoute } from '../../components/AgentReadinessCell';
 import { Button } from '../../components/Button';
-import { ErrorState } from '../../components/state';
+import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import './AgentSetup.css';
 
@@ -17,7 +17,7 @@ export function AgentSetup({ plugin }: { plugin: string }) {
       />
     );
   if (agents.catalogState === 'reconciling')
-    return <span role="status">Checking agents…</span>;
+    return <SkeletonBlock count={1} label="Checking agents" />;
   return agents.data
     ?.filter((agent) => agent.plugin === plugin && agent.available === false)
     .map((agent) => {

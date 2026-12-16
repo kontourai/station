@@ -9,6 +9,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { openNewChatDraft } from '../../lib/newChatIntent';
 import { AgentSetup } from './AgentSetup';
 import type { ReadyPlugin } from './types';
+import './InstalledAppActions.css';
 
 function SkillActions({ plugin }: { plugin: string }) {
   const skills = useSkillExperienceInventoryQuery({ refetchOnMount: 'always' });

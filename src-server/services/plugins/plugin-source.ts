@@ -26,6 +26,7 @@ import {
   type PluginManifest,
 } from '@kontourai/station-contracts/plugin';
 import type { PluginRegistryTrust } from '@kontourai/station-contracts/registry-trust';
+import { pluginAgentInstallationBinding } from '../../domain/plugin-agent-ownership.js';
 import { errorMessage } from '../../routes/schemas/schemas.js';
 import { readCurrentWorkspacePaneCatalog } from '../../services/projects/workspace-pane-catalog.js';
 import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
@@ -673,6 +674,33 @@ export async function fetchPluginSource(
   return { tempDir, tempName };
 }
 
+// Reinstall replaces this plugin's own definitions. Offering to skip one
+// would remove the old definition and omit its replacement. The installer
+// independently rechecks ownership before publishing anything.
+function replacesOwnAgent(
+  pluginsDir: string,
+  plugin: string,
+  agentDir: string,
+  slug: string,
+): boolean {
+  if (
+    !isCanonicalPluginId(plugin) ||
+    pluginAgentInstallationBinding(agentDir)?.plugin !== plugin
+  )
+    return false;
+  try {
+    const installed = readPluginManifestFileSync(
+      join(pluginsDir, plugin, 'plugin.json'),
+    ) as PluginManifest;
+    return (
+      installed.name === plugin &&
+      !!installed.agents?.some((agent) => agent.slug === slug)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function detectPluginConflicts(
   manifest: PluginManifest,
   agentsDir: string,
@@ -683,7 +711,11 @@ export function detectPluginConflicts(
 
   for (const agent of manifest.agents || []) {
     const slug = agent.slug;
-    if (existsSync(join(agentsDir, slug, 'agent.json'))) {
+    const directory = join(agentsDir, slug);
+    if (
+      existsSync(join(directory, 'agent.json')) &&
+      !replacesOwnAgent(pluginsDir, manifest.name, directory, slug)
+    ) {
       conflicts.push({
         type: 'agent',
         id: slug,

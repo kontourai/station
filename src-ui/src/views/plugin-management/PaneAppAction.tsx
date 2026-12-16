@@ -101,6 +101,39 @@ function AddToMyApps({
   add: (onAdded: (board: { slug: string }) => void) => void;
 }) {
   const { navigate } = useNavigation();
+  if (!previewOn || capability.data !== true || capability.isError)
+    return <AppSupport previewOn={previewOn} capability={capability} />;
+  const addApp = () => add((board) => navigate(boardPath(board.slug)));
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        className="plugins__contribution-action"
+        aria-label={`Add ${name} to my apps`}
+        disabled={pending}
+        onClick={addApp}
+      >
+        {pending ? 'Adding…' : 'Add to my apps'}
+      </Button>
+      {error && (
+        <ErrorState
+          variant="compact"
+          className="plugins__contribution-error"
+          title={`Could not add ${name}`}
+          description={describeStationFailure(error).body}
+          action={<Button onClick={addApp}>Try again</Button>}
+        />
+      )}
+    </>
+  );
+}
+
+function AppSupport({
+  previewOn,
+  capability,
+}: Pick<Parameters<typeof AddToMyApps>[0], 'previewOn' | 'capability'>) {
+  const { navigate } = useNavigation();
   const previews = useFeaturePreviewsQuery();
   if (
     previews.isError ||
@@ -151,28 +184,5 @@ function AddToMyApps({
         Update Station to add this to your apps.
       </span>
     );
-  const addApp = () => add((board) => navigate(boardPath(board.slug)));
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="sm"
-        className="plugins__contribution-action"
-        aria-label={`Add ${name} to my apps`}
-        disabled={pending}
-        onClick={addApp}
-      >
-        {pending ? 'Adding…' : 'Add to my apps'}
-      </Button>
-      {error && (
-        <ErrorState
-          variant="compact"
-          className="plugins__contribution-error"
-          title={`Could not add ${name}`}
-          description={describeStationFailure(error).body}
-          action={<Button onClick={addApp}>Try again</Button>}
-        />
-      )}
-    </>
-  );
+  return null;
 }
