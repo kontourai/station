@@ -504,6 +504,10 @@ function isClosedTrayNavigationDestination(
   return typeof value === 'string' && TRAY_NAVIGATION_DESTINATIONS.has(value);
 }
 
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
+
 function isNullableInteger(value: unknown): boolean {
   return (
     value === null || (typeof value === 'number' && Number.isInteger(value))
@@ -534,41 +538,21 @@ function parseBundledServerStatus(value: unknown): BundledServerStatus | null {
       candidate.ownership as BundledServerOwnership,
     ) ||
     typeof candidate.canRunInBackground !== 'boolean' ||
-    !(candidate.logPath === null || typeof candidate.logPath === 'string') ||
+    !isNullableString(candidate.logPath) ||
     typeof candidate.message !== 'string' ||
-    !(candidate.apiBase === null || typeof candidate.apiBase === 'string') ||
+    !isNullableString(candidate.apiBase) ||
     !isNullableInteger(candidate.port) ||
     !(
       candidate.generation === undefined ||
       isNullableInteger(candidate.generation)
     ) ||
-    !(
-      candidate.instanceId === null ||
-      candidate.instanceId === undefined ||
-      typeof candidate.instanceId === 'string'
-    ) ||
-    !(
-      candidate.bootId === null ||
-      candidate.bootId === undefined ||
-      typeof candidate.bootId === 'string'
-    ) ||
+    !isNullableString(candidate.instanceId ?? null) ||
+    !isNullableString(candidate.bootId ?? null) ||
     !isNullableInteger(candidate.lastExitCode) ||
     !isNullableNumber(candidate.nextRetryInMs) ||
-    !(
-      candidate.detail === undefined ||
-      candidate.detail === null ||
-      typeof candidate.detail === 'string'
-    ) ||
-    !(
-      candidate.errorLogPath === undefined ||
-      candidate.errorLogPath === null ||
-      typeof candidate.errorLogPath === 'string'
-    ) ||
-    !(
-      candidate.desktopLogPath === undefined ||
-      candidate.desktopLogPath === null ||
-      typeof candidate.desktopLogPath === 'string'
-    ) ||
+    !isNullableString(candidate.detail ?? null) ||
+    !isNullableString(candidate.errorLogPath ?? null) ||
+    !isNullableString(candidate.desktopLogPath ?? null) ||
     typeof candidate.failClosed !== 'boolean'
   ) {
     return null;
@@ -577,7 +561,7 @@ function parseBundledServerStatus(value: unknown): BundledServerStatus | null {
     phase: candidate.phase as BundledServerPhase,
     attempt: candidate.attempt as number,
     maxAttempts: candidate.maxAttempts as number,
-    apiBase: candidate.apiBase as string | null,
+    apiBase: candidate.apiBase,
     port: candidate.port as number | null,
     ...(candidate.generation === undefined
       ? {}
@@ -590,7 +574,7 @@ function parseBundledServerStatus(value: unknown): BundledServerStatus | null {
       : { bootId: candidate.bootId as string | null }),
     lastExitCode: candidate.lastExitCode as number | null,
     nextRetryInMs: candidate.nextRetryInMs as number | null,
-    logPath: candidate.logPath as string | null,
+    logPath: candidate.logPath,
     // Older hosts omit these; normalize so consumers see one stable shape.
     errorLogPath: (candidate.errorLogPath ?? null) as string | null,
     desktopLogPath: (candidate.desktopLogPath ?? null) as string | null,
