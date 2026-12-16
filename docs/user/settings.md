@@ -786,8 +786,11 @@ With Developer tools and this switch on, open your initials in the header or
 sidebar. **My account** shows your connected identity. **Usage & insights**
 shows recorded Station activity. **Access & permissions** shows project rights
 and the management controls available to your role. Existing Profile links open
-My account. Select **Edit appearance on this device** to choose a local name,
-initials or emoji, and the time zone for usage refresh times. Turn the switch off to return to Profile and the original menus.
+My account. Select **Edit profile on this device** to choose a local name,
+initials or emoji, and the time zone for usage refresh times. **Save profile**
+keeps those changes on this device. For fonts, colors and spacing, select
+**Appearance** under **Personal preferences**. Turn the preview off to return
+to Profile and the original menus.
 The preview loads reports on demand and stores saved layouts in this browser.
 It grants no additional permissions.
 

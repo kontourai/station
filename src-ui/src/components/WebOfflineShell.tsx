@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { Button } from './Button';
 
-/** Register independently of push permission and before the network access gate. */
+/** Keep the offline download out of the cold launch request queue. */
 export function WebOfflineShell() {
   const profile = usePlatformProfile();
   const [updateReady, setUpdateReady] = useState(false);
@@ -10,28 +14,29 @@ export function WebOfflineShell() {
     const worker = navigator.serviceWorker;
     if (profile.isTauri || !worker || !import.meta.env.PROD) return;
     let registration: ServiceWorkerRegistration | undefined;
-    let cancelled = false;
     let controlled = !!worker.controller;
     const changed = () => {
       if (controlled) setUpdateReady(true);
       controlled = true;
     };
     worker.addEventListener('controllerchange', changed);
-    void worker
-      .register('/sw.js', { updateViaCache: 'none' })
-      .then((value) => {
-        if (cancelled) return;
-        registration = value;
-        void value.update().catch(() => {});
-      })
-      .catch(() => {});
+    const register = () =>
+      void worker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((value) => {
+          registration = value;
+        })
+        .catch(() => {});
+    const cancel = initialStartupIsActive()
+      ? afterInitialStartup(register)
+      : register();
     const refresh = () => {
       if (document.visibilityState === 'visible')
         void registration?.update().catch(() => {});
     };
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      cancelled = true;
+      cancel?.();
       document.removeEventListener('visibilitychange', refresh);
       worker.removeEventListener('controllerchange', changed);
     };
