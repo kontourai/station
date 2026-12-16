@@ -44,6 +44,12 @@ export function DesktopSetup({
   const [error, setError] = useState<string>();
   const ready = state === 'ready';
   const enabled = state !== 'disabled';
+  const Mark = ready ? CheckGlyph : StationMarkGlyph;
+  const title = ready
+    ? 'Your local Station is ready'
+    : firstRun
+      ? 'Welcome to Station'
+      : 'Add a Station';
 
   async function run(action: Parameters<typeof desktopSetup>[0]) {
     if (busy) return;
@@ -82,19 +88,11 @@ export function DesktopSetup({
         firstRun ? 'desktop-setup-welcome modal-overlay' : undefined
       }
       initialFocusPolicy="panel"
-      eyebrow={
-        ready ? (
-          <CheckGlyph className="desktop-setup__mark" />
-        ) : (
-          <StationMarkGlyph className="desktop-setup__mark" />
-        )
-      }
       title={
-        ready
-          ? 'Your local Station is ready'
-          : firstRun
-            ? 'Welcome to Station'
-            : 'Add a Station'
+        <>
+          <Mark className="desktop-setup__mark" />
+          {title}
+        </>
       }
       subtitle={
         ready

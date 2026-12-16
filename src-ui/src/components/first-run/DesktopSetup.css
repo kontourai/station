@@ -22,11 +22,9 @@
   border: 0;
   padding: var(--k-space-6) var(--k-space-4) var(--k-space-4);
 }
-.desktop-setup .station-dialog__eyebrow {
-  line-height: 1;
-  margin: 0 0 var(--k-space-3);
-}
 .desktop-setup__mark {
+  display: block;
+  margin: 0 auto var(--k-space-3);
   width: 3.75rem;
   height: 3.75rem;
   color: var(--k-brand);
@@ -139,7 +137,7 @@
 .desktop-setup--short .station-dialog__header {
   padding-block: var(--k-space-3);
 }
-.desktop-setup--short .station-dialog__eyebrow {
+.desktop-setup--short .desktop-setup__mark {
   display: none;
 }
 
