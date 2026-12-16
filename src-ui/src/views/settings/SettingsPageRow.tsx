@@ -6,7 +6,39 @@ import { PageRow } from '../../components/PageRow';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { SettingsRowMatches } from './SettingsSection';
-import { SETTINGS_CATALOG } from './settings-catalog';
+import {
+  SETTINGS_CATALOG,
+  type SettingsCatalogEntry,
+} from './settings-catalog';
+
+function preferenceBadge(
+  entry: SettingsCatalogEntry | undefined,
+  status: ReturnType<typeof useAccountPreferences>['status'],
+) {
+  if (!entry || entry.section === 'account-preferences') return null;
+  if (entry.scope === 'device') return <SettingsScopeBadge scope="device" />;
+  if (entry.scope !== 'account') return null;
+  switch (status) {
+    case 'loading':
+      return (
+        <SettingsScopeBadge
+          scope="account"
+          label="Account loading"
+          description="Account preferences are loading."
+        />
+      );
+    case 'error':
+      return (
+        <SettingsScopeBadge
+          scope="account"
+          label="Account unavailable"
+          description="Couldn't load your account preferences."
+        />
+      );
+    default:
+      return <SettingsScopeBadge scope={status} />;
+  }
+}
 
 export function SettingsPageRow({
   resetHandledByControl = false,
@@ -32,20 +64,7 @@ export function SettingsPageRow({
       (isAnswerDelivery &&
         (account.data?.values.smoothReveal !== undefined ||
           account.data?.values.bufferedDelivery !== undefined)));
-  const label =
-    entry?.section === 'account-preferences'
-      ? undefined
-      : entry?.scope === 'account'
-        ? account.status === 'account'
-          ? 'Account'
-          : account.status === 'loading'
-            ? 'Account loading'
-            : account.status === 'error'
-              ? 'Account unavailable'
-              : 'This device'
-        : entry?.scope === 'device'
-          ? 'This device'
-          : undefined;
+  const badge = preferenceBadge(entry, account.status);
   return (
     <PageRow
       {...props}
@@ -77,24 +96,10 @@ export function SettingsPageRow({
         )
       }
       status={
-        label ? (
+        badge ? (
           <>
             {props.status}
-            <SettingsScopeBadge
-              scope={
-                entry?.scope === 'account' && account.status !== 'device'
-                  ? 'account'
-                  : 'device'
-              }
-              label={label}
-              description={
-                entry?.scope === 'account' && account.status === 'loading'
-                  ? 'Account preferences are loading.'
-                  : entry?.scope === 'account' && account.status === 'error'
-                    ? "Couldn't load your account preferences."
-                    : undefined
-              }
-            />
+            {badge}
           </>
         ) : (
           props.status

@@ -111,6 +111,13 @@ class PushRegistrationCleanupError extends DOMException {
   }
 }
 
+function readBrowserSubscription(
+  worker: ServiceWorkerRegistration | undefined,
+) {
+  if (!worker || Notification.permission !== 'granted') return null;
+  return worker.pushManager.getSubscription();
+}
+
 /** Local revocation comes first. Remote cleanup never borrows the next authority. */
 async function removeBrowserPushSubscription(
   subscription: PushSubscription,
@@ -120,10 +127,7 @@ async function removeBrowserPushSubscription(
 ): Promise<void> {
   if (!(await subscription.unsubscribe())) {
     const worker = await navigator.serviceWorker.getRegistration('/sw.js');
-    const current =
-      Notification.permission === 'granted'
-        ? await worker?.pushManager.getSubscription()
-        : null;
+    const current = await readBrowserSubscription(worker);
     if (current?.endpoint === subscription.endpoint)
       throw pushStateError('Could not turn off browser push.');
   }
@@ -201,10 +205,9 @@ export async function syncBrowserPushSubscription({
   mode,
 }: BrowserPushContext & { mode: 'remove' | 'confirm' }): Promise<boolean> {
   const worker = await navigator.serviceWorker.getRegistration('/sw.js');
-  if (!worker || !isCurrent() || Notification.permission !== 'granted')
-    return false;
+  if (!worker || !isCurrent()) return false;
   registration.current = worker;
-  const subscription = await worker.pushManager.getSubscription();
+  const subscription = await readBrowserSubscription(worker);
   if (!subscription || !isCurrent()) return false;
   if (mode === 'remove') {
     await removeBrowserPushSubscription(subscription, owner, owners);
@@ -247,8 +250,7 @@ export async function enableBrowserPushSubscription({
       (await navigator.serviceWorker.register('/sw.js'));
     registration.current = worker;
     if (!isCurrent()) return false;
-    requirePermission();
-    subscription = await worker.pushManager.getSubscription();
+    subscription = await readBrowserSubscription(worker);
     if (!isCurrent()) return false;
     if (subscription && !matchesVapidKey(subscription, publicKey)) {
       await removeBrowserPushSubscription(subscription, owner, owners).catch(
