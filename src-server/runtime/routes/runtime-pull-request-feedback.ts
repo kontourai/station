@@ -292,6 +292,7 @@ export interface PullRequestFeedbackRuntime {
   recordedMerged(prKey: string): boolean;
   snapshotsForConversations(
     ids: readonly string[],
+    purpose?: 'inventory' | 'search',
   ): ReadonlyMap<string, ConversationPullRequestLinkObservation[]>;
   /**
    * A kept pull request's feedback for the Task board, as this request may
@@ -648,7 +649,7 @@ export function composePullRequestFeedbackRuntime(
   const snapshotFor = (identity: PullRequestLinkIdentity) =>
     enabled() ? snapshots.get(identity) : undefined;
   const snapshotsForConversations: PullRequestFeedbackRuntime['snapshotsForConversations'] =
-    (ids) => {
+    (ids, purpose = 'inventory') => {
       const result = new Map<
         string,
         ConversationPullRequestLinkObservation[]
@@ -665,6 +666,7 @@ export function composePullRequestFeedbackRuntime(
           if (group) group.push(keep);
           else keepsBySession.set(sessionId, [keep]);
         }
+        const linksByChat = new Map<string, ConversationPullRequestLink[]>();
         for (const [id, sessions] of sessionIds) {
           const linked = [
             ...sessions.flatMap((sessionId) => explicit.get(sessionId) ?? []),
@@ -678,13 +680,31 @@ export function composePullRequestFeedbackRuntime(
             ),
             ...(taskBranches?.derivedLinks(id) ?? []),
           ];
+          if (linked.length) linksByChat.set(id, linked);
+        }
+        // Search reads persisted observations in one batch. Only inventory
+        // should enroll visible links in the forge refresh scheduler.
+        const saved =
+          purpose === 'search' && linksByChat.size
+            ? holder
+                .forRead()
+                ?.workMapSnapshots(
+                  [...linksByChat.values()].flatMap((links) =>
+                    links.map(pullRequestFeedbackKey),
+                  ),
+                )
+            : undefined;
+        for (const [id, linked] of linksByChat) {
           const seen = new Set<string>();
           const observations =
             linked.flatMap<ConversationPullRequestLinkObservation>((link) => {
               const key = pullRequestFeedbackKey(link);
               if (seen.has(key)) return [];
               seen.add(key);
-              const snapshot = snapshotFor(link);
+              const snapshot =
+                purpose === 'search'
+                  ? snapshots.peek(link, saved?.get(key))
+                  : snapshotFor(link);
               if (!snapshot?.observedAt)
                 return [
                   {
@@ -707,6 +727,7 @@ export function composePullRequestFeedbackRuntime(
           if (observations.length) result.set(id, observations);
         }
       } catch (error) {
+        if (purpose === 'search') throw error;
         deps.logger.warn('Linked pull request snapshots unavailable', {
           error: error instanceof Error ? error.message : String(error),
         });

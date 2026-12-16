@@ -418,6 +418,7 @@ removed, or kept for a stated reason
 | `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Create memory through the API. Disabling hides access and retains the store. Hosted Stations do not offer it. |
 | `remote-task-engines` | Remote task engines | Lets you send coding tasks to cloud agents (Devin, GitHub Copilot cloud agent, Cursor Cloud Agents) that run on the vendor's machines, and catches up on their messages and pull requests. | Prompts and repository code leave this computer, and Station's sandbox and approval settings do not apply there. Each task spends your vendor account's credits. Every connection needs its own acknowledgement and token. A managed policy turns a vendor off unless `limits.engines.remoteTasks` names it. Once a connection is ready, a Remote task engine Agent appears; its model picker lists your ready connections, and a chat sends only what you type there (never an agent's, a schedule's or an automation's message). Station polls a task while a chat message is waiting for its reply, or while you have it open through the API, and stops when it rests. Stop in a Devin chat stops following without ending the Devin session. Turning the preview off stops sending and polling; removing a connection or its token still works. |
 | `opencode-native-engine` | OpenCode native engine | New chats on an OpenCode connection run on Station's `opencode` engine. It runs OpenCode 2 through its own local server (`opencode serve`) when Station verified that version's API, and over ACP otherwise (OpenCode 1, another 2.x version, or a chat with an effort setting). An Agent's tool policy applies on both. | Existing chats keep their engine; turning it off runs `opencode` chats over ACP. A local `opencode serve` runs per connection and folder, and a chat with Station tool servers gets its own; one unused for 5 minutes stops. The managed-policy `acp` entry still governs and pins OpenCode. |
+| `installation-analytics` | Installation analytics | Offers a separate opt-in under Privacy & sharing → Advanced on supported official builds. | A random code links daily turn outcomes for up to 90 days. Turning the preview on alone sends nothing. |
 | `fleet-consumer-probes` | Fleet consumer probes | Sends a test request to a peer-contributed model before routing work to it. | Can spend a completion on another Station. |
 | `parallel-worktree` | Parallel worktree changes | Shows overlapping files in active worktrees and adds a turn diff and Undo action to checkpoint details. With Chat workspace also enabled, turn patches support line comments saved on this Station. | Checks Git when you open a Session or turn diff. Undo changes workspace files. |
 | `kept-worktree-sizes` | Kept worktree sizes | Shows how much disk each kept chat worktree uses in Project settings → Chat workspace. | Off by default. Reads folder metadata in the background, up to one million entries or one minute per worktree. Sizes can be partial and are cached in memory. |
@@ -803,13 +804,17 @@ shelf at the top of Chats (saved per authority on this browser).
 
 **Linked pull requests preview** shows a chat's linked pull request in Chats
 as a state icon and its number (open, draft, merged or closed, with a dot for
-failing, passing or pending checks, and `+N` when the chat links more than
-one). Hover the icon for the title, repository and state. In the Chats search
-box and in Search (**Chats** results), you can find a chat by a linked pull
-request's number (`5593` or `#5593`), `owner/repo#5593`, its GitHub or GitLab
-URL, or words from its title. Search covers the chats Station has already
-loaded into Chats and the Search chat list. A pull request whose status Station
-could not read is found by number but not by title.
+checks on open pull requests and `+N` for additional links). A merged or
+closed request keeps its final state even if its last checks failed. Hover the
+icon for the title, repository and state.
+
+With **Pull request agent feedback** enabled on the Station, search Chats by
+number (`5593`, `#5593` or `!5593`), `owner/repo#5593`, GitHub or GitLab URL,
+or words from the title in any order. The matching link appears first. The
+Chats filter searches loaded rows. **Search** and **Search Project** also
+look through up to 500 recent local chats on a personal Station and return up
+to eight matching chats from that history. Select a result to open its chat.
+If Station has no current title, use the number or URL.
 
 **Swipe actions preview** lets you swipe a conversation left in the desktop dock’s touch inbox to reveal
 **Snooze** (clock) and **Mark done** (check), with larger touch targets and labels.

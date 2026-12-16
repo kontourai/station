@@ -2887,7 +2887,7 @@ function isExactPrAdmission(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'a1efe8c2dcdd7d21c6f333d68cbd1ce67798f4c5f2afce9cc1212cecd400cf0a'
+    'd6c81b813d562dd4ff7ab6b6063721aa472641df1226fb71f006e5921409bd41'
   );
 }
 
@@ -3462,7 +3462,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '0015fb13d8585349eb2a55c9d37533927d88c1188574954ae83945cf137fb047'
+      'dcce2d313f1e34522fb90f961d0feb8ed0678fa6764d9587c14c2186259b5f19'
       ? []
       : [
           {
@@ -3987,7 +3987,9 @@ export function legacyActionlintSources(workflows) {
           : file === '.github/workflows/landing-automation.yml' &&
               jobId === 'dequeue'
             ? 'landing-dequeue'
-            : undefined;
+            : file === GALLERY_PR_WORKFLOW && jobId === 'gallery-diff'
+              ? `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}`
+              : undefined;
       if (group) {
         const concurrency = job?.concurrency;
         if (

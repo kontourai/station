@@ -280,7 +280,7 @@ function ChatDockInboxPanelImpl({
             projectAccentBySlug={projectAccentBySlug}
             projectNames={scope.projectNames}
             projectIconBySlug={projectIconBySlug}
-            workFacts={workFacts}
+            workFacts={controller.rowFacts}
             chrome={coarsePointer ? 'touch' : 'hover'}
             actionsInDetails={coarsePointer}
             collapsible={{

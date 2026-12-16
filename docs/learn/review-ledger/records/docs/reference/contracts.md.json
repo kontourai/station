@@ -34,6 +34,8 @@
 
     "packages/contracts/src/conversation-pull-request-links.ts",
 
+    "packages/contracts/src/linked-pull-request-search.ts",
+
     "packages/contracts/src/deployment-authentication.ts",
 
     "packages/contracts/src/enriched-agent.ts",
@@ -454,7 +456,9 @@
 
     "packages/contracts/src/__tests__/work-follow-up.test.ts",
 
-    "src-server/services/projects/work-map.ts"
+    "src-server/services/projects/work-map.ts",
+
+    "packages/contracts/src/installation-analytics.ts"
   ],
 
   "checks": [
