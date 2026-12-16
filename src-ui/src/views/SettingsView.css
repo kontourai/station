@@ -291,6 +291,13 @@
 }
 
 /* ── Section Nav ── */
+/* The scrolling rail clips the search field’s outer focus ring. */
+@media (min-width: 769px) and (not (pointer: coarse)) {
+  .settings .section-navigation__tools {
+    padding: var(--k-space-1) 0 0 var(--k-space-1);
+  }
+}
+
 .settings__search {
   width: 100%;
   padding: 0.5rem 0.75rem;

@@ -41,7 +41,7 @@ The audit inspected source and pinned dependencies, with synthetic tests for sel
 - Knowledge delivery follows the configured storage, embedding, and vector providers; review remote provider settings before adding content.
 - The QR pairing scanner reads camera frames while it is open. The selected voice adapter controls microphone capture and its transport; these statements do not certify every possible extension's use of a device.
 - Native push requires device registration and current delivery eligibility. Removing registration prevents future selection; it does not recall a message already sent or displayed.
-- Browser push has its own subscription and unsubscribe controls. Turning off its feature setting hides the controls; it does not itself unsubscribe an existing browser registration.
+- While browser notification permission is granted, turning off Push notifications in Settings or choosing Unsubscribe asks the browser to unsubscribe and Station to remove the registration. Revoking browser permission first can leave the Station registration in place.
 
 ## Contact and public URL
 

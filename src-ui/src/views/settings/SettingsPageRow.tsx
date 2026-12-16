@@ -1,10 +1,11 @@
 import { ACCOUNT_PREFERENCE_KEYS } from '@kontourai/station-contracts/account-preferences';
 import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useContext } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
+import { SettingsRowMatches } from './SettingsSection';
 import { SETTINGS_CATALOG } from './settings-catalog';
 
 export function SettingsPageRow({
@@ -12,9 +13,11 @@ export function SettingsPageRow({
   ...props
 }: ComponentProps<typeof PageRow> & { resetHandledByControl?: boolean }) {
   const account = useAccountPreferences();
+  const matches = useContext(SettingsRowMatches);
   const entry = SETTINGS_CATALOG.find(
     (row) => row.id === props['data-catalog-id'],
   );
+  if (matches && entry && !matches.includes(entry)) return null;
   const key = ACCOUNT_PREFERENCE_KEYS.find((candidate) =>
     entry?.configKeys?.includes(candidate),
   );
