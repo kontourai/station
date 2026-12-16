@@ -566,6 +566,32 @@ queue. `PR: Secret scan` scans the history reachable from the PR merge ref
 and again from the merge queue candidate. Its main-push scan also covers
 bot ledger commits that bypass the queue. `Main: Health` tracks that result.
 
+### Verify and recover the secret scan
+
+Before requiring `Secret Scan / gitleaks` on main or changing the scanner,
+run **Tool: Secret scan controls** from Actions on the reviewed revision.
+It uses a temporary Git repository and Station's scanner configuration.
+The clean history must pass. The second scan must find the deleted synthetic
+sample in its original commit and redact it. Neither a scanner error nor a
+missing finding passes. The diagnostic has its own job name and cannot
+satisfy the production check. When updating the shared workflow pin, match
+its Gitleaks release and verify the Linux archive digest in the diagnostic.
+
+Check the production job on both the PR and the queue candidate, including
+docs-only changes. Confirm that it scanned the intended history. A missing
+job can indicate a trigger, concurrency or reusable workflow problem.
+Inspect the event, ref and job annotations before retrying. For runner or
+download failures, retry only the affected run after resolving the cause.
+If the queue dropped the PR, confirm the head and checks before requeuing.
+
+Treat a possible credential as private. Follow the [security policy](../../SECURITY.md),
+revoke or rotate exposed credentials and remove them from the affected
+history. A later deletion leaves the original commit in scope. Never paste
+a finding into a PR or relax the allowlist to unblock a merge. Keep push
+protection enabled. If a required check stops reporting, restore the
+reviewed workflow and job name, then verify both events before resuming
+normal admission.
+
 ### Scheduled workflow failures
 
 Every scheduled workflow's red run opens or updates one issue. `Main: Health`
@@ -716,6 +742,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by tagged staging, protected release publication, manual npm publication and Stable TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
+| [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
 | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
 | [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events (dependency review; CodeQL only when the PR changes `.github/`, otherwise reported skipped); merge queue; UTC schedule: `11 9 * * *`; manual dispatch. |
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
