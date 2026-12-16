@@ -21,6 +21,13 @@ export function canPutInOrbit(chat: {
   );
 }
 
+/** Shared by the dock, its phone sheet and the Chat workspace menu. */
+export function orbitChatCommands(onSelect?: () => void): DockMoreAction[] {
+  return onSelect
+    ? [{ key: 'put-in-orbit', label: 'Put in Orbit…', onSelect }]
+    : [];
+}
+
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
   surface?: 'desktop' | 'phone';
@@ -55,8 +62,6 @@ export interface ChatActionsInput {
   chatCommands?: readonly DockMoreAction[];
   turnIntoTask?: { shaping: boolean; onSelect: () => void };
   saveToProject?: () => void;
-  /** Put in Orbit: review this chat's request as a recurring job. */
-  putInOrbit?: () => void;
   /** Station tools from chat: attach Station tools to this chat's Agent. */
   stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
@@ -230,14 +235,6 @@ export function buildChatActions(
       group: 'chat',
       label: workspacePreview ? 'Move to a project…' : 'Save to Project…',
       onSelect: input.saveToProject,
-    });
-  }
-  if (input.putInOrbit) {
-    rows.push({
-      key: 'put-in-orbit',
-      group: 'chat',
-      label: 'Put in Orbit…',
-      onSelect: input.putInOrbit,
     });
   }
   if (input.stationTools) {

@@ -11,6 +11,7 @@ import {
   actionsForSurface,
   buildChatActions,
   canPutInOrbit,
+  orbitChatCommands,
 } from '../chatHeaderActions';
 
 const eligible = {
@@ -37,7 +38,10 @@ describe('Put in Orbit from a chat', () => {
 
   test('the chat menu shows one row on both surfaces, and none without the action', () => {
     const putInOrbit = vi.fn();
-    const rows = buildChatActions({ putInOrbit, onChatSettings: vi.fn() });
+    const rows = buildChatActions({
+      chatCommands: orbitChatCommands(putInOrbit),
+      onChatSettings: vi.fn(),
+    });
     for (const surface of ['desktop', 'phone'] as const)
       expect(
         actionsForSurface(rows, surface).filter(
@@ -51,9 +55,10 @@ describe('Put in Orbit from a chat', () => {
         }),
       ]);
     expect(
-      buildChatActions({ onChatSettings: vi.fn() }).some(
-        (row) => row.key === 'put-in-orbit',
-      ),
+      buildChatActions({
+        chatCommands: orbitChatCommands(),
+        onChatSettings: vi.fn(),
+      }).some((row) => row.key === 'put-in-orbit'),
     ).toBe(false);
   });
 

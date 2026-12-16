@@ -310,6 +310,7 @@ import {
   buildChatActions,
   type ChatWorkspaceAction,
   canPutInOrbit,
+  orbitChatCommands,
 } from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { claimComposerDraftRequest } from './composerDraftRequest';
@@ -4743,7 +4744,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ? activeOrchestrationSession?.threadId
         : undefined,
   });
-  const chatCommands = [...memory.actions, ...coordinatorActions];
+  const chatCommands = [
+    ...orbitChatCommands(putInOrbit),
+    ...memory.actions,
+    ...coordinatorActions,
+  ];
   const dockMoreActions: DockMoreAction[] = [
     ...refreshInboxActions,
     ...(turnIntoTask
@@ -4765,16 +4770,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat' as const,
             label: 'Save to Project…',
             onSelect: saveToProject,
-          },
-        ]
-      : []),
-    ...(putInOrbit
-      ? [
-          {
-            key: 'put-in-orbit',
-            group: 'chat' as const,
-            label: 'Put in Orbit…',
-            onSelect: putInOrbit,
           },
         ]
       : []),
@@ -4880,7 +4875,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               }
             : undefined,
           saveToProject,
-          putInOrbit,
           stationTools: addStationTools
             ? { pending: stationToolsPending, onSelect: addStationTools }
             : undefined,
