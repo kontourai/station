@@ -381,6 +381,30 @@ test('selecting collaborator management from a broader grant narrows visibly, wi
   );
 });
 
+test('a guest can participate without being offered a terminal upgrade', () => {
+  const onApply = openEditor('orchestration:read', vi.fn(), true);
+  expect(screen.queryByRole('radio', { name: /^Standard/ })).toBeNull();
+  fireEvent.click(
+    screen.getByRole('radio', { name: /Participate in shared Projects/ }),
+  );
+  apply();
+  expect(onApply).toHaveBeenCalledWith(
+    ['orchestration:read', 'orchestration:operate'],
+    'orchestration:read',
+  );
+});
+
+test('an existing Standard guest grant remains visible and can be narrowed', () => {
+  const scope = 'orchestration:read orchestration:operate terminal:operate';
+  const onApply = openEditor(scope, vi.fn(), true);
+  expect(
+    screen.getByRole('radio', { name: /^Standard.*guest accounts can’t use/ }),
+  ).toHaveProperty('checked', true);
+  fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
+  apply();
+  expect(onApply).toHaveBeenCalledWith(['orchestration:read'], scope);
+});
+
 test('an account-bound exact read+operate grant reopens as the collaborator choice', () => {
   openEditor('orchestration:read orchestration:operate', vi.fn(), true);
   expect(

@@ -247,6 +247,8 @@ export function DeviceScopeEditor({
   onCancel: () => void;
 }) {
   const [openedScope] = useState(currentScope);
+  const showStandard =
+    !accountBound || closestBasePreset(openedScope) === 'standard';
   const [choice, setChoice] = useState<ScopeBaseChoice | null>(() =>
     accountBound && isExactDelegationScope(currentScope)
       ? COLLABORATOR_MANAGEMENT_CHOICE
@@ -277,10 +279,15 @@ export function DeviceScopeEditor({
         aria-label={`Access level for ${deviceName}`}
       >
         {[
-          ...BASE_PRESETS.map(({ preset: option, label, detail }) => ({
+          ...BASE_PRESETS.filter(
+            ({ preset }) => preset !== 'standard' || showStandard,
+          ).map(({ preset: option, label, detail }) => ({
             option: option as ScopeBaseChoice | null,
             label,
-            detail,
+            detail:
+              accountBound && option === 'standard'
+                ? DEVICE_ACCESS_LEVELS.standard.accountDetail
+                : detail,
           })),
           {
             option:
