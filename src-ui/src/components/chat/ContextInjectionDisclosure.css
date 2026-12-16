@@ -6,6 +6,8 @@
 
 .context-injection__summary {
   display: inline-flex;
+  min-height: 44px;
+  text-align: start;
   align-items: center;
   gap: var(--k-space-2);
   padding: 2px var(--k-space-1);

@@ -1,0 +1,13 @@
+{
+  "revision": "071c7340e17eae12f132e960576467bd0c8a2cf0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified that the shared search eligibility check requests sessions for linked PR numbers in All and Chats, preserves Project scope and resolves the chosen conversation before opening it. The Knowledge entry points still request only Tasks or messages.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/components/search/WorkspaceSearchPalette.tsx","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the linked PR matcher, deduplication by conversation ID and matching link order against the combined palette tests. Switching to Tasks or Messages drops chat matches and ends the one-digit loading indicator.","inputs":["docs/design/chat-composer.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the two-character Task and message minimum, filters and keyboard selection. A single digit only requests linked chats with the preview enabled. Exact message selection and Back still use the existing inspector.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the preview controls linked chat searches in Search and Search Project, including a single-digit PR. The provider retains its bounded history and Project filter. Retrying an unavailable search preserves the query and scope.","inputs":["docs/user/settings.md","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]}
+  ]
+}

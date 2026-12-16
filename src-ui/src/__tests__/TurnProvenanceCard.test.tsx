@@ -22,6 +22,11 @@ import { TurnProvenanceCard } from '../components/chat/TurnProvenanceCard';
  * checkably distinct, both in text and in class.
  */
 
+const navigate = vi.fn();
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigationOptional: () => ({ navigate }),
+}));
+
 const gap = { state: 'unavailable', reason: 'not-reported-by-engine' } as const;
 const stationGap = {
   state: 'unavailable',
@@ -1071,8 +1076,11 @@ describe('TurnProvenanceCard', () => {
       );
 
       const summary = screen.getByRole('button', {
-        name: /Added context · 9 items/,
+        name: /Added context · 9 items.*Private memory.*Project sources/,
       });
+      expect(
+        screen.queryByRole('group', { name: 'Context controls' }),
+      ).toBeNull();
       expect(summary.tagName).toBe('BUTTON');
       expect(summary.getAttribute('aria-expanded')).toBe('false');
       const detailsId = summary.getAttribute('aria-controls');
@@ -1087,6 +1095,15 @@ describe('TurnProvenanceCard', () => {
       expect(summary.getAttribute('aria-expanded')).toBe('true');
       expect(document.getElementById(detailsId!)).toBeTruthy();
       expect(screen.getAllByRole('term')).toHaveLength(9);
+      expect(
+        screen
+          .getByRole('group', { name: 'Context controls' })
+          .querySelectorAll('button'),
+      ).toHaveLength(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Manage memories' }));
+      expect(navigate).toHaveBeenCalledWith('/settings', { view: 'knowledge' });
+      fireEvent.click(screen.getByRole('button', { name: 'Search sources' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/knowledge');
       expect(screen.getByText('Project brief')).toBeTruthy();
       expect(screen.getByText('2 note titles, as background')).toBeTruthy();
       expect(screen.getByText('1 reviewed memory, as background')).toBeTruthy();
