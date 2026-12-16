@@ -10,11 +10,71 @@
   align-items: center;
   gap: var(--k-space-3);
 }
+.marketplaces--sidebar {
+  gap: var(--k-space-4);
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.marketplaces--sidebar .marketplaces__toolbar {
+  min-height: 44px;
+  gap: var(--k-space-1);
+}
+.marketplaces--sidebar h2 {
+  margin: 0;
+  margin-inline-end: auto;
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.marketplaces__choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-1);
+}
+.marketplaces__choices .button {
+  justify-content: start;
+  text-align: start;
+  overflow-wrap: anywhere;
+  min-height: 40px;
+  gap: var(--k-space-3);
+  color: var(--k-text);
+}
+.marketplaces__choices .button[aria-pressed="true"] {
+  background: var(--st-selected);
+}
+.marketplaces--sidebar svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+  flex-shrink: 0;
+}
+.marketplaces__choices svg,
+.marketplaces__address {
+  color: var(--k-text-muted);
+}
+.marketplaces__choices [aria-pressed="true"] svg {
+  color: var(--st-accent);
+}
+.marketplaces__check {
+  margin-inline-start: auto;
+}
+.marketplaces__address {
+  display: block;
+  font-weight: normal;
+  margin-top: var(--k-space-1);
+}
 .marketplaces__toolbar label,
 .marketplaces__form label {
   display: grid;
   gap: var(--k-space-2);
   flex: 1;
+}
+.marketplaces__toolbar label {
+  flex-basis: 20rem;
+  min-width: 0;
+}
+.marketplaces__toolbar label ~ .button {
+  align-self: flex-end;
+  min-height: 44px;
+  flex-grow: 1;
 }
 .marketplaces__source {
   display: grid;

@@ -961,6 +961,16 @@ export function HomeStartComposer({
         onClearProject={() => chooseProject(GLOBAL_CONTEXT)}
         onOpenProject={(trigger) => setMenu({ kind: 'project', trigger })}
         overflowActions={[
+          ...(previews.has('private-memory') && stationFor(agent) === 'current'
+            ? [
+                {
+                  key: 'private-memory',
+                  label: 'Private memory',
+                  haspopup: 'dialog' as const,
+                  onSelect: () => handOff({ kind: 'memory' }),
+                },
+              ]
+            : []),
           {
             key: 'skills',
             label: 'Use a visual skill',

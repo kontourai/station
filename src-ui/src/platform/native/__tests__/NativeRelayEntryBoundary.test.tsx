@@ -7,7 +7,12 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { type ReactNode, useEffect, useSyncExternalStore } from 'react';
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useSyncExternalStore,
+} from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   NativeStationProfileStorage,
@@ -176,19 +181,18 @@ vi.mock('../../../contexts/RegionModelContext', () => ({
 vi.mock('../../../contexts/SyntaxHighlighterContext', () => ({
   SyntaxHighlighterProvider: Through,
 }));
-vi.mock('../../../contexts/ToastContext', () => ({
-  ToastProvider: ({
-    children,
-    stationScope,
-  }: {
-    children: ReactNode;
-    stationScope: string;
-  }) => (
-    <div data-testid="entry-toast" data-station-scope={stationScope}>
-      {children}
-    </div>
-  ),
-}));
+vi.mock('../../../contexts/ToastContext', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../contexts/ToastContext')>();
+  return {
+    ...actual,
+    ToastProvider: (props: ComponentProps<typeof actual.ToastProvider>) => (
+      <div data-testid="entry-toast" data-station-scope={props.stationScope}>
+        <actual.ToastProvider {...props} />
+      </div>
+    ),
+  };
+});
 vi.mock('../../../contexts/VoiceProviderContext', () => ({
   VoiceProviderContext: Through,
 }));

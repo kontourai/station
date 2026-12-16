@@ -220,6 +220,15 @@ describe('knowledge-index routes', () => {
       index: { mode: 'local' },
       data: [{ recordId: 'release-check' }, { recordId: 'related' }],
     });
+    // Keep one slot in the actual store's batch. The exact ID sorts last.
+    const read = adapter.readRecordBatch!.bind(adapter);
+    adapter.readRecordBatch = (_limit, ...args) => read(1, ...args);
+    const bounded = await search();
+    expect(bounded.status).toBe(200);
+    expect(await bounded.json()).toMatchObject({
+      index: { mode: 'local', scanLimitReached: true },
+      data: [{ recordId: 'release-check' }],
+    });
     expect(getEmbedder).not.toHaveBeenCalled();
   });
 

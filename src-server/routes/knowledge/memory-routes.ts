@@ -9,7 +9,10 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
 import { isSafePathSegment } from '../../knowledge-index/path-safety.js';
+import { ChatMemoryCaptureDenied } from '../../knowledge-store/chat-memory-policy.js';
+import { MemoryDraftConflictError } from '../../knowledge-store/memory-draft.js';
 import {
+  isMemoryDraftText,
   MemoryDecisionError,
   type MemoryReviewService,
 } from '../../knowledge-store/memory-review.js';
@@ -100,6 +103,23 @@ const proposalInput = z
   })
   .strict();
 
+const draftText = (max: number) =>
+  z.string().trim().min(1).max(max).refine(isMemoryDraftText);
+const draftInput = z
+  .object({
+    requestKey: z.string().min(1).max(128),
+    draft: z.union([
+      z.object({ topic: draftText(80), value: draftText(2000) }).strict(),
+      z
+        .object({
+          replaces: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+          value: draftText(2000),
+        })
+        .strict(),
+    ]),
+  })
+  .strict();
+
 const decisionInput = z
   .object({
     outcome: z.enum(['accept', 'correct', 'reject', 'hold']),
@@ -183,34 +203,64 @@ export function createMemoryRoutes(deps: MemoryRouteDeps) {
     } catch {
       return c.json({ success: false, error: 'Invalid proposal.' }, 400);
     }
-    const parsed = proposalInput.safeParse(input);
+    const parsed = z.union([proposalInput, draftInput]).safeParse(input);
     if (!parsed.success)
       return c.json({ success: false, error: 'Invalid proposal.' }, 400);
-    try {
-      const root = await deps.manager.findRoot(
-        caller.scope,
-        caller.assertCurrent,
+    const proposal = parsed.data;
+    if ('draft' in proposal && deps.reviewerKind(c.req.raw) !== 'human')
+      return c.json(
+        { success: false, error: 'Private memory access denied.' },
+        403,
       );
+    try {
+      const root =
+        'draft' in proposal && 'topic' in proposal.draft
+          ? await deps.manager.ensureRoot(caller.scope, caller.assertCurrent)
+          : await deps.manager.findRoot(caller.scope, caller.assertCurrent);
       if (!root || !(await deps.mayReadRoot(c.req.raw, root)))
         return c.json(
           { success: false, error: 'Private memory not found.' },
           404,
         );
-      const id = await deps.manager.propose(
-        caller.scope,
-        root,
-        caller.assertCurrent,
-        parsed.data.candidate,
-        parsed.data.evidence,
-        caller.scope.userId,
-        parsed.data.requestKey,
-      );
+      const id =
+        'draft' in proposal
+          ? await deps.review.proposeDraft(
+              caller.scope,
+              root,
+              caller.assertCurrent,
+              proposal,
+            )
+          : await deps.manager.propose(
+              caller.scope,
+              root,
+              caller.assertCurrent,
+              proposal.candidate,
+              proposal.evidence,
+              caller.scope.userId,
+              proposal.requestKey,
+            );
       return deps.guardReadResponse(
         c.req.raw,
         [root],
         c.json({ success: true, data: { id } }, 201),
       );
     } catch (error) {
+      if (error instanceof ChatMemoryCaptureDenied)
+        return c.json(
+          {
+            success: false,
+            error: 'This chat does not allow new private memories.',
+          },
+          403,
+        );
+      if (error instanceof MemoryDraftConflictError)
+        return c.json(
+          {
+            success: false,
+            error: 'Check the current memory before submitting another change.',
+          },
+          409,
+        );
       if (
         error instanceof RequestKeyConflictError ||
         error instanceof RecordPurgedError

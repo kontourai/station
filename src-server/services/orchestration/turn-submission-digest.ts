@@ -7,6 +7,7 @@ import {
   validateChatAttachments,
 } from '@kontourai/station-contracts/chat-attachment';
 import type { ExecutionTarget } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import {
   CLIENT_TURN_INPUT_UNSUPPORTED_CODE,
   type ProviderSendTurnInput,
@@ -217,6 +218,7 @@ export function foregroundTurnSubmissionDigest(input: {
   ephemeral?: boolean;
   clientObservation?: import('@kontourai/station-contracts/coordinator').CoordinatorClientObservation;
   expectedInputRequest?: unknown;
+  initialChatMemoryMode?: InitialChatMemoryMode;
   setApprovalMode?: unknown;
   setApprovalModeBasedOn?: unknown;
 }): string {
@@ -245,6 +247,9 @@ export function foregroundTurnSubmissionDigest(input: {
         : {}),
       ephemeral: input.ephemeral ?? false,
       expectedInputRequest: input.expectedInputRequest ?? null,
+      ...(input.initialChatMemoryMode
+        ? { initialChatMemoryMode: input.initialChatMemoryMode }
+        : {}),
       setApprovalMode: input.setApprovalMode ?? null,
       setApprovalModeBasedOn: input.setApprovalModeBasedOn ?? null,
     },

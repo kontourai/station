@@ -109,6 +109,7 @@ function channelOf(
 export function createProjectRoomRoutes(
   service: ProjectRoomService,
   agents?: ProjectRoomAgentRoutes,
+  follow?: (scope: ProjectRoomAgentAuthority['scope']) => unknown,
 ) {
   const app = new Hono();
   async function perform(c: Context, run: () => Promise<Response>) {
@@ -474,12 +475,22 @@ export function createProjectRoomRoutes(
     const channel = (c: Context) => channelOf(prefix, c);
     // A template literal, not the bare variable: the leaf scan reads only literals.
     app.get(`${prefix}`, (c) =>
-      perform(c, async () =>
-        deliver(
-          c,
-          await service.discover(c.req.raw, c.req.param('slug')!, channel(c)),
-        ),
-      ),
+      perform(c, async () => {
+        const result = await service.discover(
+          c.req.raw,
+          c.req.param('slug')!,
+          channel(c),
+        );
+        if (c.req.query('continuity') === '1' && follow) {
+          const continuity = follow(result.data.scope);
+          if (continuity)
+            return deliver(c, {
+              ...result,
+              data: { ...result.data, continuity },
+            });
+        }
+        return deliver(c, result);
+      }),
     );
     app.get(`${prefix}/messages`, (c) =>
       perform(c, async () => {

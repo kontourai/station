@@ -145,6 +145,7 @@ export const KNOWN_DIRTY_STATE_EDITORS = [
   'src-ui/src/views/integrations/SecretBindingsSection.tsx',
   'src-ui/src/views/task-workspace/TaskLearningPanel.tsx',
   'src-ui/src/views/task-workspace/TaskMemoryPanel.tsx',
+  'src-ui/src/views/settings/MemoryDraft.tsx',
   'src-ui/src/views/settings/WorkloadBudgetSettings.tsx',
   'src-ui/src/views/settings/StationRoutesSection.tsx',
   'src-ui/src/views/standing-agents/StandingAgentsView.tsx',

@@ -1,0 +1,89 @@
+{
+  "path": "docs/guides/visual-assistance.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Screen review, optional speech, tool-free questions and guidance, draft delivery and the separate Freefall adapter.",
+
+  "limits": "Browser journeys used controlled model replies and media. Physical devices, live model quality, microphone permissions and desktop guidance remain unverified.",
+
+  "sources": [
+    "config/feature-previews/visual-assistance.json",
+
+    "src-server/routes/agents/invoke.ts",
+
+    "src-server/routes/agents/invoke-global.ts",
+
+    "src-server/routes/schemas/schema-definitions/runtime.ts",
+
+    "src-server/runtime/frameworks/voltagent-adapter.ts",
+
+    "src-ui/src/components/chat-dock/ComposerActionsMenu.tsx",
+
+    "src-ui/src/components/conversation/ConversationBody.tsx",
+
+    "src-ui/src/components/visual-assistance/VisualAssistance.tsx",
+
+    "src-ui/src/components/visual-assistance/ScreenReview.tsx",
+
+    "src-ui/src/components/visual-assistance/draft-target.ts",
+
+    "src-ui/src/components/visual-assistance/frames.ts",
+
+    "src-ui/src/components/visual-assistance/useNarration.ts",
+
+    "src-ui/src/components/visual-assistance/useVisualCapture.ts",
+
+    "src-ui/src/components/visual-assistance/visual-request.ts",
+
+    "src-ui/src/live-surface/LiveSurfaceCanvas.tsx",
+
+    "src-ui/src/lib/conversation-file-intake.ts",
+
+    "tests/mobile-chat-composer.spec.ts",
+
+    "examples/freefall/README.md",
+
+    "examples/freefall/bridge.py",
+
+    "src-ui/src/components/visual-assistance/LiveConversation.tsx",
+
+    "src-ui/src/components/visual-assistance/LiveConversation.css",
+
+    "src-ui/src/components/visual-assistance/live-frames.ts",
+
+    "src-ui/src/components/visual-assistance/LiveChatPort.tsx",
+
+    "src-ui/src/components/visual-assistance/useLiveVoice.ts",
+
+    "src-ui/src/components/visual-assistance/__tests__/LiveChatPort.test.tsx",
+
+    "src-ui/src/components/visual-assistance/__tests__/live-frames.test.ts",
+
+    "src-ui/src/components/visual-assistance/__tests__/LiveConversation.test.tsx",
+
+    "src-ui/src/providers/voice/voicePlayback.ts",
+
+    "src-ui/src/hooks/useSTT.ts",
+
+    "src-ui/src/hooks/useTTS.ts",
+
+    "src-ui/src/hooks/useChatInput.ts",
+
+    "tests/helpers/live-conversation.ts",
+
+    "tests/device-pane.spec.ts",
+
+    "tests/browser-pane-standalone.spec.ts",
+
+    "src-ui/src/__tests__/useChatInput.sendAgainStaging.test.tsx"
+  ],
+
+  "checks": [
+    "Chromium and WebKit each passed seven visual assistance journeys at phone and desktop widths.",
+
+    "The adapter test used the pinned Freefall MCP process and a simulated app."
+  ]
+}

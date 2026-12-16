@@ -11,7 +11,7 @@ import { Dialog } from '../Dialog';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
 
-const loadReader = () =>
+const loadRemoteReader = () =>
   import('./RemoteSessionReader').then(({ RemoteSessionReader }) => ({
     default: RemoteSessionReader,
   }));
@@ -55,7 +55,8 @@ function RemoteSessionReaderShell({
     };
   }, [connections, attempt]);
   const close = () => remoteSessionReaderStore.close(request);
-  const station = owner?.attempt === attempt ? owner.station : undefined;
+  const resolved = owner?.attempt === attempt ? owner : undefined;
+  const station = resolved?.station;
   const retry = () => setAttempt((n) => n + 1);
   return (
     <Dialog
@@ -65,19 +66,24 @@ function RemoteSessionReaderShell({
       size="lg"
       onClose={close}
     >
-      {station ? (
+      {station?.isCurrent() ? (
         <LazyBoundary
-          load={loadReader}
-          surface={{ id: 'remote-session-reader', label: 'remote session' }}
+          load={loadRemoteReader}
+          shareAcrossMounts
+          surface={{ id: 'remote-session', label: 'remote session' }}
           componentProps={{ request, station, retry }}
-          pending={<SkeletonBlock label="Loading remote session" />}
+          pending={<SkeletonBlock label="Opening remote session" />}
         />
       ) : (
         <div data-testid="remote-session-reader-connecting">
-          {!connections || (owner?.attempt === attempt && owner.error) ? (
+          {!connections || resolved ? (
             <ErrorState
               title="Station unavailable"
-              description={describeStationFailure(owner?.error).body}
+              description={
+                resolved?.error
+                  ? describeStationFailure(resolved.error).body
+                  : undefined
+              }
               action={<Button onClick={retry}>Retry</Button>}
             />
           ) : (

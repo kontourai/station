@@ -1,0 +1,7 @@
+{
+  "revision": "df2d97835a2b3a448a73728de53a775ef1430589",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Traced the embedded installer entry, signature and offer checks, compatibility hold and verified staging against first-run and offline reuse. Reviewed the private command contract against the native launcher. Setup does not schedule updates, switch hosts or restart a running installation. Fixture archives exercise both tar and ZIP here. Public release, native activation and rollback remain unverified.","inputs":["docs/guides/desktop-build.md","scripts/__tests__/desktop-host-installer.test.ts","scripts/desktop-host/entry.ts","scripts/desktop-host/installer.ts"]}
+  ]
+}

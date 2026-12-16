@@ -13,12 +13,28 @@ import type {
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { SkillExperienceWorkspace } from '../skill-experiences/SkillExperienceWorkspace';
 import { SkeletonList } from '../state';
-import { ChatDockBody } from './ChatDockBody';
+import type { ChatDockBody } from './ChatDockBody';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 
 // Stable module-scope loader: LazyBoundary rebuilds its lazy component when
 // the load identity changes, so an inline loader re-suspends on every parent
 // render (station#2605).
+const loadChatBody = () =>
+  import('./ChatDockBody').then(({ ChatDockBody }) => ({
+    default: ChatDockBody,
+  }));
+
+function ActiveChat(props: ComponentProps<typeof ChatDockBody>) {
+  return (
+    <LazyBoundary
+      shareAcrossMounts
+      load={loadChatBody}
+      componentProps={props}
+      pending={<SkeletonList label="Opening chat" />}
+    />
+  );
+}
+
 const loadLegacyConversationRecovery = () =>
   import('../conversation/LegacyConversationRecovery').then(
     ({ LegacyConversationRecovery }) => ({
@@ -268,7 +284,7 @@ function ChatDockContentAreaImpl({
           data-laptop={laptop || undefined}
         >
           {activeSession ? (
-            <ChatDockBody
+            <ActiveChat
               connection={connection}
               activeSession={activeSession}
               readerPositionProject={projectScope?.slug ?? null}
