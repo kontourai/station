@@ -1649,6 +1649,13 @@ Report package readiness, visible controls and any Chat handoff separately.
 | Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
 | The pane opens but Chat does nothing | Check the contributed Agent and model are available. Use the Agent's catalog slug or qualified plugin reference with `useSendToChat`. Confirm a conversation actually opens. |
 
+When all installed apps fail together on the desktop, check the active route
+in the Station menu. The desktop tries its own Station on this computer
+first. An approved HTTPS route can keep the Station reachable during a
+local outage, but it cannot serve local app code. Once the local route
+recovers, reopen the app or choose **Retry**. This also works for legacy
+tabs when the layout names the plugin whose bundle failed.
+
 For a supervised local desktop app, check the authenticated responses from
 `GET /api/plugins/<name>/bundle.js` and `bundle.css` on that Station. Expect
 HTTP 200 with `application/javascript` and `text/css` respectively. A plugin
