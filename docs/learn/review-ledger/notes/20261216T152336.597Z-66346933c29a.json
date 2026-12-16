@@ -1,0 +1,7 @@
+{
+  "revision": "dd77ef1cd867810abe59309fb8d884f8bb6253e6",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"The knowledge hold test now uses the real session dispatch facts in its stub; what it asserts is unchanged (#5869).","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}
