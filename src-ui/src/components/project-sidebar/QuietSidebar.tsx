@@ -17,7 +17,7 @@ import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
-import { ProjectSidebarBoards } from './ProjectSidebarBoards';
+import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './ProjectSidebarFooter.css';
@@ -203,7 +203,7 @@ export default function QuietSidebarPart({
   ...props
 }: QuietSidebarPartProps) {
   if (part === 'new-chat') return <QuietNewChat {...props} />;
-  if (part === 'apps') return <ProjectSidebarBoards {...props} />;
+  if (part === 'apps') return <ProjectSidebarApps {...props} />;
   if (part === 'footer') return <QuietFooter {...props} />;
   const automations = APP_DESTINATION_REGISTRY.get('schedule');
   if (!automations) return null;
