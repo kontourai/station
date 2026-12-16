@@ -147,6 +147,9 @@ fieldset.guest-agent__row {
   vertical-align: middle;
   color: var(--st-accent);
 }
+.guest-review-selection__target {
+  overflow-wrap: anywhere;
+}
 .guest-review-selection,
 .guest-review-selection__group,
 .guest-review-selection label:not(.cb) {
