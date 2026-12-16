@@ -14,7 +14,7 @@ Try “What changed when I saved?” or “Where do I go next?”
 
 - Type and choose **Ask**, or use the microphone, choose **Done** and check
   your words before sending. Choose **⋯ → Recent questions** to see earlier replies.
-- With speech input and playback available, choose **Hands-free → Start listening**.
+- With browser WebSpeech input and playback available, choose **Hands-free → Start listening**.
   Each pause in speech can send a question automatically. Station reads the start
   of the reply aloud, then listens again. Say “pause” while listening or choose
   **Pause** at any time. **Resume** restarts picture capture with the mic off.

@@ -466,7 +466,7 @@ function Conversation({
                   <MicGlyph />
                 </Button>
               )}
-              {voice.supported && voice.playback && !text ? (
+              {voice.handsFree && !text ? (
                 <Button
                   variant="primary"
                   disabled={busy}

@@ -975,21 +975,42 @@ export function useChatInput({
   stageFilesRef.current = async (files, signal) => {
     if (!signal || !sessionId) return stageFiles(files);
     // Discard just this send’s chips if sharing ends before dispatch.
+    const owned = new Set(files.map((file) => file.id));
     const discard = () => {
       for (const file of files) void removeAttachmentStage(file.id);
       const current = activeChatsStore.getSnapshot()[sessionId];
       if (!current) return;
-      const ids = new Set(files.map((file) => file.id));
       updateChat(sessionId, {
-        attachments: current.attachments?.filter((file) => !ids.has(file.id)),
+        attachments: current.attachments?.filter((file) => !owned.has(file.id)),
         attachmentStages: current.attachmentStages?.filter(
-          (stage) => !ids.has(stage.clientAttachmentId),
+          (stage) => !owned.has(stage.clientAttachmentId),
         ),
       });
     };
     signal.addEventListener('abort', discard, { once: true });
     try {
-      return await stageFiles(files);
+      const staged = await stageFiles(files);
+      if (signal.aborted) return false;
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (
+        !current ||
+        current.input ||
+        current.skillExperienceDraft ||
+        current.pendingApprovals?.length ||
+        isTurnInFlight(current) ||
+        conversationOpenPhase(current) !== 'writable' ||
+        chatDraftsStore.getQuotes(sessionId).length ||
+        current.attachments?.some((file) => !owned.has(file.id)) ||
+        current.attachmentStages?.some(
+          (stage) => !owned.has(stage.clientAttachmentId),
+        )
+      ) {
+        discard();
+        throw new StationUiError(
+          'Chat changed. Check the composer before trying again.',
+        );
+      }
+      return staged;
     } finally {
       signal.removeEventListener('abort', discard);
     }

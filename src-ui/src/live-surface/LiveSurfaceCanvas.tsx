@@ -728,10 +728,24 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     (inputChannel === undefined || inputChannel === 'connected');
   const canInteract = inputReady && frameSize !== null && !props.readOnly;
 
+  // A once-a-second clock for the honest age line, only while it can matter.
+  const [clock, setClock] = useState(() => now());
+  useEffect(() => {
+    if (surface.status !== 'live' && surface.status !== 'reconnecting') return;
+    const timer = setInterval(() => setClock(now()), 1_000);
+    return () => clearInterval(timer);
+  }, [surface.status, now]);
+
+  const recordAge = secondsAgo(clock, surface.lastActivityAt);
+  const stalled =
+    surface.status === 'live' &&
+    recordAge !== null &&
+    recordAge * 1000 >= LIVE_SURFACE_STALL_MS;
   const assistKey =
     props.visualAssistance &&
     paintedSurface === surfaceKey &&
     canInteract &&
+    !stalled &&
     !props.projection
       ? JSON.stringify([
           props.apiBase,
@@ -798,14 +812,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     stageBox && frameSize
       ? largestBoxAtAspect(stageBox, frameSize.width / frameSize.height)
       : null;
-
-  // A once-a-second clock for the honest age line, only while it can matter.
-  const [clock, setClock] = useState(() => now());
-  useEffect(() => {
-    if (surface.status !== 'live' && surface.status !== 'reconnecting') return;
-    const timer = setInterval(() => setClock(now()), 1_000);
-    return () => clearInterval(timer);
-  }, [surface.status, now]);
 
   /** Buttons this pointer holds down on the surface, and where it last was. */
   const heldRef = useRef(new Set<LiveSurfacePointerButton>());
@@ -1601,7 +1607,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     enterImmersive,
     exitImmersive,
   ]);
-  const recordAge = secondsAgo(clock, surface.lastActivityAt);
   const frameAge = secondsAgo(clock, surface.lastFrameAt);
   let statusText: string | null = null;
   if (surface.status === 'connecting') statusText = 'Connecting…';
@@ -1619,11 +1624,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     statusText = 'This surface is not available.';
   else if (surface.status === 'denied')
     statusText = 'You do not have permission to view this surface.';
-  else if (
-    surface.status === 'live' &&
-    recordAge !== null &&
-    recordAge * 1000 >= LIVE_SURFACE_STALL_MS
-  )
+  else if (stalled)
     statusText = `The stream has stalled. The frame shown is ${frameAge ?? recordAge} s old.`;
 
   // Video and input are separate channels: a device can keep streaming

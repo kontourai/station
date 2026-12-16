@@ -16,7 +16,9 @@ export function useLiveVoice(
   fail: (message: string) => void,
   pause: () => void,
 ) {
-  const { activeTTS } = useVoiceProviderContext();
+  const { activeSTT, activeTTS } = useVoiceProviderContext();
+  const recording = () =>
+    activeSTT?.state === 'listening' || activeSTT?.state === 'transcribing';
   const token = useRef(Symbol('live conversation')).current;
   const stt = useSTT(token);
   const [listening, setListening] = useState(false);
@@ -53,6 +55,7 @@ export function useLiveVoice(
   function listen(automatic = false) {
     if (
       document.hidden ||
+      recording() ||
       activeTTS?.speaking ||
       !stt.supported ||
       !claimAudio(token)
@@ -95,7 +98,12 @@ export function useLiveVoice(
     if (listening) processSpeech(stt.state, stt.transcript);
   }, [listening, stt.state, stt.transcript]);
   function speak(answer: string) {
-    if (!activeTTS?.isSupported || activeTTS.speaking || !claimAudio(token))
+    if (
+      recording() ||
+      !activeTTS?.isSupported ||
+      activeTTS.speaking ||
+      !claimAudio(token)
+    )
       return stop('Could not start playback.');
     owned.current = true;
     playback.current = 'starting';
@@ -143,6 +151,10 @@ export function useLiveVoice(
     done: stt.stopListening,
     transcribing: stt.state === 'transcribing',
     supported: stt.supported,
+    handsFree:
+      stt.supported &&
+      activeSTT?.id === 'webspeech' &&
+      !!activeTTS?.isSupported,
     playback: !!activeTTS?.isSupported,
   };
 }

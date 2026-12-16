@@ -267,6 +267,7 @@ async function renderLive(
   h: ReturnType<typeof harness>,
   initial = lease(0),
   now?: () => number,
+  visualAssistance?: { projectSlug: string },
 ) {
   render(
     <LiveSurfaceCanvas
@@ -274,6 +275,7 @@ async function renderLive(
       surfaceId={SURFACE}
       label="Browser: example.com"
       transport={h.transport as never}
+      visualAssistance={visualAssistance}
       {...(now ? { now } : {})}
     />,
   );
@@ -1860,7 +1862,11 @@ describe('LiveSurfaceCanvas', () => {
     try {
       const clock = { t: 1_000_000 };
       const h = harness();
-      const stream = await renderLive(h, lease(0), () => clock.t);
+      const stream = await renderLive(h, lease(0), () => clock.t, {
+        projectSlug: 'test',
+      });
+      const ask = () =>
+        screen.queryByRole('button', { name: 'Visual assistance' });
       const tick = async (ms: number) => {
         clock.t += ms;
         await act(async () => {
@@ -1869,6 +1875,9 @@ describe('LiveSurfaceCanvas', () => {
       };
       await tick(11_000);
       expect(screen.queryByText(/stalled/)).toBeNull();
+      await stream.push(stateRecord(lease(0)));
+      await tick(6_000);
+      expect(ask()).not.toBeNull();
       // A large frame arrives slowly: bytes keep coming, no record completes.
       const big = encodeLiveSurfaceRecord({
         kind: 'frame',
@@ -1883,6 +1892,7 @@ describe('LiveSurfaceCanvas', () => {
       // Then nothing at all for 13 s: that is a stall.
       await tick(13_000);
       expect(screen.getByText(/^The stream has stalled\./)).toBeTruthy();
+      expect(ask()).toBeNull();
     } finally {
       vi.useRealTimers();
     }
