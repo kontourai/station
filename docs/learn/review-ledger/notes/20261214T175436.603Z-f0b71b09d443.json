@@ -1,0 +1,453 @@
+{
+  "revision": "7c592cccd3104e03bb9699c0a91217dd9c6a90b3",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked paired import and first-turn context against the Session memory and transcript branches. The reviewed patch is quoted and never restores a checkout or provider cursor.","inputs":["docs/architecture/modules/orchestration.md","src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts","src-server/services/orchestration/conversation-station-handoff.ts","src-server/services/orchestration/conversation-fork.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked direct saved Device resolution, channel and thread preservation, and busy drafts against the Project room follow control.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/services/projects/project-room-continuity.ts","src-server/services/projects/project-room-mirror-journal.ts","src-server/services/projects/project-room-replica.test.ts","src-server/services/projects/project-room-replica.ts","src-ui/src/views/project-page/RoomFollow.tsx","src-ui/src/views/project-page/RoomFollow.test.tsx"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced the Task graph lock, SQLite reservation, whole-archive seal, owner recheck and target receipt. Confirmed there is no grant of provider execution.","inputs":["docs/design/channel-home-authority.md","packages/contracts/src/environment-security.ts","src-server/routes/environments/home-authority-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/execution-target/execution-target-execution.ts","src-server/services/orchestration/__tests__/project-task-room-history.test.ts","src-server/services/orchestration/home-transfer-room-binding.ts","src-server/services/orchestration/home-transfer-room-probe.ts","src-server/services/orchestration/project-task-room-history-worker.ts","src-server/services/orchestration/project-task-room-history.ts","src-server/services/orchestration/project-task-room-replica.ts","src-server/services/orchestration/project-task-room-runtime.ts","src-server/services/orchestration/remote-home-transfer-coordinator.ts","src-server/services/projects/project-room-continuity.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced review from the last completed turn through paired import, receipt-only retry and saved quoted context. The picker requires deliberate inclusion and carries no native Session.","inputs":["docs/design/chat-composer.md","packages/contracts/src/peer-chat.ts","src-server/routes/environments/peer-chat-routes.ts","src-server/services/peers/peer-handoff-checkpoint.ts","src-server/services/peers/peer-conversation-handoff.ts","src-ui/src/components/chat/ConversationHandoff.css","tests/helpers/peer-chat-stations.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that following uses one direct saved Device profile and the verified active mirror. Relay chat placement and credential storage do not change.","inputs":["docs/design/station-connection.md","packages/contracts/src/peer-chat.ts","src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the scoped local and replica byte reads, attachment descriptor validation and repost path. Agent requests still require their own authorization.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/__tests__/task-room-attachments.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the approval roles, scope digest, reservation, source closure and activation retry. Compared the witness setup and status fields with transport and journal behavior. Local process tests do not qualify separate hosts.","inputs":["docs/guides/home-transfer-controller.md","packages/contracts/src/environment-security.ts","src-server/routes/environments/__tests__/remote-home-transfer-decision.test.ts","src-server/routes/environments/home-authority-routes.ts","src-server/routes/environments/home-transfer-room-routes.ts","src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts","src-server/runtime/routes/__tests__/fixtures/project-room-host.ts","src-server/runtime/routes/__tests__/fixtures/project-room-source.ts","src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts","src-server/runtime/routes/__tests__/project-room-continuity.test.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/home-transfer-room-binding.ts","src-server/services/orchestration/home-transfer-room-probe.ts","src-server/services/orchestration/project-task-room-history-worker.ts","src-server/services/orchestration/project-task-room-history.ts","src-server/services/orchestration/project-task-room-replica.ts","src-server/services/orchestration/remote-home-transfer-coordinator.ts","src-server/services/projects/project-room-continuity.ts","src-server/services/projects/project-room-mirror-witness.ts","src-server/services/orchestration/project-task-room-activation.ts","src-server/services/projects/task-transfer-fence.ts","src-server/services/orchestration/project-task-room-replica-files.ts","src-server/services/orchestration/project-task-room-replica-journal.ts","src-server/services/orchestration/project-task-room-replica-memory.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared reviewKey, checkpointDigest and receipt lookup with mounted paired chat routes. Checked mirror status, optional discovery and approval for target activation.","inputs":["docs/reference/api.md","packages/contracts/src/environment-security.ts","packages/contracts/src/peer-chat.ts","src-server/capabilities/__tests__/consumed-capability-flags.test.ts","src-server/routes/chat/conversations.ts","src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts","src-server/routes/environments/peer-chat-routes.ts","src-server/routes/projects/project-room-routes.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-graph-service.ts","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/cli.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["docs/reference/cli.md","packages/cli/src/commands/checkpoints.ts","packages/shared/src/checkpoints.ts","packages/cli/src/__tests__/checkpoints-command.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional activation result and paired patch request and receipt shapes. A successful copy alone confers no execution rights.","inputs":["docs/reference/contracts.md","packages/contracts/src/environment-security.ts","src-server/routes/projects/project-room-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-graph-service.ts","src-ui/src/views/project-page/ProjectRoom.tsx","src-server/capabilities/__tests__/consumed-capability-flag-names.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked personal POSIX enrollment and durable controller storage. Witness enrollment is optional and activation requires separate approval.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the client entry points for previewing patches, verifying handoff receipts and opt-in Project room discovery. Ordinary discovery keeps its original shape.","inputs":["docs/reference/sdk.md","packages/contracts/src/peer-chat.ts","packages/sdk/src/client/execution.ts","packages/sdk/src/client/project-rooms.ts","src-server/routes/projects/project-room-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-graph-service.ts","src-ui/src/views/project-page/ProjectRoom.tsx","packages/sdk/src/client/conversationStationHandoff.ts","packages/sdk/src/client/execution-response.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the paired handoff picker, explicit patch inclusion and retry against the Chromium journey. The user still needs separate checkout synchronization.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts","src-ui/src/__tests__/ConversationStationHandoff.test.tsx","src-ui/src/components/chat-dock/ConversationStationHandoff.tsx","tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Compared the reviewed diff and approval labels with the paired handoff picker. Reviewed context leaves the destination files intact and the restore workflow unchanged.","inputs":["docs/user/workspace-checkpoints.md","packages/cli/src/commands/checkpoints.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/checkpoints/checkpoint-ref-store.ts","src-server/services/checkpoints/turn-checkpoint-capture.ts","src-server/services/checkpoints/checkpoint-index-store.ts","src-server/services/checkpoints/__tests__/turn-checkpoint-capture.test.ts"]},
+
+    {"path":"docs/README.md","note":"Checked that following uses one direct saved Device profile and the verified active mirror. Relay chat placement and credential storage do not change.","inputs":["docs/design/station-connection.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared reviewKey, checkpointDigest and receipt lookup with mounted paired chat routes. Checked mirror status, optional discovery and approval for target activation.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared reviewKey, checkpointDigest and receipt lookup with mounted paired chat routes. Checked mirror status, optional discovery and approval for target activation.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the optional activation result and paired patch request and receipt shapes. A successful copy alone confers no execution rights.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the optional activation result and paired patch request and receipt shapes. A successful copy alone confers no execution rights.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the optional activation result and paired patch request and receipt shapes. A successful copy alone confers no execution rights.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the client entry points for previewing patches, verifying handoff receipts and opt-in Project room discovery. Ordinary discovery keeps its original shape.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the client entry points for previewing patches, verifying handoff receipts and opt-in Project room discovery. Ordinary discovery keeps its original shape.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["packages/cli/src/commands/checkpoints.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["packages/contracts/src/cloud-move.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/peer-chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/peer-chat.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/peer-chat.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/peer-chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/peer-chat.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/peer-chat.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["packages/contracts/src/peer-chat.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the relocation of paired requests and shared response handling. Ordinary execution, deadlines, Station envelope checks and provider turn identity errors keep their existing semantics.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the relocation of paired requests and shared response handling. Ordinary execution, deadlines, Station envelope checks and provider turn identity errors keep their existing semantics.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the relocation of paired requests and shared response handling. Ordinary execution, deadlines, Station envelope checks and provider turn identity errors keep their existing semantics.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the relocation of paired requests and shared response handling. Ordinary execution, deadlines, Station envelope checks and provider turn identity errors keep their existing semantics.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["packages/sdk/src/client/project-rooms.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/__tests__/remote-home-transfer-decision.test.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/environments/home-transfer-room-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/routes/orchestration/__tests__/task-room-attachments.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/__tests__/fixtures/project-room-host.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/__tests__/fixtures/project-room-source.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/__tests__/project-room-continuity.test.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/project-room-mirror-transport.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/project-room-mirror-transport.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/runtime/routes/project-room-mirror-transport.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Compared the runtime mount diff. Only authenticated room continuity, paired import preview and authorized patch reads changed. Browser, terminal, bootstrap, Project membership, SSE, MCP, deployment and other mounts keep their existing guards.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked paired scope coverage for transfer actions. These routes do not grant general orchestration, MCP or terminal permissions.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["src-server/services/checkpoints/checkpoint-ref-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["src-server/services/checkpoints/turn-checkpoint-capture.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified the CLI keeps the original Session identifier while checkpoint paths and Git refs encode colon identifiers. Existing plain IDs keep their paths.","inputs":["src-server/services/checkpoints/turn-checkpoint-capture.ts"]},
+
+    {"path":"docs/architecture.md","note":"Verified that providers using Station memory receive only the extra reviewed context alongside their normal history. Admission, provider selection and isolated run behavior do not change.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that providers using Station memory receive only the extra reviewed context alongside their normal history. Admission, provider selection and isolated run behavior do not change.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Verified that providers using Station memory receive only the extra reviewed context alongside their normal history. Admission, provider selection and isolated run behavior do not change.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Verified that providers using Station memory receive only the extra reviewed context alongside their normal history. Admission, provider selection and isolated run behavior do not change.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Verified that providers using Station memory receive only the extra reviewed context alongside their normal history. Admission, provider selection and isolated run behavior do not change.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/__tests__/project-task-room-history.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/services/orchestration/conversation-fork-context.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/services/orchestration/conversation-fork-context.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/services/orchestration/conversation-fork-context.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-server/services/orchestration/conversation-station-handoff.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Traced the existing database handle to scoped replica attachment capture and reads. Ledger writes, placement and event projection are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/home-transfer-room-binding.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/home-transfer-room-binding.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/home-transfer-room-probe.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/home-transfer-room-probe.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history-worker.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-replica.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-replica.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/live-work-session.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/remote-home-transfer-coordinator.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/orchestration/remote-home-transfer-coordinator.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/services/projects/project-room-continuity.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/services/projects/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/services/projects/project-room-continuity.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/services/projects/project-room-mirror-journal.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/services/projects/project-room-replica.test.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-server/services/projects/project-room-replica.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked one standalone Task against the graph reservation, archive, edit history, attachments and exact activation receipt. Source writes stay fenced. General placement, execution, workspace and membership contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped topics from their canonical owners and checked the bundle. Topic access and retrieval contracts are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-ui/src/__tests__/ConversationStationHandoff.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified the mirror and follow boundaries. Witness grants bind a ticket, version and digest. Follow checks both discovery reads and the live stream sequence. A verified active target is required for opt-in follow. Existing room membership and ordinary reads retain their authority.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the optional paired checkpoint capability and digest against review, import, quoted context and retry. Plain text continuation stays available. Scope, terminal access and unrelated capability negotiation are unchanged.","inputs":["tests/station-conversation-handoff.spec.ts"]}
+  ]
+}

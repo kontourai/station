@@ -217,10 +217,11 @@ receipt and its stored digest; callers receive no SQLite or receipt-list access.
 The [controller guide](../../guides/home-transfer-controller.md) owns setup,
 private integration contracts, recovery limits, and reproducible checks.
 The [Task replica](../../../src-server/services/orchestration/project-task-room-replica.ts)
-copies retained history, receipts and document snapshots under separate
-time-limited operator approvals. The source and imported copy both stay sealed.
-Production control-session transport, operator reconciliation transport,
-provider admission and Task target activation
+reserves an empty destination and copies retained history, receipts, Task
+memory, document revisions and linked files under time-limited operator
+approvals. A separate target approval lets the controller open that verified
+copy for edits while the source stays sealed. Production control-session
+transport, operator reconciliation transport and provider admission
 remain integration requirements under the
 [channel home authority design](../../design/channel-home-authority.md).
 

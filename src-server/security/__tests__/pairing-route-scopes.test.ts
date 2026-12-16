@@ -280,6 +280,23 @@ test('terminal ticket mint requires at least terminal observe and refuses person
 });
 
 describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () => {
+  test('keeps only the operator setup leaves outside the paired replica protocol', () => {
+    const path = '/api/home-authority/project-rooms/setup/studio/project';
+    for (const method of ['GET', 'POST']) {
+      expect(matchPairingScopeRule(method, path)).toMatchObject({
+        scope: 'access:manage',
+        personalTokens: 'refused',
+      });
+      expect(requiredPairingScope(method, `${path}/child`)).toBe(
+        'home:transfer',
+      );
+    }
+    expect(requiredPairingScope('DELETE', path)).toBe('home:transfer');
+    expect(
+      requiredPairingScope('POST', '/api/home-authority/project-rooms/standby'),
+    ).toBe('home:transfer');
+  });
+
   test('separates replica approval from paired participation', () => {
     expect(
       requiredPairingScope(
@@ -287,12 +304,15 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
         '/api/home-authority/rooms/task/replica-approval',
       ),
     ).toBe('access:manage');
-    expect(
-      requiredPairingScope(
-        'POST',
-        '/api/home-authority/rooms/task/replica-import',
-      ),
-    ).toBe('home:transfer');
+    for (const path of [
+      'rooms/task/replica-import',
+      'rooms/task/replica-activate',
+      'transfers/operation/activate',
+    ]) {
+      expect(requiredPairingScope('POST', `/api/home-authority/${path}`)).toBe(
+        'home:transfer',
+      );
+    }
   });
 
   test('reserves the entire home-authority family for explicit home-transfer grants', () => {

@@ -4285,7 +4285,11 @@ station home reset --confirm --if-incompatible --base="$HOME/.station/instances/
 
 ### `checkpoints`
 
-Local diagnostics for workspace checkpoints (station#2802). Checkpoint
+Local diagnostics for workspace checkpoints (station#2802). Pass the Session
+ID as shown in Station, for example `--thread=agent:timestamp`. Station encodes
+Session IDs containing colons only in storage paths and Git references.
+
+Checkpoint
 commits are pinned inside a project's own `.git` object database by their
 reflogs, and `git gc` deliberately cannot reclaim them for
 `gc.reflogExpire` days (default 90) — without this command a `.git` grown

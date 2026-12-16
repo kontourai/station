@@ -27,6 +27,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // import in src-server/routes/chat/conversations.ts. Hosted deployments
   // withdraw it: see servesConversationStationHandoff.
   conversationStationHandoff: true,
+  conversationStationCheckpoint: true,
   childWorkSteering: true,
   // The personal Station serves these routes when its Session groups preview is enabled.
   cliSessionGroups: true,
@@ -385,6 +386,9 @@ const DEPLOYMENT_SERVED_FLAGS: Readonly<
   delegationLocalConversationV1: (deployment) => !deployment.hosted,
   delegationAttemptSettlement: (deployment) => !deployment.hosted,
   conversationStationHandoff: servesConversationStationHandoff,
+  conversationStationCheckpoint: (deployment) =>
+    servesConversationStationHandoff(deployment) &&
+    deployment.peerChatEnabled === true,
   sessionInventoryInputRead: servesSessionInventoryInputRead,
   webPushNotifications: servesWebPushNotifications,
   connectionRoutes: servesConnectionRoutes,
