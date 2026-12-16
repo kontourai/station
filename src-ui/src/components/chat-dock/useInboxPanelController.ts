@@ -33,7 +33,7 @@ import type { InboxReviewTarget } from '../../views/task-workspace/review/review
 import { moveFocusBeforeRemovingInboxRow } from './ChatDockInboxRows';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissActions } from './inbox-dismissals';
-import { useInboxGroups } from './useInboxGroups';
+import { useFilteredInboxGroups } from './useFilteredInboxGroups';
 import { useChangeWorkSnooze } from './useWorkSnoozes';
 
 export {
@@ -88,7 +88,12 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   }, [items, workFacts, now, namespace]);
   const [query, setQuery] = useState('');
   const scope = useInboxScope(items, now, workFacts);
-  const inboxGroups = useInboxGroups(scope.items, now, workFacts, query);
+  const { groups: inboxGroups, rowFacts } = useFilteredInboxGroups(
+    scope.items,
+    now,
+    workFacts,
+    query,
+  );
   const unfilteredGroups = useMemo(() => {
     if (scope.pullRequestFilter !== 'priority') return inboxGroups;
     const states = ['failing', 'awaiting-review', 'ready', 'merged'] as const;
@@ -355,6 +360,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     activate,
     cancelActivation: invalidate,
     unfilteredGroups,
+    rowFacts,
     notice: dismissals.notice,
     dismissSelected: dismissals.dismissSelected,
     restore: dismissals.restore,

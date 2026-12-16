@@ -2515,7 +2515,12 @@ export class ConversationLineage {
 
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
-    options: { limit: number; cursor?: string; agentSlug?: string },
+    options: {
+      limit: number;
+      cursor?: string;
+      agentSlug?: string;
+      signal?: AbortSignal;
+    },
   ): Promise<ConversationHistoryPage> {
     if (!this.deps.conversationHistoryReader) {
       return { items: [], hasMore: false };

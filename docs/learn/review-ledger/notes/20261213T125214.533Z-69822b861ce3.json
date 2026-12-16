@@ -1,0 +1,31 @@
+{
+  "revision": "2a782f072e780f75468cac14366518bd949dbe68",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the desktop and mobile controller and the chat palette to their shared query hook. The preview still gates linked matches on loaded chats, with the matching link first. The history search and Station authority boundaries are unchanged. The focused Inbox and palette tests passed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/useInboxGroups.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/components/chat-dock/useFilteredInboxGroups.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the desktop and mobile controller and the chat palette to their shared query hook. The preview still gates linked matches on loaded chats, with the matching link first. The history search and Station authority boundaries are unchanged. The focused Inbox and palette tests passed.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/useInboxGroups.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/components/chat-dock/useFilteredInboxGroups.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the grouped badges, dismissal handling and shelf window. Home counts use unfiltered items. A nonblank panel query still includes dismissed rows and expands older results. No placement or responsive changes. The badge and dismissal tests passed.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the grouped badges, dismissal handling and shelf window. Home counts use unfiltered items. A nonblank panel query still includes dismissed rows and expands older results. No placement or responsive changes. The badge and dismissal tests passed.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the grouped badges, dismissal handling and shelf window. Home counts use unfiltered items. A nonblank panel query still includes dismissed rows and expands older results. No placement or responsive changes. The badge and dismissal tests passed.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the grouped badges, dismissal handling and shelf window. Home counts use unfiltered items. A nonblank panel query still includes dismissed rows and expands older results. No placement or responsive changes. The badge and dismissal tests passed.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed both Inbox shells against the shared controller. Filtering uses the same scoped items, work facts and query. No activation, Station identity, authority or snooze policy changed. The controller tests and conversation boundary gate passed.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed both Inbox shells against the shared controller. Filtering uses the same scoped items, work facts and query. No activation, Station identity, authority or snooze policy changed. The controller tests and conversation boundary gate passed.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed both Inbox shells against the shared controller. Filtering uses the same scoped items, work facts and query. No activation, Station identity, authority or snooze policy changed. The controller tests and conversation boundary gate passed.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed both Inbox shells against the shared controller. Filtering uses the same scoped items, work facts and query. No activation, Station identity, authority or snooze policy changed. The controller tests and conversation boundary gate passed.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed both Inbox shells against the shared controller. Filtering uses the same scoped items, work facts and query. No activation, Station identity, authority or snooze policy changed. The controller tests and conversation boundary gate passed.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The chat palette calls the shared query hook with the same scope. It still shows matched row facts while preserving other linked requests. Verified with the multi-link palette test.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The chat palette calls the shared query hook with the same scope. It still shows matched row facts while preserving other linked requests. Verified with the multi-link palette test.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "f5dcfb9d3179caf009c11010672ad6a06f414e48",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Checked the workspace release instructions and historical CLI proposal against Changesets configuration and the release planner. Disabling optional Markdown formatting leaves workspace membership, fixed groups, changelog generation, version planning and publishing rules unchanged.","inputs":[".changeset/config.json"]},
+
+    {"path":"docs/design/cli-product.md","note":"Checked the workspace release instructions and historical CLI proposal against Changesets configuration and the release planner. Disabling optional Markdown formatting leaves workspace membership, fixed groups, changelog generation, version planning and publishing rules unchanged.","inputs":[".changeset/config.json"]}
+  ]
+}

@@ -6,6 +6,7 @@ export function inertInstallTimeout(
 export function check(options?: {
   cwd?: string;
   bootstrap?: boolean;
+  frozen?: boolean;
   /** Test-only override of the committed allowlist policy. */
   allowlist?: unknown;
 }): unknown;

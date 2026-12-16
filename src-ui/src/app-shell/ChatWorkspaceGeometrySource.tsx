@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect, useMemo, useState } from 'react';
 import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
+import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import {
   type ChatWorkspacePreview,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -14,13 +15,16 @@ const SIDEBAR_WIDTH = 216;
 
 export default function ChatWorkspaceGeometrySource({
   root,
+  book,
   onGeometry,
 }: {
+  book: { start: number; end: number } | null;
   root: RefObject<HTMLElement | null>;
   onGeometry: (geometry: ChatWorkspacePreview) => void;
 }) {
   const regions = useRegionModelOptional()?.regions;
   const settings = useDeviceSettings();
+  const touch = useCoarsePointer();
   const [width, setWidth] = useState(() => window.innerWidth);
   useLayoutEffect(() => {
     const element = root.current;
@@ -38,9 +42,28 @@ export default function ChatWorkspaceGeometrySource({
   const geometry = useMemo(
     () =>
       regions
-        ? resolveChatWorkspaceGeometry(width, regions, settings)
+        ? {
+            ...resolveChatWorkspaceGeometry(
+              width,
+              regions,
+              settings,
+              !!book ||
+                (touch &&
+                  regions.bottom.visible &&
+                  regions.bottom.maximized &&
+                  width < 1024),
+            ),
+            // Either side may carry the tool rail. The chat list can fold
+            // away while the reader and a review pane stay open.
+            bookPanels:
+              !!book &&
+              book.start >= 320 + RAIL_WIDTH &&
+              book.end >= 320 + RAIL_WIDTH &&
+              !regions.left.visible &&
+              !regions.right.visible,
+          }
         : { ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true },
-    [width, regions, settings],
+    [width, regions, settings, book, touch],
   );
   useLayoutEffect(() => onGeometry(geometry), [geometry, onGeometry]);
   return null;
@@ -55,6 +78,7 @@ export function resolveChatWorkspaceGeometry(
     projectSidebarWidth: number | null;
     projectSidebarCollapsed: boolean;
   },
+  preferRail = false,
 ): ChatWorkspacePreview {
   const savedSidebarWidth = Math.min(
     settings.projectSidebarWidth ?? SIDEBAR_WIDTH,
@@ -72,7 +96,8 @@ export function resolveChatWorkspaceGeometry(
     center < MIN_CENTER_WIDTH && right.visible && !right.maximized;
   if (foldRight) center += rightMinimum - RAIL_WIDTH;
   const foldSidebar =
-    center < MIN_CENTER_WIDTH && !settings.projectSidebarCollapsed;
+    (preferRail || center < MIN_CENTER_WIDTH) &&
+    !settings.projectSidebarCollapsed;
   if (foldSidebar) center += sidebarWidth - RAIL_WIDTH;
   const workspaceWidth = width - (foldSidebar ? RAIL_WIDTH : sidebarWidth);
   const sideBudget = workspaceWidth - MIN_CENTER_WIDTH;

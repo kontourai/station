@@ -1,0 +1,19 @@
+{
+  "revision": "937328a60f2983c79bcac2ddda449f678961207b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified per-key retention of a pre-dispatch frame and six following frames. The pixel check still rejects a missing echo before the next key. The storage cap, timestamp check and distinct windows bound the probe without crediting a later image.","inputs":["docs/guides/testing.md","tests/helpers/composer-echo.ts","tests/helpers/five-stream-typing.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the updated frame-window limit against verification and agent guidance. Only the opt-in five-stream workload changes. Selection, qualification, fixture ownership and gallery guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the updated frame-window limit against verification and agent guidance. Only the opt-in five-stream workload changes. Selection, qualification, fixture ownership and gallery guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the updated frame-window limit against verification and agent guidance. Only the opt-in five-stream workload changes. Selection, qualification, fixture ownership and gallery guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the updated frame-window limit against verification and agent guidance. Only the opt-in five-stream workload changes. Selection, qualification, fixture ownership and gallery guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the updated frame-window limit against verification and agent guidance. Only the opt-in five-stream workload changes. Selection, qualification, fixture ownership and gallery guidance remain accurate.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the updated frame-window limit against verification and agent guidance. Only the opt-in five-stream workload changes. Selection, qualification, fixture ownership and gallery guidance remain accurate.","inputs":["docs/guides/testing.md"]}
+  ]
+}

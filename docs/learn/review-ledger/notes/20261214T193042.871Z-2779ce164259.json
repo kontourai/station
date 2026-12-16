@@ -1,0 +1,233 @@
+{
+  "revision": "195708d585d6faad17e218f2200900ae6e447717",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Compared the standard Coding threshold to useCodingWide and the preview geometry. Documented the Book exception and retained tool ownership. Chromium exercised a Diff beside a draft and the return to a drill-in.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/chat.css","src-ui/src/index.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked ChatInputArea actions, user font floor and chat body layout against the composer guide. Updated wide touch access to Saved drafts and Clear message. The Chromium chat journey preserved the selection through posture changes.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat-dock/ChatDockInboxPanel.css","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/chat.css","src-ui/src/index.css","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced fold sources, element measurements, split thresholds, fallback and preview gating through App, Coding, Chat, dialog and terminal. The Chromium chat and diff journeys and keyboard geometry probes exercised these layouts. No physical device qualification.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/chat.css","src-ui/src/components/control-surfaces.css","src-ui/src/index.css","src-ui/src/main.tsx","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked iOS plugin precedence, delayed native startup, web posture fallback and Safari 27.1 experimental API availability. No changes to the native bridge, capabilities or permissions.","inputs":["docs/design/native-capabilities.md"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the existing Chat workspace preview from settings to the Book and Laptop layouts. The preview scope, default and saved settings are unchanged. Checked both app journeys in Chromium.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked the terminal references against the writable-only touch key strip and Laptop layout. Session lifecycle, authorization, ownership and transport remain unchanged.","inputs":["src-ui/src/components/coding-layout/TerminalPanel.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the terminal references against the writable-only touch key strip and Laptop layout. Session lifecycle, authorization, ownership and transport remain unchanged.","inputs":["src-ui/src/components/coding-layout/TerminalPanel.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed layout and rendering references against the split transcript, keyboard fallback and touch padding. The transcript data, shipping controls and connection behavior are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed layout and rendering references against the split transcript, keyboard fallback and touch padding. The transcript data, shipping controls and connection behavior are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed layout and rendering references against the split transcript, keyboard fallback and touch padding. The transcript data, shipping controls and connection behavior are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed layout and rendering references against the split transcript, keyboard fallback and touch padding. The transcript data, shipping controls and connection behavior are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed layout and rendering references against the split transcript, keyboard fallback and touch padding. The transcript data, shipping controls and connection behavior are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed layout and rendering references against the split transcript, keyboard fallback and touch padding. The transcript data, shipping controls and connection behavior are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked cited shell responsibilities against the new main-column geometry. The preview still gates workspace behavior. Route ownership, shortcuts, notification registration and startup gates are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked cited shell responsibilities against the new main-column geometry. The preview still gates workspace behavior. Route ownership, shortcuts, notification registration and startup gates are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked cited shell responsibilities against the new main-column geometry. The preview still gates workspace behavior. Route ownership, shortcuts, notification registration and startup gates are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked cited shell responsibilities against the new main-column geometry. The preview still gates workspace behavior. Route ownership, shortcuts, notification registration and startup gates are unchanged.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked bootstrap references against deferred fold detection. Existing route mounting, connection, native adapter, plugin, theme and environment boundaries retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared cited chat and pane flows with element measurement and focus preservation during resize. No changes to session routing, history, plugin behavior, shortcuts or persistence contracts.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed the cited controls and historical captures against the touch floor relocation. Narrow screens keep the 44px target and editable field floor. Fine-pointer desktop defaults and captured workflows remain relevant. Existing images are historical and were not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked draft actions, touch menu grouping and status placement. Message history, send and saved draft semantics are unchanged.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked draft actions, touch menu grouping and status placement. Message history, send and saved draft semantics are unchanged.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed typography and motion references against the 44px coarse-pointer floor. The control size token is reused and desktop density, theme colors and motion tokens are unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed typography and motion references against the 44px coarse-pointer floor. The control size token is reused and desktop density, theme colors and motion tokens are unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed typography and motion references against the 44px coarse-pointer floor. The control size token is reused and desktop density, theme colors and motion tokens are unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed typography and motion references against the 44px coarse-pointer floor. The control size token is reused and desktop density, theme colors and motion tokens are unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed typography and motion references against the 44px coarse-pointer floor. The control size token is reused and desktop density, theme colors and motion tokens are unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The palette still provides the same command entry. A folded toolbar uses the compact glyph and a wide touch display keeps the target floor. Historical desktop measurements are still scoped to their original revision.","inputs":["src-ui/src/components/header/Header.css"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The palette still provides the same command entry. A folded toolbar uses the compact glyph and a wide touch display keeps the target floor. Historical desktop measurements are still scoped to their original revision.","inputs":["src-ui/src/components/header/Header.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared dialog and overlay contract. A panel can move off a crease while keeping portal, modal history, return focus and full scrim behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the shared dialog and overlay contract. A panel can move off a crease while keeping portal, modal history, return focus and full scrim behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the shared dialog and overlay contract. A panel can move off a crease while keeping portal, modal history, return focus and full scrim behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared dialog and overlay contract. A panel can move off a crease while keeping portal, modal history, return focus and full scrim behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared dialog and overlay contract. A panel can move off a crease while keeping portal, modal history, return focus and full scrim behavior.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

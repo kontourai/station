@@ -93,6 +93,7 @@ const RETRY_AFTER_MAX_MS = 60 * 60_000;
 type BufferedEvent = ProductTelemetryObservation;
 
 interface UsageTelemetryServiceOptions {
+  installationPreview?: import('./feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   pluginTelemetry?: PluginTelemetryCatalogOptions;
   homeDir: string;
   appConfig: AppConfig;
@@ -316,6 +317,10 @@ export class UsageTelemetryService {
         channel: provenance?.channel,
         configuration: () => this.resolvedConfiguration(),
         operatorEndpoint: () => this.endpoint,
+        installationPreview:
+          env.CI || env.NODE_ENV === 'test'
+            ? undefined
+            : options.installationPreview,
         facts: options.dailyFacts,
         usage: options.dailyUsage,
         fetch: this.fetchImpl,
@@ -394,6 +399,9 @@ export class UsageTelemetryService {
             : this.author?.hasCurrentDisclosureReceipt,
       },
     );
+  }
+  get installationAnalytics() {
+    return this.publishers.installations;
   }
   async outbox(publisher?: TelemetryPublisherId) {
     await this.flushDropped();
@@ -975,12 +983,25 @@ export class UsageTelemetryService {
     const resolved = this.resolvedConfiguration();
     const pluginStatuses = await this.pluginPublishers?.status();
     const daily = this.publishers.local.dailySnapshot();
+    const installation = this.installationAnalytics?.status();
     return {
       ...resolved,
       /** This host takes a choice and its receipts in one request (`telemetryConsent`). */
       bundledConsent: true as const,
       publishers: {
         ...resolved.publishers,
+        ...(installation?.available || installation?.enrolled
+          ? {
+              kontour: {
+                ...resolved.publishers.kontour,
+                installationManagement: installation.active
+                  ? ('active' as const)
+                  : installation.enrolled
+                    ? ('paused' as const)
+                    : ('available' as const),
+              },
+            }
+          : {}),
         ...Object.fromEntries(
           Object.entries(pluginStatuses ?? {}).map(([id, state]) => [
             id,
@@ -1399,6 +1420,12 @@ export class UsageTelemetryService {
     occurredAt: string,
     epoch: number,
   ): Promise<void> {
+    // Freeze eligibility and the day at admission. Only a validated outcome
+    // can invoke the writer, which rechecks the same consent under its lock.
+    const recordTurn =
+      this.publisher === 'operator' && event === 'engine_turn'
+        ? this.installationAnalytics?.captureTurn()
+        : undefined;
     if (!this.hasCurrentDisclosureReceipt) await this.loadDisclosureReceipt();
     try {
       assertUsageTelemetryInventoryContract(
@@ -1411,6 +1438,14 @@ export class UsageTelemetryService {
       this.rejectInventoryDrift(error);
       return;
     }
+    if (
+      recordTurn &&
+      'outcome' in properties &&
+      (properties.outcome === 'completed' ||
+        properties.outcome === 'failed' ||
+        properties.outcome === 'aborted')
+    )
+      await recordTurn(properties.outcome);
     // Lite projects validated activity and maps its own build version at send time.
     if (this.publisher === 'operator')
       await this.publishers.observe(event, properties);

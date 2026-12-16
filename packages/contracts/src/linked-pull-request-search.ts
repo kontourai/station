@@ -1,4 +1,4 @@
-import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
+import type { ConversationPullRequestLinkObservation } from './conversation-pull-request-links.js';
 
 /**
  * A query that names one pull request: `5593`, `#5593`, `owner/repo#5593`,
@@ -28,24 +28,24 @@ export function parsePullRequestQuery(
   if (qualified)
     return { owner: qualified[1]!, name: qualified[2]!, ref: qualified[3]! };
   if (!/^https?:\/\//i.test(text)) return null;
-  let url: URL;
   try {
-    url = new URL(text);
+    const url = new URL(text);
+    const path = URL_PATH.exec(url.pathname);
+    if (!path) return null;
+    return {
+      host: url.host,
+      owner: decodeURIComponent(path[1]!),
+      name: decodeURIComponent(path[2]!),
+      ref: path[3]!,
+    };
   } catch {
+    // A pasted URL may contain an incomplete percent escape.
     return null;
   }
-  const path = URL_PATH.exec(url.pathname);
-  if (!path) return null;
-  return {
-    host: url.host,
-    owner: decodeURIComponent(path[1]!),
-    name: decodeURIComponent(path[2]!),
-    ref: path[3]!,
-  };
 }
 
 const same = (left: string, right: string) =>
-  left.toLocaleLowerCase() === right.toLocaleLowerCase();
+  left.toLowerCase() === right.toLowerCase();
 
 /**
  * The linked pull requests a query names, in link order. A reference query
@@ -67,65 +67,11 @@ export function matchLinkedPullRequests(
         (!reference.owner || same(link.repository.owner, reference.owner)) &&
         (!reference.name || same(link.repository.name, reference.name)),
     );
-  const words = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
+  const words = query.trim().toLowerCase().split(/\s+/u).filter(Boolean);
   if (!words.length || words.join(' ').length < 2) return [];
   return links.filter((link) => {
     if (link.status.state !== 'current') return false;
-    const title = link.status.title.toLocaleLowerCase();
+    const title = link.status.title.toLowerCase();
     return words.every((word) => title.includes(word));
   });
-}
-
-export type LinkedPullRequestVisualState =
-  | 'open'
-  | 'draft'
-  | 'merged'
-  | 'closed'
-  | 'unknown';
-
-export function linkedPullRequestVisualState(
-  link: ConversationPullRequestLinkObservation,
-): LinkedPullRequestVisualState {
-  if (link.status.state !== 'current') return 'unknown';
-  const state = link.status.pullRequestState.toUpperCase();
-  if (state === 'MERGED') return 'merged';
-  if (state === 'CLOSED') return 'closed';
-  if (link.status.isDraft) return 'draft';
-  if (state === 'OPEN') return 'open';
-  return 'unknown';
-}
-
-const STATE_LABEL: Record<LinkedPullRequestVisualState, string> = {
-  open: 'Open',
-  draft: 'Draft',
-  merged: 'Merged',
-  closed: 'Closed',
-  unknown: 'Status unavailable',
-};
-
-const CHECKS_LABEL = {
-  passing: 'checks passing',
-  failing: 'checks failing',
-  pending: 'checks pending',
-  'awaiting-approval': 'checks need approval',
-} as const;
-
-/** One spoken/tooltip line: "#5593 Pin actions · owner/repo · Open, checks failing". */
-export function linkedPullRequestDescription(
-  link: ConversationPullRequestLinkObservation,
-): string {
-  const status = link.status.state === 'current' ? link.status : undefined;
-  const state = [
-    STATE_LABEL[linkedPullRequestVisualState(link)],
-    status?.checks && status.pullRequestState === 'OPEN'
-      ? CHECKS_LABEL[status.checks]
-      : undefined,
-  ]
-    .filter(Boolean)
-    .join(', ');
-  return [
-    [`#${link.ref}`, status?.title].filter(Boolean).join(' '),
-    `${link.repository.owner}/${link.repository.name}`,
-    state,
-  ].join(' · ');
 }

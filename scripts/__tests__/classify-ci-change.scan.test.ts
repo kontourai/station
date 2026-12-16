@@ -60,6 +60,7 @@ describe('desktop Rust relevance for the Windows PR floor', () => {
     // Pin the discovery itself, so a regex that stops matching cannot turn
     // this into a loop over nothing.
     expect([...outside].sort()).toEqual([
+      'config/portable-server-node-runtime.json',
       'package.json',
       'packages/cli/src/commands/profile-store.ts',
       'patches/android-native-keyring-store/Cargo.toml',

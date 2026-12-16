@@ -1,15 +1,5 @@
-/**
- * #5092: the conversation history list built each row's summary with the
- * "is `cwd` a folder Station made for the chat" check resolving the runtime
- * home per row. Admission walks every path component with `lstat`/`realpath`,
- * so one list request cost one filesystem walk per record. `list()` now
- * admits the home at most once per request and hands a reader to each row's
- * summary, the same seam #5091 (#5050) gave the session read model.
- *
- * Real EventStore and ConversationHistoryReadService; the admission resolver
- * is spied at its package boundary and still runs for real, and the summary
- * builder is wrapped (not replaced) so each row's classification is observed.
- */
+// #5092. History has no cwd classification on the wire. It must avoid the
+// filesystem walk even when full Session summaries classify the same rows.
 import { join } from 'node:path';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { resolveAdmittedRuntimeHome } from '@kontourai/station-shared/runtime-path-resolver';
@@ -28,17 +18,6 @@ vi.mock('@kontourai/station-shared/runtime-path-resolver', async (load) => {
   return {
     ...actual,
     resolveAdmittedRuntimeHome: vi.fn(actual.resolveAdmittedRuntimeHome),
-  };
-});
-
-vi.mock('../orchestration-session-state.js', async (load) => {
-  const actual =
-    await load<typeof import('../orchestration-session-state.js')>();
-  return {
-    ...actual,
-    buildOrchestrationSessionSummary: vi.fn(
-      actual.buildOrchestrationSessionSummary,
-    ),
   };
 });
 
@@ -107,50 +86,50 @@ function world(count: number) {
       observedAt,
     }),
   });
-  return { reader, expected };
+  return { reader, expected, store };
 }
 
-/** Runtime-home admissions, and each row's classification, for one list request. */
 async function listRequest(reader: ConversationHistoryReadService) {
   const admit = vi.mocked(resolveAdmittedRuntimeHome);
-  const build = vi.mocked(buildOrchestrationSessionSummary);
   admit.mockClear();
-  build.mockClear();
   const page = await reader.list({
     authority: sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
     limit: 100,
   });
-  const managed = new Map(
-    build.mock.results.map((result) => {
-      const summary = result.value as ReturnType<
-        typeof buildOrchestrationSessionSummary
-      >;
-      return [summary.threadId, summary.cwdManagedWorkspace === true] as const;
-    }),
-  );
-  return { page, managed, admissions: admit.mock.calls.length };
+  expect(admit).not.toHaveBeenCalled();
+  return page;
 }
 
 describe('conversation history runtime-home admission (#5092)', () => {
-  test('a list request admits the runtime home once, however many records it lists', async () => {
-    const small = await listRequest(world(2).reader);
-    const large = await listRequest(world(60).reader);
-    expect(small.page.items).toHaveLength(3);
-    expect(large.page.items).toHaveLength(61);
-    expect(large.managed.size).toBe(61);
-    expect(large.admissions).toBe(1);
-    expect(small.admissions).toBe(large.admissions);
+  test('small, large and repeated requests skip runtime-home admission', async () => {
+    expect((await listRequest(world(2).reader)).items).toHaveLength(3);
+    const { reader } = world(60);
+    const first = await listRequest(reader);
+    expect(first.items).toHaveLength(61);
+    expect((await listRequest(reader)).items).toEqual(first.items);
   });
 
-  test('a later list request admits the home again rather than reusing an earlier answer', async () => {
-    const { reader } = world(4);
-    expect((await listRequest(reader)).admissions).toBe(1);
-    expect((await listRequest(reader)).admissions).toBe(1);
-  });
-
-  test('scratch-root and outside records keep their classification', async () => {
-    const { reader, expected } = world(6);
-    const { managed } = await listRequest(reader);
+  test('full summaries still classify scratch and outside folders for the same Sessions', async () => {
+    const { reader, expected, store } = world(6);
+    const page = await listRequest(reader);
+    const managed = new Map(
+      page.items.map((item) => {
+        const summary = buildOrchestrationSessionSummary({
+          persisted: store.readSessionByThread(item.id),
+          events: store.listEvents(item.id).map((event) => event.payload),
+          answerability: {
+            threadAttachment: 'detached',
+            providerRegistered: true,
+            observedBy: 'test',
+            observedAt: item.updatedAt,
+          },
+        });
+        expect(item).not.toHaveProperty('cwd');
+        expect(item).not.toHaveProperty('cwdManagedWorkspace');
+        expect(item.lifecycleState).toBe(summary.lifecycleState);
+        return [summary.threadId, summary.cwdManagedWorkspace === true];
+      }),
+    );
     expect(managed).toEqual(new Map([...expected, ['no-cwd', false]]));
     expect([...expected.values()]).toContain(true);
     expect([...expected.values()]).toContain(false);
