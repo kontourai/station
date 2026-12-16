@@ -1,0 +1,7 @@
+{
+  "revision": "f543f8bc494cfbff47f1cb149ef0a667b1460032",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Compared Dashboard, Customize and linked pull request actions with the Orbit guidance. Moving Refresh to the heading and separating shortcuts from Customize leaves the saved card layout and draft review flow unchanged. Verified heading and body alignment in both themes and at enlarged text sizes.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/OrbitDashboard.tsx","src-ui/src/views/standing-agents/OrbitPullRequests.tsx"]}
+  ]
+}
