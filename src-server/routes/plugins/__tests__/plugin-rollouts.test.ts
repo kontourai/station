@@ -186,12 +186,8 @@ async function fixture() {
     },
   })!;
   const mounted = withOperatorPrincipal(app);
-  const request = async (
-    body: object,
-    status = 200,
-    path = '/drops/releases',
-  ) => {
-    const response = await mounted.request(path, {
+  const request = async (body: object, status = 200) => {
+    const response = await mounted.request(`/drops/releases`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -237,6 +233,7 @@ async function fixture() {
     const digest = write('1.1.0');
     return {
       flags,
+      mounted,
       request,
       read,
       send,
@@ -270,7 +267,9 @@ test('the live preview, operator and policy gates protect real installation, pub
     await f.save({ channel: 'development' }, 409);
     await f.save();
     await f.request({ action: 'forget', revision: 'initial' }, 409);
-    await f.request({}, 409, '/drops/update');
+    expect(
+      (await f.mounted.request('/drops/update', { method: 'POST' })).status,
+    ).toBe(409);
     const scope = f.capture().revision.dataScope;
     f.flags.busy = true;
     await f.manager.tick();

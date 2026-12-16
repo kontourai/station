@@ -133,7 +133,7 @@ test('settings, confirmations, check, apply, restore and removal use the display
 test('unsupported hosts offer retry, development disallows automatic installs and drafts can be discarded', async () => {
   fetch.mockResolvedValueOnce(new Response(null, { status: 404 }));
   mount();
-  await screen.findByText('Couldn’t load updates');
+  await screen.findByText("Couldn't load updates");
   reply(initial);
   await click('Retry');
   fireEvent.click(

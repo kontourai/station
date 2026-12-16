@@ -3,9 +3,12 @@ import type {
   PluginUpdateView,
 } from '@kontourai/station-contracts/plugin';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
+import { Field, Select } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { ErrorState, Skeleton } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -37,6 +40,7 @@ export default function PluginUpdates(props: Props) {
 
 function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
   const client = useQueryClient();
+  const prefix = useId();
   const queryKey = ['plugin-update-settings', host.authorityKey, name];
   const [draft, setDraft] = useState<PluginUpdateView>();
   const [confirm, setConfirm] = useState<
@@ -59,7 +63,9 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
     );
     const result = await response.json().catch(() => null);
     if (response.status === 404)
-      throw new Error('Enable Plugin updates on a current personal Station.');
+      throw new Error(
+        'Enable the plugin updates preview on a current personal Station.',
+      );
     if (!response.ok || !result?.success)
       throw new Error(result?.error ?? 'Could not read update settings.');
     return result.data;
@@ -89,7 +95,7 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
   if (!saved)
     return query.isError ? (
       <ErrorState
-        title="Couldn’t load updates"
+        title="Couldn't load updates"
         description={userFacingErrorMessage(query.error)}
         onRetry={() => void query.refetch()}
         retrying={query.isFetching}
@@ -123,9 +129,9 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
     options: Record<string, string>,
     update: (value: string) => void,
   ) => (
-    <label className="plugins__setting-field">
-      <span className="plugins__setting-label">{label}</span>
-      <select
+    <Field label={label} htmlFor={prefix + label.replaceAll(' ', '-')}>
+      <Select
+        id={prefix + label.replaceAll(' ', '-')}
         className="plugins__setting-input"
         value={value}
         disabled={busy || !!confirm}
@@ -136,17 +142,17 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
             {text}
           </option>
         ))}
-      </select>
-    </label>
+      </Select>
+    </Field>
   );
   const prompt =
     confirm === 'forget'
       ? 'Remove this app’s policy and return to ordinary catalog updates?'
       : confirm === 'rollback'
-        ? `Restore ${saved.previous} and pin it? This keeps current data. It cannot undo data changes.`
+        ? `Restore ${saved.previous} and pin it? This keeps current data, including changes already made.`
         : confirm === 'apply'
           ? `Install ${view.candidate?.version} with this app’s existing permissions? Station will keep the current data.`
-          : 'Allow the selected publishers to install compatible code with existing permissions without asking? The Station default applies to every enrolled app that follows it.';
+          : 'Allow automatic installs with existing permissions? The default applies to all apps that follow it.';
   return (
     <section className="detail-panel__section" aria-label="Plugin updates">
       <div className="plugins__settings-header">Updates</div>
@@ -184,27 +190,38 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
           </div>
         )}
         {!draft && !confirm && saved.policy && (
-          <div className="plugins__recovery-actions">
-            {!pinned && (
-              <Button disabled={busy} onClick={() => send('check')}>
-                Check now
-              </Button>
-            )}
-            {saved.candidate && (
-              <Button
-                variant="primary"
-                disabled={busy}
-                onClick={() => setConfirm('apply')}
-              >
-                Install {saved.candidate.version}
-              </Button>
-            )}
-            {saved.previous && (
-              <Button disabled={busy} onClick={() => setConfirm('rollback')}>
-                Restore {saved.previous}
-              </Button>
-            )}
-          </div>
+          <ActionRow
+            overflowLabel="More update options"
+            primary={
+              saved.candidate ? (
+                <Button disabled={busy} onClick={() => setConfirm('apply')}>
+                  Install {saved.candidate.version}
+                </Button>
+              ) : !pinned ? (
+                <Button disabled={busy} onClick={() => send('check')}>
+                  Check now
+                </Button>
+              ) : undefined
+            }
+            secondary={
+              saved.previous ? (
+                <Button disabled={busy} onClick={() => setConfirm('rollback')}>
+                  Restore {saved.previous}
+                </Button>
+              ) : undefined
+            }
+            overflow={
+              saved.candidate
+                ? [
+                    {
+                      label: 'Check again',
+                      disabled: busy,
+                      onSelect: () => send('check'),
+                    },
+                  ]
+                : []
+            }
+          />
         )}
         <details open={draft ? true : undefined}>
           <summary>
@@ -327,9 +344,8 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
               </>
             )}
             {!confirm && (
-              <div className="plugins__recovery-actions">
+              <ResponsiveSurfaceActions>
                 <Button
-                  variant="primary"
                   disabled={busy || (!draft && !!saved.policy)}
                   onClick={() =>
                     auto || view.defaultMode !== saved.defaultMode
@@ -359,14 +375,14 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
                     </Button>
                   )
                 )}
-              </div>
+              </ResponsiveSurfaceActions>
             )}
           </div>
         </details>
         {confirm && (
           <div>
             <p>{prompt}</p>
-            <div className="plugins__recovery-actions">
+            <ResponsiveSurfaceActions>
               <Button
                 variant="primary"
                 disabled={busy}
@@ -377,7 +393,7 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
               <Button disabled={busy} onClick={() => setConfirm(undefined)}>
                 Cancel
               </Button>
-            </div>
+            </ResponsiveSurfaceActions>
           </div>
         )}
         {busy && <div role="status">Working on updates…</div>}
