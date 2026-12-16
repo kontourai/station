@@ -33,7 +33,7 @@ export type SidebarPin = Pick<CustomizeNavEntry, 'id' | 'route' | 'label'> & {
 export const orbitPinId = (id: string) => `orbit-${id}`;
 
 export interface CustomizePins {
-  /** The pinned Customize items, in sidebar order, that this Station offers. */
+  /** The visible sidebar pins, ordered within each group. */
   pinned: readonly SidebarPin[];
   isPinned: (id: string) => boolean;
   /**
@@ -58,7 +58,7 @@ export interface CustomizePins {
 }
 
 /**
- * The Customize items pinned to the sidebar (`navigation-08` change 5,
+ * The items pinned to the sidebar (`navigation-08` change 5,
  * `navigation-09`). The list is the person's own, saved with their account
  * preferences.
  *
@@ -88,18 +88,16 @@ export function useCustomizePins(): CustomizePins {
     if (!flags.has('standing-agents')) return entries;
     // Preferences store only opaque ids. Resolve names from this person's
     // current Station inventory in the lazy sidebar, never from a saved label.
-    const pins = new Map<string, SidebarPin>(
-      entries.map((entry) => [entry.id, entry]),
-    );
-    for (const id of stored) {
+    const pins: SidebarPin[] = [...entries];
+    for (const id of new Set(stored)) {
       const orbitId =
         /^orbit-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(id)?.[1];
       if (!orbitId) continue;
       const route = getPathForView({ type: 'standing-agents', orbitId });
       if (route)
-        pins.set(id, { id, orbitId, route, label: 'Orbit agent unavailable' });
+        pins.push({ id, orbitId, route, label: 'Orbit agent unavailable' });
     }
-    return [...new Set(stored)].flatMap((id) => pins.get(id) ?? []);
+    return pins;
   }, [stored, flags]);
   // A Station that stores pins always answers with the list; an older one
   // leaves it out, and refuses the write.
@@ -143,20 +141,23 @@ export function useCustomizePins(): CustomizePins {
     },
     move: (id, direction, onSaved) => {
       if (unavailableReason) return false;
-      const shown = pinned.map((entry) => entry.id);
-      const at = shown.indexOf(id);
+      const at = pinned.findIndex((entry) => entry.id === id);
       // Up means "immediately before the item above", down "immediately after
       // the item below": the order the person meant, so a device that is behind
       // and repeats a move another device made changes nothing.
-      const over =
-        at < 0 ? undefined : shown[at + (direction === 'up' ? -1 : 1)];
-      if (!over) return false;
+      const over = pinned[at + (direction === 'up' ? -1 : 1)];
+      if (
+        at < 0 ||
+        !over ||
+        Boolean(over.orbitId) !== Boolean(pinned[at].orbitId)
+      )
+        return false;
       return send(
         {
           op: 'move',
           id,
           place: direction === 'up' ? 'before' : 'after',
-          over,
+          over: over.id,
         },
         onSaved,
       );

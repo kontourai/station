@@ -92,9 +92,15 @@ vi.mock('../contexts/ApiBaseContext', () => ({
       : undefined,
 }));
 const agentId = '8d66b116-33ec-4e0b-9247-d06b2ef76609';
+const radarId = '68d07136-f52d-474c-9707-b4c3713fa486';
 vi.mock('../views/standing-agents/useStandingAgents', () => ({
   useStandingAgents: () => ({
-    data: { agents: [{ id: agentId, name: 'Daybreak', patch: 'sunrise' }] },
+    data: {
+      agents: [
+        { id: agentId, name: 'Daybreak', patch: 'sunrise' },
+        { id: radarId, name: 'Radar', patch: 'signal' },
+      ],
+    },
   }),
 }));
 vi.mock('../hooks/useBranding', () => ({
@@ -304,18 +310,25 @@ beforeEach(() => {
   deviceSettingsStore.reloadFromStorage();
 });
 
-test('Orbit pins resolve to the named agent, share the sidebar order and respect preview visibility', async () => {
+test('the Orbit group follows Customize pins and disappears when disabled or empty', async () => {
   state.orbit = true;
   state.pathname = `/standing-agents/${agentId}`;
   const pins = ['tools', `orbit-${agentId}`, 'engines'];
   const view = renderSidebar(pins);
   await screen.findByRole('button', { name: 'Tools' });
   expect(pinnedNames()).toEqual(['Tools', 'Engines']);
+  expect(screen.queryByText('Pinned in Orbit')).toBeNull();
   view.unmount();
   state.previews = [{ id: 'standing-agents', enabled: true }];
   renderSidebar(pins);
   const pin = await screen.findByRole('button', { name: 'Daybreak' });
-  expect(pinnedNames()).toEqual(['Tools', 'Daybreak', 'Engines']);
+  const group = screen.getByRole('region', { name: 'Pinned in Orbit' });
+  expect(
+    within(group).getByRole('heading', { name: 'Pinned in Orbit' }),
+  ).toBeTruthy();
+  expect(group.contains(pin)).toBe(true);
+  expect(within(group).queryByRole('button', { name: 'Engines' })).toBeNull();
+  expect(pinnedNames()).toEqual(['Tools', 'Engines', 'Daybreak']);
   expect(currentRows()).toEqual(['Daybreak']);
   fireEvent.click(pin);
   expect(navigate).toHaveBeenCalledWith(state.pathname);
@@ -323,6 +336,39 @@ test('Orbit pins resolve to the named agent, share the sidebar order and respect
   fireEvent.click(await screen.findByText('Unpin from sidebar'));
   await waitFor(() => expect(pinnedNames()).toEqual(['Tools', 'Engines']));
   expect(currentRows()).toEqual(['Orbit']);
+  expect(screen.queryByText('Pinned in Orbit')).toBeNull();
+});
+
+test('moving an Orbit pin skips interleaved Customize items and stops at the group boundary', async () => {
+  state.orbit = true;
+  state.previews = [{ id: 'standing-agents', enabled: true }];
+  const user = userEvent.setup();
+  renderSidebar([`orbit-${agentId}`, 'tools', `orbit-${radarId}`, 'engines']);
+  await user.click(
+    await screen.findByRole('button', { name: 'Radar actions' }),
+  );
+  expect(screen.getByRole('menuitem', { name: 'Move down' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  await user.click(screen.getByRole('menuitem', { name: 'Move up' }));
+  expect(pinnedNames()).toEqual(['Tools', 'Engines', 'Radar', 'Daybreak']);
+  expect(announcement()).toBe('Radar moved to position 1 of 2');
+  expect(saved).toEqual([
+    {
+      customizePinOp: {
+        op: 'move',
+        id: `orbit-${radarId}`,
+        place: 'before',
+        over: `orbit-${agentId}`,
+      },
+    },
+  ]);
+  await user.click(screen.getByRole('button', { name: 'Engines actions' }));
+  expect(screen.getByRole('menuitem', { name: 'Move down' })).toHaveProperty(
+    'disabled',
+    true,
+  );
 });
 
 describe('pinned Customize items in the sidebar', () => {

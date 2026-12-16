@@ -536,10 +536,11 @@ To start from a template or keep an existing chat instead, follow these steps.
    **Ask first** approvals. Saving alone sends no message.
 
 Open the agent’s name to search all your Orbit agents by name, task or
-template. Choose **Pin to sidebar** for the ones you use most. Pins share your
-account’s limit of 32 sidebar items. This limit only applies to pins. Open a pin to go directly to that agent,
-or use its menu to move or unpin it. In Orbit, the sidebar keeps your
-Projects and leaves session lists in **Chats**.
+template. Choose **Pin to sidebar** to add an agent to **Pinned in Orbit**.
+Select its name there to open its workspace. Use its **⋯** menu to reorder
+agents within the group or unpin one. Orbit and Customize share your
+account’s limit of 32 pins. You can create more agents without pinning them.
+In Orbit, the sidebar keeps your Projects and leaves session lists in **Chats**.
 
 After starting a local chat, **Dashboard** opens with your agent’s cards.
 On desktop, Orbit opens your home chat in Station’s right panel. Existing
