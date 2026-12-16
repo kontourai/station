@@ -351,6 +351,34 @@ export function ApiBaseProvider({ children }: { children: ReactNode }) {
   );
 }
 
+type HostAuthority = Omit<
+  RequestCredentialEvidence,
+  'generation' | 'credential'
+>;
+
+function bindingFor(evidence: HostAuthority, origin = evidence.origin) {
+  return nativeProfileRepository().captureNativeRequestBinding(
+    evidence.connectionId,
+    origin,
+  );
+}
+
+// Render, request selection and dispatch must partition the same connection
+// identically. A native relay is scoped by both its binding and its account.
+function hostRequestScope(
+  evidence: HostAuthority,
+  binding: { bindingId: string } | null | undefined,
+  accountKey?: string,
+) {
+  return requestAuthorityScopeFromCredentialEvidence(evidence, {
+    authorityQualifier: binding
+      ? evidence.nativeBrokerRoute
+        ? JSON.stringify([binding.bindingId, accountKey])
+        : binding.bindingId
+      : accountKey,
+  });
+}
+
 function StationCredentialBridge({ children }: { children: ReactNode }) {
   const {
     apiBase,
@@ -410,12 +438,7 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
       const evidence = captureCredentialEvidence();
       if (!scope) return evidence;
       if (!evidence) throw new StationRequestAuthorityError();
-      const nativeBinding = profile.isTauri
-        ? nativeProfileRepository().captureNativeRequestBinding(
-            evidence.connectionId,
-            evidence.origin,
-          )
-        : null;
+      const nativeBinding = profile.isTauri ? bindingFor(evidence) : null;
       const accountKey =
         evidence.brokerRoute && !profile.isTauri
           ? getBrowserRelayAccountScope(
@@ -436,20 +459,7 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
                 }),
               )?.scopeKey
             : undefined;
-      const activeScope = requestAuthorityScopeFromCredentialEvidence(
-        evidence,
-        {
-          ...(nativeBinding
-            ? {
-                authorityQualifier: evidence.nativeBrokerRoute
-                  ? JSON.stringify([nativeBinding.bindingId, accountKey])
-                  : nativeBinding.bindingId,
-              }
-            : accountKey
-              ? { authorityQualifier: accountKey }
-              : {}),
-        },
-      );
+      const activeScope = hostRequestScope(evidence, nativeBinding, accountKey);
       if (
         (profile.isTauri && !nativeBinding) ||
         !selectorIsWithinBase(selector, evidence.origin) ||
@@ -514,20 +524,12 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
             )
           : null;
       const nativeBinding =
-        profile.isTauri && evidence
-          ? nativeProfileRepository().captureNativeRequestBinding(
-              evidence.connectionId,
-              evidence.origin,
-            )
-          : null;
+        profile.isTauri && evidence ? bindingFor(evidence) : null;
       const nativeBindingIsCurrent = () =>
         Boolean(
           evidence &&
             nativeBinding &&
-            nativeProfileRepository().captureNativeRequestBinding(
-              evidence.connectionId,
-              evidence.origin,
-            )?.bindingId === nativeBinding.bindingId,
+            bindingFor(evidence)?.bindingId === nativeBinding.bindingId,
         );
       let relayCredential: ClientCredential | undefined;
       if (profile.isTauri && evidence?.nativeBrokerRoute) {
@@ -562,23 +564,11 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
       const requestAuthority = evidence
         ? !profile.isTauri || nativeBinding
           ? {
-              ...requestAuthorityScopeFromCredentialEvidence(evidence, {
-                ...(nativeBinding
-                  ? {
-                      authorityQualifier: evidence.nativeBrokerRoute
-                        ? JSON.stringify([
-                            nativeBinding.bindingId,
-                            relayCredential?.requestAuthority?.authorityKey,
-                          ])
-                        : nativeBinding.bindingId,
-                    }
-                  : relayCredential?.requestAuthority?.authorityKey
-                    ? {
-                        authorityQualifier:
-                          relayCredential.requestAuthority.authorityKey,
-                      }
-                    : {}),
-              }),
+              ...hostRequestScope(
+                evidence,
+                nativeBinding,
+                relayCredential?.requestAuthority?.authorityKey,
+              ),
               isCurrent: () =>
                 requestIsCurrent() &&
                 (!profile.isTauri || nativeBindingIsCurrent()) &&
@@ -784,19 +774,12 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
           if (!evidence) return { kind: 'reject' };
           if (!evidence.nativeBrokerRoute) {
             if (brokerRoute) return { kind: 'reject' };
-            const binding =
-              nativeProfileRepository().captureNativeRequestBinding(
-                evidence.connectionId,
-                origin,
-              );
+            const binding = bindingFor(evidence, origin);
             if (!binding) return { kind: 'reject' };
             if (origin === evidence.origin) return null;
             const isCurrent = () =>
               isCredentialEvidenceCurrent(evidence) &&
-              nativeProfileRepository().captureNativeRequestBinding(
-                evidence.connectionId,
-                origin,
-              )?.bindingId === binding.bindingId;
+              bindingFor(evidence, origin)?.bindingId === binding.bindingId;
             return {
               kind: 'native-direct',
               isCurrent,
@@ -814,10 +797,7 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
           }
           if (brokerRoute || origin !== evidence.origin)
             return { kind: 'reject' };
-          const binding = nativeProfileRepository().captureNativeRequestBinding(
-            evidence.connectionId,
-            evidence.origin,
-          );
+          const binding = bindingFor(evidence);
           if (!binding) return { kind: 'reject' };
           const { prepareNativeRelayConnectionOwner } = await import(
             '../platform/native/nativeRelayConnectionOwner'
@@ -829,10 +809,7 @@ function StationCredentialBridge({ children }: { children: ReactNode }) {
             bindingId: binding.bindingId,
             selectionIsCurrent: () =>
               isCredentialEvidenceCurrent(evidence) &&
-              nativeProfileRepository().captureNativeRequestBinding(
-                evidence.connectionId,
-                evidence.origin,
-              )?.bindingId === binding.bindingId,
+              bindingFor(evidence)?.bindingId === binding.bindingId,
           });
           return {
             kind: 'native-relay',
@@ -979,12 +956,7 @@ export function useHostRequestAuthorityScope() {
     () => null,
   );
   const nativeBinding =
-    profile.isTauri && evidence
-      ? nativeProfileRepository().captureNativeRequestBinding(
-          evidence.connectionId,
-          evidence.origin,
-        )
-      : null;
+    profile.isTauri && evidence ? bindingFor(evidence) : null;
 
   const nativeRelayScopeKey =
     evidence?.nativeBrokerRoute && nativeBinding
@@ -1003,7 +975,7 @@ export function useHostRequestAuthorityScope() {
   const nativeRelayAccountReady = !!nativeRelayAccountScope?.account;
   const nativeRelayAccountAuthority = nativeRelayAccountScope?.scopeKey;
 
-  // `captureCredentialEvidence` and the native repository intentionally
+  // `captureRequestAuthority` and the native repository intentionally
   // return snapshots.  Their object identities are therefore not an authority
   // change: using them as memo dependencies would replace every subscriber on
   // each ordinary render.  Retain the lexical snapshot until one of its
@@ -1045,20 +1017,11 @@ export function useHostRequestAuthorityScope() {
     } = {
       requiresEnrolledCredential:
         profile.isTauri || Boolean(evidence.brokerRoute),
-      ...requestAuthorityScopeFromCredentialEvidence(evidence, {
-        ...(nativeBinding
-          ? {
-              authorityQualifier: evidence.nativeBrokerRoute
-                ? JSON.stringify([
-                    nativeBinding.bindingId,
-                    nativeRelayAccountAuthority,
-                  ])
-                : nativeBinding.bindingId,
-            }
-          : relayAccountScopeKey
-            ? { authorityQualifier: relayAccountScopeKey }
-            : {}),
-      }),
+      ...hostRequestScope(
+        evidence,
+        nativeBinding,
+        nativeBinding ? nativeRelayAccountAuthority : relayAccountScopeKey,
+      ),
       draftRecoveryKey: JSON.stringify([
         evidence.connectionId,
         evidence.origin,
@@ -1080,10 +1043,7 @@ export function useHostRequestAuthorityScope() {
               nativeRelayScopeKey,
             )?.account() === nativeRelayAccountScope?.account)) &&
         (!profile.isTauri ||
-          nativeProfileRepository().captureNativeRequestBinding(
-            evidence.connectionId,
-            evidence.origin,
-          )?.bindingId === nativeBinding?.bindingId),
+          bindingFor(evidence)?.bindingId === nativeBinding?.bindingId),
     };
     return scope;
   }, [
@@ -1112,10 +1072,7 @@ export function useNativeRelayAccountSession() {
     const evidence = captureCredentialEvidence();
     if (!evidence?.nativeBrokerRoute)
       throw new Error('native_relay_selection_required');
-    const binding = nativeProfileRepository().captureNativeRequestBinding(
-      evidence.connectionId,
-      evidence.origin,
-    );
+    const binding = bindingFor(evidence);
     if (!binding) throw new Error('native_relay_binding_required');
     const { prepareNativeRelayConnectionOwner } = await import(
       '../platform/native/nativeRelayConnectionOwner'
@@ -1127,10 +1084,7 @@ export function useNativeRelayAccountSession() {
       bindingId: binding.bindingId,
       selectionIsCurrent: () =>
         isCredentialEvidenceCurrent(evidence) &&
-        nativeProfileRepository().captureNativeRequestBinding(
-          evidence.connectionId,
-          evidence.origin,
-        )?.bindingId === binding.bindingId,
+        bindingFor(evidence)?.bindingId === binding.bindingId,
     });
   };
   return {
