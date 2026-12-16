@@ -384,6 +384,12 @@ export function rankMatches(
         seen.size <= query.terms.length / 2
       )
         return false;
+      // For an explicit date order, compare complete matches by time.
+      // A shorter note must not outrank the requested newest or oldest one.
+      if (query.order && seen.size === query.terms.length) {
+        hit.score = 1;
+        return true;
+      }
       // BM25 with character length as a proxy for token count. Repetition
       // saturates and widely shared terms contribute less than rare ones.
       const norm = 1.2 * (0.25 + (0.75 * length) / average);
