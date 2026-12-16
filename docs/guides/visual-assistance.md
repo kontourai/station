@@ -5,10 +5,46 @@ this Station. The preview starts off. Ask and Guide need an image-capable
 [invoke model](../reference/api.md#global-invoke-no-agent-context) on Station.
 The model can differ from the Agent in your chat.
 
+## Talk while you drive
+
+On an interactive [Browser](browser-workspace.md) or
+[Device](mobile-device-workspace.md) view, choose **Ask → Share live view**.
+Browser also needs **Browser artifacts**. Keep clicking, scrolling or typing.
+Try “What changed when I saved?” or “Where do I go next?”
+
+- Type and choose **Ask**, or use the microphone, choose **Done** and check
+  your words before sending. Choose **⋯ → Recent questions** to see earlier replies.
+- With speech input and playback available, choose **Hands-free → Start listening**.
+  Each pause in speech can send a question automatically. Station reads the start
+  of the reply aloud, then listens again. Say “pause” while listening or choose
+  **Pause** at any time. **Resume** restarts picture capture with the mic off.
+- A marker can suggest a location. You can click through it. It clears when
+  Station detects a different picture. The Station model has no tools.
+
+Sharing samples the pane locally, more often as you interact. Each question
+sends up to four pictures from the last 15 seconds, including the current
+view. Station includes up to three earlier exchanges for follow-up questions.
+The model receives selected pictures when you ask. It can miss quick changes.
+Keep sensitive information out of view. Speech and model providers can charge
+for each turn.
+
+To work with an Agent, select **Use the open chat** before sharing. Keep a
+writable, image-capable chat open in the same Project on this Station with
+its composer clear. **Send** or hands-free speech adds the pictures and
+question to that chat. The Agent can use its normal tools and approvals.
+Sharing alone leaves control with you. Use the pane’s control menu to hand
+control back to the Agent or take control again.
+
+**Pause** clears recent pictures and stops listening and playback. **End**
+also clears local conversation history. Hiding the page ends sharing. These
+actions cannot recall pictures already sent or stop accepted chat work.
+Check the chat for approvals or use its **Stop** action.
+
+## Review pictures before sharing
+
 1. In a writable chat on this Station, open **+ → Ask about a screen**.
    Choose a JPEG or PNG up to 16 MiB, or **Share a window** if your browser
-   offers it. You can also choose **Ask** on a live [Browser](browser-workspace.md)
-   or [Device](mobile-device-workspace.md) view.
+   offers it. On a live view choose **Ask → ⋯ → Review a snapshot**.
 2. Check the picture for private information. Tap to mark a point or choose
    **Retake** on a live view to replace the pictures. A point describes the
    last picture only.
@@ -43,7 +79,7 @@ Speech goes to the configured recognizer when you use the microphone. Browser
 recognition can use an external service. See [Local speech](local-speech.md)
 for transcription on the Station host. Say “ask mode”, “guide mode”, “draft
 mode”, “retake”, “clear point” or “stop sharing” as a separate utterance to
-change the review without asking the model. Speech never submits the request.
+change the review without asking the model. In snapshot review, speech alone never sends the request.
 
 For desktop guidance through an external tool server, see the
 [optional Freefall adapter](../../examples/freefall/README.md). It has its own

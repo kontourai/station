@@ -105,8 +105,8 @@ import './LiveSurfaceCanvas.css';
  * chrome revealed on tap and hidden again after a few seconds.
  */
 
-const loadVisualAssistance = () =>
-  import('../components/visual-assistance/VisualAssistance');
+const loadLiveConversation = () =>
+  import('../components/visual-assistance/LiveConversation');
 export interface LiveSurfaceCanvasProps {
   visualAssistance?: { projectSlug: string | null };
   apiBase: string;
@@ -461,6 +461,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [assisting, setAssisting] = useState<string>();
+  const [guide, setGuide] = useState<{ x: number; y: number }>();
+  const closeAssistance = useCallback(() => setAssisting(undefined), []);
   const [paintedSurface, setPaintedSurface] = useState<string>();
   const surfaceKey = JSON.stringify([
     props.apiBase,
@@ -761,7 +763,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const projecting = fitting && props.projection !== undefined;
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if ((!fitting && !props.agentActionsEnabled) || !stage) return;
+    if ((!fitting && !props.agentActionsEnabled && !assisting) || !stage)
+      return;
     const measure = () => {
       const rect = stage.getBoundingClientRect();
       setStageBox((previous) =>
@@ -775,7 +778,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [fitting, props.agentActionsEnabled]);
+  }, [fitting, props.agentActionsEnabled, assisting]);
   let fitStyle: CSSProperties | undefined;
   if (props.fit && stageBox) {
     const aspect = frameSize
@@ -1795,6 +1798,16 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
               })}
             </div>
           ) : null}
+          {guide && assisting && assistKey === assisting && actionBox && (
+            <div className="live-surface__overlay" style={actionBox}>
+              <span
+                className="live-surface__point"
+                role="img"
+                aria-label="Suggested location"
+                style={{ left: `${guide.x}%`, top: `${guide.y}%` }}
+              />
+            </div>
+          )}
           {props.agentActionsEnabled && surface.agentAction && actionBox ? (
             <div
               className="live-surface__overlay"
@@ -1852,7 +1865,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           </Button>
         ) : null}
         {props.overlay}
-        {assistKey && !immersive && (
+        {assistKey && !assisting && !immersive && (
           <Button
             className="live-surface__assist"
             size="sm"
@@ -1861,20 +1874,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           >
             Ask
           </Button>
-        )}
-        {assistKey && assisting === assistKey && (
-          <LazyBoundary
-            key={assistKey}
-            load={loadVisualAssistance}
-            pending={null}
-            componentProps={{
-              canvas: canvasRef,
-              projectSlug: props.visualAssistance?.projectSlug,
-              apiBase: props.apiBase,
-              label,
-              onClose: () => setAssisting(undefined),
-            }}
-          />
         )}
         {props.fullScreenButton && !immersive ? (
           <Button
@@ -1980,6 +1979,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           </Button>
         )
       ) : null}
+      {assistKey && assisting === assistKey && (
+        <LazyBoundary
+          key={assistKey}
+          load={loadLiveConversation}
+          pending={<Button onClick={closeAssistance}>Cancel</Button>}
+          componentProps={{
+            canvas: canvasRef,
+            subscribe: subscribeDrawn,
+            projectSlug: props.visualAssistance?.projectSlug,
+            apiBase: props.apiBase,
+            label,
+            onClose: closeAssistance,
+            onPoint: setGuide,
+          }}
+        />
+      )}
     </div>
   );
 }

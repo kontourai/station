@@ -252,6 +252,35 @@ describe('Send again with a recovered attachment', () => {
     expect(ref!.stageId).toMatch(/^stage_/);
   });
 
+  test('ending sharing during upload discards only that send and never dispatches', async () => {
+    const controller = new AbortController();
+    sdk.uploadAttachmentStage.mockImplementationOnce(
+      async (_apiBase, preparation, dataUrl) => {
+        const uploaded = await staging.upload(
+          preparation.stageId,
+          preparation.uploadGrant,
+          dataUrl,
+        );
+        activeChatsStore.updateChat(CHAT_A, { input: 'keep this draft' });
+        controller.abort();
+        return uploaded;
+      },
+    );
+    const { result } = renderChatInput(CHAT_A);
+    await act(async () => {
+      await result.current.handleSend('ask about the view', [recovered], {
+        startSignal: controller.signal,
+      });
+    });
+    expect(sdk.uploadAttachmentStage).toHaveBeenCalledOnce();
+    expect(sdk.sendExecutionMessage).not.toHaveBeenCalled();
+    expect(activeChatsStore.getSnapshot()[CHAT_A]).toMatchObject({
+      input: 'keep this draft',
+      attachments: [],
+      attachmentStages: [],
+    });
+  });
+
   test('two chats that each resend their first turn both send', async () => {
     const a = renderChatInput(CHAT_A);
     const b = renderChatInput(CHAT_B);

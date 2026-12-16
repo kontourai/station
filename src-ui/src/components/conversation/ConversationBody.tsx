@@ -201,6 +201,7 @@ function EmptyTranscriptStatus({
   );
 }
 
+const loadLiveChatPort = () => import('../visual-assistance/LiveChatPort');
 const loadVisualAssistance = () =>
   import('../visual-assistance/VisualAssistance');
 // The context meter stays live. Load the panel and its queries together on demand.
@@ -865,18 +866,19 @@ function LiveConversationBody({
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
   const [visualTarget, setVisualTarget] = useState<string>();
-  const visualKey =
+  const visualScope =
     visibilityFlags.has('visual-assistance') &&
     callerMayContinue &&
     !connectionRecord?.readOnly &&
     !activeSession.replay &&
-    mentionRequestScope &&
     (!station || station.routeKind === 'host') &&
     !recoveryOpen &&
     !resolvingOpen &&
-    !busyOpen
+    mentionRequestScope;
+  const visualKey =
+    visualScope && !busyOpen
       ? JSON.stringify([
-          mentionRequestScope.authorityKey,
+          visualScope.authorityKey,
           activeSession.id,
           activeSession.conversationId,
         ])
@@ -2956,6 +2958,47 @@ function LiveConversationBody({
         session={activeSession}
         summary={activeOrchestrationSession}
       />
+      {visualScope &&
+        activeSession.conversationId &&
+        chatInput.canSendLiveImages &&
+        agent && (
+          <LazyBoundary
+            key={JSON.stringify([
+              visualScope.authorityKey,
+              activeSession.id,
+              activeSession.conversationId,
+              agent.slug,
+              chatInput.currentModel,
+            ])}
+            load={loadLiveChatPort}
+            pending={null}
+            componentProps={{
+              scope: visualScope,
+              sessionId: activeSession.id,
+              conversationId: activeSession.conversationId,
+              agent: agent.name,
+              messages: currentTranscriptMessages,
+              busy: isExecutionActive || turnInFlight,
+              blocked: Boolean(
+                busyOpen ||
+                  chatInput.sendBlockedReason ||
+                  chatInput.input ||
+                  chatInput.quotes.length ||
+                  chatInput.attachments.length ||
+                  chatInput.attachmentStages.length ||
+                  queueEditing ||
+                  stagedAgentChange ||
+                  workspaceRefused ||
+                  unavailableWorktreeNotice ||
+                  sendQueuedForUploads ||
+                  activeSession.pendingApprovals?.length ||
+                  activeSession.skillExperienceDraft,
+              ),
+              send: chatInput.handleSend,
+              getComposedContext,
+            }}
+          />
+        )}
       {visualKey && visualTarget === visualKey && (
         <LazyBoundary
           key={visualKey}

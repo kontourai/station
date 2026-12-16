@@ -114,8 +114,10 @@ for the shared owners and promotion evidence.
 ## Capture and inspect a page
 
 With **Browser artifacts** and [**Visual assistance**](visual-assistance.md)
-enabled, choose **Ask** on an interactive page to review the current frame.
-Marking a point in the review sends no input to the page.
+enabled, choose **Ask → Share live view** to talk while using the page.
+Each question includes up to four recent pictures. Use **Pause** before
+entering private information. For a picture you can inspect before sending,
+choose **Ask → ⋯ → Review a snapshot**.
 
 Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
 **Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.

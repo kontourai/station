@@ -8,9 +8,15 @@ export async function installSpeechInput(page: Page, denyFirst = false) {
       onend?: () => void;
 
       start() {
+        window.addEventListener('finish-speech', this.finish);
         this.onstart?.();
       }
+      finish = () => this.stop();
+      abort() {
+        window.removeEventListener('finish-speech', this.finish);
+      }
       stop() {
+        this.abort();
         this.onresult?.({
           results: [[{ transcript: 'the release' }], [{ transcript: 'notes' }]],
         });

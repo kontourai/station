@@ -9,6 +9,7 @@ import type { TTSOptions } from '@kontourai/station-sdk';
 import { noopSubscribe } from '@kontourai/station-sdk';
 import { useSyncExternalStore } from 'react';
 import { useVoiceProviderContext } from '../contexts/VoiceProviderContext';
+import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
 
 export interface UseTTSResult {
   supported: boolean;
@@ -20,6 +21,7 @@ export interface UseTTSResult {
 export function useTTS(): UseTTSResult {
   const { activeTTS, providerVoiceSessionAdapter } = useVoiceProviderContext();
 
+  const available = useAudioAvailable();
   const speaking = useSyncExternalStore(
     activeTTS?.subscribe ?? noopSubscribe,
     () => activeTTS?.speaking ?? false,
@@ -27,10 +29,13 @@ export function useTTS(): UseTTSResult {
   );
 
   return {
-    supported: activeTTS?.isSupported ?? false,
+    supported: available && Boolean(activeTTS?.isSupported),
     speaking,
-    speak: (text, opts) => activeTTS?.speak(text, opts),
+    speak: (text, opts) => {
+      if (ownsAudio()) activeTTS?.speak(text, opts);
+    },
     cancel: () => {
+      if (!ownsAudio()) return;
       if (providerVoiceSessionAdapter) {
         void providerVoiceSessionAdapter.interrupt();
         return;

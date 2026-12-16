@@ -1,0 +1,86 @@
+.view-talk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+  max-height: 48%;
+  overflow: auto;
+  padding: var(--k-space-2) var(--k-space-3);
+  background: var(--k-panel);
+  color: var(--k-text);
+  border-top: 1px solid var(--k-line);
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+.view-talk p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.view-talk label {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-height: 44px;
+}
+.view-talk > * {
+  flex-shrink: 0;
+}
+.view-talk__title {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  font-size: var(--st-heading);
+}
+.view-talk__title svg {
+  flex: none;
+  color: var(--k-brand);
+}
+.view-talk > .action-row {
+  justify-content: flex-end;
+}
+.view-talk button,
+.view-talk__input input {
+  min-height: 44px;
+  min-width: 44px;
+}
+.view-talk .action-row {
+  gap: var(--k-space-2);
+}
+.view-talk__bar,
+.view-talk__input {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.view-talk__bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--k-panel);
+}
+.view-talk__bar > span,
+.view-talk__input > span {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.view-talk__bar > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-talk:not([data-paused]) .view-talk__bar strong {
+  color: var(--k-brand);
+}
+.view-talk__input input {
+  flex: 1 1 6rem;
+  min-width: 0;
+  font-size: max(var(--st-field-floor), var(--st-body));
+}
+.view-talk__answers {
+  max-height: 16dvh;
+  overflow: auto;
+  font-size: var(--st-prose);
+  line-height: var(--st-leading);
+}

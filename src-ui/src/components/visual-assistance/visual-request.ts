@@ -9,7 +9,7 @@ export async function askAboutFrames(
   prompt: string,
   frames: Frame[],
   signal: AbortSignal,
-) {
+): Promise<ReturnType<typeof readGuide>> {
   const response = await authenticatedFetch(`${scope.apiBase}/invoke`, {
     method: 'POST',
     requestScope: scope,

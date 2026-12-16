@@ -514,7 +514,7 @@ export function useChatInput({
 
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
-    (files: readonly FileAttachment[]) => Promise<boolean>
+    (files: readonly FileAttachment[], signal?: AbortSignal) => Promise<boolean>
   >(async () => false);
 
   /**
@@ -667,7 +667,11 @@ export function useChatInput({
         const unstaged = selectedAttachments.filter(
           (attachment) => !isStaged(attachment),
         );
-        if (unstaged.length > 0 && !(await stageFilesRef.current(unstaged))) {
+        if (
+          unstaged.length > 0 &&
+          !(await stageFilesRef.current(unstaged, options?.startSignal))
+        ) {
+          if (options?.startSignal?.aborted) return;
           // The files stay as chips showing their error. The recovered text
           // fills an empty composer; a draft already there is kept. Send again
           // stays blocked by the failed chip until it is retried or removed.
@@ -685,6 +689,7 @@ export function useChatInput({
         }
       }
 
+      if (options?.startSignal?.aborted) return;
       if (text.trim()) addToInputHistory(sessionId, text.trim());
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
@@ -967,7 +972,28 @@ export function useChatInput({
     },
   });
 
-  stageFilesRef.current = stageFiles;
+  stageFilesRef.current = async (files, signal) => {
+    if (!signal || !sessionId) return stageFiles(files);
+    // Discard just this send’s chips if sharing ends before dispatch.
+    const discard = () => {
+      for (const file of files) void removeAttachmentStage(file.id);
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (!current) return;
+      const ids = new Set(files.map((file) => file.id));
+      updateChat(sessionId, {
+        attachments: current.attachments?.filter((file) => !ids.has(file.id)),
+        attachmentStages: current.attachmentStages?.filter(
+          (stage) => !ids.has(stage.clientAttachmentId),
+        ),
+      });
+    };
+    signal.addEventListener('abort', discard, { once: true });
+    try {
+      return await stageFiles(files);
+    } finally {
+      signal.removeEventListener('abort', discard);
+    }
+  };
 
   const intakeOwner = useRef({
     apiBase,
@@ -1357,6 +1383,7 @@ export function useChatInput({
       // Refs
       textareaRef,
       // State
+      canSendLiveImages: isChatVisible && attachmentCapabilities.images,
       quotes,
       quotedDraftText,
       removeQuote,
@@ -1413,6 +1440,8 @@ export function useChatInput({
     }),
     [
       connection,
+      isChatVisible,
+      attachmentCapabilities.images,
       input,
       quotes,
       quotedDraftText,

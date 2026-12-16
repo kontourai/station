@@ -523,3 +523,18 @@
   order: 0;
   text-align: start;
 }
+
+.live-surface__point {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--k-brand);
+  border-radius: var(--k-radius-sm);
+  mask:
+    linear-gradient(black 30%, transparent 30% 70%, black 70%),
+    linear-gradient(to right, black 30%, transparent 30% 70%, black 70%);
+  mask-composite: intersect;
+  outline: 1px solid white;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 55%);
+}

@@ -8,13 +8,13 @@ import {
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
-import { RemoteSessionReader } from './RemoteSessionReader';
 
-export {
-  remoteContinuationReason,
-  remoteHistoryEvents,
-} from './RemoteSessionReader';
+const loadRemoteReader = () =>
+  import('./RemoteSessionReader').then(({ RemoteSessionReader }) => ({
+    default: RemoteSessionReader,
+  }));
 
 /**
  * Resolves the reader's owning connection: this Station, which relays the
@@ -61,10 +61,20 @@ function RemoteSessionReaderShell({
       : undefined;
   if (station)
     return (
-      <RemoteSessionReader
-        request={request}
-        station={station}
-        onClose={close}
+      <LazyBoundary
+        load={loadRemoteReader}
+        shareAcrossMounts
+        componentProps={{ request, station, onClose: close }}
+        pending={
+          <Dialog
+            title={request.title}
+            closeLabel="Close remote session"
+            size="lg"
+            onClose={close}
+          >
+            <SkeletonBlock label="Opening remote session" />
+          </Dialog>
+        }
       />
     );
   return (

@@ -2,6 +2,6 @@
   "owner": "@briananderson1222",
   "introducedAt": "2026-12-15",
   "reviewBy": "2027-01-29",
-  "promotionCriteria": "Verify no capture when off, explicit review and cancellation on phones and desktops, tool-free guidance with two vision providers, and accurate Browser and Device draft targeting. Review after 30 days without a fix.",
+  "promotionCriteria": "Verify Browser and Device sharing consent, pause, control handoff and chat targeting on phones and desktops. Check two vision and speech providers, model costs and no capture when off. Review after 30 days without a fix.",
   "extensions": []
 }
