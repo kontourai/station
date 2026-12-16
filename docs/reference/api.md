@@ -932,16 +932,26 @@ keep management controls unavailable until a successful refresh.
 ### Scoped recall
 
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
-`POST /api/knowledge/index/search` accepts `query`, one ID in `rootIds` and
-either `localRegistrationId` for direct file search or `indexedRegistrationId`
-for the agent index. Supply the root’s current registration ID. A changed
-or inaccessible selection returns 409 before the query is embedded. Setting
-both options returns 400. Pinned indexed search requires an embedding
-connection (503 if unavailable). It reports `index.mode` as `indexed` and
-sets `index.emptyIndex` when the provider reports zero indexed chunks. Without an embedding
-provider, the preview also uses local search for unpinned queries. A local
-response includes `index.mode` set to `local`, `skippedRoots` and
-`scanLimitReached` in the index report. An empty selection searches no roots.
+`POST /api/knowledge/index/search` accepts a query and up to 100 distinct
+file root IDs in `rootIds` for a pinned search. Send matching registration
+IDs in the same order. A changed or inaccessible selection returns 409
+before embedding. Both options together, missing pairs or repeated roots
+return 400.
+
+| Registration option | Search |
+| --- | --- |
+| `localRegistrationId` as a string or array | Direct text with `index.mode` set to `local` |
+| `indexedRegistrationId` as a string | One strict index search with `mode` set to `indexed`. Returns 503 without a model |
+| `indexedRegistrationId` as an array, even for one source | Text plus model with `mode` set to `hybrid` when both rankings are used |
+
+Direct and hybrid searches accept up to 1,024 characters without metadata
+filters. A folder-only selection stays local. Hybrid search can return
+`local` with `index.emptyIndex`, `index.staleRoots` or
+`index.semanticUnavailable`. Check `skippedRoots`, `incompleteRoots`
+and `scanLimitReached` before treating an empty result as complete.
+Unpinned searches can combine Kit records with the index automatically.
+Without a model they use direct reads. An unpinned empty selection searches
+no roots.
 
 For the `markdown-folder` adapter, send the operator-selected `storeRoot` to
 `POST /api/knowledge/roots/validate`. Return its `folderIdentity` as
@@ -994,8 +1004,11 @@ on the ordinary chat endpoint. Preserve the message key and the selection.
 A fresh foreground Normal chat turn can return
 `data.privateMemory: "pending-review"` after the provider accepts the message
 and Station verifies the pending proposal in the owner's queue. Only the
-host operator's explicit `Remember: topic = value` request in a direct chat
-qualifies. A replay omits the field. Review is still required.
+host operator's direct, single-line request qualifies. Supported
+[chat requests](../guides/knowledge.md#private-memory-preview) include
+`Remember: topic = value`, personal facts, preferences, routines and
+corrections to one current personal fact. A replay omits the field.
+Review is still required.
 
 `GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
 returns the target's `{ kind, id, title }` without changing it. It does not
@@ -1009,7 +1022,8 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   Each item has a `question`, plain-language `reasons`, the `proposed` claim, the
   `current` claim it conflicts with or replaces (or `null`), each with its source
   excerpt, a `status` of `pending` or `decided`, and the standing human
-  `decision`.
+  `decision`. Optional `canDraftSkill: true` marks a current approved
+  routine that was repeated after approval. Recheck the queue before export.
 - `POST /api/knowledge/memory/queue/:itemId/open` marks that the reviewer opened
   the item; its review time starts here.
 - `POST /api/knowledge/memory/queue/:itemId/decision` takes
@@ -1903,7 +1917,8 @@ Version 4 adds durable Project-wide writer fences. The optional
 requires separate operator enrollment on both Stations and Station Fleet.
 
 With no manual mirror, use the operator credential or the desktop's current
-local grant on each personal POSIX host. `GET /api/home-authority/project-rooms/setup/:slug/:projectId`
+local grant on each personal Windows, macOS or Linux host.
+`GET /api/home-authority/project-rooms/setup/:slug/:projectId`
 returns available paired Stations or the current setup phase. POST to the same
 path using the local Project ID on that host.
 
@@ -7581,18 +7596,47 @@ person-gated removal transaction. Pending runtime activation returns 202 with
 
 ## Scheduler
 
-Standing Agent routines use the built-in scheduler for run history. Manage
+Orbit keeps the `/api/orchestration/standing-agents` API. When the inventory
+returns `supportsPatches: true`, creation and update accept an optional
+`patch` of `orbit`, `signal`, `sunrise` or `stripes`. Records created before
+patch support can omit the field. Clients should omit it when the host
+does not advertise support.
+
+When the inventory returns `supportsCreateRequestId: true`, a client creating
+a local agent with a new chat can send a UUID in `createRequestId`. Reuse the
+same ID and payload when retrying that creation after a lost response. While
+the record exists, the same owner receives the existing record. A changed
+name, instructions, Agent template or patch returns 409. Omit the ID for
+existing chats and remote Stations.
+
+Orbit routines use the built-in scheduler for run history. Manage
 them through `/api/orchestration/standing-agents/:id/routines`. Creation takes
-`name` and `prompt` with either `cron` in UTC or
+`name` and `prompt` with either `cron` (UTC by default) or
 `eventTrigger: {kind: "inbound-webhook", tokenId}`. Signed webhook delivery
 uses the [existing inbound route](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
 
-The Standing Agent's `GET /:id/placement` leaf reports the assigned
+When inventory includes `supportsRoutineTimezone: true`, a cron routine
+also accepts an IANA `timezone`. The routine list returns that zone.
+`GET /agenda` returns the next occurrence for each enabled local schedule
+the person manages, ordered by time. Paused and webhook routines have no
+place in this list.
+
+When a routine advertises `supportsReceipts`, use
+`GET /:id/routines/:name/receipts/:logId` with the scheduler log ID
+(`metadata.legacyLogId` on the run summary). The person must still own
+the agent and have access to the home chat. The server checks the current
+routine, recorded target and placed turn. It returns the original Station
+message, up to 8,000 reply characters, up to 48 tool names and outcomes,
+truncation flags and the title of an open request when available. Tool
+arguments and outputs are excluded. A missing turn returns null. An
+unavailable or older receipt can return 404.
+
+The Orbit agent's `GET /:id/placement` leaf reports the assigned
 Station's status and the availability of routine management. The
 `GET /:id/channels` leaf lists eligible and retained Reach from channels.
 The operator binds or unbinds an exact `{kind, id}` on that leaf using
-`POST` or `DELETE`. These leaves require the Standing Agents preview and
-current access to the caller's own Standing Agent.
+`POST` or `DELETE`. These leaves require the Orbit preview and
+current access to the caller's own Orbit agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),

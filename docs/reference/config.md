@@ -640,7 +640,7 @@ all jobs. Job names and engine errors remain in admitted run records. These are 
 [execution owner](../../src-server/services/scheduling/builtin-scheduler-execution.ts)
 invokes the scheduled-turn adapter after durable admission; a job with a
 `target` uses the conversation runner instead, whose turn carries the key
-`scheduler:<runId>`. Standing Agent routines use
+`scheduler:<runId>`. Orbit routines use
 `standing-agent:<agentId>:scheduler:<runId>`. Monitor actions have their own
 Task dispatch path. Use the job's receipts to follow an attempt into its session.
 

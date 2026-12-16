@@ -1,6 +1,33 @@
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { type SideChatMenuAction, sideChatMenuCopy } from './SideChatMenuRow';
 
+export function canPutInOrbit(chat: {
+  flags: ReadonlySet<string>;
+  /** The chat belongs to the Station this browser is signed in to. */
+  hostConversation: boolean;
+  canMutate: boolean;
+  replay?: boolean;
+  imported?: boolean;
+  conversationId?: string;
+}): boolean {
+  return (
+    chat.flags.has('standing-agents') &&
+    chat.hostConversation &&
+    chat.canMutate &&
+    !chat.replay &&
+    !chat.imported &&
+    // An Orbit home chat is already in Orbit.
+    !chat.conversationId?.startsWith('standing-agent:')
+  );
+}
+
+/** Shared by the dock, its phone sheet and the Chat workspace menu. */
+export function orbitChatCommands(onSelect?: () => void): DockMoreAction[] {
+  return onSelect
+    ? [{ key: 'put-in-orbit', label: 'Put in Orbit…', onSelect }]
+    : [];
+}
+
 export type ChatWorkspaceAction = Omit<DockMoreAction, 'group'> & {
   group?: DockMoreAction['group'] | 'dock' | 'settings' | 'show' | 'developer';
   surface?: 'desktop' | 'phone';

@@ -79,6 +79,7 @@ import {
   runKnowledgeReindex,
   runKnowledgeSearch,
 } from './knowledge.js';
+import { runKnowledgeSnapshot } from './knowledge-snapshot.js';
 import { runSetupBundleCommand } from './setup-bundle.js';
 import { runWalkthroughCommand } from './walkthrough.js';
 
@@ -1145,6 +1146,9 @@ async function runKnowledgeCommand(args: string[]) {
   const action = requirePositional(parsed, 0, 'knowledge action');
 
   switch (action) {
+    case 'snapshot':
+      await runKnowledgeSnapshot(apiBase, parsed);
+      return;
     case 'reindex':
       await runKnowledgeReindex(apiBase, parsed);
       return;
@@ -1289,7 +1293,7 @@ async function runKnowledgeCommand(args: string[]) {
     }
     default:
       throw new Error(
-        "Unknown knowledge action. Use 'reindex', 'migrate', 'status', 'search', 'namespaces', 'docs', or 'documents'.",
+        "Unknown knowledge action. Use 'reindex', 'migrate', 'status', 'search', 'snapshot', 'namespaces', 'docs', or 'documents'.",
       );
   }
 }

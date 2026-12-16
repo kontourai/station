@@ -2824,6 +2824,7 @@ station runs output --data='{"source":"orchestration","providerId":"volt","runId
 
 ```
 station knowledge status [--api-base=<url>]
+station knowledge snapshot <source> <reference> [--out=<new-directory>] [--api-base=<url>]
 station knowledge search <query> [--root=<id> ...] [--top-k=<n>] [--json] [--api-base=<url>]
 station knowledge namespaces list <project> [--api-base=<url>]
 station knowledge namespaces create <project> --data=<json> [--api-base=<url>]
@@ -2841,6 +2842,12 @@ station knowledge docs update <project> <docId> [--namespace=<id>] --data=<json>
 station knowledge docs delete <project> <docId> [--namespace=<id>] [--api-base=<url>]
 station knowledge docs clear <project> [--namespace=<id>] [--api-base=<url>]
 ```
+
+With Scoped recall enabled, [snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
+saves a local text copy using the CLI machine’s credentials. It never
+registers the folder or synchronizes subsequent access changes. The
+Station target supplies the preview setting. The output path is local
+even when the target is remote.
 
 ### `auth`
 

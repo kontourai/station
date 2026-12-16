@@ -4181,8 +4181,7 @@ export function createOrchestrationRoutes(
                 resolvedTarget.environment.kind === 'current' &&
                   !resolvedTarget.workspace &&
                   !body.initialChatMemoryMode &&
-                  !body.expectedInputRequest &&
-                  request.message.startsWith('Remember: ')
+                  !body.expectedInputRequest
                   ? {
                       message: request.message,
                       conversationId: request.conversationId,
