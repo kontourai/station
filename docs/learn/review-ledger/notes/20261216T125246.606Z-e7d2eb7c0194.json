@@ -1,0 +1,7 @@
+{
+  "revision": "594da79fdb344d86bb321bff3aed13dbe7e83f60",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked PageSection, PageSectionGroup, PageRow, Appearance and the text and segmented controls against the styling recipes. Section titles and bodies share the kit inset and interface type scale. The header override remains available, narrow fields can fill their row, and compact actions still wrap independently of the description. No change to the documented composition or target sizes.","inputs":["docs/patterns/frontend.md","src-ui/src/views/page-layout.css"]}
+  ]
+}
