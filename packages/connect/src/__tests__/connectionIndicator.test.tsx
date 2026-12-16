@@ -277,9 +277,11 @@ describe('ConnectionStatusDot — shape, not colour alone', () => {
 describe('connection indicator labels', () => {
   it('names the action, not just the state, when a decision is needed', () => {
     expect(connectionIndicatorLabel('needs-credential')).toBe(
-      'Pair this device again',
+      'Connect this device again',
     );
-    expect(connectionIndicatorActionLabel('needs-credential')).toBe('Pair');
+    expect(connectionIndicatorActionLabel('needs-credential')).toBe(
+      'Needs access',
+    );
   });
 
   it('leaves the healthy control named exactly as it always was', () => {
@@ -315,13 +317,13 @@ describe('connection indicator labels', () => {
       'Awaiting approval',
     );
     expect(connectionIndicatorActionLabel('needs-repair')).toBe(
-      'Needs re-pairing',
+      'Station changed',
     );
     expect(connectionIndicatorLabel('awaiting-approval')).toBe(
       'Manage Stations — Awaiting approval',
     );
     expect(connectionIndicatorLabel('needs-repair')).toBe(
-      'Manage Stations — Needs re-pairing',
+      'Manage Stations — Station changed',
     );
   });
 });

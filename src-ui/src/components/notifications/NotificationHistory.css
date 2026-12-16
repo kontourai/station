@@ -26,21 +26,18 @@
   flex-direction: column;
   margin-top: var(--k-space-2);
   overflow: hidden;
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-overlay);
-  background: var(--k-panel);
-  box-shadow: var(--k-elevation-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
   color: var(--k-text);
   font-family: var(--k-font-ui);
 }
 
-.notification-history-overlay.responsive-surface-overlay[data-sheet] {
+.notification-history-overlay {
   position: fixed;
-  inset: var(--responsive-visual-viewport-top) 0 auto;
+  inset: 0;
   display: flex;
-  height: var(--responsive-visual-viewport-height);
-  align-items: flex-end;
-  padding: 0;
   background: var(--overlay-modal);
 }
 
@@ -48,13 +45,15 @@
   position: relative;
   inset: auto;
   z-index: auto;
-  width: 100%;
-  max-height: 85%;
   padding-bottom: var(--safe-bottom, 0px);
   min-height: 0;
   margin: 0;
+  overflow: hidden;
   border-bottom: 0;
-  border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
+}
+
+.notification-history--sheet:has(.notification-history__tabs) {
+  height: min(75%, 40rem);
 }
 
 .notification-history__sheet-content {
@@ -118,6 +117,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
 }
 
@@ -330,9 +330,9 @@
 }
 
 .notification-history__action[data-variant="primary"] {
-  border-color: var(--k-action);
-  background: var(--k-action);
-  color: var(--k-action-contrast);
+  border-color: var(--st-accent);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
 }
 
 .notification-history__action[data-variant="danger"] {
@@ -373,7 +373,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: 44px;
-  padding: 0 var(--space-4);
+  padding: 0 var(--k-space-2) 0 var(--k-space-4);
   border-bottom: 1px solid var(--k-line);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -382,14 +382,21 @@
 }
 
 .notification-history__undo {
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--k-space-2);
   border: none;
   background: transparent;
   color: var(--k-action);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* A row held behind the notice's Undo window (12s) is not on the bell's own
+   4s fade: it stays fully readable, Undo included, until the write runs. */
+.notification-history__dismissed--held {
+  animation: none;
 }
 
 .notification-history__undo:hover,

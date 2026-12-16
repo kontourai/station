@@ -12,6 +12,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { MIN_TOUCH_TARGET_PX } from '../../../../../tests/helpers/touch-target';
 
 /**
  * The phone terminal's key row, rendered by the real `TerminalView` with the
@@ -91,8 +92,12 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
       expect(g.keys).toHaveLength(8);
       expect(g.scrollWidth).toBeLessThanOrEqual(g.clientWidth);
       for (const key of g.keys) {
-        expect(key.width, key.name ?? '').toBeGreaterThanOrEqual(44);
-        expect(key.height, key.name ?? '').toBeGreaterThanOrEqual(44);
+        expect(key.width, key.name ?? '').toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
+        expect(key.height, key.name ?? '').toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
         expect(key.left, key.name ?? '').toBeGreaterThanOrEqual(0);
         expect(key.right, key.name ?? '').toBeLessThanOrEqual(390);
       }
@@ -154,7 +159,9 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
       const narrow = await measure(320);
       expect(narrow.scrollWidth).toBeGreaterThan(narrow.clientWidth);
       for (const key of narrow.keys)
-        expect(key.width, key.name ?? '').toBeGreaterThanOrEqual(44);
+        expect(key.width, key.name ?? '').toBeGreaterThanOrEqual(
+          MIN_TOUCH_TARGET_PX,
+        );
       for (const edge of ['end', 'start', 'both']) {
         const faded = await measure(320, edge);
         expect(faded.mask, edge).toContain('linear-gradient');

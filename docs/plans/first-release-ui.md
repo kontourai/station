@@ -52,10 +52,10 @@ Done when: A new user lands on Home with what Station found, a stable default fo
 | 1.5 | #5405 | Build the quiet sidebar behind one preview | `navigation-06` 1, 2, 3, 4; `navigation-07` 1, 2; `navigation-10` 1; `navigation-11` 1; `apps-01` 1; `apps-02` 1, 4 | M | 1.2, 1.4 |
 | 1.6 | #5406 | Let any Customize item be pinned to the sidebar | `navigation-08` 5; `navigation-09` 1, 2, 3 | M | 1.3, 1.5 |
 | 1.7 | #5407 | Replace the setup wizard and tour with what Station found | `first-run-01` 1, 4, 5; `first-run-02` 2, 3; `apps-01` 2 | M | 1.1 |
-| 1.8 | #5408 | Show one card under the Home composer: usage sharing, then the apps tip | `first-run-01` 6; `apps-01` 3 | S | 1.7, 1.4 |
+| 1.8 | #5408 | Show one card under the Home composer: usage sharing, then the Codex import offer, then the apps tip | `first-run-01` 6; `apps-01` 3; `first-run-08` 4 (the offer on a fresh Home) | S | 1.7, 1.4, 1.11 |
 | 1.9 | #5409 | Keep the message while signing in: "Sign in and start" | `first-run-03` 1, 2, 3; `first-run-04` 1, 2, 3 | M | 1.7 |
 | 1.10 | #5410 | Handle nothing installed and a failed install in plain words | `first-run-05` 1, 2, 3; `first-run-06` 1, 2, 3 | M | 1.7 |
-| 1.11 | #5411 | Import Codex prompts as skills, with undo | `first-run-08` 1, 2, 3, 4 | M |  |
+| 1.11 | #5411 | Import Codex prompts as skills, with undo | `first-run-08` 1, 2, 3, 4 (the Skills entry; the Home offer is 1.8) | M |  |
 | 1.12 | #5412 | Turn the quiet sidebar on and delete the old one | defects only | S | 1.3, 1.5, 1.6, 1.7, 1.8 |
 
 ## Phase 2 · Station page, Engines, Providers and Knowledge
@@ -71,7 +71,7 @@ Done when: A person can see what can run, add a provider that is checked before 
 | 2.3 | #5415 | Simplify the Station chip and its menu | `station-13` 1; `station-14` 1, 2, 3, 4, 5; `station-15` 1; `station-19` 1; `station-21` 1 | M | 2.1 |
 | 2.5 | #5416 | Let a Station choose which addresses may request access | `station-17` 2, 3 | M | 2.2 |
 | 2.6 | #5417 | Rebuild the device connect screen around the QR code | `first-run-09` 1, 2, 3, 4; `first-run-10` 1, 2; `first-run-11` 1, 2, 3; `first-run-12` 1 | M | 2.5 |
-| 2.7 | #5418 | Show a matching number on access requests | `first-run-13` 1, 2 | M | 2.2 |
+| 2.7 | #5418 | Show a matching number on access requests, including delegation, and require typed entry to approve | `first-run-13` 1, 2; `station-16` 2 | M | 2.2 |
 | 2.8 | #5419 | Group engines by what can run now | `customize-11` 1, 2, 3, 4, 5, 6, 7, 8 | M | 1.12, 1.1 |
 | 2.9 | #5420 | Show what an engine runs through on its page | `customize-12` 1, 2, 3, 4, 5, 6 | M | 2.8 |
 | 2.10 | #5422 | Check a proxy's format before an engine is routed through it | `customize-12b` 1; `customize-04` 1, 2, 3 | M | 2.9, 2.11 |
@@ -163,14 +163,14 @@ Done when: Every v1 screen is delivered and the preview list is the agreed one.
 | 5.13 | #5466 | Show automations with the next seven days and recent outcomes | `automations-inbox-01` 1, 2, 3, 4; `automations-inbox-02` 1, 2, 3, 4, 5, 6, 7, 8, 9 | M | 0.18 |
 | 5.14 | #5467 | Give each automation its own page, including when it paused itself | `automations-inbox-03` 1, 2, 3, 4, 5, 6, 7, 8, 9, 10; `automations-inbox-05` 1, 2, 3, 4, 5; `automations-inbox-07` 1, 2, 3 | M | 5.13 |
 | 5.15 | #5468 | Rebuild the automation form around what it should do | `automations-inbox-04` 1, 2, 3, 4, 5, 6, 7 | M | 5.13, 0.18 |
-| 5.16 | #5469 | Restyle the automation proposal card in chat | `automations-inbox-06` 1, 2, 3, 4, 5 | S | 5.15 |
+| 5.25 | #5496 | Create an automation turned off, and let `propose_job` carry a display name | follow-up of 0.18 | S | 0.18, 5.15 |
+| 5.16 | #5469 | Restyle the automation proposal card in chat | `automations-inbox-06` 1, 2, 3, 4, 5 | S | 5.15, 5.25 |
 | 5.17 | #5470 | Group Settings, move rows to their owners, and save as you change | `settings-06` 1, 4 | L | 2.1, 2.8, 2.11, 3.10, 4.1, 5.2, 5.15, 5.11 |
 | 5.18 | #5471 | Find any setting, including moved ones | `settings-06` 2; `settings-09` 1, 2, 3, 4 | M | 5.17 |
 | 5.19 | #5472 | Merge Appearance into Settings, summarise Permissions and safety, and simplify Notifications settings | `settings-06` 3, 5; `settings-07` 1, 2, 3, 4, 5, 6; `settings-08` 1, 2, 3, 4, 5 | M | 5.17, 4.14 |
 | 5.22 | #5473 | Split Profile into Settings › Account and a Usage page | `settings-12` 1, 2, 3, 4; `settings-13` 1, 2, 3, 4, 6, 7, 9 | M | 5.17 |
 | 5.23 | #5474 | Turn previews on and sort the rest | `settings-10` 1, 2, 3, 4 | M | 5.17 |
 | 5.24 | #5475 | Make Developer a Settings group behind Developer mode | `settings-11` 1, 2, 3, 4 | M | 5.23 |
-| 5.25 | #5496 | Create an automation turned off, and let `propose_job` carry a display name | follow-up of 0.18 | S | 0.18, 5.15 |
 
 ## Not in the first release
 

@@ -1,13 +1,15 @@
-import { describe, expect, test } from 'vitest';
 import {
-  createPublicIngressOriginResolver,
   createTailscaleCli,
-  inspectServePort,
   parseMagicDnsHost,
   parseServeOwnedOrigins,
   parseServePublicOrigins,
   TAILSCALE_MACOS_APP_CLI,
   type TailscaleCliResult,
+} from '@kontourai/station-shared/tailscale';
+import { describe, expect, test } from 'vitest';
+import {
+  createPublicIngressOriginResolver,
+  inspectServePort,
 } from '../public-ingress-origin.js';
 
 /**
@@ -28,6 +30,17 @@ const SERVE_JSON = JSON.stringify({
     },
     'station.example.ts.net:8090': {
       Handlers: { '/': { Proxy: 'http://127.0.0.1:8080' } },
+    },
+  },
+});
+
+/** SERVE_JSON after Station published itself on the free port 8444 (#6048). */
+const SERVE_PUBLISHED_JSON = JSON.stringify({
+  TCP: { ...JSON.parse(SERVE_JSON).TCP, '8444': { HTTPS: true } },
+  Web: {
+    ...JSON.parse(SERVE_JSON).Web,
+    'station.example.ts.net:8444': {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:3000' } },
     },
   },
 });
@@ -308,6 +321,67 @@ describe('createPublicIngressOriginResolver', () => {
     ]);
   });
 
+  test('resolveOwned offers only the origins this Station owns, from the same cached lookup (#6048)', async () => {
+    // :443 serves this Station alone; :8443 also hands /other/ to another
+    // app, so a page there is refused as Origin and must not be offered.
+    const serve = JSON.stringify({
+      TCP: { '443': { HTTPS: true }, '8443': { HTTPS: true } },
+      Web: {
+        'station.example.ts.net:443': {
+          Handlers: { '/': { Proxy: 'http://127.0.0.1:3000' } },
+        },
+        'station.example.ts.net:8443': {
+          Handlers: {
+            '/': { Proxy: 'http://127.0.0.1:3000' },
+            '/other/': { Proxy: 'http://127.0.0.1:5000' },
+          },
+        },
+      },
+    });
+    const { cli, calls } = cliFrom({
+      'status --json': { stdout: STATUS_JSON, exitCode: 0 },
+      'serve status --json': { stdout: serve, exitCode: 0 },
+    });
+    const resolver = createPublicIngressOriginResolver({
+      localPorts: [3000],
+      cli,
+    });
+    await expect(resolver.resolve()).resolves.toEqual([
+      'https://station.example.ts.net',
+      'https://station.example.ts.net:8443',
+    ]);
+    await expect(resolver.resolveOwned()).resolves.toEqual([
+      'https://station.example.ts.net',
+    ]);
+    // One daemon read answered both.
+    expect(calls).toHaveLength(2);
+  });
+
+  test('resolveOwned is undefined when Serve shares every Station origin with another app', async () => {
+    const serve = JSON.stringify({
+      TCP: { '443': { HTTPS: true } },
+      Web: {
+        'station.example.ts.net:443': {
+          Handlers: {
+            '/': { Proxy: 'http://127.0.0.1:3000' },
+            '/other/': { Proxy: 'http://127.0.0.1:5000' },
+          },
+        },
+      },
+    });
+    const resolver = createPublicIngressOriginResolver({
+      localPorts: [3000],
+      cli: cliFrom({
+        'status --json': { stdout: STATUS_JSON, exitCode: 0 },
+        'serve status --json': { stdout: serve, exitCode: 0 },
+      }).cli,
+    });
+    await expect(resolver.resolve()).resolves.toEqual([
+      'https://station.example.ts.net',
+    ]);
+    await expect(resolver.resolveOwned()).resolves.toBeUndefined();
+  });
+
   test('reports the MagicDNS name from the same cached lookup, even without Serve', async () => {
     const calls: string[][] = [];
     const { cli } = cliFrom(
@@ -387,6 +461,72 @@ describe('createPublicIngressOriginResolver', () => {
     expect(first).toEqual(['https://station.example.ts.net']);
     expect(second).toBe(first);
     expect(calls).toHaveLength(2);
+  });
+  test('invalidate keeps a lookup that was already running from caching its stale answer (#6048)', async () => {
+    // Station publishes itself on Serve while an admission lookup (one per
+    // UI POST) is mid-flight. That lookup read the configuration before the
+    // publish; without the generation guard it would land in both caches
+    // and hide the new origin from routes for 30 s and from admission for 1 s.
+    const published = 'https://station.example.ts.net:8444';
+    let serveJson = SERVE_JSON;
+    let releaseStale: (() => void) | undefined;
+    let staleServeRead: (() => void) | undefined;
+    const staleServeReadStarted = new Promise<void>((resolve) => {
+      staleServeRead = resolve;
+    });
+    let serveReads = 0;
+    const resolver = createPublicIngressOriginResolver({
+      localPorts: [3000],
+      now: () => 0,
+      cli: async (args) => {
+        if (args.join(' ') === 'status --json')
+          return { stdout: STATUS_JSON, exitCode: 0 };
+        serveReads += 1;
+        const answer = serveJson;
+        if (serveReads === 1) {
+          // The first Serve read stalls with the pre-publish configuration.
+          staleServeRead?.();
+          await new Promise<void>((resolve) => {
+            releaseStale = resolve;
+          });
+        }
+        return { stdout: answer, exitCode: 0 };
+      },
+    });
+
+    const stale = resolver.isOwnedOrigin(published);
+    await staleServeReadStarted;
+    serveJson = SERVE_PUBLISHED_JSON;
+    resolver.invalidate();
+    // A caller after the invalidation does not join the stale lookup.
+    const fresh = resolver.isOwnedOrigin(published);
+    releaseStale?.();
+    await expect(stale).resolves.toBe(false);
+    await expect(fresh).resolves.toBe(true);
+
+    // Neither cache holds the pre-publish snapshot.
+    await expect(resolver.resolve()).resolves.toContain(published);
+    await expect(resolver.isOwnedOrigin(published)).resolves.toBe(true);
+    await expect(resolver.ownedOrigins()).resolves.toContain(published);
+  });
+
+  test('invalidate after the stale lookup settles still drops what it cached', async () => {
+    const published = 'https://station.example.ts.net:8444';
+    let serveJson = SERVE_JSON;
+    const resolver = createPublicIngressOriginResolver({
+      localPorts: [3000],
+      now: () => 0,
+      cli: async (args) =>
+        args.join(' ') === 'status --json'
+          ? { stdout: STATUS_JSON, exitCode: 0 }
+          : { stdout: serveJson, exitCode: 0 },
+    });
+    await expect(resolver.isOwnedOrigin(published)).resolves.toBe(false);
+    await expect(resolver.resolve()).resolves.not.toContain(published);
+    serveJson = SERVE_PUBLISHED_JSON;
+    resolver.invalidate();
+    await expect(resolver.resolve()).resolves.toContain(published);
+    await expect(resolver.isOwnedOrigin(published)).resolves.toBe(true);
   });
 });
 
@@ -519,6 +659,43 @@ describe('Tailscale CLI executable discovery', () => {
     await expect(resolver.resolve()).resolves.toBeUndefined();
     expect(calls).toEqual([TAILSCALE_MACOS_APP_CLI]);
   });
+
+  test.each([
+    ['missing', { stdout: '', exitCode: null, unavailable: true }, true],
+    [
+      'not executable',
+      { stdout: '', exitCode: null, notExecutable: true },
+      true,
+    ],
+    ['non-zero', { stdout: 'denied', exitCode: 7 }, false],
+    ['timed out', { stdout: '', exitCode: null }, false],
+  ] as const)(
+    "fallThrough 'unavailable' moves past a %s candidate only when it could not run",
+    async (_label, official, fallsThrough) => {
+      const calls: string[] = [];
+      const cli = createTailscaleCli({
+        platform: 'darwin',
+        fallThrough: 'unavailable',
+        execute: async (executable) => {
+          calls.push(executable);
+          return executable === TAILSCALE_MACOS_APP_CLI
+            ? official
+            : { stdout: 'path', exitCode: 0 };
+        },
+      });
+
+      const result = await cli(['serve', '--bg', '--https=443', 'x']);
+
+      if (fallsThrough) {
+        expect(result).toEqual({ stdout: 'path', exitCode: 0 });
+        expect(calls).toEqual([TAILSCALE_MACOS_APP_CLI, 'tailscale']);
+      } else {
+        // The real result, exit code included, and no second install.
+        expect(result).toEqual(official);
+        expect(calls).toEqual([TAILSCALE_MACOS_APP_CLI]);
+      }
+    },
+  );
 
   test('returns no successful result when an executor throws', async () => {
     const cli = createTailscaleCli({

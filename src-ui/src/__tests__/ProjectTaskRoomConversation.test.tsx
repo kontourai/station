@@ -31,11 +31,19 @@ const mocks = vi.hoisted(() => ({
   running: false,
   failedAnswer: false,
   contextText: '',
-  requestRecords: [] as { sessionId: string; prompt: string }[],
+  catalog: vi.fn(),
+  requestRecords: [] as {
+    sessionId: string;
+    prompt: string;
+    agentId?: string;
+    executionAgentId?: string;
+    state?: string;
+  }[],
   markRead: vi.fn(),
   throughSeq: undefined as number | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
+  useAgentsQuery: mocks.catalog,
   useMarkReadMutation: () => ({ mutate: mocks.markRead }),
   useTaskTurnReferencesQuery: () => ({ data: [] }),
   useCreateTaskReferenceMutation: () => ({
@@ -143,9 +151,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
               work: {
                 sessionId: 'session-1',
                 workState: mocks.failedAnswer ? 'blocked' : 'working',
-                workName: mocks.failedAnswer
-                  ? "Answer couldn't be posted"
-                  : 'Task',
+                workName: 'Task',
               },
             },
           ]
@@ -306,7 +312,10 @@ test('agent answers open in the dock, can be kept, and replies continue the exac
   expect(screen.queryByRole('menuitem', { name: 'Open full run' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'More answer actions' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Open full run' }));
-  expect(mocks.openConversation).toHaveBeenCalledWith('session-1');
+  expect(mocks.openConversation).toHaveBeenCalledWith(
+    'session-1',
+    expect.any(Function),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
   await waitFor(() =>
     expect(mocks.keep).toHaveBeenCalledWith({
@@ -341,7 +350,10 @@ test('running agents have one inline status with functional Watch and Stop', asy
   mount();
   expect(screen.getAllByText('is working')).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Watch' }));
-  expect(mocks.openConversation).toHaveBeenCalledWith('session-1');
+  expect(mocks.openConversation).toHaveBeenCalledWith(
+    'session-1',
+    expect.any(Function),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
   expect(mocks.stop).not.toHaveBeenCalled();
   fireEvent.click(
@@ -469,7 +481,10 @@ test('an unpublished answer remains visible with full-run access when the live t
   mount();
   expect(screen.getByText("Answer couldn't be posted")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open full run' }));
-  expect(mocks.openConversation).toHaveBeenCalledWith('session-1');
+  expect(mocks.openConversation).toHaveBeenCalledWith(
+    'session-1',
+    expect.any(Function),
+  );
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
 });
 test('long agent answers expand and collapse without opening the full run', () => {
@@ -561,7 +576,16 @@ test('presence-only history shows the room empty state', () => {
     },
   ];
   mount();
-  expect(screen.getByText('Start the conversation')).toBeTruthy();
+  expect(screen.getByText('What’s next for this Task?')).toBeTruthy();
+  expect(screen.getByText(/Leave a note/)).toBeTruthy();
+});
+
+test('an empty read-only room does not invite sending a request', () => {
+  mocks.writable = false;
+  mocks.records = [];
+  mount();
+  expect(screen.getByText('No messages yet')).toBeTruthy();
+  expect(screen.queryByText(/Leave a note/)).toBeNull();
 });
 
 test('failed agent requests retain a quiet line and retry the original request in the same run', async () => {
@@ -582,7 +606,10 @@ test('failed agent requests retain a quiet line and retry the original request i
   mount();
   expect(screen.getByText('Claude couldn’t finish')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open run' }));
-  expect(mocks.openConversation).toHaveBeenCalledWith('failed-run');
+  expect(mocks.openConversation).toHaveBeenCalledWith(
+    'failed-run',
+    expect.any(Function),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await waitFor(() =>
     expect(mocks.continue).toHaveBeenCalledWith(
@@ -935,4 +962,92 @@ test('raw history disclosure removes cached records when its authority retires',
   expect(
     screen.getByText('History is not shared with this connection.'),
   ).toBeTruthy();
+});
+
+test('Task answer avatar follows the exact dispatched profile, never the participant or execution engine', async () => {
+  mocks.collaboration = true;
+  mocks.records = [
+    {
+      ...record(1, true),
+      actor: { kind: 'agent', id: 'agent:opaque', label: 'Claude' },
+      startedBy: { standing: 'member', principalId: 'one', label: 'Amy' },
+    },
+  ];
+  mocks.requestRecords = [
+    {
+      sessionId: 'other',
+      agentId: 'other',
+      prompt: 'other',
+      state: 'dispatched',
+    },
+    {
+      sessionId: 'session-1',
+      agentId: 'reviewer',
+      executionAgentId: 'claude',
+      prompt: 'Private prompt',
+      state: 'dispatched',
+    },
+  ];
+  mocks.catalog.mockReturnValue({
+    isFetchedAfterMount: true,
+    data: [
+      {
+        slug: 'reviewer',
+        name: 'Reviewer',
+        project: 'project',
+        description: 'Checks updates',
+      },
+      { slug: 'claude', name: 'Execution default' },
+    ],
+  });
+  mount();
+  expect(mocks.catalog).not.toHaveBeenCalled();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'View profile for Claude' }),
+  );
+  const profile = within(
+    await screen.findByRole('dialog', { name: 'Agent profile' }),
+  );
+  await profile.findByText('Checks updates');
+  expect(profile.getByText('Availability unknown')).toBeTruthy();
+  expect(profile.getByText('Amy')).toBeTruthy();
+  expect(
+    profile.queryByText(/Execution default|Private prompt|agent:opaque/),
+  ).toBeNull();
+  expect(mocks.catalog).toHaveBeenCalledWith(
+    expect.objectContaining({
+      readTarget: expect.objectContaining({
+        requestScope: expect.objectContaining({ authorityKey: 'owner' }),
+      }),
+    }),
+  );
+  mocks.authorityCurrent = false;
+  fireEvent.click(profile.getByRole('button', { name: 'View work' }));
+  expect(mocks.openConversation).not.toHaveBeenCalled();
+  mocks.authorityCurrent = true;
+  fireEvent.click(
+    screen.getByRole('button', { name: 'View profile for Claude' }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'View work' }));
+  expect(mocks.openConversation).toHaveBeenCalledWith(
+    'session-1',
+    expect.any(Function),
+  );
+  expect(mocks.continue).not.toHaveBeenCalled();
+});
+
+test('a Task answer with an unmatched session leaves its avatar inert', async () => {
+  mocks.collaboration = true;
+  mocks.records = [record(1, true)];
+  mocks.requestRecords = [
+    {
+      sessionId: 'other',
+      agentId: 'Claude',
+      prompt: 'other',
+      state: 'dispatched',
+    },
+  ];
+  mount();
+  await screen.findByText('Answer in markdown');
+  expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
 });

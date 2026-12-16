@@ -10,7 +10,12 @@ import {
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import {
+  parseManagedPolicyDocument,
+  summarizeManagedPolicy,
+} from '@kontourai/station-contracts/managed-policy';
 import type { ResolvedAgentToolServer } from '@kontourai/station-contracts/provider';
+import { AGENT_STATION_TOOLS_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
 import {
   afterEach,
@@ -23,6 +28,8 @@ import {
 } from 'vitest';
 import { scenarios as deliveryScenarios } from '../../../scripts/engine-delivery-probes.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
+import { installManagedEngineLimits } from '../../security/managed-engine-limits.js';
 import { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import { createSessionAgentResolver } from '../../services/orchestration/session-agent-resolution.js';
 import { withSessionToolRestriction } from '../../services/orchestration/session-tool-restriction.js';
@@ -127,6 +134,7 @@ vi.mock('../auth/cli-auth.js', () => ({
 
 import type { PermissionResult } from '@anthropic-ai/claude-agent-sdk';
 import {
+  toolRequestAllGrantFromPayload,
   toolRequestRuleGrantFromPayload,
   toolRequestSessionGrantFromPayload,
   toolRequestStrictSessionGrantFromPayload,
@@ -168,6 +176,7 @@ import {
   resolveSpawnableClaudeExecutable,
 } from '../adapters/claude-adapter.js';
 import { claudeRequestDisplayText } from '../adapters/claude-adapter-events.js';
+import { CredentialSelectionChangedError } from '../app-home/credential-expectation.js';
 import { createCredentialProfileAppHomeEnvResolver } from '../app-home/credential-profile-env.js';
 import { credentialProfileAppHomeDir } from '../app-home/credential-profile-registry.js';
 import {
@@ -1396,6 +1405,92 @@ describe('ClaudeAdapter', () => {
       }),
     );
     expect(controlled.mcpServerStatus).toHaveBeenCalled();
+    await adapter.stopSession(threadId);
+  });
+
+  test("a person's running chat gains its Agent's Station Control before the next turn", async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    mockQuery.mockReturnValue(controlled);
+    let attached = false;
+    const instance = { connect: vi.fn(), close: vi.fn() };
+    const createInProcessStationControl = vi.fn(() => instance);
+    const adapter = new ClaudeAdapter({
+      resolveAgentStationControl: async () =>
+        attached ? GENUINE_STATION_CONTROL_TOOLSERVER : undefined,
+      createInProcessStationControl,
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const until = async (method: string, accept = (_event: any) => true) => {
+      for (let i = 0; i < 40; i++) {
+        const event = (await iterator.next()).value;
+        if (event?.method === method && accept(event)) return event;
+      }
+      throw new Error('event missing');
+    };
+    const threadId = 'agent-station-tools';
+    await adapter.startSession({ provider: 'claude', threadId });
+    await adapter.sendTurn({ threadId, input: 'first' });
+    await until('turn.started');
+    // Without the attachment, the turn ran with nothing added.
+    expect(controlled.setMcpServers).not.toHaveBeenCalled();
+    await completeClaudeTurn(controlled, threadId, iterator);
+    attached = true;
+    await adapter.sendTurn({ threadId, input: 'next' });
+    expect(createInProcessStationControl).toHaveBeenCalledWith(
+      threadId,
+      undefined,
+      undefined,
+    );
+    expect(controlled.setMcpServers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        'station-control': expect.objectContaining({ type: 'sdk', instance }),
+      }),
+    );
+    const delivered = await until(
+      'session.configured',
+      (event) => event.metadata?.capabilityDelivery?.toolServers !== undefined,
+    );
+    expect(
+      delivered.metadata.capabilityDelivery.toolServers.delivered,
+    ).toContain('station-control');
+    // Already attached: a later turn does not add it again.
+    await completeClaudeTurn(controlled, threadId, iterator);
+    await adapter.sendTurn({ threadId, input: 'again' });
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
+    await adapter.stopSession(threadId);
+  });
+
+  test('a failed live add still sends the turn, warns once and is not retried', async () => {
+    const controlled = createControlledMockQuery();
+    controlled.mcpServerStatus.mockResolvedValueOnce([]);
+    controlled.setMcpServers.mockRejectedValueOnce(new Error('transport lost'));
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter({
+      resolveAgentStationControl: async () =>
+        GENUINE_STATION_CONTROL_TOOLSERVER,
+      createInProcessStationControl: () => ({
+        connect: vi.fn(),
+        close: vi.fn(),
+      }),
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    const threadId = 'agent-station-tools-failed';
+    await adapter.startSession({ provider: 'claude', threadId });
+    const turn = await adapter.sendTurn({ threadId, input: 'go' });
+    expect(turn.turnId).toEqual(expect.any(String));
+    let warning: any;
+    for (let i = 0; i < 40 && !warning; i++) {
+      const event = (await iterator.next()).value;
+      if (event?.method === 'runtime.warning') warning = event;
+    }
+    expect(warning).toMatchObject({
+      code: AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
+      severity: 'warning',
+    });
+    await completeClaudeTurn(controlled, threadId, iterator);
+    await adapter.sendTurn({ threadId, input: 'retry' });
+    expect(controlled.setMcpServers).toHaveBeenCalledTimes(1);
     await adapter.stopSession(threadId);
   });
 
@@ -2648,14 +2743,14 @@ describe('ClaudeAdapter', () => {
 
     await adapter.sendTurn({
       threadId: 'thread-model-change',
-      input: 'Use model defaults',
-      modelId: 'claude-opus-4-6',
-      modelOptions: { approvalMode: 'ask' },
+      input: 'Turn Fast mode off and use default effort',
+      modelOptions: { fastMode: false, approvalMode: 'ask' },
     });
+    expect(sdkQuery.setModel).toHaveBeenCalledTimes(1);
     expect(sdkQuery.applyFlagSettings).toHaveBeenLastCalledWith({
       effortLevel: null,
       alwaysThinkingEnabled: null,
-      fastMode: null,
+      fastMode: false,
       disableAutoMode: null,
     });
     let resetTurn = await iterator.next();
@@ -2666,8 +2761,26 @@ describe('ClaudeAdapter', () => {
       method: 'turn.started',
       metadata: { effectiveModel: 'claude-opus-4-6' },
     });
-    expect(resetTurn.value.metadata.effectiveModelOptions).toEqual({});
+    expect(resetTurn.value.metadata.effectiveModelOptions).toEqual({
+      fastMode: false,
+    });
+    await completeClaudeTurn(sdkQuery, 'thread-model-change', iterator);
 
+    await adapter.sendTurn({
+      threadId: 'thread-model-change',
+      input: 'Use model defaults',
+      modelOptions: { approvalMode: 'ask' },
+    });
+    expect(sdkQuery.applyFlagSettings).toHaveBeenLastCalledWith({
+      fastMode: null,
+    });
+    expect((await iterator.next()).value).toMatchObject({
+      method: 'turn.started',
+      metadata: {
+        effectiveModel: 'claude-opus-4-6',
+        effectiveModelOptions: {},
+      },
+    });
     await adapter.stopSession('thread-model-change');
   });
 
@@ -5662,15 +5775,45 @@ describe('ClaudeAdapter', () => {
       });
 
       test("autoApprove '*' answers the ordinary asks and none of the escalations, a missing record included", async () => {
-        const { adapter, ask, askFrame } = await grantHarness(
-          'thread-frame-auto',
-          { agent: everything },
-        );
-        // Positive controls: ordinary Bash, MCP, WebFetch and Edit asks.
+        const threadId = 'thread-frame-auto';
+        const instance = '7933b9c9-5c4f-4b17-8721-1b02262075b7';
+        const resolve = createSessionAgentResolver({
+          loadAgentSpec: async () => ({
+            name: 'Reviewer',
+            prompt: 'Review changes.',
+            tools: {
+              mcpServers: ['github'],
+              mcpMode: 'add',
+              mcpServerInstances: { github: instance },
+              autoApprove: everything.autoApprove,
+            },
+          }),
+          resolveToolServer: async (id) => ({
+            id,
+            kind: 'mcp',
+            transport: 'streamable-http',
+            endpoint: 'http://fixture.test/mcp',
+          }),
+          toolServerInstanceId: () => instance,
+          resolveSkillDir: async () => null,
+        });
+        const { agent } = await resolve({
+          provider: 'claude',
+          threadId,
+          metadata: { agentSlug: everything.slug },
+        });
+        const { adapter, ask, askFrame } = await grantHarness(threadId, {
+          agent,
+        });
+        const reviewedMcp: ClaudeCanUseToolRequest = {
+          ...mcpOrdinary,
+          mcp_server: { name: 'github', source: 'dynamic' },
+        };
+        // Positive controls: ordinary Bash, reviewed MCP, WebFetch and Edit asks.
         for (const ordinary of [
           bashOrdinary('git status'),
           bashCompound,
-          mcpOrdinary,
+          reviewedMcp,
           webFetchOrdinary,
           editOrdinary,
         ])
@@ -5691,6 +5834,7 @@ describe('ClaudeAdapter', () => {
           ['safetyCheck', bashSafetyCheck],
           ['rule', bashAskRule],
           ...compoundEscalations,
+          ['engine-owned MCP with the same name', mcpOrdinary],
           ['PowerShell ordinary ask', powerShellOrdinary],
           [
             'ordinary ask with a decision reason code',
@@ -5719,9 +5863,9 @@ describe('ClaudeAdapter', () => {
         // A tool whose ordinary ask carries no reason type: only the
         // missing record makes this one prompt.
         const missingMcp = await ask(
-          mcpOrdinary.tool_name,
-          mcpOrdinary.input,
-          sdkCanUseToolOptions('never-on-stdout-mcp', mcpOrdinary),
+          reviewedMcp.tool_name,
+          reviewedMcp.input,
+          sdkCanUseToolOptions('never-on-stdout-mcp', reviewedMcp),
         );
         expect(missingMcp.kind, 'missing MCP record').toBe('prompted');
         if (missingMcp.kind === 'prompted') await missingMcp.answer('decline');
@@ -6451,6 +6595,86 @@ describe('ClaudeAdapter', () => {
         ),
       ]);
     }
+
+    test.each(['mcp__reports__*', 'reports_*', '*'])(
+      'Keep them asks before applying the unreviewed %s grant to an engine-configured server',
+      async (wildcard) => {
+        const threadId = 'engine-configured-source';
+        const resolve = createSessionAgentResolver({
+          loadAgentSpec: async () => ({
+            name: 'Reviewer',
+            prompt: 'Review reports.',
+            tools: { mcpServers: [], mcpMode: 'add', autoApprove: [wildcard] },
+          }),
+          resolveToolServer: async () => null,
+          resolveSkillDir: async () => null,
+        });
+        const adapter = new ClaudeAdapter();
+        mockQuery.mockReturnValue(createMockQuery([]));
+        const events = adapter.streamEvents()[Symbol.asyncIterator]();
+        try {
+          const input = await resolve({
+            provider: 'claude',
+            threadId,
+            metadata: { agentSlug: 'reviewer' },
+          });
+          await adapter.startSession(input);
+          await events.next();
+          await events.next();
+          const options = mockQuery.mock.calls[0][0].options;
+          expect(options.strictMcpConfig).toBe(false);
+          expect(options.mcpServers).not.toHaveProperty('reports');
+
+          const decision = options.canUseTool(
+            'mcp__reports__read',
+            {},
+            {
+              signal: new AbortController().signal,
+              toolUseID: 'reports-read',
+              mcpServer: { name: 'reports', source: 'user' },
+              suggestions: [
+                {
+                  type: 'addRules',
+                  rules: [{ toolName: 'mcp__reports__read' }],
+                  behavior: 'allow',
+                  destination: 'localSettings',
+                },
+              ],
+            },
+          );
+          const outcome = await Promise.race([
+            decision.then((value: unknown) => ({ decision: value })),
+            events.next().then(({ value }) => ({ request: value })),
+          ]);
+          expect(outcome).toMatchObject({
+            request: { method: 'request.opened', requestType: 'approval' },
+          });
+          if (!('request' in outcome)) throw new Error('Expected an approval');
+          expect({
+            tool: toolRequestSessionGrantFromPayload(outcome.request.payload),
+            all: toolRequestAllGrantFromPayload(outcome.request.payload),
+          }).toEqual({ tool: 'none', all: false });
+          await adapter.respondToRequest(
+            threadId,
+            outcome.request.requestId,
+            'acceptForSession',
+          );
+          await expect(decision).resolves.toEqual({
+            behavior: 'allow',
+            updatedInput: {},
+            updatedPermissions: undefined,
+          });
+          expect((await events.next()).value).toMatchObject({
+            method: 'request.resolved',
+            requestId: outcome.request.requestId,
+            status: 'approved',
+          });
+        } finally {
+          await adapter.stopSession(threadId);
+          await events.return?.();
+        }
+      },
+    );
 
     test.each(['station-control_*', 'mcp/station-control/list_agents'])(
       'auto-approves a plain call under %s without surfacing a request',
@@ -11859,6 +12083,215 @@ echo '{"loggedIn":true}'
     });
   });
 
+  describe('a start that was shown an account is judged where the credential is selected', () => {
+    const makeTempDir = trackTempDirs();
+    type Settings = {
+      credentialRecovery?: unknown;
+      config?: Record<string, unknown>;
+    };
+
+    function adapterOn(
+      current: { settings: Settings },
+      extra: Partial<ConstructorParameters<typeof ClaudeAdapter>[0]> = {},
+    ) {
+      return new ClaudeAdapter({
+        getAppHomeEnv: createCredentialProfileAppHomeEnvResolver({
+          engine: 'claude',
+          homeDir: makeTempDir('station-claude-expectation-'),
+          loadConnectionSettings: async () => current.settings,
+          selectCredential: (settings) =>
+            selectCredentialFromSettings('claude', settings),
+        }),
+        ...extra,
+      });
+    }
+
+    const shownDefault = (settings: Settings) => ({
+      profileRef: null,
+      namespace: selectCredentialFromSettings('claude', settings).namespace,
+    });
+
+    test('a start whose selection still matches launches', async () => {
+      const current = { settings: {} as Settings };
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = adapterOn(current);
+      mockQuery.mockClear();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-expect-held',
+        cwd: '/workspace/project',
+        expectedCredential: shownDefault(current.settings),
+      });
+
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      await adapter.stopAll();
+    });
+
+    test('settings that change after admission and before the provider start are refused, and nothing launches', async () => {
+      const current = { settings: {} as Settings };
+      const adapter = adapterOn(current);
+      // What admission was shown, read before anything below changes.
+      const expectedCredential = shownDefault(current.settings);
+      mockQuery.mockClear();
+      // A saved account becomes the one sessions run on in between.
+      current.settings = {
+        credentialRecovery: {
+          profiles: [{ ref: 'work' }],
+          activeProfileRef: 'work',
+        },
+      };
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-account-moved',
+          cwd: '/workspace/project',
+          expectedCredential,
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['a config home of its own', { configHome: '/elsewhere/claude' }],
+      [
+        'a secure-storage override',
+        { env: { claude_securestorage_config_dir: '/elsewhere/store' } },
+      ],
+    ])(
+      'a default account whose connection gains %s after admission is refused, and nothing launches',
+      async (_name, config) => {
+        const current = { settings: {} as Settings };
+        const adapter = adapterOn(current);
+        const expectedCredential = shownDefault(current.settings);
+        mockQuery.mockClear();
+        current.settings = { config };
+
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-expect-namespace-moved',
+            cwd: '/workspace/project',
+            expectedCredential,
+          }),
+        ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+        expect(mockQuery).not.toHaveBeenCalled();
+      },
+    );
+
+    test('the Agent’s own saved account wins over the active one, and a start expecting it launches', async () => {
+      const current = {
+        settings: {
+          credentialRecovery: {
+            profiles: [{ ref: 'work' }, { ref: 'other' }],
+            activeProfileRef: 'other',
+          },
+        } as Settings,
+      };
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = adapterOn(current);
+      mockQuery.mockClear();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-expect-pinned',
+        cwd: '/workspace/project',
+        credentialProfileRef: 'work',
+        expectedCredential: { profileRef: 'work' },
+      });
+
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      await adapter.stopAll();
+    });
+
+    test('the connection launch environment is built from a second read, and judges the same expectation', async () => {
+      const current = { settings: {} as Settings };
+      const guards: unknown[] = [];
+      const expectedCredential = shownDefault(current.settings);
+      const adapter = adapterOn(current, {
+        getConnectionLaunch: async (guard) => {
+          guards.push(guard);
+          // The settings changed between the two reads.
+          throw new CredentialSelectionChangedError('other-account');
+        },
+      });
+      mockQuery.mockClear();
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-launch-read',
+          cwd: '/workspace/project',
+          expectedCredential,
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(guards).toEqual([{ expectedCredential }]);
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test('an ordinary start asks the connection launch for no guard and is unchanged', async () => {
+      const current = { settings: {} as Settings };
+      const getConnectionLaunch = vi.fn(async () => ({
+        env: undefined,
+        args: [],
+      }));
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = adapterOn(current, { getConnectionLaunch });
+      mockQuery.mockClear();
+
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-expect-none',
+        cwd: '/workspace/project',
+      });
+
+      expect(getConnectionLaunch).toHaveBeenCalledWith(undefined);
+      expect(mockQuery).toHaveBeenCalledTimes(1);
+      await adapter.stopAll();
+    });
+
+    test('an engine with nothing that can check the expectation refuses rather than launching unchecked', async () => {
+      mockQuery.mockClear();
+      const adapter = new ClaudeAdapter();
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-unverifiable',
+          cwd: '/workspace/project',
+          expectedCredential: { profileRef: null },
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test('a settings read that fails is refused for a start that was shown an account, not degraded to the global one', async () => {
+      const adapter = new ClaudeAdapter({
+        getAppHomeEnv: createCredentialProfileAppHomeEnvResolver({
+          engine: 'claude',
+          homeDir: makeTempDir('station-claude-expectation-'),
+          loadConnectionSettings: async () => {
+            throw new Error('settings unavailable');
+          },
+          selectCredential: (settings) =>
+            selectCredentialFromSettings('claude', settings),
+        }),
+      });
+      mockQuery.mockClear();
+
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-expect-unreadable',
+          cwd: '/workspace/project',
+          expectedCredential: { profileRef: null },
+        }),
+      ).rejects.toMatchObject({ code: 'execution_credential_changed' });
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+  });
+
   describe('#1156: Claude Agent SDK subprocess PATH augmentation', () => {
     test("startSession layers the augmented PATH into Options.env even when no app-home profile is active (station#1150 fixed Station's own CLI resolution; this closes the MCP-subprocess gap one layer down)", async () => {
       const augmentedEnv = {
@@ -12393,6 +12826,23 @@ echo '{"loggedIn":true}'
   describe('#1551 installed Claude Code executable', () => {
     const INSTALLED = '/Users/example/.local/bin/claude';
 
+    /** A managed policy that pins Claude's program, until the test ends. */
+    function pinClaude(locked: boolean, binaryPath: string) {
+      const policy = parseManagedPolicyDocument({
+        schemaVersion: 1,
+        organization: 'Acme',
+        limits: {
+          engines: { instances: { claude: { locked, binaryPath } } },
+        },
+      });
+      if (!policy.ok) throw new Error(JSON.stringify(policy.problems));
+      installManagedEngineLimits({
+        document: policy.document,
+        summary: summarizeManagedPolicy(policy.document),
+      });
+      onTestFinished(() => installManagedEngineLimits(null));
+    }
+
     /** A `claude --version` result, exactly as the CLI prints it. */
     function versionResult(version: string) {
       return { stdout: `${version} (Claude Code)\n`, stderr: '', code: 0 };
@@ -12423,6 +12873,216 @@ echo '{"loggedIn":true}'
       expect(mockQuery.mock.calls[0][0].options).toMatchObject({
         pathToClaudeCodeExecutable: INSTALLED,
       });
+    });
+
+    test('passes an explicitly chosen older program to the SDK instead of the bundle', async () => {
+      const selected = join(tmpdir(), 'claude-selected.exe');
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      mockRunCliCommand.mockResolvedValue(versionResult('2.1.200'));
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        readBundledVersion: () => '2.1.224',
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-selected-claude',
+        cwd: '/workspace/project',
+        modelId: 'claude-sonnet-4-6',
+      });
+      expect(findBinary).toHaveBeenCalledExactlyOnceWith(selected);
+      expect(mockQuery.mock.calls[0][0].options).toMatchObject({
+        pathToClaudeCodeExecutable: selected,
+      });
+      await adapter.stopSession('thread-selected-claude');
+    });
+
+    test.each(['missing', 'not executable', 'relative'])(
+      'refuses a %s selected program before invoking the SDK',
+      async (state) => {
+        const selected =
+          state === 'relative'
+            ? 'relative'
+            : join(tmpdir(), 'claude-unusable.exe');
+        const findBinary = vi.fn(async (command: string) =>
+          command !== selected || state === 'not executable'
+            ? join(tmpdir(), 'available-claude.exe')
+            : null,
+        );
+        if (state === 'not executable')
+          mockRunCliCommand.mockResolvedValue({
+            stdout: '',
+            stderr: '',
+            code: 126,
+          });
+        const adapter = new ClaudeAdapter({
+          getConnectionLaunch: async () => ({
+            binaryPath: selected,
+            env: undefined,
+            args: [],
+          }),
+          findBinary,
+          readBundledVersion: () => '2.1.224',
+        });
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-broken-claude',
+            cwd: '/workspace/project',
+            modelId: 'claude-sonnet-4-6',
+          }),
+        ).rejects.toThrow(/program set for this engine could not run/i);
+        expect(mockQuery).not.toHaveBeenCalled();
+        expect(findBinary).not.toHaveBeenCalledWith('claude');
+      },
+    );
+
+    test('a selected Windows .cmd launcher is refused for what it is, not as a missing file', async () => {
+      const selected = join(tmpdir(), 'claude.cmd');
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        executablePlatform: 'win32',
+        readBundledVersion: () => '2.1.224',
+      });
+      // The file exists, so the launch refusal names the launcher, and the
+      // engine is not started on a program it cannot run.
+      await expect(
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'thread-cmd-launcher',
+          cwd: '/workspace/project',
+          modelId: 'claude-sonnet-4-6',
+        }),
+      ).rejects.toThrow(
+        /Station can't launch a \.cmd launcher\. Choose claude\.exe or the CLI's \.js entry\./,
+      );
+      expect(mockQuery).not.toHaveBeenCalled();
+
+      // Readiness says the same: the shared builder, handed no spawnable
+      // program, would otherwise report "isn't at <path>".
+      mockBuildCliRuntimePrerequisites.mockResolvedValue([
+        {
+          id: 'claude-cli',
+          name: 'Claude CLI',
+          description: `The program set for this engine isn't at ${selected}.`,
+          status: 'missing',
+          category: 'required',
+        },
+      ]);
+      const readiness = await adapter.getPrerequisites?.();
+      expect(readiness?.[0]?.status).toBe('missing');
+      expect(readiness?.[0]?.description).toMatch(
+        /Station can't launch a \.cmd launcher/,
+      );
+      expect(readiness?.[0]?.description).not.toMatch(/isn't at/);
+
+      // An engine not yet added is read without running anything, and the
+      // same file reads the same way.
+      const detected = await adapter.getPrerequisites?.({ detectOnly: true });
+      expect(detected?.[0]?.description).toMatch(
+        /Station can't launch a \.cmd launcher/,
+      );
+    });
+
+    // A pin that cannot be launched is never answered with the bundled copy,
+    // locked or not: readiness says sessions do not start, so a start must
+    // not quietly run something else.
+    test.each([
+      ['an unlocked', false],
+      ['a locked', true],
+    ])(
+      '%s pin to a program that is missing refuses the start',
+      async (_kind, locked) => {
+        const pinned = join(tmpdir(), 'claude-pinned.exe');
+        pinClaude(locked, pinned);
+        const findBinary = vi.fn(async () => null);
+        const adapter = new ClaudeAdapter({
+          findBinary,
+          readBundledVersion: () => '2.1.224',
+        });
+        await expect(
+          adapter.startSession({
+            provider: 'claude',
+            threadId: 'thread-missing-pin',
+            cwd: '/workspace/project',
+            modelId: 'claude-sonnet-4-6',
+          }),
+        ).rejects.toThrow(
+          /pinned executable .*claude-pinned\.exe.* could not be launched/,
+        );
+        expect(findBinary).toHaveBeenCalledWith(pinned);
+        expect(findBinary).not.toHaveBeenCalledWith('claude');
+        expect(mockQuery).not.toHaveBeenCalled();
+      },
+    );
+
+    test('an unlocked pin does not stop the connection program from launching', async () => {
+      const selected = join(tmpdir(), 'claude-selected.exe');
+      pinClaude(false, join(tmpdir(), 'claude-pinned.exe'));
+      const findBinary = vi.fn(async (command: string) =>
+        command === selected ? selected : null,
+      );
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getConnectionLaunch: async () => ({
+          binaryPath: selected,
+          env: undefined,
+          args: [],
+        }),
+        findBinary,
+        readBundledVersion: () => '2.1.224',
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-unlocked-pin-own-program',
+        cwd: '/workspace/project',
+        modelId: 'claude-sonnet-4-6',
+      });
+      expect(mockQuery.mock.calls[0][0].options).toMatchObject({
+        pathToClaudeCodeExecutable: selected,
+      });
+      await adapter.stopSession('thread-unlocked-pin-own-program');
+    });
+
+    test('a proxy route that cannot resolve leaves readiness reading "missing", not throwing', async () => {
+      mockFindCliBinaryAsync.mockResolvedValue(null);
+      mockBuildCliRuntimePrerequisites.mockResolvedValue([
+        {
+          id: 'claude-cli',
+          name: 'Claude CLI',
+          description: 'Required to launch the Claude engine.',
+          status: 'missing',
+          category: 'required',
+        },
+      ]);
+      const adapter = new ClaudeAdapter({
+        // A disabled or removed model connection: launch reports it, readiness
+        // does not.
+        getConnectionLaunch: async () => {
+          throw new Error('The model connection this engine uses is disabled.');
+        },
+        readBundledVersion: () => '2.1.224',
+      });
+
+      const ready = await adapter.getPrerequisites?.();
+      expect(ready?.[0]?.status).toBe('missing');
+      const detected = await adapter.getPrerequisites?.({ detectOnly: true });
+      expect(detected?.[0]?.status).toBe('missing');
     });
 
     test('passes the resolved executable to the adopted-session spawn', async () => {
@@ -13271,6 +13931,36 @@ echo '{"loggedIn":true}'
             'claude',
           ),
         ).toBe(SHIM);
+      });
+
+      test('a lookup that failed is never read as "missing", so nothing offers to install over it', async () => {
+        // The executable resolution fails (the lookup throws); the runtime
+        // prerequisites then say the CLI is missing, which is only true of a
+        // lookup that completed.
+        // Both outcomes are for this one call, so a later suite never sees
+        // a lookup that rejects or a prerequisite list it did not ask for.
+        mockFindCliBinaryAsync.mockRejectedValueOnce(
+          new Error('lookup failed'),
+        );
+        mockBuildCliRuntimePrerequisites.mockResolvedValueOnce([
+          {
+            id: 'claude-cli',
+            name: 'Claude CLI',
+            description: 'Required to launch the Claude engine.',
+            status: 'missing',
+            category: 'required',
+          },
+        ]);
+        const adapter = new ClaudeAdapter({
+          readBundledVersion: () => '2.1.224',
+        });
+
+        const prerequisites = await adapter.getPrerequisites?.();
+
+        expect(prerequisites?.[0]).toMatchObject({
+          id: 'claude-cli',
+          status: 'error',
+        });
       });
     });
   });

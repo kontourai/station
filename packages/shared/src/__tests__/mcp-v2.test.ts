@@ -202,7 +202,6 @@ describe('OAuth providers that require their fetch guard', () => {
     transport,
     endpoint: 'https://mcp.example.test/mcp',
   });
-  // biome-ignore lint/suspicious/noExplicitAny: a marker-bearing provider stub
   const marked = { [REQUIRES_AUTHORIZATION_FETCH]: true } as any;
 
   test.each(['sse', 'streamable-http'] as const)(
@@ -226,7 +225,6 @@ describe('OAuth providers that require their fetch guard', () => {
   );
 
   test('an unmarked provider keeps the published behavior', () => {
-    // biome-ignore lint/suspicious/noExplicitAny: any other provider shape
     const plain = { token: async () => 'token' } as any;
     expect(() =>
       createMCPTransport(remote('streamable-http'), plain),

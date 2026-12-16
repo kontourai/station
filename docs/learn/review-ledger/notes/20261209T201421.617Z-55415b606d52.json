@@ -1,0 +1,47 @@
+{
+  "revision": "d1a84ff8726fc019895c37a3f8b82f694cf5c210",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared ConversationBody composer ownership against the worktree notice and disabled state. It consumes host settlement facts through the existing query and still delegates presentation to the shared composer.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that completed worktree removal uses the existing composer notice, disabled input, and Send state. Pending or absent settlement does not change the existing continuation controls. The dock still uses the same composer owner.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Traced missing checkout inspection, pending discard recovery, Session-exit preservation, and Task reprovisioning to the owning Git commands. Verified the two automatic loss fixtures and the retained submodule commit with real Git.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the dock and inspector relationship. Details and both header menus now read the same clipboard actions, with their pane ownership and focus handoffs preserved.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the desktop and phone dock branches. The shared copy-action input changes only which clipboard rows are offered after discard. Pane placement and action routing retain their existing owners.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the ConversationBody ownership rules against the host settlement query. Disabled composer state stays in the shared conversation body and does not create a shell or board operation.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced the worktree fact queries to the existing host scope. The composer still skips replay and paired conversations when it reads the host settlement.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference edit and its anchors. This pass changes worktree settlement responses. The terminal operator transport and SDK calls described here retain their behavior.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked API, contract, and SDK references for the additive inspection field and verified refusal sentence. The documented request paths, credential requirements, and authority split still apply.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive header and Details ownership on desktop and at 390 pixels. The menu and Details omit the discarded folder path through their shared action list. The Discard dialog keeps its keyboard focus at both widths.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the inspection flags, server-authored blocker and refusal detail, completed second-device response, and authority checks against the route and real-Git tests.","inputs":["docs/reference/api.md","src-server/routes/orchestration/worktree-output-settlement.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the cited ChatDock caller. The copy actions read existing host-scoped worktree facts and introduce no configuration keys or changes to the source of chat preferences.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive inspection flag and display detail marker against the contracts export, SDK parser, and server response. Request validation stays on the route.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the worktree client helper against emitted discard envelopes and the Station marker. Verified refusal sentences are exposed for display and other replies retain their normal error status and code.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the dock chat-selection path. A discarded worktree changes clipboard availability and continuation copy within the already-selected chat. Chat selection and Project membership still use their existing rules.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared discard dialog, the no-artifacts message, and the folder path actions at desktop and phone widths. Real Git tests confirm the safety of preserving Git-stored submodule data until the person acts.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the relevant ChatDock change against linked chats on personal boards. The shared clipboard action filter does not change a linked chat, board scope, or pane selection.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the additive worktree helper against the SDK public subpath and canonical reference. The SDK still consumes the published workspace-isolation contract.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that worktree continuation feedback stays with ConversationBody and uses the existing composer notice and disabled controls and the host-scoped facts query.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the reviewed getting-started worktree section against the glossary. Discarding a worktree is separate from clearing an unsent draft. The glossary definitions still match their UI actions.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the workspace isolation public contract and its reference. The inspection field and discard refusal marker are additive and follow the existing package release notes.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

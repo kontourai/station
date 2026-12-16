@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task worktree projection against the store and Task details. The new kept reason is a contract field using the existing projects service and does not change module ownership.","inputs":["docs/architecture/module-map.md","packages/contracts/src/task-graph.ts"]}
+  ]
+}

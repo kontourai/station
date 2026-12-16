@@ -1,0 +1,27 @@
+{
+  "revision": "86ef9581ac9f57166e6b13008dd3c79662cc4897",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the command launcher still trims the selected request and sends once with the active attachments. Suggestions and preview formatting now load when the dialog opens.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The ChatDock diff moves only the launcher send import. Pane targets, nested transcript navigation and draft retention are unchanged.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The ChatDock import split keeps dock placement and the launcher placement labels intact. No pane host or layout ownership changed.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the ChatDock import switch against layout ownership. File preview, host navigation and chat placement remain shell responsibilities.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the launcher import against the dock access and conversation hooks. No plugin API, permission or opener changed.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The command launcher still renders the shared Dialog with input focus and returnFocusTarget. Only preview formatting and suggestions move out of startup.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The extracted command sender calls the same handleSend function with current attachments. The dock continues using the same orchestration request and receipt.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Verified that the launcher forwards the original attachments through the same send function. No settings, retention or retry policy changed.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The chat dock import split leaves conversation, session and resend behavior intact. Only the command preview bundle changed.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the launcher split against Home and dock start flows. The shared start composer, draft handoff and model choices are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The moved launcher submission helper still applies to the active Project chat. Build with chat continues opening the projectless Board draft through the picker.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

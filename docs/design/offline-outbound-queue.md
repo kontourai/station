@@ -48,7 +48,11 @@ fails. An unkeyed legacy match is not proof for retiring the send, and a weaker
 lookup already in flight cannot erase a witnessed start. Acceptance retires the
 key and removes its overlapping attempts together. Durable flush dispatches
 (`options.dispatch`) retain their separate provider-turn settlement rules. A
-replay belongs to its outbox row, not to the composer: it neither clears nor
+chat's first send keeps what it was shown, the engine its snapshot showed the
+Agent on and the account the person signed in to, in its row, and a replay states
+both again exactly as recorded (never what the chat or catalog shows by then), so
+Station can refuse a replay whose engine or account has moved on; such a row is
+never merged under another. A replay belongs to its outbox row, not to the composer: it neither clears nor
 sends the text, attachments or staged files the composer holds by then, and a
 failed replay puts nothing back in the composer.
 If a send had no live row (attachments or a failed pre-request storage write),
@@ -110,7 +114,12 @@ that hold an outbox message say that their delivery status is unavailable. A
 chat with nothing in the outbox, one on another Station, and one with a turn
 running keep their own status, and the notice clears at the next successful
 read of the queue.
-The lookup examines released rows, and rows whose app was closed, at the next
+A first send with a private memory choice of `read-only` or `temporary`
+always needs an explicit **Retry** after confirmed non-delivery. The outbox
+keeps its message key and choice together and uses the restricted chat
+route again. It never falls back to a Normal chat.
+
+For ordinary sends the lookup examines released rows, and rows whose app was closed, at the next
 launch or reconnect: never received → sent again with the same key; started →
 done; received → asked again later; queued in Station’s inbox → retained for
 inspection (the outbox does not yet settle that answer); possibly started, or the conversation runs
@@ -249,6 +258,11 @@ Approvals are also excluded. They are live server decisions with expiring
 authority. Station queues the user turn that led to an approval, never the
 approval response itself.
 
+A first send with an Autopilot duration chosen on Home waits for its
+conversation grant on the selected Station. If Station refuses the grant,
+the message stays available for retry. The pending activation does not enter
+the browser outbox.
+
 Personal approval defaults are captured for a first interactive send before it
 becomes durable. The pending choice retains the account namespace that selected
 it. Unknown authority holds the choice for verification; a different verified
@@ -318,8 +332,11 @@ activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
 An already open page offers **Reload to update** when its controller changes.
 The action appears above the Chat dock. When the dock fills a phone screen,
-the shell reserves a row above the dock header for the action. **Read saved copies** retains a separate position when both
-actions appear.
+the shell reserves a row above the dock header for the action. **Read saved copies**
+is not a floating box: while offline it is a slim strip above the whole app, in
+the page's flow, so it never covers a card's text or a row's time, and the app
+takes the rest of the column. It does not share a corner with **Reload to update**
+when both actions appear.
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
 current runtime bootstrap. Ordinary navigations always request fresh HTML.
 

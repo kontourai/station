@@ -1,0 +1,31 @@
+{
+  "revision": "2e175e46914a5b6ba9e1b7f6d944a567739609f9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Verified the Project membership service still owns the current Project catalogue admission consumed by the runtime routes. Catalogue assembly intersects earlier admissions with the current Project incarnation and membership.","inputs":["docs/architecture/module-map.md","src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the gallery motion cases, their reduced-motion checks and their capture options. The updated requester cards supply their own accessible button name and keep the shared gallery preflight.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Verified that catalogue admission rechecks current account authority, then retains only previously admitted Project incarnations with active readable membership. A revocation during revalidation removes the revoked Project while retaining other readable Projects.","inputs":["docs/design/project-membership.md","src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Verified the two-Station portable receiver fixture still launches the same disposable echo flow. Its shorter temporary directory keeps the Darwin IPC path within the operating-system limit.","inputs":["docs/design/remote-execution-preparation.md","tests/portable-receiver-live-proof.spec.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the guest account and Device gates against the catalogue route. Revalidation now omits Projects whose membership was just revoked and retains currently readable Projects under the same account.","inputs":["docs/guides/deployment-authentication.md","src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the repair and recovery browser cases against the current Station manager. A valid replacement identity keeps the notice real, initial and retry requests advertise number support, and the no-camera path checks the manual entry dialog.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Verified the account-bound Device proof still gates the lab’s Project reads and refuses unshared detail. The catalogue now excludes membership revoked in flight as well as membership revoked before the request.","inputs":["docs/guides/local-collaboration-lab.md","src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that route access and a browser’s Device grant remain separate from current Project membership. A catalogue read that races membership revocation excludes the affected Project while the account-bound Device remains active.","inputs":["docs/guides/machine-relationships.md","src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the affected gallery capture, chrome and error assertions. Waiting requester screens require the accessible spoken number and verify the connected chip name again after Stop waiting.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the guest-facing Project catalogue still uses the documented member projection and current account/device admission. Revoked membership disappears from the current list without exposing other Project data.","inputs":["docs/reference/sdk.md","src-server/services/projects/project-membership-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the gallery’s fixed sample number and existing UI utilities against the shared reference. The fixture expects a spoken number during waiting and verifies the standard Station menu name after stopping.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked that the gallery uses its established telemetry fixture and the same telemetry screenshots. Matching-number capability and the requester chip expectation do not affect those capture paths.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified catalogue assembly rechecks current bound account authority and intersects allowed Project incarnations with active membership. Revocation during revalidation omits that Project before protected catalogue bytes are returned.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/projects/project-membership-service.ts"]}
+  ]
+}

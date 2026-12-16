@@ -61,7 +61,7 @@ svg.chart text.end{fill:var(--ink2);font-weight:600}svg.chart text.note{fill:var
 .legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;margin:.6rem 0 0;color:var(--ink2);font-size:.8rem}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
 .legend i.key-line{height:2px;width:14px;vertical-align:3px;background:currentColor}
-details.table{margin-top:.6rem;font-size:.8rem;color:var(--ink2)}
+details.table{overflow-x:auto;margin-top:.6rem;font-size:.8rem;color:var(--ink2)}
 details.table summary{cursor:pointer;color:var(--muted)}
 details.table table{border-collapse:collapse;margin-top:.4rem;width:100%}
 details.table td,details.table th{text-align:left;padding:.2rem .4rem;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}
@@ -217,12 +217,26 @@ export const DASHBOARD_KIT_JS = String.raw`
     xLabels(f, opts.labels.map(opts.labelFormat || shortDay), xAt, 6);
     var closed = opts.partialLast ? n - 1 : n;
     opts.series.forEach(function (s, k) {
-      var pts = s.values.map(function (v, i) { return xAt(i).toFixed(1) + ',' + yAt(v).toFixed(1); });
-      if (opts.series.length === 1 && closed > 1)
-        svgEl('path', { class: 'area', d: 'M' + xAt(0) + ',' + yAt(0) + 'L' + pts.slice(0, closed).join('L') + 'L' + xAt(closed - 1) + ',' + yAt(0) + 'Z' }, f.svg);
-      if (closed > 1) svgEl('path', { class: 'line ' + s.cls, d: 'M' + pts.slice(0, closed).join('L') }, f.svg);
-      if (opts.partialLast && n > 1) svgEl('path', { class: 'line partial ' + s.cls, d: 'M' + pts[n - 2] + 'L' + pts[n - 1] }, f.svg);
+      // Null means no observation. Draw each contiguous run separately,
+      // including an isolated point between two unreported days.
+      var pts = s.values.map(function (v, i) { return v == null ? null : xAt(i).toFixed(1) + ',' + yAt(v).toFixed(1); });
+      for (var start = 0; start < closed;) {
+        if (pts[start] == null) { start++; continue; }
+        var stop = start + 1;
+        while (stop < closed && pts[stop] != null) stop++;
+        var run = pts.slice(start, stop).join('L');
+        if (stop - start > 1) {
+          if (opts.series.length === 1)
+            svgEl('path', { class: 'area', d: 'M' + xAt(start) + ',' + yAt(0) + 'L' + run + 'L' + xAt(stop - 1) + ',' + yAt(0) + 'Z' }, f.svg);
+          svgEl('path', { class: 'line ' + s.cls, d: 'M' + run }, f.svg);
+        } else if (start !== n - 1) {
+          svgEl('circle', { class: 'dot ' + s.cls, cx: xAt(start), cy: yAt(s.values[start]), r: 3 }, f.svg);
+        }
+        start = stop;
+      }
+      if (opts.partialLast && pts[n - 2] != null && pts[n - 1] != null) svgEl('path', { class: 'line partial ' + s.cls, d: 'M' + pts[n - 2] + 'L' + pts[n - 1] }, f.svg);
       var last = s.values[n - 1];
+      if (last == null) return;
       svgEl('circle', { class: 'dot ' + s.cls + (opts.partialLast ? ' open' : ''), cx: xAt(n - 1), cy: yAt(last), r: 4 }, f.svg);
       if (k === 0 || opts.series.length <= 4) {
         var end = svgEl('text', { class: 'end', x: xAt(n - 1) + 8, y: yAt(last) + 4 }, f.svg);
@@ -239,7 +253,7 @@ export const DASHBOARD_KIT_JS = String.raw`
       var rect = f.svg.getBoundingClientRect(), scale = rect.width / f.width;
       var title = (opts.titleFormat || shortDay)(opts.labels[active]) + (opts.partialLast && active === n - 1 ? ' (so far)' : '');
       showTip(cx !== undefined ? cx : rect.left + x * scale, cy !== undefined ? cy : rect.top + M.top * scale + 20, title,
-        opts.series.map(function (s) { return { cls: s.cls, value: full(s.values[active]), name: s.name }; }));
+        opts.series.map(function (s) { return { cls: s.cls, value: s.values[active] == null ? 'No report' : full(s.values[active]), name: s.name }; }));
     }
     hit.addEventListener('pointermove', function (e) {
       var rect = f.svg.getBoundingClientRect(), x = (e.clientX - rect.left) * (f.width / rect.width);
@@ -274,12 +288,12 @@ export const DASHBOARD_KIT_JS = String.raw`
     var yAt = function (v) { return M.top + f.plotH - (v / top) * f.plotH; };
     xLabels(f, opts.labels.map(opts.labelFormat || shortDay), xAt, opts.labelCount || 6);
     opts.values.forEach(function (v, i) {
-      if (isMasked(i)) {
-        var slot = svgEl('rect', { class: 'col noise', x: xAt(i) - w / 2, y: M.top, width: w, height: f.plotH, rx: 4, tabindex: 0 }, f.svg);
+      if (isMasked(i) || v == null) {
+        var slot = svgEl('rect', { class: isMasked(i) ? 'col noise' : 'col missing', x: xAt(i) - w / 2, y: M.top, width: w, height: f.plotH, rx: 4, tabindex: 0 }, f.svg);
         var tipNoise = function (e) {
           var rect = slot.getBoundingClientRect();
           showTip(e && e.clientX !== undefined ? e.clientX : rect.left + rect.width / 2, e && e.clientY !== undefined ? e.clientY : rect.top,
-            (opts.titleFormat || shortDay)(opts.labels[i]), [{ value: 'within noise' }]);
+            (opts.titleFormat || shortDay)(opts.labels[i]), [{ value: isMasked(i) ? 'within noise' : 'No report' }]);
         };
         slot.addEventListener('pointermove', tipNoise); slot.addEventListener('pointerleave', hideTip);
         slot.addEventListener('focus', function () { tipNoise(); }); slot.addEventListener('blur', hideTip);
@@ -290,6 +304,7 @@ export const DASHBOARD_KIT_JS = String.raw`
         'M' + x + ',' + base + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + w - r) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) + 'V' + base + 'Z';
       var partial = opts.partial && opts.partial.indexOf(i) >= 0;
       var col = svgEl('path', { class: 'col ' + (opts.cls || 's1') + (partial ? ' partial' : ''), d: d, tabindex: 0 }, f.svg);
+      if (v === 0 && opts.markZero) svgEl('circle', { class: 'dot zero ' + (opts.cls || 's1'), cx: xAt(i), cy: base, r: Math.min(3, w / 2) }, f.svg);
       var hitBox = svgEl('rect', { x: xAt(i) - band / 2, y: M.top, width: band, height: f.plotH, fill: 'transparent' }, f.svg);
       function show(e) {
         var rect = col.getBoundingClientRect();
@@ -306,7 +321,7 @@ export const DASHBOARD_KIT_JS = String.raw`
       note.textContent = 'Every period is within noise';
     }
     // Only label the last cap where columns leave room for its text.
-    if (n && band >= 18 && !isMasked(n - 1)) {
+    if (n && band >= 18 && !isMasked(n - 1) && opts.values[n - 1] != null) {
       var lastV = opts.values[n - 1], label = svgEl('text', { class: 'end', x: xAt(n - 1), y: yAt(lastV) - 6, 'text-anchor': 'middle' }, f.svg);
       label.textContent = compact(lastV);
     }

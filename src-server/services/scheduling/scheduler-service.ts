@@ -34,7 +34,15 @@ import {
   type BuiltinSchedulerOptions,
   type PreparedStarterScheduledRun,
   SchedulerJobNotFoundError,
+  type SchedulerProposalCreate,
 } from './builtin-scheduler.js';
+import type { SchedulerWebhookAdmission } from './scheduler-ledger.js';
+
+export class SchedulerPausedCreateUnsupportedError extends Error {
+  constructor() {
+    super('This scheduler cannot create a paused automation.');
+  }
+}
 
 export interface SchedulerServiceOptions {
   logger: Logger;
@@ -87,12 +95,16 @@ export class SchedulerService {
     id: string;
     displayName: string;
     capabilities: string[];
+    requestKeyReplayMs?: number;
     formFields?: any[];
   }> {
     return [...this.providers.values()].map((p) => ({
       id: p.id,
       displayName: p.displayName,
       capabilities: [...p.capabilities],
+      ...(p.requestKeyReplayMs === undefined
+        ? {}
+        : { requestKeyReplayMs: p.requestKeyReplayMs }),
       formFields: p.getFormFields?.() ?? [],
     }));
   }
@@ -123,6 +135,10 @@ export class SchedulerService {
   }
 
   // ── Aggregated reads ──
+
+  listBuiltinJobs(): Promise<SchedulerJob[]> {
+    return this.builtin.listJobs();
+  }
 
   async listJobs(): Promise<SchedulerJob[]> {
     // A scheduler provider's durable state is authoritative.  In particular,
@@ -270,6 +286,8 @@ export class SchedulerService {
 
   async addJob(opts: AddJobOpts): Promise<string> {
     const providerId = opts.provider || this.builtin.id;
+    if (opts.enabled === false && providerId !== this.builtin.id)
+      throw new SchedulerPausedCreateUnsupportedError();
     return this.getProvider(providerId).addJob(opts);
   }
 
@@ -278,14 +296,27 @@ export class SchedulerService {
    * scheduler may pick one from the display name. Another provider stores
    * the slug it was given.
    */
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.builtin.readProposalReceipt(proposalId, personId, key);
+  }
+
   async createJob(
     opts: AddJobOpts,
-  ): Promise<{ readonly output: string; readonly name: string }> {
+    approval?: SchedulerProposalCreate,
+  ): Promise<{
+    readonly output: string;
+    readonly name: string;
+    readonly jobId?: string;
+    readonly replayed?: true;
+  }> {
     const providerId = opts.provider || this.builtin.id;
-    if (providerId === this.builtin.id) return this.builtin.createJob(opts);
+    if (providerId === this.builtin.id)
+      return this.builtin.createJob(opts, approval);
+    if (opts.enabled === false)
+      throw new SchedulerPausedCreateUnsupportedError();
     if (!opts.name) throw new Error('Job name is required');
     return {
-      output: await this.getProvider(providerId).addJob(opts),
+      output: await this.addJob(opts),
       name: opts.name,
     };
   }
@@ -311,11 +342,20 @@ export class SchedulerService {
   async runJob(
     target: string,
     job?: SchedulerMutationJob,
+    requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const p = await this.providerForMutation(target, job);
     return p === this.builtin
-      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId)
+      ? this.builtin.runJob(target, job?.unattendedPrincipal?.jobId, requestKey)
       : p.runJob(target);
+  }
+
+  startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
+    return this.builtin.startWebhookEvent(target, admission);
+  }
+
+  claimedConversationRun(runId: string) {
+    return this.builtin.claimedConversationRun(runId);
   }
 
   prepareStarterManualIntent(operationId: string): PreparedStarterScheduledRun {

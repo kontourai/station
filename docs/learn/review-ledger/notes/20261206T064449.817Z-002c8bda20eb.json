@@ -1,0 +1,7 @@
+{
+  "revision": "f78a8202b6f86523f67c13abe929bc104ccb09ef",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the Desktop Rust workflow pin against the notification delivery design. The existing native verification job still uses the repository Node version, keeps package-manager caching disabled, and runs the same Rust and Kotlin checks. This review covers the workflow wiring; hosted execution qualifies the new action pin.","inputs":["docs/design/notification-delivery.md",".github/workflows/desktop-rust.yml"]}
+  ]
+}

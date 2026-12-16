@@ -1,0 +1,149 @@
+{
+  "revision": "de6936119e4b78f5129cfcd8c54a27ac6e79f56c",
+
+  "notes": [
+    {"path":"docs/reference/verification-receipts.md","note":"Checked capture and persistence boundaries. The scanner masks escaped spaces in assignments and the shared helper handles nested credential values. Complete structured JSON is still parsed before redaction.","inputs":["docs/reference/verification-receipts.md","scripts/lib/verification-redaction.mjs"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked the enterprise provider setup and vault query. The vault membership check still requires an exact project slug and returns false before the project list loads.","inputs":["examples/enterprise-layout/src/data/index.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked CLI triage, tool approvals and desktop error handling against the shared sanitizer. It removes recognized credentials including complete nested containers in free text. It makes no claim about unknown formats.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked CLI triage, tool approvals and desktop error handling against the shared sanitizer. It removes recognized credentials including complete nested containers in free text. It makes no claim about unknown formats.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked CLI triage, tool approvals and desktop error handling against the shared sanitizer. It removes recognized credentials including complete nested containers in free text. It makes no claim about unknown formats.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked monitoring against the receipt fold. Provider remains the default grouping. UTC days use observation time and explicit connection and Agent buckets remain distinct from missing identities.","inputs":["packages/shared/src/usage-rollup.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the release workflow examples against the actionlint fixture. Only an unused suppression was removed. The GitHub expression and rejection assertions are unchanged.","inputs":["scripts/__tests__/actionlint-gate.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the workflow test against the testing guide. Removing an obsolete lint suppression preserves both the asserted job graph and its GitHub expression.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked nightly identifiers, monotonically allocated version codes and the CLI manifest rewrite. The suite now cleans all four temporary directory sites without changing fixtures or the published identity.","inputs":["scripts/__tests__/nightly-build-identity.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the agent runtime boundary and module map. Only an unused lint directive was removed. Reasoning events and the accumulated thinking text follow the same handler.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]},
+
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"Reviewed the agent runtime boundary and module map. Only an unused lint directive was removed. Reasoning events and the accumulated thinking text follow the same handler.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]},
+
+    {"path":"packages/agent-runtime/README.md","note":"Reviewed the agent runtime boundary and module map. Only an unused lint directive was removed. Reasoning events and the accumulated thinking text follow the same handler.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked envelope validation, duplicate suppression, delivery and the public event projection. Stored records still pass the field, revision and action lease checks and public events omit lease and revision.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked envelope validation, duplicate suppression, delivery and the public event projection. Stored records still pass the field, revision and action lease checks and public events omit lease and revision.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked envelope validation, duplicate suppression, delivery and the public event projection. Stored records still pass the field, revision and action lease checks and public events omit lease and revision.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked envelope validation, duplicate suppression, delivery and the public event projection. Stored records still pass the field, revision and action lease checks and public events omit lease and revision.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked ledger reads, room and transcript projections, revision evidence, attachment bounds, usage and Monument retention. The SQL statement cache still respects its disable switch. Reads retain ordering and thread scope. Descriptor reads now require numeric sizes and sequences. No schema, event identity or ownership changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked Agent attention and web push ownership against the projection. Only an unused lint directive was removed. Attention selection and routing are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked Agent attention and web push ownership against the projection. Only an unused lint directive was removed. Attention selection and routing are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked Agent attention and web push ownership against the projection. Only an unused lint directive was removed. Attention selection and routing are unchanged.","inputs":["src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the workspace palette against remote message routing. The test now pairs a valid remote result with missing and malformed Station metadata and checks the remote focus call.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map against the Home route. AppViewContent still loads Home lazily and the loader now lives outside plugin admission state.","inputs":["src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked region placement against the Chat loader move. The dock still renders Chat through the same lazy boundary and retains its host and placement rules.","inputs":["src-ui/src/app-shell/RegionShells.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked shell recovery, plugin admission and safe mode against the boot boundary. Home and Chat remain lazy imports and the clean document decision still uses bundle admission history.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked shell recovery, plugin admission and safe mode against the boot boundary. Home and Chat remain lazy imports and the clean document decision still uses bundle admission history.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked shell recovery, plugin admission and safe mode against the boot boundary. Home and Chat remain lazy imports and the clean document decision still uses bundle admission history.","inputs":["src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the chat renderer against the composer, UI bridge and placement notes. MessageBubble receives the same message, Agent list and session without type coercion.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the chat renderer against the composer, UI bridge and placement notes. MessageBubble receives the same message, Agent list and session without type coercion.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the chat renderer against the composer, UI bridge and placement notes. MessageBubble receives the same message, Agent list and session without type coercion.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked pane identity and focus routing. A remote result needs a valid Station ID. An absent or malformed name falls back to that ID without selecting a local conversation.","inputs":["src-ui/src/contexts/open-chats-store.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked plugin authority, shell startup, same-origin loading, native builds, ports and example registration against the registry. The window declarations describe existing keys. Admission, identity checks, draft cleanup and shared module resolution still precede plugin use.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Checked the SDK surface split, dependency sharing and plugin examples. The shared module table and readiness hook still use the same window properties and load the SDK on demand.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the SDK surface split, dependency sharing and plugin examples. The shared module table and readiness hook still use the same window properties and load the SDK on demand.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the SDK surface split, dependency sharing and plugin examples. The shared module table and readiness hook still use the same window properties and load the SDK on demand.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK surface split, dependency sharing and plugin examples. The shared module table and readiness hook still use the same window properties and load the SDK on demand.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the SDK surface split, dependency sharing and plugin examples. The shared module table and readiness hook still use the same window properties and load the SDK on demand.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked the SDK surface split, dependency sharing and plugin examples. The shared module table and readiness hook still use the same window properties and load the SDK on demand.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the SDK surface split, dependency sharing and plugin examples. The shared module table and readiness hook still use the same window properties and load the SDK on demand.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked opening and resuming conversations against the SDK and getting started flow. Normalized messages still supply the latest plan with a fallback to the active chat snapshot.","inputs":["src-ui/src/hooks/useActiveChatSessionLifecycle.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked opening and resuming conversations against the SDK and getting started flow. Normalized messages still supply the latest plan with a fallback to the active chat snapshot.","inputs":["src-ui/src/hooks/useActiveChatSessionLifecycle.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked opening and resuming conversations against the SDK and getting started flow. Normalized messages still supply the latest plan with a fallback to the active chat snapshot.","inputs":["src-ui/src/hooks/useActiveChatSessionLifecycle.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked opening and resuming conversations against the SDK and getting started flow. Normalized messages still supply the latest plan with a fallback to the active chat snapshot.","inputs":["src-ui/src/hooks/useActiveChatSessionLifecycle.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked session contracts and the composer against derived chat state. The current plan retains priority and ephemeral messages remain excluded when reconstructing it.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked session contracts and the composer against derived chat state. The current plan retains priority and ephemeral messages remain excluded when reconstructing it.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked session contracts and the composer against derived chat state. The current plan retains priority and ephemeral messages remain excluded when reconstructing it.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive menu against keyboard handling. Arrow keys wrap eligible rows and Escape dismissal is unchanged. Focus outside an HTML row enters at the requested end.","inputs":["src-ui/src/hooks/useMenuFocus.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked connection recovery and offline replay. Legacy dispatching and indeterminate rows still map to invoking and may-have-started. Accepted rows lacking a provider turn ID remain protected from replay.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked connection recovery and offline replay. Legacy dispatching and indeterminate rows still map to invoking and may-have-started. Accepted rows lacking a provider turn ID remain protected from replay.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked connection recovery and offline replay. Legacy dispatching and indeterminate rows still map to invoking and may-have-started. Accepted rows lacking a provider turn ID remain protected from replay.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked connection recovery and offline replay. Legacy dispatching and indeterminate rows still map to invoking and may-have-started. Accepted rows lacking a provider turn ID remain protected from replay.","inputs":["src-ui/src/lib/outboundQueue.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked connection setup and the Agent API against the editor. Creation sends the existing form payload and selects the returned slug when it is a string. Updates retain explicit binding clears.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked connection setup and the Agent API against the editor. Creation sends the existing form payload and selects the returned slug when it is a string. Updates retain explicit binding clears.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]}
+  ]
+}

@@ -24,8 +24,9 @@
  * operator's own UI (an operator credential, never `kind:'internal'`) is the
  * control that must not move.
  */
+import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -35,6 +36,7 @@ import {
   AGENT_AUDIENCE_VERSION,
   MEMBER_AGENT_VIEW_VERSION,
 } from '@kontourai/station-contracts/agent';
+import { DELEGATION_PROVENANCE_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { terminalScopeAllows } from '@kontourai/station-contracts/terminal-transport';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
@@ -46,6 +48,7 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { z } from 'zod/v3';
+import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
@@ -57,16 +60,20 @@ import { STATION_CONTROL_MCP_PATH } from '../../../routes/mcp/station-control-mc
 import { UI_NAVIGATE_AUDIENCE_FIELD } from '../../../routes/projects/ui-commands.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { StandingAgentsService } from '../../../services/orchestration/standing-agents-service.js';
 import { PluginVisibilityService } from '../../../services/plugins/plugin-visibility-service.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
+import { createProjectRoomRuntime } from '../../../services/projects/project-room-store.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { promoteTaskLearning } from '../../../services/projects/task-learning.js';
 import { terminalGatewayFor } from '../../../services/terminal/terminal-gateway.js';
 import {
   __resetStationControlStdioEntryForTests,
@@ -81,6 +88,7 @@ import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
 import { stationKnowledgeRuntimeIdentity } from '../../bootstrap/station-control-runtime-env.js';
 import { runWithAuthorizedTurnCorrelation } from '../../conversation/authorized-turn-correlation.js';
 import { RuntimeEventLog } from '../../conversation/runtime-event-log.js';
@@ -190,9 +198,9 @@ const C = 'human:tailscale-serve:carol';
 const LOG_SECRET = 'sk-live-abcdefghijklmnopqrstuvwxyz01';
 const NOW = new Date().toISOString();
 const TODAY = NOW.slice(0, 10);
-const makeTempDir = trackTempDirs();
 
 describe('configureRuntimeRoutes: station-control reads act for the calling session’s owner', () => {
+  const makeTempDir = trackTempDirs();
   const closers: Array<() => Promise<void> | void> = [];
 
   afterEach(async () => {
@@ -214,14 +222,17 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       bProjectId: string;
     }) => Promise<void>,
     observeAgentRead?: (request: Request) => void,
+    withoutEmbeddings = false,
   ) {
     __resetStationServerSelfAttestationForTests();
     const home = makeTempDir('station-control-read-scope-');
     const terminalA = join(home, 'terminal-a'),
-      terminalB = join(home, 'terminal-b');
+      terminalB = join(home, 'terminal-b'),
+      chatDirectory = join(terminalA, 'chat-folder');
     if (terminalProof) {
       mkdirSync(terminalA);
       mkdirSync(terminalB);
+      mkdirSync(chatDirectory);
     }
 
     // Real session records: each session's owner is its start record.
@@ -240,7 +251,11 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         provider: 'claude',
         method: 'session.started',
         createdAt: NOW,
-        metadata: { userId },
+        metadata: {
+          userId,
+          ...(terminalProof &&
+            threadId === 'a-chat' && { projectSlug: 'a-project' }),
+        },
       });
     }
     // One answered turn in each person's chat, so a Basis read has a real
@@ -252,6 +267,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         status: 'closed',
         createdAt: NOW,
         updatedAt: NOW,
+        ...(terminalProof && threadId === 'a-chat' && { cwd: chatDirectory }),
       });
       store.appendEvent({
         eventId: `${threadId}:turn-start`,
@@ -430,6 +446,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const eventBus = new EventBus();
     const monitoringEvents = new EventEmitter();
     const app = new Hono();
+    app.get('/.well-known/station/v1', (c) =>
+      c.json({ environmentId: 'read-scope-test' }),
+    );
     const logger = { debug() {}, info() {}, warn() {}, error() {} };
     const catalog = observeAgentRead
       ? new ConfigLoader({ projectHomeDir: home })
@@ -463,7 +482,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       typeof configureRuntimeRoutes
     >[0]['scopedTerminals'] = {};
     closers.push(() => scopedTerminals.sessions?.dispose());
+    const featurePreviews = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'scoped-recall-test' }),
+    );
     const context = deepStub({
+      featurePreviews,
       ptyAdapter: new NodePtyAdapter(),
       scopedTerminals,
       projectMembership: membership.service,
@@ -501,12 +525,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       agentStatus: new Map(),
       memoryAdapters: new Map([['default', memory]]),
       knowledgeStoreProvider: knowledge,
-      resolveEmbeddingProvider: () => ({
-        id: 'stub-embedder',
-        displayName: 'Stub embedder',
-        dimensions: () => 4,
-        embed: async (texts: string[]) => texts.map(() => [1, 0, 0, 0]),
-      }),
+      resolveEmbeddingProvider: () =>
+        withoutEmbeddings
+          ? null
+          : {
+              id: 'stub-embedder',
+              displayName: 'Stub embedder',
+              dimensions: () => 4,
+              embed: async (texts: string[]) => texts.map(() => [1, 0, 0, 0]),
+            },
       metricsLog: [],
       monitoringEvents,
       queryEventsFromDisk: (start: number, end: number, userId: string) =>
@@ -573,6 +600,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
+    closers.unshift(async () => {
+      result.serverUpdate.stop();
+      await result.projectRoomRuntime.close();
+      const taskRoomClose = await result.projectTaskRoomRuntime?.close();
+      if (taskRoomClose && taskRoomClose.kind !== 'closed')
+        throw new Error(
+          `Project/Task room runtime did not close: ${taskRoomClose.kind}`,
+        );
+    });
     await result.kitLifecycleReady;
     if (terminalProof) {
       const gateway = terminalGatewayFor(app);
@@ -593,6 +629,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       eventBus,
       monitoringEvents,
       knowledge,
+      featurePreviews,
+      store,
       orchestration,
       home,
       memory,
@@ -720,6 +758,60 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         });
     },
   );
+
+  test('a terminal socket ticket can open a shell in its chat folder', async () => {
+    const processEvents = new EventEmitter();
+    vi.spyOn(NodePtyAdapter.prototype, 'spawn').mockResolvedValue({
+      pid: 1,
+      write() {},
+      resize() {},
+      kill() {
+        processEvents.emit('exit', { exitCode: 0, signal: null });
+      },
+      onData: () => () => {},
+      onExit(callback) {
+        processEvents.on('exit', callback);
+        return () => {
+          processEvents.off('exit', callback);
+        };
+      },
+    });
+    const { base, aProject, terminalA } = await setup(true);
+    const client = await socket(base, OPERATOR_CREDENTIAL);
+    client.ws.send(
+      JSON.stringify({
+        type: 'open',
+        requestId: 'open-chat-shell',
+        channel: 1,
+        projectId: aProject.id,
+        bindingKey: 'thread:a-chat',
+        cols: 80,
+        rows: 24,
+      }),
+    );
+    await expect
+      .poll(
+        () =>
+          client.frames.find(
+            ({ requestId }) => requestId === 'open-chat-shell',
+          ),
+        { timeout: 10000 },
+      )
+      .toMatchObject({ type: 'attached' });
+    const response = await fetch(
+      `${base}/api/projects/a-project/terminal-sessions?bindingKey=thread:a-chat`,
+      { headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` } },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: [
+        {
+          cwd: await realpath(join(terminalA, 'chat-folder')),
+          status: 'running',
+        },
+      ],
+    });
+  });
 
   // #492: the production restore resolves each binding as it is NOW. Project
   // B's shell was recorded in terminal-a; B now lives in terminal-b, so a
@@ -873,6 +965,84 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     });
     return response.json();
   }
+
+  test('only the owner controls chat memory and new proposals honor the chat setting', async () => {
+    const { base, featurePreviews, home } = await setup();
+    vi.stubEnv('STATION_HOME', home);
+    closers.push(() => {
+      vi.unstubAllEnvs();
+    });
+    const path = '/api/knowledge/memory';
+    const headers = {
+      authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+      'content-type': 'application/json',
+    };
+    const chat = (id: string, mode?: string) =>
+      fetch(base + path + '/chats/' + id, {
+        headers,
+        ...(mode ? { method: 'PUT', body: JSON.stringify({ mode }) } : {}),
+      });
+    expect((await chat('a-chat')).status).toBe(404);
+    expect((await fetch(base + path + '/chat-modes', { headers })).status).toBe(
+      404,
+    );
+    await featurePreviews.setEnabled('private-memory', true);
+    expect(await asOperatorUi(base, path + '/chat-modes')).toMatchObject({
+      data: { modes: ['normal', 'read-only', 'temporary'] },
+    });
+    expect(await (await chat('a-chat')).json()).toEqual({
+      success: true,
+      data: { mode: 'normal' },
+    });
+    expect((await chat('unknown', 'temporary')).status).toBe(403);
+    expect((await chat('b-chat', 'temporary')).status).toBe(403);
+    expect((await chat('a-chat', 'bogus')).status).toBe(400);
+    expect(
+      (await fetch(base + path + '/root', { headers, method: 'POST' })).status,
+    ).toBe(200);
+    const propose = () =>
+      fetch(base + path + '/proposals', {
+        headers,
+        method: 'POST',
+        body: JSON.stringify({
+          requestKey: 'chat-setting-case',
+          candidate: {
+            type: 'raw',
+            title: 'Example',
+            body: 'A chat note',
+            category: 'memory',
+            provenance: { agent: 'test', session_id: 'a-chat' },
+          },
+          evidence: { agent: 'test', proposal: 'A chat note' },
+        }),
+      });
+    for (const mode of ['read-only', 'temporary']) {
+      expect(await (await chat('a-chat', mode)).json()).toEqual({
+        success: true,
+        data: { mode },
+      });
+      expect((await propose()).status).toBe(403);
+      expect(await (await chat('a-agent')).json()).toMatchObject({
+        data: { mode: 'normal' },
+      });
+    }
+    expect(
+      (
+        await asTool(BOUND_OPERATOR, '/knowledge/memory/chats/a-chat', {
+          method: 'PUT',
+          body: JSON.stringify({ mode: 'normal' }),
+        })
+      ).success,
+    ).not.toBe(true);
+    await featurePreviews.setEnabled('private-memory', false);
+    expect((await chat('a-chat', 'normal')).status).toBe(404);
+    await featurePreviews.setEnabled('private-memory', true);
+    expect(await (await chat('a-chat')).json()).toMatchObject({
+      data: { mode: 'temporary' },
+    });
+    expect((await chat('a-chat', 'normal')).status).toBe(200);
+    expect((await propose()).status).toBe(201);
+  });
 
   test('the public MCP client reads a cataloged Agent and reports a missing slug under its caller credential', async () => {
     const { token } = mintStationControlMcpToken(
@@ -1490,12 +1660,15 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect((await basis(BOUND_OPERATOR, 'a-chat')).success).toBe(true);
   });
 
-  test('native Knowledge reads its owner’s store through the real MCP route and refuses capture on member ingress', async () => {
-    const { base, knowledge } = await setup();
+  function nativeKnowledgeCaller(
+    base: string,
+    sessionId: string,
+    accountId: string,
+  ) {
     const port = Number(new URL(base).port);
     const custody = new MCPLocalConnectionCustody();
     closers.unshift(async () => {
-      await stopNativeKnowledgeSession('b-agent');
+      await stopNativeKnowledgeSession(sessionId);
       await custody.shutdown();
     });
     const definition = {
@@ -1510,17 +1683,17 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       custody.acquire('station-knowledge', 'managed'),
       custody,
     );
-    startNativeKnowledgeSession('b-agent');
+    startNativeKnowledgeSession(sessionId);
     beginNativeKnowledgeTurn(
-      'b-agent',
+      sessionId,
       'native-turn',
       new AbortController().signal,
     );
     const call = (name: string, input: Record<string, unknown>) =>
       runWithAuthorizedTurnCorrelation(
         {
-          accountId: B,
-          sessionId: 'b-agent',
+          accountId,
+          sessionId,
           turnId: 'native-turn',
           correlationId: 'native-correlation',
         },
@@ -1529,11 +1702,596 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
             .find((tool) => tool.name === name)!
             .execute(input);
           const text = result.content.find((item) => item.type === 'text');
-          if (!text || text.type !== 'text')
-            throw new Error('Missing tool response');
+          if (text?.type !== 'text') throw new Error('Missing tool response');
           return JSON.parse(text.text);
         },
       );
+    return call;
+  }
+
+  test('an agent reads a live Project folder only while the preview, registration and audience still match', async () => {
+    const { base, store, featurePreviews, aProject } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    const sessionId = 'folder-project';
+    store.appendEvent({
+      eventId: `${sessionId}:start`,
+      threadId: sessionId,
+      sessionId,
+      provider: 'claude',
+      method: 'session.started',
+      createdAt: NOW,
+      metadata: {
+        userId: A,
+        projectSlug: aProject.slug,
+        localProjectId: aProject.id,
+      },
+    });
+    const parent = makeTempDir('live-folder-');
+    const path = join(parent, 'Handbook');
+    mkdirSync(path);
+    const file = join(path, 'Handbook.md');
+    writeFileSync(file, 'Policy STATION-338: blue');
+    const post = (suffix: string, body: unknown) =>
+      fetch(base + '/api/knowledge/roots' + suffix, {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    const check = async () => {
+      const response = await post('/validate', {
+        adapterId: 'markdown-folder',
+        storeRoot: path,
+      });
+      const { data } = await readJson<{
+        data: { ok: boolean; folderIdentity: string };
+      }>(response);
+      expect(data.ok).toBe(true);
+      return data.folderIdentity;
+    };
+    const register = (expectedFolderIdentity?: string) =>
+      post('', {
+        expectedFolderIdentity,
+        scope: { kind: 'project', projectSlug: aProject.slug },
+        expectedProjectId: aProject.id,
+        adapterId: 'markdown-folder',
+        storeRoot: path,
+      });
+    const adapters = async () =>
+      (await asOperatorUi(base, '/api/knowledge/adapters')).data.map(
+        (item: { id: string }) => item.id,
+      );
+    expect(await adapters()).not.toContain('markdown-folder');
+    expect((await register()).status).toBe(400);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    expect(await adapters()).toContain('markdown-folder');
+    const checked = await check();
+    expect((await register()).status).toBe(409);
+    renameSync(path, join(parent, 'original'));
+    mkdirSync(path);
+    writeFileSync(file, 'Policy STATION-338: blue');
+    expect((await register(checked)).status).toBe(409);
+    const registered = await register(await check());
+    expect(registered.status, await registered.clone().text()).toBe(201);
+    const { data: root } = await readJson<{
+      data: { id: string; registrationId: string };
+    }>(registered);
+    expect(root.registrationId).toBeTruthy();
+    const call = nativeKnowledgeCaller(base, sessionId, A);
+    const query = { query: 'STATION-338' };
+    const hits = await call('search_knowledge', query);
+    expect(hits).toMatchObject({
+      success: true,
+      data: [
+        {
+          rootId: root.id,
+          title: 'Handbook.md',
+          excerpt: 'Policy STATION-338: blue',
+        },
+      ],
+    });
+    const ref = { rootId: root.id, id: hits.data[0].recordId };
+    writeFileSync(file, 'Policy STATION-338: green');
+    expect(await call('get_knowledge_record', ref)).toMatchObject({
+      success: true,
+      data: { body: 'Policy STATION-338: green' },
+    });
+    expect(
+      await call('add_knowledge_record', {
+        rootId: root.id,
+        title: 'Attempt',
+        body: 'change',
+      }),
+    ).toMatchObject({ success: false });
+    const other = nativeKnowledgeCaller(base, 'b-agent', B);
+    expect(await other('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+    expect((await other('get_knowledge_record', ref)).success).toBe(false);
+    const personal = nativeKnowledgeCaller(base, 'a-agent', A);
+    expect(await personal('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+    expect((await personal('get_knowledge_record', ref)).success).toBe(false);
+    await featurePreviews.setEnabled('scoped-recall', false);
+    expect((await call('get_knowledge_record', ref)).success).toBe(false);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    expect(
+      (
+        await post('/' + encodeURIComponent(root.id) + '/disconnect', {
+          expectedRoot: root,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await call('get_knowledge_record', ref)).success).toBe(false);
+    expect(await call('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+  });
+
+  async function channelBinding(
+    home: string,
+    conversationId: string,
+    projectId: string | null,
+  ) {
+    const channel = { kind: 'discord', id: 'guild/reviews' };
+    const person = {
+      userId: A,
+      operator: () => true,
+      recheck() {},
+      mayMutate: (id: string) => id === conversationId,
+    };
+    const agents = new StandingAgentsService({
+      homeDir: home,
+      enabled: () => true,
+      peers: () => [],
+      scheduler: () => undefined,
+      homeProject: () => projectId,
+      chatHasFullAccess: () => false,
+      channels: () => [{ ...channel, label: 'Reviews', state: 'available' }],
+      async start() {
+        throw new Error('Expected an existing home');
+      },
+    });
+    const agent = await agents.create(person, {
+      name: 'Review',
+      agentSlug: 'station',
+      host: { kind: 'local' },
+      instructions: '',
+      conversationId,
+    });
+    return (bind: boolean) =>
+      agents.changeChannel(person, agent.id, channel, bind);
+  }
+
+  test('binding a personal home during a Knowledge read withholds the record until unbound', async () => {
+    const { base, home, knowledge, featurePreviews } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    await featurePreviews.setEnabled('private-memory', true);
+    const id = 'a-agent';
+    const bind = await channelBinding(home, id, null);
+    const call = nativeKnowledgeCaller(base, id, A);
+    const personal = (await knowledge.listRoots()).find(
+      (root) => root.scope.kind === 'personal',
+    )!;
+    const adapter = await knowledge.adapterFor(personal.id);
+    const [note] = await adapter.listByType('raw');
+    const read = () =>
+      call('get_knowledge_record', { rootId: personal.id, id: note.id });
+    expect((await read()).data.body).toBe(note.body);
+    const get = adapter.get.bind(adapter);
+    const inFlight = vi
+      .spyOn(adapter, 'get')
+      .mockImplementationOnce(async (key) => {
+        const result = await get(key);
+        await bind(true);
+        return result;
+      });
+    const withheld = await read();
+    expect(inFlight).toHaveBeenCalledOnce();
+    expect(withheld.success).toBe(false);
+    expect(JSON.stringify(withheld)).not.toContain(note.body);
+    expect(await call('list_knowledge_roots', {})).toMatchObject({
+      success: true,
+      data: [],
+    });
+    await bind(false);
+    expect((await read()).data.body).toBe(note.body);
+  });
+
+  test.each(['Task room', 'Project room', 'channel-bound Standing Agent'])(
+    'a %s only sees its recorded Project, even before Scoped recall is enabled',
+    async (kind) => {
+      const { base, store, aProject, aTask, featurePreviews, home } =
+        await setup(false, undefined, undefined, true);
+      vi.stubEnv('STATION_HOME', home);
+      closers.push(() => {
+        vi.unstubAllEnvs();
+      });
+      const sessionId = randomUUID();
+      if (kind === 'channel-bound Standing Agent') {
+        const bind = await channelBinding(home, sessionId, aProject.id);
+        await bind(true);
+      } else if (kind === 'Task room') {
+        expect(
+          await store.bindProjectTaskRoomExecution({
+            sessionId,
+            projectId: aProject.id,
+            taskId: aTask.id,
+          }),
+        ).toEqual({ kind: 'bound' });
+      } else {
+        const rooms = createProjectRoomRuntime(home);
+        try {
+          const scope = {
+            stationId: 'station',
+            localProjectId: aProject.id,
+            localProjectSlug: aProject.slug,
+            portableProjectId: 'portable',
+          };
+          const current = () => {};
+          rooms.store.ensureRoom(scope, current);
+          const { channelId } = rooms.store.createChannel(
+            scope,
+            { name: 'reviews' },
+            current,
+          );
+          const { requestId } = rooms.store.reserveRequest(
+            scope,
+            { kind: 'person', id: A, displayName: 'Owner' },
+            {
+              intentId: randomUUID(),
+              agentId: 'reviewer',
+              text: 'Review the release',
+            },
+            current,
+            channelId,
+          );
+          rooms.store.markStarted(scope, requestId, current, channelId);
+          rooms.store.bindSession(
+            scope,
+            requestId,
+            sessionId,
+            current,
+            channelId,
+          );
+        } finally {
+          rooms.close();
+        }
+      }
+      store.appendEvent({
+        eventId: sessionId + ':start',
+        threadId: sessionId,
+        sessionId,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: {
+          userId: A,
+          projectSlug: aProject.slug,
+          localProjectId: aProject.id,
+        },
+      });
+      const room = nativeKnowledgeCaller(base, sessionId, A);
+      const direct = nativeKnowledgeCaller(base, 'a-agent', A);
+      await featurePreviews.setEnabled('private-memory', true);
+      expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
+        expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
+      );
+      for (const enabled of [false, true]) {
+        await featurePreviews.setEnabled('scoped-recall', enabled);
+        expect(await room('list_knowledge_roots', {})).toMatchObject({
+          success: true,
+          data: [{ displayName: 'A-PROJECT-NOTE' }],
+        });
+      }
+      const headers = {
+        authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+        'content-type': 'application/json',
+      };
+      expect(
+        (
+          await fetch(base + '/api/knowledge/memory/root', {
+            method: 'POST',
+            headers,
+          })
+        ).status,
+      ).toBe(200);
+      const response = await fetch(base + '/api/knowledge/memory/proposals', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          requestKey: 'room-capture',
+          candidate: {
+            type: 'raw',
+            title: 'Room note',
+            body: 'Room evidence',
+            category: 'memory',
+            provenance: { agent: 'fixture', session_id: sessionId },
+          },
+          evidence: { agent: 'fixture', proposal: 'Room evidence' },
+        }),
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: 'This chat does not allow new private memories.',
+      });
+    },
+  );
+
+  test('delegated Knowledge uses the child’s verified Project and withholds results after disconnect', async () => {
+    const {
+      base,
+      store,
+      aProject,
+      featurePreviews,
+      knowledge,
+      home,
+      eventBus,
+      orchestration,
+    } = await setup(false, undefined, undefined, true);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const roots = await knowledge.listRoots();
+    const personal = roots.find((root) => root.scope.kind === 'personal')!;
+    const project = roots.find((root) => root.projectId === aProject.id)!;
+    const [note] = await (await knowledge.adapterFor(personal.id)).listByType(
+      'raw',
+    );
+    const parent = 'knowledge-parent';
+    const child = 'task:knowledge-child';
+    const projectScope = {
+      projectSlug: aProject.slug,
+      localProjectId: aProject.id,
+    };
+    for (const id of [parent, child, 'unscoped-child']) {
+      store.upsertSession({
+        threadId: id,
+        provider: 'claude',
+        status: 'ready',
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+      store.appendEvent({
+        eventId: id + ':start',
+        threadId: id,
+        sessionId: id,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: {
+          userId: A,
+          ...(id !== 'unscoped-child' && projectScope),
+          ...(id !== parent && {
+            [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived',
+            taskId: id,
+            environmentId: 'read-scope-test',
+            targetKind: 'agent',
+            targetId: 'researcher',
+            delegation: {
+              mode: 'isolated-child',
+              parentConversationId: parent,
+              parentSessionId: parent,
+            },
+          }),
+        },
+      });
+    }
+    const read = (id: string) => nativeKnowledgeCaller(base, id, A);
+    const privateHit = await read('a-agent')('get_knowledge_record', {
+      rootId: personal.id,
+      id: note.id,
+    });
+    expect(privateHit.data.body).toBe(note.body);
+    const restricted = read('unscoped-child');
+    expect(
+      await restricted('search_knowledge', { query: 'knowledge body' }),
+    ).toMatchObject({ success: true, data: [] });
+    expect(
+      (
+        await restricted('get_knowledge_record', {
+          rootId: personal.id,
+          id: note.id,
+        })
+      ).success,
+    ).toBe(false);
+    const call = read(child);
+    const result = await call('search_knowledge', { query: 'knowledge body' });
+    expect(result).toMatchObject({
+      success: true,
+      data: [{ rootId: project.id, excerpt: 'A-PROJECT-NOTE knowledge body' }],
+    });
+    const delivery = store.delegationResultStore();
+    expect(delivery.knowledgeReads(child)).toEqual([
+      expect.stringMatching(/^[a-f0-9]{64}$/),
+    ]);
+    expect(
+      delivery.arm({
+        childConversationId: child,
+        taskId: child,
+        parentConversationId: parent,
+        actor: { userId: A, attribution: 'verified-bound' },
+      }),
+    ).toBe('armed');
+    const inspect = (suffix: string) =>
+      asTool(
+        { session: parent, channel: 'sdk-in-process' },
+        '/api/orchestration/delegations/knowledge-child' + suffix,
+      );
+    for (const suffix of ['', '/events']) {
+      expect(await inspect(suffix)).toMatchObject({
+        success: true,
+        data: { currentSessionId: child },
+      });
+    }
+    const unrelated = await asTool(
+      BOUND_OPERATOR,
+      '/api/orchestration/delegations/knowledge-child/events',
+    );
+    expect(unrelated).toEqual({
+      success: false,
+      error: 'Delegated result is unavailable.',
+    });
+    await featurePreviews.setEnabled('scoped-recall', false);
+    expect((await inspect('/events')).success).toBe(false);
+    expect((await call('list_knowledge_roots', {})).data).toEqual([]);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const dispatch = vi.spyOn(orchestration, 'dispatchWithReceipt');
+    await knowledge.removeRoot(project.id, project);
+    const replacement = await knowledge.createRoot({
+      scope: project.scope,
+      projectId: project.projectId,
+      adapterId: project.adapterId,
+      displayName: project.displayName,
+      storeRoot: project.storeRoot,
+    });
+    expect(replacement.id).toBe(project.id);
+    expect(replacement.registrationId).not.toBe(project.registrationId);
+    const turn = {
+      threadId: child,
+      turnId: 'private-turn',
+      provider: 'claude' as const,
+      createdAt: NOW,
+    };
+    const started = {
+      ...turn,
+      eventId: child + ':start-turn',
+      method: 'turn.started' as const,
+      prompt: 'Read the note',
+    };
+    const completed = {
+      ...turn,
+      eventId: child + ':done',
+      method: 'turn.completed' as const,
+      outputText: result.data[0].excerpt,
+      finishReason: 'stop' as const,
+    };
+    for (const event of [started, completed]) {
+      store.appendEvent(event);
+      eventBus.emit('orchestration:event', { event });
+    }
+    await vi.waitFor(() =>
+      expect(delivery.listForChild(child)[0]?.state).toBe('refused'),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+    for (const suffix of ['', '/events']) {
+      expect(await inspect(suffix)).toEqual({
+        success: false,
+        error: 'Delegated result is unavailable.',
+      });
+    }
+    const storage = new FileStorageAdapter(home);
+    await storage.deleteProject(aProject.slug);
+    await storage.createProject({ ...aProject, id: 'replacement' });
+    expect(
+      await call('search_knowledge', { query: 'knowledge body' }),
+    ).toMatchObject({ success: true, data: [] });
+  });
+
+  test('native Knowledge can retrieve the current Project through MCP without exposing matching personal or sibling records', async () => {
+    const { base, store, aProject, aTask, featurePreviews, knowledge } =
+      await setup(false, undefined, undefined, true);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const sessionId = 'project-recall';
+    store.appendEvent({
+      eventId: `${sessionId}:start`,
+      threadId: sessionId,
+      sessionId,
+      provider: 'claude',
+      method: 'session.started',
+      createdAt: NOW,
+      metadata: {
+        userId: A,
+        projectSlug: aProject.slug,
+        localProjectId: aProject.id,
+      },
+    });
+    const call = nativeKnowledgeCaller(base, sessionId, A);
+    const root = (await knowledge.listRoots()).find(
+      (root) => root.projectId === aProject.id,
+    )!;
+    const [note] = await (await knowledge.adapterFor(root.id)).listByType(
+      'raw',
+    );
+    const result = await call('search_knowledge', { query: 'knowledge body' });
+    expect(result).toMatchObject({
+      success: true,
+      index: { mode: 'local' },
+      data: [{ rootId: root.id, recordId: note.id, excerpt: note.body }],
+    });
+
+    // Use the real decision store and publication service. The authenticated
+    // room routes and completion transition have their own runtime suite.
+    const memory = store.taskMemoryStore();
+    expect(
+      memory.writeRecord({
+        taskId: aTask.id,
+        taskCreatedAt: aTask.createdAt,
+        projectId: aProject.id,
+        author: { kind: 'session', sessionId: 'a-agent' },
+        write: {
+          kind: 'decision',
+          key: 'storage',
+          text: 'Draft decision SQLITE-527',
+        },
+      }),
+    ).toMatchObject({ kind: 'recorded' });
+    const query = { query: 'SQLITE-527' };
+    expect(await call('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [],
+    });
+    const publish = () =>
+      promoteTaskLearning(
+        knowledge,
+        {
+          memory,
+          task: { ...aTask, status: 'done' },
+          projectId: aProject.id,
+          projectSlug: aProject.slug,
+          principalId: A,
+          isCurrent: () => true,
+        },
+        {
+          kind: 'decision',
+          key: 'storage',
+          version: 1,
+          rootId: root.id,
+          title: 'Storage',
+          text: 'Reviewed decision SQLITE-527',
+        },
+      );
+    const lesson = await publish();
+    if (lesson.kind !== 'promoted')
+      throw new Error(`Promotion failed: ${lesson.kind}`);
+    expect((await publish()).kind).toBe('already-promoted');
+    expect(await call('search_knowledge', query)).toMatchObject({
+      success: true,
+      data: [
+        {
+          rootId: root.id,
+          recordId: lesson.record.id,
+          excerpt: 'Reviewed decision SQLITE-527',
+        },
+      ],
+    });
+  });
+
+  test('native Knowledge reads its owner’s store through the real MCP route and refuses capture on member ingress', async () => {
+    const { base, knowledge } = await setup();
+    const call = nativeKnowledgeCaller(base, 'b-agent', B);
     const roots = await call('list_knowledge_roots', {});
     expect(roots.success).toBe(true);
     expect(roots.data).toEqual([
@@ -1692,6 +2450,135 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect((await asTool('raw-token', '/api/knowledge/roots')).code).toBe(
       'station_control_caller_required',
     );
+  });
+
+  test('local recall finds a fresh capture through mounted agent routes without an embedder or rebuild', async () => {
+    const { featurePreviews, home, knowledge } = await setup(
+      false,
+      undefined,
+      undefined,
+      true,
+    );
+    const search = () =>
+      asTool(BOUND_OPERATOR, '/api/knowledge/index/search', {
+        method: 'POST',
+        body: JSON.stringify({ query: 'RELEASE-887' }),
+      });
+    expect((await search()).success).toBe(false);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    const personal = (await knowledge.listRoots()).find(
+      (root) => root.scope.kind === 'personal',
+    )!;
+    const created = await asTool(
+      BOUND_OPERATOR,
+      `/api/knowledge/roots/${encodeURIComponent(personal.id)}/records`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'raw',
+          title: 'Release',
+          body: 'See release-887 for details.',
+          category: 'notes',
+          provenance: { agent: 'fixture' },
+        }),
+      },
+    );
+    expect(created.success).toBe(true);
+    const result = await search();
+    expect(result).toMatchObject({
+      success: true,
+      index: { mode: 'local', skippedRoots: [], scanLimitReached: false },
+      data: [
+        {
+          recordId: created.data.id,
+          rootId: personal.id,
+          excerpt: 'See release-887 for details.',
+        },
+      ],
+    });
+    const reopened = new KnowledgeStoreProvider(new FileStorageAdapter(home));
+    expect(
+      await (await reopened.adapterFor(personal.id)).get(created.data.id),
+    ).toMatchObject({ body: result.data[0].excerpt });
+  });
+
+  test('scoped recall confines all three operator agent channels to the recorded Project, including explicit reads and writes', async () => {
+    const { featurePreviews, store, knowledge, aProject, base } = await setup();
+    const roots = await knowledge.listRoots();
+    const own = roots.find((root) => root.projectId === aProject.id)!;
+    const other = roots.find(
+      (root) => root.scope.kind === 'project' && root.id !== own.id,
+    )!;
+    const otherRecords = await (
+      await knowledge.adapterFor(other.id)
+    ).listByType('raw');
+    for (const session of ['a-scoped', 'a-legacy']) {
+      store.appendEvent({
+        eventId: `${session}:start`,
+        threadId: session,
+        sessionId: session,
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: {
+          userId: A,
+          projectSlug: aProject.slug,
+          ...(session === 'a-scoped' && { localProjectId: aProject.id }),
+        },
+      });
+    }
+    const list = '/api/knowledge/roots';
+    const path = `${list}/${encodeURIComponent(other.id)}/records`;
+    const scoped = { session: 'a-scoped', channel: 'sdk-in-process' } as const;
+    expect((await asTool(scoped, list)).data).toHaveLength(3);
+    await featurePreviews.setEnabled('scoped-recall', true);
+    expect((await asOperatorUi(base, list)).data).toHaveLength(3);
+    expect(
+      (await asTool({ ...scoped, session: 'a-legacy' }, list)).data,
+    ).toEqual([]);
+    expect((await asTool(BOUND_OPERATOR, list)).data).toEqual([
+      expect.objectContaining({ scope: { kind: 'personal' } }),
+    ]);
+    for (const channel of [
+      'sdk-in-process',
+      'http-header-token',
+      'url-token',
+    ] as const) {
+      const caller = { session: scoped.session, channel };
+      expect((await asTool(caller, list)).data).toEqual([
+        expect.objectContaining({ id: own.id }),
+      ]);
+      expect(
+        (await asTool(caller, `${path}/${otherRecords[0].id}`)).success,
+      ).toBe(false);
+      expect(
+        (
+          await asTool(caller, path, {
+            method: 'POST',
+            body: JSON.stringify({
+              type: 'raw',
+              title: 'Wrong Project',
+              body: 'text',
+              category: 'notes',
+              provenance: { agent: 'fixture' },
+            }),
+          })
+        ).success,
+      ).toBe(false);
+      expect(
+        (
+          await asTool(caller, '/api/knowledge/index/search', {
+            method: 'POST',
+            body: JSON.stringify({ query: 'knowledge', rootIds: [other.id] }),
+          })
+        ).data,
+      ).toEqual([]);
+    }
+    expect(
+      await (await knowledge.adapterFor(other.id)).listByType('raw'),
+    ).toEqual(otherRecords);
+    await featurePreviews.setEnabled('scoped-recall', false);
+    expect((await asTool(scoped, list)).data).toHaveLength(3);
   });
 
   test('search_knowledge: B’s agent finds only roots B may read; the personal store is the operator’s', async () => {

@@ -47,9 +47,13 @@
   flex-direction: column;
 }
 
+/* The dock also mounts these wrappers around New chat and History,
+   before the transcript and its styles load. */
+.chat-dock__reader,
 .child-chat-parent-reader {
   display: contents;
 }
+.chat-dock__reader[hidden],
 .child-chat-parent-reader[hidden] {
   display: none;
 }
@@ -160,6 +164,12 @@
 .child-chat-pane__reader:has(.child-chat-pane__history) {
   overflow: hidden;
 }
+.child-chat-pane__reader:has(.child-chat-pane__history):not(:has(.chat-input)) {
+  padding-bottom: max(
+    0px,
+    calc(var(--safe-bottom, 0px) - var(--chat-visual-viewport-bottom, 0px))
+  );
+}
 .child-chat-pane__history {
   flex: 1 1 0;
   min-height: 0;
@@ -203,7 +213,7 @@
 .chat-dock__mobile-child-origin {
   display: block;
   overflow: hidden;
-  padding-inline-start: var(--touch-target-min, 44px);
+  padding-inline-start: calc(var(--touch-target-min, 44px) + var(--k-space-1));
   margin-top: -6px;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);

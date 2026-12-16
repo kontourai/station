@@ -405,7 +405,9 @@ export interface NativePairingDeepLinkEvent {
   url: string;
 }
 type NativeTrayNavigationDestination =
+  | 'desktopSetup'
   | 'connections'
+  | 'stationOverview'
   | 'pairedDevices'
   | 'coreUpdates'
   | 'desktopUpdates'

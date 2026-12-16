@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { runDir } from '@kontourai/flow';
 import {
   flowAgentsArtifactRoot as flowAgentsRoot,
   KONTOURAI_DIR,
@@ -122,7 +121,8 @@ export function flowRunsRoot(cwd: string): string {
  *
  * There is no legacy counterpart and no resolver: archive#290 forbids a dual read.
  */
-export function flowRunDir(cwd: string, runId: string): string {
+export async function flowRunDir(cwd: string, runId: string): Promise<string> {
+  const { runDir } = await import('@kontourai/flow');
   return runDir(runId, cwd);
 }
 

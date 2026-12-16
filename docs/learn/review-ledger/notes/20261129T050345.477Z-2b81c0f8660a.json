@@ -1,0 +1,9 @@
+{
+  "revision": "c7c8eaf1f384c78a023881b60ea8b5c8ea65ad2c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked chat-composer.md and getting-started.md against the one-line test change: the dock draft's report now carries an attachment flag as a second argument, which the test asserts. The draft behaviour those pages describe is unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked chat-composer.md and getting-started.md against the one-line test change: the dock draft's report now carries an attachment flag as a second argument, which the test asserts. The draft behaviour those pages describe is unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

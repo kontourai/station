@@ -580,7 +580,7 @@ A session spawned before this change has nothing recorded.
   `npx @kontourai/station-cli@nightly` for a nightly Station, and `grant.uiSteps`, the desktop app steps through **Paired devices** →
   the device → **Change access**). When the device is tied to a person in
   the Member group (#3557), `grant.groupLimited` is `{ group: 'member' }`,
-  `grant.uiSteps` are the People steps (as the operator, Settings → Devices →
+  `grant.uiSteps` are the People steps (as the operator, the Station page →
   People, set the person to Admin), and there is no top-level `grant.cli`.
   When the device's own grant also lacks the scope, the command travels as
   `grant.groupLimited.cli` and is appended as a last step ("Then, on the

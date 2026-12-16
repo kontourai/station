@@ -1,0 +1,7 @@
+{
+  "revision": "43517064294e8859d71c2ebb0afc9c33be3d8ac0",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the browser coverage of chat drafts, reader position, attachments and send recovery. The fixture now declares exact no-worktree settlement reads. All 96 cases passed, and removing the read failed three sampled cases at fixture audit. The original browser assertions remain in place.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

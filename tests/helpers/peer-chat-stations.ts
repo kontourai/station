@@ -14,18 +14,22 @@ import { readE2EOperatorCredential } from './e2e-operator-credential';
 import { test as auditedTest } from './fixture-audit';
 import {
   allocateLiveStation,
+  createRepository,
   type LiveStation,
   pairBrowserDevice,
+  prepareLiveStationBuild,
   startStation,
   stationRootForLiveHome,
   stopStation,
 } from './live-station-task';
+import { modelPicker } from './model-picker';
 import {
   closeFixtureServer,
   type OllamaFixtureStream,
   startOllamaFixture,
 } from './ollama-fixture';
 import { closeRunSetup, runSetupControl } from './run-setup';
+import { openStationDetailsDialog, openStationsDialog } from './station-chrome';
 
 const CONNECTION_AGENT = 'connection-qualification';
 const RECEIVER_PROJECT = 'receiver-work';
@@ -242,9 +246,11 @@ async function provisionAgent(live: LiveStation) {
 export const test = mergeTests(authenticatedTest, auditedTest).extend<{
   stations: PeerChatStations;
   hostModel: boolean;
+  hostCheckpoints: boolean;
 }>({
   hostModel: [false, { option: true }],
-  stations: async ({ page, hostModel }, use, testInfo) => {
+  hostCheckpoints: [false, { option: true }],
+  stations: async ({ page, hostModel, hostCheckpoints }, use, testInfo) => {
     await installConnectionFaults(page);
     const source = await allocateLiveStation(
       'station-chat-source-',
@@ -299,10 +305,37 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
           XDG_CACHE_HOME: join(fixtureUserHome, 'cache'),
         };
         started.push({ live, environment: stationEnvironment }); // Partial boots also own cleanup.
-        await startStation(live, true, {
+        await prepareLiveStationBuild(live, stationEnvironment);
+        await startStation(live, false, {
           environment: stationEnvironment,
           logFile: testInfo.outputPath(`${station}.log`),
         });
+        if (station === 'source' && hostCheckpoints) {
+          await stationJson(source, '/config/app', 'PUT', {
+            workspaceCheckpoints: true,
+          });
+          await stopStation(source, { environment: stationEnvironment });
+          await startStation(source, false, {
+            environment: stationEnvironment,
+            logFile: testInfo.outputPath('source-checkpoints.log'),
+          });
+          await stationJson(
+            source,
+            '/api/feature-previews/parallel-worktree',
+            'PUT',
+            { enabled: true },
+          );
+          const workingDirectory = join(
+            stationRootForLiveHome(source.home),
+            'source-work',
+          );
+          await createRepository(workingDirectory, 'main');
+          await stationJson(source, '/api/projects', 'POST', {
+            name: 'Source work',
+            slug: 'source-work',
+            workingDirectory,
+          });
+        }
         if (station === 'receiver' || hostModel) {
           const model = await startOllamaFixture(
             CONNECTION_MODEL,
@@ -344,6 +377,13 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
         'PUT',
         { enabled: true },
       );
+      if (hostCheckpoints)
+        await stationJson(
+          receiver,
+          '/api/feature-previews/paired-station-chats',
+          'PUT',
+          { enabled: true },
+        );
       const scope = pairingScopePresetString('delegation');
       const offer = await stationJson<{ offerId: string; challenge: string }>(
         receiver,
@@ -358,17 +398,22 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
           headers: { 'Content-Type': 'application/json', Origin: receiver.ui },
           body: JSON.stringify({
             deviceName: 'Source Station',
+            showsMatchNumber: true,
             offerId: offer.offerId,
             proof: offer.challenge,
           }),
         },
       );
       expect(request.status).toBe(202);
-      const { requestId } = (await request.json()) as { requestId: string };
+      const { requestId, matchNumber } = (await request.json()) as {
+        requestId: string;
+        matchNumber: string;
+      };
       await stationJson(
         receiver,
         `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
         'POST',
+        { matchNumber },
       );
       const exchange = await fetch(
         `${receiver.api}/.well-known/station/v1/pairing/exchange`,
@@ -456,13 +501,13 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
 
 export async function startConnectionChat(
   page: Page,
-  route: 'host' | 'relay',
+  route: 'host' | 'host-project' | 'relay',
   text: string,
 ) {
   await ensureChatDockOpen(page);
   const mobileHeader = page.getByTestId('chat-dock-mobile-header');
   const startOwner = (await mobileHeader.isVisible())
-    ? mobileHeader
+    ? page.getByRole('region', { name: 'Chats', exact: true })
     : page.getByRole('complementary', { name: 'Chats' });
   await startOwner
     .getByRole('button', { name: 'New chat', exact: true })
@@ -478,20 +523,30 @@ export async function startConnectionChat(
   ).click();
   await page.locator(`[data-agent-slug="${CONNECTION_AGENT}"]`).click();
   await closeRunSetup(page);
+  if (route === 'host-project') {
+    await form.getByRole('button', { name: /^Project:/ }).click();
+    await page
+      .getByRole('dialog', { name: 'Choose project', exact: true })
+      .getByRole('button', { name: /^Source work/ })
+      .click();
+  }
   if (route === 'relay') {
     await form.getByRole('button', { name: /Runs on .*Choose where/ }).click();
     await page
       .getByRole('dialog', { name: 'Where this work runs' })
       .getByRole('button', { name: /Receiver/ })
       .click();
-    const modelPicker = page.getByRole('dialog', { name: 'Engine & model' });
-    if (!(await modelPicker.isVisible()))
+    const picker = modelPicker(page);
+    if (!(await picker.isVisible()))
       await (
         await runSetupControl(form, (panel) =>
-          panel.getByRole('button', { name: /^Model:/ }),
+          panel.getByRole('button', {
+            name: `Agent & model: Connection qualification, ${CONNECTION_MODEL}`,
+            exact: true,
+          }),
         )
       ).click();
-    await modelPicker
+    await picker
       .getByRole('button', { name: new RegExp('^' + CONNECTION_MODEL) })
       .click();
     await closeRunSetup(page);
@@ -544,11 +599,7 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
       approval: 'on-request',
     },
   );
-  await page.getByTestId('app-toolbar-connection').click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await openStationsDialog(page);
   await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Connect a Station', exact: true })
@@ -582,22 +633,25 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
         `${receiver.api}/.well-known/station/v1/pairing/exchange`,
   );
   await setup
-    .getByRole('button', { name: 'Request access', exact: true })
+    .getByRole('region', { name: 'Device access', exact: true })
+    .getByRole('button', { name: 'Connect', exact: true })
     .click();
   const request = await requested;
   expect(request.status()).toBe(202);
-  const { requestId } = (await request.json()) as { requestId: string };
+  const { requestId, matchNumber } = (await request.json()) as {
+    requestId: string;
+    matchNumber: string;
+  };
+  const shownNumber = `${matchNumber.slice(0, 3)} ${matchNumber.slice(3)}`;
   await expect(
-    setup.getByText('Device access requested. Track it in connection status.', {
-      exact: true,
-    }),
-  ).toBeVisible();
+    setup
+      .getByRole('status')
+      .filter({ hasText: /^Waiting for the code to be approved on / }),
+  ).toHaveText(
+    `Waiting for the code to be approved on ${receiver.api}. Your number is ${shownNumber}.`,
+  );
   await setup.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByTestId('app-toolbar-connection').click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: /^Station details/ })
-    .click();
+  await openStationDetailsDialog(page);
   const details = page.getByRole('dialog', {
     name: 'Station details',
     exact: true,
@@ -610,6 +664,7 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
     receiver,
     `/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
     'POST',
+    { matchNumber },
   );
   const paired = (await (await exchanged).json()) as {
     credential: string;
@@ -623,11 +678,7 @@ export async function addDirectReceiver(page: Page, receiver: LiveStation) {
     .getByRole('button', { name: 'Close Station details', exact: true })
     .click();
   expect(page.url()).toBe(sourceUrl);
-  await page.getByTestId('app-toolbar-connection').click();
-  await page
-    .getByRole('menu', { name: 'Choose Station', exact: true })
-    .getByRole('menuitem', { name: 'Manage Stations', exact: true })
-    .click();
+  await openStationsDialog(page);
   const manager = page.getByRole('dialog');
   await manager
     .getByRole('button', {
@@ -782,7 +833,7 @@ export async function ensureConnectionInboxOpen(page: Page) {
   const mobileHeader = page.getByTestId('chat-dock-mobile-header');
   // Reload resolves before the responsive dock chrome has mounted.
   await expect(
-    mobileHeader.or(page.getByRole('button', { name: /^(Show|Hide) inbox/ })),
+    mobileHeader.or(page.getByRole('button', { name: /^(Show|Hide) chats/ })),
   ).toBeVisible();
   if (await mobileHeader.isVisible()) {
     const inbox = page.getByRole('region', { name: 'Chats', exact: true });

@@ -39,6 +39,7 @@ export class GoogleLLMProvider extends AiSdkLLMProvider {
       ...(this.modelRequestOptions
         ? { requestBodyDefaults: this.modelRequestOptions }
         : {}),
+      ...(this.injectedFetch ? { fetch: this.injectedFetch } : {}),
     });
   }
 
@@ -58,7 +59,7 @@ export class GoogleLLMProvider extends AiSdkLLMProvider {
         const url = new URL(`${base.replace(/\/$/, '')}/v1beta/models`);
         url.searchParams.set('pageSize', String(limit - result.length));
         if (pageToken) url.searchParams.set('pageToken', pageToken);
-        const res = await fetch(url.toString(), {
+        const res = await this.httpFetch(url.toString(), {
           signal: options?.signal,
           headers: { 'x-goog-api-key': this.apiKey },
         });

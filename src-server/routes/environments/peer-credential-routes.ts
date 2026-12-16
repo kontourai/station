@@ -83,6 +83,7 @@ export function createPeerCredentialRoutes(
   };
 
   app.post('/enrollments', async (c) => {
+    c.header('Cache-Control', 'no-store');
     const request = c.req.raw;
     if (!mutationAuthorized(request))
       return c.json({ success: false, error: 'Forbidden' }, 403);
@@ -130,6 +131,7 @@ export function createPeerCredentialRoutes(
     }
   });
   app.get('/enrollments/:id', async (c) => {
+    c.header('Cache-Control', 'no-store');
     const request = c.req.raw;
     if (!mutationAuthorized(request))
       return c.json({ success: false, error: 'Forbidden' }, 403);
@@ -156,6 +158,7 @@ export function createPeerCredentialRoutes(
     }
   });
   app.post('/enrollments/:id/complete', async (c) => {
+    c.header('Cache-Control', 'no-store');
     const request = c.req.raw;
     if (!mutationAuthorized(request))
       return c.json({ success: false, error: 'Forbidden' }, 403);

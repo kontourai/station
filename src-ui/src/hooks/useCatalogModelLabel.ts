@@ -4,6 +4,8 @@ import { runtimeCatalogVisibleModels } from '../utils/execution';
 import { modelIdentityLabel } from '../utils/modelCapabilities';
 import type { ResolveModelLabel } from '../views/home/home-view-model';
 
+const MAX_CACHED_MODEL_LABELS = 128;
+
 /**
  * archive#3391: rows that name a model resolve it through the model catalog,
  * unioned across every connection this Station knows, so one session reads
@@ -27,8 +29,14 @@ export function useCatalogModelLabel(): {
       ...(pickerCatalog?.agentConnections ?? []),
       ...(pickerCatalog?.modelConnections ?? []),
     ].flatMap((connection) => runtimeCatalogVisibleModels(connection));
-    return (modelId: string | null | undefined) =>
-      modelIdentityLabel(modelId, catalog);
+    const labels = new Map<string | null | undefined, string>();
+    return (modelId: string | null | undefined) => {
+      const cached = labels.get(modelId);
+      if (cached !== undefined) return cached;
+      const label = modelIdentityLabel(modelId, catalog);
+      if (labels.size < MAX_CACHED_MODEL_LABELS) labels.set(modelId, label);
+      return label;
+    };
   }, [pickerCatalog?.agentConnections, pickerCatalog?.modelConnections]);
   return { resolveModelLabel, isLoading };
 }

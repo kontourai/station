@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Edited for slice 1.10b: added the engine installer paragraph: operator-only start, watch and stop with the operator_only refusal, credential not person caveat, read-only .engine-install terminal, replacement environment with empty npm config, one npm install at a time, managed policy by recipe identity. Checked against engine-setup-actions.ts, the authority matrix test and the terminal read-only test.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

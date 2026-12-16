@@ -1,0 +1,9 @@
+{
+  "revision": "db721975bb2a9ad7b5d55a6d4e3c61b328bbcbaa",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Home / continuity rail row against tests/helpers/task-first-home.ts after the merge: the helper still serves task-first-home and home-font-swap; the merge only dropped a comment about the retired first-run setup card, so the row's claims about continuation, first steps, deep links, loading and retry state, mobile geometry and composer reachability hold.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the passages citing tests/helpers/task-first-home.ts and tests/helpers/orchestration.ts (task-first-home ownership, the shared canonical fixture, the home-font-swap cases, and the historical setup-launcher timing at a named revision): the merge removed only the dismiss-setup-launcher helper and a comment about the retired setup card, so ownership and fixture claims hold and the launcher timing is a dated observation, not a current claim.","inputs":["docs/guides/testing.md","tests/helpers/task-first-home.ts","tests/helpers/orchestration.ts"]}
+  ]
+}

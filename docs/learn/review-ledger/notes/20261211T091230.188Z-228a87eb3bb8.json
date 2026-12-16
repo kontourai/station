@@ -1,0 +1,31 @@
+{
+  "revision": "d5b2466e29e2b8a05248968f46af07a8bc70f6b3",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Compared the two documented layouts and the optional exact Monitor footer with the classifier and redacted fixture. Checked the 512-character SQL header, Unicode byte ceiling and conservative fallback.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed legacy replay classification against the repeated Claude-generated Monitor footer in local system-origin records. Footer comparison is exact and preserves closing-tag, size, cutoff and provenance rules. The bounded SQLite projection remains read-only and retains out-of-line prompt references.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the legacy notice footer and bounded header exclusions. ADR 0010 retains its historical scope and pointer to the current Session API.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

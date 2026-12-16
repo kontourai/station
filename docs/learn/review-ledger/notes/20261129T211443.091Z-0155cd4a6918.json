@@ -1,0 +1,7 @@
+{
+  "revision": "23d8832969820f713d92e08005ab44be1f7d21c2",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited the relayed-login paragraph: Home's first run signs in the default account of Claude Code and Codex through the account-login routes (no profile reference), under the environment its sessions run with, refused when already signed in; Customize still signs in saved profiles only. Checked against app-home.ts, browser-code-login.ts and device-code-login.ts.","inputs":["docs/guides/connections.md","src-server/routes/connections/app-home.ts","src-server/services/connections/browser-code-login.ts","src-server/services/connections/device-code-login.ts"]}
+  ]
+}

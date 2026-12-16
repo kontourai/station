@@ -102,7 +102,6 @@ const actionControlCss = readFileSync(actionControlUrl, 'utf8').replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 );
-const chatCss = read('components', 'chat', 'chat.css');
 
 describe('station#753 item 1: route entrance', () => {
   test('translates in from 4px, not the retired 6px/8px', () => {
@@ -285,9 +284,10 @@ describe('station#753 item 5: press micro-feedback', () => {
   });
 
   test('the composer send control presses the same way', () => {
+    // The composer's control styles moved to the shared control surfaces.
     const bodies = rulesFor(
-      chatCss,
-      '.chat-input__send-btn:active:not(:disabled)',
+      read('components', 'control-surfaces.css'),
+      '.chat-input .chat-input__send-btn:active:not(:disabled)',
     );
     const declarations = bodies.flatMap((body) => body.split(';'));
     expect(

@@ -46,10 +46,10 @@ function setup({
   if (includeOtherStation)
     store.add('Other Station', 'https://other.station.example.test');
   store.setActive(current.id);
-  render(
+  const mounted = render(
     <ConnectionsProvider store={store}>
       <ConnectionManagerModalContent
-        onClose={vi.fn()}
+        onClose={() => mounted.unmount()}
         checkHealth={vi.fn(async () => false)}
         allowManualCredentials={allowManualCredentials}
         hostAppName={hostAppName}
@@ -94,19 +94,28 @@ describe('Connection Manager paired devices', () => {
 
     setup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    );
     expect(
-      screen.getByRole('heading', { name: 'Paired Devices' }),
+      screen.getByRole('heading', { name: 'Devices with access' }),
     ).toBeTruthy();
     expect(await screen.findByText('Pixel 9')).toBeTruthy();
 
     // The device inventory also retains its pairing entry point.
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Approve another device' }),
-    );
-    expect(screen.getByRole('heading', { name: 'Pair a Device' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
+    expect(
+      screen.getByRole('heading', { name: 'Connect a device' }),
+    ).toBeTruthy();
     // Let the pairing panel's own first poll settle inside the test.
     await screen.findByRole('button', { name: 'Create pairing code' });
+    // Station 19: it says where a new device shows up, and closes with Done.
+    expect(
+      screen.getByText(
+        'New devices appear in Devices with access once approved.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
   it('invites another device directly to the selected server and returns to connections', async () => {
@@ -117,9 +126,7 @@ describe('Connection Manager paired devices', () => {
       );
     });
     setup({ authenticatedRequest: request });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Connect another device' }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
     await screen.findByRole('button', { name: 'Create pairing code' });
     expect(
       (screen.getByLabelText('Pairing endpoint') as HTMLInputElement).value,
@@ -128,9 +135,9 @@ describe('Connection Manager paired devices', () => {
       new URL('https://station.example.test/api/pairing/requests'),
       expect.anything(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(
-      screen.getByRole('button', { name: 'Connect another device' }),
+      screen.getByRole('button', { name: 'Connect a device' }),
     ).toBeTruthy();
   });
 
@@ -148,18 +155,64 @@ describe('Connection Manager paired devices', () => {
 
     setup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
-    await screen.findByText(/No devices are paired with this Station yet/);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Approve another device' }),
+      screen.getByRole('button', { name: 'Devices with access' }),
     );
+    await screen.findByText(/No devices are paired with this Station yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a device' }));
     await screen.findByRole('button', { name: 'Create pairing code' });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(
-      screen.getByRole('heading', { name: 'Paired Devices' }),
+      screen.getByRole('heading', { name: 'Devices with access' }),
     ).toBeTruthy();
     await screen.findByText(/No devices are paired with this Station yet/);
+  });
+
+  it('closes a directly opened pairing dialog after approving a device and pressing Done', async () => {
+    const pending = {
+      requestId: 'phone-request',
+      offerId: 'phone-offer',
+      deviceName: 'Casey phone',
+      scope: 'orchestration:read',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 60_000,
+      source: 'same-origin',
+      status: 'pending',
+    };
+    let approved = false;
+    const authenticatedRequest: typeof fetch = vi.fn(async (input) => {
+      switch (new URL(String(input)).pathname) {
+        case '/api/pairing/requests':
+          return Response.json({
+            requests: [
+              { ...pending, status: approved ? 'confirmed' : 'pending' },
+            ],
+          });
+        case '/api/pairing/requests/phone-request/confirm':
+          approved = true;
+          return Response.json({ ...pending, status: 'confirmed' });
+        case '/api/pairing/devices':
+          return Response.json({ devices: [] });
+        default:
+          return new Response(null, { status: 404 });
+      }
+    });
+    setup({ initialPanel: 'pair-host', authenticatedRequest });
+
+    fireEvent.change(
+      await screen.findByRole('textbox', {
+        name: 'Number shown on the device',
+      }),
+      {
+        target: { value: '123456' },
+      },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await screen.findByText('Approved — waiting for device');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('threads the native credential policy to paired-device management', async () => {
@@ -177,7 +230,9 @@ describe('Connection Manager paired devices', () => {
       authenticatedRequest,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paired devices' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Devices with access' }),
+    );
 
     expect(
       await screen.findByText(
@@ -201,10 +256,10 @@ describe('Connection Manager paired devices', () => {
     const currentId = store.getActive()?.id;
     expect(currentId).toBeDefined();
 
+    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
     expect(
-      screen.queryByText('Connect another device to this Station'),
+      screen.queryByRole('button', { name: 'Devices with access' }),
     ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Add a Station address' }),
@@ -216,10 +271,10 @@ describe('Connection Manager paired devices', () => {
       screen.getByRole('button', { name: 'Switch to Other Station' }),
     ).toBeTruthy();
     expect(store.getActive()?.id).toBe(currentId);
-    expect(screen.queryByRole('button', { name: 'Paired devices' })).toBeNull();
     expect(
-      screen.queryByText('Connect another device to this Station'),
+      screen.queryByRole('button', { name: 'Devices with access' }),
     ).toBeNull();
+    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
   });
 
   it('keeps host Station management on a native desktop that supervises a local Station', () => {
@@ -228,10 +283,10 @@ describe('Connection Manager paired devices', () => {
     // never on originIsStation alone.
     setup({ originIsStation: false });
 
+    expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
     expect(
-      screen.getByText('Connect another device to this Station'),
+      screen.getByRole('button', { name: 'Devices with access' }),
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Paired devices' })).toBeTruthy();
   });
 
   it('lands a client-only device opened straight onto pair-host on the list', () => {

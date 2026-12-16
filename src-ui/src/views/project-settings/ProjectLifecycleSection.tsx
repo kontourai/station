@@ -197,7 +197,7 @@ export function ProjectLifecycleSection({
           description="Removes the Project. This cannot be undone."
           control={
             <Button
-              variant="danger-outline"
+              variant="danger"
               onClick={() => {
                 setDeleteError(null);
                 setDeleteOpen(true);

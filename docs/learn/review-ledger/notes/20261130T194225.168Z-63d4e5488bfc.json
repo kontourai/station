@@ -1,0 +1,7 @@
+{
+  "revision": "59c67719e0ff23b167f1b92d0a46adb5ffc1fd63",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked every page citing this source: the change adds a detect-only mode (an engine that is not added and turned on is found on the path and its sign-in read from files, nothing is run) and a not-listed catalogue reason. No page states that listing runs an engine's program or describes the changed signatures; the connections guide and module map now state the rule.","inputs":["src-server/services/connections/connection-service-helpers.ts"]}
+  ]
+}

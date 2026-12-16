@@ -1,5 +1,8 @@
+import { openConnectionsModal } from './connectionModalEvents';
+
 export type TrayNavigationDestination =
   | 'connections'
+  | 'stationOverview'
   | 'pairedDevices'
   | 'coreUpdates'
   | 'desktopUpdates'
@@ -24,6 +27,7 @@ const DESTINATION_TARGETS: Record<
   Exclude<TrayNavigationDestination, 'pairedDevices'>,
   TrayNavigationTarget
 > = {
+  stationOverview: { pathname: '/station' },
   connections: { pathname: '/customize' },
   coreUpdates: SERVER_UPDATES_TARGET,
   desktopUpdates: DESKTOP_UPDATES_TARGET,
@@ -39,6 +43,7 @@ export function trayNavigationTarget(
   payload: unknown,
 ): TrayNavigationTarget | null {
   if (
+    payload === 'stationOverview' ||
     payload === 'connections' ||
     payload === 'coreUpdates' ||
     payload === 'desktopUpdates' ||
@@ -61,6 +66,10 @@ export function subscribeToTrayNavigation(
   void nativePromise
     .then((native) =>
       native.subscribeToTrayNavigation(({ destination }) => {
+        if (destination === 'desktopSetup') {
+          if (!disposed) openConnectionsModal({ mode: 'desktop-setup' });
+          return;
+        }
         if (destination === 'pairedDevices') {
           if (!disposed) openPairedDevices?.();
           return;

@@ -1,0 +1,11 @@
+{
+  "revision": "ec3fad5a86680dbe0862c8b9b74f6926cf7f11a0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the desktop list and the composer preview journey. The empty list prompts the user to start a chat from a project. The shared Empty primitive, Inbox controller, and palette activation remain the behavior owners.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the desktop list and the composer preview journey. The empty list prompts the user to start a chat from a project. The shared Empty primitive, Inbox controller, and palette activation remain the behavior owners.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the sidebar responsive guidance and the existing coarse-pointer and narrow-width block. The preview filter and project New chat use its 44px floor. The search shortcut is hidden in that layout, and New chat stays available on touch.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.css"]}
+  ]
+}

@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { _getApiBase } from '../api';
 import {
   acknowledgeConversation as acknowledgeConversationRaw,
@@ -297,11 +298,7 @@ export async function fetchAgentConversationPage(
   return listAgentConversationPage(apiBase, agentSlug, options);
 }
 
-/**
- * `GET /api/conversations` — the global conversation-inventory endpoint
- * (S2 of #1302). Ships dark alongside `useConversationInventoryQuery` below:
- * no UI surface calls either yet.
- */
+/** Fetch one page of the global Conversation inventory. */
 export async function fetchConversationInventory(
   apiBase?: string,
   options?: {
@@ -514,13 +511,6 @@ export function useConversationsQuery(
   });
 }
 
-/**
- * S2 of #1302: query hook for the global conversation-inventory endpoint,
- * following the same `useApiQuery` + `queryFactories` shape as
- * `useOrchestrationSessionsQuery`. Ships dark — no view wires this up yet;
- * a later slice (S3 the ⌘O picker, S4 the history panel) is the first
- * consumer.
- */
 export function useConversationInventoryQuery(
   config?: QueryConfig<ConversationListItem[]>,
 ) {
@@ -549,9 +539,11 @@ export function useConversationInventoryQuery(
     retryDelay: config?.retryDelay,
   });
   useCancelWhenInactive(queryKey, enabled, config?.cancelWhenInactive);
+  const pages = query.data?.pages;
+  const data = useMemo(() => pages?.flatMap((page) => page.items), [pages]);
   return {
     ...query,
-    data: query.data?.pages.flatMap((page) => page.items),
+    data,
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMoreError: query.isFetchNextPageError,

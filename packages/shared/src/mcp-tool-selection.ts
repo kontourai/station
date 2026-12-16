@@ -82,6 +82,28 @@ export function mcpToolApprovalKey(serverId: string, name?: string): string {
   return `mcp/${encode(serverId)}/${name === undefined ? '*' : encode(name)}`;
 }
 
+export function mcpToolApprovalPrefixes(serverId: string): string[] {
+  const native = `${serverId}_`;
+  return [
+    mcpToolApprovalKey(serverId, ''),
+    native,
+    normalizeToolName(native),
+    `mcp__${serverId}__`,
+  ];
+}
+
+export function mcpWildcardMayMatchSource(
+  rule: string,
+  serverId: string,
+): boolean {
+  const wildcard = rule.indexOf('*');
+  if (wildcard === -1) return false;
+  const anchor = rule.slice(0, wildcard);
+  return mcpToolApprovalPrefixes(serverId).some(
+    (prefix) => prefix.startsWith(anchor) || anchor.startsWith(prefix),
+  );
+}
+
 export function mcpToolIdentities(serverId: string, name: string): string[] {
   const qualified = `${serverId}_${name}`;
   return [name, qualified, normalizeToolName(qualified)];

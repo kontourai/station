@@ -1,0 +1,19 @@
+{
+  "revision": "72deabf3029586abd55f9aaea35fe4083253afcf",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The registry re-check route now asks for a fresh PATH capture on every call. Searched this page for the re-check, login-shell capture and engine-discovery passages: it describes none of the ten-second recapture minimum or the re-check's capture order, so no claim is contradicted.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Home's could-not-check line now takes the same axis as the centred links under it (a class and a centring rule, no wording change). Checked the Home first-run passages and the links row at line 584: the words, order and layout the page cites are unchanged.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Home's could-not-check line now shares the links' centring axis; no wording or flow change. Searched this page for Home's first-run engine cards and links: it cites the file for Starter behavior only, and none of that changed.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home's could-not-check line now sits centred over the links it explains (class and centring only; the words at line 852 are unchanged). Checked the Home first-run engine passages against the component: they still match.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"docs/reference/sdk.md gained one sentence: a status reply from a request that began before an engine observation does not take the observed row back. Searched this guide for the observation hook and status-query claims: it makes none that the sentence contradicts.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"docs/reference/sdk.md gained one sentence on status replies older than an engine observation. Checked the SDK instructions for the status query and observation hook: no rule there changes.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"docs/guides/connections.md gained one sentence: Check again reads the path again every time. Searched this page for engine detection or install re-check claims: it has none, so nothing is contradicted.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

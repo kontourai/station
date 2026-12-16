@@ -1,0 +1,39 @@
+{
+  "revision": "f0e72933a0c32e00763ab6e35afe3c604cd9d165",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"The monitoring guide now describes the historical Agent label and registry-failure fallback. The audit’s Scheduling, span and Provider observation findings refer to different producers and still describe the same behavior.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The EventStore change reads assignment metadata for the local interactive usage window. The module map’s EventStore ownership and maintained conversation-content projection still describe their existing owners.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"The Agent label is projected by an indexed usage read and needs no persisted change. The EventStore ledger extraction and transaction ownership described here are unaffected.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the EventStore usage selector and row mapping against the package admission journal and MCP app resource ingress described here. Their inputs and write paths are outside this selector.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed usage assignment lookups against the resource and conversation identities in the placement design. Rollup display names do not participate in placement, session binding or navigation.","inputs":["docs/design/placement.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The Agent receipt query reuses established events. The room history worker, attachment writes and Task memory operations retain their existing EventStore boundaries.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"The new assignment sequence is used during usage folding and omitted from public receipts. Revision-bound evidence still uses its own receipt and session-close rules.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The API reference delta covers the Usage by agent read. Terminal open, attachment, confinement and resume contracts in the design retain their existing API descriptions.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"The new optional Agent name is local interactive usage metadata. Connection identity, model launch evidence and the setup and pairing behavior in this guide still use their documented owners.","inputs":["docs/guides/connections.md","packages/contracts/src/usage-rollup.ts","src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API walkthrough now documents Agent receipt names and registry fallback. This guide’s integration routes and distinction between local, peer and hosted authority still hold.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Traced the preview-gated local HTTP route through owner-scoped usage selection and the receipt fold. Group labels use the registry name, the newest recorded assignment name in included usage, or the Agent ID. A live scripted-provider chat confirmed historical labels after deletion with usage attached to real completed turns.","inputs":["docs/guides/monitoring.md","packages/shared/src/usage-rollup.ts","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the rendered usage shape against the route, receipt mapper and fold. Agent grouping remains preview-gated and local. Receipts may carry recorded names, labels prefer the registry, and assignment ordering remains inside the fold.","inputs":["docs/reference/api.md","packages/contracts/src/usage-rollup.ts","src-server/routes/operations/analytics.ts","src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The new EventStore projection only reads recorded display names for the Agent rollup. Attachment storage and binding, restore scope and provider configuration described here are supplied by their existing paths.","inputs":["docs/reference/config.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The additive receipt name belongs to the existing usage-rollup contract. Canonical usage export retains its own strictly decoded fields and the new local assignment ordering stays private.","inputs":["docs/reference/contracts.md","packages/contracts/src/usage-rollup.ts","src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The usage-rollup query consumes the amended receipt contract directly. The optional name changes neither the SDK query scope and cache key nor the existing Project and connection filters.","inputs":["docs/reference/sdk.md","packages/contracts/src/usage-rollup.ts","src-server/services/orchestration/session-transcript-reads.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"The change reads Agent attribution in Station’s EventStore. Monument’s kernel boundary, ledgers and process ownership are outside that query.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The usage query does not write to the EventStore. The README’s Station binding for saved steer inputs remains backed by the same write connection and ownership.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

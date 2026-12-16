@@ -1,0 +1,7 @@
+{
+  "revision": "8fff6292019237e1c04cbe987867c5555b9bc51d",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"connect.md edits describe the scanner reader and address-check fallback; glossary Device/Allowed address definitions (code, scanned square code, approved access request) remain accurate. No prose change.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}

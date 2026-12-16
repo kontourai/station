@@ -11,9 +11,158 @@
  * connection ids are requested).
  */
 
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { describe, expect, test, vi } from 'vitest';
+import {
+  createGateTestRegistry,
+  GateTestAdapter,
+} from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { EventBus } from '../../../services/orchestration/event-bus.js';
+import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { createLogger } from '../../../utils/logger.js';
+import {
+  createAuthorizedTurnCorrelation,
+  runWithAuthorizedTurnCorrelation,
+} from '../../conversation/authorized-turn-correlation.js';
+import * as hostedPersistence from '../hosted-persistence-boundary.js';
+import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../hosted-tenant-mode.js';
 import { StationRuntime } from '../station-runtime.js';
+
+const makeTempDir = trackTempDirs();
+
+test('the composed failover policy reads the live preview and writes the accepted connection to its authorized turn', async () => {
+  const runtime = new StationRuntime({
+    projectHomeDir: makeTempDir('dispatch-failover-'),
+    port: 43199,
+    logLevel: 'error',
+  });
+  const store = runtime['orchestrationEventStore'];
+  const orchestration = new OrchestrationService({
+    adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+    eventBus: new EventBus(),
+    eventStore: store,
+    logger: createLogger({ name: 'dispatch-failover-test' }),
+  });
+  runtime['orchestrationService'] = orchestration;
+  try {
+    const previews = runtime['featurePreviews'];
+    const policy = runtime['dispatchEvidenceSource']().modelConnectionFailover!;
+    const turn = createAuthorizedTurnCorrelation({
+      accountId: 'owner',
+      sessionId: 'failover-session',
+    });
+    orchestration.seedSessionRecord({
+      threadId: turn.sessionId,
+      provider: 'station-agent',
+      ownerUserId: 'owner',
+    });
+    await runtime['providerService'].saveProviderConnection({
+      id: 'alternate',
+      name: 'Alternate',
+      type: 'ollama',
+      enabled: true,
+      capabilities: ['llm'],
+      config: {
+        baseUrl: 'http://127.0.0.1:43123',
+        defaultModel: 'alternate-model',
+      },
+    });
+    await runtime['configLoader'].updateAppConfig({
+      modelConnectionFallbacks: { primary: ['alternate'] },
+    });
+    expect(previews.list()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'provider-failover', enabled: false }),
+      ]),
+    );
+    expect(runWithAuthorizedTurnCorrelation(turn, policy.enabled)).toBe(false);
+    await previews.setEnabled('provider-failover', true);
+    expect(policy.enabled()).toBe(false);
+    const candidates = await policy.candidates('primary');
+    expect(candidates).toMatchObject([
+      { connection: { id: 'alternate' }, modelId: 'alternate-model' },
+    ]);
+    const [candidate] = candidates;
+    if (!candidate) throw new Error('Expected the saved fallback connection');
+    policy.accepted('primary', candidate);
+    expect(
+      store
+        .listEvents(turn.sessionId)
+        .filter((event) => event.method === 'runtime.warning'),
+    ).toEqual([]);
+    runWithAuthorizedTurnCorrelation(turn, () => {
+      expect(policy.enabled()).toBe(true);
+      policy.accepted('primary', candidate);
+    });
+    expect(
+      store
+        .listEvents(turn.sessionId)
+        .filter((event) => event.method === 'runtime.warning'),
+    ).toMatchObject([
+      {
+        threadId: turn.sessionId,
+        turnId: turn.turnId,
+        payload: {
+          code: 'model_connection_failover',
+          details: {
+            primaryId: 'primary',
+            connectionId: 'alternate',
+            providerType: 'ollama',
+            modelId: 'alternate-model',
+          },
+        },
+      },
+    ]);
+    await previews.setEnabled('provider-failover', false);
+    expect(runWithAuthorizedTurnCorrelation(turn, policy.enabled)).toBe(false);
+  } finally {
+    await runtime.shutdown();
+  }
+});
+
+test('a hosted Station does not offer provider failover', async () => {
+  const home = makeTempDir('dispatch-failover-hosted-');
+  const registry = join(
+    makeTempDir('dispatch-tenant-registry-'),
+    'tenants.json',
+  );
+  writeFileSync(
+    registry,
+    JSON.stringify({
+      schemaVersion: 1,
+      tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+    }),
+  );
+  vi.stubEnv(HOSTED_TENANT_REGISTRY_FILE_ENV, registry);
+  // Supply the deployment ACL boundary so composition can run on Windows.
+  const persistence = vi
+    .spyOn(hostedPersistence, 'assertHostedPersistenceBeforeSchemaSync')
+    .mockImplementation(() => {});
+  const preparePersistence = vi
+    .spyOn(hostedPersistence, 'prepareHostedPersistenceAfterSchemaSync')
+    .mockImplementation(() => {});
+  try {
+    const runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: 43200,
+      logLevel: 'error',
+    });
+    try {
+      expect(
+        runtime['featurePreviews'].list().map(({ id }) => id),
+      ).not.toContain('provider-failover');
+    } finally {
+      await runtime.shutdown();
+    }
+  } finally {
+    preparePersistence.mockRestore();
+    persistence.mockRestore();
+    vi.unstubAllEnvs();
+  }
+});
 
 function readiness(
   level: ConnectionReadinessEvidence['level'],

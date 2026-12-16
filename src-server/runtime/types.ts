@@ -173,6 +173,11 @@ export interface IAgent {
   readonly instructions?: string | (() => string);
   withAdditionalTools?(tools: ITool[]): IAgent;
   generateText(prompt: string, options?: any): Promise<IGenerateResult>;
+  generateVisualAnswer?(
+    prompt: string,
+    frames: string[],
+    options: { conversationId: string; userId: string; signal: AbortSignal },
+  ): Promise<IGenerateResult>;
   /**
    * `input` is the authored turn: what the framework persists as the user
    * message and titles a conversation from. `options.composeModelInput`
@@ -379,6 +384,7 @@ export interface ModelGenerationObservation {
   outputTokens: number;
   cacheReadInputTokens?: number;
   cacheWriteInputTokens?: number;
+  promptTokenBreakdown?: import('@kontourai/station-contracts/conversation-context-boundary').ConversationPromptTokenBreakdown;
 }
 
 // ── Framework Adapter ──────────────────────────────────
@@ -405,6 +411,7 @@ export interface ModelGenerationObservation {
  * call in try/catch and degrades to an empty map rather than throwing).
  */
 export interface DispatchEvidenceSource {
+  modelConnectionFailover?: import('./conversation/provider-failover.js').ModelConnectionFailover;
   getConnectionReadinessEvidence(
     connectionIds: readonly string[],
   ): Promise<ReadonlyMap<string, ConnectionReadinessEvidence>>;
@@ -539,6 +546,7 @@ export interface IAgentFramework {
     agentId?: string;
     name: string;
     instructions: string | (() => string);
+    templatePrompt?: import('./agents/runtime-template-variables.js').StationTemplatePrompt;
     model: any;
     tools?: ITool[];
     maxSteps?: number;
@@ -695,6 +703,11 @@ export interface RuntimeContext {
   acpProviderSecretResolver?: ACPProviderSecretResolver;
   providerService: ProviderService;
   knowledgeService: KnowledgeService;
+  memoryPitfall?: (
+    request: Request,
+    sessionId: string,
+    action: import('../knowledge-store/memory-pitfall.js').MemoryToolAction,
+  ) => Promise<boolean>;
   /**
    * The briefing from the signed-in person's private memory, for a new
    * session's first turn. Set only when the Private memory preview is on. It
@@ -703,23 +716,10 @@ export interface RuntimeContext {
    */
   memoryBrief?: (
     request: Request,
-    session?: {
-      /**
-       * `undefined`: a direct caller. A string: Station's own relay, which
-       * recorded this person as the session's owner. `null`: Station's own relay
-       * with no owner recorded.
-       */
-      relayOwner?: string | null;
-      conversationId?: string;
-    },
-  ) => Promise<{
-    text: string | null;
-    entries: number;
-    /** The turn reached the agent with the brief in its input. */
-    delivered: () => void;
-    /** The turn ended without reaching the agent; the conversation may be briefed again. */
-    abandoned: () => void;
-  } | null>;
+    session?: import('../knowledge-store/memory-brief-provider.js').MemoryBriefSession,
+  ) => Promise<
+    import('../knowledge-store/memory-brief-provider.js').MemoryBrief | null
+  >;
   feedbackService: FeedbackService;
   usageAggregator?: import('../analytics/usage-aggregator.js').UsageAggregator;
   storageAdapter: IStorageAdapter;

@@ -1,0 +1,9 @@
+{
+  "revision": "4da03eca421defecc85765a04b41489af003f466",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the pending conversation open flow against the native composer. The revised browser test types into the editable draft, verifies submission remains disabled until open completes, and checks draft retention and deliberate focus on Station home. The documented loading and focus behavior is unchanged.","inputs":["docs/design/chat-composer.md","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the affected browser cases against the existing matrix. The default Agent helper still checks the selected Agent and model, the passing history case reaches the rename, delete, and clear controls, and the pre-existing failures remain in the suite. The Coding link case asserts the related File preview and unchanged history. No suite ownership or coverage claim changes.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/default-agent-workflow.spec.ts"]}
+  ]
+}

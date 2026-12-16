@@ -1,0 +1,9 @@
+{
+  "revision": "9afce999c0cb756a03b2c77b5cc5c4c67e6771f2",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"connections.md gained a sentence on Check again reading status from a fresh discovery. This guide only links to Connections for setup steps and says nothing about the status cache or Check again; no claim changes.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"sdk.md gained the fresh status request option and useFreshSystemStatus. This file only points to the SDK reference and states the cancellation-test rule; nothing it says changes.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

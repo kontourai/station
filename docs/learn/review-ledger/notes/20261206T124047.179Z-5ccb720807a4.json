@@ -1,0 +1,21 @@
+{
+  "revision": "b357bd2966f9ba587c5f3df83de3df60f49bfb8a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the new Home copy against HomeSurface's compact default, interaction capture and sticky welcome, and HomeStartComposer's readiness gate and explicit picked-Agent sign-in. At this source revision 275 focused tests and eight production Chromium fixture cases passed, including both cold history orderings and the real picker. This describes Home layout and browser behavior, not send latency or installed mobile behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked first-run section 4.1 against FoundEngines: the new availability signal distinguishes live detection from a restored status snapshot before Home permits dock setup; rows, sign-in, add, and the no-engine choices are unchanged. Production browser cases exercised untouched first run and a restored row held pending fresh detection; neither uses live credentials.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the existing Starter clean-install description and the test scope against task-first-home.spec.ts. The new held-history, restored-status and Agent-picker checks are deterministic browser fixture cases run against the production bundle; they do not replace the runner-owned clean-install journey or its real direct-chat assertion.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Starter launch prerequisites and Project creation description against the FoundEngines delta. The new read-state signal guards the Home dock fallback only; Starter registry, Project Tasks and attached-session launch ownership and readiness checks are unchanged. The browser setup assertions are not live Starter execution evidence.","inputs":["docs/guides/starter-work.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Task-first Home and root readiness coverage description against the existing scenarios and the added cold Start, welcome, live readiness and selected-Agent sign-in cases in task-first-home.spec.ts. All eight new cases passed in production Chromium; control cases distinguished premature Start or missing sign-in. These are viewport fixtures, not physical touch, font, or service-worker qualification.","inputs":["docs/guides/testing.md","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the first-run walkthrough against HomeSurface, HomeStartComposer and FoundEngines. An untouched empty Station still presents the welcome and the installed-engine next steps; no-engine drafts remain editable while setup is classified, and a picked signed-out Agent can still surface sign-in. The browser checks do not claim real provider sign-in.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Opened the retained 390px historical Project page with the separate Start a chat card and no inline Project composer. Verified its SHA-256 against media.json. The current cold Home change does not update this dated redesign example; kept its original pixels and capturedRevision and did not use it as a current Home capture.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Opened the retained 390px historical Project page with inline Start work, separate Agent/model controls, and the Project destination. Verified its SHA-256 against media.json. The current cold Home change is not pictured; kept its original pixels and capturedRevision as historical redesign evidence.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

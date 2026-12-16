@@ -1,0 +1,7 @@
+{
+  "revision": "d7364e50833501ff53fd0c404d4299be5a59b1ba",
+
+  "notes": [
+    {"path":"docs/user/sharing-answers.md","note":"Checked the documented More answer actions, Answer details and Share answer entry path against the production menu and provenance dialog. Menu selection retains the trigger during focus transfer so the action mounts the same dialog and the share flow begins as documented.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]}
+  ]
+}

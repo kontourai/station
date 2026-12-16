@@ -626,6 +626,9 @@ function launchDesktopServer(
     devicePresentation: {
       deviceClass: 'paired',
       hostName: hostname().split('.')[0],
+      // The fixture's home saves no Station name, so the one every device
+      // shows is the computer's own (`resolveDevicePresentation`).
+      stationName: hostname().split('.')[0],
     },
   };
   const child = spawn(process.execPath, ['dist-server/command-station.js'], {
@@ -1235,6 +1238,8 @@ describe('server build package portability', () => {
     // Every id has a behavioral keeper here or in desktop-runtime-pruning. A new rule must add
     // one; a dropped rule fails its test rather than only this list.
     expect(RUNTIME_PACKAGE_PRUNE_RULES.map((rule) => rule.id)).toEqual([
+      'domino-test-fixtures',
+      'telemetry-node-distributions',
       'compiled-sdk-development-sources',
       'cedar-node-runtime-only',
       'rxjs-node-runtime-only',
@@ -2052,6 +2057,15 @@ describe('bundled registry distribution', () => {
       }),
     );
     writeFileSync(
+      join(root, 'examples/registry/kontour.json'),
+      JSON.stringify({
+        version: 1,
+        plugins: [
+          { id: 'external', source: 'https://example.org/plugin.git#v1' },
+        ],
+      }),
+    );
+    writeFileSync(
       join(root, 'examples/rounds/plugin.json'),
       '{"name":"rounds","version":"1.0.0"}',
     );
@@ -2103,6 +2117,10 @@ describe('bundled registry distribution', () => {
         ),
       ).plugins[0].source,
     ).toBe('../rounds');
+    expect(
+      readFileSync(join(outputRoot, 'examples/registry/kontour.json'), 'utf8'),
+    ).toBe(readFileSync(join(root, 'examples/registry/kontour.json'), 'utf8'));
+    expect(existsSync(join(outputRoot, 'examples/external'))).toBe(false);
     expect(
       existsSync(join(outputRoot, 'examples/rounds/private-untracked.txt')),
     ).toBe(false);

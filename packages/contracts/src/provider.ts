@@ -742,6 +742,49 @@ export const ACP_FAMILY_ENGINE_IDS: readonly string[] = [
   PROVIDER_OPENCODE,
 ];
 
+/**
+ * User-facing approval actions implemented by the Station adapter. Native
+ * protocol options alone do not establish a Station grant.
+ */
+export interface EngineApprovalDecisions {
+  once: boolean;
+  session: false | 'tool' | 'matching';
+  always: boolean;
+}
+
+export const ENGINE_APPROVAL_DECISIONS = {
+  acp: { once: true, session: 'tool', always: false },
+  kiro: { once: true, session: 'tool', always: false },
+  bedrock: { once: true, session: false, always: false },
+  claude: { once: true, session: 'tool', always: false },
+  codex: { once: true, session: 'tool', always: false },
+  'copilot-sdk': { once: true, session: false, always: false },
+  muse: { once: true, session: 'tool', always: false },
+  ollama: { once: false, session: false, always: false },
+  opencode: { once: true, session: false, always: false },
+  'remote-task': { once: false, session: false, always: false },
+  'station-agent': { once: true, session: false, always: false },
+} as const satisfies Record<string, EngineApprovalDecisions>;
+
+const APPROVAL_DECISIONS_BY_ENGINE = new Map<string, EngineApprovalDecisions>(
+  Object.entries(ENGINE_APPROVAL_DECISIONS),
+);
+
+const UNDECLARED_APPROVAL_DECISIONS: EngineApprovalDecisions = {
+  once: true,
+  session: false,
+  always: false,
+};
+
+/** Older or third-party adapters can still answer the current request. */
+export function engineApprovalDecisions(
+  engine: string,
+): EngineApprovalDecisions {
+  return (
+    APPROVAL_DECISIONS_BY_ENGINE.get(engine) ?? UNDECLARED_APPROVAL_DECISIONS
+  );
+}
+
 /** Whether `engine` runs saved ACP connection records ({@link ACP_FAMILY_ENGINE_IDS}). */
 export function isAcpFamilyEngine(engine: string | undefined | null): boolean {
   return typeof engine === 'string' && ACP_FAMILY_ENGINE_IDS.includes(engine);
@@ -1369,11 +1412,13 @@ export interface AttachedSessionSourceMetadata {
 
 /**
  * A Station tool server resolved for delivery to an external engine.
- * Deliberately has NO `env` field: env-bearing tool servers are excluded at
- * resolution (the connections-onboarding.md §5 secret boundary) and recorded
- * as undelivered — the type cannot carry a secret.
+ * Never carries an environment. Ordinary environment-bearing servers are
+ * withheld. A Station-hosted plugin gateway supplies only an identifier
+ * and a tool selection here. Its adapter obtains credentials separately.
  */
 export interface ResolvedAgentToolServer {
+  /** Deliver through Station. No executable, environment or credential in this record. */
+  pluginGateway?: true;
   /** Station tool-server id (`ToolDef.id`, kind 'mcp'). */
   id: string;
   /** Added solely by the coordinator designation, not authored by the Agent or Project. */
@@ -1384,6 +1429,8 @@ export interface ResolvedAgentToolServer {
   command?: string;
   args?: string[];
   endpoint?: string;
+  /** Station verified this Agent's saved review against the delivered source instance. */
+  wildcardReviewed?: true;
   /** Exact MCP names selected for this server; absent means all. */
   allowedTools?: string[];
   disabledTools?: string[];
@@ -1634,6 +1681,22 @@ export interface ProviderSessionStartInput {
    * canonical events, receipts, telemetry, or runtime rows.
    */
   credentialProfileRef?: string;
+  /**
+   * Server-only precondition: the credential selection a foreground first send
+   * was shown (`ExecutionTarget.expectedCredential`), carried down to the place
+   * an adapter selects its credential and launch environment so it is judged
+   * against the same read the spawn is built from. It can only refuse a start
+   * (`execution_credential_changed`, before anything launches); it never
+   * selects a credential. Public orchestration commands omit it, and the
+   * orchestration service removes any value a caller supplies. Never copied
+   * into events, receipts or telemetry.
+   */
+  expectedCredential?: {
+    /** The saved account the caller signed in to, or `null` for the default one. */
+    profileRef: string | null;
+    /** For the default account: the opaque namespace name the caller was shown. */
+    namespace?: string;
+  };
   /** Keep the provider transcript resumable across Station restarts. */
   persistSession?: boolean;
   signal?: AbortSignal;
@@ -1663,6 +1726,13 @@ export interface ProviderSessionAdoptInput
 }
 
 export interface ProviderSendTurnInput {
+  /**
+   * The exact text a person typed into Station's chat, set by orchestration
+   * only for a person-authored send (`personAuthored`) and removed from
+   * every other one. An adapter that sends text off this host sends only
+   * this, never `input` (which can carry Station's composed context).
+   */
+  personText?: string;
   threadId: string;
   /** Server-assigned retained invocation; attribution only, never replay authority. */
   invocationId?: string;

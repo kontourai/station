@@ -3,7 +3,6 @@ import { PageCreateAction } from '../../components/PageCreateAction';
 import { usePageHeader } from '../../components/page-frame';
 import { AddMachineModal } from './AddMachineModal';
 import { ComputersSection } from './ComputersSection';
-import { IntegrationStatusSection } from './IntegrationStatusSection';
 
 /**
  * Today's Computers screen at its own address. It is not a Customize item:
@@ -26,7 +25,6 @@ export function ComputersPage() {
         label="Add computer"
         onClick={() => setChooserOpen(true)}
       />
-      <IntegrationStatusSection />
       <ComputersSection />
       <AddMachineModal
         isOpen={chooserOpen}

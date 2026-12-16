@@ -1,0 +1,7 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Fix round 2 changed only a comment on ExternalEngineReadinessProjection.install in system-status.ts (a native miss carries reason missing_prerequisites) and added the optional Prerequisite.found in tool.ts. This page lists the contracts subpaths and what each owns; it does not describe the status row's fields or the Prerequisite shape, so nothing here is made untrue.","inputs":["docs/reference/contracts.md","packages/contracts/src/system-status.ts"]}
+  ]
+}

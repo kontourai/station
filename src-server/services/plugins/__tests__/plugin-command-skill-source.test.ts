@@ -104,6 +104,20 @@ describe('scanPluginCommandSkills', () => {
     );
   });
 
+  test("Station's own .data and .generations folders are skipped, not reported as unscannable plugins", () => {
+    writePlugin('real', {
+      'ok.md': '---\nname: Real\ndescription: Real\n---\nBody.',
+    });
+    mkdirSync(join(home, 'plugins', '.data', 'real'), { recursive: true });
+    mkdirSync(join(home, 'plugins', '.generations', 'real'), {
+      recursive: true,
+    });
+
+    const skills = scanPluginCommandSkills(home, logger);
+    expect(skills.map((skill) => skill.name)).toEqual(['real']);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
   test('two plugins claiming the same command word both survive, distinctly named', () => {
     writePlugin('alpha', {
       'ship.md': '---\nname: Ship\ndescription: A\n---\nAlpha.',

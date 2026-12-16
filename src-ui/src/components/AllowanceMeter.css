@@ -1,0 +1,33 @@
+.allowance-meter {
+  inline-size: 100%;
+  block-size: var(--k-space-2);
+  accent-color: var(--k-positive);
+}
+.allowance-meter--low {
+  accent-color: var(--k-caution);
+}
+
+/* The native meter paints its own bar; give it the page's track and the tone
+   of the state, so it reads the same in both themes. */
+.allowance-meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: var(--k-radius-pill, 999px);
+  background: var(--k-line-strong);
+}
+.allowance-meter::-webkit-meter-optimum-value,
+.allowance-meter::-webkit-meter-suboptimum-value,
+.allowance-meter::-webkit-meter-even-less-good-value {
+  border-radius: var(--k-radius-pill, 999px);
+  background: var(--k-positive);
+}
+.allowance-meter--low::-webkit-meter-optimum-value,
+.allowance-meter--low::-webkit-meter-suboptimum-value,
+.allowance-meter--low::-webkit-meter-even-less-good-value {
+  background: var(--k-caution);
+}
+.allowance-meter::-moz-meter-bar {
+  background: var(--k-positive);
+}
+.allowance-meter--low::-moz-meter-bar {
+  background: var(--k-caution);
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "990e0c3eab8b4a7c68ca0152ff2533dd4ede6839",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections update against the fleet inference, remote execution, and sharing boundaries. Failover selects an existing Model Connection in an authorized managed agent dispatch. Fleet contribution, remote execution, and shared Session history use their existing grants.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

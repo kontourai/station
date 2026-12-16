@@ -21,6 +21,7 @@ every screen and its numbered changes; the
 
 ## What was decided
 
+- **First-paint cost (2026-12-10).** Cold Home may start no more JavaScript requests or encoded JavaScript bytes before the composer paints than main. The 450,000-byte normalized-gzip entry JS cap becomes a reporting reference. [#6061](https://github.com/kontourai/station/issues/6061)
 - **Getting around.** A quiet sidebar (New chat, Home, Automations, Projects,
   Apps, then Customize and Settings). Customize is a page with its own address
   and six items in three groups, with an attention dot; any item can be pinned
@@ -102,10 +103,12 @@ each change amends its record in the same pull request:
   where its detected kind "integrations" is shown to people, the word becomes
   tool servers (slice 5.7).
 - [Telemetry tiers](telemetry-tiers.md), "Usage sharing presentation": the
-  first-run dialog becomes a dismissible card that keeps the shown-notice and
-  explicit-action rules (slice 1.8). The
+  first-run dialog becomes a dismissible card that keeps the explicit-action
+  rule. Only Save choice records the notice; closing the card records nothing,
+  because a dismissal is not consent (slice 1.8). The
   [privacy policy working copy](../privacy-policy.md) and the public privacy
-  page it maps to are reviewed in the same slice.
+  page it maps to are reviewed in the same slice; both remain accurate.
+  Amended while building: the old dialog recorded the notice when closed.
 - [Settings architecture](../design/settings-architecture.md) section 4.1:
   one save behaviour across Settings and project settings replaces batched
   Save and Discard (slices 5.17 and 3.10).

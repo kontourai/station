@@ -3,8 +3,10 @@ import type { ChatHostImageSource } from './chat-host-images.js';
 import type { ChildWorkDelta } from './child-work.js';
 import type { ClaudeArtifactLink } from './claude-artifact.js';
 import type { ClientOrigin } from './client-origin.js';
+import type { CoordinatorForegroundTurnContext } from './coordinator.js';
 import type { CustomAppearanceProposalReference } from './custom-appearance.js';
 import type { HtmlReplyReference } from './html-reply.js';
+import type { AllowedApprovalDecision } from './input-request.js';
 import type { PrincipalRef } from './principal.js';
 import {
   type ApprovalMode,
@@ -530,7 +532,9 @@ export function turnResourceAdmissionIntent(event: {
     : 'queued_background';
 }
 
-export interface TurnStartedEvent extends CanonicalRuntimeEventBase {
+export interface TurnStartedEvent
+  extends CanonicalRuntimeEventBase,
+    CoordinatorForegroundTurnContext {
   method: 'turn.started';
   turnId: string;
   prompt?: SpillableText;
@@ -866,6 +870,13 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
   /** Exact appearance proposal identity retained before output excerpts or spill. */
   appearanceProposal?: CustomAppearanceProposalReference;
   method: 'tool.completed';
+  /** Station authors this for confirmed automatic delegation results. */
+  stationDelivery?: {
+    sessionId: string;
+    requestKey: string;
+    text: string;
+    recipientAnchor?: false;
+  };
   /** Station stamps this from an already-open tool definition, never from result metadata. */
   mcpAppResourceUri?: string;
   itemId: string;
@@ -980,6 +991,10 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
  * that turn is aborted (`@kontourai/station-shared/request-settlement`).
  */
 export interface RequestOpenedEvent extends CanonicalRuntimeEventBase {
+  /** Host-authored choices. Absent on older peers means unavailable. */
+  allowedDecisions?: AllowedApprovalDecision[];
+  /** Set by Station's own log reader. Adapter events cannot set this. */
+  approvalOrigin?: 'server-log';
   method: 'request.opened';
   requestId: string;
   /** False for an asynchronous question; absent retains blocking behavior. */
@@ -1731,6 +1746,14 @@ export interface ConversationForkedEvent extends CanonicalRuntimeEventBase {
   continuation?: 'native' | 'replay-seed';
   /** Immutable, actor-bound imported context in this EventStore; not a provider Session. */
   contextDigest?: string;
+  /**
+   * `side-chat`: the fork is a side chat of its source. Absent on an ordinary
+   * fork and on every fork recorded before the marker existed. The fact is
+   * built to check a side chat's saved context against; it is never appended
+   * to the source's stream, so no `conversation.forked` event is published for
+   * a side chat.
+   */
+  relation?: 'side-chat';
 }
 
 export type CanonicalRuntimeEvent =
@@ -1781,5 +1804,9 @@ export type ProviderRuntimeErrorBody = Omit<
 >;
 
 export type ProviderRuntimeEvent =
-  | Exclude<CanonicalRuntimeEvent, RuntimeErrorEvent | ContentHostImagesEvent>
+  | Exclude<
+      CanonicalRuntimeEvent,
+      RuntimeErrorEvent | ContentHostImagesEvent | ToolCompletedEvent
+    >
+  | Omit<ToolCompletedEvent, 'stationDelivery'>
   | ProviderRuntimeErrorEvent;

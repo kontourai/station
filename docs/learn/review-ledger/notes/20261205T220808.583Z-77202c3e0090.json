@@ -1,0 +1,7 @@
+{
+  "revision": "6a176f93a6f32880ea5d74bc549ecd5c46840ba4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Baseline refreshed from complete hosted capture 47566917007 (95 images, integrity checks passed), re-applied on main after #5887 merged without it. Checked testing.md's baseline section: the manifest still hashes decoded RGBA pixels with companion PNGs, and screenshot:baseline still reads a completed gallery capture. Viewed the cited overlay-dock-project-mismatch image: it still shows the dock bound to a different project than the page, with the paused-send notice and Resync. Claims unaffected.","inputs":["docs/guides/testing.md","tests/screenshots.baseline.json","tests/screenshots.baseline/overlay-dock-project-bound.png","tests/screenshots.baseline/overlay-dock-project-mismatch.png"]}
+  ]
+}

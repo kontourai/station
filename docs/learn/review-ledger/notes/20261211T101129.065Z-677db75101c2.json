@@ -1,0 +1,7 @@
+{
+  "revision": "8680b44c07db05b07cdc2d7f0ff2238625f526bf",
+
+  "notes": [
+    {"path":"docs/guides/releasing.md","note":"Checked the new negative controls for first-paint token scope and manual A/A workflow policy. Release authority, packaging, and required check descriptions remain accurate.","inputs":["scripts/__tests__/actionlint-gate.test.ts"]}
+  ]
+}

@@ -7,6 +7,7 @@ import {
   execFileSyncBounded,
 } from './lib/bounded-capture.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { localGrantInventoryErrors } from './local-grant-inventory.mjs';
 import { FAST_STATIC_COMMANDS } from './run-ci-fast.mjs';
 import {
   CI_FAST_TIMEOUT_MS,
@@ -482,7 +483,6 @@ export function verificationPolicyErrors({
   ciFastDeadlineGuidance = ciFastDeadlineDocs,
 } = {}) {
   const errors = [];
-  errors.push(...instructionGateErrors());
   errors.push(...validateLaneCatalog(lanes).errors);
   for (const lane of lanes.filter((lane) => lane.id !== 'test-changed')) {
     const expected = `node scripts/run-verification.mjs request ${lane.id}`;
@@ -888,7 +888,9 @@ export function executableVerificationPolicyErrors({
 
 export function main() {
   const errors = [
+    ...instructionGateErrors(),
     ...verificationPolicyErrors(),
+    ...localGrantInventoryErrors(),
     ...executableVerificationPolicyErrors(),
   ];
   if (errors.length) {

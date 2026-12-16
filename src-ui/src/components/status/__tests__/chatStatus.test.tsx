@@ -223,10 +223,10 @@ describe('deriveChatStatus — one status, by priority', () => {
     ).toBe('Thinking');
   });
 
-  test('paused for the user without a request is "Waiting on you", not an approval', () => {
+  test('paused for the user without a request is "Needs you", not an approval', () => {
     expect(
       deriveChatStatus({ ...base, turnLive: true, waitingOnUser: true }),
-    ).toMatchObject({ kind: 'waiting', label: 'Waiting on you' });
+    ).toMatchObject({ kind: 'waiting', label: 'Needs you' });
   });
 });
 
@@ -354,10 +354,10 @@ describe('ChatStatusPill', () => {
     );
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Needs approval');
-    expect(screen.getByRole('status').textContent).toBe('Needs approval (3)');
+    ).toBe('Needs you');
+    expect(screen.getByRole('status').textContent).toBe('Needs you (3)');
     expect(
-      screen.getByRole('button', { name: /Needs approval \(3\)/ }),
+      screen.getByRole('button', { name: /Needs you \(3\)/ }),
     ).toBeTruthy();
     view.rerender(
       <ChatStatusPill
@@ -365,47 +365,58 @@ describe('ChatStatusPill', () => {
         onRevealApproval={() => {}}
       />,
     );
-    expect(screen.getByRole('status').textContent).toBe('Needs approval (4)');
+    expect(screen.getByRole('status').textContent).toBe('Needs you (4)');
     expect(
-      screen.getByRole('button', { name: /Needs approval \(4\)/ }),
+      screen.getByRole('button', { name: /Needs you \(4\)/ }),
     ).toBeTruthy();
   });
 
-  test('long and changing tool names keep a compact Working label and announcement', () => {
-    const running = (name: string) =>
-      deriveChatStatus({
-        ...base,
-        turnLive: true,
-        activity: {
-          ...openTurn,
-          runningTools: [
-            { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
-          ],
-        },
-      });
-    const view = render(<ChatStatusPill status={running('bash')} />);
-    const live = () => screen.getByRole('status').textContent;
-    expect(live()).toBe('Working');
-    expect(
-      document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Working');
-    view.rerender(
-      <ChatStatusPill
-        status={running(
-          'npm run gate:for -- a/very/long/project/path/Dockerfile',
-        )}
-      />,
-    );
-    expect(live()).toBe('Working');
-    expect(
-      document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Working');
-  });
+  test.each([
+    { showRunningTool: false, label: 'Working' },
+    { showRunningTool: true, label: 'Working' },
+  ])(
+    '$label announces status without announcing tool or clock changes',
+    ({ showRunningTool, label }) => {
+      const running = (name: string) =>
+        deriveChatStatus({
+          ...base,
+          turnLive: true,
+          showRunningTool,
+          activity: {
+            ...openTurn,
+            runningTools: [
+              { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
+            ],
+          },
+        });
+      const view = render(<ChatStatusPill status={running('bash')} />);
+      const live = () => screen.getByRole('status').textContent;
+      expect(live()).toBe(label);
+      expect(
+        document.querySelector('.chat-status-pill__label')?.textContent,
+      ).toBe(showRunningTool ? `${label} · Bash` : label);
+      view.rerender(
+        <ChatStatusPill
+          status={running(
+            'npm run gate:for -- a/very/long/project/path/Dockerfile',
+          )}
+        />,
+      );
+      expect(live()).toBe(label);
+      expect(
+        document.querySelector('.chat-status-pill__label')?.textContent,
+      ).toBe(
+        showRunningTool
+          ? `${label} · Npm run gate:for -- a/very/long/project/path/Dockerfile`
+          : label,
+      );
+    },
+  );
 });
 
 test.each([
-  [{ inputCount: 1 }, 'Needs input'],
-  [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
+  [{ inputCount: 1 }, 'Needs you'],
+  [{ inputCount: 2, approvalCount: 1 }, 'Needs you'],
   [
     {
       activity: {
@@ -509,7 +520,8 @@ describe('ChatStatusPill with running subagents', () => {
       />,
     );
     const pill = screen.getByRole('button', {
-      name: `${working()?.label} — open Agents`,
+      // Named by the words it shows, then where it goes.
+      name: new RegExp(`^${working()?.label}\\s*— open Agents$`),
     });
     // It opens somewhere else: it is not a disclosure of its own.
     expect(pill.hasAttribute('aria-expanded')).toBe(false);

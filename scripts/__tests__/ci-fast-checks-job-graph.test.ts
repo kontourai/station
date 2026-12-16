@@ -50,7 +50,10 @@ type Job = {
   needs?: string | string[];
   if?: string;
   uses?: string;
-  strategy?: { matrix?: { shard?: string | number[] } };
+  strategy?: {
+    'max-parallel'?: number;
+    matrix?: { shard?: string | number[] };
+  };
   concurrency?: {
     group: string;
     queue?: string;
@@ -108,7 +111,7 @@ function evaluate(
 ): unknown {
   const tokens =
     source.match(
-      /\s*(?:'(?:[^']|'')*'|&&|\|\||==|!=|!|\(|\)|\[|\]|\.|[A-Za-z_][A-Za-z0-9_-]*|\S)/g,
+      /\s*(?:'(?:[^']|'')*'|&&|\|\||==|!=|!|\(|\)|\[|\]|\.|\d+|[A-Za-z_][A-Za-z0-9_-]*|\S)/g,
     ) ?? [];
   const list = tokens.map((token) => token.trim()).filter(Boolean);
   let position = 0;
@@ -445,7 +448,6 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       'fast-checks',
       'diff',
       'merge-queue-regression',
-      'source-policy',
       'pr-title',
     ])
       expect(state.results.get(id), id).toBe('success');
@@ -453,6 +455,26 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     for (const id of ['full-regression', 'manual-completion-diagnostics'])
       expect(state.results.get(id), id).toBe('skipped');
   });
+
+  test.each([
+    ['true', '', 1],
+    ['true', 'false', 1],
+    ['true', 'true', 0],
+    ['', '', 0],
+    ['false', '', 0],
+  ] as const)(
+    'the PR aggregate enforces confirmed first paint growth (%s) with approval (%s)',
+    (regression, approval, status) => {
+      const state = simulate(jobs, sameRepositoryPr, {
+        outputs: {
+          'fast-checks-plan': { legacy: 'false' },
+          'pr-admission': { 'paint-approved': approval },
+          'ui-bundle-delta': { regression },
+        },
+      });
+      expect(aggregatorPartResults(jobs, state)).toBe(status);
+    },
+  );
 
   test('pushes and dispatches still run classify', () => {
     for (const event of ['push', 'workflow_dispatch'])
@@ -534,7 +556,7 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     expect(aggregatorPartResults(jobs, failed)).toBe(1);
   });
 
-  test.each([1, 2, 4])(
+  test.each([1, 2, 4, 5, 7, 16])(
     'the base verdict accepts %i planned legs on PRs and merge groups',
     (count) => {
       for (const context of [
@@ -553,7 +575,7 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
           },
         });
         expect(state.shards.get('fast-checks-shard')).toEqual(
-          count === 1 ? [1] : count === 2 ? [1, 2] : [1, 2, 3, 4],
+          Array.from({ length: count }, (_, i) => i + 1),
         );
         expect(aggregatorPartResults(jobs, state)).toBe(0);
         const skipped = simulate(jobs, context, {
@@ -639,35 +661,30 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
         },
       );
       expect(state.results.get('fast-checks')).toBe(outcome);
-      expect(state.results.get('source-policy')).toBe('success');
-      const call = jobs['source-policy'] as Job & {
-        with?: Record<string, string>;
+      expect(state.results.get('source-policy')).toBe('skipped');
+      const aggregate = jobs['merge-queue-regression'] as Job & {
+        steps: Array<Record<string, unknown>>;
       };
-      expect(call.uses).toBe(
-        './.github/workflows/source-verification-policy.yml',
-      );
-      const queueHead = 'd'.repeat(40);
-      const github: Record<string, unknown> = {
-        sha: queueHead,
-        event: {
-          merge_group: { head_sha: queueHead, base_sha: 'e'.repeat(40) },
-        },
-      };
-      expect(
-        evaluate(
-          String(call.with?.source_sha)
-            .replace(/^\$\{\{\s*/, '')
-            .replace(/\s*\}\}$/, ''),
-          ([head, ...rest]) => {
-            if (head !== 'github') throw new Error(`unmodelled ${head}`);
-            let value: unknown = github;
-            for (const key of rest)
-              value = (value as Record<string, unknown>)?.[key];
-            return value;
+      expect(aggregate.steps.slice(1)).toMatchObject([
+        {
+          if: `\${{ !cancelled() }}`,
+          with: {
+            ref: `\${{ github.event.merge_group.base_sha }}`,
+            'persist-credentials': false,
           },
-          {},
-        ),
-      ).toBe(queueHead);
+        },
+        {
+          id: 'runtime',
+          if: `\${{ !cancelled() && steps.policy.outcome == 'success' }}`,
+        },
+        {
+          if: `\${{ !cancelled() && steps.runtime.outcome == 'success' }}`,
+          env: { SOURCE_SHA: `\${{ github.event.merge_group.head_sha }}` },
+          run: expect.stringMatching(
+            /^node scripts\/source-verification-policy\.mjs/,
+          ),
+        },
+      ]);
     },
   );
 
@@ -1346,6 +1363,63 @@ describe('repository-wide PR source runner ceilings', () => {
     expect(firstShard.size).toBe(5);
     expect([...firstShard.values()]).toEqual([2, 2, 2, 2, 2]);
   });
+  // #5829: a plan above 1,600 files runs 5 to 16 legs. Every ordinary-PR leg
+  // stays inside the five shared slots (PR source shard work is bounded at
+  // five running jobs, whatever the plan size); `queue: max` holds an extra leg
+  // as pending until its slot frees. GitHub bounds that queue at 100 pending
+  // jobs per concurrency group and cancels any additional job once it is full.
+  test('every ordinary-PR leg 1-16, for every last digit, resolves to one of the five shared groups', () => {
+    const job = jobs['fast-checks-shard'];
+    // Independent restatement: ring position (last digit mod 5 + leg - 1) mod 5.
+    const ring = ['even', 'odd', 'third', 'fourth', 'fifth'];
+    const perGroup = new Map<unknown, number>();
+    for (let digit = 0; digit <= 9; digit++) {
+      for (let shard = 1; shard <= 16; shard++) {
+        const cell = new Set([
+          sourceGroups(job, 4940 + digit, shard),
+          sourceGroups(job, 120 + digit, shard, undefined, 'c'.repeat(40)),
+        ]);
+        expect(cell.size, `digit ${digit} leg ${shard}`).toBe(1);
+        const [group] = cell;
+        expect(group, `digit ${digit} leg ${shard}`).toBe(
+          `ci-pr-shards-${ring[((digit % 5) + shard - 1) % 5]}`,
+        );
+        expect(SHARD_GROUPS).toContain(group);
+        perGroup.set(group, (perGroup.get(group) ?? 0) + 1);
+      }
+    }
+    // 10 digits x 16 legs = 160 cells over five groups.
+    expect([...perGroup.values()]).toEqual([32, 32, 32, 32, 32]);
+    // No leg of any size takes a per-run group on an ordinary PR.
+    for (const pr of [3700, 3701, 3702, 3703, 3704, 3705, 3709])
+      for (let shard = 1; shard <= 16; shard++)
+        expect(String(sourceGroups(job, pr, shard))).not.toMatch(
+          /^ci-fast-shard-/,
+        );
+  });
+  test("legs 1-4 keep today's table so runs under the old mapping share slots", () => {
+    const job = jobs['fast-checks-shard'];
+    // The pre-#5829 table, restated as literals.
+    const TODAY: Record<number, string[]> = {
+      0: ['even', 'odd', 'third', 'fourth'],
+      1: ['odd', 'third', 'fourth', 'fifth'],
+      2: ['third', 'fourth', 'fifth', 'even'],
+      3: ['fourth', 'fifth', 'even', 'odd'],
+      4: ['fifth', 'even', 'odd', 'third'],
+    };
+    for (let digit = 0; digit <= 9; digit++)
+      for (let shard = 1; shard <= 4; shard++)
+        expect(
+          sourceGroups(job, 4940 + digit, shard),
+          `${digit}/${shard}`,
+        ).toBe(`ci-pr-shards-${TODAY[digit % 5][shard - 1]}`);
+  });
+  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings, with four legs in flight per run', () => {
+    const job = jobs['fast-checks-shard'];
+    expect(job.concurrency?.queue).toBe('max');
+    expect(job.concurrency?.['cancel-in-progress']).toBe(false);
+    expect(job.strategy?.['max-parallel']).toBe(4);
+  });
   test('one-shard PRs use every slot; four-way plans keep every shard without cancelling siblings', () => {
     const firstShards = [3700, 3701, 3702, 3703, 3704].map((pr) =>
       sourceGroups(jobs['fast-checks-shard'], pr),
@@ -1375,7 +1449,7 @@ describe('repository-wide PR source runner ceilings', () => {
   test('the release-bot PR runs every shard and statics in its one dedicated slot', () => {
     const groups = new Set();
     for (const pr of [4097, 4100, 4101])
-      for (let shard = 1; shard <= 4; shard++)
+      for (let shard = 1; shard <= 16; shard++)
         groups.add(
           sourceGroups(
             jobs['fast-checks-shard'],
@@ -1412,7 +1486,7 @@ describe('repository-wide PR source runner ceilings', () => {
     'a changeset-release/main PR from %s stays in the shared slots',
     (_label, identity) => {
       for (let digit = 0; digit <= 9; digit++) {
-        for (let shard = 1; shard <= 4; shard++)
+        for (let shard = 1; shard <= 16; shard++)
           expect(SHARD_GROUPS).toContain(
             sourceGroups(
               jobs['fast-checks-shard'],
@@ -2184,7 +2258,13 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       )
       .map((step) => step.name);
   };
-  const HEAVY_JOBS = ['fast-checks-shard', 'ui-bundle-delta', 'delivery-plan'];
+  const HEAVY_JOBS = [
+    'actionlint-artifact',
+    'fast-checks-statics',
+    'fast-checks-shard',
+    'ui-bundle-delta',
+    'delivery-plan',
+  ];
 
   test('when-armed: an unarmed push runs the cheap jobs only, the aggregate passes and records the deferral', () => {
     const context = {
@@ -2195,7 +2275,6 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
     expect(state.outputs.get('pr-admission')?.heavy).toBe('false');
     for (const id of [
       'fast-checks-plan',
-      'fast-checks-statics',
       'fast-checks',
       'source-policy',
       // Nothing before landing runs the source scans except a push run.
@@ -2224,7 +2303,6 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       for (const id of [
         'pr-admission',
         'fast-checks-plan',
-        'fast-checks-statics',
         'fast-checks',
         'source-policy',
         ...HEAVY_JOBS,
@@ -2252,14 +2330,30 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
     expect(aggregateSteps(state)).toEqual(['Record heavy checks ran']);
   });
 
-  test('a cheap-only aggregate fails if a shard ran and failed anyway', () => {
-    const context = {
+  test.each(['fast-checks-statics', 'fast-checks-shard', 'fast-checks-plan'])(
+    'a deferred aggregate rejects a failed %s',
+    (id) => {
+      const context = {
+        ...sameRepositoryPr,
+        vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
+      };
+      const state = run(context);
+      state.results.set(id, 'failure');
+      expect(aggregatorPartResults(jobs, state)).toBe(1);
+    },
+  );
+
+  test('arming the same head runs statics once and a missing result blocks admission', () => {
+    const push = run({
       ...sameRepositoryPr,
       vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
-    };
-    const state = run(context);
-    state.results.set('fast-checks-shard', 'failure');
-    expect(aggregatorPartResults(jobs, state)).toBe(1);
+    });
+    const arm = run(armed(sameRepositoryPr, 'when-armed'));
+    expect(
+      [push, arm].map((state) => state.results.get('fast-checks-statics')),
+    ).toEqual(['skipped', 'success']);
+    arm.results.set('fast-checks-statics', 'skipped');
+    expect(aggregatorPartResults(jobs, arm)).toBe(1);
   });
 
   test.each([
@@ -2285,7 +2379,7 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
    * then; delete this case once ci.yml's admission changes for another
    * reason, since it pins that revision rather than a lasting rule.
    */
-  test('switch unset: every event plans the same jobs as the pre-switch ci.yml', () => {
+  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher', () => {
     const baseline = spawnSync(
       'git',
       ['show', 'f7f8f28e46:.github/workflows/ci.yml'],
@@ -2321,7 +2415,13 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
         Object.fromEntries(
           Object.keys(before).map((id) => [id, state.results.get(id)]),
         );
-      expect(pick(now), name).toEqual(pick(then));
+      const expected = pick(then);
+      if (context.event === 'merge_group') {
+        // The regression job now publishes source status on the same runner.
+        expect(expected['source-policy']).toBe('success');
+        expected['source-policy'] = 'skipped';
+      }
+      expect(pick(now), name).toEqual(expected);
       expect(now.shards.get('fast-checks-shard'), name).toEqual(
         then.shards.get('fast-checks-shard'),
       );

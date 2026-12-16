@@ -1,0 +1,195 @@
+name: "Main: Daily-driver baseline"
+
+on:
+  workflow_dispatch:
+    inputs:
+      live_voice:
+        description: Run a billable OpenAI Realtime conversation on main
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 5 * * 2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-driver-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  baseline:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - run: npm run dependencies:ci
+      - run: npm run build:connect && npm run build:sdk
+      - run: npm run typecheck:e2e && npm run test:fixtures:check
+      - run: npm run install:playwright
+      - name: Measure the first reply and qualify browser conversations
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/daily-driver"
+          mkdir -p "$out"
+          PW_REPORTER=list npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts | tee "$RUNNER_TEMP/first-run.log"
+          sed -n 's/^\[first-run-journey\] //p' "$RUNNER_TEMP/first-run.log" |
+            jq -es --arg sha "$GITHUB_SHA" '
+              select(length == 1) | .[0] |
+              select(.sourceRevision == $sha and .trackedFilesDirty == false and
+                (.firstReplyMs | type == "number" and . > 0))' > "$out/first-reply.json"
+          for lane in deterministic ui scenarios; do
+            npm run "dogfood:daily-driver:$lane" -- --json | tee "$RUNNER_TEMP/$lane.log"
+            tail -n 1 "$RUNNER_TEMP/$lane.log" > "$out/$lane.json"
+            jq -e --arg lane "$lane" '
+              .run.harnessStatus == "PASS" and all(.rows[]; .status != "FAIL") and
+              (if $lane == "deterministic" then any(.rows[]; .status == "PASS")
+               else any(.rows[]; .surface == "ui" and .status == "PASS") end)
+            ' "$out/$lane.json"
+          done
+      - name: Check skill imports, automation saves and plugin recovery
+        run: >-
+          npm run test:e2e:product --
+          --spec=tests/skills-command-surface.spec.ts
+          --spec=tests/monitoring.spec.ts
+          --spec=tests/schedule.spec.ts
+          --spec=tests/schedule-runs.spec.ts
+          --spec=tests/plugin-update.spec.ts
+      - name: Check connections, device access and history recovery
+        run: >-
+          npm run test:e2e:product --
+          --spec=tests/skills.spec.ts
+          --spec=tests/connection-lost-access-request.spec.ts
+          --spec=tests/connections-crud.spec.ts
+          --spec=tests/monitoring-and-chrome.spec.ts
+          --spec=tests/orchestration-recovery.spec.ts
+          --spec=tests/chat-history-reopen.spec.ts
+          --spec=tests/connect-reconnect-banner.spec.ts
+          --spec=tests/paired-device-presentation.spec.ts
+      - name: Check message delivery, draft recovery and Task restart
+        run: >-
+          npm run test:e2e:smoke-live --
+          --spec=tests/message-delivery-recovery.spec.ts
+          --spec=tests/task-room-reload-recovery.spec.ts
+          --spec=tests/task-workspace.spec.ts
+      - name: Check code review, comments and the walkthrough player
+        env:
+          STATION_TASK_CODE_REVIEW_SHOTS: ${{ runner.temp }}/daily-driver/code-review
+          STATION_REVIEW_SHOTS_DIR: ${{ runner.temp }}/daily-driver/review
+        run: >-
+          npm run test:e2e:extended --
+          --spec=tests/task-code-review.spec.ts
+          --spec=tests/task-review.spec.ts
+          --grep='task-code-review.spec.ts|comments, relocates|renders a seeded Task|captures a real Browser'
+      - name: Require walkthrough and Browser capture evidence
+        run: |
+          for view in clip-player timeline; do
+            for theme in light dark; do
+              for width in 390 1440; do
+                test -s "$RUNNER_TEMP/daily-driver/review/$view-$theme-$width.png"
+              done
+            done
+          done
+      - name: Retain completed measurements
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: daily-driver-${{ github.sha }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/daily-driver/
+          retention-days: 30
+          if-no-files-found: error
+
+  ui-journeys:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      options: --ipc=host --init
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - run: bash scripts/install-ci-ubuntu-packages.sh build-essential
+      - run: npm run dependencies:ci
+      - run: npm run build:connect && npm run build:sdk
+      - run: npm run typecheck:e2e && npm run test:fixtures:check
+      - run: npm run test:ui:journeys -- --browser=${{ matrix.browser }}
+      - name: Retain browser outcomes without credentials or traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-journeys-${{ matrix.browser }}-${{ github.sha }}-${{ github.run_id }}
+          path: .kontourai/browser-evidence/ui-journeys/*/*.json
+          include-hidden-files: true
+          retention-days: 30
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [speech, keychain]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - run: npm run dependencies:ci
+      - run: npm run build:connect && npm run build:sdk
+      - name: Transcribe short and ten-minute speech locally
+        if: matrix.check == 'speech'
+        env:
+          STATION_REAL_SPEECH: '1'
+        run: |
+          STATION_REAL_SPEECH_EVIDENCE="$(mktemp "$RUNNER_TEMP/speech.XXXXXX")"
+          export STATION_REAL_SPEECH_EVIDENCE
+          npm run test:focused -- src-server/services/transcription/__tests__/sherpa-transcriber.real.test.ts
+          jq -es 'map(.kind) == ["download", "short", "long"] and
+            .[1].result.status == "transcribed" and .[2].result.durationMs >= 600000' "$STATION_REAL_SPEECH_EVIDENCE"
+      - name: Reject a live request outside Station main
+        if: matrix.check == 'speech' && inputs.live_voice && (github.ref != 'refs/heads/main' || github.repository != 'kontourai/station')
+        run: |
+          echo 'Live voice requires kontourai/station on main.' >&2
+          exit 1
+      - name: Check live text, speech, interruption and stop
+        if: matrix.check == 'speech' && github.event_name == 'workflow_dispatch' && inputs.live_voice && github.ref == 'refs/heads/main' && github.repository == 'kontourai/station'
+        env:
+          OPENAI_API_KEY: ${{ secrets.STATION_REALTIME_SMOKE_KEY }}
+        run: node scripts/voice-realtime-live-smoke.mjs --provider openai-realtime-compatible
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        if: matrix.check == 'keychain'
+        with: { targets: aarch64-apple-darwin }
+      - name: Reopen the packaged WebView and verify Keychain recovery and cleanup
+        if: matrix.check == 'keychain'
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_INCREMENTAL: '0'
+        run: npm run test:tauri-shell -- --build --lane=native-relay-key-prepare

@@ -67,6 +67,35 @@ describe('AccentColorPicker', () => {
     ).toBe('');
   });
 
+  // The visual system's role layer (--st-*) is what components read, so the
+  // chosen accent must reach it with its contrast and hover partners.
+  test('the accent choice reaches the Station roles and clears with the null accent', () => {
+    const root = document.documentElement.style;
+    const { getByLabelText } = render(<AccentColorPicker />);
+    fireEvent.click(getByLabelText('Accent color #ec4899'));
+    expect(root.getPropertyValue('--st-accent')).toBe('#ec4899');
+    expect(root.getPropertyValue('--st-on-accent')).toBe(
+      root.getPropertyValue('--text-on-accent'),
+    );
+    expect(root.getPropertyValue('--st-on-accent')).not.toBe('');
+    expect(root.getPropertyValue('--st-accent-hover')).toBe(
+      root.getPropertyValue('--accent-hover-fill'),
+    );
+
+    act(() => {
+      deviceSettingsStore.importEnvelope({
+        version: 1,
+        values: { accentColor: null },
+      });
+    });
+    for (const property of [
+      '--st-accent',
+      '--st-on-accent',
+      '--st-accent-hover',
+    ])
+      expect(root.getPropertyValue(property), property).toBe('');
+  });
+
   test('clicking a preset swatch applies the DOM override', () => {
     const { getByLabelText } = render(<AccentColorPicker />);
     fireEvent.click(getByLabelText('Accent color #ec4899'));

@@ -21,6 +21,7 @@ import {
   foldedDockRegion,
   resolveRegionSurface,
 } from '../regions/region-model';
+import { loadBuiltinChat } from './builtinViewLoaders';
 import { useLayoutChatPlacement } from './chat-placement';
 import { ShellSurfaceSuspension } from './ShellSurfaceSuspension';
 
@@ -31,19 +32,13 @@ interface AmbientChatPaneProps {
 }
 
 const loadAmbientChatPane = () =>
-  import('../components/chat-dock/ChatDock').then(
-    ({ renderAmbientChatPane }) => ({
-      default: ({
-        instance,
-        onRequestAuth,
-        shellChrome,
-      }: AmbientChatPaneProps) =>
-        renderAmbientChatPane(instance, onRequestAuth, shellChrome),
-    }),
-  );
+  loadBuiltinChat().then(({ renderAmbientChatPane }) => ({
+    default: ({ instance, onRequestAuth, shellChrome }: AmbientChatPaneProps) =>
+      renderAmbientChatPane(instance, onRequestAuth, shellChrome),
+  }));
 
 const loadLegacyChatDock = () =>
-  import('../components/chat-dock/ChatDock').then(({ ChatDock }) => ({
+  loadBuiltinChat().then(({ ChatDock }) => ({
     default: ChatDock,
   }));
 

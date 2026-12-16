@@ -1,0 +1,7 @@
+{
+  "revision": "534a04a927a428b4ab058dee9450614b26cc2831",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Task excerpt offsets and bounded UTF-8 truncation. The module map continues to describe Task scoping, exact identity lookup, and the message inspector accurately.","inputs":["src-server/services/search/station-search-providers.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "d2be7d67cc3fbe9628fab048ad4db0ee17a1f219",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked against the connections guide's turned-off sentences; this page states nothing about an engine's sign-in, installer or program lookup while off, so no wording changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

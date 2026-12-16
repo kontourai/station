@@ -156,6 +156,27 @@ describe('scheduler Agent options', () => {
     expect(trigger.textContent).not.toContain('No runnable agents');
   });
 
+  test('shows the selected agent’s engine and model, read only', () => {
+    const onChange = vi.fn();
+    useAgents.mockReturnValue([
+      agent('reviewer', {
+        name: 'Reviewer',
+        engineDisplayName: 'Example Engine',
+        model: 'Example Model',
+      }),
+    ]);
+    render(<AgentPicker value="reviewer" onChange={onChange} />);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Reviewer Example Engine · Example Model',
+      }),
+    );
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Example Engine · Example Model',
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   test('lists an eligible-but-unready agent as a disabled row carrying its reason', () => {
     const onChange = vi.fn();
     useAgents.mockReturnValue([
@@ -170,7 +191,9 @@ describe('scheduler Agent options', () => {
     render(<AgentPicker value="reviewer" onChange={onChange} />);
     fireEvent.click(screen.getByRole('button', { name: /Reviewer/ }));
 
-    const stationRow = screen.getByRole('button', { name: /Station/ });
+    const stationRow = screen.getByRole('button', {
+      name: /^Station.*Not runnable here/,
+    });
     expect((stationRow as HTMLButtonElement).disabled).toBe(true);
     expect(stationRow.textContent).toContain('No model resolves yet.');
     fireEvent.click(stationRow);
@@ -247,6 +270,46 @@ describe('scheduler Agent options', () => {
 // Pin the literal: the row reason is derived from this constant everywhere.
 test("the engine-bound row reason names Station's engine", () => {
   expect(SCHEDULER_ENGINE_AGENT_REASON).toBe(
-    "Scheduled jobs run on Station's engine. This agent uses another engine.",
+    "Automations run on Station's engine. This agent uses another engine.",
   );
+});
+
+describe('the scheduled Agent picker inside the New automation dialog', () => {
+  beforeEach(() => {
+    catalogRead.loaded = true;
+    catalogRead.settled = true;
+    catalogRead.failed = false;
+    useAgents.mockReturnValue([agent('station'), agent('reviewer')]);
+    document.documentElement.style.setProperty(
+      '--layer-surface-popover',
+      '9250',
+    );
+  });
+
+  test('opens above its dialog host, ready to filter', () => {
+    try {
+      // The dialog's layer, stated inline: jsdom loads no stylesheet.
+      render(
+        <div style={{ position: 'fixed', zIndex: 10000 }}>
+          <AgentPicker value="station" onChange={vi.fn()} />
+        </div>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /station/ }));
+
+      const picker = screen.getByRole('dialog', {
+        name: 'Choose scheduled Agent',
+      });
+      const overlay = picker.closest<HTMLElement>(
+        '.responsive-surface-overlay',
+      );
+      expect(
+        overlay?.style.getPropertyValue('--responsive-host-raised-layer'),
+      ).toBe('10001');
+      expect(document.activeElement).toBe(
+        screen.getByRole('textbox', { name: 'Filter agents' }),
+      );
+    } finally {
+      document.documentElement.style.removeProperty('--layer-surface-popover');
+    }
+  });
 });

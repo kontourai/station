@@ -1,0 +1,7 @@
+{
+  "revision": "965166da405c45c68444e09090ae89216cef9b3f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Chats panel styling and resize separator against the composer and placement guides. The grip uses the shared control radius. The separator keeps its size, keyboard and drag input, reset, and saved width behavior.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.css"]}
+  ]
+}

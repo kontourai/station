@@ -136,6 +136,8 @@ const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 /** Whether the `session-cli-reads` Feature Preview is on (read per request). */
 let personReadsPreviewOn = true;
+/** Whether the `milestone-feed` Feature Preview is on (read per request). */
+let milestoneFeedPreviewOn = true;
 
 describe('station-control Project activity, digest and read anchor (#3413)', () => {
   const closers: Array<() => Promise<void> | void> = [];
@@ -145,6 +147,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     __resetStationControlMcpTokensForTests();
     __resetStationControlStdioEntryForTests();
     personReadsPreviewOn = true;
+    milestoneFeedPreviewOn = true;
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
@@ -154,6 +157,12 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       filler?: number;
       nativeSearch?: boolean;
       operatorCurrent?: () => boolean;
+      /**
+       * Close the Project room runtimes composition opened before the temp
+       * home is removed, as the runtime's own shutdown does. Their SQLite
+       * stores are what Windows refuses to delete while open.
+       */
+      closeRooms?: boolean;
     } = {},
   ) {
     __resetStationServerSelfAttestationForTests();
@@ -573,9 +582,15 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       metricsLog: [],
       monitoringEvents: [],
       featurePreviews: {
-        bind: () => ({
+        bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            personReadsPreviewOn ? branches.enabled() : branches.disabled(),
+            (
+              definition.id === 'milestone-feed'
+                ? milestoneFeedPreviewOn
+                : personReadsPreviewOn
+            )
+              ? branches.enabled()
+              : branches.disabled(),
         }),
       },
       orchestrationEventStore: store,
@@ -607,6 +622,11 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
     await result.kitLifecycleReady;
+    if (options.closeRooms)
+      closers.push(async () => {
+        await result.projectRoomRuntime?.close();
+        await result.projectTaskRoomRuntime?.close();
+      });
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -751,6 +771,7 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       return {
         status: response.status,
         body: (await response.json()) as any,
+        headers: response.headers,
       };
     }
 
@@ -2492,6 +2513,544 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         ]);
         expect(refused.body.previewId).toBe('session-cli-reads');
       }
+    });
+  });
+  describe('the milestone feed (#5868)', () => {
+    const FEED = '/api/orchestration/milestones';
+    /** Text an event carries that a milestone must never repeat. */
+    const SECRETS = ['MILESTONE-SECRET-PROMPT', 'MILESTONE-SECRET-ANSWER'];
+    const sessionsOf = (page: { body: any }) =>
+      (page.body.data.milestones as Array<{ sessionId: string }>).map(
+        (row) => row.sessionId,
+      );
+    const kindsOf = (page: { body: any }) =>
+      (page.body.data.milestones as Array<{ kind: string }>).map(
+        (row) => row.kind,
+      );
+
+    /** Moments in several Sessions, as the runtime writes them. */
+    const happen = (world: Awaited<ReturnType<typeof setup>>) => {
+      const { appendTurn, store, at } = world;
+      const secret = { prompt: SECRETS[0], answer: SECRETS[1] };
+      appendTurn('a-peer', 10, { end: 'completed', ...secret });
+      appendTurn('a-failed', 10, { end: 'failed', ...secret });
+      appendTurn('a-stopped', 10, { end: 'aborted', ...secret });
+      appendTurn('a-peer', 11, { end: 'cancelled', ...secret });
+      store.appendEvent({
+        eventId: 'a-peer:feed-request',
+        threadId: 'a-peer',
+        provider: 'codex',
+        method: 'request.opened',
+        requestId: 'feed-request-1',
+        requestType: 'approval',
+        title: SECRETS[0],
+        createdAt: at(),
+      } as never);
+      // Not the operator's, not in this Project, or not in any Project.
+      appendTurn('carol-p1', 10, { end: 'completed', ...secret });
+      appendTurn('a-other-project', 10, { end: 'completed', ...secret });
+      appendTurn('a-global', 10, { end: 'completed', ...secret });
+      appendTurn('a-running', 10, { end: 'open', ...secret });
+    };
+
+    test('the operator reads the milestones of their own chats in one Project, from where they started, and nothing of anyone else', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, p1 } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      expect([
+        start.status,
+        start.body.data.milestones,
+        start.body.data.more,
+      ]).toEqual([200, [], false]);
+      happen(world);
+      const page = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(page.status).toBe(200);
+      expect(sessionsOf(page)).toEqual([
+        'a-peer',
+        'a-failed',
+        'a-stopped',
+        'a-peer',
+        'a-peer',
+      ]);
+      expect(kindsOf(page)).toEqual([
+        'turn.finished',
+        'turn.failed',
+        'turn.stopped',
+        'turn.stopped',
+        'person.needed',
+      ]);
+      // A row is a kind, a Session and a time: no conversation.
+      expect(page.body.data.milestones[0]).toEqual({
+        kind: 'turn.finished',
+        sessionId: 'a-peer',
+        at: expect.any(String),
+      });
+      expect(page.headers.get('cache-control')).toBe('no-store');
+      expect(page.body.data.more).toBe(false);
+      // Ids and a time: no word of the events, no turn or request id, no
+      // trace of the other person's chat.
+      const text = JSON.stringify(page.body);
+      for (const word of [...SECRETS, 'carol', '-turn-', 'feed-request', p1.id])
+        expect([word, text.includes(word)]).toEqual([word, false]);
+      // The same events, read for the other Project.
+      const other = await personRequest(
+        `${FEED}/project-2?after=${start.body.data.cursor}`,
+      );
+      expect(sessionsOf(other)).toEqual(['a-other-project']);
+      // Following the returned cursor finds nothing twice.
+      const again = await personRequest(
+        `${FEED}/project-1?after=${page.body.data.cursor}`,
+      );
+      expect(again.body.data).toMatchObject({ milestones: [], more: false });
+    });
+
+    test('a page cut at its limit continues, and a Session with no recorded owner is never a row', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, startSession, appendTurn, p1 } = world;
+      startSession('feed-ownerless', undefined as never, p1);
+      const start = await personRequest(`${FEED}/project-1`);
+      happen(world);
+      appendTurn('feed-ownerless', 1, { end: 'completed' });
+      let cursor = start.body.data.cursor as string;
+      const seen: string[] = [];
+      for (let pages = 0; pages < 10; pages += 1) {
+        const page = await personRequest(
+          `${FEED}/project-1?after=${cursor}&limit=2`,
+        );
+        seen.push(...kindsOf(page));
+        cursor = page.body.data.cursor;
+        if (!page.body.data.more) break;
+      }
+      expect(seen).toEqual([
+        'turn.finished',
+        'turn.failed',
+        'turn.stopped',
+        'turn.stopped',
+        'person.needed',
+      ]);
+    });
+
+    test('a request reads no conversation lineage, however long the conversation of a Session in the window is', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, appendTurn, startSession, store, at, p1 } = world;
+      // A conversation that went on through many Sessions.
+      startSession('feed-long', A, p1);
+      for (let n = 1; n <= 12; n += 1) {
+        store.reserveNextConversationSession({
+          conversationId: 'feed-long',
+          predecessorSessionId: n === 1 ? 'feed-long' : `feed-long-${n - 1}`,
+          proposedSessionId: `feed-long-${n}`,
+          createdAt: at(),
+        });
+        startSession(`feed-long-${n}`, A, p1);
+      }
+      const start = await personRequest(`${FEED}/project-1`);
+      appendTurn('feed-long-12', 1, { end: 'completed' });
+      appendTurn('feed-long', 1, { end: 'failed' });
+      const lineage = [
+        vi.spyOn(store, 'conversationSessions'),
+        vi.spyOn(store, 'conversationForSession'),
+      ];
+      const page = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(sessionsOf(page)).toEqual(['feed-long-12', 'feed-long']);
+      for (const read of lineage) expect(read).not.toHaveBeenCalled();
+    });
+
+    test('a Stop is one row, now and after the engine’s late completion of the same turn', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, appendTurn, store, at } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      appendTurn('a-peer', 30, { end: 'aborted' });
+      const first = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(kindsOf(first)).toEqual(['turn.stopped']);
+      // The engine's own completion of the stopped turn, in a later write.
+      store.appendEvent({
+        eventId: 'a-peer-turn-30:late',
+        threadId: 'a-peer',
+        turnId: 'a-peer-turn-30',
+        provider: 'codex',
+        method: 'turn.completed',
+        createdAt: at(),
+        finishReason: 'cancelled',
+      } as never);
+      const second = await personRequest(
+        `${FEED}/project-1?after=${first.body.data.cursor}`,
+      );
+      expect(second.body.data.milestones).toEqual([]);
+      // A reader that starts over still sees one row for the turn.
+      const again = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(kindsOf(again)).toEqual(['turn.stopped']);
+    });
+
+    test('a terminal event after 5,000 events of its own turn is one row, the lookup visits at most 200 rows, and a Stop followed by a late cancelled completion is still one row', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, store, at } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      const work = (turnId: string, count: number) => {
+        for (let n = 0; n < count; n += 1)
+          store.appendEvent({
+            eventId: `${turnId}:work:${n}`,
+            threadId: 'a-peer',
+            turnId,
+            provider: 'codex',
+            method: 'tool.started',
+            createdAt: at(),
+            toolCallId: `${turnId}:work:${n}`,
+            toolName: 'Bash',
+          } as never);
+      };
+      work('a-peer-long', 5_000);
+      store.appendEvent({
+        eventId: 'a-peer-long:done',
+        threadId: 'a-peer',
+        turnId: 'a-peer-long',
+        provider: 'codex',
+        method: 'turn.completed',
+        createdAt: at(),
+        finishReason: 'stop',
+      } as never);
+      // Past the lookback, so the Stop's own lookup is cut at 200 as well.
+      work('a-peer-stopped', 300);
+      store.appendEvent({
+        eventId: 'a-peer-stopped:abort',
+        threadId: 'a-peer',
+        turnId: 'a-peer-stopped',
+        provider: 'codex',
+        method: 'turn.aborted',
+        createdAt: at(),
+        reason: 'user-stop',
+      } as never);
+      store.appendEvent({
+        eventId: 'a-peer-stopped:late',
+        threadId: 'a-peer',
+        turnId: 'a-peer-stopped',
+        provider: 'codex',
+        method: 'turn.completed',
+        createdAt: at(),
+        finishReason: 'cancelled',
+      } as never);
+      const lookup = vi.spyOn(store, 'readMilestoneTurnEnd');
+      let cursor = start.body.data.cursor as string;
+      const kinds: string[] = [];
+      for (let pages = 0; pages < 10; pages += 1) {
+        const page = await personRequest(`${FEED}/project-1?after=${cursor}`);
+        expect(page.status).toBe(200);
+        kinds.push(...kindsOf(page));
+        cursor = page.body.data.cursor;
+        if (!page.body.data.more) break;
+      }
+      // One row for each turn.
+      expect(kinds).toEqual(['turn.finished', 'turn.stopped']);
+      // Three terminal events were looked up (the finish, the stop, the late
+      // completion); the first two walked their 200 and no further, the late
+      // one found the stop at once.
+      const visited = lookup.mock.results.map(
+        (result) => (result.value as { visited: number }).visited,
+      );
+      expect(visited).toEqual([200, 200, 1]);
+      // 5,300 appends through the real writer: well past the 30 s default.
+    }, 180_000);
+
+    test('a Session attached from outside Station names a slug and no Project id: it is no row, and the cursor moves past it', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, store, at, appendTurn } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      // What the attachment importer records: the Project's slug, no id.
+      store.appendEvent({
+        eventId: 'a-attached:start',
+        threadId: 'a-attached',
+        sessionId: 'a-attached',
+        provider: 'codex',
+        method: 'session.started',
+        createdAt: at(),
+        metadata: { userId: A, projectSlug: 'project-1' },
+      } as never);
+      appendTurn('a-attached', 1, { end: 'completed' });
+      const page = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      expect(page.status).toBe(200);
+      expect(page.body.data.milestones).toEqual([]);
+      expect(page.body.data.more).toBe(false);
+      expect(page.body.data.cursor).not.toBe(start.body.data.cursor);
+      expect(
+        String(page.body.data.cursor).endsWith(
+          `-${store.headGlobalSequence()}`,
+        ),
+      ).toBe(true);
+    });
+
+    test('one request over more than 2,000 unrelated events examines 2,000, says there is more, and the pages after it reach the head with the milestone once', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, appendTurn, store, at } = world;
+      const start = await personRequest(`${FEED}/project-1`);
+      for (let n = 0; n < 2_100; n += 1)
+        store.appendEvent({
+          eventId: `a-peer:feed-noise:${n}`,
+          threadId: 'a-peer',
+          turnId: 'a-peer-feed-noise',
+          provider: 'codex',
+          method: 'tool.started',
+          createdAt: at(),
+          toolCallId: `a-peer:feed-noise:${n}`,
+          toolName: 'Bash',
+        } as never);
+      appendTurn('a-peer', 31, { end: 'completed' });
+      const scan = vi.spyOn(store, 'scanMilestoneEvents');
+      const first = await personRequest(
+        `${FEED}/project-1?after=${start.body.data.cursor}`,
+      );
+      // One request, one window, 2,000 events examined.
+      expect(scan).toHaveBeenCalledTimes(1);
+      const window = scan.mock.results[0]!.value as {
+        examined: number;
+        last: number;
+        head: number;
+      };
+      expect(window.examined).toBe(2_000);
+      expect(first.body.data.milestones).toEqual([]);
+      expect(first.body.data.more).toBe(true);
+      expect(String(first.body.data.cursor).endsWith(`-${window.last}`)).toBe(
+        true,
+      );
+      expect(window.last).toBeLessThan(window.head);
+      // Following reaches the head, the milestone once.
+      const rows: string[] = [];
+      let cursor = first.body.data.cursor as string;
+      for (let pages = 0; pages < 5; pages += 1) {
+        const page = await personRequest(`${FEED}/project-1?after=${cursor}`);
+        rows.push(...kindsOf(page));
+        cursor = page.body.data.cursor;
+        if (!page.body.data.more) break;
+      }
+      expect(rows).toEqual(['turn.finished']);
+      expect(cursor.endsWith(`-${store.headGlobalSequence()}`)).toBe(true);
+    });
+
+    test('everyone but the operator is refused alike, every response the handler produces is no-store, and nothing is a stream', async () => {
+      const { base, asTool, rawRequest, personRequest } = await setup({
+        closeRooms: true,
+      });
+      const ask = async (
+        path: string,
+        headers: Record<string, string> = {},
+      ) => {
+        const response = await fetch(`${base}${path}`, { headers });
+        return {
+          status: response.status,
+          type: response.headers.get('content-type') ?? '',
+          cache: response.headers.get('cache-control'),
+          text: await response.text(),
+        };
+      };
+      const operator = { authorization: `Bearer ${OPERATOR_CREDENTIAL}` };
+      const internal = {
+        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+        [INTERNAL_PROXY_CALLER_HEADER]: 'local',
+      };
+      // The operator reads, and the handler's answer is no-store. The
+      // internal token, which an agent's tool call and every Station Control
+      // request carry, is refused before the route by the guard that refuses
+      // every route no tool reaches: the Station's answer, not the
+      // handler's, so no header is claimed for it. One status and one body
+      // whether the Project exists or not and whatever the cursor.
+      const read = await ask(`${FEED}/project-1`, operator);
+      expect([read.status, read.cache]).toEqual([200, 'no-store']);
+      const refusals = [];
+      for (const path of [
+        `${FEED}/project-1`,
+        `${FEED}/no-such-project`,
+        `${FEED}/project-1?after=garbage`,
+      ])
+        refusals.push(await ask(path, internal));
+      expect(
+        refusals.map((a) => [a.status, a.type, JSON.parse(a.text)]),
+      ).toEqual(
+        Array(3).fill([
+          403,
+          expect.stringContaining('application/json'),
+          expect.objectContaining({ code: 'station_control_route_unmapped' }),
+        ]),
+      );
+      expect((await rawRequest(`${FEED}/project-1`)).status).toBe(403);
+      const tool = await asTool(bearer('a-caller'), `${FEED}/project-1`);
+      expect(tool.success).toBe(false);
+      expect(JSON.stringify(tool)).not.toContain('a-peer');
+      // No credential and a wrong credential never reach the route: the
+      // auth boundary answers 401 (the Station's answer, unchanged).
+      for (const headers of [
+        {} as Record<string, string>,
+        { authorization: 'Bearer wrong-credential' },
+      ]) {
+        const refused = await ask(`${FEED}/project-1`, headers);
+        expect([refused.status, refused.type]).toEqual([
+          401,
+          expect.stringContaining('application/json'),
+        ]);
+      }
+      // Never a stream: an event-stream request gets one JSON answer, and no
+      // stream path answers 200.
+      const accept = { ...operator, accept: 'text/event-stream' };
+      const asked = await ask(`${FEED}/project-1`, accept);
+      expect([asked.status, asked.type, asked.cache]).toEqual([
+        200,
+        expect.stringContaining('application/json'),
+        'no-store',
+      ]);
+      for (const path of [
+        `${FEED}/project-1/stream`,
+        `${FEED}/stream`,
+        `${FEED}/project-1/events`,
+        '/api/orchestration/milestones-stream',
+      ]) {
+        const answer = await ask(path, accept);
+        expect([
+          path,
+          answer.status >= 400,
+          answer.type.includes('event-stream'),
+        ]).toEqual([path, true, false]);
+      }
+      // Bad queries are answered 400 with the same header.
+      for (const query of [
+        'limit=0',
+        'limit=101',
+        'after=garbage',
+        'waitMs=5',
+      ]) {
+        const bad = await ask(`${FEED}/project-1?${query}`, operator);
+        expect([query, bad.status, bad.cache]).toEqual([
+          query,
+          400,
+          'no-store',
+        ]);
+      }
+      const missing = await personRequest(`${FEED}/no-such-project`);
+      expect([missing.status, missing.headers.get('cache-control')]).toEqual([
+        404,
+        'no-store',
+      ]);
+    });
+
+    test('no Station Control tool reaches the feed', async () => {
+      await setup({ closeRooms: true });
+      const listed = stationControlToolCatalog().map((entry) => entry.name);
+      expect(listed).toContain('list_active_work');
+      expect(listed.filter((name) => /milestone/iu.test(name))).toEqual([]);
+    });
+
+    test('station milestones reads the feed as the operator, from a cursor, and follows from there', async () => {
+      const world = await setup({ closeRooms: true });
+      const { base } = world;
+      const output = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const run = (...args: string[]) =>
+        runCli([
+          'milestones',
+          '--project=project-1',
+          ...args,
+          `--api-base=${base}`,
+          `--credential=${OPERATOR_CREDENTIAL}`,
+        ]);
+      try {
+        await run('--json');
+        const start = JSON.parse(String(output.mock.lastCall?.[0]));
+        expect(start).toEqual({
+          milestones: [],
+          cursor: expect.any(String),
+          more: false,
+        });
+        happen(world);
+        output.mockClear();
+        await run('--json', `--after=${start.cursor}`);
+        const printed = JSON.parse(String(output.mock.lastCall?.[0]));
+        expect(
+          printed.milestones.map((row: { kind: string; sessionId: string }) => [
+            row.kind,
+            row.sessionId,
+          ]),
+        ).toEqual([
+          ['turn.finished', 'a-peer'],
+          ['turn.failed', 'a-failed'],
+          ['turn.stopped', 'a-stopped'],
+          ['turn.stopped', 'a-peer'],
+          ['person.needed', 'a-peer'],
+        ]);
+        // A follower started at that cursor sees what happens next, once.
+        output.mockClear();
+        const following = run(
+          '--follow',
+          '--interval=1',
+          `--after=${printed.cursor}`,
+        );
+        world.appendTurn('a-peer', 20, { end: 'completed' });
+        await vi.waitFor(() => expect(output).toHaveBeenCalledTimes(1), {
+          timeout: 15_000,
+        });
+        process.emit('SIGINT');
+        await following;
+        expect(String(output.mock.calls[0]?.[0])).toMatch(
+          /turn\.finished +a-peer$/u,
+        );
+        expect(output).toHaveBeenCalledTimes(1);
+      } finally {
+        process.exitCode = undefined;
+        output.mockRestore();
+      }
+    });
+
+    test('with the preview off the route answers as any unknown path under its prefix does, the CLI says so in one line, and turning it on again reads on from the old cursor', async () => {
+      const world = await setup({ closeRooms: true });
+      const { base, personRequest } = world;
+      const before = (await personRequest(`${FEED}/project-1`)).body.data
+        .cursor as string;
+      milestoneFeedPreviewOn = false;
+      happen(world);
+      const ask = async (path: string) => {
+        const response = await fetch(`${base}${path}`, {
+          headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
+        });
+        const { date: _date, ...headers } = Object.fromEntries(
+          response.headers.entries(),
+        );
+        return {
+          status: response.status,
+          text: await response.text(),
+          headers,
+        };
+      };
+      const unknown = await ask(`${FEED}/project-1/no-such-leaf`);
+      expect(unknown.status).toBe(404);
+      expect(unknown.headers['cache-control']).toBeUndefined();
+      for (const path of [
+        `${FEED}/project-1`,
+        `${FEED}/no-such-project?after=garbage&limit=0`,
+      ])
+        expect(await ask(path)).toEqual(unknown);
+      // The other preview's leaves are untouched by this one.
+      expect(
+        (await personRequest('/api/orchestration/session-reads/activity'))
+          .status,
+      ).toBe(200);
+      const error = await runCli([
+        'milestones',
+        '--project=project-1',
+        `--api-base=${base}`,
+        `--credential=${OPERATOR_CREDENTIAL}`,
+      ]).catch((caught: unknown) => caught);
+      expect(String((error as Error).message)).toMatch(
+        /does not serve the milestone feed/,
+      );
+      // On again: the record kept everything, so nothing was lost.
+      milestoneFeedPreviewOn = true;
+      const after = await personRequest(`${FEED}/project-1?after=${before}`);
+      expect(kindsOf(after)).toHaveLength(5);
     });
   });
 });

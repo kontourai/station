@@ -1,0 +1,33 @@
+{
+  "revision": "4f4aa26da4b34b4988804f10186441b21a263c5d",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the Check a Provider Before Saving section against the route and service. Added the paragraph that the reason is always one of Station's fixed sentences chosen by the failure's kind (HTTP status class, network error code, unreadable reply, refused destination, or the generic sentence) and that transport hosts, paths, tokens and provider error text stay in the redacted server log. Removed the word redacted from the answer description. The route, status values, destination policy and field list are unchanged and match the tests.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","src-server/routes/connections/connections.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Add provider paragraph about the pre-save check. Added that a check that does not pass gives one of Station's own sentences for that kind of failure and never the error's own text, so a host name, path or token in a network error is not shown. The destination policy, operator-only access, no-redirect and nothing-stored claims are unchanged and match the route tests. The contracts type comment change only restates the same rule.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the ConnectionPreSaveCheck description for the check-before-save mutation. Replaced the claim of a redacted reason with the current rule: a fixed sentence for the kind of failure, never the failure's own text. The other fields named there (status, models, modelCount, testMessage, abort signal, operator-only) are unchanged. The contracts source change is a comment on the reason field only.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked for any claim about the provider check before a save or its reason: none. The contracts change is a comment on ConnectionPreSaveCheck.reason with no type change.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the ConnectionService entry and every mention of connection checks for a claim about the pre-save check's reason or its redaction: none. The service change adds a fixed-sentence reason for the pre-save answer in a new module beside the destination policy; ownership and module boundaries are unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/connections.ts","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Cited api.md only; the api.md edit is the provider check's reason wording. Terminal behaviour and claims in this page are unaffected.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Cited the contracts source; the change there is a comment on ConnectionPreSaveCheck.reason. No glossary term or definition concerns the check's reason, so nothing to change.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Cited the connection service; the change only chooses the pre-save check's reason sentence. The matrix makes no claim about check reasons or redaction, and no coverage row changes.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cited api.md and sdk.md; the edits are the provider check's reason wording. This guide makes no claim about the check's reason or redaction, so its routing to the API and SDK references stays accurate.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cited the connections guide; the edit is one sentence on the provider check's reason. This page makes no claim about it.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Cited the connection service. The page's redaction limits concern smoke checks of saved agents, which use the saved connection's own redacted receipt reason and are unchanged. The pre-save check is not described here.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Cited the contracts source; the change is a comment on ConnectionPreSaveCheck.reason with no change to any exported type. This page makes no claim about the reason's wording.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Cited the contracts source; the change is a comment on ConnectionPreSaveCheck.reason with no exported type change. Nothing on this page describes the check's reason.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Cited sdk.md, which changed only in the description of the pre-save check's reason. The SDK rules in this file do not mention that reason.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

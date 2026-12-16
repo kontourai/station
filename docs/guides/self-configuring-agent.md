@@ -24,8 +24,7 @@ example does not grant one implicitly.
 
 ## Help a person set up an engine
 
-With **Guided engine setup** enabled on a personal Station, Station Control's
-Integrations family includes `list_engine_setup` and `open_engine_setup`.
+On a personal Station, Station Control's Integrations family includes `list_engine_setup` and `open_engine_setup`.
 These are discovery and UI handoff tools. The owner's Agent can inspect the
 bounded setup projection; other principals are refused. Installation and
 credential operations retain their person-only boundaries.
@@ -64,6 +63,25 @@ This works through the existing Claude, Codex and ACP MCP passthroughs when the
 connection supports tool servers. Preview starts Chromium and publishing stores a page. Both are bounded writes
 and respect the engine's approval policy. The [visual replies guide](../user/html-replies.md)
 owns limits, theme variables, Chromium prerequisites and page deletion semantics.
+
+## Add Station tools from a chat
+
+With the **Station tools from chat** Feature Preview (`chat-station-tools`) on,
+a chat's More menu offers **Add Station tools** when its Agent does not attach
+`station-control`. It attaches the server to that Agent through
+`POST /agents/:slug/tools` and, when the Agent has no `tools.mcpLoading` yet,
+sets it to `on-demand`, so Claude loads each tool's definition only when it
+needs one. The change is to the Agent, so every chat that uses it is affected.
+
+A running Claude chat that a person owns gains the server before its next
+message: Station re-resolves the Agent the way a start does and adds the same
+per-Session `station-control` a start would, with the same tool selection and
+network narrowing. A Session no person owns (agent-started, delegated or
+unowned) never gains it mid-run. If the add cannot be confirmed, the message
+still sends, the chat shows one warning
+(`agent_station_tools_unavailable`) and that Session does not try again; a new
+chat starts with the tools. Other engines get the tools in new chats. Station
+Instructions are not added mid-run.
 
 ## What `station-control` gives you
 
@@ -256,11 +274,11 @@ space, as dispatch does.
 `open` or `settled`. The filter uses the same person-scoped settlement record
 as the inbox. It applies to the returned inventory page of Station-owned
 conversations. Check `hasMore` even on an empty filtered page and pass
-`nextCursor` when available. Personal history can indicate more results
-without offering a cursor; that page carries a `notice` saying the listing is
-incomplete and pointing to `list_project_activity`, which pages every Session
-in the Project. Device-local snoozes and filters do not affect
-this result. Filtering requires the **Open and Settled inbox** preview.
+`nextCursor` when available. For a full personal inbox sweep, page
+`source: "runtime"` and `source: "store"`, then deduplicate by conversation ID.
+Keep the same Agent, source and inbox filter on each page. The default
+listing returns a single compatibility page. Device-local snoozes and filters
+do not affect this result. Filtering requires the **Open and Settled inbox** preview.
 
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
 `false` reopens) and writes the Session owner's own inbox record through the
@@ -302,8 +320,12 @@ anything in the request, and only when that Project has a working directory
 and the Session's owner holds `execute` there. The new Session runs in the
 Project's working directory with the Project's normal workspace mode (a new
 worktree, when the Project isolates Sessions in worktrees), not in the folder
-or worktree the calling Session runs in, and its start records the Project. A
-follow-up or input reply continues its conversation instead. To run somewhere
+or worktree the calling Session runs in, and its start records the Project.
+When another agent is writing in that shared folder, the Project's
+parallel-writer policy places the new Session as it places a delegated writer:
+its own worktree by default, a warning, or a refusal
+([parallel writers](../design/isolated-agent-runs.md#parallel-station-writers)).
+A follow-up or input reply continues its conversation instead. To run somewhere
 else, name it: `projectPath` alone names a plain folder, which opts out of the
 default and is scoped by the Project that contains it, if any. A caller in the global space, one whose Project
 Station cannot confirm, one whose Project has no working directory, and one
@@ -550,8 +572,26 @@ Session by its `sessionId`, without creating a task.
   and keep `schedule_wake_up` as a long fallback heartbeat.
 - `watch_pull_request_status` watches a pull request already linked to a
   readable Session in the caller's Project. With Pull request agent feedback
-  enabled, it delivers merge, closure, queue-removal, and required-check
-  changes without taking ownership of the pull request's feedback.
+  enabled on a personal Station, pass the source `sessionId` and an
+  unambiguous linked PR number as `ref`. The parent owns the wait. A child
+  reports the URL, head, checks and reviews to its parent.
+  - Finish pushes, then choose `until`. Use `checks` for required checks
+    (all reported checks when none are marked required), `review` for a
+    decision or new review activity, `ready` for a review handoff, or
+    `merged` to wait through the queue. Merge or closure ends any wait.
+    Without a goal, Station continues reporting required-check changes and
+    queue removal until the PR merges or closes.
+  - With a goal, Station also reports new failures or approval holds,
+    review activity, conflicts and queue removal. Set `notifyOn` to a
+    subset of `failure`, `review`, `conflict`, and `queue-removal`, or
+    `[]` for the goal and terminal events alone.
+  - Read the returned `baseline` when available. Handle `settled` immediately.
+    For `armed` or `already-armed`, end the turn when waiting is all that
+    remains. Station checks across pushes and wakes the parent. A
+    `conflict` or `capacity` result means the requested wait did not start.
+    If the baseline reports `incomplete`, inspect the forge before relying on
+    a checks or ready wait. Recheck the current head before acting. A status watch grants no right
+    to fix, approve or merge.
 - `cancel_coordination_subscription` closes a subscription owned by the
   calling conversation. A delivery already in flight can still arrive.
 - `interrupt_session` stops the running turn of the Session (optionally a named
@@ -616,6 +656,10 @@ Session by its `sessionId`, without creating a task.
 - `wait_session` watches exactly the Session it is given. When a newer Session
   now serves that Session's conversation the answer carries `superseded: true`
   and `currentSessionId`, so the caller can wait on the current one.
+- A running Session blocked on an unanswered approval or question carries
+  `waitingOnPerson` in each wait answer, with the requests' type and title.
+  Waiting again does not help; the calling agent should tell the person what
+  is waiting for them.
 - A delivered message is another agent's, and says so. The receiving engine is
   not given the bare text: Station puts a fixed one-line header in front of it
   ("a message from another agent Session", the sender's title, Agent and id,
@@ -911,7 +955,9 @@ that could adopt it. See the
    Unknown custody explains why Station cannot assign the stop. In Session
    detail, **Release and remove** can remove the parent's unknown cleanup after
    explicit confirmation that child processes may still be running and will no
-   longer be tracked by this Session. Child history stays available; this action
+   longer be tracked by this Session. The record and its cleanup controls scroll
+   together above the composer. After release succeeds, the Chat dock closes the
+   removed record and refreshes the session lists. Child history stays available; this action
    never claims that the child stopped. Known owners and changed custody refuse
    release. Unknown probing backs off for 30 seconds, with at most 64 entries
    checked per maintenance pass; an explicit command requests a fresh check.
@@ -1009,7 +1055,7 @@ propose the job instead:
 
 ```json
 {
-  "name": "nightly-digest",
+  "displayName": "Daily digest",
   "schedule": { "kind": "cron", "expr": "0 9 * * *", "timezone": "Europe/Berlin" },
   "prompt": "Summarize yesterday's activity.",
   "agent": "writer",
@@ -1017,37 +1063,34 @@ propose the job instead:
 }
 ```
 
-`propose_job` takes the scheduler's own create fields for an ordinary job:
-`name`, `schedule` (cron, every, or at), `prompt` and an optional `agent`. A
-job that trusts every tool is never proposable (`station_control_person_only`).
-Station records the proposing chat as the job's `target`: once approved, each
-run is a turn in this chat, on its own engine, so a Claude Code or Codex chat
-can propose work for itself. With `projectId` (a Project's id) the proposal is
-a Project schedule instead: each run starts a new Task in that Project, and no
-`target` is recorded. That needs the chat to be able to start work in the
-Project itself (`job_proposal_project_out_of_scope`) and the
-`project-schedules` Feature Preview to be on
-(`job_proposal_project_unavailable`).
+`propose_job` takes a `name` or `displayName`, a `schedule` (cron, every, or
+at), a `prompt`, and an optional `agent`. When only `displayName` is supplied,
+the scheduler chooses an available slug on approval. A job that trusts every
+tool is never proposable (`station_control_person_only`). Station records the
+proposing chat as the job's `target`. Each approved run is a turn in that chat,
+on its own engine. With `projectId` (a Project's id), each run starts a new Task
+in the Project. That needs the chat to be able to start work there
+(`job_proposal_project_out_of_scope`) and the `project-schedules` Feature
+Preview to be on (`job_proposal_project_unavailable`).
 The agent learns only the proposal's id and `open`. A conversation holds at
 most 3 open proposals (`job_proposal_limit_reached`).
 
-The person sees an approval card in the chat with the job's name, its
-schedule in local time, the agent and the prompt. Approve is the person's
-own `POST /scheduler/jobs`, naming the proposal: the scheduler creates the
-job only when the body is exactly the proposed job, under the person's own
-credential, and then records the proposal approved. A request that may be an
-agent's cannot approve (`person-approval-required`). Decline records the
-proposal declined and creates nothing.
+The card in chat shows the display name, the schedule and its time zone, where
+the job runs, the instructions, and the reason when supplied. **Create
+automation** submits the exact proposed job under the person's own credential.
+**Edit first** opens the form. An unchanged submission approves the proposal.
+**Create edited copy** needs the same destination permission as any ordinary
+create and leaves the proposal open. **Not now** records it as declined.
 
-Approve claims the proposal before the job is created and records it
-approved after, or gives it back if creating the job failed, so a Decline
-that races an Approve never leaves a job behind a declined proposal. An
-Approve that a restart cut short is open again after the restart. A
-proposal's `agent` must be in the chat's own scope, as for a dispatch
-(`job_proposal_agent_out_of_scope`); a conversation may create at most 10
-proposals an hour (`job_proposal_rate_limited`); and a hosted Station, which
-has no scheduler to approve with, refuses proposals
-(`job_proposal_unavailable`).
+Station claims the proposal before scheduling the job. A decline that races a
+claimed approval leaves the claim in place. With the built-in scheduler, the
+person can check a lost reply using the same approval key and body. The stored
+receipt identifies that proposal and its job, and Station checks access to the
+proposing chat and destination again. A request that may be an agent's cannot
+approve (`person-approval-required`). A proposal's `agent` must be in the
+chat's own scope (`job_proposal_agent_out_of_scope`). A conversation may create
+at most 10 proposals an hour (`job_proposal_rate_limited`). A hosted Station
+without a scheduler refuses proposals (`job_proposal_unavailable`).
 
 The refusal an agent gets from `add_job` names both tools.
 
@@ -1211,8 +1254,8 @@ from the tools offered to that Session. Your explicit instructions take
 precedence over Station's guidance. Engine policy, tool access, and approvals
 still apply.
 
-To turn off the guidance, open the Agent editor's **Tools** tab, open **Tool
-settings**, and switch off **Station instructions**. Station reads this setting
+To turn off the guidance, open the Agent editor's **Tools** tab and switch off
+**Station's instructions**. Station reads this setting
 when it starts an engine, including during recovery. It defaults to on. In
 `agent.json` or a CLI Agent update, set
 `tools.stationInstructions` to `false`. In Station Control, pass
@@ -1417,6 +1460,12 @@ reads it: a session you can't read makes your total partial only when its
 link to your conversation was derived or attested, never for a claim.
 
 ### Forwarding to a saved Environment
+
+To require a Git commit on a paired Station, use the
+[prepared request](delegation-attempt-claims.md#recover-a-paired-delegation-after-restart)
+with **Remote delegation recovery** enabled. A verified operator session can
+name one offered repository and a full commit in `preparedProject`. After
+a lost reply, check **Remote delegations** before starting different work.
 
 When `delegate_task` or `send_message` targets another Station, this Station
 requires a bound operator caller, derives the child's context, and forwards it

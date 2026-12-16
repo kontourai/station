@@ -1,6 +1,7 @@
 import {
   isProjectKnowledgeRoot,
   type KnowledgeStoreRoot,
+  MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
 import {
   useAttachKnowledgeRootProjectMutation,
@@ -12,12 +13,15 @@ import {
   useValidateKnowledgeRootMutation,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { RefreshGlyph } from '../../components/icons/Glyph';
+import { MarkdownFolderRow } from '../../components/MarkdownFolderRow';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
 import { SkeletonBlock } from '../../components/state';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectDocumentImport } from './ProjectDocumentImport';
 
 export function ProjectKnowledgeSources({
@@ -52,10 +56,16 @@ export function ProjectKnowledgeSources({
   const attach = useAttachKnowledgeRootProjectMutation(authority);
   const validate = useValidateKnowledgeRootMutation(authority);
   const disconnect = useDeleteKnowledgeRootMutation(authority);
+  const connection = useRef<HTMLDetailsElement>(null);
   const [path, setPath] = useState('');
   const [adapterId, setAdapterId] = useState('kit-default-store');
+  const folder = adapterId === MARKDOWN_FOLDER_ADAPTER_ID;
   const [name, setName] = useState('');
-  const [checked, setChecked] = useState<{ path: string; adapterId: string }>();
+  const [checked, setChecked] = useState<{
+    path: string;
+    adapterId: string;
+    folderIdentity?: string;
+  }>();
   const [selected, setSelected] = useState<KnowledgeStoreRoot>();
   const [legacy, setLegacy] = useState<KnowledgeStoreRoot>();
   const [error, setError] = useState<string>();
@@ -65,6 +75,12 @@ export function ProjectKnowledgeSources({
     disconnect.isPending ||
     validate.isPending ||
     attach.isPending;
+  const canCheck =
+    !busy &&
+    !adapters.isError &&
+    capabilities.data?.canCheckHostPaths &&
+    !!path.trim() &&
+    adapters.data?.some((adapter) => adapter.id === adapterId);
   const sourcesAvailable = !roots.isPending && !roots.isError;
   const currentRoots = sourcesAvailable ? roots.data : undefined;
   const projectRoots =
@@ -87,14 +103,31 @@ export function ProjectKnowledgeSources({
         expectedProjectId: projectId,
         adapterId: existing ? adapterId : 'kit-default-store',
         ...(existing ? { storeRoot: path } : {}),
+        ...(existing && folder
+          ? { expectedFolderIdentity: checked?.folderIdentity }
+          : {}),
         ...(name.trim() ? { displayName: name.trim() } : {}),
       });
       setNotice(
-        `Connected ${result.displayName}. You can add documents or browse its records.`,
+        result.adapterId === MARKDOWN_FOLDER_ADAPTER_ID
+          ? `Connected ${result.displayName} for read-only search.`
+          : `Connected ${result.displayName}. You can add documents or browse its records.`,
       );
-      setChecked(undefined);
+      setName('');
+      if (existing) {
+        setPath('');
+        setChecked(undefined);
+        if (connection.current) connection.current.open = false;
+      }
     } catch (cause) {
-      setError(userFacingErrorMessage(cause));
+      const failure = describeStationFailure(cause);
+      const sharingFolder = existing && folder;
+      if (sharingFolder) setChecked(undefined);
+      setError(
+        sharingFolder && failure.unexplained
+          ? 'Check the folder again before sharing.'
+          : failure.body,
+      );
     }
   }
   async function check() {
@@ -103,8 +136,11 @@ export function ProjectKnowledgeSources({
     const candidate = { path, adapterId };
     try {
       const result = await validate.mutateAsync({ adapterId, storeRoot: path });
-      if (result.ok) setChecked(candidate);
-      else setError(result.reason ?? 'This store could not be validated.');
+      if (!result.ok)
+        setError(result.reason ?? 'This store could not be validated.');
+      else if (folder && !result.folderIdentity)
+        setError('Update Station to verify this folder.');
+      else setChecked({ ...candidate, folderIdentity: result.folderIdentity });
     } catch (cause) {
       setError(userFacingErrorMessage(cause));
     }
@@ -119,20 +155,19 @@ export function ProjectKnowledgeSources({
   return (
     <PageSection
       title="Documents and knowledge"
-      description="Agents can read permitted content when you ask. Search may not be ready right after adding."
+      bodyClassName="content-stack"
+      actions={
+        <Button
+          variant="ghost"
+          aria-label="Refresh sources"
+          title="Refresh sources"
+          disabled={busy || roots.isFetching || !sourcesAvailable}
+          onClick={() => void roots.refetch()}
+        >
+          <RefreshGlyph />
+        </Button>
+      }
     >
-      <ProjectDocumentImport
-        key={JSON.stringify([
-          authority.apiBase,
-          authority.authorityKey,
-          projectId,
-        ])}
-        projectId={projectId}
-        roots={projectRoots}
-        authority={authority}
-        sourcesAvailable={sourcesAvailable}
-        canManage={canManage && sourcesAvailable && !roots.isFetching}
-      />
       {roots.isPending ? (
         <SkeletonBlock count={1} label="Loading sources" />
       ) : roots.isError ? (
@@ -144,36 +179,44 @@ export function ProjectKnowledgeSources({
         <>
           {projectRoots.length ? (
             <ul className="project-sources__list">
-              {projectRoots.map((root) => (
-                <li key={root.id}>
-                  <div>
-                    <strong>{root.displayName}</strong>
-                    <p className="project-sources__hint">
-                      Project document library
-                    </p>
-                    <details className="project-sources__diagnostics">
-                      <summary>Library details</summary>
-                      <p>Format: {root.adapterId}</p>
-                      <code>{root.storeRoot}</code>
-                      <p>
-                        Registration is separate from successful reading or
-                        indexing.
+              {projectRoots.map((root) => {
+                const control = canManage && (
+                  <Button
+                    disabled={busy || root.adapterId === 'conversation-store'}
+                    onClick={() => {
+                      setSelected(root);
+                      setNotice(undefined);
+                      disconnect.reset();
+                    }}
+                  >
+                    Disconnect
+                  </Button>
+                );
+                return root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID ? (
+                  <li key={root.id}>
+                    <MarkdownFolderRow root={root} control={control} />
+                  </li>
+                ) : (
+                  <li key={root.id}>
+                    <div>
+                      <strong>{root.displayName}</strong>
+                      <p className="project-sources__hint">
+                        Project document library
                       </p>
-                    </details>
-                  </div>
-                  {canManage && (
-                    <Button
-                      disabled={busy || root.adapterId === 'conversation-store'}
-                      onClick={() => {
-                        setSelected(root);
-                        disconnect.reset();
-                      }}
-                    >
-                      Disconnect
-                    </Button>
-                  )}
-                </li>
-              ))}
+                      <details className="project-sources__diagnostics">
+                        <summary>Library details</summary>
+                        <p>Format: {root.adapterId}</p>
+                        <code>{root.storeRoot}</code>
+                        <p>
+                          Registration is separate from successful reading or
+                          indexing.
+                        </p>
+                      </details>
+                    </div>
+                    {control}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p>No document library is connected yet.</p>
@@ -209,113 +252,119 @@ export function ProjectKnowledgeSources({
                 </ul>
               </div>
             )}
-          <Button
-            disabled={busy || roots.isFetching}
-            onClick={() => void roots.refetch()}
-          >
-            Refresh sources
-          </Button>
           {canManage && (
             <div className="project-sources__form">
-              <label>
-                Source name (optional)
-                <input
-                  value={name}
-                  disabled={busy}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </label>
-              {projectRoots.some(
-                (root) => root.adapterId === 'kit-default-store',
-              ) ? (
-                <p>
-                  A document library is connected. Add documents above, browse
-                  its records, or connect another existing library below.
-                </p>
-              ) : (
-                <Button
-                  disabled={busy || roots.isFetching}
-                  pending={create.isPending}
-                  onClick={() => void add(false)}
-                >
-                  Create document library
-                </Button>
-              )}
-              <details className="project-sources__diagnostics">
-                <summary>Connect an existing library on this Station</summary>
-                {adapters.isError ? (
-                  <div role="alert">
-                    <p>{userFacingErrorMessage(adapters.error)}</p>
-                    <Button onClick={() => void adapters.refetch()}>
-                      Retry store formats
-                    </Button>
-                  </div>
-                ) : (
-                  <label>
-                    Store format
-                    <select
-                      value={adapterId}
-                      disabled={busy || adapters.isPending}
-                      onChange={(event) => {
-                        setAdapterId(event.target.value);
-                        setChecked(undefined);
-                      }}
-                    >
-                      {adapters.data
-                        ?.filter(
-                          (adapter) => adapter.id !== 'conversation-store',
-                        )
-                        .map((adapter) => (
-                          <option key={adapter.id} value={adapter.id}>
-                            {adapter.displayName}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                )}
+              <div className="project-sources__actions">
                 <label>
-                  Path on the Station host
+                  Source name (optional)
                   <input
-                    value={path}
+                    value={name}
                     disabled={busy}
-                    onChange={(event) => {
-                      setPath(event.target.value);
-                      setChecked(undefined);
-                    }}
+                    onChange={(event) => setName(event.target.value)}
                   />
                 </label>
-                <div className="project-sources__actions">
+                {projectRoots.some(
+                  (root) => root.adapterId === 'kit-default-store',
+                ) ? (
+                  <p>A document library is connected.</p>
+                ) : (
                   <Button
-                    disabled={
-                      busy ||
-                      !capabilities.data?.canCheckHostPaths ||
-                      !path.trim() ||
-                      !adapters.data?.some(
-                        (adapter) => adapter.id === adapterId,
-                      )
-                    }
-                    pending={validate.isPending}
-                    onClick={() => void check()}
+                    disabled={busy || roots.isFetching}
+                    pending={create.isPending}
+                    onClick={() => void add(false)}
                   >
-                    Check source
+                    Create document library
                   </Button>
-                  <Button
-                    disabled={
-                      busy ||
-                      checked?.path !== path ||
-                      checked?.adapterId !== adapterId
-                    }
-                    onClick={() => void add(true)}
-                  >
-                    Connect store
-                  </Button>
-                </div>
-                {checked?.path === path && checked?.adapterId === adapterId && (
-                  <p role="status">
-                    Source accepted for registration. This does not confirm that
-                    the path exists or that records can be read.
-                  </p>
                 )}
+              </div>
+              <details
+                ref={connection}
+                className="project-sources__diagnostics"
+              >
+                <summary>Connect an existing library on this Station</summary>
+                <div className="content-stack">
+                  <div className="project-sources__actions">
+                    {adapters.isError ? (
+                      <div role="alert">
+                        <p>{userFacingErrorMessage(adapters.error)}</p>
+                        <Button onClick={() => void adapters.refetch()}>
+                          Retry store formats
+                        </Button>
+                      </div>
+                    ) : (
+                      <label>
+                        Store format
+                        <select
+                          value={adapterId}
+                          disabled={busy || adapters.isPending}
+                          onChange={(event) => {
+                            setAdapterId(event.target.value);
+                            setNotice(undefined);
+                            setError(undefined);
+                            setChecked(undefined);
+                          }}
+                        >
+                          {adapters.data
+                            ?.filter(
+                              (adapter) => adapter.id !== 'conversation-store',
+                            )
+                            .map((adapter) => (
+                              <option key={adapter.id} value={adapter.id}>
+                                {adapter.displayName}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    )}
+                    <label>
+                      Path on the Station host
+                      <input
+                        value={path}
+                        disabled={busy}
+                        onChange={(event) => {
+                          setPath(event.target.value);
+                          setNotice(undefined);
+                          setError(undefined);
+                          setChecked(undefined);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  {folder && (
+                    <p className="project-sources__hint">
+                      Project members and agents with access can read Markdown
+                      and text files here, including future edits.
+                    </p>
+                  )}
+                  <div className="project-sources__actions">
+                    <Button
+                      disabled={!canCheck}
+                      pending={validate.isPending}
+                      onClick={() => void check()}
+                    >
+                      Check source
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={
+                        !canCheck ||
+                        checked?.path !== path ||
+                        checked?.adapterId !== adapterId
+                      }
+                      onClick={() => void add(true)}
+                    >
+                      {folder ? 'Share folder' : 'Connect store'}
+                    </Button>
+                  </div>
+                  {checked?.path === path &&
+                    checked?.adapterId === adapterId && (
+                      <p role="status">
+                        {folder
+                          ? 'Folder checked. Share it to enable read-only search.'
+                          : 'Source accepted for registration. This does not confirm that the path exists or that records can be read.'}
+                      </p>
+                    )}
+                </div>
               </details>
             </div>
           )}
@@ -343,6 +392,19 @@ export function ProjectKnowledgeSources({
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      <ProjectDocumentImport
+        key={JSON.stringify([
+          authority.apiBase,
+          authority.authorityKey,
+          projectId,
+        ])}
+        projectId={projectId}
+        roots={projectRoots}
+        authority={authority}
+        sourcesAvailable={sourcesAvailable}
+        canManage={canManage && sourcesAvailable && !roots.isFetching}
+        permissionPending={checkingPermissions || roots.isFetching}
+      />
       <ConfirmModal
         isOpen={Boolean(legacy)}
         title="Attach legacy store?"

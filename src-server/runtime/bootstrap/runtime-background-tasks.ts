@@ -58,6 +58,32 @@ export function mergeRuntimeACPConnections(
 }
 
 /**
+ * The saved connections Station may probe in the background: registered ones
+ * only (a config saved after a failed first add is retryable, not an added
+ * engine), and none at all when the ACP switch is off. A connection turned off
+ * is passed through as such, so the manager retires its probe instead of
+ * starting it. Probing runs the engine's program.
+ */
+export function admitBackgroundACPConnections<
+  T extends { id: string; enabled?: boolean },
+>(
+  connections: T[],
+  state: {
+    registeredIds?: ReadonlySet<string>;
+    acpSwitchOn?: boolean;
+  },
+): T[] {
+  const registered = state.registeredIds
+    ? connections.filter((connection) =>
+        state.registeredIds?.has(connection.id),
+      )
+    : connections;
+  return state.acpSwitchOn === false
+    ? registered.map((connection) => ({ ...connection, enabled: false }))
+    : registered;
+}
+
+/**
  * Reap Station-owned engine spawn artifacts independently of every engine
  * connection's startup path. Both the initial sweep and recurring work are
  * detached best-effort: an unreadable tmp dir must never affect boot.
@@ -106,6 +132,8 @@ export function scheduleRuntimeEngineSpawnTmpReaping(
 export function startRuntimeACPConnections(context: {
   loadACPConfig: () => Promise<{ connections: any[] }>;
   loadRegisteredRuntimeConnectionIds?: () => Promise<ReadonlySet<string>>;
+  /** Whether the ACP switch is on; absent reads as on. */
+  loadACPSwitchOn?: () => Promise<boolean>;
   acpBridge: ACPBridgeLike;
   logger: RuntimeLogger;
   listProvidersFn?: typeof listProviders;
@@ -129,9 +157,10 @@ export function startRuntimeACPConnections(context: {
       // been started since boot, whose `initialize` was measured at 40s.
       // That is the one place the cold first-contact budget belongs.
       return context.acpBridge.startAll(
-        registeredIds
-          ? merged.filter((connection) => registeredIds.has(connection.id))
-          : merged,
+        admitBackgroundACPConnections(merged, {
+          ...(registeredIds ? { registeredIds } : {}),
+          acpSwitchOn: await context.loadACPSwitchOn?.(),
+        }),
         'background',
       );
     })

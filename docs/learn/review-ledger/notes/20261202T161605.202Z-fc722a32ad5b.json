@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Connections, agents and settings rows against the spec updates: locators and manifest descriptions renamed to the current controls (Add provider, Use a provider, Providers link rows, Open providers). No spec was added, removed or moved between buckets, so no coverage claim changed. These specs cannot run on Windows, so the matrix still reflects their buckets, not a local run.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-editor-gates.spec.ts","tests/agents-editor-roundtrip.spec.ts","tests/agents-new-model-turn.spec.ts","tests/connect-reconnect-banner.spec.ts","tests/connections-crud.spec.ts","tests/e2e-manifest.mjs","tests/schedule.spec.ts","tests/settings.spec.ts"]}
+  ]
+}

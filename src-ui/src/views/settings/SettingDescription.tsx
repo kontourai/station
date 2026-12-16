@@ -16,7 +16,7 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   usageLimitAutoResume:
     'Resend a Claude Code or Codex turn stopped by a usage limit once the limit resets. Spends quota while you are away.',
   defaultModel:
-    'Fallback model for managed turns after the agent, Project, and model connection defaults.',
+    'Fallback model for managed turns after the agent, Project, and provider defaults.',
   distributionProfile:
     'Choose the layout sources offered to Projects. Changes apply after restarting Station.',
   registryUrl:

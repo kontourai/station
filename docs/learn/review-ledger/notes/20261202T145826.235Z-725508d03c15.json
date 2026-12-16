@@ -1,0 +1,7 @@
+{
+  "revision": "4c1b45fbae628cf23ca9d8b24b141b57360dde2b",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"The image shows the Connections models list; AgentConnectionView's change passes engineOn to the sign-in panel and installer and alters no pixel this capture shows. Not recaptured.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "46ee3281d5b245ea38ae1f8b9b035bc72f99f9a3",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the Station menu paragraph against StationSwitcherMenu and useThisDeviceAccess. The menu asks the pairing route at every width and offers Connect a device only from an answer newer than the open (operator, or a device the route accepts); pending or unavailable shows nothing; only a 403 refusal puts the phone access line in the header. Reworded the paragraph to say so and that the same browser sees the same menu at any width. Verified by unit tests over the real hook; the browser journey was not run on this host.","inputs":["docs/guides/connections.md","src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Connections row against tests/connect-reconnect-banner.spec.ts. The round changed how the spec reaches Customize on a phone (the drawer entry, since Computers sits outside Customize), pinned the automatic retry timer with the page clock, scoped Retry to the Station menu and waited for the menu surface before asserting an absent notice row. The row's claims (connection repair, phone-sized dialogs) are unchanged and still accurate. The e2e runner refuses Windows, so the spec was read against production but not executed here.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

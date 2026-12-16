@@ -62,6 +62,30 @@ describe('dispatchForeground target', () => {
     attachmentQueueImported.mockClear();
   });
 
+  test('a restricted first send pins a private Project chat to this Station and refuses a background or existing send', async () => {
+    const input = baseInput({
+      initialChatMemoryMode: 'read-only',
+      projectSlug: 'alpha',
+    });
+    await dispatchForeground(input);
+    expect(sendExecutionMessage.mock.calls[0][1]).toMatchObject({
+      initialChatMemoryMode: 'read-only',
+      target: {
+        environment: { kind: 'current' },
+        workspace: { projectSlug: 'alpha' },
+      },
+    });
+    for (const unsupported of [
+      { automaticBackground: true },
+      { conversationId: 'existing' },
+      { executionOnCurrentStation: false },
+    ]) {
+      await expect(
+        dispatchForeground({ ...input, ...unsupported }),
+      ).rejects.toThrow(/private memory/);
+    }
+    expect(sendExecutionMessage).toHaveBeenCalledTimes(1);
+  });
   // `expectedEngine` is judged against THIS Station's catalog, so it travels
   // only when the request is addressed to this Station explicitly. A Project
   // turn without explicit placement resolves to the Project's configured
@@ -79,6 +103,8 @@ describe('dispatchForeground target', () => {
 
     test.each([
       ['an execution override', { executionAgentId: 'codex' }],
+      ['a workspace choice', { startWorkspaceMode: 'shared' as const }],
+      ['private memory', { initialChatMemoryMode: 'read-only' as const }],
       [
         'an explicit current-Station placement',
         { executionOnCurrentStation: true },
@@ -87,7 +113,10 @@ describe('dispatchForeground target', () => {
       await dispatchForeground(
         baseInput({ projectSlug: 'alpha', expectedEngine, ...placement }),
       );
-      expect(dispatchedTarget()).toMatchObject({ expectedEngine });
+      expect(dispatchedTarget()).toMatchObject({
+        environment: { kind: 'current' },
+        expectedEngine,
+      });
     });
 
     test('is dropped on a Project turn without explicit placement', async () => {
@@ -95,6 +124,33 @@ describe('dispatchForeground target', () => {
         baseInput({ projectSlug: 'alpha', expectedEngine }),
       );
       expect(dispatchedTarget()).not.toHaveProperty('expectedEngine');
+    });
+  });
+
+  // `expectedCredential` is what the person signed in to: a precondition the
+  // server refuses on, so it travels with the first send wherever it goes (a
+  // Station that cannot check it refuses, rather than run unverified).
+  describe('expectedCredential', () => {
+    const expectedCredential = {
+      profileRef: null,
+      namespace: 'ns-default-0001',
+    };
+
+    test('travels in the target with the first send', async () => {
+      await dispatchForeground(baseInput({ expectedCredential }));
+      expect(dispatchedTarget()).toMatchObject({ expectedCredential });
+    });
+
+    test('travels on a Project turn too', async () => {
+      await dispatchForeground(
+        baseInput({ projectSlug: 'alpha', expectedCredential }),
+      );
+      expect(dispatchedTarget()).toMatchObject({ expectedCredential });
+    });
+
+    test('is absent when the chat was not started from a sign-in', async () => {
+      await dispatchForeground(baseInput());
+      expect(dispatchedTarget()).not.toHaveProperty('expectedCredential');
     });
   });
 
@@ -266,6 +322,7 @@ describe('dispatchForeground target', () => {
         projectSlug: 'alpha',
         requestedModel: undefined,
         model: undefined,
+        providerOptions: { effort: 'high', fastMode: true },
       }),
     );
 
@@ -275,12 +332,24 @@ describe('dispatchForeground target', () => {
     expect(dispatchedTarget()).not.toHaveProperty('model');
   });
 
+  test('a reset suppresses the last reported model and its options', async () => {
+    await dispatchForeground(
+      baseInput({
+        requestedModel: null,
+        model: 'previous-model',
+        providerOptions: { effort: 'high', fastMode: true },
+        requestedProviderOptions: undefined,
+      }),
+    );
+    expect(dispatchedTarget()).not.toHaveProperty('model');
+  });
+
   test('carries a requested ACP mode without overriding the selected model', async () => {
     await dispatchForeground(
       baseInput({
         agentSlug: 'opencode',
         requestedModel: null,
-        requestedProviderOptions: { mode: 'plan', effort: 'high' },
+        requestedProviderOptions: { mode: 'plan' },
       }),
     );
     expect(dispatchedTarget().model).toEqual({ options: { mode: 'plan' } });

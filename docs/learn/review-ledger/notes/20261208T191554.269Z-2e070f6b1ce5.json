@@ -1,0 +1,7 @@
+{
+  "revision": "9e0d4ff1ad5e0e1c3f026eb5188e45e69b0f41d4",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Bounded #5997 delta: a listed built-in station-browser with no catalog integration is skipped by the tool loader and session resolution and left out of Agent health; a catalog integration reusing the id behaves as before. Grepped each citing page for station-browser, mcpServers, health and not-found claims; no other cited claim changes.","inputs":["src-server/tools/station-browser-policy.ts"]}
+  ]
+}

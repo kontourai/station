@@ -1,0 +1,271 @@
+{
+  "revision": "d258ff7bcd51d9262f68c9d5c8dde6eae9211466",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced the quota HTTP leaf through the exact access:manage scope rule and the handler current-principal check before and after the adapter read.","inputs":["docs/reference/api.md","src-server/routes/connections/connections.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced URL disclosure through Session detail, window, paged, inspection, content binding, SSE and relay reads. The replayed or stored event is projected for the current answer authority.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced both controls for paired and relay readers. Session URL fields require command and Session authority, and quota requires access:manage before engine access and on return. Focused tests used synthetic links, credentials and providers.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed HTTP event reads and SSE delivery. The same method and read gate still select each response. Input-request links now follow the current command and Session grant on each read, including replay. Event IDs, cursors and POSIX-specific routes keep their documented behavior.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Traced the new input-answer check to the existing POST commands pairing rule. The changed binding applies only to disclosure of link fields. The other route mounts, tenant composition, capability checks and provider effects cited by this entry use their existing bindings.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the exact input-request lookup and the opt-in link view. Existing service consumers still receive their established reply context. Current Session attribution and the stored record used for answer validation are preserved.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed the quota override and removal of the inherited quota leaf. The endpoint now shares the access-management tier used for engine account usage. The change is exact to the quota path, and the other route scope claims in this entry still hold.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked quota handler admission and publication against the account-usage rule. Only quota now revalidates this grant before reading and before returning the result. The other connection reads, inventory, and mutation response contracts in this entry remain accurate.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked quota handler admission and publication against the account-usage rule. Only quota now revalidates this grant before reading and before returning the result. The other connection reads, inventory, and mutation response contracts in this entry remain accurate.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the opt-in exact lookup for URL requests. The existing form lookup and the separate approval inspection keep their existing validation and response behavior.","inputs":["src-server/services/orchestration/request-inspection.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The adjusted assertion pins the quota path to access:manage. The MCP UI host scope evidence in this test file is unchanged.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional URL request description on the reply-context type. The server can omit the URL from its body for a read-only credential while retaining the request message and purpose. Other attention event and reply types retain their shape.","inputs":["packages/contracts/src/attention.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the added quota route policy against the actual route and scope rule. The terminal and integration claims that cite this reference are outside the changed account-usage section.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the added quota route policy against the actual route and scope rule. The terminal and integration claims that cite this reference are outside the changed account-usage section.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the new disclosure rule in the existing MCP server section, including content binding and historical replay. The Session command and routing descriptions cited by this entry continue to apply.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the new Session sign-in and connection quota boundaries. The existing automation and request admission claims that cite this document continue to apply.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

@@ -1,30 +1,39 @@
+import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import {
   UNIFIED_SEARCH_V1,
   type UnifiedSearchOpenLocator,
+  type UnifiedSearchRequest,
   type UnifiedSearchResult,
 } from '@kontourai/station-contracts/unified-search';
 import { useUnifiedSearchQuery } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
+import { openChatsStore } from '../../contexts/open-chats-store';
+import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { ExactMessageInspector } from './ExactMessageInspector';
 
-const sourceLabel = (id: string) =>
-  id === 'station.tasks'
-    ? 'Tasks'
-    : id === 'station.messages'
-      ? 'Messages'
-      : 'Unsupported source';
+import {
+  type FindFilter,
+  GlobalFind,
+  type GlobalFindShell,
+  searchSourceLabel,
+} from './GlobalFind';
+
+export type { GlobalFindShell } from './GlobalFind';
+
 export default function WorkspaceSearchPalette({
   query,
   onQueryChange,
   onClose,
   onCommands,
-  projectId,
+  projectId: initialProject,
+  initialFilter = 'All',
+  find,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
@@ -33,7 +42,18 @@ export default function WorkspaceSearchPalette({
   onCommands?: () => void;
   /** The Project slug to scope Tasks and messages to. */
   projectId?: string;
+  initialFilter?: FindFilter;
+  find?: GlobalFindShell;
 }) {
+  const [projectId, setProjectId] = useState(initialProject);
+  const [filter, setFilter] = useState<FindFilter>(initialFilter);
+  const linkedSearch =
+    useLinkedPullRequestsPreview() && (filter === 'All' || filter === 'Chats');
+  const shellOnly =
+    !!find &&
+    ((filter === 'Chats' && !linkedSearch) ||
+      filter === 'Commands' ||
+      query.trimStart().startsWith('>'));
   const scope = useHostRequestAuthorityScope();
   const [debounced, setDebounced] = useState('');
   const [active, setActive] = useState(0);
@@ -64,24 +84,56 @@ export default function WorkspaceSearchPalette({
     if (selected && (selected.scope !== scope || !selected.scope.isCurrent()))
       setSelected(null);
   }, [scope, selected]);
-  const request = useMemo(
+  // Keep the two-character work-search minimum for Tasks and messages.
+  const singleRef = linkedSearch && /^[1-9]$/.test(debounced);
+  const request = useMemo<UnifiedSearchRequest>(
     () => ({
       version: UNIFIED_SEARCH_V1,
-      query: debounced,
+      query: singleRef ? `#${debounced}` : debounced,
       filters: {
-        kinds: ['task', 'message'] as ('task' | 'message')[],
+        kinds:
+          filter === 'Tasks'
+            ? ['task']
+            : filter === 'Messages'
+              ? ['message']
+              : filter === 'Chats' || singleRef
+                ? ['session']
+                : linkedSearch
+                  ? ['task', 'message', 'session']
+                  : ['task', 'message'],
         ...(projectId ? { projectId } : {}),
       },
     }),
-    [debounced, projectId],
+    [debounced, projectId, filter, linkedSearch, singleRef],
   );
   const search = useUnifiedSearchQuery(request, {
     requestScope: scope,
-    enabled: !selected && query.trim() === debounced && debounced.length >= 2,
+    enabled:
+      !shellOnly &&
+      (!selected || !!find) &&
+      query.trim() === debounced &&
+      request.query.length >= 2,
   });
   const ready =
-    scope?.isCurrent() && query.trim() === debounced && debounced.length >= 2;
-  const rows = ready ? (search.data?.results ?? []) : [];
+    !shellOnly &&
+    scope?.isCurrent() &&
+    query.trim() === debounced &&
+    request.query.length >= 2;
+  const rows = ready
+    ? (search.data?.results ?? []).filter((row) => {
+        if (row.kind !== 'session')
+          return request.filters?.kinds?.includes(row.kind);
+        return (
+          linkedSearch &&
+          row.providerId === 'station.linked-pull-requests' &&
+          row.owner.kind === 'station' &&
+          row.openIntent.kind === 'station-resource' &&
+          row.openIntent.resourceKind === 'session' &&
+          row.openIntent.resourceId === row.id &&
+          (!projectId || row.scope?.projectId === projectId)
+        );
+      })
+    : [];
   const current = (
     captured: NonNullable<typeof scope>,
     controller: AbortController,
@@ -89,9 +141,14 @@ export default function WorkspaceSearchPalette({
     !controller.signal.aborted &&
     flight.current === controller &&
     captured.isCurrent();
-  async function activate(row: UnifiedSearchResult) {
+  async function activate(intent: UnifiedSearchResult['openIntent']) {
     if (!scope?.isCurrent() || flight.current) return;
-    const intent = row.openIntent;
+    if (
+      linkedSearch &&
+      intent.kind === 'station-resource' &&
+      intent.resourceKind === 'session'
+    )
+      return openChat(intent.resourceId);
     const locator: UnifiedSearchOpenLocator | undefined =
       intent.kind === 'task'
         ? intent
@@ -161,21 +218,111 @@ export default function WorkspaceSearchPalette({
       }
     }
   }
+  async function openChat(id: string, attached?: boolean) {
+    if (!scope?.isCurrent() || flight.current) return;
+    const captured = scope;
+    const controller = new AbortController();
+    flight.current = controller;
+    setOpening(true);
+    setNotice(null);
+    try {
+      if (attached !== false) {
+        const { resolveConversationOpen } = await import(
+          '@kontourai/station-sdk/conversation-open'
+        );
+        if (!current(captured, controller)) return;
+        const result = await resolveConversationOpen(id, captured.apiBase, {
+          requestScope: captured,
+          signal: controller.signal,
+        });
+        if (!current(captured, controller)) return;
+        if (result.status !== 'resolved' || result.conversation.id !== id) {
+          setNotice('This session is no longer available to read.');
+          return;
+        }
+        if (result.conversation.controlMode === 'read-only-attached') {
+          if (find) {
+            find.showSession(result.currentSessionId);
+            onClose();
+          } else {
+            // Route navigation also dismisses the Project search dialog.
+            navigationStore.navigate(
+              surfaceDeepLink({
+                surfaceId: 'chat',
+                sessionId: result.currentSessionId,
+              }),
+            );
+          }
+          return;
+        }
+        if (attached) {
+          setNotice('This session is no longer available to read.');
+          return;
+        }
+      }
+      const opened = await openChatsStore.openConversation(
+        id,
+        () => current(captured, controller),
+        { signal: controller.signal, revealDock: true },
+      );
+      if (current(captured, controller)) {
+        if (opened) onClose();
+        else setNotice('Couldn’t open this chat.');
+      }
+    } catch {
+      if (current(captured, controller)) setNotice('Couldn’t open this chat.');
+    } finally {
+      if (flight.current === controller) {
+        flight.current = null;
+        setOpening(false);
+      }
+    }
+  }
   const changeQuery = (value: string) => {
     invalidate();
     setNotice(null);
     setActive(0);
     onQueryChange(value);
   };
-  if (selected?.scope.isCurrent())
+  const inspector = selected?.scope.isCurrent() ? (
+    <ExactMessageInspector
+      locator={selected.locator}
+      scope={selected.scope}
+      onClose={onClose}
+      onBack={() => setSelected(null)}
+    />
+  ) : null;
+  if (find)
     return (
-      <ExactMessageInspector
-        locator={selected.locator}
-        scope={selected.scope}
+      <GlobalFind
+        shell={find}
+        query={query}
+        onQuery={changeQuery}
         onClose={onClose}
-        onBack={() => setSelected(null)}
+        projectId={projectId}
+        onProject={(id) => {
+          invalidate();
+          setNotice(null);
+          setProjectId(id);
+        }}
+        filter={filter}
+        onFilter={(next) => {
+          invalidate();
+          setNotice(null);
+          setFilter(next);
+        }}
+        ready={!!ready}
+        search={search}
+        rows={rows}
+        scope={scope}
+        opening={opening}
+        notice={notice}
+        openChat={openChat}
+        activate={activate}
+        inspector={inspector}
       />
     );
+  if (inspector) return inspector;
   return (
     <Dialog
       title={projectId ? 'Search Project' : 'Search this Station'}
@@ -184,7 +331,13 @@ export default function WorkspaceSearchPalette({
       closeLabel="Close search"
       onClose={onClose}
       size="lg"
-      subtitle="Tasks and messages"
+      subtitle={
+        initialFilter === 'Messages'
+          ? undefined
+          : linkedSearch
+            ? 'Tasks, messages and linked pull requests'
+            : 'Tasks and messages'
+      }
       footer={
         onCommands && (
           <Button
@@ -207,7 +360,13 @@ export default function WorkspaceSearchPalette({
             ? "Search this Project's work"
             : "Search this Station's work"
         }
-        placeholder="Search Tasks and messages…"
+        placeholder={
+          initialFilter === 'Messages'
+            ? 'Search messages…'
+            : linkedSearch
+              ? 'Search work or a pull request…'
+              : 'Search tasks and messages…'
+        }
         value={query}
         role="combobox"
         aria-expanded="true"
@@ -231,7 +390,7 @@ export default function WorkspaceSearchPalette({
           if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
             event.preventDefault();
             const row = rows[Math.min(active, rows.length - 1)];
-            if (row) void activate(row);
+            if (row) void activate(row.openIntent);
           }
         }}
       />
@@ -255,7 +414,7 @@ export default function WorkspaceSearchPalette({
       {ready &&
         search.data?.sources.map((source) => (
           <p role="status" key={source.providerId}>
-            {sourceLabel(source.providerId)}: {source.state}
+            {searchSourceLabel(source.providerId)}: {source.state}
             {source.state === 'partial' ? ' (first results only)' : ''}
           </p>
         ))}
@@ -288,9 +447,9 @@ export default function WorkspaceSearchPalette({
             id={`workspace-result-${index}`}
             key={row.key}
             disabled={opening}
-            onClick={() => void activate(row)}
+            onClick={() => void activate(row.openIntent)}
           >
-            {row.title} · {sourceLabel(row.providerId)}
+            {row.title} · {searchSourceLabel(row.providerId)}
             {row.scope?.projectId ? ` · Project ${row.scope.projectId}` : ''}
             {row.snippet && <span>{row.snippet}</span>}
             {row.currentness.state !== 'current' && (

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { htmlReplyChoicesSchema } from '../services/html-replies.js';
 import type { StationControlToolRegistry } from './station-control-mcp-server.js';
 import { api, jsonToolResult } from './station-control-shared.js';
 
@@ -8,14 +9,21 @@ export function registerHtmlReplyTools(registry: StationControlToolRegistry) {
       .string()
       .max(256 * 1024)
       .describe(
-        'Self-contained HTML. Inline scripts run only in an isolated sandbox; CSP blocks ordinary network loads; In the published viewer, WebRTC isolation is incomplete for nested srcdoc frames. Never ask viewers for secrets. Use --background, --foreground, --accent, --chart-1..6 theme variables. Quoted absolute PNG/JPEG/GIF/WebP paths within this session workspace are embedded.',
+        'Sandboxed HTML with inline scripts. CSP blocks ordinary network loads. Published nested srcdoc frames may use WebRTC. Never ask for secrets. Use --background, --foreground, --accent, --chart-1..6. Quoted absolute workspace PNG/JPEG/GIF/WebP paths are embedded.',
       ),
     height: z.number().int().min(100).max(2000).default(500),
   };
   registry.tool(
     'html_render',
-    'Publish a self-contained visual reply inline in this conversation. Call html_preview first to inspect it. The page is retained with its publishing session and deleted with that conversation lineage. Returns a small page reference; do not repeat its HTML in prose.',
-    shape,
+    'Publish an interactive HTML page in chat after html_preview. The reference confirms storage. Verify delivery by trying the card in chat.',
+    {
+      ...shape,
+      choices: htmlReplyChoicesSchema
+        .optional()
+        .describe(
+          'With Visual reply actions, add choices below the page. Highlight via parent.postMessage({type:"html-reply-highlight-choice",choiceId:id},"*"). Viewers alone choose and send.',
+        ),
+    },
     async (args) =>
       jsonToolResult(
         await api('/api/html-replies/render', {
@@ -26,7 +34,7 @@ export function registerHtmlReplyTools(registry: StationControlToolRegistry) {
   );
   registry.tool(
     'html_preview',
-    'Render HTML in a disposable headless Chromium using the same isolated page document. Returns a PNG, contentHeight and console output. Rejects oversized input/output, excessive content height, concurrency above two and previews exceeding 15 seconds. Does not publish or retain the page.',
+    'Preview HTML in isolated Chromium. Returns a static PNG, contentHeight and console output. Use html_render for interactivity. Limit 2 concurrent, 15s each.',
     {
       ...shape,
       width: z.number().int().min(320).max(1920).default(1024),

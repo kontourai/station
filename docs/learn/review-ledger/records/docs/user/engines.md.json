@@ -1,0 +1,39 @@
+{
+  "path": "docs/user/engines.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Engine catalog, native and ACP launch routes, custom registry entries and the distinction between discovery and sign-in.",
+
+  "limits": "External links, live authentication, OS isolation and individual vendor installations and Windows command execution were not exercised. Planned protections remain prospective.",
+
+  "sources": [
+    "src-server/providers/llm/builtin-acp-engines.ts",
+
+    "src-server/runtime/bootstrap/native-engine-adoption.ts",
+
+    "packages/contracts/src/engine-display.ts",
+
+    "src-ui/src/views/EngineAddFlow.tsx",
+
+    "scripts/supported-engines-doc-check.mjs",
+
+    "src-server/providers/llm/native-engine-installs.ts",
+
+    "scripts/__tests__/supported-engines-doc-check.test.ts",
+
+    "src-server/services/acp/__tests__/acp-engine-descriptors.test.ts",
+
+    "src-server/providers/llm/__tests__/native-engine-installs.test.ts",
+
+    "packages/contracts/src/__tests__/engine-capability-matrix.test.ts"
+  ],
+
+  "checks": [
+    "Ran docs:engines:check and the supported-engines-doc-check fixtures.",
+
+    "Compared all 24 built-in names with the catalog and inspected Add engine and the adapter paths. Ran the catalog check, ACP descriptors, POSIX install and capability matrix suites. Install commands depend on engine and platform."
+  ]
+}

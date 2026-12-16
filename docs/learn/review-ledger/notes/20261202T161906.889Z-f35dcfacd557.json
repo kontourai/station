@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked against the e2e-manifest description edits; they rename a quoted repair label in two spec descriptions, and no campaign plan item or status changed.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]}
+  ]
+}

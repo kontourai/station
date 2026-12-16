@@ -95,7 +95,9 @@ export function PluginRegistryBootstrap() {
     if (connectionStatus !== 'connecting') initialConnection.current = false;
     if (connectionStatus !== 'connected') retryAfterInitialLoad.current = false;
     const needsRetry =
-      loadStatus.state !== 'ready' && loadStatus.failure !== 'remote-isolation';
+      loadStatus.state !== 'ready' &&
+      loadStatus.state !== 'paused' &&
+      loadStatus.failure !== 'remote-isolation';
     if (retryAfterInitialLoad.current && loadStatus.state !== 'loading') {
       retryAfterInitialLoad.current = false;
       if (needsRetry) void pluginRegistry.reload();
@@ -119,7 +121,7 @@ export function PluginRegistryBootstrap() {
   useEffect(() => {
     bannerStore.dismiss(BANNER_IDS.pluginRegistry);
     if (pluginRegistry.getLoadStatus() !== loadStatus) return;
-    if (loadStatus.state === 'ready') {
+    if (loadStatus.state === 'ready' || loadStatus.state === 'paused') {
       notifiedIncident.current = null;
       return;
     }
@@ -140,8 +142,8 @@ export function PluginRegistryBootstrap() {
     const message =
       loadStatus.failure === 'bundle-load-failure' &&
       loadStatus.failedPluginNames.length
-        ? `Station could not load extensions: ${loadStatus.failedPluginNames.join(', ')}.`
-        : 'Station could not load extensions.';
+        ? `Couldn't load extensions: ${loadStatus.failedPluginNames.join(', ')}.`
+        : "Couldn't load extensions.";
     const noticeId = toastStore.show(
       message,
       undefined,

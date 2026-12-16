@@ -487,6 +487,12 @@ export function useOutboundQueueFlush(
                     executionOnCurrentStation: turn.executionOnCurrentStation,
                     expectedDefinitionFingerprint:
                       turn.expectedDefinitionFingerprint,
+                    // What the first send was shown, stated again unchanged.
+                    expectedEngine: turn.expectedEngine,
+                    expectedCredential: turn.expectedCredential,
+                    ...(turn.initialChatMemoryMode
+                      ? { initialChatMemoryMode: turn.initialChatMemoryMode }
+                      : {}),
                     requestedModel: turn.requestedModel,
                     requestedProviderOptions: turn.requestedProviderOptions,
                     model: turn.model,

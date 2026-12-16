@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 
+import { _setApiBase } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
@@ -10,117 +12,119 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { SessionPickerModal } from '../components/modals/SessionPickerModal';
 
-vi.mock('@kontourai/station-sdk', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@kontourai/station-sdk')>();
-  return {
-    ...actual,
-    useConversationInventoryQuery: vi.fn(),
-  };
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  _setApiBase('');
 });
-
-const sdk = await import('@kontourai/station-sdk');
-const { SessionPickerModal } = await import(
-  '../components/modals/SessionPickerModal'
-);
-
-afterEach(cleanup);
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: vi.fn().mockReturnValue({ matches: false }),
   });
-  Element.prototype.scrollIntoView = vi.fn();
 });
 
-describe('SessionPickerModal', () => {
-  test('uses canonical inventory and restores the selected conversation project', async () => {
-    vi.mocked(sdk.useConversationInventoryQuery).mockReturnValue({
-      data: [
-        {
-          id: 'conversation-beta',
-          source: 'runtime',
-          agentSlug: 'codex',
-          projectSlug: 'beta',
-          title: 'Codex Beta history',
-          model: 'gpt-5-codex',
-          createdAt: '2026-08-02T12:00:00.000Z',
-          updatedAt: '2026-08-02T12:01:00.000Z',
-          messageCount: 2,
-          mutable: false,
-        },
-      ],
-      isLoading: false,
-    } as ReturnType<typeof sdk.useConversationInventoryQuery>);
-    const onSelect = vi.fn();
-    const onClose = vi.fn();
+const conversation = {
+  id: 'conversation-beta',
+  source: 'runtime',
+  agentSlug: 'codex',
+  projectSlug: 'beta',
+  title: 'Codex Beta history',
+  model: 'gpt-5-codex',
+  createdAt: '2026-08-02T12:00:00.000Z',
+  updatedAt: '2026-08-02T12:01:00.000Z',
+  messageCount: 1,
+  mutable: false,
+};
 
-    render(
+function openPicker(...responses: Response[]) {
+  _setApiBase('https://station.example.test');
+  vi.stubGlobal('fetch', async (request: RequestInfo | URL) => {
+    const url = new URL(
+      request instanceof Request ? request.url : request.toString(),
+    );
+    const response = responses.shift();
+    if (url.pathname !== '/api/conversations' || !response) {
+      throw new Error(`Unexpected inventory request: ${url}`);
+    }
+    return response;
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  const onSelect = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
       <SessionPickerModal
         isOpen
         onClose={onClose}
         onSelect={onSelect}
         agents={[{ slug: 'codex', name: 'Codex' }]}
         projects={[{ slug: 'beta', name: 'Beta Project' }]}
-      />,
-    );
+      />
+    </QueryClientProvider>,
+  );
+  return { onSelect, onClose, client };
+}
 
-    expect(screen.getByText('Codex Beta history')).toBeTruthy();
+function inventory() {
+  return Response.json({
+    success: true,
+    data: { items: [conversation], hasMore: false },
+  });
+}
+
+function unavailable() {
+  return Response.json(
+    { success: false, error: 'inventory unavailable' },
+    { status: 503 },
+  );
+}
+
+describe('SessionPickerModal', () => {
+  test('uses canonical inventory and restores the selected conversation project', async () => {
+    const { onSelect, onClose } = openPicker(inventory());
+    const row = await screen.findByRole('button', {
+      name: /Codex Beta history/,
+    });
     expect(screen.getByText('Codex · Beta Project')).toBeTruthy();
-    expect(screen.getByText('2 messages')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Codex Beta history/ }));
-
+    expect(screen.getByText('1 message')).toBeTruthy();
+    fireEvent.click(row);
     expect(onSelect).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'conversation-beta',
-        agentSlug: 'codex',
-        projectSlug: 'beta',
-        model: 'gpt-5-codex',
-      }),
+      expect.objectContaining(conversation),
     );
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
-    expect(sdk.useConversationInventoryQuery).toHaveBeenCalledWith({
-      enabled: true,
-    });
   });
 
-  // archive#771 regression: this used to render the SAME "No conversations
-  // found" a genuinely-empty inventory shows, with no indication the read
-  // had failed — `AutoSelectModal` has no error prop of its own, so the
-  // fix distinguishes the two facts in the empty-message text itself.
-  //
-  // archive#771: the first-pass copy said "Try
-  // again." with no button behind it — a fabricated affordance. The modal
-  // is conditionally mounted by its parent (`{showSessionPicker && (...)}`),
-  // so closing and reopening it genuinely remounts the query; the copy now
-  // names that real affordance instead of an absent one.
-  test('says the read failed and names the real retry affordance, not a fabricated one', () => {
-    vi.mocked(sdk.useConversationInventoryQuery).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-      error: new Error('inventory unavailable'),
-    } as ReturnType<typeof sdk.useConversationInventoryQuery>);
-
-    render(
-      <SessionPickerModal
-        isOpen
-        onClose={vi.fn()}
-        onSelect={vi.fn()}
-        agents={[]}
-        projects={[]}
-      />,
+  test('retries a failed inventory read without closing the picker or losing the search', async () => {
+    const { onClose } = openPicker(unavailable(), inventory());
+    const search = screen.getByRole('textbox');
+    fireEvent.change(search, { target: { value: 'Beta' } });
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      "Couldn't load chats",
     );
-
-    expect(
-      screen.getByText(
-        'Could not load conversations. Close and reopen to try again.',
-      ),
-    ).toBeTruthy();
     expect(screen.queryByText('No conversations found')).toBeNull();
-    // No button-shaped retry affordance exists on this SDK component — the
-    // copy must not imply one that isn't there.
-    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(await screen.findByText(conversation.title)).toBeTruthy();
+    expect(screen.getByDisplayValue('Beta')).toBe(search);
+    expect(document.activeElement).toBe(search);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('keeps the last successful inventory usable when a refresh fails', async () => {
+    const { client, onSelect } = openPicker(inventory(), unavailable());
+    await screen.findByText(conversation.title);
+    await client.invalidateQueries();
+    await screen.findByRole('button', { name: 'Refresh' });
+    fireEvent.click(screen.getByRole('button', { name: /Codex Beta history/ }));
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining(conversation),
+    );
   });
 });

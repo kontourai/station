@@ -5,6 +5,7 @@ import { Button } from '../Button';
 import { RoomAvatar } from '../room/RoomAvatar';
 import { RoomMessageText } from '../room/RoomMessageText';
 import { Empty, ErrorState, SkeletonList } from '../state';
+import { Tag } from '../Tag';
 import './SharedTaskHistoryList.css';
 
 type HistoryPage = ProjectSharedTaskHistory | ProjectTaskRoomBrowserHistory;
@@ -89,9 +90,7 @@ export function SharedTaskHistoryRecord({
           {!grouped && (
             <>
               <strong>{authorLabel}</strong>
-              {record.actor.kind === 'agent' && (
-                <span className="task-room-agent-badge">Agent</span>
-              )}
+              {record.actor.kind === 'agent' && <Tag>Agent</Tag>}
             </>
           )}
           {header}
@@ -107,6 +106,29 @@ export function SharedTaskHistoryRecord({
       </article>
     </li>
   );
+}
+
+// Only shorten anonymous server labels. Grouping still uses the full label,
+// and loading another page can only expand a conflicting code.
+function participantLabels(records: readonly HistoryRecord[]) {
+  const labels = new Map<string, string>();
+  const owners = new Map<string, string>();
+  for (const { actor } of records) {
+    if (actor.kind !== 'human' || 'id' in actor) continue;
+    const match = /^Participant ([a-f0-9]{4})[a-f0-9]{8}$/.exec(actor.label);
+    if (!match) continue;
+    const short = `Participant ${match[1]!.toUpperCase()}`;
+    const owner = owners.get(short);
+    if (owner && owner !== actor.label) {
+      labels.delete(owner);
+      continue;
+    }
+    if (!owner) {
+      owners.set(short, actor.label);
+      labels.set(actor.label, short);
+    }
+  }
+  return labels;
 }
 
 function outcomeText(outcome: string) {
@@ -186,7 +208,7 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
       variant="compact"
       title={
         records.length
-          ? 'Couldn’t load more history.'
+          ? "Couldn't load more history."
           : 'Shared history is unavailable.'
       }
       action={<Button onClick={onRetry}>Retry</Button>}
@@ -210,6 +232,7 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
       loadingEarlier: !!loadingEarlier,
       onLoadEarlier,
     });
+  const labels = renderRecord ? undefined : participantLabels(records);
   return (
     <div
       className="shared-task-history"
@@ -237,6 +260,7 @@ export function SharedTaskHistoryList<T extends HistoryRecord>({
             <SharedTaskHistoryRecord
               key={record.sequence}
               record={record}
+              authorLabel={labels?.get(record.actor.label)}
               previous={records[index - 1]}
             />
           ),

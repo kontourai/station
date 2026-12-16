@@ -2,7 +2,8 @@
  * Agent Routes - CRUD operations for agents
  */
 
-import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { isDeepStrictEqual } from 'node:util';
+import type { AgentSpec, AgentTools } from '@kontourai/station-contracts/agent';
 import {
   type AgentEngineValidationFinding,
   type AuthoredCapabilityFlags,
@@ -13,7 +14,8 @@ import {
   type AgentOwnershipFinding,
   agentOwnershipFinding,
 } from '@kontourai/station-contracts/project-reference-integrity';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
+import { z } from 'zod/v3';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
@@ -23,6 +25,10 @@ import {
 } from '../../services/agents/agent-service.js';
 import type { SkillService } from '../../services/agents/skill-service.js';
 import { effectiveDefaultPosture } from '../../services/orchestration/approval-posture.js';
+import {
+  type AgentToolSourceIntent,
+  ToolLibraryRefusal,
+} from '../../services/plugins/tool-library-service.js';
 import { agentOps } from '../../telemetry/metrics.js';
 import {
   managedApprovalCeilingRefusal,
@@ -58,12 +64,61 @@ function validateSkills(
   return null;
 }
 
+const editorIntent = z
+  .object({
+    expectedSharedTurns: z.record(z.unknown()).optional(),
+    expectedTools: z.record(z.unknown()).nullable().optional(),
+    sourceReview: z.record(z.string().uuid()).optional(),
+    sourceConsent: z.record(z.string().uuid()).optional(),
+  })
+  .strict();
+
 /** Carries the refusal out of the serialized mutation without writing. */
-class GrantWideningRefused extends Error {
+class AgentWriteRefused extends Error {
   constructor(readonly response: Response) {
-    super('plugin tool grant widening refused');
+    super('Agent write refused');
   }
 }
+
+/** Compare again under the file lock, including when the editor saw no policy. */
+function sharedPolicyCheck(
+  c: Context,
+  expected: Record<string, unknown> | undefined,
+  submitted: AgentSpec['execution'] | null,
+) {
+  return (current: AgentSpec['execution']) => {
+    if (
+      isDeepStrictEqual(expected, current?.sharedTurns) &&
+      isDeepStrictEqual(expected, submitted?.sharedTurns) &&
+      (!expected ||
+        (submitted?.modelConnectionId === current?.modelConnectionId &&
+          submitted?.agentConnectionId === current?.agentConnectionId &&
+          submitted?.modelId === current?.modelId))
+    )
+      return;
+    throw new AgentWriteRefused(
+      c.json(
+        {
+          success: false,
+          persisted: false,
+          error: 'Shared model access changed. Reload the agent before saving.',
+        },
+        409,
+      ),
+    );
+  };
+}
+
+export type AgentToolReview = (
+  c: Context,
+  previous: AgentSpec | undefined,
+  candidate: Pick<AgentSpec, 'execution' | 'name' | 'project'> & {
+    tools: AgentTools;
+  },
+  intent?: AgentToolSourceIntent,
+  revalidate?: boolean,
+  unchangedToolAgent?: string,
+) => Promise<AgentTools>;
 
 export function createAgentRoutes(
   agentService: AgentService,
@@ -127,6 +182,7 @@ export function createAgentRoutes(
    * `never`.
    */
   resolveStationDefaultApprovalMode?: () => Promise<unknown>,
+  reviewAgentTools?: AgentToolReview,
 ) {
   const app = new Hono();
 
@@ -404,6 +460,95 @@ export function createAgentRoutes(
     };
   }
 
+  async function reviewedTools(
+    c: Context,
+    updates: Record<string, unknown>,
+    previous?: AgentSpec,
+    intent?: AgentToolSourceIntent,
+    agentSlug?: string,
+  ): Promise<AgentTools | undefined> {
+    const project = Object.hasOwn(updates, 'project')
+      ? (updates.project ?? undefined)
+      : previous?.project;
+    const execution = Object.hasOwn(updates, 'execution')
+      ? updates.execution
+      : previous?.execution;
+    const nextExecution =
+      execution && typeof execution === 'object'
+        ? (execution as AgentSpec['execution'])
+        : undefined;
+    const revalidate =
+      !!previous &&
+      (project !== previous.project ||
+        nextExecution?.agentConnectionId !==
+          previous.execution?.agentConnectionId);
+    const supplied =
+      updates.tools ??
+      (revalidate ? (previous?.tools ?? { mcpServers: [] }) : undefined);
+    if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied))
+      return undefined;
+    const { mcpServerInstances: _untrusted, ...tools } = supplied as AgentTools;
+    if (!Object.hasOwn(tools, 'mcpServers')) tools.mcpServers = [];
+    if (
+      !Array.isArray(tools.mcpServers) ||
+      tools.mcpServers.some((id) => typeof id !== 'string')
+    )
+      throw new ToolLibraryRefusal(
+        'conflict',
+        'The agent has an invalid tool server list.',
+      );
+    if (
+      tools.mcpServers.includes('station-control') &&
+      !previous?.tools?.mcpServers?.includes('station-control')
+    )
+      throw new ToolLibraryRefusal(
+        'forbidden',
+        'Station Control is provided by Station.',
+      );
+    if (!reviewAgentTools) return updates.tools ? tools : undefined;
+    const unchangedToolAgent =
+      revalidate &&
+      tools.mcpServers.some((id) => id.startsWith('agent-plugin-')) &&
+      !intent?.sourceReview &&
+      !intent?.sourceConsent &&
+      previous?.project === project &&
+      (!updates.tools || isDeepStrictEqual(updates.tools, previous?.tools))
+        ? agentSlug
+        : undefined;
+    const reviewed = await reviewAgentTools(
+      c,
+      previous,
+      {
+        name:
+          typeof updates.name === 'string'
+            ? updates.name
+            : (previous?.name ?? ''),
+        ...(typeof project === 'string' && { project }),
+        execution: nextExecution,
+        tools,
+      },
+      intent,
+      revalidate,
+      unchangedToolAgent,
+    );
+    if (!updates.tools) return undefined;
+    // Never persist a transient plugin generation as a file instance when
+    // the editor echoes the existing tools with an engine-only change.
+    return unchangedToolAgent ? previous?.tools : reviewed;
+  }
+
+  function toolReviewError(c: Context, error: ToolLibraryRefusal) {
+    return c.json(
+      {
+        success: false,
+        persisted: false,
+        code: 'AGENT_TOOL_SETTINGS_REFUSED',
+        error: errorMessage(error),
+      },
+      error.code === 'forbidden' ? 403 : 409,
+    );
+  }
+
   // Create new agent
   app.post('/', validate(agentCreateSchema), async (c) => {
     try {
@@ -423,9 +568,10 @@ export function createAgentRoutes(
       }
       const mutation = await captureConfigurationMutation(
         applyAgentConfigurationMutation,
-        (beginMutation) => {
+        async (beginMutation) => {
+          const tools = await reviewedTools(c, body);
           beginMutation();
-          return agentService.createAgent(body);
+          return agentService.createAgent({ ...body, ...(tools && { tools }) });
         },
         {
           resolveAgentSlug: (created) => created.slug,
@@ -482,6 +628,7 @@ export function createAgentRoutes(
         configurationMutationStatus(mutation.activation, 201),
       );
     } catch (error: unknown) {
+      if (error instanceof ToolLibraryRefusal) return toolReviewError(c, error);
       return c.json(mutationErrorEnvelope(error), mutationErrorStatus(error));
     }
   });
@@ -504,12 +651,17 @@ export function createAgentRoutes(
     validate(agentMaterializeEngineSchema),
     async (c) => {
       try {
-        const { engineId } = getBody(c) as { engineId: string };
+        const { engineId, explicitAdd } = getBody(c) as {
+          engineId: string;
+          explicitAdd?: boolean;
+        };
         const mutation = await captureConfigurationMutation(
           applyAgentConfigurationMutation,
           (beginMutation) => {
             beginMutation();
-            return agentService.materializeEngineAgent(engineId);
+            return explicitAdd
+              ? agentService.materializeEngineAgent(engineId, { explicitAdd })
+              : agentService.materializeEngineAgent(engineId);
           },
           {
             resolveAgentSlug: (result) => result.slug,
@@ -550,95 +702,181 @@ export function createAgentRoutes(
   );
 
   // Update existing agent
-  app.put('/:slug', validate(agentUpdateSchema), async (c) => {
-    try {
-      const slug = param(c, 'slug');
-      const updates = getBody(c);
-      // #2436: only RAISING an Agent's effective default to full access needs
-      // the authority; an edit that leaves an existing full-access default
-      // as it is (a client resending the whole execution block) does not. A
-      // body with an `execution` block replaces the Agent's own default
-      // (absent or `null` clears it); one without leaves it as it is.
-      if (Object.hasOwn(updates, 'execution')) {
-        const fullAccessRefused = await refuseRaisedAgentDefault(
-          c,
-          agentDefaultApprovalMode(updates),
-          async () =>
-            agentDefaultApprovalMode(await agentService.getAgent(slug)),
-        );
-        if (fullAccessRefused) return fullAccessRefused;
-      }
-      // Tool grants on plugin-owned Agents are operator authority, kept outside
-      // the package. Adding or widening one needs full-access authority.
-      // #4518: revoking does not: an absent, `null` or empty list (recorded as
-      // an empty grant by `recordPluginToolApprovalChoice`) or any subset of
-      // the Agent's current effective grants only narrows what runs without a
-      // prompt, so it is allowed under the normal mutation authority, and
-      // under a managed ceiling where no full-access authority exists.
-      const touchesGrants =
-        updates.tools &&
-        typeof updates.tools === 'object' &&
-        (Object.hasOwn(updates.tools, 'autoApprove') ||
-          Object.hasOwn(updates.tools, 'unattendedAutoApprove')) &&
-        agentService.isPluginOwnedAgent(slug);
-      // Refuses a widening of the grants as they stand NOW. Checked here for
-      // a fast refusal and again inside the serialized mutation below, so a
-      // request validated against grants a concurrent revoke then removed
-      // cannot restore them (#4570 review).
-      const refuseWidenedGrants = async (): Promise<Response | undefined> => {
-        if (!touchesGrants) return undefined;
-        const previous = await agentService.getAgent(slug);
-        const widened = (
-          ['autoApprove', 'unattendedAutoApprove'] as const
-        ).some(
-          (field) =>
-            Object.hasOwn(updates.tools!, field) &&
-            !narrowsToolGrant(updates.tools![field], previous.tools?.[field]),
-        );
-        return widened ? refuseUngrantedFullAccess(c, ['never']) : undefined;
-      };
-      const earlyGrantRefusal = await refuseWidenedGrants();
-      if (earlyGrantRefusal) return earlyGrantRefusal;
-      const skillError = validateSkills(updates.skills, skillService);
-      if (skillError) {
-        return c.json({ success: false, error: skillError }, 400);
-      }
-      let mutation: Awaited<
-        ReturnType<typeof captureConfigurationMutation<AgentSpec>>
-      >;
+  app.put(
+    '/:slug',
+    validate(agentUpdateSchema, { writeRefusal: true }),
+    async (c) => {
       try {
-        mutation = await captureConfigurationMutation(
-          applyAgentConfigurationMutation,
-          async (beginMutation) => {
-            const refused = await refuseWidenedGrants();
-            if (refused) throw new GrantWideningRefused(refused);
-            beginMutation();
-            return agentService.updateAgent(slug, updates);
+        const slug = param(c, 'slug');
+        const { editorSave: submittedIntent, ...updates } = getBody(c);
+        const parsedIntent = editorIntent.optional().safeParse(submittedIntent);
+        if (!parsedIntent.success)
+          return c.json(
+            {
+              success: false,
+              persisted: false,
+              error: 'Review this agent’s settings and try again.',
+            },
+            400,
+          );
+        const editorSave = parsedIntent.data;
+        const checkStoredExecution =
+          editorSave && Object.hasOwn(updates, 'execution')
+            ? sharedPolicyCheck(
+                c,
+                editorSave.expectedSharedTurns,
+                updates.execution,
+              )
+            : undefined;
+        // #2436: only RAISING an Agent's effective default to full access needs
+        // the authority; an edit that leaves an existing full-access default
+        // as it is (a client resending the whole execution block) does not. A
+        // body with an `execution` block replaces the Agent's own default
+        // (absent or `null` clears it); one without leaves it as it is.
+        if (Object.hasOwn(updates, 'execution')) {
+          const fullAccessRefused = await refuseRaisedAgentDefault(
+            c,
+            agentDefaultApprovalMode(updates),
+            async () =>
+              agentDefaultApprovalMode(await agentService.getAgent(slug)),
+          );
+          if (fullAccessRefused) return fullAccessRefused;
+        }
+        // Tool grants on plugin-owned Agents are operator authority, kept outside
+        // the package. Adding or widening one needs full-access authority.
+        // #4518: revoking does not: an absent, `null` or empty list (recorded as
+        // an empty grant by `recordPluginToolApprovalChoice`) or any subset of
+        // the Agent's current effective grants only narrows what runs without a
+        // prompt, so it is allowed under the normal mutation authority, and
+        // under a managed ceiling where no full-access authority exists.
+        const touchesGrants =
+          updates.tools &&
+          typeof updates.tools === 'object' &&
+          (Object.hasOwn(updates.tools, 'autoApprove') ||
+            Object.hasOwn(updates.tools, 'unattendedAutoApprove')) &&
+          agentService.isPluginOwnedAgent(slug);
+        // Refuses a widening of the grants as they stand NOW. Checked here for
+        // a fast refusal and again inside the serialized mutation below, so a
+        // request validated against grants a concurrent revoke then removed
+        // cannot restore them (#4570 review).
+        const refuseWidenedGrants = async (): Promise<Response | undefined> => {
+          if (!touchesGrants) return undefined;
+          const previous = await agentService.getAgent(slug);
+          const widened = (
+            ['autoApprove', 'unattendedAutoApprove'] as const
+          ).some(
+            (field) =>
+              Object.hasOwn(updates.tools!, field) &&
+              !narrowsToolGrant(updates.tools![field], previous.tools?.[field]),
+          );
+          return widened ? refuseUngrantedFullAccess(c, ['never']) : undefined;
+        };
+        const earlyGrantRefusal = await refuseWidenedGrants();
+        if (earlyGrantRefusal) return earlyGrantRefusal;
+        const skillError = validateSkills(updates.skills, skillService);
+        if (skillError) {
+          return c.json({ success: false, error: skillError }, 400);
+        }
+        let mutation: Awaited<
+          ReturnType<typeof captureConfigurationMutation<AgentSpec>>
+        >;
+        try {
+          mutation = await captureConfigurationMutation(
+            applyAgentConfigurationMutation,
+            async (beginMutation) => {
+              const refused = await refuseWidenedGrants();
+              if (refused) throw new AgentWriteRefused(refused);
+              const previous =
+                Object.hasOwn(updates, 'project') ||
+                Object.hasOwn(updates, 'execution') ||
+                Object.hasOwn(updates, 'tools')
+                  ? await agentService.getAgent(slug)
+                  : undefined;
+              if (previous) {
+                if (
+                  previous.audience &&
+                  previous.audience.kind !== 'operator' &&
+                  Object.hasOwn(updates, 'project') &&
+                  (updates.project ?? undefined) !== previous.project
+                ) {
+                  throw new AgentWriteRefused(
+                    c.json(
+                      {
+                        success: false,
+                        persisted: false,
+                        error:
+                          'An agent available to project members stays in its owning project.',
+                      },
+                      409,
+                    ),
+                  );
+                }
+                if (
+                  Object.hasOwn(updates, 'tools') &&
+                  editorSave?.expectedTools !== undefined &&
+                  !isDeepStrictEqual(
+                    editorSave.expectedTools,
+                    previous.tools ?? null,
+                  )
+                ) {
+                  throw new AgentWriteRefused(
+                    c.json(
+                      {
+                        success: false,
+                        persisted: false,
+                        error:
+                          'This agent’s tools changed. Reload the agent before saving tool changes.',
+                      },
+                      409,
+                    ),
+                  );
+                }
+              }
+              const tools = await reviewedTools(
+                c,
+                updates,
+                previous,
+                editorSave,
+                slug,
+              );
+              beginMutation();
+              const reviewedUpdate = { ...updates, ...(tools && { tools }) };
+              const options = {
+                ...(tools &&
+                  reviewAgentTools && { reviewedToolSources: true as const }),
+                ...(checkStoredExecution && { checkStoredExecution }),
+              };
+              return Object.keys(options).length
+                ? agentService.updateAgent(slug, reviewedUpdate, options)
+                : agentService.updateAgent(slug, reviewedUpdate);
+            },
+            { resolveAgentSlug: () => slug, activationMode: 'defer' },
+          );
+        } catch (error) {
+          if (error instanceof AgentWriteRefused) return error.response;
+          if (error instanceof ToolLibraryRefusal)
+            return toolReviewError(c, error);
+          throw error;
+        }
+        agentOps.add(1, { op: 'update' });
+        const [validationOutcome, ownershipFinding] = await Promise.all([
+          computeValidationOutcome(mutation.value),
+          computeOwnershipFinding(mutation.value),
+        ]);
+        return c.json(
+          {
+            success: true,
+            data: mutation.value,
+            ...validationPayload(validationOutcome, ownershipFinding),
+            ...configurationActivationPayload(mutation.activation),
           },
-          { resolveAgentSlug: () => slug, activationMode: 'defer' },
+          configurationMutationStatus(mutation.activation, 200),
         );
-      } catch (error) {
-        if (error instanceof GrantWideningRefused) return error.response;
-        throw error;
+      } catch (error: unknown) {
+        return c.json(mutationErrorEnvelope(error), mutationErrorStatus(error));
       }
-      agentOps.add(1, { op: 'update' });
-      const [validationOutcome, ownershipFinding] = await Promise.all([
-        computeValidationOutcome(mutation.value),
-        computeOwnershipFinding(mutation.value),
-      ]);
-      return c.json(
-        {
-          success: true,
-          data: mutation.value,
-          ...validationPayload(validationOutcome, ownershipFinding),
-          ...configurationActivationPayload(mutation.activation),
-        },
-        configurationMutationStatus(mutation.activation, 200),
-      );
-    } catch (error: unknown) {
-      return c.json(mutationErrorEnvelope(error), mutationErrorStatus(error));
-    }
-  });
+    },
+  );
 
   // Delete agent
   app.delete('/:slug', async (c) => {

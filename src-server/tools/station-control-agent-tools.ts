@@ -43,15 +43,8 @@ function controlApiBase(): string {
   return resolveControlApiBase();
 }
 
-/**
- * Personal history on a local Station serves one compatibility page of the
- * most recent conversations and refuses a cursor, so `hasMore` without
- * `nextCursor` means older conversations exist that this listing cannot
- * reach. Said in the result, so an agent sweeping the inbox does not take
- * the page for the whole inbox.
- */
 const LIST_CONVERSATIONS_UNPAGED_NOTICE =
-  'This page holds only the most recent conversations, and this Station offers no cursor for older ones, so the listing is incomplete. list_project_activity pages every Session in your Project; read one with read_conversation to judge it.';
+  'This listing is incomplete. On a personal Station, page indexed conversations with source: runtime and file-backed conversations with source: store.';
 
 export function buildAgentPayload(params: {
   name?: string;
@@ -201,16 +194,17 @@ export function registerAgentTools(server: StationControlToolRegistry) {
 
   server.tool(
     'list_conversations',
-    'List an Agent’s conversations. inboxState filters the returned page using saved inbox state (preview required). Follow nextCursor when available; hasMore can be true on an empty page.',
+    'Agent chats. Page runtime or personal store using nextCursor. Filter inboxState (preview).',
     {
       agent: z.string().describe('Agent slug'),
       inboxState: z.enum(['open', 'settled']).optional(),
+      source: z.enum(['runtime', 'store']).optional(),
       cursor: z.string().min(1).max(512).optional(),
     },
-    async ({ agent, inboxState, cursor }) => {
+    async ({ agent, inboxState, source, cursor }) => {
       const apiBase = controlApiBase();
       const options = controlRequestOptions();
-      if (!inboxState && !cursor) {
+      if (!inboxState && !source && !cursor) {
         return jsonToolResult(
           await toAgentEnvelope(
             listAgentConversations(apiBase, agent, options),
@@ -219,7 +213,11 @@ export function registerAgentTools(server: StationControlToolRegistry) {
       }
 
       const inventory = toAgentEnvelope(
-        listAgentConversationPage(apiBase, agent, { ...options, cursor }),
+        listAgentConversationPage(apiBase, agent, {
+          ...options,
+          source,
+          cursor,
+        }),
       );
       const [page, workState] = await Promise.all([
         inventory,

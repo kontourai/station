@@ -5,16 +5,10 @@ import { useGitStatusQuery } from '@kontourai/station-sdk';
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
 import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
 import { useQuery } from '@tanstack/react-query';
-import {
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useInboxRowActionsPreview } from '../../hooks/useInboxRowActionsPreview';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
@@ -26,7 +20,6 @@ import {
   WorkStatusLineText,
 } from '../inbox-row/InboxRowStatus';
 import { inboxRowCopyTargets } from '../inbox-row/inbox-row-actions';
-import { hostLayerOf, OverlayLayerContext } from '../overlay-layer';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -285,29 +278,12 @@ export function ChatInboxDetailsSheet({
    */
   actions?: React.ReactNode;
 }) {
-  // The sheet belongs to its row, so it is a popover — unless the row sits
-  // inside a surface that already owns a higher layer (the mobile task
-  // switcher is a dialog). A popover-layer sheet opened from there would be
-  // painted UNDER the switcher it was opened from. Read from the computed
-  // layer of whatever hosts the trigger, not from which host this is.
-  const overlay = useContext(OverlayLayerContext);
-  const [layer] = useState<'popover' | 'dialog'>(() => {
-    const trigger = triggerRef.current;
-    if (!trigger) return 'popover';
-    const popoverLayer = Number.parseInt(
-      getComputedStyle(document.documentElement).getPropertyValue(
-        '--layer-surface-popover',
-      ),
-      10,
-    );
-    return Number.isFinite(popoverLayer) &&
-      hostLayerOf(trigger, overlay) > popoverLayer
-      ? 'dialog'
-      : 'popover';
-  });
+  // The sheet belongs to its row, so it is a popover. Inside a higher host
+  // (the mobile task switcher is a dialog) the shared surface raises it above
+  // that host.
   return (
     <ResponsiveDialogSurface
-      layer={layer}
+      layer="popover"
       ariaLabel={`Details for ${item.title}`}
       onClose={onClose}
       returnFocusTarget={triggerRef.current}
@@ -572,12 +548,10 @@ function ChatInboxCardBody({
   const lastProgressAt = Date.parse(
     item.turnProgress?.lastProgressEventAt ?? '',
   );
-  // "Model not reported" is a gap, not a model; the row names the agent
-  // alone rather than an agent beside a sentence about what it lacks.
-  const modelLabel =
-    item.modelLabel && item.modelLabel !== 'Model not reported'
-      ? item.modelLabel
-      : null;
+  const identity = useAgentModelLabel({
+    agent: item.agentLabel,
+    model: item.modelLabel,
+  });
   return (
     <>
       {showTitle && (
@@ -629,9 +603,7 @@ function ChatInboxCardBody({
         <div>
           <dt>Agent</dt>
           <dd>
-            <bdi>
-              {[item.agentLabel, modelLabel].filter(Boolean).join(' · ')}
-            </bdi>
+            <bdi>{identity.label}</bdi>
           </dd>
         </div>
         <div>

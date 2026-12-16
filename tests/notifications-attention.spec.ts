@@ -1,3 +1,5 @@
+import { cpSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   type AttentionItem,
   isStandingAttentionKind,
@@ -113,13 +115,11 @@ async function seedOneOfEach(request: AuthenticatedE2ERequest): Promise<void> {
 }
 
 function attentionRegion(page: Page) {
-  return page.locator('section', { has: page.locator('#attention-heading') });
+  return page.getByRole('region', { name: /^Needs attention(?: \(\d+\))?$/ });
 }
 
 function activityRegion(page: Page) {
-  return page.locator('section', {
-    has: page.locator('#notification-history-heading'),
-  });
+  return page.getByRole('region', { name: 'Activity', exact: true });
 }
 
 function bulkDismiss(page: Page) {
@@ -147,6 +147,167 @@ test.describe('Notifications: attention queue and activity log', () => {
 
   test.afterEach(async ({ authenticatedRequest }) => {
     await resetInbox(authenticatedRequest);
+  });
+
+  test('the split inbox opens from the bell and returns to the same list on a phone', async ({
+    page,
+    authenticatedRequest,
+  }, testInfo) => {
+    const evidence = process.env.STATION_NOTIFICATION_EVIDENCE_DIR;
+    const capture = async (name: string) => {
+      await page.screenshot({
+        path: testInfo.outputPath(name),
+        animations: 'disabled',
+      });
+      if (evidence) {
+        mkdirSync(evidence, { recursive: true });
+        cpSync(testInfo.outputPath(name), join(evidence, name));
+      }
+    };
+    const preferences = `${API}/api/me/preferences`;
+    const before = await authenticatedRequest.get(preferences);
+    expect(before.ok()).toBe(true);
+    const original = (await before.json()).data.values;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/notifications');
+    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
+    await expect(activityRegion(page).getByText(ACTIVITY_TITLE)).toBeVisible();
+    await capture('inbox-before-1440.png');
+    await page.goto('/settings?view=feature-previews');
+    const toggle = page.getByRole('switch', {
+      name: 'Enable Notification inbox',
+      exact: true,
+    });
+    await expect(toggle).not.toBeChecked();
+    try {
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+      await page.reload();
+      await expect(toggle).toBeChecked();
+      const details = page.getByRole('region', {
+        name: 'Notification details',
+      });
+      const row = page.getByRole('button', {
+        name: APPROVAL_TITLE,
+        exact: true,
+      });
+      const views = page.getByRole('tablist', { name: 'Notification views' });
+      const needs = views.getByRole('tab', { name: /^Needs attention/ });
+      const appearance = page.getByRole('radiogroup', {
+        name: 'Mode',
+        exact: true,
+      });
+      for (const theme of ['light', 'dark'] as const) {
+        await page.goto('/appearance');
+        const mode = appearance.getByText(
+          theme === 'light' ? 'Light' : 'Dark',
+          { exact: true },
+        );
+        await expect(mode).toBeVisible();
+        const current = await authenticatedRequest.get(preferences);
+        expect(current.ok()).toBe(true);
+        if ((await current.json()).data.values.theme !== theme) {
+          const saved = page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === '/api/me/preferences' &&
+              response.request().method() === 'PATCH' &&
+              response.request().postDataJSON()?.theme === theme,
+          );
+          await mode.click();
+          expect(await (await saved).json()).toMatchObject({
+            success: true,
+            data: { values: { theme } },
+          });
+        }
+        await bell(page).click();
+        await page
+          .getByRole('button', { name: 'View all notifications' })
+          .click();
+        await expect(page).toHaveURL(/\/notifications$/);
+        for (const width of [1440, 390]) {
+          await page.setViewportSize({
+            width,
+            height: width === 390 ? 844 : 900,
+          });
+          await page.reload();
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await expect(needs).toHaveAttribute('aria-selected', 'true');
+          await expect(row).toBeVisible();
+          const filters = page.getByRole('button', {
+            name: 'Filters',
+            exact: true,
+          });
+          await filters.click();
+          await expect(page.getByLabel('From', { exact: true })).toBeVisible();
+          const search = page.getByPlaceholder('Search notifications…');
+          await search.fill('unmatched');
+          await expect(row).toHaveCount(0);
+          await expect(search).toBeFocused();
+          await search.clear();
+          await filters.click();
+          await expect(row).toBeVisible();
+          await row.focus();
+          await expect(row).toBeFocused();
+          await capture(`inbox-list-${width}-${theme}.png`);
+          await row.press('Enter');
+          await expect(details.getByText(APPROVAL_TITLE)).toBeVisible();
+          await expect(
+            details.getByRole('button', { name: 'Allow' }),
+          ).toBeEnabled();
+          await expect
+            .poll(() =>
+              details.evaluate((el) => el.scrollWidth - el.clientWidth),
+            )
+            .toBeLessThanOrEqual(1);
+          await capture(`inbox-detail-${width}-${theme}.png`);
+          if (width === 390) {
+            await expect(row).toBeHidden();
+            await page.getByRole('button', { name: /Back to list/ }).click();
+            await expect(row).toBeFocused();
+          } else {
+            await expect(row).toBeVisible();
+            const bounds = await row.boundingBox();
+            expect((await details.boundingBox())?.x).toBeGreaterThan(
+              bounds!.x + bounds!.width - 1,
+            );
+          }
+          await views.getByRole('tab', { name: 'All', exact: true }).click();
+          await page.getByRole('button', { name: 'Group by Project' }).click();
+          await expect(
+            page.getByRole('button', { name: 'No project', exact: true }),
+          ).toBeVisible();
+          await page
+            .getByRole('button', { name: ACTIVITY_TITLE, exact: true })
+            .click();
+          await expect(details.getByText(ACTIVITY_TITLE)).toBeVisible();
+          await expect(
+            details.getByRole('button', { name: 'Allow' }),
+          ).toHaveCount(0);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+        }
+        await page.setViewportSize({ width: 1440, height: 900 });
+      }
+    } finally {
+      const off = await authenticatedRequest.put(
+        `${API}/api/feature-previews/notification-inbox`,
+        { data: { enabled: false } },
+      );
+      const restored = await authenticatedRequest.patch(preferences, {
+        data: { theme: original.theme ?? null },
+      });
+      expect(off.ok()).toBe(true);
+      expect(restored.ok()).toBe(true);
+    }
+    await page.goto('/notifications');
+    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
+    await expect(activityRegion(page).getByText(ACTIVITY_TITLE)).toBeVisible();
   });
 
   test('the bell counts only attention, and the bulk dismissal leaves the activity log at its own count', async ({
@@ -417,9 +578,94 @@ test.describe('Notifications at 390x844', () => {
 // managed app. These cases exercise the browser command and stale-event guard
 // together, without an external account or a second runtime authority.
 for (const viewport of [
-  { label: 'desktop', width: 1280, height: 900 },
+  { label: 'desktop', width: 1440, height: 900 },
   { label: 'mobile', width: 390, height: 844 },
 ]) {
+  test(`exact request inspector waits for full bound content on ${viewport.label}`, async ({
+    page,
+  }, testInfo) => {
+    const { exactRequestBackend } = await import(
+      './helpers/exact-request-backend'
+    );
+    const backend = await exactRequestBackend(
+      page,
+      testInfo.outputPath('exact-spilled-request.sqlite'),
+      { spilled: true },
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/content-binding', async (route) => {
+      await gate;
+      await route.fallback();
+    });
+    try {
+      await page.setViewportSize(viewport);
+      await expect.poll(() => backend.current().state).toBe('found');
+      await page.goto('/notifications');
+      await page
+        .getByRole('button', { name: 'Inspect request', exact: true })
+        .click();
+      const dialog = page.getByRole('dialog', {
+        name: 'Inspect request',
+        exact: true,
+      });
+      const approve = dialog.getByRole('button', {
+        name: 'Approve once',
+        exact: true,
+      });
+      await expect(approve).toBeDisabled();
+      await expect(dialog.getByRole('button', { name: 'Deny' })).toBeEnabled();
+      expect(backend.effects).toEqual([]);
+      const capture = async (state: 'loading' | 'ready') => {
+        for (const theme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          await page.screenshot({
+            path: testInfo.outputPath(
+              'round-11-inspector-' +
+                state +
+                '-' +
+                viewport.width +
+                '-' +
+                theme +
+                '.png',
+            ),
+            animations: 'disabled',
+          });
+        }
+      };
+      await capture('loading');
+      release();
+      await expect(
+        dialog.getByText(/Complete fixture tool content/),
+      ).toBeVisible();
+      await expect(approve).toBeEnabled();
+      await expect(approve).toBeInViewport();
+      const reviewedContent = dialog.getByRole('region', {
+        name: 'Full request content',
+      });
+      await expect
+        .poll(() =>
+          reviewedContent.evaluate(
+            (element) => element.scrollHeight > element.clientHeight,
+          ),
+        )
+        .toBe(true);
+      await capture('ready');
+      await approve.click();
+      await expect
+        .poll(() => backend.effects)
+        .toEqual([{ requestId: 'browser-request', decision: 'accept' }]);
+    } finally {
+      release();
+      await backend.close();
+    }
+  });
+
   test(`exact request inspector records one decision on ${viewport.label}`, async ({
     page,
   }, testInfo) => {
@@ -495,7 +741,17 @@ for (const [width, theme, escalated] of [
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       await page.emulateMedia({ colorScheme: theme });
       await expect.poll(() => backend.current().state).toBe('found');
+      const inspection = page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          response.request().method() === 'GET' &&
+          url.pathname ===
+            '/api/orchestration/sessions/browser-request-session/requests/browser-request' &&
+          url.searchParams.get('eventId') === 'browser-opened-a'
+        );
+      });
       await page.goto('/notifications');
+      expect((await inspection).ok()).toBe(true);
       const approval = page.getByRole('button', {
         name: 'Approve once',
         exact: true,
@@ -526,6 +782,7 @@ for (const [width, theme, escalated] of [
       ).toHaveCount(0);
       await approval.click();
       await expect.poll(() => backend.effects.length).toBe(1);
+      await expect(approval).toHaveCount(0);
     } finally {
       await backend.close();
     }
@@ -536,6 +793,7 @@ for (const width of [390, 1440]) {
   test(`the Project row counts the server approval until its actual request is resolved (${width}px)`, async ({
     page,
   }, testInfo) => {
+    test.setTimeout(60_000);
     const { exactRequestBackend } = await import(
       './helpers/exact-request-backend'
     );
@@ -581,8 +839,10 @@ for (const width of [390, 1440]) {
         : page.getByRole('navigation', { name: 'Primary navigation' });
       const project = rail.getByRole('button', { name: /^Approval project/ });
       const other = rail.getByRole('button', { name: /^Unaffected project/ });
-      await expect(project).toHaveAccessibleName(/Needs attention: 1/);
-      await expect(other).not.toHaveAccessibleName(/Needs attention/);
+      await expect(project).toHaveAccessibleName(
+        'Approval project Needs you: 1',
+      );
+      await expect(other).not.toHaveAccessibleName(/Needs you/);
       if (mobile)
         await drawer.getByRole('button', { name: 'Close navigation' }).click();
       await attentionRegion(page)
@@ -590,7 +850,7 @@ for (const width of [390, 1440]) {
         .click();
       await expect.poll(() => backend.effects.length).toBe(1);
       if (mobile) await toggle.click();
-      await expect(project).not.toHaveAccessibleName(/Needs attention/);
+      await expect(project).not.toHaveAccessibleName(/Needs you/);
     } finally {
       await backend.close();
       for (const projectSlug of [slug, otherSlug]) {

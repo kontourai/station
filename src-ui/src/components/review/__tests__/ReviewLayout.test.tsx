@@ -442,7 +442,7 @@ describe('the review layout kind', () => {
 
     expect(screen.queryByText('Nothing to review')).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain(
-      'Failed to load: proposed changes',
+      "Couldn't load: proposed changes",
     );
   });
 

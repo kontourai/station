@@ -14,15 +14,11 @@
 
     "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarFooter.tsx",
-
     "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
 
     "src-ui/src/components/header/Header.tsx",
 
     "src-ui/src/__tests__/ProjectSidebarRow.test.tsx",
-
-    "src-ui/src/__tests__/ProjectSidebarFooter.test.tsx",
 
     "src-ui/src/__tests__/ProjectSidebarReorder.coarseGeometry.test.tsx",
 

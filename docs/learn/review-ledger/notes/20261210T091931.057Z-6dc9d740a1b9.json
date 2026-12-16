@@ -1,0 +1,15 @@
+{
+  "revision": "939462296fc15d0ed99823aba4117dba55712268",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked Git's detached bisect marker and the shared branch deletion checks. A branch in use by rebase or bisect remains named while Station leaves the folder or clears an eligible missing worktree.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the terminal transport link against the new worktree settlement evidence. Retaining the branch during a bisect does not change the terminal contract.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked API's branch retention evidence against the real Git bisect and rebase paths. A branch can remain after the discard records a decision.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the shared conditional branch deletion and both detached Git operation markers. A bisect can reset onto the retained branch even after the discard choice was recorded.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive bisect-in-progress branch retention value and the worktree settlement response. The related branch and folder observations still follow the Session record boundary.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/worktree-provisioning-service.ts"]}
+  ]
+}

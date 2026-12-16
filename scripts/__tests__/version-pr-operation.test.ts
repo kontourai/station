@@ -65,12 +65,13 @@ function expression(
 }
 
 describe('version PR credential boundary', () => {
-  test('excludes only the two generated ledger paths and retains deliberate publication', () => {
+  test('excludes the generated ledger paths and retains deliberate publication', () => {
     expect(workflow.on.push).toEqual({
       branches: ['main'],
       'paths-ignore': [
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ],
     });
     expect(Object.hasOwn(workflow.on, 'workflow_dispatch')).toBe(true);
@@ -81,6 +82,15 @@ describe('version PR credential boundary', () => {
     [['docs/reference/deploy-ledger.md'], false],
     [
       ['docs/reference/deploy-ledger.json', 'docs/reference/deploy-ledger.md'],
+      false,
+    ],
+    [['docs/user/whats-new.md'], false],
+    [
+      [
+        'docs/reference/deploy-ledger.json',
+        'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
+      ],
       false,
     ],
     [['docs/reference/deploy-ledger.json', 'packages/sdk/src/index.ts'], true],
@@ -209,8 +219,13 @@ describe('version PR credential boundary', () => {
     expect(plan).toBeLessThan(mint);
     expect(mint).toBeLessThan(guard);
     expect(guard).toBeLessThan(action);
+    const emptyPlanGuard =
+      "steps.version-operation.outputs.skip-empty-version != 'true'";
     expect(steps[mint].if).toBe(
-      "steps.version-operation.outputs.version-pr == 'true'",
+      `steps.version-operation.outputs.version-pr == 'true' && ${emptyPlanGuard}`,
+    );
+    expect(steps[action].if).toBe(
+      `steps.version-current.outputs.current != 'true' && ${emptyPlanGuard}`,
     );
     expect(steps[guard].if).toBe(steps[mint].if);
     expect(steps[guard].env?.VERSION_PR_TOKEN).toBe(

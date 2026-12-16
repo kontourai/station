@@ -17,6 +17,7 @@ import type {
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
 import type {
+  EngineApprovalDecisions,
   EngineId,
   ModelLaunchCapabilities,
   ProviderContinuityCapabilities,
@@ -223,6 +224,27 @@ export class ProviderSessionStartingError extends SendTurnRefusedError {
   }
 }
 
+/** Refused because this engine takes only what a person typed. */
+export const PERSON_AUTHORED_TURN_REQUIRED_CODE =
+  'person-authored-turn-required';
+
+/**
+ * A start or send refused before any effect because the engine declares
+ * `turnAuthorship: 'person-only'` and the request is not a person's own
+ * (an agent, an automation, a schedule, a delegation, a review).
+ */
+export class PersonAuthoredTurnRequiredError extends SendTurnRefusedError {
+  readonly code = PERSON_AUTHORED_TURN_REQUIRED_CODE;
+
+  constructor() {
+    super(
+      'This engine sends work off this computer, so only a message a person types in Station chat can reach it.',
+      'permission_denied',
+    );
+    this.name = 'PersonAuthoredTurnRequiredError';
+  }
+}
+
 /**
  * A send whose session's engine start failed while it waited. Nothing was
  * sent; `reason` is short and user-facing (engine detail belongs in logs).
@@ -273,6 +295,10 @@ import type {
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import type { AsyncEventStreamOptions } from './sessions/async-event-queue.js';
+import type {
+  SteppedAutomationDeclaration,
+  SteppedModelProviderResolver,
+} from './stepped-automation.js';
 
 export type {
   ProviderSendTurnInput,
@@ -326,9 +352,8 @@ export interface ProviderAdapterMetadata {
    * {@link ProviderAdapterShape.earlyParkRefusal} together account for
    * everything this engine keeps in its process past a turn (tasks,
    * subagents, scheduled wakeups, stateful tool servers). Only then may
-   * Station park a finished-by-design Session seconds after its turn
-   * settles. Absent: the account is partial or there is none, and such
-   * Sessions wait for the ordinary idle park.
+   * Station park a finished-by-design Session or trim excess warm chats
+   * before ordinary idle expiry.
    */
   openEngineWork?: 'complete';
   /**
@@ -338,6 +363,8 @@ export interface ProviderAdapterMetadata {
   continuity?: ProviderContinuityCapabilities;
   /** Absent on legacy plugins means unreported, never an inferred guarantee. */
   durability?: ProviderDurabilityProfile;
+  /** Accepts a verified owner’s Private Memory brief on a fresh native turn. */
+  privateMemoryFirstTurn?: true;
   /** Native process sandbox can enforce Station's independent-review policy. */
   reviewIsolation?: 'read-only';
   /**
@@ -348,6 +375,16 @@ export interface ProviderAdapterMetadata {
    * narrower.
    */
   sessionGrantScopes?: readonly ('rule' | 'all')[];
+  /** Approval actions the adapter can offer on its runtime requests. */
+  approvalDecisions?: EngineApprovalDecisions;
+  /**
+   * #5869: declared only by an adapter whose engine may run an automation
+   * rule in steps, with the ground it qualifies on (`stepped-automation.ts`).
+   * Absent, which is the default, the engine is refused for stepped rules.
+   * Admission, the refusal text and the list of engines a person is shown
+   * all read this declaration; nothing else names an engine.
+   */
+  steppedAutomation?: SteppedAutomationDeclaration;
   /**
    * Positive declaration of model omission and override behavior at each
    * lifecycle point. Absence is intentionally fail-closed for model input.
@@ -391,6 +428,15 @@ export interface ProviderAdapterMetadata {
    * plugin adapter claims no acknowledgement until it declares one.
    */
   approvalAcknowledgement?: ApprovalAcknowledgement;
+  /**
+   * `person-only`: only a session a person started in Station's chat, and
+   * only a turn a person typed there, may reach this engine (orchestration
+   * enforces it from the composer routes' person-start and person-typed
+   * marks). For
+   * an engine that sends work off this host: an agent, an automation, a
+   * schedule, a delegation or a review never can. Absent: no such rule.
+   */
+  turnAuthorship?: 'person-only';
 }
 
 export interface ProviderAdapterModelCatalog {
@@ -479,6 +525,10 @@ export function isProviderInterruptTurnResult(
       return false;
   }
 }
+
+export type BuiltinProviderAdapterMetadata = ProviderAdapterMetadata & {
+  approvalDecisions: EngineApprovalDecisions;
+};
 
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
@@ -723,11 +773,9 @@ export interface ProviderAdapterShape {
   /** True only for an observed read-only or plan posture on this live Session. */
   isSessionWorkspaceReadOnly?(threadId: string): boolean;
   /**
-   * #2540: why the thread's engine must not be parked seconds after a
-   * finished turn, beyond {@link hasOpenEngineWork}: state it holds that a
-   * restart would lose, or facts it has not reported. `undefined` when
-   * nothing refuses. Read only by the finished-session park, never by the
-   * idle, recovery or relaunch parks.
+   * #2540: state a restart would lose or facts the engine has not reported,
+   * beyond {@link hasOpenEngineWork}. Only the finished-session park and
+   * warm chat limit consult this. Return `undefined` when nothing refuses.
    */
   earlyParkRefusal?(threadId: string): string | undefined;
   stopAll(): Promise<void>;
@@ -735,6 +783,12 @@ export interface ProviderAdapterShape {
   streamEvents(
     options?: AsyncEventStreamOptions<CanonicalRuntimeEvent>,
   ): AsyncIterable<CanonicalRuntimeEvent>;
+  /**
+   * #5869: implemented by an adapter that declares
+   * `steppedAutomation.modelProviderTypes`. It is handed the resolver that
+   * says which saved model provider a Session's stepped run is bound to.
+   */
+  configureSteppedModelProvider?(resolver: SteppedModelProviderResolver): void;
   getPrerequisites?(options?: {
     signal?: AbortSignal;
     /**
@@ -744,6 +798,27 @@ export interface ProviderAdapterShape {
      * that own a single connection (Bedrock, Ollama, etc.).
      */
     connectionId?: string;
+    /**
+     * #5869: the Session a start is being checked for, when there is one.
+     * An adapter whose readiness depends on what that Session is bound to
+     * (a stepped automation run's saved model provider) reads it; every
+     * other adapter ignores it.
+     */
+    threadId?: string;
+    /**
+     * Detect without starting: read the path, files and what the engine's own
+     * files say, and run no program of the engine (no `--version`, no sign-in
+     * status command, no handshake). For an engine that is not added and
+     * turned on, which must never be started to be listed. Absent: the full
+     * check, which may run the engine's program.
+     */
+    detectOnly?: boolean;
+    /**
+     * For an adapter that runs several saved connections (ACP): whether one
+     * is added and turned on. A connection it says no for is detected only,
+     * as with `detectOnly`. Absent: the adapter's own per-connection switch.
+     */
+    mayStartConnection?: (connectionId: string) => boolean;
   }): Promise<Prerequisite[]>;
   /**
    * #3290: a pre-effect check the orchestrator runs before it claims the

@@ -1569,6 +1569,171 @@ describe('AttentionProjectionService', () => {
   // zeroing `pendingReview` on a failed session read as safe, and the result
   // was a session that died mid-approval producing no attention item at all.
   describe('a failed session surfaces attention on its own (#1548)', () => {
+    test('a classified failure carries its kind and retry instant, and an unclassified one carries none', async () => {
+      const service = makeService({
+        sessions: [
+          buildOrchestrationSessionSummary({
+            persisted: {
+              ...SETTLEMENT_SESSION,
+              threadId: 'thread-quota',
+              status: 'running',
+            },
+            answerability: SETTLEMENT_OBSERVATION,
+            events: [
+              {
+                eventId: 'terminal-quota',
+                threadId: 'thread-quota',
+                provider: SETTLEMENT_SESSION.provider,
+                createdAt: now,
+                method: 'runtime.error',
+                severity: 'error',
+                message: 'Usage limit reached',
+                kind: 'quota_exhausted',
+                retryAfter: '2026-12-08T00:33:59.000Z',
+              },
+            ],
+          }),
+          baseSession({
+            threadId: 'thread-plain',
+            lifecycleState: 'failed',
+            blockedReason: 'Engine exited with code 1',
+          }),
+        ],
+      });
+
+      const byId = new Map(
+        (await service.list()).items.map((item) => [item.id, item]),
+      );
+
+      expect(byId.get('session-failed:thread-quota')).toMatchObject({
+        failure: {
+          kind: 'quota_exhausted',
+          retryAfter: '2026-12-08T00:33:59.000Z',
+        },
+      });
+      expect(byId.get('session-failed:thread-plain')).not.toHaveProperty(
+        'failure',
+      );
+    });
+
+    test('a conversation that failed in two Sessions is one item, counting the earlier failure', async () => {
+      const service = makeService({
+        sessions: [
+          baseSession({
+            threadId: 'opencode:1',
+            conversationId: 'opencode:1',
+            currentSessionId: 'opencode:1:session:b',
+            lifecycleState: 'failed',
+            blockedReason: 'The provider plan quota was exhausted.',
+          }),
+          baseSession({
+            threadId: 'opencode:1:session:b',
+            conversationId: 'opencode:1',
+            currentSessionId: 'opencode:1:session:b',
+            lifecycleState: 'failed',
+            blockedReason: 'Usage limit reached for 5 hour.',
+          }),
+        ],
+      });
+
+      const result = await service.list();
+
+      expect(result.pendingCount).toBe(1);
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({
+        id: 'session-failed:opencode:1:session:b',
+        body: 'Usage limit reached for 5 hour.',
+        earlierFailureCount: 1,
+        earlierFailureThreadIds: ['opencode:1'],
+      });
+    });
+
+    test('counts only readable failed predecessors, independent of order, title and acknowledgement', async () => {
+      const failed = (threadId: string, currentSessionId: string) =>
+        baseSession({
+          threadId,
+          currentSessionId,
+          displayTitle: 'Same title',
+          lifecycleState: 'failed',
+        });
+      const service = makeService({
+        sessions: [
+          failed('current', 'current'),
+          failed('other', 'other'),
+          failed('old-a', 'current'),
+          failed('old-b', 'current'),
+          baseSession({
+            threadId: 'ok',
+            currentSessionId: 'current',
+            lifecycleState: 'completed',
+          }),
+        ],
+        getUserId: () => 'operator',
+        acknowledgementStore: {
+          getMany: () => new Map([['session-failed:current', now]]),
+          acknowledge: vi.fn(),
+        },
+      });
+      const { items, pendingCount } = await service.list();
+      expect(items).toHaveLength(2);
+      expect(pendingCount).toBe(1);
+      expect(
+        items.find((item) => item.id === 'session-failed:current'),
+      ).toMatchObject({
+        earlierFailureCount: 2,
+        earlierFailureThreadIds: ['old-a', 'old-b'],
+        acknowledgedAt: now,
+      });
+      expect(
+        items.find((item) => item.id === 'session-failed:other'),
+      ).not.toHaveProperty('earlierFailureCount');
+    });
+
+    test('a superseded failure whose conversation carried on is not attention', async () => {
+      const service = makeService({
+        sessions: [
+          baseSession({
+            threadId: 'thread-old',
+            conversationId: 'conv',
+            currentSessionId: 'thread-new',
+            lifecycleState: 'failed',
+            blockedReason: 'Engine exited with code 1',
+          }),
+          baseSession({
+            threadId: 'thread-new',
+            conversationId: 'conv',
+            currentSessionId: 'thread-new',
+            lifecycleState: 'completed',
+          }),
+        ],
+      });
+
+      const result = await service.list();
+
+      expect(
+        result.items.filter((item) => item.kind === 'session-failed'),
+      ).toEqual([]);
+      expect(result.pendingCount).toBe(0);
+    });
+
+    test('a failure with no readable current Session stays its own item', async () => {
+      const service = makeService({
+        sessions: [
+          baseSession({
+            threadId: 'thread-alone',
+            conversationId: 'conv',
+            lifecycleState: 'failed',
+            blockedReason: 'Engine exited with code 1',
+          }),
+        ],
+      });
+
+      const [item] = (await service.list()).items;
+
+      expect(item).toMatchObject({ id: 'session-failed:thread-alone' });
+      expect(item).not.toHaveProperty('earlierFailureCount');
+    });
+
     test('a failed session with no open request projects a session-failed item', async () => {
       const service = makeService({
         sessions: [
@@ -2695,26 +2860,57 @@ describe('device pairing requests need attention (#765 D5)', () => {
   test('a pending, unexpired request projects an actionable attention item', async () => {
     const projection = makeService({ pairingRequests: [pairingRequest()] });
 
-    const result = await projection.list();
+    const result = await projection.list(undefined, {
+      mayDecidePairingRequests: true,
+    });
     expect(result.pendingCount).toBe(1);
     expect(result.items).toEqual([
       {
         id: 'device-pairing:pair-req-1',
         kind: 'device-pairing',
-        title: 'A device is asking to pair',
+        title: 'A device is asking to connect',
         body: 'Test Phone is waiting for approval on this Station.',
         createdAt: new Date(requestNow - 1_000).toISOString(),
         updatedAt: new Date(requestNow - 1_000).toISOString(),
         deviceName: 'Test Phone',
         // What it asks for, so the review dialog can show and limit it.
         requestedScope: 'orchestration:read',
-        // No viewer capability supplied — an unknown caller fails closed:
-        // the projection must never claim decidability nothing derived.
-        viewerCanDecide: false,
+        requestKind: 'device',
+        viewerCanDecide: true,
+        viewerCanApprove: true,
+        viewerCanDeny: true,
         openHref: '/notifications?pairing=pair-req-1',
         source: { requestId: 'pair-req-1' },
       },
     ]);
+  });
+
+  test('an unknown caller fails closed: the request is there, but not whose or what it asks for', async () => {
+    const projection = makeService({
+      pairingRequests: [
+        pairingRequest({ deviceName: 'Casey’s Phone', scope: 'coding:exec' }),
+      ],
+    });
+
+    const result = await projection.list();
+    expect(result.items).toEqual([
+      {
+        id: 'device-pairing:pair-req-1',
+        kind: 'device-pairing',
+        title: 'A device is asking to connect',
+        body: 'A device is waiting for approval on this Station.',
+        createdAt: new Date(requestNow - 1_000).toISOString(),
+        updatedAt: new Date(requestNow - 1_000).toISOString(),
+        deviceName: 'A device',
+        viewerCanDecide: false,
+        viewerCanApprove: false,
+        viewerCanDeny: false,
+        openHref: '/notifications?pairing=pair-req-1',
+        source: { requestId: 'pair-req-1' },
+      },
+    ]);
+    expect(JSON.stringify(result)).not.toContain('Casey');
+    expect(JSON.stringify(result)).not.toContain('coding:exec');
   });
 
   test('account-bound requests expose only a generic handoff, not the candidate identity', async () => {
@@ -2765,8 +2961,10 @@ describe('device pairing requests need attention (#765 D5)', () => {
       expect.objectContaining({
         kind: 'device-pairing',
         viewerCanDecide: false,
+        deviceName: 'A device',
       }),
     ]);
+    expect(JSON.stringify(bystander)).not.toContain('Test Phone');
   });
 
   test('confirmed, denied, and expired requests project nothing', async () => {
@@ -3706,7 +3904,7 @@ describe('versioned attention snooze', () => {
       stationSetupRequirement: {
         agentSlug: 'station',
         agentName: 'Station',
-        reason: 'Configure a model connection',
+        reason: 'Configure a provider',
       },
     });
     const item = (await service.list()).items[0]!;

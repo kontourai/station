@@ -1,0 +1,7 @@
+{
+  "revision": "221049690c94a6bc1b41836ee9c4457383a5f75e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive composer after replacing the file mention breakpoint with the shared touch-target token. File mention options use the global touch floor through their body portal and retain the 40px desktop minimum. Mention chips and reference picker options retain their separate 44px sizing. The Chats container query and all measured narrow toolbar cases still pass.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

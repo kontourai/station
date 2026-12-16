@@ -55,6 +55,12 @@ import {
   MEDIA_UPLOAD_POLICIES,
   mediaUploadPolicy,
 } from '@kontourai/station-contracts/walkthrough';
+import {
+  activeLocalApiBase,
+  PUBLISH_ACTIVE_LOCAL_ENV,
+  publishActiveLocalStation,
+  removeOwnedActiveLocalStation,
+} from '@kontourai/station-shared/active-local-station';
 import { readGitHeadSha, resolveGitInfo } from '@kontourai/station-shared/git';
 import {
   configureHttpKeepAlive,
@@ -87,7 +93,10 @@ import {
   lookupProcessBirthFingerprint,
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
-import { liteTelemetryNoticeText } from '@kontourai/station-shared/product-telemetry';
+import {
+  liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
+} from '@kontourai/station-shared/product-telemetry';
 import { spawnedStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
 import {
@@ -128,10 +137,6 @@ import {
   windowsSystemUtilityPath,
 } from '@kontourai/station-shared/windows-path-trust';
 import { WORKLOAD_HOST_BUNDLE_NAME } from '@kontourai/station-supervisor/protocol';
-import {
-  publishActiveLocalStation,
-  removeOwnedActiveLocalStation,
-} from './active-local-station.js';
 import { isLoopbackHost, planWatchChildren } from './dev-watch.js';
 import {
   CWD,
@@ -204,6 +209,7 @@ import {
 } from './supervisor-launch.js';
 import { terminalSafeText } from './terminal-safe.js';
 import {
+  UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './ui-proxy-prefixes.js';
@@ -246,20 +252,7 @@ export const UI_MIME_TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-export { UI_PROXY_BACKEND_PREFIXES };
-
-/**
- * Backend-owned HTML documents that must not be replaced by the SPA fallback.
- * Keep this list narrow: ordinary Station routes remain client-side deep links.
- *
- * station#3677 RETIRED the only entry (`/api/plugins/host-approvals`): the
- * host-approval review page moved off the main origin onto the dedicated
- * consent listener (its own port — a URL that never traverses this proxy),
- * and the old same-origin review/approve routes were removed rather than
- * left as a fallback. The plumbing stays so the next backend-owned document
- * has a declared seam instead of an ad-hoc bypass.
- */
-export const UI_PROXY_BACKEND_NAVIGATION_PREFIXES: string[] = [];
+export { UI_PROXY_BACKEND_NAVIGATION_PREFIXES, UI_PROXY_BACKEND_PREFIXES };
 
 interface UiServerDeps {
   http: typeof import('node:http');
@@ -1658,6 +1651,7 @@ interface InstanceSelector {
 }
 
 export interface StartOptions extends InstanceSelector {
+  safeMode?: boolean;
   /** Extra pairing-trust origins merged into ALLOWED_ORIGINS (#1672). */
   allowedOrigins?: string[];
   build?: boolean;
@@ -2832,21 +2826,25 @@ export function homeFlag(
 }
 
 /**
- * The stop command a start prints. A prebuilt archive keeps an instance's
- * record in the Station root its home belongs to (#2675), so for any home but
- * the default the command names it; a bare `station stop` would search the
- * default home's root. A source checkout's records do not depend on the home.
+ * The home selector a start banner prints beside `--instance`: nothing for the
+ * default home, otherwise the home this start used. The Open line and the Stop
+ * line both take it from here, so a command copied from either selects the same
+ * Station.
  */
+function renderHomeSelector(
+  projectHome: string,
+  homeSource: LifecycleHomeSource,
+): string {
+  return homeSource === 'default' ? '' : homeFlag(projectHome);
+}
+
+/** The stop command a start prints: same selectors as its open command. */
 function renderStopCommand(
   instanceId: string,
   projectHome: string,
   homeSource: LifecycleHomeSource,
 ): string {
-  const home =
-    LIFECYCLE_CODE_ROOT.kind === 'prebuilt-archive' && homeSource !== 'default'
-      ? homeFlag(projectHome)
-      : '';
-  return `station stop${home} --instance=${instanceId}`;
+  return `station stop${renderHomeSelector(projectHome, homeSource)} --instance=${instanceId}`;
 }
 
 /**
@@ -2972,16 +2970,14 @@ function hostForUrl(host: string): string {
   return isIP(probeHost) === 6 ? `[${probeHost}]` : probeHost;
 }
 
-function activeLocalApiBase(
-  host: string,
-  serverPort: number,
-): string | undefined {
-  if (host === '0.0.0.0') return `http://127.0.0.1:${serverPort}`;
-  if (host === '::') return `http://[::1]:${serverPort}`;
-  if (host === '::1' || host.startsWith('127.')) {
-    return `http://${hostForUrl(host)}:${serverPort}`;
-  }
-  return `http://127.0.0.1:${serverPort}`;
+/** Whether a listener bound to `host` answers on a loopback address. */
+function listensOnLoopback(host: string): boolean {
+  return (
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1' ||
+    host.startsWith('127.')
+  );
 }
 
 function getReservedPorts(
@@ -5316,6 +5312,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     STATION_INSTANCE_ID: instanceId,
     STATION_INSTANCE_STATE_PATH: statePath,
     STATION_HOST: host,
+    STATION_SHELL_SAFE_MODE: opts.safeMode ? '1' : '0',
     // The sibling UI listener's port. The server never binds it, but a
     // `tailscale serve` mapping published for this Station usually targets
     // the UI proxy rather than the API, so the API needs it to recognise
@@ -5352,6 +5349,9 @@ export async function start(opts: StartOptions = {}): Promise<void> {
   // desktop terminal must still log to its stdout log file (#2327).
   delete serverEnv.STATION_STDOUT_LOGS;
   delete serverEnv.STATION_STDOUT_HANDSHAKE;
+  // The desktop asks its sidecar to publish its own discovery record; this
+  // launcher publishes for the process it starts (below) instead.
+  delete serverEnv[PUBLISH_ACTIVE_LOCAL_ENV];
   const internalApiToken = randomBytes(32).toString('base64url');
   const uiBootstrapToken = randomBytes(32).toString('base64url');
   serverEnv.STATION_INTERNAL_API_TOKEN = internalApiToken;
@@ -5702,6 +5702,18 @@ export async function start(opts: StartOptions = {}): Promise<void> {
       )
     ) {
       let hasSavedChoices = false;
+      // A usage-sharing choice that did not finish is undone by the server on
+      // its next start, so what it saved does not count as a choice yet: while
+      // its journal stands (anything but a clear absence) the notice is
+      // printed. The server's own stderr goes to the instance log, never to
+      // this terminal.
+      let choiceUnfinished = false;
+      try {
+        statSync(join(projectHome, 'config', 'telemetry-consent-pending.json'));
+        choiceUnfinished = true;
+      } catch (error) {
+        choiceUnfinished = (error as NodeJS.ErrnoException)?.code !== 'ENOENT';
+      }
       try {
         const config = JSON.parse(
           readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
@@ -5710,10 +5722,27 @@ export async function start(opts: StartOptions = {}): Promise<void> {
           (config.telemetryTier?.kontour !== undefined &&
             config.telemetryTier?.operator !== undefined) ||
           typeof config.telemetryEnabled === 'boolean';
+        if (choiceUnfinished) hasSavedChoices = false;
       } catch {
         // The running server also reports outstanding choices in its log.
       }
-      if (!hasSavedChoices) console.error(liteTelemetryNoticeText());
+      if (!hasSavedChoices) {
+        // A bare `station telemetry confirm` names no Station and is refused
+        // (`authentication_required`) from a terminal that never paired with
+        // this one, and `--api-base` alone carries no credential. So the
+        // notice points at the app, and the terminal path is the pair that
+        // works as printed: an IP-literal loopback endpoint (bearer
+        // credentials refuse a bare `localhost`), then the saved Station. A
+        // listener bound only to a non-loopback address cannot be reached on
+        // loopback, so it gets the in-app path alone.
+        console.error(liteTelemetryNoticeText());
+        if (listensOnLoopback(host)) {
+          for (const line of liteTelemetryTerminalLines(
+            activeLocalApiBase(host, serverPort),
+          ))
+            console.error(line);
+        }
+      }
     }
     const activeApiBase = activeLocalApiBase(host, serverPort);
     if (activeApiBase) {
@@ -5748,7 +5777,7 @@ export async function start(opts: StartOptions = {}): Promise<void> {
     // working with no other signal.
     // Same selectors this instance was started with, so the command works as
     // printed (like the "Stop with" line below).
-    const openHome = homeSource === 'default' ? '' : homeFlag(projectHome);
+    const openHome = renderHomeSelector(projectHome, homeSource);
     console.log(
       `            (single-use sign-in link; \`station open --print${openHome} --instance=${instanceId}\` makes a new one)`,
     );

@@ -23,6 +23,7 @@ import {
   STATION_AGENT_ID,
 } from '@kontourai/station-contracts/agent-identity';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
+import { raceWithSignal } from '../utils/bounded-async.js';
 import type { ConfigLoader } from './config-loader.js';
 import {
   canonicalStationHome,
@@ -42,7 +43,7 @@ export interface AgentRegistry {
   engineConnections: Array<{
     id: EngineConnectionId;
     source?:
-      | { kind: 'native' }
+      | { kind: 'native'; addedBy?: 'station' }
       | { kind: 'user-acp' }
       | { kind: 'plugin-acp'; plugin: string };
   }>;
@@ -403,7 +404,9 @@ export async function loadOrCreateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
-  await ensureStationHomeSchema(homeDir);
+  // The recheck read's ceiling cannot bound a synchronous wait on the home
+  // schema lock taken inside this call (#5842).
+  await raceWithSignal(ensureStationHomeSchema(homeDir), signal);
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {
     signal?.throwIfAborted();
     const signature = await registrySignature(homeDir);
@@ -497,6 +500,29 @@ interface RegisterEngineConnectionOptions {
    *   DeclinedEngineConnectionError.
    */
   onDeclined?: 'clear' | 'abort';
+  requireExplicitAdd?: boolean;
+}
+
+/**
+ * Everything about an identity that can refuse its registration without
+ * reading the registry: the retired and reserved ids, and an Agent that
+ * already owns the id. A caller that persists settings for the identity runs
+ * this first, so a refusal never leaves those settings behind.
+ */
+export async function assertEngineConnectionRegistrable(
+  configLoader: ConfigLoader,
+  id: EngineConnectionId,
+): Promise<void> {
+  assertCustomAgentIdentity(id);
+  if (id === 'station') throw new ReservedStationIdentityError();
+  // A matching persisted definition is the desired materialized form. An
+  // unrelated record using this id remains a collision.
+  if (await configLoader.agentExists(String(id))) {
+    const existing = await configLoader.loadAgent(String(id));
+    if (existing.execution?.agentConnectionId !== id) {
+      throw new DefaultAgentMutationError(String(id));
+    }
+  }
 }
 
 async function registerEngineConnectionDetailed(
@@ -506,18 +532,9 @@ async function registerEngineConnectionDetailed(
     kind: 'native',
   },
   options: RegisterEngineConnectionOptions = {},
-): Promise<{ registry: AgentRegistry; created: boolean }> {
-  assertCustomAgentIdentity(id);
+): Promise<{ registry: AgentRegistry; created: boolean; requiresAdd?: true }> {
+  await assertEngineConnectionRegistrable(configLoader, id);
   const connectionId = id;
-  if (connectionId === 'station') throw new ReservedStationIdentityError();
-  // A matching persisted definition is the desired materialized form. An
-  // unrelated record using this id remains a collision.
-  if (await configLoader.agentExists(String(connectionId))) {
-    const existing = await configLoader.loadAgent(String(connectionId));
-    if (existing.execution?.agentConnectionId !== connectionId) {
-      throw new DefaultAgentMutationError(String(connectionId));
-    }
-  }
 
   const onDeclined = options.onDeclined ?? 'clear';
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {
@@ -535,33 +552,49 @@ async function registerEngineConnectionDetailed(
     const existing = current.engineConnections.find(
       (item) => item.id === connectionId,
     );
+    const existingSource = existing?.source ?? { kind: 'native' as const };
     if (existing) {
       if (
-        JSON.stringify(existing.source ?? { kind: 'native' }) !==
-        JSON.stringify(source)
+        existingSource.kind !== source.kind ||
+        (existingSource.kind === 'plugin-acp' &&
+          source.kind === 'plugin-acp' &&
+          existingSource.plugin !== source.plugin)
       ) {
         throw new EngineConnectionBindingCollisionError(id);
       }
-      return { registry: current, created: false };
+      const explicitlyAdded =
+        onDeclined === 'clear' &&
+        existingSource.kind === 'native' &&
+        existingSource.addedBy === 'station' &&
+        source.kind === 'native' &&
+        source.addedBy === undefined;
+      if (!explicitlyAdded) return { registry: current, created: false };
     }
+    if (!existing && options.requireExplicitAdd)
+      return { registry: current, created: false, requiresAdd: true };
     try {
       const registry = await updateAgentRegistry(
         configLoader,
         current.revision,
         (value) => ({
           ...value,
-          engineConnections: [
-            ...value.engineConnections,
-            { id: connectionId, source },
-          ],
-          defaultAgents: [
-            ...value.defaultAgents,
-            {
-              id: agentId(connectionId),
-              kind: 'engine-connection',
-              engineConnectionId: connectionId,
-            },
-          ],
+          engineConnections: existing
+            ? value.engineConnections.map((connection) =>
+                connection.id === connectionId
+                  ? { ...connection, source }
+                  : connection,
+              )
+            : [...value.engineConnections, { id: connectionId, source }],
+          defaultAgents: existing
+            ? value.defaultAgents
+            : [
+                ...value.defaultAgents,
+                {
+                  id: agentId(connectionId),
+                  kind: 'engine-connection',
+                  engineConnectionId: connectionId,
+                },
+              ],
           ...(value.declinedEngineConnections?.includes(String(connectionId))
             ? {
                 declinedEngineConnections:
@@ -573,7 +606,7 @@ async function registerEngineConnectionDetailed(
         }),
         options.signal,
       );
-      return { registry, created: true };
+      return { registry, created: !existing };
     } catch (error) {
       if (error instanceof AgentRegistryConflictError) continue;
       throw error;
@@ -592,6 +625,7 @@ export type NativeEngineAdoptionOutcome =
   | 'adopted'
   | 'exists'
   | 'declined'
+  | 'found'
   | 'agent-collision'
   /**
    * The id is already registered as a DIFFERENT connection — a user's ACP
@@ -613,18 +647,19 @@ export async function adoptNativeEngineConnection(
   configLoader: ConfigLoader,
   id: string,
   signal?: AbortSignal,
+  requireExplicitAdd = false,
 ): Promise<NativeEngineAdoptionOutcome> {
   try {
     // The decline/exists checks live INSIDE the registration CAS snapshot:
     // a pre-check here would be stale the moment a concurrent removal
     // records a decline (archive#1575 review HIGH).
-    const { created } = await registerEngineConnectionDetailed(
+    const { created, requiresAdd } = await registerEngineConnectionDetailed(
       configLoader,
       engineConnectionId(id),
-      { kind: 'native' },
-      { onDeclined: 'abort', signal },
+      { kind: 'native', addedBy: 'station' },
+      { onDeclined: 'abort', signal, requireExplicitAdd },
     );
-    return created ? 'adopted' : 'exists';
+    return requiresAdd ? 'found' : created ? 'adopted' : 'exists';
   } catch (error) {
     if (error instanceof DeclinedEngineConnectionError) return 'declined';
     if (error instanceof DefaultAgentMutationError) return 'agent-collision';

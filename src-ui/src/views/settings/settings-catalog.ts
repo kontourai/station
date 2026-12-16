@@ -22,8 +22,6 @@ export type SettingsSectionId =
   | 'browser-devices'
   // #1973: machines this Station runs simulators and emulators on over SSH.
   | 'device-hosts'
-  // #3557: people with devices tied to them, their Station group and tokens.
-  | 'people'
   | 'host-runtime'
   | 'sources'
   | 'telemetry'
@@ -57,6 +55,7 @@ export interface SettingsCatalogEntry {
   title: string;
   section: SettingsSectionId;
   keywords?: readonly string[];
+  synonyms?: readonly string[];
   help?: string;
   /** English-only discovery terms; stable across the render locale. */
   searchKeywords?: readonly string[];
@@ -87,7 +86,14 @@ export interface SettingsCatalogEntry {
     | 'operator'
     | 'developer'
     | 'experimental-trust'
-    | 'experimental-station-routes';
+    | 'experimental-station-routes'
+    | 'chat-workspace';
+  /**
+   * Also shown only with Developer tools on, whatever `conditional` says. For
+   * a target that needs two facts at once (the operator, and the developer
+   * switch), which one `conditional` cannot say.
+   */
+  requiresDeveloperTools?: true;
 }
 
 /**
@@ -106,17 +112,38 @@ export interface SettingsCatalogEntry {
 export type SettingsNavGroup = 'this-station' | 'control' | 'you' | 'knowledge';
 
 export const SETTINGS_SECTIONS = [
-  { id: 'account-preferences', title: 'Your account', group: 'you' },
-  { id: 'system', title: 'System', group: 'this-station' },
+  {
+    id: 'account-preferences',
+    title: 'Your account',
+    group: 'you',
+    synonyms: ['profile', 'personal defaults', 'sign-in'],
+  },
+  {
+    id: 'system',
+    title: 'System',
+    group: 'this-station',
+    synonyms: ['backup', 'restore', 'reset'],
+  },
   // archive#3313 (IA option A): the retired standalone Feature Previews view,
   // as a Station-scope section (previews persist on the Station).
-  { id: 'feature-previews', title: 'Feature previews', group: 'this-station' },
-  { id: 'answer-shares', title: 'Shared answers', group: 'this-station' },
+  {
+    id: 'feature-previews',
+    title: 'Feature previews',
+    group: 'this-station',
+    synonyms: ['beta', 'experiments', 'early access'],
+  },
+  {
+    id: 'answer-shares',
+    title: 'Shared answers',
+    group: 'this-station',
+    synonyms: ['published replies', 'public links'],
+  },
   // #4513: operator-only, like shared answers; the routes gate it.
   {
     id: 'github-automations',
     title: 'GitHub automations',
     group: 'this-station',
+    synonyms: ['triggers', 'github rules'],
   },
   // #2067: which installed plugins each paired person can see. Station scope
   // because the grants live on this Station; operator-only, gated by the
@@ -125,18 +152,36 @@ export const SETTINGS_SECTIONS = [
     id: 'plugin-visibility',
     title: 'Plugin visibility',
     group: 'this-station',
+    synonyms: ['extension access', 'plugin access'],
   },
   // Configuration the Browser and Device panes keep out of their chrome.
-  { id: 'browser-devices', title: 'Browser & devices', group: 'this-station' },
+  {
+    id: 'browser-devices',
+    title: 'Browser & devices',
+    group: 'this-station',
+    synonyms: ['simulator', 'emulator', 'web browser'],
+  },
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
-  { id: 'device-hosts', title: 'Device hosts', group: 'this-station' },
-  // #3557: operator-only, like device hosts: the groups and every person's
-  // tokens live on this Station, and only its operator changes them.
-  { id: 'people', title: 'People', group: 'this-station' },
-  { id: 'host-runtime', title: 'Host options', group: 'this-station' },
+  {
+    id: 'device-hosts',
+    title: 'Device hosts',
+    group: 'this-station',
+    synonyms: ['ssh', 'remote simulator'],
+  },
+  {
+    id: 'host-runtime',
+    title: 'Host options',
+    group: 'this-station',
+    synonyms: ['runtime', 'environment', 'shell'],
+  },
   // #2182: where this Station gets agents, skills, plugins and layouts from.
-  { id: 'sources', title: 'Sources', group: 'this-station' },
+  {
+    id: 'sources',
+    title: 'Sources',
+    group: 'this-station',
+    synonyms: ['catalog', 'registry', 'repositories'],
+  },
   // #2182: whether anything is sent, and whether there is anywhere to send
   // it. The disclosure card that lists what a payload contains moved here
   // with the toggle that decides it.
@@ -144,46 +189,120 @@ export const SETTINGS_SECTIONS = [
   // the two were the same words, so the nav offered a destination whose only
   // apparent content was itself, and the card's heading restated its first
   // row. The id stays `telemetry`.
-  { id: 'telemetry', title: 'Privacy & sharing', group: 'this-station' },
-  { id: 'diagnostics', title: 'Diagnostics', group: 'this-station' },
-  // #2182: what agents may do without asking. Two rows, and that is the
-  // whole of it today — the epic's other permissions ideas have no consumer
-  // yet, and a section padded to look substantial would be the same lie as
-  // the card this one came out of.
-  { id: 'permissions', title: 'Permissions', group: 'control' },
-  { id: 'agent-runs', title: 'Agent runs', group: 'control' },
-  { id: 'appearance', title: 'Appearance', group: 'you' },
+  {
+    id: 'telemetry',
+    title: 'Privacy & sharing',
+    group: 'this-station',
+    synonyms: ['analytics', 'data collection', 'privacy'],
+  },
+  {
+    id: 'diagnostics',
+    title: 'Diagnostics',
+    group: 'this-station',
+    synonyms: ['troubleshoot', 'health', 'logs'],
+  },
+  {
+    id: 'permissions',
+    title: 'Permissions and safety',
+    group: 'control',
+    synonyms: [
+      'sandbox',
+      'approval policy',
+      'allowed commands',
+      'network access',
+    ],
+  },
+  {
+    id: 'agent-runs',
+    title: 'Agent runs',
+    group: 'control',
+    synonyms: ['execution defaults', 'model defaults'],
+  },
+  {
+    id: 'appearance',
+    title: 'Appearance',
+    group: 'you',
+    synonyms: ['theme', 'colors', 'dark mode'],
+  },
   // #2144 decision 2: chat behaviour is per-device, so it sits beside the
   // other choices this device makes for the person using it.
-  { id: 'chat', title: 'Chat', group: 'you' },
+  {
+    id: 'chat',
+    title: 'Chat',
+    group: 'you',
+    synonyms: ['conversation', 'composer', 'transcript'],
+  },
   {
     id: 'keyboard-shortcuts',
     title: 'Keyboard shortcuts',
     group: 'you',
+    synonyms: ['hotkeys', 'key bindings'],
   },
-  { id: 'notifications', title: 'Notifications', group: 'you' },
+  {
+    id: 'notifications',
+    title: 'Notifications',
+    group: 'you',
+    synonyms: ['bell', 'alerts', 'inbox'],
+  },
   // #2182: "Voice & Features" was two nouns because the section held one
   // thing that was not voice — mobile pairing. "Features" named no category
   // a reader could predict; it named the leftovers.
-  { id: 'voice', title: 'Voice', group: 'you' },
+  {
+    id: 'voice',
+    title: 'Voice',
+    group: 'you',
+    synonyms: ['dictation', 'speech', 'microphone'],
+  },
   // #2182: reaching this Station from a phone. It was the one non-voice row
   // of "Voice & Features", which is what made "Features" necessary.
-  { id: 'pairing', title: 'Pairing', group: 'you' },
-  { id: 'station-routes', title: 'Routes', group: 'you' },
+  {
+    id: 'pairing',
+    title: 'Pairing',
+    group: 'you',
+    synonyms: ['connect device', 'qr code', 'devices with access'],
+  },
+  {
+    id: 'station-routes',
+    title: 'Routes',
+    group: 'you',
+    synonyms: ['station address', 'https', 'endpoints'],
+  },
   // archive#3313: gates the Developer surface's sidebar/palette entries on
   // this device (a device setting — see contracts' developerToolsEnabled).
-  { id: 'developer-tools', title: 'Developer tools', group: 'you' },
+  {
+    id: 'developer-tools',
+    title: 'Developer tools',
+    group: 'you',
+    synonyms: ['debugging', 'developer mode'],
+  },
   // #2144 decision 5: Knowledge keeps a group of its own this slice.
   // What this installed app is, and the notices a store release must carry.
-  { id: 'about', title: 'About Station', group: 'you' },
-  { id: 'knowledge', title: 'My knowledge store', group: 'knowledge' },
+  {
+    id: 'about',
+    title: 'About Station',
+    group: 'you',
+    synonyms: ['version', 'license', 'legal'],
+  },
+  {
+    id: 'knowledge',
+    title: 'Your knowledge',
+    group: 'knowledge',
+    synonyms: ['memory', 'personal notes'],
+  },
 ] as const satisfies readonly {
   id: SettingsSectionId;
   title: string;
   group: SettingsNavGroup;
+  synonyms: readonly string[];
 }[];
 
 const SETTINGS_CATALOG_SOURCE = [
+  {
+    id: 'account-status',
+    title: 'Account status',
+    section: 'account-preferences',
+    keywords: ['sign in', 'account', 'sync'],
+  },
   {
     id: 'account-preference-sync',
     title: 'Import previous preferences',
@@ -196,6 +315,13 @@ const SETTINGS_CATALOG_SOURCE = [
     help: 'Choose how messages are sent during a running turn.',
     section: 'account-preferences',
     keywords: ['chat', 'send', 'queue', 'steer', 'follow-up'],
+  },
+  {
+    id: 'about-you',
+    title: 'About you',
+    help: 'Optional. Added to the context of chats on Station’s own engine.',
+    section: 'account-preferences',
+    keywords: ['profile', 'role', 'technical detail', 'comfort', 'context'],
   },
   {
     id: 'personal-all-engines-approval',
@@ -250,6 +376,13 @@ const SETTINGS_CATALOG_SOURCE = [
     conditional: 'desktop',
   },
   {
+    id: 'station-name',
+    title: 'Station name',
+    section: 'system',
+    keywords: ['rename', 'name', 'computer name', 'station page'],
+    configKeys: ['stationName'],
+  },
+  {
     id: 'show-release-notes',
     title: 'Show changelog after updates',
     section: 'system',
@@ -285,8 +418,19 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'local-accounts',
     title: 'Accounts and sign-in',
     section: 'system',
-    help: 'Manage who can sign in to this Station when local accounts are enabled.',
-    keywords: ['local accounts', 'sign-in', 'login', 'account administration'],
+    help: 'Set up sign-in for invited people and manage their accounts.',
+    keywords: [
+      'local accounts',
+      'sign-in',
+      'login',
+      'account administration',
+      'username and password',
+      'social login',
+      'passkey',
+      'OpenID Connect',
+      'OIDC',
+      'Project sharing',
+    ],
   },
   {
     id: 'backup-restore',
@@ -319,6 +463,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['developer', 'logs', 'telemetry', 'debug', 'advanced'],
 
     configKeys: ['developerToolsEnabled'],
+  },
+  {
+    id: 'experimental-account',
+    title: 'Account and usage preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    configKeys: ['experimentalAccountEnabled', 'accountDisplay'],
   },
   {
     id: 'experimental-flow',
@@ -372,6 +523,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['experimentalInboxRowActionsEnabled'],
   },
   {
+    id: 'experimental-linked-pull-requests',
+    title: 'Linked pull requests preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    keywords: ['pull request', 'PR', 'search'],
+    configKeys: ['experimentalLinkedPullRequestsEnabled'],
+  },
+  {
     id: 'shared-answers',
     title: 'Shared answers',
     section: 'answer-shares',
@@ -402,21 +561,20 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'device-setup',
     title: 'Device setup',
     section: 'browser-devices',
+    // Hidden for the first release: shown only with Developer tools on.
+    conditional: 'developer',
     keywords: ['simulator emulator hub agent device access share project'],
   },
   {
     id: 'device-hosts',
     title: 'Device hosts',
     section: 'device-hosts',
+    // The operator's own tool, and hidden for the first release: shown only to
+    // the operator and only with Developer tools on. The routes behind it
+    // still refuse anyone else.
+    conditional: 'operator',
+    requiresDeveloperTools: true,
     keywords: ['ssh remote simulator emulator'],
-    conditional: 'operator',
-  },
-  {
-    id: 'people',
-    title: 'People',
-    section: 'people',
-    keywords: ['groups admin member tokens access people personal'],
-    conditional: 'operator',
   },
   {
     id: 'host-runtime',
@@ -497,6 +655,8 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'device-helper-url',
     title: 'Device helper URL',
     section: 'host-runtime',
+    // Hidden for the first release: shown only with Developer tools on.
+    conditional: 'developer',
     keywords: ['device helper simulator emulator mobile capture'],
     configKeys: ['mobileDeviceHubUrl'],
   },
@@ -626,17 +786,23 @@ const SETTINGS_CATALOG_SOURCE = [
   // screener rather than a fallback, which is why the Control group's caption
   // has to name both kinds of rule.
   {
+    id: 'default-approval-mode',
+    synonyms: ['execution policy', 'sandbox rules'],
+    title: 'Default approval mode',
+    section: 'permissions',
+    keywords: [
+      'approval',
+      'permissions and safety',
+      'auto approve',
+      'ask first',
+    ],
+    configKeys: ['defaultApprovalMode'],
+  },
+  {
     id: 'approval-guardian',
     title: 'Approval guardian',
     section: 'permissions',
     configKeys: ['approvalGuardian'],
-  },
-  {
-    id: 'default-approval-mode',
-    title: 'Default approval mode',
-    section: 'permissions',
-    keywords: ['approval', 'permissions', 'auto approve', 'ask first'],
-    configKeys: ['defaultApprovalMode'],
   },
   {
     id: 'default-model',
@@ -780,6 +946,22 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['defaultChatFontSize'],
   },
   {
+    id: 'chat-return-behavior',
+    title: 'Return in chat',
+    section: 'chat',
+    conditional: 'chat-workspace',
+    keywords: ['enter key', 'send message', 'newline'],
+    configKeys: ['chatReturnBehavior'],
+  },
+  {
+    id: 'reply-signature',
+    title: 'Reply signature',
+    section: 'chat',
+    conditional: 'chat-workspace',
+    keywords: ['reply fields'],
+    configKeys: ['replySignature'],
+  },
+  {
     id: 'model-picker-preferences',
     title: 'Model picker preferences',
     section: 'chat',
@@ -828,6 +1010,20 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatShowToolDetails'],
   },
   {
+    id: 'show-estimated-costs',
+    title: 'Show estimated costs',
+    section: 'chat',
+    keywords: ['usage', 'cost estimates', 'pricing', 'est.'],
+    configKeys: ['showEstimatedCosts'],
+  },
+  {
+    id: 'chat-dock-position',
+    title: 'Dock position',
+    section: 'chat',
+    keywords: ['chat layout', 'layout and panes', 'left', 'right', 'bottom'],
+    configKeys: ['dockSlotPlacement'],
+  },
+  {
     id: 'chat-dock-auto-hide',
     title: 'Auto-hide chat dock',
     section: 'chat',
@@ -869,24 +1065,32 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
     configKeys: ['confirmConversationDelete'],
   },
-  // The theme and accent controls moved to the Appearance page. These two rows
-  // stay, as links there, so Settings search, the palette's Settings targets
-  // and recorded `highlight=theme` / `highlight=accent-color` links still land
-  // on a row that answers them. Each row's `configKeys` is only the key that
-  // row itself writes (Theme's mode toggle, the custom accent). "Use default"
-  // already reset only a row's first account key, so this changes what the
-  // rows claim (scope, search corpus, the key-to-row lookup), not what the
-  // button does. The color-theme keys are found through `searchKeywords`;
-  // nothing looks them up by key (only Station registry rows call
-  // `settingsCatalogEntryForConfigKey`), and they are reset on the Appearance
-  // page by choosing Station.
+  // Theme and accent keep their recorded deep links. Only keys written
+  // by each row belong in configKeys. Other Appearance choices are searchable.
   {
     id: 'theme',
     title: 'Theme',
     section: 'appearance',
     configKeys: ['theme'],
     keywords: ['mode', 'dark', 'light', 'system', 'catppuccin'],
-    searchKeywords: ['color theme', 'flavor', 'palette', 'appearance'],
+    searchKeywords: [
+      'color theme',
+      'flavor',
+      'palette',
+      'appearance',
+      'interface font',
+      'code font',
+      'density',
+      'dark mode',
+      'light mode',
+    ],
+  },
+  {
+    id: 'text-size',
+    title: 'Text size',
+    section: 'appearance',
+    configKeys: ['textSize'],
+    searchKeywords: ['font size', 'larger text', 'smaller text'],
   },
   {
     id: 'haptic-feedback',
@@ -929,6 +1133,14 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'notifications',
     configKeys: ['featureSettings'],
     keywords: ['inbox alerts'],
+    searchKeywords: [
+      'quiet hours',
+      'do not disturb',
+      'notification sounds',
+      'agent notifications',
+      'hide content',
+      'lock screen',
+    ],
   },
   {
     id: 'speech-to-text',
@@ -965,16 +1177,26 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['featureSettings'],
   },
   {
-    id: 'mobile-pairing',
-    title: 'Device pairing',
+    // Devices with access, people and other Stations moved to the Station page;
+    // this row is the way there, and what a search for any of them finds.
+    id: 'station-page',
+    title: 'Station',
     section: 'pairing',
+    keywords: [
+      'people',
+      'pairing',
+      'pair device',
+      'devices',
+      'connect a device',
+      'other stations',
+    ],
     // #3557: a person's own access tokens render in this section.
     searchKeywords: ['access tokens', 'personal access tokens'],
     configKeys: [],
   },
   {
     id: 'lan-discovery',
-    title: 'Discover this Station nearby',
+    title: 'Let nearby devices find this Station',
     section: 'pairing',
     searchKeywords: ['LAN', 'nearby', 'discovery', 'Bonjour'],
     configKeys: ['lanDiscoveryEnabled'],
@@ -997,7 +1219,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'personal-knowledge-store',
-    title: 'My knowledge store',
+    title: 'Your knowledge',
     section: 'knowledge',
     keywords: ['personal project obsidian adapter root vault'],
   },
@@ -1095,7 +1317,11 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',
   'message-context': 'temporary',
-  'mobile-pairing': 'informational',
+  // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
+  // sits on the account preferences page until Settings › Account exists.
+  'about-you': 'station',
+  // A way to the Station page; it writes nothing.
+  'station-page': 'informational',
 };
 
 /**
@@ -1181,10 +1407,10 @@ function scopeForEntry(
   section: SettingsSectionId,
   configKeys: readonly string[] | undefined,
 ): NonNullable<SettingsCatalogEntry['scope']> {
-  if (section === 'account-preferences' || id === 'smooth-answer-reveal')
-    return 'account';
   const override = SETTING_SCOPE_OVERRIDES[id];
   if (override) return override;
+  if (section === 'account-preferences' || id === 'smooth-answer-reveal')
+    return 'account';
   const declaredKey = configKeys?.[0];
   const declared = declaredKey
     ? SCOPE_BY_CONFIG_KEY.get(declaredKey)
@@ -1210,7 +1436,7 @@ export const SETTINGS_CATALOG = SETTINGS_CATALOG_SOURCE.map((entry) => ({
 })) as SettingsCatalogWithScope;
 
 export interface SettingsPaletteCommand {
-  id: `settings:${SettingsCatalogId}`;
+  id: `settings:${SettingsCatalogId}` | `settings:section:${SettingsSectionId}`;
   label: string;
   keywords: readonly string[];
   scope: NonNullable<SettingsCatalogEntry['scope']>;
@@ -1219,7 +1445,7 @@ export interface SettingsPaletteCommand {
   /** Which runtime condition withholds the target, for the honest explanation. */
   unavailableReason?: 'mobile' | 'desktop';
   view: SettingsSectionId;
-  highlight: SettingsCatalogId;
+  highlight?: SettingsCatalogId;
 }
 
 const CATALOG_BY_ID = new Map<string, SettingsCatalogEntry>(
@@ -1269,6 +1495,17 @@ export const OPERATOR_ONLY_SECTION_IDS: ReadonlySet<string> = new Set(
   ),
 );
 
+/**
+ * Operator-only sections that need positive evidence of the operator before
+ * they are offered or mounted: every one but the section that owns the
+ * operator read, which draws its own error and Retry when that read fails. A
+ * refusal (403) and any other failure (500) prove nothing about the caller, so
+ * the rest stay hidden on both.
+ */
+export const OPERATOR_PROOF_SECTION_IDS: ReadonlySet<string> = new Set(
+  [...OPERATOR_ONLY_SECTION_IDS].filter((id) => id !== 'plugin-visibility'),
+);
+
 export function matchingSettingsRows(
   query: string,
   /**
@@ -1282,13 +1519,14 @@ export function matchingSettingsRows(
     developerToolsEnabled?: boolean;
     experimentalTrustEnabled?: boolean;
     experimentalStationRoutesEnabled?: boolean;
+    chatWorkspaceEnabled?: boolean;
   } = {},
 ): readonly SettingsCatalogEntry[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   return SETTINGS_CATALOG.filter((entry) => {
     if (
-      entry.conditional === 'developer' &&
+      (entry.conditional === 'developer' || entry.requiresDeveloperTools) &&
       options.developerToolsEnabled !== true
     )
       return false;
@@ -1301,6 +1539,8 @@ export function matchingSettingsRows(
       entry.conditional === 'experimental-station-routes' &&
       options.experimentalStationRoutesEnabled !== true
     )
+      return false;
+    if (entry.conditional === 'chat-workspace' && !options.chatWorkspaceEnabled)
       return false;
     if (entry.conditional === 'operator' && options.isOperator !== true) {
       return false;
@@ -1320,6 +1560,7 @@ export function matchingSettingsRows(
       entry.help,
       ...(entry.keywords ?? []),
       ...(entry.searchKeywords ?? []),
+      ...(entry.synonyms ?? []),
       ...(entry.configKeys ?? []),
       ...registryText,
     ]
@@ -1337,30 +1578,43 @@ export function matchingSettingsRows(
 export function settingsPaletteCommands(options: {
   isMobile: boolean;
   isDesktop: boolean;
+  includeSections?: boolean;
+  /**
+   * Whether the operator read answered, so this caller is known to be the
+   * operator. Absent reads as not known: a section that needs that proof
+   * (`OPERATOR_PROOF_SECTION_IDS`) is then not offered.
+   */
+  isOperator?: boolean;
   developerToolsEnabled?: boolean;
   experimentalTrustEnabled?: boolean;
   experimentalStationRoutesEnabled?: boolean;
+  chatWorkspaceEnabled?: boolean;
 }): readonly SettingsPaletteCommand[] {
-  // #2067: deliberately NOT filtered by `conditional: 'operator'` here.
+  // #2067: plugin visibility is deliberately NOT filtered by
+  // `conditional: 'operator'` here. Filtering on an operator fact the palette
+  // does not hold removed the entry for EVERYONE including the operator, which
+  // is a capability removal dressed as a fix. So the palette offers it,
+  // exactly as it offers `answer-shares`, which is credential-gated in the
+  // same way. DISCLOSED RESIDUAL: a collaborator who reaches it through the
+  // PALETTE (not the Settings search, which IS filtered —
+  // `matchingSettingsRows`) lands on Settings with a highlight that finds
+  // nothing. A cosmetic no-op carrying no plugin data.
   //
-  // The palette holds no operator fact — it lazily imports this module when
-  // somebody types — and acquiring one would fire a server request per
-  // search. Filtering on an absent fact removed the entry for EVERYONE
-  // including the operator, which is a capability removal dressed as a fix.
-  //
-  // So the palette offers it, exactly as it offers `answer-shares`, which is
-  // credential-gated in the same way. DISCLOSED RESIDUAL: a collaborator who
-  // reaches it through the PALETTE (not the Settings search, which IS
-  // filtered — `matchingSettingsRows`) lands on Settings with a highlight
-  // that finds nothing. A cosmetic no-op carrying no plugin data.
-  return SETTINGS_CATALOG.filter(
+  // A section behind Developer tools is offered only where those are on, and
+  // the palette then asks for the operator read, so it is offered on proof:
+  // `isOperator` (`OPERATOR_PROOF_SECTION_IDS`).
+  const rows = SETTINGS_CATALOG.filter(
     (entry) =>
-      (entry.conditional !== 'developer' ||
+      (!OPERATOR_PROOF_SECTION_IDS.has(entry.section) ||
+        options.isOperator === true) &&
+      (!(entry.conditional === 'developer' || entry.requiresDeveloperTools) ||
         options.developerToolsEnabled === true) &&
       (entry.conditional !== 'experimental-trust' ||
         options.experimentalTrustEnabled === true) &&
       (entry.conditional !== 'experimental-station-routes' ||
-        options.experimentalStationRoutesEnabled === true),
+        options.experimentalStationRoutesEnabled === true) &&
+      (entry.conditional !== 'chat-workspace' ||
+        options.chatWorkspaceEnabled === true),
   ).map((entry) => {
     const unavailable =
       entry.conditional === 'mobile' && !options.isMobile
@@ -1378,6 +1632,7 @@ export function settingsPaletteCommands(options: {
         ...(entry.help ? [entry.help] : []),
         ...(entry.keywords ?? []),
         ...(entry.searchKeywords ?? []),
+        ...(entry.synonyms ?? []),
         ...(entry.configKeys ?? []),
         // The same consequence sentences the Settings search matches on, so
         // the two entry points answer the same query. Labels/descriptions are
@@ -1392,6 +1647,22 @@ export function settingsPaletteCommands(options: {
       scope: entry.scope ?? 'informational',
       view: entry.section,
       highlight: entry.id as SettingsCatalogId,
-    };
+    } satisfies SettingsPaletteCommand;
   });
+  if (!options.includeSections) return rows;
+  const availableSections = new Set(
+    rows.filter((row) => !('unavailable' in row)).map((row) => row.view),
+  );
+  const sections = SETTINGS_SECTIONS.filter(({ id }) =>
+    availableSections.has(id),
+  ).map(
+    ({ id, title, synonyms }): SettingsPaletteCommand => ({
+      id: `settings:section:${id}`,
+      label: title,
+      keywords: [`settings ${title}`, ...synonyms],
+      scope: 'informational',
+      view: id,
+    }),
+  );
+  return [...sections, ...rows];
 }

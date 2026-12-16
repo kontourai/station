@@ -22,6 +22,7 @@ let workspace: string;
 // A deliberately over-broad workspace (more repos than discovery may report).
 let swarm: string;
 const app = createCodingRoutes(new FileTreeService(), {
+  memberCaller: async () => undefined,
   resolveProjectFolder: (slug) =>
     slug === 'w' ? workspace : slug === 'swarm' ? swarm : undefined,
 });

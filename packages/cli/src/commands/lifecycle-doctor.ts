@@ -374,7 +374,7 @@ function buildFixCommands(input: {
   if (input.configuredChatProviderCount === 0) {
     if (input.ollamaReachable) {
       fixes.push({
-        label: 'Save detected Ollama as a model connection',
+        label: 'Save detected Ollama as a provider',
         command:
           'station connections create --data \'{"id":"ollama-local","kind":"model","type":"ollama","name":"Ollama","enabled":true,"capabilities":["llm"],"config":{"baseUrl":"http://127.0.0.1:11434"}}\'',
         reason:
@@ -382,7 +382,7 @@ function buildFixCommands(input: {
       });
     } else if (input.awsConfigured) {
       fixes.push({
-        label: 'Save Bedrock as a model connection',
+        label: 'Save Bedrock as a provider',
         command:
           'station connections create --data \'{"id":"bedrock-default","kind":"model","type":"bedrock","name":"Amazon Bedrock","enabled":true,"capabilities":["llm"],"config":{}}\'',
         reason:
@@ -392,8 +392,7 @@ function buildFixCommands(input: {
       fixes.push({
         label: 'Start a local Ollama runtime',
         command: 'ollama serve',
-        reason:
-          'No chat-capable model connection or local engine was detected.',
+        reason: 'No chat-capable provider or local engine was detected.',
       });
     }
   }
@@ -688,12 +687,12 @@ export async function collectDoctorReport(
           : `Managed identity probe failing with a lifecycle lock present for: ${supervisorWedges.join('; ')}. Remedy per instance: station service start --instance=<id> (kickstart).`,
     },
     {
-      label: 'Configured chat model connections',
+      label: 'Configured chat providers',
       status: enabledLlmProviders.length > 0 ? 'pass' : 'warn',
       detail:
         enabledLlmProviders.length > 0
           ? `${enabledLlmProviders.length} enabled chat-capable connection(s)`
-          : 'No enabled chat-capable model connection saved yet.',
+          : 'No enabled chat-capable provider saved yet.',
     },
     {
       label: 'Ollama',
@@ -804,12 +803,12 @@ export async function collectDoctorReport(
     enabledLlmProviders.length > 0
       ? 'Chat looks reachable. Change the default path in Customize.'
       : ollamaReachable
-        ? 'Ollama is reachable, but no saved model connection exists yet. Add an Ollama connection in Customize → Providers.'
+        ? 'Ollama is reachable, but no saved provider exists yet. Add an Ollama connection in Customize → Providers.'
         : awsConfigured
-          ? 'AWS credentials are available. Add or enable a Bedrock model connection in Customize → Providers.'
+          ? 'AWS credentials are available. Add or enable a Bedrock provider in Customize → Providers.'
           : engineChatReady
-            ? 'Chat can run on a connected engine. Add a model connection in Customize → Providers if you also want Station-managed models.'
-            : 'No chat-capable path is ready yet. Start Ollama locally or add a model connection first.';
+            ? 'Chat can run on a connected engine. Add a provider in Customize → Providers if you also want Station-managed models.'
+            : 'No chat-capable path is ready yet. Start Ollama locally or add a provider first.';
 
   return {
     checks,
@@ -870,17 +869,17 @@ export async function doctor(
     `  Runtime readiness: ${report.runtimeReady ? 'ready' : 'setup needed'}`,
   );
   console.log(
-    `  Effective model connection: ${report.providerState.effective ?? 'none'}`,
+    `  Effective provider: ${report.providerState.effective ?? 'none'}`,
   );
   console.log(
-    `  Configured model connections: ${
+    `  Configured providers: ${
       report.providerState.configured.length > 0
         ? report.providerState.configured.join(', ')
         : 'none'
     }`,
   );
   console.log(
-    `  Detected model connections: ${
+    `  Detected providers: ${
       report.providerState.detected.length > 0
         ? report.providerState.detected.join(', ')
         : 'none'

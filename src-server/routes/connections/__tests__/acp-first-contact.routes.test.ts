@@ -499,9 +499,15 @@ describe('first-contact continuation of a cold engine add', () => {
       });
       const app = asOperator(createACPRoutes(ctx));
 
-      expect(
-        (await json(await app.request('/connections/unregistered'))).data,
-      ).toMatchObject([{ id: 'stub', args: [] }]);
+      expect((await configLoader.loadACPConfig()).connections).toMatchObject([
+        { id: 'stub', args: [] },
+      ]);
+      const response = await app.request('/connections/unregistered');
+      expect(response.status).toBe(200);
+      const { data } = await json(response);
+      expect(data).toMatchObject([{ id: 'stub' }]);
+      expect(data[0]).not.toHaveProperty('args');
+      expect(data[0]).not.toHaveProperty('argsConfigured');
     });
 
     test('a re-check of an id with no saved connection is not found', async () => {

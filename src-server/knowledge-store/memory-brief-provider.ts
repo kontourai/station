@@ -1,7 +1,10 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import type { MemoryReviewService } from './memory-review.js';
+import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
+import type { MemoryWorkspaceCoordinate } from './memory-file-anchors.js';
+import type { MemoryProject, MemoryReviewService } from './memory-review.js';
 import type { MemoryRootManager } from './memory-root.js';
 
 export interface MemoryBriefProviderDeps {
@@ -11,6 +14,11 @@ export interface MemoryBriefProviderDeps {
   /** The person asking, derived from the request, or none. */
   authority: (request: Request) => SessionReadAuthority | undefined;
   isRequestCurrent: (request: Request) => boolean;
+  sessionProject?: (
+    owner: string,
+    sessionId: string,
+  ) => MemoryProject | undefined;
+  sessionAllowsRead?: (owner: string, conversationId: string) => boolean;
   mayReadRoot: (request: Request, root: KnowledgeStoreRoot) => Promise<boolean>;
   guardReadResponse: (
     request: Request,
@@ -39,6 +47,103 @@ export interface MemoryBriefDelivery {
 export interface MemoryBrief extends MemoryBriefDelivery {
   text: string | null;
   entries: number;
+  /** Reopen the root and recheck the reviewed text before committing the turn. */
+  recheck(): Promise<boolean>;
+  /** Synchronous last check inside the actual send, after admission. */
+  isCurrent(): boolean;
+}
+
+export interface MemoryBriefSession {
+  /** Undefined for direct callers. Null when the relay has no recorded owner. */
+  relayOwner?: string | null;
+  conversationId?: string;
+  workspace?: MemoryWorkspaceCoordinate;
+}
+
+type ReadMemoryBrief = (
+  session: MemoryBriefSession,
+) => Promise<MemoryBrief | null>;
+
+interface TurnMemoryRequest {
+  read?: ReadMemoryBrief;
+  sending?: (id: string, owner: string, input: string) => void;
+}
+
+const memoryBriefRequest = new AsyncLocalStorage<TurnMemoryRequest>();
+
+export function markFreshMemoryTurn(id: string, owner: string, input: string) {
+  memoryBriefRequest.getStore()?.sending?.(id, owner, input);
+}
+
+export async function withMemoryBriefRequest<T>(
+  read: ReadMemoryBrief,
+  run: () => Promise<T>,
+  capture?: {
+    sending: NonNullable<TurnMemoryRequest['sending']>;
+    accepted(result: unknown): Promise<void>;
+  },
+): Promise<T> {
+  const turn: TurnMemoryRequest = { read, sending: capture?.sending };
+  let result: T;
+  try {
+    result = await memoryBriefRequest.run(turn, run);
+  } finally {
+    turn.read = undefined;
+    turn.sending = undefined;
+  }
+  try {
+    await capture?.accepted(result);
+  } catch {
+    // The chat was already accepted. A declined proposal must never cause a resend.
+  }
+  return result;
+}
+
+export function pendingExternalMemoryBrief(
+  session: MemoryBriefSession,
+): Promise<MemoryBrief | null> | undefined {
+  return memoryBriefRequest.getStore()?.read?.(session);
+}
+
+export function privateMemoryAccess(
+  deps: Omit<MemoryBriefProviderDeps, 'review'>,
+  request: Request,
+  relayOwner?: string | null,
+) {
+  const isCurrent = () =>
+    deps.enabled() && !request.signal.aborted && deps.isRequestCurrent(request);
+  if (!isCurrent()) return null;
+  const scope = deps.authority(request);
+  if (
+    scope?.mode !== 'personal' ||
+    relayOwner === null ||
+    (relayOwner !== undefined && relayOwner !== scope.userId)
+  )
+    return null;
+  const assertCurrent = () => {
+    if (!isCurrent()) throw new Error('Private memory authority ended.');
+  };
+  return {
+    scope,
+    isCurrent,
+    async read<T>(
+      serve: (
+        scope: SessionReadAuthority,
+        root: KnowledgeStoreRoot,
+        assertCurrent: () => void,
+      ) => Promise<T>,
+    ) {
+      const root = await deps.manager.findRoot(scope, assertCurrent);
+      if (!root || !(await deps.mayReadRoot(request, root))) return null;
+      const result = await serve(scope, root, assertCurrent);
+      const guarded = await deps.guardReadResponse(
+        request,
+        [root],
+        new Response(null, { status: 200 }),
+      );
+      return guarded.ok && isCurrent() ? result : null;
+    },
+  };
 }
 
 export function createMemoryBriefProvider(
@@ -83,21 +188,39 @@ export function createMemoryBriefProvider(
   };
   return async (
     request: Request,
-    session: {
-      relayOwner?: string | null;
-      conversationId?: string;
-    } = {},
+    session: MemoryBriefSession = {},
   ): Promise<MemoryBrief | null> => {
-    if (!deps.enabled()) return null;
-    const scope = deps.authority(request);
-    if (!scope || scope.mode !== 'personal' || !deps.isRequestCurrent(request))
-      return null;
-    // Station's relay carries its own internal identity, which is the local
-    // operator whoever the session belongs to. The brief follows the session's
-    // owner: with no recorded owner, or another person, there is no brief.
-    if (session.relayOwner === null) return null;
-    if (session.relayOwner !== undefined && session.relayOwner !== scope.userId)
-      return null;
+    const access = privateMemoryAccess(deps, request, session.relayOwner);
+    if (!access) return null;
+    const { scope } = access;
+    // A direct chat request can supply a conversation ID in its body. Only
+    // the relay can identify the actual Session receiving Project context.
+    const readProject = () =>
+      session.relayOwner === scope.userId && session.conversationId
+        ? deps.sessionProject?.(scope.userId, session.conversationId)
+        : undefined;
+    const project = readProject();
+    const isCurrent = () => {
+      try {
+        const current = deps.authority(request);
+        const fresh = project && readProject();
+        return (
+          access.isCurrent() &&
+          current?.mode === 'personal' &&
+          current.userId === scope.userId &&
+          (!project ||
+            (fresh?.projectId === project.projectId &&
+              fresh.projectSlug === project.projectSlug)) &&
+          (session.conversationId === undefined ||
+            !deps.sessionAllowsRead ||
+            deps.sessionAllowsRead(scope.userId, session.conversationId) ===
+              true)
+        );
+      } catch {
+        return false;
+      }
+    };
+    if (!isCurrent()) return null;
     const key = session.conversationId
       ? keyOf(scope.userId, session.conversationId)
       : undefined;
@@ -121,35 +244,25 @@ export function createMemoryBriefProvider(
     }
     let handedOff = false;
     try {
-      const assertCurrent = () => {
-        if (
-          !deps.enabled() ||
-          request.signal.aborted ||
-          !deps.isRequestCurrent(request)
-        )
-          throw new Error('Private memory authority ended.');
-      };
-      const root = await deps.manager.findRoot(scope, assertCurrent);
-      if (!root || !(await deps.mayReadRoot(request, root))) return null;
-      const brief = await deps.review.brief(scope, root, assertCurrent);
-      const guarded = await deps.guardReadResponse(
-        request,
-        [root],
-        new Response(null, { status: 200 }),
-      );
-      if (
-        !guarded.ok ||
-        !deps.enabled() ||
-        request.signal.aborted ||
-        !deps.isRequestCurrent(request)
-      )
-        return null;
+      const read = () =>
+        access.read(async (owner, root, assertCurrent) => ({
+          root: knowledgeRootIncarnationKey(root),
+          brief: await deps.review.brief(owner, root, assertCurrent, {
+            sessionProject: project ?? null,
+            workspace: session.workspace,
+          }),
+        }));
+      const initial = await read();
+      if (!initial || !isCurrent()) return null;
+      const { brief } = initial;
       if (!brief.text) {
         if (key) finish(key, owner);
         if (onAbort) request.signal.removeEventListener('abort', onAbort);
         return {
           text: null,
           entries: 0,
+          recheck: async () => false,
+          isCurrent,
           delivered: () => {},
           abandoned: () => {},
         };
@@ -158,6 +271,23 @@ export function createMemoryBriefProvider(
       return {
         text: brief.text,
         entries: brief.entries.length,
+        isCurrent,
+        async recheck() {
+          if (!isCurrent() || (key && reserved.get(key) !== owner))
+            return false;
+          try {
+            const fresh = await read();
+            return (
+              fresh?.root === initial.root &&
+              fresh.brief.text === brief.text &&
+              (!key || reserved.get(key) === owner) &&
+              isCurrent()
+            );
+          } catch {
+            // The chat can proceed without private context.
+            return false;
+          }
+        },
         delivered: () => {
           if (key) finish(key, owner);
           if (onAbort) request.signal.removeEventListener('abort', onAbort);

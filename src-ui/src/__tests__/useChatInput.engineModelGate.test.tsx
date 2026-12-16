@@ -55,6 +55,8 @@ vi.mock('../contexts/ActiveChatsContext', async () => {
     useActiveChatActions: () => ({
       updateChat: activeChatsStore.updateChat.bind(activeChatsStore),
       clearInput: activeChatsStore.clearInput.bind(activeChatsStore),
+      addEphemeralMessage:
+        activeChatsStore.addEphemeralMessage.bind(activeChatsStore),
     }),
     useActiveChatSelector: (
       sessionId: string,
@@ -175,23 +177,34 @@ describe('useChatInput engine capability model gate', () => {
     vi.clearAllMocks();
   });
 
-  test('stages the ACP mode without changing the confirmed session mode', () => {
+  test('stages ACP mode without confirming it or carrying effort across a model reset', () => {
     mockAgent = opencodeAgent;
     activeChatsStore.initChat(SESSION_ID, {
       agentSlug: 'opencode',
       agentName: 'OpenCode',
       title: 'Mode',
     });
-    activeChatsStore.updateChat(SESSION_ID, { currentModeId: 'build' });
+    activeChatsStore.updateChat(SESSION_ID, {
+      currentModeId: 'build',
+      providerOptions: { effort: 'high' },
+    });
     const { result } = renderChatInput({
       runtimeConnection: opencodeConnection,
     });
 
+    const chat = () => activeChatsStore.getSnapshot()[SESSION_ID];
     act(() => result.current.handleAcpSessionModeChange('plan'));
-    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
-      currentModeId: 'build',
-      requestedProviderOptions: { mode: 'plan' },
+    expect(chat()?.currentModeId).toBe('build');
+    expect(chat()?.requestedProviderOptions).toEqual({
+      effort: 'high',
+      mode: 'plan',
     });
+
+    // Until the default model is confirmed, its predecessor's effort is stale.
+    act(() => result.current.handleModelReset());
+    act(() => result.current.handleAcpSessionModeChange('plan'));
+    expect(chat()?.currentModeId).toBe('build');
+    expect(chat()?.requestedProviderOptions).toEqual({ mode: 'plan' });
   });
 
   test('changes and clears a speed tier without retaining the legacy Fast override', () => {
@@ -229,7 +242,7 @@ describe('useChatInput engine capability model gate', () => {
     ).toEqual({ serviceTier: null });
   });
 
-  test('a Station-mode chat backed by a user-named model connection can select models', () => {
+  test('a Station-mode chat backed by a user-named provider can select models', () => {
     mockAgent = null;
     activeChatsStore.initChat(SESSION_ID, {
       agentSlug: 'station',
@@ -259,9 +272,41 @@ describe('useChatInput engine capability model gate', () => {
     const { result } = renderChatInput({
       runtimeConnection: null,
       bindingStatus,
+      availableModels: [
+        { id: 'llama3.2', name: 'Llama 3.2', providerId: 'ollama-local' },
+      ],
     });
     expect(result.current.modelSelectionReason).toBeUndefined();
     expect(result.current.canModelSelect).toBe(true);
+  });
+
+  test('a reopened Station chat can select a model without a saved provider', () => {
+    mockAgent = null;
+    activeChatsStore.initChat(SESSION_ID, {
+      agentSlug: 'station',
+      agentName: 'Station',
+      title: 'Reopened chat',
+    });
+    activeChatsStore.updateChat(SESSION_ID, {
+      conversationId: 'conv-1',
+      executionMode: EXECUTION_MODE.STATION,
+      model: 'scripted-echo',
+    });
+    const availableModels = ['scripted-echo', 'scripted-showcase'].map(
+      (id) => ({
+        id,
+        name: id,
+        providerId: 'ollama-local',
+        providerType: 'ollama',
+      }),
+    );
+    const { result } = renderChatInput({ availableModels });
+    expect(result.current.canModelSelect).toBe(true);
+    act(() => result.current.handleModelSelect(availableModels[1]));
+    expect(activeChatsStore.getSnapshot()[SESSION_ID]).toMatchObject({
+      requestedModel: 'scripted-showcase',
+      providerId: 'ollama-local',
+    });
   });
 
   test.each([
@@ -341,6 +386,7 @@ describe('useChatInput engine capability model gate', () => {
       availableModels: [
         {
           ...bigPickle,
+          providerId: 'ollama-local',
           capabilities: {
             serviceTiers: [{ id: 'ultrafast', name: 'Ultrafast' }],
           },

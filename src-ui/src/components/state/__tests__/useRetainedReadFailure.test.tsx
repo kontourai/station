@@ -25,7 +25,7 @@ function deferred<T>() {
 
 // A real client, not a mocked result: the defect lives in TanStack's own
 // reset of a no-data query to `pending` when a refetch starts.
-function setup() {
+function setup(held = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -43,7 +43,7 @@ function setup() {
           return call.promise;
         },
       });
-      return { query, failure: useRetainedReadFailure(query) };
+      return { query, failure: useRetainedReadFailure(query, { held }) };
     },
     { wrapper },
   );
@@ -56,7 +56,7 @@ describe('useRetainedReadFailure', () => {
     const outage = new TypeError('Failed to fetch');
     await act(async () => calls[0]!.reject(outage));
     await waitFor(() => expect(view.result.current.query.isError).toBe(true));
-    expect(view.result.current.failure).toEqual({
+    expect(view.result.current.failure).toMatchObject({
       error: outage,
       retrying: false,
     });
@@ -68,7 +68,7 @@ describe('useRetainedReadFailure', () => {
     // state that used to replace the error card with a skeleton.
     expect(view.result.current.query.isLoading).toBe(true);
     expect(view.result.current.query.error).toBeNull();
-    expect(view.result.current.failure).toEqual({
+    expect(view.result.current.failure).toMatchObject({
       error: outage,
       retrying: true,
     });
@@ -76,7 +76,7 @@ describe('useRetainedReadFailure', () => {
     const second = new TypeError('Load failed');
     await act(async () => calls[1]!.reject(second));
     await waitFor(() =>
-      expect(view.result.current.failure).toEqual({
+      expect(view.result.current.failure).toMatchObject({
         error: second,
         retrying: false,
       }),
@@ -130,7 +130,7 @@ describe('useRetainedReadFailure', () => {
     // The held re-check is still pending: a Retry tap would only rejoin it,
     // so the view shows it pending rather than offering a dead button.
     expect(view.result.current.query.error).toBeNull();
-    expect(view.result.current.failure).toEqual({
+    expect(view.result.current.failure).toMatchObject({
       error: outage,
       retrying: true,
     });
@@ -154,10 +154,47 @@ describe('useRetainedReadFailure', () => {
 
     act(() => void view.result.current.query.refetch());
     await waitFor(() => expect(calls).toHaveLength(3));
-    expect(view.result.current.failure).toEqual({
+    expect(view.result.current.failure).toMatchObject({
       error: shared,
       retrying: true,
     });
+  });
+
+  test('a refresh that fails over held rows is a held failure only when asked for', async () => {
+    const { calls, view } = setup(true);
+    await act(async () => calls[0]!.resolve('layout'));
+    await waitFor(() => expect(view.result.current.query.data).toBe('layout'));
+    expect(view.result.current.failure).toBeNull();
+
+    act(() => void view.result.current.query.refetch());
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const outage = new TypeError('Failed to fetch');
+    await act(async () => calls[1]!.reject(outage));
+
+    await waitFor(() => expect(view.result.current.query.isError).toBe(true));
+    expect(view.result.current.failure).toMatchObject({
+      error: outage,
+      held: true,
+      retryable: true,
+    });
+  });
+
+  test('a refusal that needs a sign-in offers no Retry, and an unexplained failure names no cause', async () => {
+    const { calls, view } = setup();
+    const refused = Object.assign(new Error('Unauthorized'), { status: 401 });
+    await act(async () => calls[0]!.reject(refused));
+    await waitFor(() => expect(view.result.current.query.isError).toBe(true));
+    expect(view.result.current.failure).toMatchObject({ retryable: false });
+
+    act(() => void view.result.current.query.refetch());
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => calls[1]!.reject(new Error('boom')));
+    await waitFor(() =>
+      expect(view.result.current.failure).toMatchObject({
+        retryable: true,
+        detail: undefined,
+      }),
+    );
   });
 
   test("a different key's retry does not inherit the previous key's failure", async () => {

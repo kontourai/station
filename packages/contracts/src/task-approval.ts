@@ -1,4 +1,4 @@
-import { CHAT_APP_IDS, type ChatAppId } from './chat-app.js';
+import { BUILTIN_CHAT_APP_IDS, type BuiltinChatAppId } from './chat-app.js';
 import { boundaryText, enumValue } from './contract-validation.js';
 
 /** Bounds are UTF-16 code units; max+1 refuses without truncation. */
@@ -9,7 +9,7 @@ export interface TaskApprovalDecision {
   readonly sessionId: string;
   readonly decision: 'allow' | 'deny';
   readonly decider: { readonly principalId: string };
-  readonly channel: 'station' | ChatAppId;
+  readonly channel: 'station' | BuiltinChatAppId;
   readonly decidedAt: string;
 }
 
@@ -69,7 +69,8 @@ export function parseTaskApprovalDecision(
     (value.decision !== 'allow' && value.decision !== 'deny') ||
     !closed(value.decider, ['principalId']) ||
     !id(value.decider.principalId) ||
-    (value.channel !== 'station' && !enumValue(value.channel, CHAT_APP_IDS)) ||
+    (value.channel !== 'station' &&
+      !enumValue(value.channel, BUILTIN_CHAT_APP_IDS)) ||
     typeof value.decidedAt !== 'string' ||
     value.decidedAt.length !== 24 ||
     !Number.isFinite(Date.parse(value.decidedAt)) ||

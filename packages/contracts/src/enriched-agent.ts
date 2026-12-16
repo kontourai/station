@@ -97,6 +97,7 @@ export interface EnrichedAgentProjection {
    */
   activationFailure?: { reason: string; at: string };
   project?: string;
+  audience?: AgentSpec['audience'];
   ownership?: { findings: AgentOwnershipFinding[] };
   available?: boolean;
   unavailableReason?: string;

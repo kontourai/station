@@ -1,0 +1,12 @@
+.new-chat-default-chooser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--k-space-2);
+}
+
+.new-chat-default-chooser__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--k-caution);
+}

@@ -1,0 +1,159 @@
+{
+  "revision": "fe7ddb7cba54ca4eda9f15d9daebda3ef629f0d1",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the edited paragraphs of docs/guides/connections.md against the final UI and server code.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the edited sections of docs/reference/api.md against the final code: the engine-route paragraph, the saved-provider formats route and the detect paragraph describe the code at this head.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the edited sections of docs/reference/api.md against the final code: the engine-route paragraph, the saved-provider formats route and the detect paragraph describe the code at this head.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the edited paragraph in docs/reference/config.md against the final code: any write that newly sets an engine's proxyConnectionId asks the proxy in the config writer; the offline write asks nothing.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the edited paragraph in docs/reference/config.md against the final code: any write that newly sets an engine's proxyConnectionId asks the proxy in the config writer; the offline write asks nothing.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the edited paragraph of docs/reference/sdk.md against the final SDK code and tests.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the edited paragraph of docs/reference/sdk.md against the final SDK code and tests.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked every page that cites the SDK barrel against the final file: it re-exports one more name, ProviderFormatsUnsupportedError, beside the existing check hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked every page that cites the SDK query barrel against the final file: it re-exports the same one more name beside the existing connection hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked every page that cites the SDK query barrel against the final file: it re-exports the same one more name beside the existing connection hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked every page that cites the SDK query barrel against the final file: it re-exports the same one more name beside the existing connection hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked every page that cites the SDK query barrel against the final file: it re-exports the same one more name beside the existing connection hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites the SDK query barrel against the final file: it re-exports the same one more name beside the existing connection hooks. Nothing the pages describe was removed or renamed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked every page that cites this query domain against the final file: the saved-provider formats mutation now reads its answer through the bounded envelope reader, validates it by hand, and rejects a host with no route with ProviderFormatsUnsupportedError. The other hooks are unchanged.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites this query domain against the final file: the saved-provider formats mutation now reads its answer through the bounded envelope reader, validates it by hand, and rejects a host with no route with ProviderFormatsUnsupportedError. The other hooks are unchanged.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked every page that cites this query domain against the final file: the saved-provider formats mutation now reads its answer through the bounded envelope reader, validates it by hand, and rejects a host with no route with ProviderFormatsUnsupportedError. The other hooks are unchanged.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked every page that cites ConfigLoader against the final file: it gained an optional write guard run inside mutateAppConfig after the merge and before the save, and a setter. Loading, watching, plugin overrides, integration storage and the serialized mutation are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked every page that cites ConfigLoader against the final file: it gained an optional write guard run inside mutateAppConfig after the merge and before the save, and a setter. Loading, watching, plugin overrides, integration storage and the serialized mutation are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked every page that cites ConfigLoader against the final file: it gained an optional write guard run inside mutateAppConfig after the merge and before the save, and a setter. Loading, watching, plugin overrides, integration storage and the serialized mutation are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked every page that cites ConfigLoader against the final file: it gained an optional write guard run inside mutateAppConfig after the merge and before the save, and a setter. Loading, watching, plugin overrides, integration storage and the serialized mutation are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked every page that cites ConfigLoader against the final file: it gained an optional write guard run inside mutateAppConfig after the merge and before the save, and a setter. Loading, watching, plugin overrides, integration storage and the serialized mutation are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites ConfigLoader against the final file: it gained an optional write guard run inside mutateAppConfig after the merge and before the save, and a setter. Loading, watching, plugin overrides, integration storage and the serialized mutation are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked every page that cites the connection routes against the final file: POST /:id/formats now needs the operator in person and answers a missing provider with code connection_not_found, and the save failure mapping is unchanged. The other routes are unchanged.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites the connection routes against the final file: POST /:id/formats now needs the operator in person and answers a missing provider with code connection_not_found, and the save failure mapping is unchanged. The other routes are unchanged.","inputs":["src-server/routes/connections/connections.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked every page that cites the config route against the final file: it gained one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false. Settings validation, consent, telemetry and managed-setting handling are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked every page that cites the config route against the final file: it gained one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false. Settings validation, consent, telemetry and managed-setting handling are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked every page that cites the config route against the final file: it gained one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false. Settings validation, consent, telemetry and managed-setting handling are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites the config route against the final file: it gained one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false. Settings validation, consent, telemetry and managed-setting handling are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every page that cites the config route against the final file: it gained one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false. Settings validation, consent, telemetry and managed-setting handling are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked every page that cites the config route against the final file: it gained one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false. Settings validation, consent, telemetry and managed-setting handling are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked every page that cites the config route against the final file: it gained one catch branch that answers an engine proxy-format refusal with 400, its code and persisted:false. Settings validation, consent, telemetry and managed-setting handling are unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked every page that cites service bootstrap against the final file: it gained one call, after the connection service is built, that installs the config writer's engine-route check. The composition each page describes (services built, in what order, and handed what) is otherwise unchanged.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked every page that cites the pairing table against the final file: it now has one explicit row for POST /api/connections/:id/formats (operator probe, orchestration:operate floor, handler adds the operator in person) and no inherited-leaf entry for it. No other row, tier or anchor these pages describe changed; none of them makes a claim about connections format routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked every page that cites ConnectionService against the final file: it keeps format answers with the provider, asks the proxy before an engine route or a routed-provider edit, and checks the Anthropic choice with Anthropic's own routes. Inspection, discovery, readiness and credential handling the pages describe are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked every page that cites ConnectionService against the final file: it keeps format answers with the provider, asks the proxy before an engine route or a routed-provider edit, and checks the Anthropic choice with Anthropic's own routes. Inspection, discovery, readiness and credential handling the pages describe are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked every page that cites ConnectionService against the final file: it keeps format answers with the provider, asks the proxy before an engine route or a routed-provider edit, and checks the Anthropic choice with Anthropic's own routes. Inspection, discovery, readiness and credential handling the pages describe are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every page that cites ConnectionService against the final file: it keeps format answers with the provider, asks the proxy before an engine route or a routed-provider edit, and checks the Anthropic choice with Anthropic's own routes. Inspection, discovery, readiness and credential handling the pages describe are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked against the final file: it builds each engine's format route with the functions launch uses and adds one fixed refusal for a routed-provider edit. Launch behaviour is unchanged.","inputs":["src-server/services/connections/engine-proxy-routing.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked against the final file: the picker reads stored format answers, asks nothing on its own, and offers the operator Check for an unchecked address. The Runs through, account and warning text the page describes is unchanged.","inputs":["src-ui/src/views/engines/EngineRunsThrough.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked every page that cites this test against the final file: it gained one test that the saved-provider formats route has its own explicit pairing row that a read-only device does not satisfy. No existing test or claim a page describes changed.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]}
+  ]
+}

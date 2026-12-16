@@ -105,6 +105,7 @@ function museRoutes() {
   const app = createAppHomeRoutes({
     connectionService: service as never,
     isLoginReadCurrent: () => true,
+    mayLogin: () => true,
     loginCapabilities: capabilities,
     accountAuth: (async () => ({ state: 'unauthenticated' })) as never,
     deviceCodeLogins,
@@ -160,7 +161,7 @@ describe('Muse credential-profile sign-in (#1942)', () => {
       XDG_CONFIG_HOME: profileDir,
     });
     // The sign-in state was asked of the PROFILE home before anything ran.
-    expect(verify).toHaveBeenCalledWith('muse', profileDir);
+    expect(verify).toHaveBeenCalledWith('muse', profileDir, undefined);
     expect(existsSync(profileDir)).toBe(true);
 
     spawned.emitPrompt();

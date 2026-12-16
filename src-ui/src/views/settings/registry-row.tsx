@@ -11,6 +11,7 @@
  * that module's completeness contract).
  */
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
+import { Select } from '@kontourai/ui/react';
 import type { ReactNode } from 'react';
 import { Toggle } from '../../components/Toggle';
 import {
@@ -62,6 +63,7 @@ function effectiveDefaultPlaceholder(
 export function renderSettingRow({
   definition,
   value,
+  readOnly,
   provenance,
   onChange,
   runtimeDefault,
@@ -80,7 +82,7 @@ export function renderSettingRow({
   const Custom = CUSTOM_ROW_RENDERERS[key];
   // #4517: the server refuses a write to a locked setting; the row says so
   // and disables its control rather than offering an edit that will fail.
-  const locked = isManagedLock(provenance);
+  const locked = readOnly || isManagedLock(provenance);
   // #2144 slice 3: the composite rows (approval guardian, distribution
   // profile, built-in engine) get no scope badge, inheritance popover or
   // reset affordance. Each owns its own internal layout rather
@@ -92,7 +94,10 @@ export function renderSettingRow({
         <ManagedSettingBadge provenance={provenance} />
         {/* A disabled fieldset disables every native control inside the
             custom editor, whatever its internal layout. */}
-        <fieldset className="setting-managed-fieldset" disabled={locked}>
+        <fieldset
+          className="setting-managed-fieldset"
+          disabled={key === 'approvalGuardian' ? undefined : locked}
+        >
           <Custom
             definition={
               catalogEntry
@@ -100,6 +105,7 @@ export function renderSettingRow({
                 : definition
             }
             value={value}
+            readOnly={locked}
             provenance={provenance}
             onChange={onChange}
           />
@@ -223,7 +229,7 @@ export function renderSettingRow({
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
-            <select
+            <Select
               className="editor-select"
               aria-label={definition.label}
               value={String(value ?? definition.defaultValue ?? '')}
@@ -237,7 +243,7 @@ export function renderSettingRow({
                   {descriptor.labels?.[option] ?? option}
                 </option>
               ))}
-            </select>
+            </Select>
           }
         />
       );

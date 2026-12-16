@@ -1,0 +1,8 @@
+/* The state of a Session Board view whose project has no Builder run. */
+.session-board-layout__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-4);
+}

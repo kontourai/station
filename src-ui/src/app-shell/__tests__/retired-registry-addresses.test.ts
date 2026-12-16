@@ -88,10 +88,6 @@ describe('retired Registry and Plugins addresses', () => {
   // Each remaining catalogue is a page of its own, entered from where its
   // kind is used, until its owner's own screen replaces it.
   test.each([
-    ['/registry/skills', 'skills'],
-    ['/registry/skills/foo', 'skills'],
-    ['/registry/skills/', 'skills'],
-    ['/registry/integrations', 'integrations'],
     ['/registry/layouts', 'layouts'],
     ['/registry/kits', 'kits'],
   ] as const)('%s keeps its catalogue page', (address, tab) => {

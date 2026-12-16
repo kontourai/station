@@ -2,10 +2,6 @@ import type {
   AuthStatus,
   UserIdentity,
 } from '@kontourai/station-contracts/auth';
-import type {
-  FleetRoutingReceiptPage,
-  FleetServeReceiptPage,
-} from '@kontourai/station-contracts/fleet-routing-receipt';
 import { isTerminalConnectionStatus } from '@kontourai/station-contracts/http';
 import type {
   CliPresenceEvidence,
@@ -34,15 +30,12 @@ import {
   type QueryConfig,
   useApiQuery,
 } from '../query-core';
+import { pollUnlessTerminal } from '../system-request-helpers';
 import { parseServerUpdateState } from '../system-update-status-parser';
 import {
   applyCoreUpdate,
   fetchAuthStatus,
   fetchBranding,
-  fetchFleetRoutingReceiptsForStation,
-  fetchFleetServeReceiptsForStation,
-  fetchMonitoringMetrics,
-  fetchMonitoringStats,
   fetchServerCapabilities,
   renewAuth,
   requestCoreUpdateStatus,
@@ -57,15 +50,25 @@ import {
 } from './systemRuntimeRequests';
 
 export {
-  applyCoreUpdate,
-  fetchAuthStatus,
-  fetchBranding,
+  resolveFleetReceiptsRefetchInterval,
+  resolveMonitoringStatsRefetchInterval,
+  useFleetRoutingReceiptsQuery,
+  useFleetServeReceiptsQuery,
+  useMonitoringMetricsQuery,
+  useMonitoringStatsQuery,
+} from '../monitoring-queries';
+export {
   fetchFleetRoutingReceiptsForStation,
   fetchFleetServeReceiptsForStation,
   fetchMonitoringEvents,
   fetchMonitoringEventWindow,
   fetchMonitoringMetrics,
   fetchMonitoringStats,
+} from './monitoring';
+export {
+  applyCoreUpdate,
+  fetchAuthStatus,
+  fetchBranding,
   fetchServerCapabilities,
   renewAuth,
   requestCoreUpdateStatus,
@@ -533,14 +536,88 @@ export function useVerifyManagedRuntimeMutation(
   });
 }
 
+/**
+ * The engines a registry re-check observed, in the order they were observed.
+ * A status reply answers the look the host had when it began; if a re-check
+ * observed an engine after that request started, the reply is older than the
+ * observation for that engine and must not take its row back (a delayed reply
+ * would otherwise offer Install over an engine the re-check just found).
+ * Kept per client and host, so only the readers of that host's status see it.
+ */
+interface EngineObservationBook {
+  sequence: number;
+  rows: Map<
+    string,
+    { sequence: number; engine: ExternalEngineReadinessProjection }
+  >;
+}
+const engineObservationBooks = new WeakMap<
+  QueryClient,
+  EngineObservationBook
+>();
+
+function engineObservationBook(client: QueryClient): EngineObservationBook {
+  let book = engineObservationBooks.get(client);
+  if (!book) {
+    book = { sequence: 0, rows: new Map() };
+    engineObservationBooks.set(client, book);
+  }
+  return book;
+}
+
+function observationRowKey(apiBase: string, engineId: string): string {
+  return `${apiBase}\u0000${engineId}`;
+}
+
+function replaceObservedEngines(
+  status: SystemStatus,
+  engines: readonly ExternalEngineReadinessProjection[],
+): SystemStatus {
+  const observed = new Set(engines.map((engine) => engine.engineId));
+  return {
+    ...status,
+    externalEngines: [
+      ...(status.externalEngines ?? []).filter(
+        (engine) => !observed.has(engine.engineId),
+      ),
+      ...engines,
+    ],
+  };
+}
+
+/** `status`, with every engine a re-check observed after `startedAt` kept. */
+function keepNewerObservations(
+  client: QueryClient,
+  apiBase: string,
+  startedAt: number,
+  status: SystemStatus,
+): SystemStatus {
+  const newer: ExternalEngineReadinessProjection[] = [];
+  for (const [key, row] of engineObservationBook(client).rows) {
+    if (key.startsWith(`${apiBase}\u0000`) && row.sequence > startedAt) {
+      newer.push(row.engine);
+    }
+  }
+  return newer.length > 0 ? replaceObservedEngines(status, newer) : status;
+}
+
 export function useSystemStatusForApiBaseQuery(
   apiBase: string,
   pollInterval?: number,
   config?: QueryConfig<SystemStatus>,
 ) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ['system-status', apiBase],
-    queryFn: ({ signal }) => requestSystemStatus(apiBase, signal),
+    queryFn: async ({ signal }) => {
+      const startedAt = engineObservationBook(queryClient).sequence;
+      return keepNewerObservations(
+        queryClient,
+        apiBase,
+        startedAt,
+        await requestSystemStatus(apiBase, signal),
+      );
+    },
     refetchInterval: (query) =>
       resolveSystemStatusRefetchInterval(query, pollInterval),
     staleTime: config?.staleTime ?? 10_000,
@@ -607,112 +684,35 @@ export function useForceRefetchSystemStatus(apiBase: string) {
   }, [queryClient, apiBase]);
 }
 
-const MONITORING_STATS_POLL_MS = 5_000;
-
 /**
- * Same terminal/transient vocabulary as `fetchSSE`'s `classifySseFailure`
- * (`client/http.ts`): a credential failure (401/403) cannot clear by polling
- * again, so it stops the poll instead of retrying it forever beside a stream
- * that already stopped (archive#3436). Anything else (network failure, a
- * transient 5xx) keeps the query's cadence rather than going silent. Every
- * REST poll beside a stream shares this one split (archive#3444).
+ * Puts the engines one registry re-check observed where
+ * `useSystemStatusForApiBaseQuery` readers see them: each observed engine
+ * replaces its row in the cached status, and every other row stays. The host
+ * keeps its last discovery for up to a minute, so a plain status read right after
+ * something changed what is installed can answer from before the change; the
+ * re-check's own observation is the evidence made after it.
  */
-function pollUnlessTerminal(
-  query: { state: { status: string; error?: unknown } },
-  cadenceMs: number,
-): number | false {
-  return query.state.status === 'error' &&
-    query.state.error instanceof StationHttpError &&
-    isTerminalConnectionStatus(query.state.error.status)
-    ? false
-    : cadenceMs;
-}
-
-export function resolveMonitoringStatsRefetchInterval(query: {
-  state: { status: string; error?: unknown };
-}): number | false {
-  return pollUnlessTerminal(query, MONITORING_STATS_POLL_MS);
-}
-
-export function useMonitoringStatsQuery(
-  config?: QueryConfig<MonitoringStatsData | null>,
-) {
-  return useQuery({
-    queryKey: ['monitoring-stats'],
-    queryFn: ({ signal }) => fetchMonitoringStats(signal),
-    refetchInterval: (query) => resolveMonitoringStatsRefetchInterval(query),
-    // The interval above already re-polls transient failures on its own
-    // cadence; per-attempt retry would pile extra requests on top of that
-    // during exactly the window this fix bounds.
-    retry: false,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
-}
-
-export function useMonitoringMetricsQuery(
-  range: 'today' | 'week' | 'month' | 'all',
-  config?: QueryConfig<MonitoringMetric[]>,
-) {
-  return useQuery({
-    queryKey: ['monitoring-metrics', range],
-    queryFn: ({ signal }) => fetchMonitoringMetrics(range, signal),
-    refetchInterval: 30_000,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
-}
-
-const FLEET_RECEIPTS_POLL_MS = 30_000;
-
-/**
- * Shared by both fleet receipt queries below. Both fetchers preserve the
- * response status as a `StationHttpError` (`fetchFleetReceipts`,
- * `systemRuntimeRequests.ts`) so a 401/403 can be told apart from any other
- * failure.
- */
-export function resolveFleetReceiptsRefetchInterval(query: {
-  state: { status: string; error?: unknown };
-}): number | false {
-  return pollUnlessTerminal(query, FLEET_RECEIPTS_POLL_MS);
-}
-
-/**
- * #98: the web half of the receipt surface. Same fetcher contract as
- * `station operate`'s pane: a failed read surfaces as an error, never as an
- * empty list.
- */
-export function useFleetRoutingReceiptsQuery(
-  limit?: number,
-  config?: QueryConfig<FleetRoutingReceiptPage>,
-) {
-  return useQuery({
-    queryKey: ['fleet-routing-receipts', limit ?? null],
-    queryFn: ({ signal }) => fetchFleetRoutingReceiptsForStation(limit, signal),
-    refetchInterval: (query) => resolveFleetReceiptsRefetchInterval(query),
-    retry: false,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
-}
-
-/** The serving half of the receipt surface; same failure contract. */
-export function useFleetServeReceiptsQuery(
-  limit?: number,
-  config?: QueryConfig<FleetServeReceiptPage>,
-) {
-  return useQuery({
-    queryKey: ['fleet-serve-receipts', limit ?? null],
-    queryFn: ({ signal }) => fetchFleetServeReceiptsForStation(limit, signal),
-    refetchInterval: (query) => resolveFleetReceiptsRefetchInterval(query),
-    retry: false,
-    staleTime: config?.staleTime,
-    gcTime: config?.gcTime,
-    enabled: config?.enabled ?? true,
-  });
+export function useApplyEngineObservation(apiBase: string) {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (engines: readonly ExternalEngineReadinessProjection[]) => {
+      // Recorded before the cache is written: a status request that began
+      // earlier compares against this when its reply arrives.
+      const book = engineObservationBook(queryClient);
+      book.sequence += 1;
+      for (const engine of engines) {
+        book.rows.set(observationRowKey(apiBase, engine.engineId), {
+          sequence: book.sequence,
+          engine,
+        });
+      }
+      queryClient.setQueryData<SystemStatus>(
+        ['system-status', apiBase],
+        (status) => (status ? replaceObservedEngines(status, engines) : status),
+      );
+    },
+    [queryClient, apiBase],
+  );
 }
 
 export function useBrandingQuery(config?: QueryConfig<BrandingData>) {

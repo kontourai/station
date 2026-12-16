@@ -1,0 +1,7 @@
+{
+  "revision": "522cd3827e11a3fe1c91307dc5953cf24392cadd",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the desktop message bar against the responsive hover and focus rule. All action groups keep their reserved space and reveal on mouse hover or keyboard focus. The answer attribution stays visible. Phone and coarse-pointer actions remain visible.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

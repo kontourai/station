@@ -1,0 +1,17 @@
+{
+  "revision": "317d04b1b7a5b9a106f682c6c746539195123f68",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Reviewed fragment ownership, the one-step index and the rejected write against the layer and store. The mounted reader passes with and without reported entry positions. The Chromium history suite covers both a same-page link and address navigation. The existing collapse and closed-layer rules are unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/__tests__/RegionModelContext-phone-layer.test.tsx","src-ui/src/contexts/navigation-store.ts","src-ui/src/__tests__/dialog-history.browser.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced a transcript anchor through the navigation entry, region intent and reader overlay. Back from the linked entry restores its origin. A fragment adds a step above the linked entry, documented in placement. The transcript scroll and draft contracts are outside this change.","inputs":["docs/design/chat-composer.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the ordinary phone reader and dialog Back contract. The ordinary reader still receives only a layer stamp and Back still closes the reader after removing the fragment. The guide's phone chrome and dialog hosting instructions still apply.","inputs":["docs/guides/responsive-ui.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the navigation boundary and the documented distinction between placement, focus and route state. The store retains the URL authority and now assigns an index to one native fragment case. Shell destinations and tab selection are unchanged.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the documented phone chat, parent-reader Back and setup-return paths against the new adoption condition. Their entry points and guards are unchanged. The transcript fragment stack is documented in placement.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the single store guard and canonical navigation ownership. Fragment adoption stays inside the store and layer and adds no route writer or second guard.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

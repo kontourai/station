@@ -1,0 +1,7 @@
+{
+  "revision": "2ca667e6e582961a2efb4f3825ac17e7542e5e75",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked the loopback regression against telemetry.ts and NodeSDK 0.223.0. The provider check now uses the constructor exported by NodeSDK, which creates the registered provider. The pending identity counter, subsequent counter, trace, persisted hash, refusal and shutdown assertions remain in place. They cover local OTLP behavior and make no claim about collector storage or dashboards.","inputs":["docs/guides/monitoring.md","src-server/__tests__/telemetry.test.ts"]}
+  ]
+}

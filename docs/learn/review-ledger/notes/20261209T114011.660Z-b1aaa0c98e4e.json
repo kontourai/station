@@ -1,0 +1,13 @@
+{
+  "revision": "6297a7fce0c61582c8cc702cad9d7ed1f99ed66e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the merged Chats workspace and the ordinary dock. The isolated browser kept the first worktree chat on its own Chats path and opened the unconfirmed second chat through its notice. The ordinary preview-off run sent one request.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the new Chats workspace route with two previews enabled. The selected chat's durable path remained in Chats. The notice selected the background chat only when Open chat was pressed.","inputs":["docs/design/pane-relationships.md"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the merged dock and fullscreen start placement paths. The initial chat adopts the workspace path, later drafts stay in the background, and the unconfirmed-chat action uses that same workspace navigation.","inputs":["docs/design/placement.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the merged selection and send owners. The shared opener retains the Chats workspace history transition for an active chat. Several-model background opens suppress navigation until explicitly selected.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

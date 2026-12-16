@@ -4,13 +4,13 @@ import {
   acpApprovalFor,
   adapterDefaultApprovalMode,
   approvalModeChipLabel,
-  approvalModeDescription,
   approvalModeKnobSupported,
   approvalModeSourceNote,
   foldApprovalPosture,
   resolveEffectiveApprovalMode,
   sessionApprovalOverride,
 } from '../utils/approvalMode';
+import { approvalModeDescription } from '../utils/approvalModeDescription';
 
 describe('approvalModeKnobSupported', () => {
   test('clean codex, claude and muse engine identities expose the knob', () => {
@@ -80,7 +80,7 @@ describe('full-access copy does not overstate what a start without a grant gets'
       (option) => option.value === 'never',
     );
     expect(never?.description).toBe(
-      'No approval prompts where the engine allows it. A start without full-access permission gets a narrower mode.',
+      'Skips routine approval prompts. Engine and policy limits still apply.',
     );
   });
 
@@ -100,7 +100,7 @@ describe('full-access copy does not overstate what a start without a grant gets'
 
   test('the OpenCode never copy is conditional on the grant', () => {
     expect(approvalModeDescription('never', 'opencode')).toBe(
-      'With full access granted, permitted actions run without approval prompts. Questions, plan exits and network-host requests may still ask. Without a grant, Station applies Auto, so some actions still ask. Plan mode still blocks most edits.',
+      'A grant skips routine prompts (otherwise Auto applies). Plan mode blocks most edits, and questions, plan exits or network use may prompt.',
     );
   });
 });
@@ -135,7 +135,7 @@ describe('approvalModeChipLabel (#1010 item 2)', () => {
 describe('approvalModeDescription', () => {
   test('auto is provider-aware: Codex mentions workspace-sandboxed writes', () => {
     expect(approvalModeDescription('auto', 'codex')).toBe(
-      "Agent requests approval at its own discretion; Codex's configured reviewer may approve sandbox escalations automatically. File writes stay sandboxed to the workspace.",
+      'Codex decides when to ask and its configured reviewer may auto-approve sandbox escalations. File writes stay sandboxed to the workspace.',
     );
   });
 
@@ -147,7 +147,7 @@ describe('approvalModeDescription', () => {
 
   test('auto falls back to generic copy for an unrecognized/absent runtime', () => {
     expect(approvalModeDescription('auto', undefined)).toBe(
-      'Runs some actions automatically; the exact boundary depends on the engine.',
+      'Allows some actions automatically. Each engine sets the boundary.',
     );
   });
 
@@ -159,7 +159,7 @@ describe('approvalModeDescription', () => {
     // to the operator's own file, which an earlier draft did while the
     // (now-reverted) narrowing was in place.
     expect(approvalModeDescription('ask', 'claude')).toBe(
-      "Claude asks before tool calls its own rules don't already allow — your Claude settings and a trusted workspace's both count.",
+      'Claude asks before tool calls its rules don’t already allow. Your Claude settings and those of a trusted workspace both count.',
     );
     expect(approvalModeDescription('ask', 'claude')).not.toMatch(/every time/i);
     expect(approvalModeDescription('ask', 'claude')).not.toMatch(/only your/i);
@@ -174,7 +174,7 @@ describe('approvalModeDescription', () => {
   test('ask falls back to generic copy that still claims no floor', () => {
     for (const engineId of [undefined, 'acp']) {
       expect(approvalModeDescription('ask', engineId)).toBe(
-        'Asks before actions the engine does not already allow on its own.',
+        'Asks before actions outside the engine’s own rules.',
       );
     }
   });

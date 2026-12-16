@@ -1,0 +1,7 @@
+{
+  "revision": "d9a69cc993931dfdc884b524b060fb79ca94745b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Install Plugin: added agentEngines, the preview's engine field, the preview gate, 400 for an unknown connection and the pluginAgentEngines flag; checked against plugin-install-routes.ts installAgentEngineChoice/offeredAgentEngine and the schema.","inputs":["docs/reference/api.md","packages/contracts/src/environment-security.ts","packages/sdk/src/queries.ts","src-server/routes/plugins/plugin-install-routes.ts","src-server/routes/plugins/plugins.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/plugins/plugin-install-transaction.ts"]}
+  ]
+}

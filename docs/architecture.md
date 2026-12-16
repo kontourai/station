@@ -83,7 +83,7 @@ flowchart TB
     Domain -->|execution intent| Adapter[Selected engine adapter]
     Adapter --> StationEngine[Station engine and private chat pipeline]
     Adapter --> ExternalEngine[External engine process or service]
-    StationEngine -->|configured inference| Model[Model connection]
+    StationEngine -->|configured inference| Model[Provider]
     StationEngine -->|admitted tool invocation| Tools[Station tool wrappers and MCP]
     ExternalEngine -->|engine-owned execution| ExternalTools[Engine tools and configured integrations]
     Adapter -->|canonical runtime facts| Domain
@@ -144,8 +144,10 @@ platform qualification.
 
 ### Station-engine chat topology
 
-The supported foreground chat entry point is `POST /api/orchestration/chat`.
-It returns a JSON `ForegroundMessageReceipt`; accepted dispatch is distinct
+Foreground chat uses `POST /api/orchestration/chat`. A first send with a
+[private memory restriction](reference/api.md#private-memory-preview) uses
+`POST /api/orchestration/chat/with-private-memory` on the same dispatcher.
+Both return a JSON `ForegroundMessageReceipt`. Accepted dispatch is distinct
 from the later turn outcome. `GET /api/orchestration/events` independently
 carries authorized replay/snapshot and live canonical events.
 
@@ -253,7 +255,7 @@ sequenceDiagram
     Route->>Execution: Validate and dispatch intent
     Execution->>Adapter: Start or send through the selected adapter
     Adapter->>Engine: Invoke the owning engine
-    Note over Engine: Station engine uses private chat, Model connection and admitted tools. External engines own their loop
+    Note over Engine: Station engine uses private chat, a provider and admitted tools. External engines own their loop
     Route-->>UI: JSON dispatch receipt
     Engine-->>Adapter: Output and execution facts
     Adapter-->>Execution: Canonical runtime events

@@ -1,0 +1,7 @@
+{
+  "revision": "b74838a138df8e246dd29d3b1e66a505c90340a2",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited for slice 1.3: the landing has a banner, a card per item, the default for new chats line and Ask Station to set something up. The attention-mark rule now counts only recorded failures; turned off on purpose, added-but-unchecked and Knowledge carry no mark. Checked against connection-health.ts, connection-section-signals.ts and CustomizeLanding.tsx.","inputs":["docs/guides/connections.md","src-ui/src/views/connections-hub/connection-health.ts","src-ui/src/views/connections-hub/connection-section-signals.ts"]}
+  ]
+}

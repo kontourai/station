@@ -1,0 +1,7 @@
+{
+  "revision": "c04dfc69b550a5c74bb977d53bcfa7218bfbb083",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the staged Ensemble inspection route through the dormant preset holder and the scoped inspector tests. The merged guide preserves Session-group and retained activation behavior. All 42 inspector, holder and contract tests passed, and regenerated MCP content carries the same claims.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

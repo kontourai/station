@@ -68,8 +68,9 @@ to it. Use `setup existing` for an endpoint you choose.
 
 The CLI registers a device request and waits. An operator approves it **on the
 host** (`station environment access approve <request-id>` there, with the
-existing Station home selected). When they do,
-the CLI stores the issued bearer credential in the operating-system keyring and
+existing Station home selected; for a loopback address the printed command
+also carries `--api-base=<address>`). The operator enters the six digits
+shown by the waiting CLI. On approval, the CLI stores the issued bearer credential in the operating-system keyring and
 saves only its reference with the Station entry. That Station becomes the
 default only after pairing succeeds. On macOS the Keychain is reached through
 `/usr/bin/security`, so one **Always Allow** survives upgrades. A Keychain wait
@@ -98,6 +99,19 @@ then selects the conventional `kontour` Station:
 ./station setup local
 ```
 
+## Connect another app over MCP
+
+With the **Station in other apps** preview enabled, open **Station → Devices
+with access → Use Station in another app (MCP)** on each Station.
+Choose a separate name for each app, run the generated read-only pairing
+command on the MCP client computer, approve the matching number and copy the
+stdio configuration. Use HTTPS for remote Stations. Combine profiles with
+`--include=<name>:read-only` to search several Stations from one connection.
+The app runs `station mcp-clients serve --station=<name>` and the CLI
+reads the device credential from the OS keyring. See the
+[local conversation server guide](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#local-conversation-server)
+for optional control and revocation.
+
 ## Saved Stations
 
 These are the Stations this device can reach. Forgetting one only removes its
@@ -108,7 +122,7 @@ that runs it.
 ```text
 station stations list
 station stations show <name>
-station stations add <name> <endpoint> [--pair] [--default] [--force]
+station stations add <name> <endpoint> [--pair [--read-only]] [--default] [--force]
 station stations edit <name> <endpoint> [--pair] [--default] [--force]
 station stations pair <name> [--force]
 station stations use <name>
@@ -249,9 +263,12 @@ grant or remove this administrative scope; legacy `access:manage` does not
 qualify. See [device administration](../../docs/reference/cli.md#environment) for
 setup, revocation and mixed-version limits.
 
-Service start/stop controls an existing OS service rather than building or
-installing a backend. See the [availability table](../../docs/reference/cli.md)
-for the full boundary and prerequisites.
+On the host or over SSH, run [`station service`](../../docs/reference/cli.md#interactive-station-service-menu)
+to show a QR invitation, review pairing requests, revoke device access or check
+server updates. The menu also starts and stops an installed OS service. A
+supported launcher service can download a verified update and restart when
+agent turns finish. Run `station open --manage` to open the Station overview
+in a browser on the host.
 
 `environment peers`, `environment credential rotate`, and `environment reset`
 remain checkout-only. `station environment access request` is the requester
@@ -277,9 +294,8 @@ This proves dependency resolution without claiming publication or
 native-keyring behavior. Windows and physical native-keyring verification are
 **NOT_VERIFIED** until exercised on those platforms.
 
-`station --help` includes a checkout-command note. That note currently lists
-`service` as a whole; the supported packaged exceptions are
-`service status|start|stop`, as described above.
+`station --help` separates the interactive service menu and
+`service status|start|stop` from checkout-only installation and removal.
 
 ## Requirements
 

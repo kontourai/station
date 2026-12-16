@@ -94,7 +94,13 @@ test.each([
   ['GET', '/acp/connections/cursor/sign-in/attempt', true],
   ['PUT', '/acp/connections/cursor/credentials/CURSOR_API_KEY', true],
   ['GET', '/api/connections/agent/claude/device-code-profiles', false],
-  ['POST', '/api/connections/agent/claude/account-login', false],
+  ['POST', '/api/connections/agent/claude/enrolment/work/device-code', false],
+  // The default account's sign-in sheet (Home and Customize): the person at the
+  // host is admitted on exactly these leaves.
+  ['GET', '/api/connections/agent/claude/account-login', true],
+  ['POST', '/api/connections/agent/claude/account-login', true],
+  ['DELETE', '/api/connections/agent/codex/account-login', true],
+  ['PUT', '/api/connections/agent/claude/account-login', false],
 ] as const)(
   'a home-possession operator passes engine:login on %s %s only where the sign-in handler admits it (%s)',
   (method, path, admitted) => {
@@ -118,6 +124,39 @@ test.each([
     ).toBe(false);
   },
 );
+test('the host person reads the accounts index for the sign-in sheet, a read-only grant does not', () => {
+  const route = {
+    method: 'GET',
+    path: '/api/connections/agent/claude/accounts',
+  };
+  expect(requiredPairingScope(route.method, route.path)).toBe('engine:login');
+  // The launcher's signed-in session holds no engine:login grant of its own.
+  expect(
+    pairingScopeSatisfiesHttpRoute('orchestration:read', 'engine:login', route),
+  ).toBe(false);
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      route,
+      false,
+      true,
+    ),
+  ).toBe(true);
+  // Reading accounts is not managing profiles.
+  expect(
+    pairingScopeSatisfiesHttpRoute(
+      'orchestration:read',
+      'engine:login',
+      {
+        method: 'GET',
+        path: '/api/connections/agent/claude/device-code-profiles',
+      },
+      false,
+      true,
+    ),
+  ).toBe(false);
+});
 const RUNTIME_ROUTES_PATH = join(
   __dirname,
   '../../runtime/routes/runtime-routes.ts',
@@ -241,6 +280,41 @@ test('terminal ticket mint requires at least terminal observe and refuses person
 });
 
 describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () => {
+  test('keeps only the operator setup leaves outside the paired replica protocol', () => {
+    const path = '/api/home-authority/project-rooms/setup/studio/project';
+    for (const method of ['GET', 'POST']) {
+      expect(matchPairingScopeRule(method, path)).toMatchObject({
+        scope: 'access:manage',
+        personalTokens: 'refused',
+      });
+      expect(requiredPairingScope(method, `${path}/child`)).toBe(
+        'home:transfer',
+      );
+    }
+    expect(requiredPairingScope('DELETE', path)).toBe('home:transfer');
+    expect(
+      requiredPairingScope('POST', '/api/home-authority/project-rooms/standby'),
+    ).toBe('home:transfer');
+  });
+
+  test('separates replica approval from paired participation', () => {
+    expect(
+      requiredPairingScope(
+        'POST',
+        '/api/home-authority/rooms/task/replica-approval',
+      ),
+    ).toBe('access:manage');
+    for (const path of [
+      'rooms/task/replica-import',
+      'rooms/task/replica-activate',
+      'transfers/operation/activate',
+    ]) {
+      expect(requiredPairingScope('POST', `/api/home-authority/${path}`)).toBe(
+        'home:transfer',
+      );
+    }
+  });
+
   test('reserves the entire home-authority family for explicit home-transfer grants', () => {
     const transferScope = pairingScopePresetString('home-transfer');
 
@@ -291,6 +365,7 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
   });
 
   test.each([
+    ['GET', '/api/orchestration/session-groups', 'orchestration:read'],
     ['POST', '/api/orchestration/session-groups', 'orchestration:operate'],
     [
       'GET',
@@ -305,6 +380,11 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
     [
       'POST',
       '/api/orchestration/session-groups/group-one/cancel',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/orchestration/session-groups/group-one/sync',
       'orchestration:operate',
     ],
   ] as const)('Session groups %s %s requires %s', (method, path, scope) => {
@@ -333,6 +413,23 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
     expect(requiredPairingScope('GET', '/acp/connections/unregistered')).toBe(
       'orchestration:read',
     );
+  });
+
+  test('private chat memory requires the same grants as reading and sending the chat', () => {
+    for (const path of [
+      '/api/knowledge/memory/chat-modes',
+      '/api/knowledge/memory/chats/abc',
+    ])
+      expect(requiredPairingScope('GET', path)).toBe('orchestration:read');
+    expect(requiredPairingScope('PUT', '/api/knowledge/memory/chats/abc')).toBe(
+      'orchestration:operate',
+    );
+    expect(
+      requiredPairingScope(
+        'POST',
+        '/api/orchestration/chat/with-private-memory',
+      ),
+    ).toBe('orchestration:operate');
   });
 
   test('a standard paired chat tier admits every attachment staging control leaf', () => {
@@ -883,6 +980,45 @@ describe('external surface capability table (station#2000)', () => {
     );
   });
 
+  test('startup coverage agrees with live classification across HTTP rule families', () => {
+    const routes = EXTERNAL_SURFACE_CAPABILITY_TABLE.filter(
+      (rule) => rule.transport === 'http',
+    ).flatMap(({ method, prefix }) => {
+      const concrete = prefix.replace(/:[^/]+/g, 'example');
+      return [
+        prefix,
+        concrete,
+        `${concrete}/extra`,
+        concrete.replace('/api/', '/api//'),
+      ].map((path) => ({ method: method === '*' ? 'GET' : method, path }));
+    });
+    const expected = new Set<string>();
+    for (const { method, path } of routes) {
+      if (!requiredExternalSurfaceCapability('http', method, path)) {
+        expected.add(`${method} ${path}`);
+      }
+    }
+    expect(findUnclassifiedRuntimeHttpRoutes(routes)).toEqual(
+      [...expected].sort(),
+    );
+  });
+
+  test('checks every ALL method and keeps consent-only routes out of HTTP coverage', () => {
+    expect(
+      findUnclassifiedRuntimeHttpRoutes([
+        { method: 'all', path: '/.well-known/station/v1/pairing/request' },
+        { method: 'POST', path: '/consent/:id/decide' },
+      ]),
+    ).toEqual([
+      'DELETE /.well-known/station/v1/pairing/request',
+      'GET /.well-known/station/v1/pairing/request',
+      'HEAD /.well-known/station/v1/pairing/request',
+      'PATCH /.well-known/station/v1/pairing/request',
+      'POST /consent/:id/decide',
+      'PUT /.well-known/station/v1/pairing/request',
+    ]);
+  });
+
   test('fails closed for an unclassified registered method/path', () => {
     const app = new Hono();
     app.get('/api/system/liveness', () => new Response());
@@ -1110,6 +1246,52 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     ['GET', '/api/tasks/task-1/room/history', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/document', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/events', 'orchestration:read'],
+    ['GET', '/api/tasks/task-1/room/agent-requests', 'orchestration:read'],
+    [
+      'HEAD',
+      '/api/tasks/task-1/room/agent-results/sessionId/turnId',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-requests/shared-capabilities',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-requests/shared',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-results/shared',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-results/sessionId/turnId',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-requests/shared',
+      'orchestration:operate',
+    ],
+    [
+      'DELETE',
+      '/api/tasks/task-1/room/agent-requests/shared/operationId',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
     ['POST', '/api/tasks/task-1/room/messages', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/live', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/edit-plan', 'orchestration:operate'],
@@ -1234,7 +1416,8 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     // archive#1398 §10 OQ-2: the model-inventory leaf override.
     ['GET', '/api/connections/model-inventory', 'inference:invoke'],
     ['HEAD', '/api/connections/model-inventory', 'inference:invoke'],
-    ['GET', '/api/connections/codex/quota', 'orchestration:read'],
+    // Quota starts the engine and reads the same account limits as account-usage.
+    ['GET', '/api/connections/codex/quota', 'access:manage'],
     // archive#1398: the fleet receipt leaves
     // name OTHER Stations — peer ids, operator-facing labels, contributed
     // model ids, and the fingerprints of peers that called in. Their source,
@@ -1326,6 +1509,39 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     ).toBe(true);
   });
 
+  // The saved-provider format check sends the provider's saved key to its saved
+  // address. It has an explicit row of its own, not the connections family's
+  // tier, so a read-only device is refused by the table and a device that only
+  // holds the operate tier is refused by the handler (the operator in person).
+  test('gives the saved-provider format check an explicit row that a read-only device does not satisfy', () => {
+    expect(
+      matchPairingScopeRule('POST', '/api/connections/proxy-1/formats'),
+    ).toMatchObject({
+      id: '/api/connections/:id/formats:operator-probe',
+      origin: 'explicit',
+      exact: true,
+      scope: 'orchestration:operate',
+    });
+    expect(
+      isLeafScopeDeclared('POST', '/api/connections/proxy-1/formats'),
+    ).toBe(true);
+    const request = {
+      method: 'POST',
+      path: '/api/connections/proxy-1/formats',
+    };
+    expect(
+      pairingScopeSatisfiesHttpRoute(
+        pairingScopePresetString('read-only'),
+        'orchestration:operate',
+        request,
+      ),
+    ).toBe(false);
+    // The draft check beside it is held to the same floor.
+    expect(requiredPairingScope('POST', '/api/connections/check')).toBe(
+      'orchestration:operate',
+    );
+  });
+
   // Re-detection runs the host user's login shell, so it is a POST at the
   // operate tier; the catalogue read beside it stays a side-effect-free GET.
   test('gives the engine catalogue re-check the operate tier and keeps the catalogue read at read', () => {
@@ -1411,6 +1627,17 @@ describe('pairing-route-scopes: table-driven lookups', () => {
       });
       expect(requiredPairingScope(method, path)).toBe(scope);
     }
+  });
+
+  test('the runtime Work map requires separate read and write scopes', () => {
+    const routes = scanRegisteredLeafRoutes(RUNTIME_ROUTES_PATH)
+      .filter(({ path }) => path === '/api/pull-request-feedback/work-map')
+      .sort((a, b) => a.method.localeCompare(b.method))
+      .map(({ method, path }) => [method, requiredPairingScope(method, path)]);
+    expect(routes).toEqual([
+      ['GET', 'orchestration:read'],
+      ['POST', 'access:manage'],
+    ]);
   });
 
   test('full runtime leaf completeness includes every conversation handoff route', () => {

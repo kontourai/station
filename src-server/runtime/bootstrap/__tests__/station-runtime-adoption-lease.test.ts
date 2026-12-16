@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import {
@@ -259,10 +259,17 @@ describe('shutdown and the native-engine adoption window (station#1815)', () => 
         .filter((file) => file.startsWith('agent-registry.json'))
         .sort();
     const filesBefore = registryFiles();
+    const claudeConfigDir = join(directory, 'claude');
+    mkdirSync(claudeConfigDir);
+    writeFileSync(
+      join(claudeConfigDir, '.credentials.json'),
+      JSON.stringify({ claudeAiOauth: { accessToken: 'fixture' } }),
+    );
     const adoption = adoptDetectedNativeEngines({
       configLoader: loader,
       logger: runtime.logger,
-      detect: async () => true,
+      env: { CLAUDE_CONFIG_DIR: claudeConfigDir },
+      detect: async (command) => command === 'claude',
       delaysMs: [0],
       signal: runtime.nativeEngineAdoptionAbort.signal,
     });

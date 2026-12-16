@@ -1,0 +1,7 @@
+{
+  "revision": "b74838a138df8e246dd29d3b1e66a505c90340a2",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Cites docs/guides/connections.md, whose Customize landing and attention-mark paragraphs changed. This guide's claims about devices and machine relationships are unchanged.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

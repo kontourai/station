@@ -23,7 +23,13 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
-import { ExpandGlyph, MoreGlyph } from '../components/icons/Glyph';
+import {
+  ExpandGlyph,
+  glyph,
+  MoreGlyph,
+  SparkleGlyph,
+} from '../components/icons/Glyph';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { Empty, ErrorState } from '../components/state';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useNarrowViewport } from '../hooks/useNarrowViewport';
@@ -31,6 +37,7 @@ import { useConstrainedNetwork } from '../platform/networkCost';
 import { AgentActionOverlay } from './AgentActionOverlay';
 import {
   CONTROLS_AUTO_HIDE_MS,
+  DRIVER_CHIP,
   DRIVER_TEXT,
   isKeyboardFocus,
   LiveSurfaceViewerControls,
@@ -104,7 +111,10 @@ import './LiveSurfaceCanvas.css';
  * chrome revealed on tap and hidden again after a few seconds.
  */
 
+const loadLiveConversation = () =>
+  import('../components/visual-assistance/LiveConversation');
 export interface LiveSurfaceCanvasProps {
+  visualAssistance?: { projectSlug: string | null };
   apiBase: string;
   surfaceId: string;
   /** Accessible name of the surface, e.g. "Browser: example.com". */
@@ -238,8 +248,11 @@ export interface LiveSurfaceOverlayGeometry {
   visible: boolean;
 }
 
+const SwapGlyph = glyph('M2 5h12l-3-3M14 11H2l3 3');
+
 /** What `renderHeader` receives. */
 export interface LiveSurfaceHeaderApi {
+  control?: ReactNode;
   surface: UseLiveSurfaceResult;
   /**
    * Input would be delivered right now: the stream is live, the surface is
@@ -456,6 +469,17 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { label, now = Date.now } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [assisting, setAssisting] = useState<string>();
+  const [guide, setGuide] = useState<{ x: number; y: number }>();
+  const closeAssistance = useCallback(() => setAssisting(undefined), []);
+  const [paintedSurface, setPaintedSurface] = useState<string>();
+  const surfaceKey = JSON.stringify([
+    props.apiBase,
+    props.surfaceId,
+    props.projectSlug,
+  ]);
+  const currentSurface = useRef(surfaceKey);
+  currentSurface.current = surfaceKey;
   const keyboardRef = useRef<HTMLTextAreaElement>(null);
   const headerRef = useRef<LiveSurfaceFrameHeader | null>(null);
   const [frameSize, setFrameSize] = useState<{
@@ -495,6 +519,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     // A rotated frame is drawn turned, so the canvas has the SHOWN size
     // and input maps in the shown frame's pixels (see `toSurface`).
     const shown = shownSize(header);
+    if (canvas.width !== shown.width || canvas.height !== shown.height)
+      setPaintedSurface(undefined);
     if (canvas.width !== shown.width) canvas.width = shown.width;
     if (canvas.height !== shown.height) canvas.height = shown.height;
     headerRef.current = header;
@@ -513,6 +539,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   /** Size the canvas for `header` and draw `picture` into it, turned. */
   const paint = useCallback(
     (picture: CanvasImageSource, header: LiveSurfaceFrameHeader) => {
+      if (currentSurface.current !== surfaceKey) return;
       const canvas = adoptFrame(header);
       if (!canvas) return;
       const context = canvas.getContext('2d');
@@ -521,6 +548,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       // header's (the size input maps against), so draw to that box.
       if (!header.rotation) {
         context.drawImage(picture, 0, 0, header.width, header.height);
+        setPaintedSurface(surfaceKey);
         for (const onDrawn of drawnListenersRef.current) onDrawn();
         return;
       }
@@ -539,9 +567,10 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       }
       context.drawImage(picture, 0, 0, header.width, header.height);
       context.restore();
+      setPaintedSurface(surfaceKey);
       for (const onDrawn of drawnListenersRef.current) onDrawn();
     },
-    [adoptFrame],
+    [adoptFrame, surfaceKey],
   );
 
   const draw = useCallback(
@@ -692,7 +721,10 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   // A new target or a new stream starts a new decoder at its first keyframe.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the surface and its connection status are the change keys.
   useEffect(() => {
-    if (surface.status !== 'live') closeVideoDecoder();
+    if (surface.status !== 'live') {
+      closeVideoDecoder();
+      setPaintedSurface(undefined);
+    }
   }, [props.surfaceId, surface.status, closeVideoDecoder]);
   const { sendInput } = surface;
   const surfaceRef = useRef(surface);
@@ -705,6 +737,34 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     (inputChannel === undefined || inputChannel === 'connected');
   const canInteract = inputReady && frameSize !== null && !props.readOnly;
 
+  // A once-a-second clock for the honest age line, only while it can matter.
+  const [clock, setClock] = useState(() => now());
+  useEffect(() => {
+    if (surface.status !== 'live' && surface.status !== 'reconnecting') return;
+    const timer = setInterval(() => setClock(now()), 1_000);
+    return () => clearInterval(timer);
+  }, [surface.status, now]);
+
+  const recordAge = secondsAgo(clock, surface.lastActivityAt);
+  const stalled =
+    surface.status === 'live' &&
+    recordAge !== null &&
+    recordAge * 1000 >= LIVE_SURFACE_STALL_MS;
+  const assistKey =
+    props.visualAssistance &&
+    paintedSurface === surfaceKey &&
+    canInteract &&
+    !stalled &&
+    !props.projection
+      ? JSON.stringify([
+          props.apiBase,
+          props.surfaceId,
+          props.visualAssistance.projectSlug,
+        ])
+      : undefined;
+  useEffect(() => {
+    if (assisting !== assistKey) setAssisting(undefined);
+  }, [assistKey, assisting]);
   const holding = holdsControl(surface);
   /**
    * The host's lease-first rule, while it applies: not in immersive mode,
@@ -718,6 +778,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   // Fit: the stage's size, measured, so the surface is the largest box at
   // the frame's aspect (a device screen is drawn exactly, never letterboxed).
   const stageRef = useRef<HTMLDivElement>(null);
+  const [sideBySide, setSideBySide] = useState(false);
   const [stageBox, setStageBox] = useState<{
     width: number;
     height: number;
@@ -726,8 +787,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const projecting = fitting && props.projection !== undefined;
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if ((!fitting && !props.agentActionsEnabled) || !stage) return;
+    if ((!fitting && !props.agentActionsEnabled && !assisting) || !stage)
+      return;
+    const pane = assisting && containerRef.current;
     const measure = () => {
+      if (pane) {
+        const { width, height } = pane.getBoundingClientRect();
+        setSideBySide(width >= 720 && height <= 480);
+      }
       const rect = stage.getBoundingClientRect();
       setStageBox((previous) =>
         previous?.width === rect.width && previous.height === rect.height
@@ -739,8 +806,9 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
+    if (pane) observer.observe(pane);
     return () => observer.disconnect();
-  }, [fitting, props.agentActionsEnabled]);
+  }, [fitting, props.agentActionsEnabled, assisting]);
   let fitStyle: CSSProperties | undefined;
   if (props.fit && stageBox) {
     const aspect = frameSize
@@ -761,20 +829,40 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       ? largestBoxAtAspect(stageBox, frameSize.width / frameSize.height)
       : null;
 
-  // A once-a-second clock for the honest age line, only while it can matter.
-  const [clock, setClock] = useState(() => now());
-  useEffect(() => {
-    if (surface.status !== 'live' && surface.status !== 'reconnecting') return;
-    const timer = setInterval(() => setClock(now()), 1_000);
-    return () => clearInterval(timer);
-  }, [surface.status, now]);
-
   /** Buttons this pointer holds down on the surface, and where it last was. */
   const heldRef = useRef(new Set<LiveSurfacePointerButton>());
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const heldPointerTypeRef = useRef<{ pointerType?: 'touch' | 'pen' }>({});
   /** Keys this client pressed (as key events) and has not released. */
   const heldKeysRef = useRef(new Map<string, { key: string; code: string }>());
+  const pendingModifiersRef = useRef(
+    new Map<string, Extract<LiveSurfaceInput, { kind: 'key' }>>(),
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: target identity changes retire held and deferred keys before new-target input.
+  useLayoutEffect(() => {
+    pendingModifiersRef.current.clear();
+    heldKeysRef.current.clear();
+  }, [props.apiBase, props.surfaceId, props.projectSlug]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: connection and lease changes retire deferred modifiers even when holding stays true.
+  useLayoutEffect(() => {
+    pendingModifiersRef.current.clear();
+    if (!holding) heldKeysRef.current.clear();
+  }, [
+    holding,
+    inputReady,
+    surface.status,
+    surface.lease?.epoch,
+    surface.lease?.fence,
+    surface.lease?.holder?.kind,
+    surface.lease?.holder?.principal,
+    surface.lease?.holder?.kind === 'human'
+      ? surface.lease.holder.device
+      : undefined,
+    surface.self?.principal,
+    surface.self?.device,
+  ]);
 
   const projectionRef = useRef(props.projection);
   projectionRef.current = props.projection;
@@ -862,7 +950,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     }
     const modifiers = modifiersOf(press);
     if (modifiers) input.modifiers = modifiers;
-    sendInput([input]);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, input]);
   };
 
   // ---- touch: pinch zoom, and presses held back until they are not one ----
@@ -1095,7 +1190,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (button) input.button = button;
     const modifiers = modifiersOf(event);
     if (modifiers) input.modifiers = modifiers;
-    sendInput([input]);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, input]);
   };
 
   /**
@@ -1115,12 +1217,20 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       !!self &&
       holder.principal === self.principal &&
       holder.device === self.device;
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
     const keys = [...heldKeysRef.current.values()];
     heldKeysRef.current.clear();
     if (!holding) {
       heldRef.current.clear();
       return;
     }
+    if (prefix.length > 0) sendInput(prefix);
     releaseHeld();
     if (keys.length > 0)
       sendInput(
@@ -1155,7 +1265,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       ...heldPointerTypeRef.current,
     }));
     heldRef.current.clear();
-    sendInput(events);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, ...events]);
   };
 
   const onPointerCancel = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -1229,7 +1346,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     };
     const modifiers = modifiersOf(event);
     if (modifiers) input.modifiers = modifiers;
-    sendInput([input]);
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
+    sendInput([...prefix, input]);
   };
 
   // Wheel needs a non-passive listener to keep the host page from scrolling.
@@ -1276,7 +1400,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       };
       const modifiers = modifiersOf(event);
       if (modifiers) input.modifiers = modifiers;
-      sendInput([input]);
+      const prefix = [...pendingModifiersRef.current.values()];
+      pendingModifiersRef.current.clear();
+      for (const down of prefix)
+        heldKeysRef.current.set(down.code || down.key, {
+          key: down.key,
+          code: down.code,
+        });
+      sendInput([...prefix, input]);
     };
     // Safari reports a trackpad pinch as gesture events (a cumulative
     // `scale`), not Ctrl+wheel. Same meaning: this view zooms.
@@ -1308,22 +1439,29 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   }, [toSurface, sendInput]);
 
   const sendKey = (type: 'down' | 'up', event: ReactKeyboardEvent) => {
-    if (
-      !canInteract ||
-      event.defaultPrevented ||
-      event.key === 'Tab' ||
-      composingRef.current ||
-      event.key === 'Process'
-    )
-      return;
-    if (isTextKey(event)) return; // delivered by the input event as text
     const id = event.code || event.key;
-    // A key down claims (unless the host requires the lease first); a key up
-    // goes only for a key this client pressed, or while it holds control.
+    const modifier =
+      event.key === 'Control' ||
+      event.key === 'Shift' ||
+      event.key === 'Alt' ||
+      event.key === 'Meta';
+    const modifierId = `${event.key}:${event.location === 2 ? 'right' : 'left'}`;
+    if (event.defaultPrevented) {
+      pendingModifiersRef.current.clear();
+      if (type === 'down' || !heldKeysRef.current.has(id)) return;
+    }
+    if (event.key === 'Tab') {
+      pendingModifiersRef.current.clear();
+      return;
+    }
+    if (!canInteract || composingRef.current || event.key === 'Process') return;
+    if (isTextKey(event) && (type === 'down' || !heldKeysRef.current.has(id)))
+      return; // delivered by the input event as text
     if (
       type === 'down'
         ? !mayClaim()
-        : !heldKeysRef.current.has(id) && !holdsControl(surfaceRef.current)
+        : !heldKeysRef.current.has(id) &&
+          !(modifier && pendingModifiersRef.current.has(modifierId))
     )
       return;
     event.preventDefault();
@@ -1335,18 +1473,38 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     };
     const modifiers = modifiersOf(event);
     if (modifiers) input.modifiers = modifiers;
+    if (modifier && type === 'down') {
+      if (!pendingModifiersRef.current.has(modifierId))
+        pendingModifiersRef.current.set(modifierId, input);
+      return;
+    }
+    const prefix = [...pendingModifiersRef.current.values()];
+    pendingModifiersRef.current.clear();
+    for (const down of prefix)
+      heldKeysRef.current.set(down.code || down.key, {
+        key: down.key,
+        code: down.code,
+      });
     if (type === 'down')
       heldKeysRef.current.set(id, { key: event.key, code: event.code });
     else heldKeysRef.current.delete(id);
-    sendInput([input]);
+    sendInput([...prefix, input]);
   };
 
   const onKeyboardInput = (event: FormEvent<HTMLTextAreaElement>) => {
     const native = event.nativeEvent as InputEvent;
     const target = event.currentTarget;
     if (composingRef.current || native.isComposing) return;
-    if (target.value && mayClaim())
-      sendInput([{ kind: 'text', text: target.value }]);
+    if (target.value && mayClaim()) {
+      const prefix = [...pendingModifiersRef.current.values()];
+      pendingModifiersRef.current.clear();
+      for (const down of prefix)
+        heldKeysRef.current.set(down.code || down.key, {
+          key: down.key,
+          code: down.code,
+        });
+      sendInput([...prefix, { kind: 'text', text: target.value }]);
+    }
     target.value = '';
   };
 
@@ -1354,8 +1512,16 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     event: ReactCompositionEvent<HTMLTextAreaElement>,
   ) => {
     composingRef.current = false;
-    if (event.data && mayClaim())
-      sendInput([{ kind: 'text', text: event.data }]);
+    if (event.data && mayClaim()) {
+      const prefix = [...pendingModifiersRef.current.values()];
+      pendingModifiersRef.current.clear();
+      for (const down of prefix)
+        heldKeysRef.current.set(down.code || down.key, {
+          key: down.key,
+          code: down.code,
+        });
+      sendInput([...prefix, { kind: 'text', text: event.data }]);
+    }
     event.currentTarget.value = '';
   };
 
@@ -1365,6 +1531,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { onControlState } = props;
   const { status, claimControl, releaseControl, keepControlAlive } = surface;
   const tone = controller.tone;
+  const handoff = holding ? 'Hand back to agent' : 'Take control';
+  const control =
+    assistKey && props.renderHeader && !props.hostControls ? (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="live-surface__handoff"
+        data-tone={tone}
+        aria-label={handoff}
+        title={`${DRIVER_TEXT[tone]}. ${handoff}`}
+        onClick={() => void (holding ? releaseControl() : claimControl())}
+      >
+        <span aria-live="polite">{DRIVER_CHIP[tone]}</span>
+        <SwapGlyph />
+      </Button>
+    ) : null;
 
   // ---- immersive: the same element over the whole viewport ----
   const {
@@ -1457,7 +1639,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     enterImmersive,
     exitImmersive,
   ]);
-  const recordAge = secondsAgo(clock, surface.lastActivityAt);
   const frameAge = secondsAgo(clock, surface.lastFrameAt);
   let statusText: string | null = null;
   if (surface.status === 'connecting') statusText = 'Connecting…';
@@ -1475,11 +1656,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     statusText = 'This surface is not available.';
   else if (surface.status === 'denied')
     statusText = 'You do not have permission to view this surface.';
-  else if (
-    surface.status === 'live' &&
-    recordAge !== null &&
-    recordAge * 1000 >= LIVE_SURFACE_STALL_MS
-  )
+  else if (stalled)
     statusText = `The stream has stalled. The frame shown is ${frameAge ?? recordAge} s old.`;
 
   // Video and input are separate channels: a device can keep streaming
@@ -1513,6 +1690,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       className="live-surface"
       ref={containerRef}
       data-immersive={immersive ? '' : undefined}
+      data-side-by-side={assisting && sideBySide && !immersive ? '' : undefined}
       data-compact={immersive && narrowViewport ? '' : undefined}
       // Immersive owns Escape (it leaves full screen): the app's own Escape
       // shortcuts, such as "Go up one level", yield while it is active.
@@ -1534,32 +1712,37 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     >
       {immersive
         ? null
-        : props.renderHeader?.({ surface, inputReady, sendInput })}
+        : props.renderHeader?.({ surface, inputReady, sendInput, control })}
       {/* With host controls the toolbar is left only for "Retry"; the
           immersive bar replaces it. */}
-      {(props.hostControls || immersive) &&
+      {(props.hostControls || immersive || control) &&
       surface.status !== 'unavailable' &&
       surface.status !== 'denied' ? null : (
-        <div className="live-surface__toolbar">
+        <div
+          className="live-surface__toolbar"
+          data-assist={assistKey ? '' : undefined}
+        >
           {props.hostControls ? null : (
             <p
               className={`live-surface__controller live-surface__controller--${controller.tone}`}
               aria-live="polite"
             >
-              {controller.text}
+              {assistKey ? DRIVER_TEXT[tone] : controller.text}
             </p>
           )}
           <div className="live-surface__actions">
             {!props.hostControls &&
             !props.readOnly &&
-            controller.tone !== 'you' &&
-            surface.status === 'live' ? (
+            status === 'live' &&
+            (!holding || assistKey) ? (
               <Button
                 size="sm"
                 className="live-surface__claim"
-                onClick={() => void surface.claimControl()}
+                onClick={() =>
+                  void (holding ? releaseControl() : claimControl())
+                }
               >
-                Take control
+                {handoff}
               </Button>
             ) : null}
             {surface.status === 'unavailable' || surface.status === 'denied' ? (
@@ -1654,6 +1837,16 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
               })}
             </div>
           ) : null}
+          {guide && assisting && assistKey === assisting && actionBox && (
+            <div className="live-surface__overlay" style={actionBox}>
+              <span
+                className="live-surface__point"
+                role="img"
+                aria-label="Suggested location"
+                style={{ left: `${guide.x}%`, top: `${guide.y}%` }}
+              />
+            </div>
+          )}
           {props.agentActionsEnabled && surface.agentAction && actionBox ? (
             <div
               className="live-surface__overlay"
@@ -1711,6 +1904,17 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           </Button>
         ) : null}
         {props.overlay}
+        {assistKey && !assisting && !immersive && (
+          <Button
+            className="live-surface__assist"
+            variant="primary"
+            size="sm"
+            onClick={() => setAssisting(assistKey)}
+            aria-label="Visual assistance"
+          >
+            <SparkleGlyph /> Ask
+          </Button>
+        )}
         {props.fullScreenButton && !immersive ? (
           <Button
             size="sm"
@@ -1723,6 +1927,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           >
             <ExpandGlyph />
           </Button>
+        ) : null}
+        {props.agentActionsEnabled && surface.agentActivity ? (
+          <p className="live-surface__agent-activity" role="status">
+            {
+              {
+                key: 'Agent sent a key',
+                text: 'Agent sent text',
+                button: 'Agent pressed a device button',
+                rotate: 'Agent requested rotation',
+                'install-app': 'Agent installed an app',
+                launch: 'Agent launched an app',
+                terminate: 'Agent stopped an app',
+                'open-url': 'Agent requested a link',
+              }[surface.agentActivity.activity.kind]
+            }
+          </p>
         ) : null}
         {statusText ? (
           <p className="live-surface__status" role="status">
@@ -1799,6 +2019,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           </Button>
         )
       ) : null}
+      {assistKey && assisting === assistKey && (
+        <LazyBoundary
+          key={assistKey}
+          load={loadLiveConversation}
+          pending={<Button onClick={closeAssistance}>Cancel</Button>}
+          componentProps={{
+            canvas: canvasRef,
+            subscribe: subscribeDrawn,
+            projectSlug: props.visualAssistance?.projectSlug,
+            apiBase: props.apiBase,
+            label,
+            onClose: closeAssistance,
+            onPoint: setGuide,
+          }}
+        />
+      )}
     </div>
   );
 }

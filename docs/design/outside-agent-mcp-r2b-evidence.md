@@ -134,6 +134,15 @@ uses no real provider, operator data, everyday home or default application port.
 | CORS origin add | [390px](../learn/media/outside-agent-r2b-cors-add.png) |
 | CORS origin remove | [390px](../learn/media/outside-agent-r2b-cors-remove.png) |
 
+### Current review images
+
+The linked images were refreshed from the same isolated consent fixture after
+Device matching-number entry was added. The fixture renders the registrar’s
+HTML in Chromium with synthetic clients and private stores. The approval
+images show the remote redirect warning and distinguish the displayed Project
+name from its slug. The dated execution records above and below retain their
+original source revisions.
+
 ## Remaining qualification
 
 **REASONED — not executed here:** R3–R6 still own the exposed OAuth server,

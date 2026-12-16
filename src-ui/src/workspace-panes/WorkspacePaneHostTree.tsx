@@ -1,3 +1,4 @@
+import { WORKSPACE_CHAT_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-chat-pane';
 import type { WorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
 import type { WorkspacePaneAvailability } from '@kontourai/station-contracts/workspace-pane-availability';
 import type {
@@ -51,7 +52,6 @@ import type {
   WorkspacePaneOperationalEventSink,
 } from './workspacePaneOperationalEvents';
 import './WorkspacePaneHost.css';
-import { useRequiredSlotRecoveryInstances } from './requiredSlotRecovery';
 import { paneCloseConfirmationProps } from './workspacePaneCloseConfirmation';
 
 type WorkspacePaneHostPresentation = 'tabbed' | 'chromeless' | 'dock';
@@ -269,7 +269,6 @@ export function WorkspacePaneHostTree({
     );
   }, [controller.persistenceStatus, controller.takeOver]);
   const { state, closeConfirmation } = controller;
-  useRequiredSlotRecoveryInstances(state.document.instances);
   const persistenceNotice =
     controller.persistenceStatus === 'owned'
       ? 'Workspace pane changes are saved in this tab.'
@@ -509,7 +508,13 @@ export function WorkspacePaneHostTree({
                 paneName={paneLabel(occupant)}
                 readFailureContext={
                   paneFailureContext
-                    ? () => paneFailureContext(occupant)
+                    ? () => {
+                        const context = paneFailureContext(occupant);
+                        return occupant.descriptorId ===
+                          WORKSPACE_CHAT_PANE_DESCRIPTOR_ID
+                          ? { ...context, preferRetry: true }
+                          : context;
+                      }
                     : undefined
                 }
                 runtime={runtime}

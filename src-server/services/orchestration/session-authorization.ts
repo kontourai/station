@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   INTERNAL_SESSION_READ_SCOPE,
   isSessionReadAuthority,
@@ -156,7 +157,7 @@ export class SessionAuthorization {
   /** C7 `trackSession` and C12's start hook bind a validated context. */
   bindTenantContext(threadId: string, context: TenantExecutionContext): void {
     this.readGeneration = {};
-    this.tenantContexts.set(threadId, context);
+    this.tenantContexts.set(threadId, Object.freeze({ ...context }));
   }
 
   /** The slice-2 teardown seam's unconditional core delete. */
@@ -377,6 +378,31 @@ export class SessionAuthorization {
     );
   }
 
+  /** Only the bound store may provide ownership observations. Keep the
+   * inventory and policy together for this synchronous selection. */
+  withSessionInventory<T>(
+    scope: SessionReadScope,
+    consume: (
+      sessions: ProviderSession[],
+      canRead: (threadId: string) => boolean,
+    ) => T,
+    signal: AbortSignal | undefined,
+    listing: object,
+  ): Promise<T> {
+    const store = this.deps.eventStore;
+    if (!store) throw new Error('Session inventory unavailable');
+    return store.withSessionInventory(
+      (sessions, owner) => {
+        this.hydratePersistedTenantContexts(sessions);
+        return consume(sessions, (id) =>
+          this.canReadWithOwner(id, scope, () => owner(id)),
+        );
+      },
+      signal,
+      listing,
+    );
+  }
+
   private canReadWithOwner(
     threadId: string,
     scope: SessionReadScope,
@@ -504,12 +530,20 @@ export class SessionAuthorization {
    * owner cache, rather than performing a `readSessions().find()` per event.
    */
   hydratePersistedTenantContexts(sessions: readonly ProviderSession[]): void {
-    this.readGeneration = {};
     for (const session of sessions) {
+      // Listing sessions rehydrates these bindings while transcript reads run.
+      if (
+        isDeepStrictEqual(
+          this.tenantContexts.get(session.threadId),
+          session.tenantExecutionContext,
+        )
+      )
+        continue;
+      this.readGeneration = {};
       if (session.tenantExecutionContext) {
         this.tenantContexts.set(
           session.threadId,
-          session.tenantExecutionContext,
+          Object.freeze({ ...session.tenantExecutionContext }),
         );
       } else {
         this.tenantContexts.delete(session.threadId);

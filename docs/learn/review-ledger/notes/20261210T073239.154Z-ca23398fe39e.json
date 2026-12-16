@@ -1,0 +1,15 @@
+{
+  "revision": "caf5a4b7c374982c267d4a42a6f4951d6eda970a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared dialog contract against the engine picker and sample tour. Station still owns dialog focus, Escape, return focus and viewport handling. The consumers supply their visual styles. The engine picker retains its scrim dismissal policy, and the tour keeps its accessible title and description as steps change. Focused caller tests passed before and after a deliberate opener-focus failure. Live layout and contrast were outside this review.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the shared dialog contract against the engine picker and sample tour. Station still owns dialog focus, Escape, return focus and viewport handling. The consumers supply their visual styles. The engine picker retains its scrim dismissal policy, and the tour keeps its accessible title and description as steps change. Focused caller tests passed before and after a deliberate opener-focus failure. Live layout and contrast were outside this review.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the shared dialog contract against the engine picker and sample tour. Station still owns dialog focus, Escape, return focus and viewport handling. The consumers supply their visual styles. The engine picker retains its scrim dismissal policy, and the tour keeps its accessible title and description as steps change. Focused caller tests passed before and after a deliberate opener-focus failure. Live layout and contrast were outside this review.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared dialog contract against the engine picker and sample tour. Station still owns dialog focus, Escape, return focus and viewport handling. The consumers supply their visual styles. The engine picker retains its scrim dismissal policy, and the tour keeps its accessible title and description as steps change. Focused caller tests passed before and after a deliberate opener-focus failure. Live layout and contrast were outside this review.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the shared dialog contract against the engine picker and sample tour. Station still owns dialog focus, Escape, return focus and viewport handling. The consumers supply their visual styles. The engine picker retains its scrim dismissal policy, and the tour keeps its accessible title and description as steps change. Focused caller tests passed before and after a deliberate opener-focus failure. Live layout and contrast were outside this review.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

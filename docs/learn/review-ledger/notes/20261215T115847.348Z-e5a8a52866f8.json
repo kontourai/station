@@ -1,0 +1,7 @@
+{
+  "revision": "217249dbefd8a74f1c1f4f4632ae1db56ae88106",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the merged EventStore and route registration. Issue import reads the opening of the first person prompt for operator proposals. Shared Task turns remain separately bound, excluded from general room history and readable only with current execution and publication access. Both sets of API sources remain recorded.","inputs":["docs/reference/api.md","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

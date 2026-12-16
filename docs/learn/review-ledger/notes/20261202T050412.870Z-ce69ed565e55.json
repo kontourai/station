@@ -1,0 +1,9 @@
+{
+  "revision": "68911167b1e51eb89fd6b178c2952c9dfc73747c",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Fix round 2: the list route appends a transitional Guided engine setup entry for older clients. Checked settings.md (the row stays removed; the registry count is generated) and feature-previews.md (edited).","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Fix round 2: the list route appends a transitional Guided engine setup entry for older clients. Checked settings.md (the row stays removed; the registry count is generated) and feature-previews.md (edited).","inputs":["src-server/routes/system/feature-previews.ts"]}
+  ]
+}

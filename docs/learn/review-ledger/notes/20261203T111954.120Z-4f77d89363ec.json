@@ -1,0 +1,7 @@
+{
+  "revision": "b9b8fe257992f14de3f8fc326477fb9ead4ca428",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Changed source: AgentConnectionView.tsx. The walkthrough names Customize, Providers and Engines and the UI owner; it makes no claim about the check buttons or the not-connected view. Nothing to change.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

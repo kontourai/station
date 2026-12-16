@@ -78,6 +78,7 @@ async function station() {
               kind: 'account',
             }
           : undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
     );
     return pairing.exchange({
       offerId: offer.offerId,

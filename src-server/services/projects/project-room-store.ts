@@ -17,7 +17,6 @@ import {
   type ProjectRoomEditInput,
   type ProjectRoomHistory,
   type ProjectRoomIdentity,
-  type ProjectRoomMention,
   type ProjectRoomMessage,
   type ProjectRoomNote,
   type ProjectRoomNoteInput,
@@ -25,212 +24,68 @@ import {
   type ProjectRoomReactionInput,
   parseProjectRoomAgentRequestInput,
   parseProjectRoomAppendInput,
-  parseProjectRoomChannel,
   parseProjectRoomChannelCreateInput,
   parseProjectRoomChannelUpdateInput,
   parseProjectRoomDeleteInput,
   parseProjectRoomEditInput,
   parseProjectRoomNoteInput,
-  parseProjectRoomReactionEmoji,
   parseProjectRoomReactionInput,
 } from '@kontourai/station-contracts/project-room';
-import {
-  parseProjectRoomMessage,
-  parseProjectRoomNote,
-} from '@kontourai/station-contracts/project-room-browser';
+import { parseProjectRoomNote } from '@kontourai/station-contracts/project-room-browser';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import {
+  PROJECT_ROOM_REPLICAS,
+  ProjectRoomReplicas,
+} from './project-room-replica.js';
+import {
+  assertActor,
+  assertSynchronousCurrent,
+  author,
+  corrupt,
+  decode,
+  key,
+  type ProjectRoomAssertCurrent,
+  ProjectRoomRefusal,
+  type Row,
+  type StoredChannel,
+  type StoredReaction,
+  type StoredRevision,
+  scopeValue,
+  storedChannel,
+  storedMessage,
+  storedReaction,
+  storedRequest,
+  storedRevision,
+  storedRoom,
+} from './project-room-schema.js';
+import {
+  PROJECT_ROOM_WRITERS,
+  recordRoomCommit,
+} from './project-room-writer.js';
 
-export class ProjectRoomRefusal extends Error {
-  constructor(
-    readonly code:
-      | 'conflict'
-      | 'not_found'
-      | 'capacity'
-      | 'invalid'
-      | 'duplicate'
-      | 'archived'
-      /** Only a message's own person author may edit or delete it. */
-      | 'forbidden'
-      /** The room's file store cannot prove its references (#4852). */
-      | 'files_unavailable',
-  ) {
-    super(`Project room ${code}`);
-  }
-}
-/** Must synchronously reject stale membership/action authority. This store grants none. */
-export type ProjectRoomAssertCurrent = () => void;
-function assertSynchronousCurrent(
-  assertCurrent: ProjectRoomAssertCurrent,
-): void {
-  const result: unknown = assertCurrent();
-  if (result !== undefined) throw new ProjectRoomRefusal('invalid');
-}
-const key = (scope: ProjectMembershipScope) =>
-  JSON.stringify([
-    scope.stationId,
-    scope.localProjectId,
-    scope.portableProjectId,
-  ]);
-const author = (actor: ProjectRoomActor) =>
-  JSON.stringify([actor.kind, actor.id]);
-type Row = Record<string, unknown>;
-function corrupt(): never {
-  throw new ProjectRoomRefusal('invalid');
-}
-function object(value: unknown, keys: string[]): Row {
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    Array.isArray(value) ||
-    Object.keys(value).some((k) => !keys.includes(k))
-  )
-    corrupt();
-  return value as Row;
-}
-function assertScopeValue(
-  value: unknown,
-): asserts value is ProjectMembershipScope {
-  const v = object(value, [
-    'stationId',
-    'localProjectId',
-    'portableProjectId',
-    'localProjectSlug',
-  ]);
-  for (const k of [
-    'stationId',
-    'localProjectId',
-    'portableProjectId',
-    'localProjectSlug',
-  ])
-    if (
-      typeof v[k] !== 'string' ||
-      !v[k].trim() ||
-      Buffer.byteLength(v[k]) > 512
-    )
-      corrupt();
-}
-function scopeValue(value: unknown): ProjectMembershipScope {
-  assertScopeValue(value);
-  return value;
-}
-function decode<T>(row: Row, parse: (value: unknown) => T): T {
-  try {
-    return parse(JSON.parse(String(row.record)));
-  } catch {
-    return corrupt();
-  }
-}
-function assertRequestValue(
-  value: unknown,
-): asserts value is ProjectRoomAgentRequest {
-  const v = object(value, [
-    'intentId',
-    'text',
-    'replyTo',
-    'agentId',
-    'roomId',
-    'requestId',
-    'executionCorrelationId',
-    'actor',
-    'state',
-    'sessionId',
-    'publishedMessageId',
-    'createdAt',
-    'updatedAt',
-  ]);
-  parseProjectRoomAgentRequestInput({
-    intentId: v.intentId,
-    text: v.text,
-    agentId: v.agentId,
-    ...(v.replyTo === undefined ? {} : { replyTo: v.replyTo }),
-  });
-  // The message parser owns the common persisted actor, UUID, text and date schema.
-  parseProjectRoomMessage({
-    roomId: v.roomId,
-    messageId: v.requestId,
-    seq: 1,
-    actor: v.actor,
-    createdAt: v.createdAt,
-    intentId: v.intentId,
-    text: v.text,
-  });
-  if (
-    !isProjectRoomUuid(v.executionCorrelationId) ||
-    typeof v.state !== 'string' ||
-    !['reserved', 'started', 'published', 'uncertain', 'cancelled'].includes(
-      v.state,
-    ) ||
-    typeof v.updatedAt !== 'string' ||
-    !Number.isFinite(Date.parse(v.updatedAt)) ||
-    (v.sessionId !== undefined &&
-      (typeof v.sessionId !== 'string' ||
-        !v.sessionId.trim() ||
-        Buffer.byteLength(v.sessionId) > 256)) ||
-    (v.publishedMessageId !== undefined &&
-      !isProjectRoomUuid(v.publishedMessageId)) ||
-    (v.state === 'published') !== (v.publishedMessageId !== undefined)
-  )
-    corrupt();
-}
-function requestValue(value: unknown): ProjectRoomAgentRequest {
-  assertRequestValue(value);
-  return value;
-}
-/** A `project_rooms` row, checked whole against its SQL identity columns. */
-function storedRoom(row: Row): ProjectRoomIdentity {
-  return decode(row, (value) => {
-    const v = object(value, ['roomId', 'scope']);
-    const scope = scopeValue(v.scope);
-    if (
-      !isProjectRoomUuid(v.roomId) ||
-      v.roomId !== row.room_id ||
-      key(scope) !== row.scope_key
-    )
-      corrupt();
-    return { roomId: v.roomId, scope };
-  });
-}
+export type { ProjectRoomReplicaTransfer } from './project-room-replica.js';
+export {
+  type ProjectRoomAssertCurrent,
+  ProjectRoomRefusal,
+} from './project-room-schema.js';
+
 /**
  * Schema versions: 0 is the single-room shape (`project_rooms` keyed by
  * scope). 1 adds `project_room_channels`; each Project's existing room becomes
  * its `#general` channel and keeps its room id, so its messages, note and
  * Agent requests stay where they are. 2 adds message activity (#4796, #4797,
  * #4812): reactions, superseding edit and delete records, the attachment
- * links of messages, and a per-room activity counter. No stored row changes.
+ * links of messages, and a per-room activity counter. 3 fences writers and
+ * counts all commits without changing existing message sequences or receipts.
+ * 4 fences staged, protected and sealed Project scopes across all channels.
  */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 4;
 /** Version 2's tables. Each is new, so the step has no data to transform. */
 const MESSAGE_ACTIVITY_TABLES = `CREATE TABLE IF NOT EXISTS project_room_revisions (room_id TEXT NOT NULL, message_id TEXT NOT NULL, revision INTEGER NOT NULL, author TEXT NOT NULL, intent_id TEXT NOT NULL, payload TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(message_id, revision), UNIQUE(room_id, author, intent_id)) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_reactions (room_id TEXT NOT NULL, message_id TEXT NOT NULL, emoji TEXT NOT NULL, author TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(message_id, emoji, author)) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_attachments (attachment_id TEXT PRIMARY KEY, room_id TEXT NOT NULL, message_id TEXT NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_activity (room_id TEXT PRIMARY KEY, revision INTEGER NOT NULL) STRICT;`;
-/** An edit or a delete of one message; the original row is never rewritten. */
-interface StoredRevision {
-  roomId: string;
-  messageId: string;
-  revision: number;
-  kind: 'edit' | 'delete';
-  text?: string;
-  /** The edited text's structured mentions (#4799). */
-  mentions?: ProjectRoomMention[];
-  actor: ProjectRoomActor;
-  intentId: string;
-  createdAt: string;
-}
-interface StoredReaction {
-  roomId: string;
-  messageId: string;
-  emoji: string;
-  actor: ProjectRoomActor;
-  createdAt: string;
-}
-const date = (value: unknown) =>
-  typeof value === 'string' && Number.isFinite(Date.parse(value));
-/** A channel as stored: the contract shape without the derived `isDefault`. */
-type StoredChannel = Omit<ProjectRoomChannel, 'isDefault'> & {
-  scope: ProjectMembershipScope;
-};
-export class ProjectRoomStore {
+export class ProjectRoomStore extends ProjectRoomReplicas {
   private listeners = new Map<
     string,
     Set<(changed: readonly string[]) => void>
@@ -262,8 +117,15 @@ export class ProjectRoomStore {
       .prepare(`SELECT
       (SELECT COALESCE(MAX(seq),0) FROM project_room_messages WHERE room_id=?) AS seq,
       (SELECT record FROM project_room_notes WHERE room_id=?) AS note,
-      (SELECT revision FROM project_room_activity WHERE room_id=?) AS activity`)
-      .get(roomId, roomId, roomId)!;
+      (SELECT revision FROM project_room_activity WHERE room_id=?) AS activity,
+      epoch, revision FROM project_room_writers WHERE room_id=?`)
+      .get(roomId, roomId, roomId, roomId);
+    if (
+      !row ||
+      !Number.isSafeInteger(row.epoch) ||
+      !Number.isSafeInteger(row.revision)
+    )
+      throw new ProjectRoomRefusal('writer_unavailable');
     return {
       roomId,
       lastSeq: Number(row.seq),
@@ -271,10 +133,13 @@ export class ProjectRoomStore {
         ? parseProjectRoomNote(JSON.parse(String(row.note))).revision
         : 0,
       activity: Number(row.activity ?? 0),
+      epoch: Number(row.epoch),
+      revision: Number(row.revision),
     };
   }
   private pendingRoom: string | undefined;
-  constructor(private readonly db: DatabaseSync) {
+  constructor(db: DatabaseSync) {
+    super(db);
     this.migrate();
   }
   private schemaVersion() {
@@ -300,14 +165,21 @@ export class ProjectRoomStore {
     this.transaction(() => {
       // Re-read under the lock: a newer Station may have upgraded the file
       // since the first read, and writing our version would downgrade it.
-      this.schemaVersion();
+      const previousVersion = this.schemaVersion();
       this.db.exec(`CREATE TABLE IF NOT EXISTS project_rooms (scope_key TEXT PRIMARY KEY, room_id TEXT NOT NULL UNIQUE, record TEXT NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_messages (room_id TEXT NOT NULL, seq INTEGER NOT NULL, message_id TEXT NOT NULL UNIQUE, author TEXT NOT NULL, intent_id TEXT NOT NULL, payload TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(room_id, seq), UNIQUE(room_id, author, intent_id)) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_notes (room_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS project_room_requests (room_id TEXT NOT NULL, request_id TEXT NOT NULL UNIQUE, author TEXT NOT NULL, intent_id TEXT NOT NULL, payload TEXT NOT NULL, record TEXT NOT NULL, PRIMARY KEY(room_id, author, intent_id)) STRICT;
+      CREATE INDEX IF NOT EXISTS project_room_request_session ON project_room_requests(json_extract(record, '$.sessionId'));
       CREATE TABLE IF NOT EXISTS project_room_channels (room_id TEXT PRIMARY KEY, scope_key TEXT NOT NULL, name TEXT NOT NULL, record TEXT NOT NULL, UNIQUE(scope_key, name)) STRICT;`);
       // Version 2.
       this.db.exec(MESSAGE_ACTIVITY_TABLES);
+      if (previousVersion < 3) {
+        this.db.exec(PROJECT_ROOM_WRITERS);
+        this.db.exec(`INSERT INTO project_room_writers(room_id,epoch,revision)
+          SELECT room_id,0,0 FROM project_room_channels`);
+      }
+      if (previousVersion < 4) this.db.exec(PROJECT_ROOM_REPLICAS);
       // Every open, not only from version 0: a room an older Station created
       // after a downgrade is adopted on the next upgrade.
       for (const row of this.pending()) {
@@ -347,7 +219,13 @@ export class ProjectRoomStore {
   /** At the current version with nothing to adopt, opening only reads. */
   private current() {
     try {
-      return this.pending().length === 0;
+      return (
+        !!this.db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='index' AND name='project_room_request_session'",
+          )
+          .get() && this.pending().length === 0
+      );
     } catch {
       return false; // A missing table is repaired under the writer lock.
     }
@@ -361,17 +239,28 @@ export class ProjectRoomStore {
         channel.name,
         JSON.stringify(channel),
       );
+    this.db
+      .prepare(
+        'INSERT INTO project_room_writers(room_id,epoch,revision) VALUES (?,0,0)',
+      )
+      .run(channel.channelId);
   }
-  private transaction<T>(run: () => T, readOnly = false): T {
+  protected transaction<T>(run: () => T, readOnly = false): T {
+    if (this.inReplicaOperation()) return this.runReplicaMutation(run);
     this.db.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE');
     let result: T;
     try {
       result = run();
+      if (this.pendingRoom && !recordRoomCommit(this.db, this.pendingRoom))
+        throw new ProjectRoomRefusal('writer_unavailable');
+      this.verifyReplicaCommit(this.pendingRoom);
       this.db.exec('COMMIT');
     } catch (error) {
       this.pendingRoom = undefined;
       this.pendingChanges.clear();
       this.db.exec('ROLLBACK');
+      if (error instanceof Error && error.message === 'Project room fenced')
+        throw new ProjectRoomRefusal('writer_unavailable');
       throw error;
     }
     const roomId = this.pendingRoom;
@@ -384,17 +273,6 @@ export class ProjectRoomStore {
     return result;
   }
 
-  private assertActor(actor: ProjectRoomActor) {
-    if (
-      !actor ||
-      !['person', 'agent'].includes(actor.kind) ||
-      !actor.id?.trim() ||
-      !actor.displayName?.trim() ||
-      Buffer.byteLength(actor.id) > 256 ||
-      Buffer.byteLength(actor.displayName) > 256
-    )
-      throw new ProjectRoomRefusal('invalid');
-  }
   /** The default room without `channelId`; otherwise that channel's room. */
   lookupRoom(
     scope: ProjectMembershipScope,
@@ -438,31 +316,8 @@ export class ProjectRoomStore {
   }
   /** The room id new content goes to; refuses an archived channel. */
   writableRoomId(scope: ProjectMembershipScope, channelId?: string): string {
+    this.assertFileWriteAllowed(scope);
     return this.writableRoom(scope, channelId).roomId;
-  }
-  private storedChannel(row: Row): StoredChannel {
-    return decode(row, (value) => {
-      const v = object(value, [
-        'channelId',
-        'scope',
-        'name',
-        'topic',
-        'archivedAt',
-      ]);
-      const { scope: storedScope, ...fields } = v;
-      const scope = scopeValue(storedScope);
-      const { isDefault: _, ...channel } = parseProjectRoomChannel({
-        ...fields,
-        isDefault: false,
-      });
-      if (
-        channel.channelId !== row.room_id ||
-        channel.name !== row.name ||
-        key(scope) !== row.scope_key
-      )
-        corrupt();
-      return { ...channel, scope };
-    });
   }
   /** A named channel's name, for text that names where something happened. */
   channelName(scope: ProjectMembershipScope, roomId: string) {
@@ -478,7 +333,7 @@ export class ProjectRoomStore {
         'SELECT * FROM project_room_channels WHERE room_id=? AND scope_key=?',
       )
       .get(channelId, key(scope));
-    return row ? this.storedChannel(row) : null;
+    return row ? storedChannel(row) : null;
   }
   private publicChannel(
     channel: StoredChannel,
@@ -500,7 +355,7 @@ export class ProjectRoomStore {
         .all(key(scope), LIMITS.channelsPerProject + 1);
       if (rows.length > LIMITS.channelsPerProject) corrupt();
       const channels = rows.map((row) =>
-        this.publicChannel(this.storedChannel(row), defaultRoomId),
+        this.publicChannel(storedChannel(row), defaultRoomId),
       );
       if (!channels.some((channel) => channel.isDefault)) corrupt();
       return [
@@ -549,6 +404,7 @@ export class ProjectRoomStore {
       };
       assertSynchronousCurrent(assertCurrent);
       this.insertChannel(channel);
+      this.pendingRoom = channel.channelId;
       return this.publicChannel(channel, defaultRoomId);
     });
   }
@@ -588,6 +444,7 @@ export class ProjectRoomStore {
           'UPDATE project_room_channels SET name=?, record=? WHERE room_id=? AND scope_key=?',
         )
         .run(next.name, JSON.stringify(next), next.channelId, key(scope));
+      this.pendingRoom = next.channelId;
       return this.publicChannel(next, defaultRoomId);
     });
   }
@@ -612,58 +469,9 @@ export class ProjectRoomStore {
         scope: { ...scope },
         name: PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
       });
+      this.pendingRoom = room.roomId;
       return room;
     });
-  }
-  private storedMessage(row: Row): ProjectRoomMessage {
-    const value = decode(row, parseProjectRoomMessage);
-    this.assertActor(value.actor);
-    // Edits, deletes and reactions are projected, never stored in the row.
-    if (
-      value.editedAt !== undefined ||
-      value.deletedAt !== undefined ||
-      value.reactions !== undefined
-    )
-      corrupt();
-    const payload = parseProjectRoomAppendInput({
-      intentId: value.intentId,
-      text: value.text,
-      ...(value.replyTo === undefined ? {} : { replyTo: value.replyTo }),
-      ...(value.attachments === undefined
-        ? {}
-        : { attachments: value.attachments }),
-      ...(value.mentions === undefined ? {} : { mentions: value.mentions }),
-    });
-    if (
-      value.roomId !== row.room_id ||
-      value.seq !== row.seq ||
-      value.seq > LIMITS.messagesPerRoom ||
-      value.messageId !== row.message_id ||
-      author(value.actor) !== row.author ||
-      value.intentId !== row.intent_id ||
-      JSON.stringify(payload) !== row.payload
-    )
-      corrupt();
-    return value;
-  }
-  private storedRequest(row: Row): ProjectRoomAgentRequest {
-    const value = decode(row, requestValue);
-    this.assertActor(value.actor);
-    const payload = parseProjectRoomAgentRequestInput({
-      intentId: value.intentId,
-      text: value.text,
-      agentId: value.agentId,
-      ...(value.replyTo === undefined ? {} : { replyTo: value.replyTo }),
-    });
-    if (
-      value.roomId !== row.room_id ||
-      value.requestId !== row.request_id ||
-      author(value.actor) !== row.author ||
-      value.intentId !== row.intent_id ||
-      JSON.stringify(payload) !== row.payload
-    )
-      corrupt();
-    return value;
   }
   private messageRow(roomId: string, messageId: string): Row {
     const row = this.db
@@ -675,70 +483,7 @@ export class ProjectRoomStore {
     return row;
   }
   private message(roomId: string, messageId: string): ProjectRoomMessage {
-    return this.storedMessage(this.messageRow(roomId, messageId));
-  }
-  private storedRevision(row: Row): StoredRevision {
-    return decode(row, (value) => {
-      const v = object(value, [
-        'roomId',
-        'messageId',
-        'revision',
-        'kind',
-        'text',
-        'mentions',
-        'actor',
-        'intentId',
-        'createdAt',
-      ]);
-      const edit = v.kind === 'edit';
-      if (
-        (!edit && v.kind !== 'delete') ||
-        v.roomId !== row.room_id ||
-        v.messageId !== row.message_id ||
-        v.revision !== row.revision ||
-        !Number.isSafeInteger(v.revision) ||
-        (v.revision as number) < 1 ||
-        (v.revision as number) > LIMITS.revisionsPerMessage ||
-        !isProjectRoomUuid(v.intentId) ||
-        v.intentId !== row.intent_id ||
-        !date(v.createdAt) ||
-        edit !== (v.text !== undefined) ||
-        (!edit && v.mentions !== undefined)
-      )
-        corrupt();
-      this.assertActor(v.actor as ProjectRoomActor);
-      if (author(v.actor as ProjectRoomActor) !== row.author) corrupt();
-      const edited = edit
-        ? parseProjectRoomEditInput({
-            intentId: v.intentId,
-            text: v.text,
-            ...(v.mentions === undefined ? {} : { mentions: v.mentions }),
-          })
-        : undefined;
-      const input =
-        edited ?? parseProjectRoomDeleteInput({ intentId: v.intentId });
-      if (
-        JSON.stringify({ kind: v.kind, messageId: v.messageId, ...input }) !==
-        row.payload
-      )
-        corrupt();
-      const actor = v.actor as ProjectRoomActor;
-      return {
-        roomId: String(v.roomId),
-        messageId: String(v.messageId),
-        revision: Number(v.revision),
-        kind: edited ? 'edit' : 'delete',
-        ...(edited ? { text: edited.text } : {}),
-        ...(edited?.mentions ? { mentions: edited.mentions } : {}),
-        actor: {
-          id: actor.id,
-          displayName: actor.displayName,
-          kind: actor.kind,
-        },
-        intentId: input.intentId,
-        createdAt: String(v.createdAt),
-      };
-    });
+    return storedMessage(this.messageRow(roomId, messageId));
   }
   /** The message's newest edit or delete, if any. */
   private latestRevision(
@@ -750,7 +495,7 @@ export class ProjectRoomStore {
         'SELECT * FROM project_room_revisions WHERE room_id=? AND message_id=? ORDER BY revision DESC LIMIT 1',
       )
       .get(roomId, messageId);
-    return row ? this.storedRevision(row) : undefined;
+    return row ? storedRevision(row) : undefined;
   }
   /** Reaction rows in the order they were added, read one past the bound. */
   private reactionRows(roomId: string, messageId: string): Row[] {
@@ -762,43 +507,10 @@ export class ProjectRoomStore {
     if (rows.length > LIMITS.reactionsPerMessage) corrupt();
     return rows;
   }
-  private storedReaction(row: Row): StoredReaction {
-    return decode(row, (value) => {
-      const v = object(value, [
-        'roomId',
-        'messageId',
-        'emoji',
-        'actor',
-        'createdAt',
-      ]);
-      this.assertActor(v.actor as ProjectRoomActor);
-      if (
-        v.roomId !== row.room_id ||
-        v.messageId !== row.message_id ||
-        v.emoji !== row.emoji ||
-        parseProjectRoomReactionEmoji(v.emoji) !== row.emoji ||
-        author(v.actor as ProjectRoomActor) !== row.author ||
-        !date(v.createdAt)
-      )
-        corrupt();
-      const actor = v.actor as ProjectRoomActor;
-      return {
-        roomId: String(v.roomId),
-        messageId: String(v.messageId),
-        emoji: String(v.emoji),
-        actor: {
-          id: actor.id,
-          displayName: actor.displayName,
-          kind: actor.kind,
-        },
-        createdAt: String(v.createdAt),
-      };
-    });
-  }
   private reactions(roomId: string, messageId: string): ProjectRoomReaction[] {
     const byEmoji = new Map<string, ProjectRoomActor[]>();
     for (const row of this.reactionRows(roomId, messageId)) {
-      const reaction = this.storedReaction(row);
+      const reaction = storedReaction(row);
       const actors = byEmoji.get(reaction.emoji) ?? [];
       actors.push({ ...reaction.actor });
       byEmoji.set(reaction.emoji, actors);
@@ -812,7 +524,7 @@ export class ProjectRoomStore {
    * it was, so replies to it still read; its text and files are withheld.
    */
   private project(row: Row): ProjectRoomMessage {
-    const message = this.storedMessage(row);
+    const message = storedMessage(row);
     const latest = this.latestRevision(message.roomId, message.messageId);
     if (latest?.kind === 'delete') {
       const { attachments: _, text: __, mentions: ___, ...rest } = message;
@@ -843,7 +555,7 @@ export class ProjectRoomStore {
   private pendingChanges = new Set<string>();
   /** People edit and delete only their own messages; nobody edits an Agent's. */
   private assertOwnMessage(actor: ProjectRoomActor, row: Row) {
-    const message = this.storedMessage(row);
+    const message = storedMessage(row);
     if (message.actor.kind === 'agent' || actor.kind !== 'person')
       throw new ProjectRoomRefusal('forbidden');
     if (row.author !== author(actor)) throw new ProjectRoomRefusal('forbidden');
@@ -864,7 +576,7 @@ export class ProjectRoomStore {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomMessage | undefined {
-    this.assertActor(actor);
+    assertActor(actor);
     const value = parseProjectRoomAppendInput(input);
     return this.transaction(() => {
       const { roomId } = this.writableRoom(scope, channelId);
@@ -896,7 +608,7 @@ export class ProjectRoomStore {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomMessage {
-    this.assertActor(actor);
+    assertActor(actor);
     const value = parseProjectRoomAppendInput(input);
     return this.transaction(() => {
       const { roomId } = this.writableRoom(scope, channelId);
@@ -962,12 +674,12 @@ export class ProjectRoomStore {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomMessage {
-    this.assertActor(actor);
+    assertActor(actor);
     const value = parseProjectRoomReactionInput(input);
     return this.transaction(() => {
       const { roomId } = this.writableRoom(scope, channelId);
       const row = this.messageRow(roomId, messageId);
-      this.storedMessage(row);
+      storedMessage(row);
       if (this.latestRevision(roomId, messageId)?.kind === 'delete')
         throw new ProjectRoomRefusal('conflict');
       const rows = this.reactionRows(roomId, messageId);
@@ -1039,7 +751,7 @@ export class ProjectRoomStore {
       if (existing) {
         if (existing.payload !== payload)
           throw new ProjectRoomRefusal('conflict');
-        this.storedRevision(existing);
+        storedRevision(existing);
         assertSynchronousCurrent(assertCurrent);
         return this.project(this.messageRow(roomId, messageId));
       }
@@ -1109,7 +821,7 @@ export class ProjectRoomStore {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomMessage {
-    this.assertActor(actor);
+    assertActor(actor);
     const value = parseProjectRoomEditInput(input);
     return this.revise(
       scope,
@@ -1128,7 +840,7 @@ export class ProjectRoomStore {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomMessage {
-    this.assertActor(actor);
+    assertActor(actor);
     const value = parseProjectRoomDeleteInput(input);
     return this.revise(
       scope,
@@ -1272,7 +984,7 @@ export class ProjectRoomStore {
           ) ORDER BY rowid DESC`,
         )
         .all(roomId, roomId, limit, JSON.stringify(running))
-        .map((row) => this.storedRequest(row));
+        .map((row) => storedRequest(row));
     }, true);
   }
   /**
@@ -1366,7 +1078,7 @@ export class ProjectRoomStore {
       .get(roomId);
     if (!row) return null;
     const note = decode(row, parseProjectRoomNote);
-    this.assertActor(note.actor);
+    assertActor(note.actor);
     if (note.roomId !== roomId) corrupt();
     for (const id of note.sourceMessageIds) this.message(roomId, id);
     return note;
@@ -1379,7 +1091,7 @@ export class ProjectRoomStore {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomNote {
-    this.assertActor(actor);
+    assertActor(actor);
     const value = parseProjectRoomNoteInput(input);
     return this.transaction(() => {
       const { roomId } = this.writableRoom(scope, channelId);
@@ -1412,7 +1124,7 @@ export class ProjectRoomStore {
     assertCurrent: ProjectRoomAssertCurrent,
     channelId?: string,
   ): ProjectRoomAgentRequest {
-    this.assertActor(actor);
+    assertActor(actor);
     const value = parseProjectRoomAgentRequestInput(input);
     return this.transaction(() => {
       const { roomId } = this.writableRoom(scope, channelId);
@@ -1426,7 +1138,11 @@ export class ProjectRoomStore {
         if (existing.payload !== payload)
           throw new ProjectRoomRefusal('conflict');
         assertSynchronousCurrent(assertCurrent);
-        return this.storedRequest(existing);
+        const request = storedRequest(existing);
+        // An incomplete reservation can still lead to a preparation, private
+        // capture and launch. Only the writer may resume those effects.
+        if (request.state === 'reserved') this.pendingRoom = roomId;
+        return request;
       }
       if (value.replyTo) this.message(roomId, value.replyTo);
       if (
@@ -1476,7 +1192,21 @@ export class ProjectRoomStore {
       )
       .get(this.room(scope, channelId).roomId, requestId);
     if (!row) throw new ProjectRoomRefusal('not_found');
-    return this.storedRequest(row);
+    return storedRequest(row);
+  }
+  /** Claim the room before writing a failure or routing an Agent answer
+   * outside this database. Only process death can displace this writer. */
+  admitAgentResult(
+    scope: ProjectMembershipScope,
+    id: string,
+    assertCurrent: ProjectRoomAssertCurrent,
+    channelId?: string,
+  ) {
+    this.transaction(() => {
+      const request = this.getRequest(scope, id, channelId);
+      assertSynchronousCurrent(assertCurrent);
+      this.pendingRoom = request.roomId;
+    });
   }
   private transition(
     scope: ProjectMembershipScope,
@@ -1534,6 +1264,24 @@ export class ProjectRoomStore {
       channelId,
     );
   }
+  /** The audience survives completion and channel archival. This can only
+   * narrow a Session's access, never grant Project membership. */
+  projectForSession(sessionId: string): string | undefined {
+    const matches = this.db
+      .prepare(
+        `SELECT * FROM project_room_requests WHERE json_extract(record, '$.sessionId')=? LIMIT 2`,
+      )
+      .all(sessionId);
+    if (!matches.length) return;
+    if (matches.length !== 1) return corrupt();
+    const request = storedRequest(matches[0]!);
+    const channel = this.db
+      .prepare('SELECT * FROM project_room_channels WHERE room_id=?')
+      .get(request.roomId);
+    if (!channel || request.sessionId !== sessionId) return corrupt();
+    return storedChannel(channel).scope.localProjectId;
+  }
+
   bindSession(
     scope: ProjectMembershipScope,
     id: string,

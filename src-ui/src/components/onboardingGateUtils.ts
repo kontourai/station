@@ -71,6 +71,15 @@ export function configuredLlmProviders(
   );
 }
 
+function engineNeedingSetup(status: SystemStatus) {
+  return status.externalEngines?.find(
+    (engine) =>
+      !engine.ready &&
+      engine.reason !== 'not_connected' &&
+      (engine.detected || engine.reason === 'cannot_verify'),
+  );
+}
+
 export function setupBannerVariant(status: SystemStatus): SetupBannerVariant {
   // archive#chat-dock-maximize-readiness: while system prerequisite
   // discovery is still `pending`, the status snapshot is an all-false
@@ -105,12 +114,7 @@ export function setupBannerVariant(status: SystemStatus): SetupBannerVariant {
   // Per-engine rows are producer-owned readiness facts. Do not replace this
   // with `clis`, `capabilities.runtime`, or a recommendation: each collapses
   // the reason a detected engine cannot yet start a chat.
-  if (
-    status.externalEngines?.some(
-      (engine) =>
-        !engine.ready && (engine.detected || engine.reason === 'cannot_verify'),
-    )
-  ) {
+  if (engineNeedingSetup(status)) {
     return 'engine-needs-attention';
   }
 
@@ -166,15 +170,11 @@ export function buildSetupBannerContent(
 
   switch (setupBannerVariant(status)) {
     case 'engine-needs-attention': {
-      const engine = status.externalEngines?.find(
-        (item) =>
-          !item.ready && (item.detected || item.reason === 'cannot_verify'),
-      );
+      const engine = engineNeedingSetup(status);
       if (!engine) {
         return {
           title: 'Choose what powers Station',
-          description:
-            'Add a model connection or engine for chat, agents, or both.',
+          description: 'Add a provider or engine for chat, agents, or both.',
           actionLabel: 'Open Providers',
           badges: [],
           actionTarget: 'providers',
@@ -227,9 +227,9 @@ export function buildSetupBannerContent(
     }
     case 'configured-no-chat':
       return {
-        title: 'No model connection is ready for chat',
+        title: 'No provider is ready for chat',
         description:
-          'Enable or repair a model connection in Providers before starting a chat.',
+          'Enable or repair a provider in Providers before starting a chat.',
         actionLabel: 'Manage connections',
         badges: dedupeBadges(
           configured.map((provider) =>
@@ -251,8 +251,7 @@ export function buildSetupBannerContent(
     default:
       return {
         title: 'Choose what powers Station',
-        description:
-          'Add a model connection or engine for chat, agents, or both.',
+        description: 'Add a provider or engine for chat, agents, or both.',
         actionLabel: 'Open Providers',
         badges: dedupeBadges(
           enabledProviders.map(

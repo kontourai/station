@@ -1,0 +1,19 @@
+{
+  "revision": "90cc15e7aeb216ad49c0156984794e903c45f678",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Unused-export cleanup: dropped export on five internal symbols and removed the dead useAgentsSettled hook and its AMBIENT entry in the conversation gate. Searched docs for each symbol; the module map names none, and no module, owner or boundary it describes changed.","inputs":["docs/architecture/module-map.md","scripts/conversation-boundary-gate.mjs","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"HomeView.test.tsx only dropped two stale mock entries (useAgentsSettled, dismissUsageTelemetryDisclosure). No plugin or shell claim here depends on them; searched, none named.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"conversation-boundary-gate.mjs lost the unused useAgentsSettled name from its AMBIENT set; the gate still reports 0 new violations. The ambient-reader rule this design describes is unchanged and the page does not name that hook.","inputs":["docs/design/station-connection.md","scripts/conversation-boundary-gate.mjs"]},
+
+    {"path":"docs/guides/plugins.md","note":"HomeView.test.tsx only dropped two stale mock entries; no plugin guide claim names them. Searched, none found.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"conversation-boundary-gate.mjs only lost an unused AMBIENT name; the gate command, its G1-G5 scope and baseline policy described here are unchanged. Searched the page for the hook; not named.","inputs":["docs/guides/testing.md","scripts/conversation-boundary-gate.mjs"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"UsageTelemetryDisclosure.tsx: dismissUsageTelemetryDisclosure is no longer exported (used only inside the module). Dismissal routes, snooze duration and storage key behaviour are unchanged; the page does not name the function.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageTelemetryDisclosure.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"conversation-boundary-gate.mjs only lost an unused AMBIENT name. The conversation-boundary guidance and gate invocation in this file are unchanged and still accurate; gate output is 0 new violations.","inputs":["src-ui/AGENTS.md","scripts/conversation-boundary-gate.mjs"]}
+  ]
+}

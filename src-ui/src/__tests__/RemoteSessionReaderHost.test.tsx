@@ -236,7 +236,7 @@ describe('a budget-shortened remote page says so (security review L3)', () => {
 
   test('a detached turn start stays partial until an older page reads it in range', async () => {
     const { remoteHistoryEvents } = await import(
-      '../components/remote-session/RemoteSessionReaderHost'
+      '../components/remote-session/RemoteSessionReader'
     );
     const detached = {
       window: {

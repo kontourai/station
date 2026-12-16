@@ -1,5 +1,10 @@
 import { ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES } from '@kontourai/station-contracts/account-preferences';
-import { EXECUTION_ENGINE_CHANGED_CODE } from '@kontourai/station-contracts/execution-target';
+import {
+  EXECUTION_CREDENTIAL_CHANGED_CODE,
+  EXECUTION_ENGINE_CHANGED_CODE,
+  type ExpectedCredentialSelection,
+  type ResolvedExecutionEngine,
+} from '@kontourai/station-contracts/execution-target';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -25,6 +30,7 @@ import {
 } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
+  type ForegroundMessageReceipt,
   readConversationInboxHead,
   submitConversationSteer,
 } from '@kontourai/station-sdk/client';
@@ -46,6 +52,8 @@ import { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import {
   type ChatMessage,
+  type EphemeralEnd,
+  ephemeralAfterSend,
   isTurnInFlight,
 } from '../contexts/active-chats-state';
 import {
@@ -54,11 +62,14 @@ import {
 } from '../contexts/active-chats-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useManagedApprovalCeiling } from '../contexts/ManagedPolicyContext';
+import { useNavigationOptional } from '../contexts/NavigationContext';
+import { useToast } from '../contexts/ToastContext';
 import { personalApprovalMode } from '../lib/account-preference-values';
 import {
   type ObservedAgentCatalog,
   observedEngine,
 } from '../lib/expectedEngine';
+import { stationIdentityKey } from '../lib/newChatIntent';
 import type {
   LiveOutboundDispatch,
   OutboundDispatchClaim,
@@ -282,9 +293,11 @@ function discardedMessageNotice(
   restored: boolean,
   text: string,
   composed = false,
-): { role: 'system'; content: string } {
+): { role: 'system'; endsWhen: EphemeralEnd; content: string } {
   return {
     role: 'system',
+    // Echoed text survives nowhere else, so it stays until dismissed.
+    endsWhen: composed || restored ? 'next-send' : 'dismissed',
     content: composed
       ? 'This message was discarded, so it was not sent.'
       : restored
@@ -361,6 +374,8 @@ export function useSendMessage(
   } = useActiveChatActions();
   const { clearStreamingMessage: clearStreamingState } = useStreamingMessage();
   const invalidate = useInvalidateQuery();
+  const showToast = useToast(true)?.showToast;
+  const navigate = useNavigationOptional()?.navigate;
   const queryClient = useQueryClient();
   const accountPreferences = useAccountPreferences();
   const managedCeiling = useManagedApprovalCeiling().ceiling;
@@ -378,6 +393,10 @@ export function useSendMessage(
     namespace: experienceNamespace,
     status: experienceAuthorityStatus,
   };
+  // The preferences as the latest render holds them: a first send that waited
+  // for a save reads these, not the ones its closure was made with.
+  const accountPreferencesRef = useRef(accountPreferences);
+  accountPreferencesRef.current = accountPreferences;
   const sendMessage = useCallback(
     async (
       sessionId: string,
@@ -424,8 +443,15 @@ export function useSendMessage(
          * and a refusal puts nothing back in it.
          */
         preserveComposer?: boolean;
+        /** The person's original text when this caller already prepared the send. */
+        restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
-        onAdmission?: (status: SendAdmission) => void;
+        onAdmission?: (status: SendAdmission, error?: unknown) => void;
+        onAccepted?: (receipt: ForegroundMessageReceipt) => void;
+        /** A foreground request was explicitly refused by Station. */
+        onStationRefusal?: (error: unknown) => void;
+        onAuthError?: () => void;
+        onForegroundRequest?: (clientTurnId: string) => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -447,6 +473,10 @@ export function useSendMessage(
           executionAgentId?: string;
           executionOnCurrentStation?: boolean;
           expectedDefinitionFingerprint?: string;
+          /** What the replayed first send was shown, from its outbox row. */
+          expectedEngine?: ResolvedExecutionEngine;
+          expectedCredential?: ExpectedCredentialSelection;
+          initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
           requestedModel?: string | null;
           requestedProviderOptions?: Record<string, unknown>;
           model?: string;
@@ -532,6 +562,7 @@ export function useSendMessage(
           } satisfies OutboundDispatchTransportResult;
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: 'Connect to this chat’s account before sending.',
         });
         return false;
@@ -556,19 +587,41 @@ export function useSendMessage(
         !currentState?.conversationId &&
         !currentState?.orchestrationSessionStarted &&
         !options?.dispatch;
+      // The selected model already travels on this send. Pending picker
+      // history alone need not delay Start for the saved account settings.
+      const preferencesSaving =
+        accountPreferences.status !== 'loading' &&
+        accountPreferences.status !== 'error' &&
+        (accountPreferences.savingNonPickerPreferences ??
+          accountPreferences.saving);
+      let savedInTime = true;
+      // What this send starts from: the closure's own, unless it waited. After
+      // a wait the settled preferences and the authority as they are now decide
+      // the first dispatch, never the ones from before the save.
+      let prefs = accountPreferencesRef.current;
+      let authority = authorityRef.current;
+      if (firstInteractiveSend && !remote && preferencesSaving) {
+        savedInTime = (await accountPreferences.whenSaved?.()) ?? false;
+        prefs = accountPreferencesRef.current;
+        authority = authorityRef.current;
+        // The chat may have changed while the save settled.
+        currentState =
+          activeChatsStore.getSnapshot()[sessionId] ?? currentState;
+      }
       if (
         firstInteractiveSend &&
         !remote &&
-        (accountPreferences.status === 'loading' ||
-          accountPreferences.status === 'error' ||
-          accountPreferences.saving)
+        (prefs.status === 'loading' || prefs.status === 'error' || !savedInTime)
       ) {
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content:
-            accountPreferences.status === 'error'
-              ? 'Account preferences could not be loaded. Reload saved preferences in Settings before starting this chat.'
-              : 'Wait for account preferences to finish loading or saving before starting this chat.',
+            prefs.status === 'error'
+              ? "Couldn't load your account preferences. Reload saved preferences in Settings before starting this chat."
+              : prefs.status === 'loading'
+                ? 'Wait for account preferences to finish loading before starting this chat.'
+                : 'Station couldn’t confirm your preferences were saved yet. Start again once they are.',
         });
         return false;
       }
@@ -593,7 +646,9 @@ export function useSendMessage(
       const leaveComposer = preserveComposer || options?.dispatch !== undefined;
       // What a refusal restores to an empty composer: nothing, for a message
       // the composer does not hold.
-      const submittedDraft = leaveComposer ? '' : content;
+      const submittedDraft = leaveComposer
+        ? ''
+        : (options?.restoreDraft ?? content);
       const experienceDraft =
         options?.dispatch || preserveComposer
           ? undefined
@@ -612,9 +667,9 @@ export function useSendMessage(
             : !experienceDraft ||
                 options.skillExperienceDraft !== experienceDraft
               ? 'Visual skill inputs changed while preparing this message. Review them and send again; your current draft has not been sent.'
-              : experienceAuthorityStatus !== 'verified' ||
-                  !experienceNamespace ||
-                  experienceDraft?.namespace !== experienceNamespace ||
+              : authority.status !== 'verified' ||
+                  !authority.namespace ||
+                  experienceDraft?.namespace !== authority.namespace ||
                   experienceDraft.apiBase !== apiBase ||
                   !options.experienceRequestScope?.isCurrent() ||
                   options.experienceRequestScope.apiBase !== apiBase
@@ -644,7 +699,11 @@ export function useSendMessage(
                         ),
                       )[0];
         if (refusal) {
-          addEphemeralMessage(sessionId, { role: 'system', content: refusal });
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            endsWhen: 'next-send',
+            content: refusal,
+          });
           options?.onAdmission?.('not-invoked');
           return false;
         }
@@ -666,10 +725,40 @@ export function useSendMessage(
           !!currentState &&
           conversationOpenPhase(currentState) === 'busy');
 
+      const initialChatMemoryMode = options?.dispatch
+        ? options.executionSnapshot?.initialChatMemoryMode
+        : currentState?.initialChatMemoryMode;
+      if (
+        initialChatMemoryMode &&
+        (turnBusy ||
+          (options?.dispatch && !options.dispatch.manualMemoryRetry) ||
+          station.host !== true ||
+          currentState?.orchestrationSessionStarted ||
+          currentState?.currentSessionId ||
+          currentState?.conversationId ||
+          (!options?.dispatch && conversationId !== undefined) ||
+          currentState?.taskShaping ||
+          sourceStart ||
+          /^\/[^\s:]+:[^\s]+/.test(content) ||
+          currentState?.executionOnCurrentStation === false ||
+          (requestScope && !requestScope.isCurrent()))
+      ) {
+        const reason =
+          'Start a new chat on this Station to use this private memory choice.';
+        if (options?.dispatch) return { kind: 'refused' as const, reason };
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          endsWhen: 'next-send',
+          content: reason,
+        });
+        options?.onAdmission?.('not-invoked');
+        return false;
+      }
       if (turnBusy && currentState) {
         if (/^\/[^\s:]+:[^\s]+/.test(content)) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'turn-idle',
             content:
               'MCP prompts cannot be queued or steered during a turn. Send this prompt after the current turn finishes.',
           });
@@ -681,6 +770,7 @@ export function useSendMessage(
         ) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'turn-idle',
             content:
               'Messages with attachments cannot be queued during a turn yet. Your message is still in the composer; send it when the turn finishes.',
           });
@@ -724,6 +814,7 @@ export function useSendMessage(
       if (options?.requireSteer && !steerOpenTurn) {
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'dismissed',
           sendFailure: true,
           content:
             'The running turn can no longer be steered. Your draft is still in the composer.',
@@ -746,6 +837,7 @@ export function useSendMessage(
         if (typeof result === 'string' && result !== 'CLEAR') {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'next-send',
             content: `Slash command **${content}** was sent as user message`,
           });
           content = result;
@@ -759,6 +851,7 @@ export function useSendMessage(
             updateChat(sessionId, { input: submittedDraft });
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'turn-idle',
               content:
                 'MCP prompts cannot be sent as steering. Send this prompt after the current turn finishes.',
             });
@@ -783,6 +876,7 @@ export function useSendMessage(
         if (!claimState.conversationId) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content:
               'Open the conversation before steering. Your message is still in the composer.',
@@ -790,12 +884,10 @@ export function useSendMessage(
           options?.onAdmission?.('not-invoked');
           return false;
         }
-        if (
-          !experienceNamespace ||
-          experienceAuthorityStatus === 'unavailable'
-        ) {
+        if (!authority.namespace || authority.status === 'unavailable') {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content: 'Verify your Station connection before steering.',
           });
@@ -811,7 +903,7 @@ export function useSendMessage(
             inboxRequestScope.apiBase === apiBase
               ? inboxRequestScope
               : undefined;
-          if (experienceAuthorityStatus !== 'verified' && !usableInboxScope)
+          if (authority.status !== 'verified' && !usableInboxScope)
             throw new Error('Station authority is unavailable.');
           const requestOptions = usableInboxScope
             ? { requestScope: usableInboxScope }
@@ -819,7 +911,7 @@ export function useSendMessage(
               ? { requestScope: requestScope }
               : {};
           const authorityIsCurrent = () =>
-            authorityRef.current.namespace === experienceNamespace &&
+            authorityRef.current.namespace === authority.namespace &&
             authorityRef.current.status !== 'unavailable' &&
             (!usableInboxScope || usableInboxScope.isCurrent()) &&
             (!requestScope || requestScope.isCurrent());
@@ -936,6 +1028,7 @@ export function useSendMessage(
               await liveSteer.unanswered();
               addEphemeralMessage(sessionId, {
                 role: 'system',
+                endsWhen: 'turn-idle',
                 content:
                   'Steering was not confirmed. Station will be checked before retrying.',
               });
@@ -945,6 +1038,7 @@ export function useSendMessage(
           }
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content: failureMessage,
           });
@@ -997,20 +1091,17 @@ export function useSendMessage(
         const personalDefault =
           (!agentDefault || agentDefault === 'connection-default') &&
           approvalModeKnobSupported(approvalEngine, acp?.control)
-            ? personalApprovalMode(
-                accountPreferences.data?.values,
-                approvalEngine,
-              )
+            ? personalApprovalMode(prefs.data?.values, approvalEngine)
             : undefined;
         if (personalDefault) {
           currentState = {
             ...currentState,
             queuedApprovalMode: personalDefault,
-            queuedApprovalDefaultNamespace: experienceNamespace ?? undefined,
+            queuedApprovalDefaultNamespace: authority.namespace ?? undefined,
           };
           updateChat(sessionId, {
             queuedApprovalMode: personalDefault,
-            queuedApprovalDefaultNamespace: experienceNamespace ?? undefined,
+            queuedApprovalDefaultNamespace: authority.namespace ?? undefined,
           });
         }
       }
@@ -1018,6 +1109,7 @@ export function useSendMessage(
       const latestBeforeSend = activeChatsStore.getSnapshot()[sessionId];
       if (!queueBusyFollowUp && isTurnInFlight(latestBeforeSend)) {
         if (
+          initialChatMemoryMode ||
           sourceStart ||
           mcpPromptOrigin ||
           interruptedContinuation ||
@@ -1027,6 +1119,7 @@ export function useSendMessage(
         ) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'turn-idle',
             content:
               'A turn started while preparing this message. Send it after that turn finishes.',
           });
@@ -1036,6 +1129,20 @@ export function useSendMessage(
         queueBusyFollowUp = true;
       }
       currentState = latestBeforeSend;
+      const startAutopilot = currentState?.startAutopilot;
+      const startWorkspaceMode = currentState?.startWorkspaceMode;
+      if (startWorkspaceMode && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first turn with a workspace choice from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
+      if (startAutopilot && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first Autopilot turn from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
       const transaction = prepareSendTransaction({
         state: currentState,
         submittedDraft,
@@ -1053,13 +1160,51 @@ export function useSendMessage(
         conversationId ??
         sessionId;
 
+      // What this chat's first send was shown, stated only for a chat's first
+      // send: a conversation already bound to an engine continues there. A
+      // replay states what its own row recorded, unchanged, never what the
+      // snapshot shows now: the row is the first send's own record, and the
+      // server refuses it if the engine or account has moved on since.
+      const isFirstSend =
+        currentState?.conversationId === undefined &&
+        conversationId === undefined &&
+        !options?.dispatch;
+      const firstSendEngine = options?.dispatch
+        ? options.executionSnapshot?.expectedEngine
+        : isFirstSend
+          ? observedEngine(
+              queryClient.getQueryData<ObservedAgentCatalog>(
+                connection
+                  ? ['agents', apiBase, connection.requestScope.authorityKey]
+                  : ['agents'],
+              ),
+              (options?.executionSnapshot
+                ? options.executionSnapshot.executionAgentId
+                : currentState?.executionAgentId) ?? agentSlug,
+            )
+          : undefined;
+      const firstSendCredential = options?.dispatch
+        ? options.executionSnapshot?.expectedCredential
+        : isFirstSend
+          ? currentState?.expectedCredential
+          : undefined;
+
       const abortController = new AbortController();
       // Set once the request is about to go out. A failure before that
       // reached nothing, whatever it was.
       let requestMade = false;
 
       if (!leaveComposer) clearInput(sessionId);
+      // The person sent again: a notice about what they did last (command
+      // output, a refused attempt, a confirmation) has been read and acted on.
+      // An outbox replay is not their send and leaves those notices alone.
+      const settledNotices = options?.dispatch
+        ? undefined
+        : ephemeralAfterSend(
+            activeChatsStore.getSnapshot()[sessionId]?.ephemeralMessages,
+          );
       updateChat(sessionId, {
+        ...(settledNotices ? { ephemeralMessages: settledNotices } : {}),
         status: 'sending',
         // #2309: the optimistic window the server has not acknowledged yet.
         sendAwaitingTurnStart: true,
@@ -1093,6 +1238,8 @@ export function useSendMessage(
       let live: LiveOutboundDispatch | undefined;
       if (
         !options?.dispatch &&
+        !startAutopilot &&
+        !(isFirstSend && startWorkspaceMode) &&
         !sourceStart &&
         !mcpPromptOrigin &&
         !attachments?.length &&
@@ -1109,6 +1256,11 @@ export function useSendMessage(
             executionOnCurrentStation: currentState?.executionOnCurrentStation,
             expectedDefinitionFingerprint:
               currentState?.expectedDefinitionFingerprint,
+            ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
+            ...(firstSendEngine ? { expectedEngine: firstSendEngine } : {}),
+            ...(firstSendCredential
+              ? { expectedCredential: firstSendCredential }
+              : {}),
             conversationId: sentConversationId,
             projectSlug: currentState?.projectSlug,
             content,
@@ -1184,6 +1336,7 @@ export function useSendMessage(
             }
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'next-send',
               content:
                 retiredAs === 'accepted'
                   ? 'This message was already delivered, so it was not sent again.'
@@ -1242,6 +1395,7 @@ export function useSendMessage(
           dispatchPossiblyQueuedForeground,
           dispatchQueuedForeground,
           publishConversationInboxReceipt,
+          refreshPatchReviews,
         } = await import('../lib/composerForegroundDispatch');
         // #2436: the server applies the conversation's recorded posture to
         // this turn. The only posture this send carries is a pick the server
@@ -1251,7 +1405,7 @@ export function useSendMessage(
         const carriedApprovalPick = currentState?.queuedApprovalMode;
         // Use a hint on hosts that support the personal layer. Keep the
         // carried-pick fallback for the original engine overrides on older hosts.
-        const values = accountPreferences.data?.values;
+        const values = prefs.data?.values;
         const hasExpandedApprovalDefaults =
           values?.interactiveApprovalDefault !== undefined ||
           ADDITIONAL_INTERACTIVE_APPROVAL_ENGINES.some(
@@ -1270,7 +1424,7 @@ export function useSendMessage(
                 queryClient.getQueryData(
                   projectChatDefaultsQueryKey(
                     requestScope,
-                    experienceNamespace ?? undefined,
+                    authority.namespace ?? undefined,
                     currentState.projectSlug,
                   ),
                 ) === null
@@ -1288,34 +1442,18 @@ export function useSendMessage(
           expectedDefinitionFingerprint: options?.executionSnapshot
             ? options.executionSnapshot.expectedDefinitionFingerprint
             : currentState?.expectedDefinitionFingerprint,
-          // What the composer's snapshot showed this Agent running on, stated
-          // only for a chat's first send: a conversation already bound to an
-          // engine continues there, and a replayed (offline/queued) send may be
-          // arbitrarily older than the snapshot it would be judged against.
-          expectedEngine:
-            currentState?.conversationId === undefined &&
-            conversationId === undefined &&
-            !options?.dispatch
-              ? observedEngine(
-                  queryClient.getQueryData<ObservedAgentCatalog>(
-                    connection
-                      ? [
-                          'agents',
-                          apiBase,
-                          connection.requestScope.authorityKey,
-                        ]
-                      : ['agents'],
-                  ),
-                  (options?.executionSnapshot
-                    ? options.executionSnapshot.executionAgentId
-                    : currentState?.executionAgentId) ?? agentSlug,
-                )
-              : undefined,
+          // What the composer's snapshot showed this Agent running on, and what
+          // the person signed in to: stated for a chat's first send (above), and
+          // for its replay exactly as its outbox row recorded them. The server
+          // refuses a send whose engine or account is not this one.
+          expectedEngine: firstSendEngine,
+          expectedCredential: firstSendCredential,
           projectSlug: options?.executionSnapshot
             ? options.executionSnapshot.projectSlug
             : currentState?.projectSlug,
           setApprovalMode: carriedAsHint ? undefined : carriedApprovalPick,
           setApprovalModeBasedOn: currentState?.approvalPostureSequence ?? null,
+          startWorkspaceMode: isFirstSend ? startWorkspaceMode : undefined,
           requestedModel: options?.executionSnapshot
             ? options.executionSnapshot.requestedModel
             : currentState?.requestedModel,
@@ -1339,9 +1477,14 @@ export function useSendMessage(
             : currentState?.attachmentStages,
           ambientContext,
           clientTurnId: resolvedTurnId,
-          automaticBackground: Boolean(options?.dispatch),
+          ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
+          // The outbox admits this restricted row only after the person chose Retry.
+          automaticBackground: Boolean(
+            options?.dispatch && !initialChatMemoryMode,
+          ),
           onRequest: () => {
             requestMade = true;
+            options?.onForegroundRequest?.(resolvedTurnId);
           },
           signal: abortController.signal,
           skillExperience: sourceStart,
@@ -1359,10 +1502,12 @@ export function useSendMessage(
         };
         const offerInbox = Boolean(
           !queueBusyFollowUp &&
+            !initialChatMemoryMode &&
             currentState?.conversationId &&
             (!preserveComposer ||
               (options?.queueOnBusy && !interruptedContinuation)) &&
             !dispatchInput.setApprovalMode &&
+            !dispatchInput.startWorkspaceMode &&
             !dispatchInput.expectedDefinitionFingerprint &&
             !dispatchInput.attachments?.length &&
             !dispatchInput.attachmentStages?.length &&
@@ -1370,6 +1515,37 @@ export function useSendMessage(
             !dispatchInput.skillExperience &&
             dispatchInput.executionOnCurrentStation !== false,
         );
+        if (startAutopilot) {
+          if (
+            !requestScope?.isCurrent() ||
+            stationIdentityKey({
+              apiBase,
+              authorityKey: requestScope.authorityKey,
+            }) !== startAutopilot.stationKey ||
+            station.host !== true ||
+            !isFirstSend ||
+            queueBusyFollowUp ||
+            sourceStart ||
+            mcpPromptOrigin
+          ) {
+            throw new Error(
+              'Start Autopilot from the original Station in a new chat.',
+            );
+          }
+          const { armStartAutopilot } = await import('../lib/startAutopilot');
+          await armStartAutopilot(
+            apiBase,
+            sentConversationId,
+            startAutopilot.seconds,
+            {
+              requestScope,
+              signal: abortController.signal,
+            },
+          );
+          if (!requestScope.isCurrent())
+            throw new Error('The Station connection changed.');
+          updateChat(sessionId, { startAutopilot: undefined });
+        }
         if (queueBusyFollowUp && requestScope && !requestScope.isCurrent())
           throw new Error('The Station connection changed.');
         const queuedResult = queueBusyFollowUp
@@ -1377,7 +1553,19 @@ export function useSendMessage(
           : offerInbox
             ? await dispatchPossiblyQueuedForeground(dispatchInput)
             : undefined;
+        const refreshPatchComments = (executionSessionId: string) =>
+          refreshPatchReviews(
+            queryClient,
+            requestScope,
+            apiBase,
+            content,
+            executionSessionId,
+            currentState?.messages,
+          );
         if (queuedResult?.outcome === 'queued') {
+          refreshPatchComments(
+            currentState?.currentSessionId ?? sentConversationId,
+          );
           stopDeliveryWatch?.();
           publishConversationInboxReceipt(
             queryClient,
@@ -1440,6 +1628,7 @@ export function useSendMessage(
           : await dispatchForeground(dispatchInput);
 
         stopDeliveryWatch?.();
+        refreshPatchComments(receipt.sessionId);
         // Station answered with the turn: the transcript holds it now.
         await live?.accepted();
         if (connection && !connection.isCurrent())
@@ -1479,6 +1668,9 @@ export function useSendMessage(
           // durable tab keyed by its conversation while routing subsequent
           // live controls/events to the server-receipted child identity.
           currentSessionId: receipt.sessionId,
+          ...(initialChatMemoryMode
+            ? { initialChatMemoryMode: undefined }
+            : {}),
           executionAgentId: receipt.resolution.executionAgentId,
           // #4162: only a send that started its Session says which engine
           // connection that Session runs on; a turn sent to a running Session
@@ -1491,6 +1683,9 @@ export function useSendMessage(
                     : undefined,
                 agentConnectionObservedFor: receipt.sessionId,
               }
+            : {}),
+          ...(isFirstSend && startWorkspaceMode
+            ? { startWorkspaceMode: undefined }
             : {}),
           // #2436: the carried pick is settled only by what the server
           // reports became of it, never by the send's success alone. A
@@ -1516,6 +1711,7 @@ export function useSendMessage(
         if (carriedApprovalPick && receipt.approvalMode?.recorded === false) {
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'next-send',
             content: supersededPickNote(receipt.approvalMode.approvalMode),
           });
         }
@@ -1551,7 +1747,45 @@ export function useSendMessage(
           invalidate(['orchestration-sessions']);
           invalidate(conversationQueries.inventory().queryKey);
         }
+        if (
+          receipt.privateMemory === 'pending-review' &&
+          station.host &&
+          requestScope?.apiBase === hostApiBase &&
+          requestScope.isCurrent()
+        ) {
+          // A notice is local to the initiating Station and owner. An observer
+          // failure must never turn an accepted chat into a request to resend.
+          try {
+            for (const resource of ['queue', 'recall', 'proposals'])
+              void invalidate([
+                'memory',
+                resource,
+                hostApiBase,
+                requestScope.authorityKey,
+              ]);
+            showToast?.(
+              'Ready for review in Your knowledge.',
+              undefined,
+              8000,
+              navigate
+                ? [
+                    {
+                      label: 'Review',
+                      variant: 'primary',
+                      onClick: () => {
+                        if (requestScope.isCurrent())
+                          navigate('/settings', { view: 'knowledge' });
+                      },
+                    },
+                  ]
+                : undefined,
+            );
+          } catch {
+            // The review remains available in Settings.
+          }
+        }
         options?.onAdmission?.('accepted');
+        options?.onAccepted?.(receipt);
         onActiveSessionChange?.(sessionId);
         return options?.dispatch
           ? ({
@@ -1657,6 +1891,7 @@ export function useSendMessage(
           clearStreamingMessage(sessionId);
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             content: `Visual skill start was not confirmed. Your selection is retained; inspect the conversation before trying again. ${describeStationFailure(error).body}`,
           });
           invalidate(['orchestration-sessions']);
@@ -1677,6 +1912,7 @@ export function useSendMessage(
         // card, not the generic "Retrying may help" error, and the only way
         // on is an explicit send at the mode the chat already has.
         if (isFullAccessRefusal(error) && !options?.dispatch) {
+          if (stationAnswered(error)) options?.onStationRefusal?.(error);
           const refusedState = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, refusedState);
           updateChat(sessionId, {
@@ -1694,6 +1930,7 @@ export function useSendMessage(
           );
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'dismissed',
             sendFailure: true,
             content: FULL_ACCESS_REFUSAL_SUMMARY,
             fullAccessRefusal: {
@@ -1820,11 +2057,16 @@ export function useSendMessage(
           return false;
         }
 
-        if (undeliverableCause && mcpPromptOrigin && !options?.dispatch) {
+        if (
+          undeliverableCause &&
+          (mcpPromptOrigin || (isFirstSend && startWorkspaceMode)) &&
+          !options?.dispatch
+        ) {
           updateChat(sessionId, {
             status: 'error',
-            error:
-              'The prompt send was not confirmed. Inspect the conversation before running it again.',
+            error: mcpPromptOrigin
+              ? 'The prompt send was not confirmed. Inspect the conversation before running it again.'
+              : 'The chat start was not confirmed. Check the conversation before sending again.',
             abortController: undefined,
             pendingClientTurnId: undefined,
             sendAwaitingTurnStart: undefined,
@@ -1853,6 +2095,13 @@ export function useSendMessage(
                     currentState?.executionOnCurrentStation,
                   expectedDefinitionFingerprint:
                     currentState?.expectedDefinitionFingerprint,
+                  ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
+                  ...(firstSendEngine
+                    ? { expectedEngine: firstSendEngine }
+                    : {}),
+                  ...(firstSendCredential
+                    ? { expectedCredential: firstSendCredential }
+                    : {}),
                   conversationId: sentConversationId,
                   projectSlug: currentState?.projectSlug,
                   content,
@@ -1906,6 +2155,7 @@ export function useSendMessage(
                     )
                   : {
                       role: 'system',
+                      endsWhen: 'next-send',
                       content:
                         'This message was already delivered, so it was not sent again.',
                     },
@@ -1934,6 +2184,7 @@ export function useSendMessage(
           // the completion-notice comment above for why that matters.
           addEphemeralMessage(sessionId, {
             role: 'system',
+            endsWhen: 'retry-settled',
             queuedRetry: true,
             // archive#3686. Neither line asserts a network condition or a
             // moment of recovery, because this device observes neither.
@@ -2076,7 +2327,13 @@ export function useSendMessage(
         // Error observers are diagnostic. Classification and user-visible
         // evidence above remain authoritative if one of them throws.
         try {
-          onError?.(err);
+          if (
+            options?.onAuthError &&
+            err.status === 401 &&
+            stationAnswered(err)
+          )
+            options.onAuthError();
+          else onError?.(err);
         } catch {
           // Intentional isolation: do not let an observer cause replay.
         }
@@ -2099,6 +2356,7 @@ export function useSendMessage(
         if (!queueBusyFollowUp) clearEphemeralMessages(sessionId);
         const failureMessage = {
           role: 'system' as const,
+          endsWhen: 'dismissed' as const,
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&
@@ -2164,6 +2422,9 @@ export function useSendMessage(
                   // The chips changed under the user; a blind resend would run
                   // on the new engine without them having looked.
                   err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+                  // The account is not the one signed in to: a blind resend
+                  // would run on whichever it is now.
+                  err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE
@@ -2237,7 +2498,8 @@ export function useSendMessage(
         // actually resolved to.
         if (
           err.code === MODEL_NOT_ADVERTISED_CODE ||
-          err.code === EXECUTION_ENGINE_CHANGED_CODE
+          err.code === EXECUTION_ENGINE_CHANGED_CODE ||
+          err.code === EXECUTION_CREDENTIAL_CHANGED_CODE
         ) {
           invalidate(['agents']);
           invalidate(['acp-connections']);
@@ -2263,18 +2525,25 @@ export function useSendMessage(
             reason: translated.title,
           } satisfies OutboundDispatchTransportResult;
         }
-        options?.onAdmission?.(
-          isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
-        );
+        if (
+          options?.onStationRefusal &&
+          stationAnswered(err) &&
+          err.status !== undefined &&
+          err.status >= 400
+        )
+          options.onStationRefusal(err);
+        if (isProvablyNotSent(err)) options?.onAdmission?.('not-invoked', err);
+        else options?.onAdmission?.('indeterminate');
         return false;
       }
     },
     [
       addEphemeralMessage,
-      accountPreferences.data,
       accountPreferences.requestScope,
       accountPreferences.status,
       accountPreferences.saving,
+      accountPreferences.savingNonPickerPreferences,
+      accountPreferences.whenSaved,
       managedCeiling,
       experienceNamespace,
       experienceAuthorityStatus,
@@ -2285,6 +2554,8 @@ export function useSendMessage(
       clearStreamingState,
       handleSlashCommand,
       invalidate,
+      showToast,
+      navigate,
       queryClient,
       onActiveSessionChange,
       onError,

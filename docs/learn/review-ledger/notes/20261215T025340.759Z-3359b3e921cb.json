@@ -1,0 +1,15 @@
+{
+  "revision": "cdf0966d572e97944590c232297b0cde278986a5",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Reviewed the plugin setup and recovery guides, placement, personal Boards and API against the fallback renderer. Legacy string tabs normalize to plugin references before reading the name. Only typed plugin tabs offer retry on a partial bundle failure. Builtin and MCP dispatch, extension trust, placement and API behavior remain unchanged. UI typechecking passed and four focused suites passed 98 tests in 5.69s.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Reviewed the plugin setup and recovery guides, placement, personal Boards and API against the fallback renderer. Legacy string tabs normalize to plugin references before reading the name. Only typed plugin tabs offer retry on a partial bundle failure. Builtin and MCP dispatch, extension trust, placement and API behavior remain unchanged. UI typechecking passed and four focused suites passed 98 tests in 5.69s.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the plugin setup and recovery guides, placement, personal Boards and API against the fallback renderer. Legacy string tabs normalize to plugin references before reading the name. Only typed plugin tabs offer retry on a partial bundle failure. Builtin and MCP dispatch, extension trust, placement and API behavior remain unchanged. UI typechecking passed and four focused suites passed 98 tests in 5.69s.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the plugin setup and recovery guides, placement, personal Boards and API against the fallback renderer. Legacy string tabs normalize to plugin references before reading the name. Only typed plugin tabs offer retry on a partial bundle failure. Builtin and MCP dispatch, extension trust, placement and API behavior remain unchanged. UI typechecking passed and four focused suites passed 98 tests in 5.69s.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the plugin setup and recovery guides, placement, personal Boards and API against the fallback renderer. Legacy string tabs normalize to plugin references before reading the name. Only typed plugin tabs offer retry on a partial bundle failure. Builtin and MCP dispatch, extension trust, placement and API behavior remain unchanged. UI typechecking passed and four focused suites passed 98 tests in 5.69s.","inputs":["src-ui/src/layouts/index.tsx"]}
+  ]
+}

@@ -97,10 +97,6 @@ test.describe('First-run zero-provider chat rescue (#191 R1)', () => {
     // is reachable without the heavy transcript chunk.
     await page.goto('/projects/dev/layouts/code?dock=open&chat=conv-1');
 
-    // A returning user who dismissed setup stays in the chat recovery surface
-    // when the model inventory is empty.
-    await expect(page.getByTestId('setup-launcher')).toHaveCount(0);
-
     // The rescued state: a guided empty-state CTA, never a raw `Error:`/HTTP
     // bubble as the terminal state.
     const emptyState = page.getByTestId('chat-empty-state-unconfigured');

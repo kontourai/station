@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Checked against CustomizeLanding as changed; the change is one sentence's grammar inside the existing banner, with no skeleton, frame or loading shape affected.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

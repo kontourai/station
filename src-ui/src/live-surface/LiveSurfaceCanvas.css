@@ -24,8 +24,34 @@
 
 .live-surface__controller {
   flex: 1 1 12rem;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
+}
+
+.live-surface .live-surface__handoff {
+  flex: none;
+  min-height: 44px;
+  border-radius: var(--st-radius-pill);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.live-surface__handoff[data-tone="you"] {
+  color: var(--k-brand);
+}
+.live-surface__handoff[data-tone="agent"] {
+  color: var(--st-warning-ink);
+}
+.live-surface__handoff svg {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.live-surface__handoff:hover svg {
+  transform: rotate(180deg);
+}
+.live-surface__toolbar[data-assist] {
+  padding-inline: var(--k-space-3);
+}
+
+.live-surface__toolbar[data-assist] .live-surface__controller {
+  flex-basis: 8rem;
 }
 
 .live-surface__controller--agent {
@@ -45,7 +71,7 @@
 }
 
 .live-surface__notice {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -111,7 +137,7 @@
   border-radius: var(--radius-sm, 4px);
   bottom: var(--space-2, 8px);
   color: #fff;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   left: var(--space-2, 8px);
   margin: 0;
   padding: var(--space-1, 4px) var(--space-2, 8px);
@@ -176,6 +202,22 @@
   inset: 0;
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.live-surface__agent-activity {
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  bottom: var(--k-space-2);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  left: 50%;
+  margin: 0;
+  max-width: calc(100% - var(--k-space-4));
+  padding: var(--k-space-1) var(--k-space-2);
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
 }
 .live-surface__agent-action[data-visible="true"] {
   opacity: 1;
@@ -257,18 +299,18 @@
 
 .live-surface__input-notice .empty__icon {
   flex: none;
-  font-size: 1rem;
+  font-size: var(--st-heading);
   line-height: 1;
   margin: 0;
 }
 
 .live-surface__input-notice .error-state__icon {
-  font-size: 1rem;
+  font-size: var(--st-heading);
 }
 
 .live-surface__input-notice .empty__label {
   flex: 1 1 auto;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   line-height: 1.3;
   margin: 0;
   min-width: 0;
@@ -310,7 +352,7 @@
      bar is, and a long status ellipsizes. */
   contain: inline-size;
   flex: 1 0 100%;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   line-height: 1.25;
   margin: 0;
   min-width: 0;
@@ -345,6 +387,11 @@
   background: rgb(0 0 0 / 0.55);
   border-radius: var(--k-radius-sm);
   color: #fff;
+}
+
+.live-surface .live-surface__assist,
+.live-surface .live-surface__zoom-reset,
+.live-surface .live-surface__fullscreen {
   min-height: 44px;
   min-width: 44px;
   position: absolute;
@@ -364,9 +411,24 @@
   top: auto;
 }
 
+.live-surface .live-surface__assist,
+.live-surface .live-surface__fullscreen {
+  border-radius: var(--st-radius-pill);
+  bottom: var(--k-space-2);
+}
+.live-surface .live-surface__assist {
+  left: var(--k-space-2);
+  padding-inline: var(--k-space-4);
+}
+.live-surface__assist svg {
+  font-size: var(--st-heading);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.live-surface__assist:hover svg {
+  transform: rotate(18deg) scale(1.15);
+}
 .live-surface__fullscreen {
-  bottom: var(--k-space-1);
-  right: var(--k-space-1);
+  right: var(--k-space-2);
 }
 
 /* On a fine pointer the pane's Full screen waits for hover or focus (the
@@ -451,7 +513,7 @@
   border-radius: 999px;
   color: var(--k-text-muted);
   flex: 0 1 auto;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   margin: 0;
   min-width: 0;
   overflow: hidden;
@@ -501,4 +563,28 @@
   flex: 1 1 auto;
   order: 0;
   text-align: start;
+}
+
+.live-surface__point {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--k-brand);
+  border-radius: 50%;
+  mask: repeating-conic-gradient(
+    transparent 0deg 20deg,
+    black 20deg 70deg,
+    transparent 70deg 90deg
+  );
+  box-shadow: var(--st-elev-1);
+  outline: 2px solid white;
+  outline-offset: -4px;
+  animation: point-arrival var(--motion-slow) var(--ease-out);
+}
+@keyframes point-arrival {
+  from {
+    transform: translate(-50%, -50%) scale(1.5);
+    opacity: 0;
+  }
 }

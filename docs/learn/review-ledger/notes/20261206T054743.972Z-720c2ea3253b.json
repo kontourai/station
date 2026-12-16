@@ -1,0 +1,7 @@
+{
+  "revision": "c310678035b868afb642fbf482f2b7c29367b043",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the five root Changesets dev dependency updates and their CLI dependency closure against pnpm-lock.yaml. The frozen managed install passed, with no changes to lifecycle approval policy or the advisory and release gates described here.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

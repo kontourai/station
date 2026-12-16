@@ -45,6 +45,8 @@ export type ScheduledConversationRunOutcome =
 export interface ScheduledConversationRunInput {
   readonly jobId: string;
   readonly jobName: string;
+  /** The name a person gave the automation; `jobName` is its internal slug. */
+  readonly jobLabel: string;
   readonly runId: string;
   readonly prompt: string;
   readonly target: SchedulerAutomationTarget;
@@ -77,6 +79,10 @@ export type ScheduledTurnTerminal =
 
 export interface ScheduledConversationRunsPorts {
   submit: StationFramedTurnSubmit;
+  prepareRoutine?(
+    input: ScheduledConversationRunInput,
+    key: string,
+  ): { key: string; prompt: string };
   /** The reserved conversation has a durable execution lineage. */
   conversationExists?(conversationId: string): boolean;
   /** The inbox entry under a key, as `ThreadInboxDelivery.entry` shows it. */
@@ -99,6 +105,8 @@ export interface ScheduledConversationRunsPorts {
     agent: string;
     workspace?: Readonly<{ kind: 'project'; projectSlug: string }>;
     message: string;
+    /** The chat's title: the automation's display name. */
+    title: string;
     clientTurnId: string;
     actor: SchedulerAutomationCreator;
   }): Promise<{ conversationId: string; sessionId: string; turnId: string }>;
@@ -113,16 +121,21 @@ export interface ScheduledConversationRunsPorts {
  * What the agent reads when an automation runs. Station's own words frame
  * it, and the "since" watermark lets a recurring prompt cover only what is
  * new since the last run that succeeded.
+ *
+ * The message names the automation by its display name (never its slug) and
+ * states no run state: a chat that says "is running" is wrong the moment the
+ * run ends. It no longer has to double as the chat's title; the dedicated
+ * start passes the display name as the start title.
  */
 export function automationRunMessage(input: {
-  jobName: string;
+  jobLabel: string;
   prompt: string;
   lastSuccessAt: string | undefined;
 }): string {
   const since = input.lastSuccessAt
     ? `Last successful run: ${input.lastSuccessAt}. Cover what changed since then.`
-    : 'This is its first successful run, or none has succeeded yet.';
-  return `[Station] The automation "${input.jobName}" is running. This message is from Station, not the person. ${since}\n\n${input.prompt}`;
+    : 'No earlier run has succeeded.';
+  return `[Station] This is a run of the automation "${input.jobLabel}". This message is from Station, not the person. ${since}\n\n${input.prompt}`;
 }
 
 const DEFAULT_POLL_MS = 1_000;
@@ -144,8 +157,12 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         error:
           'This automation has no recorded creator to act as. Recreate it to run it in a conversation.',
       };
-    const clientTurnId = automationRunClientTurnId(input.runId);
-    const message = automationRunMessage(input);
+    const key = automationRunClientTurnId(input.runId);
+    const routine = this.ports.prepareRoutine?.(input, key);
+    const clientTurnId = routine?.key ?? key;
+    const message = automationRunMessage(
+      routine ? { ...input, prompt: routine.prompt } : input,
+    );
     const conversationId = input.target.conversationId;
     if (conversationId === undefined) {
       if (input.target.kind !== 'dedicated')
@@ -250,6 +267,7 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         agent: target.agent,
         ...(target.workspace ? { workspace: target.workspace } : {}),
         message,
+        title: input.jobLabel,
         clientTurnId,
         actor: input.createdBy!,
       });
@@ -488,6 +506,9 @@ export function conversationAutomationsFrom(
     )
     .map((job) => ({
       name: job.name,
+      ...(job.unattendedPrincipal
+        ? { jobId: job.unattendedPrincipal.jobId }
+        : {}),
       enabled: job.enabled,
       ...(job.nextRun ? { nextRun: job.nextRun } : {}),
       ...(job.lastRun ? { lastRun: job.lastRun } : {}),

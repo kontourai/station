@@ -14,6 +14,11 @@ import { resolveModelRequestOptions } from '../../runtime/frameworks/framework-m
 import { throwIfAborted } from '../../utils/bounded-async.js';
 import { createLogger } from '../../utils/logger.js';
 import { providerHttpErrorStatus } from '../registries/catalog-http.js';
+import {
+  offersTools,
+  refuseTextOnlyViolation,
+  SteppedEngineRefusedError,
+} from '../stepped-automation.js';
 import type {
   ILLMProvider,
   LLMModel,
@@ -33,6 +38,12 @@ export interface AiSdkProviderConfig {
    * connection as `config.modelRequestOptions`.
    */
   modelRequestOptions?: Record<string, unknown>;
+  /**
+   * The `fetch` this provider's own requests go through (the catalogue and the
+   * chat request alike). Unset means the global one. A provider check hands in
+   * one that holds the request to the check's destination policy.
+   */
+  fetch?: typeof fetch;
 }
 
 /**
@@ -207,14 +218,26 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
   protected readonly apiKey?: string;
   protected readonly baseUrl?: string;
   protected readonly modelRequestOptions?: Record<string, unknown>;
+  /** The injected `fetch`, when there is one; see {@link AiSdkProviderConfig.fetch}. */
+  protected readonly injectedFetch?: typeof fetch;
 
-  constructor({ apiKey, baseUrl, modelRequestOptions }: AiSdkProviderConfig) {
+  constructor({
+    apiKey,
+    baseUrl,
+    modelRequestOptions,
+    fetch: injectedFetch,
+  }: AiSdkProviderConfig) {
+    this.injectedFetch = injectedFetch;
     this.apiKey = AiSdkLLMProvider.clean(apiKey);
     this.baseUrl = AiSdkLLMProvider.clean(baseUrl);
     this.modelRequestOptions = resolveModelRequestOptions({
       modelRequestOptions,
     });
   }
+
+  /** The `fetch` for this provider's catalogue and health requests. */
+  protected readonly httpFetch: typeof fetch = (input, init) =>
+    (this.injectedFetch ?? fetch)(input, init);
 
   private static clean(value?: string): string | undefined {
     return typeof value === 'string' && value.trim().length > 0
@@ -264,6 +287,14 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
       if (opts.maxTokens !== undefined) {
         streamTextOptions.maxOutputTokens = opts.maxTokens;
       }
+      // #5869: this is the model call of the text-only engines. On a
+      // stepped automation's turn, a tool list that reached this call, or
+      // one about to be sent with it, refuses the call before any request
+      // is made, and the run fails `step_engine_unsupported`.
+      refuseTextOnlyViolation(
+        offersTools(opts.tools) || offersTools(streamTextOptions.tools),
+        'a tool list reached the model call of an engine that may only answer in text',
+      );
       const result = streamText(streamTextOptions);
 
       // archive#3586: consume `result.fullStream`, not `result.textStream`.
@@ -399,6 +430,9 @@ export abstract class AiSdkLLMProvider implements ILLMProvider {
         ...(usage ? { usage } : {}),
       };
     } catch (e) {
+      // A stepped run's guard refused the call: the adapter needs the error
+      // itself, with its code, not a stream failure's text.
+      if (e instanceof SteppedEngineRefusedError) throw e;
       yield providerStreamErrorChunk(e);
     }
   }

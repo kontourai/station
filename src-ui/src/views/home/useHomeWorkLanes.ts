@@ -1,15 +1,12 @@
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { conversationStateKey } from '../../connections/station-state';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  useChangeWorkSnooze,
+  useWorkSnoozes,
+} from '../../components/chat-dock/useWorkSnoozes';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import {
-  clearSnooze,
-  migrateSnoozeKey,
-  readSnoozes,
-  snoozesVersion,
-  subscribeSnoozes,
-  writeSnooze,
-} from '../../utils/activity-snooze-store';
+import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
+import { workItemPromotions } from '../../utils/work-item-promotion';
 import {
   computeStableActiveOrder,
   type HomeLaneItem,
@@ -70,28 +67,15 @@ export function useHomeWorkLanes(
   // it — and every Home surface ages on the same tick.
   const { namespace } = useAuthorityPersistence();
   const now = useCoarseNow();
-  const version = useSyncExternalStore(
-    subscribeSnoozes,
-    snoozesVersion,
-    snoozesVersion,
-  );
-  const snoozeMap = useMemo(() => {
-    void version;
-    return readSnoozes(now, namespace);
-  }, [now, namespace, version]);
+  const snoozeMap = useWorkSnoozes(items, now, workFacts);
+  const changeSnooze = useChangeWorkSnooze();
+  const update = (id: string, until: number | null) => {
+    const item = items.find((item) => item.id === id);
+    if (item) changeSnooze(item, until, workFacts?.get(id));
+  };
   useLayoutEffect(() => {
-    for (const item of items) {
-      if (!item.chatSessionId || !item.conversationId) continue;
-      migrateSnoozeKey(
-        conversationStateKey(
-          workFacts?.get(item.id)?.chatBinding,
-          item.chatSessionId,
-        ),
-        item.id,
-        now,
-        namespace,
-      );
-    }
+    const pairs = workItemPromotions(items, workFacts);
+    migrateSnoozeKeys(pairs, now, namespace);
   }, [items, workFacts, now, namespace]);
   const identityAliasRef = useRef(new Map<string, string>());
   const orderRef = useRef<string[]>([]);
@@ -171,14 +155,14 @@ export function useHomeWorkLanes(
     now,
     isWoken: (id: string) => wokeAtRef.current.has(id),
     snooze: (id: string, wakeAt: number) => {
-      writeSnooze(id, wakeAt, Date.now(), namespace);
+      update(id, wakeAt);
     },
     wake: (id: string) => {
       // An explicit wake dismisses silently rather than showing "woke from
       // snooze" for something the user just un-snoozed themselves.
       wokeAtRef.current.delete(id);
       explicitWakeRef.current.add(id);
-      clearSnooze(id, Date.now(), namespace);
+      update(id, null);
     },
   };
 }

@@ -23,10 +23,11 @@
   max-height: min(640px, calc(100dvh - 32px));
   overflow: auto;
   padding: var(--k-space-4);
-  border: var(--k-border-thin, 1px) solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
   color: var(--k-text);
+  box-shadow: var(--st-elev-2);
 }
 .conversation-handoff-dialog__header,
 .conversation-handoff-dialog__actions,
@@ -70,7 +71,7 @@
   margin: 0;
 }
 .conversation-handoff-dialog__agent:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .conversation-handoff-dialog__agent:has(input:focus-visible) {
@@ -104,6 +105,20 @@
   gap: var(--k-space-1) var(--k-space-3);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+.conversation-handoff-dialog:has(.conversation-handoff-dialog__checkpoint) {
+  max-height: calc(100dvh - 32px);
+}
+.conversation-handoff-dialog__checkpoint {
+  min-width: 0;
+  display: grid;
+  gap: var(--k-space-2);
+}
+.conversation-handoff-dialog__checkpoint textarea {
+  width: 100%;
+  font-family: var(--k-font-mono);
+  max-height: min(30dvh, 14rem);
+  resize: vertical;
 }
 .conversation-handoff-dialog__precondition {
   margin: 0;

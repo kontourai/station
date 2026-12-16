@@ -5,7 +5,6 @@ import {
   useOwnToolAccess,
   useToolLibrary,
 } from '@kontourai/station-sdk/tool-library';
-import { Badge } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
@@ -18,6 +17,8 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import './TaskCapabilityPath.css';
+import { StatusChip } from '../../components/StatusChip';
+import { Tag } from '../../components/Tag';
 
 interface TaskCapabilityPathProps {
   taskId: string;
@@ -271,25 +272,22 @@ function SourceTools({
           <strong>{source.name}</strong>
           <span className="task-capability-path__badges">
             {!source.installed && (
-              <Badge value="Not installed" tone="neutral" />
+              <StatusChip tone="neutral">Not installed</StatusChip>
             )}
             {source.installed && !source.enabled && (
-              <Badge value="Disabled or unavailable" tone="caution" />
+              <StatusChip tone="caution">Disabled or unavailable</StatusChip>
             )}
             {!source.permitted && (
-              <Badge
-                value={
-                  source.operatorOnly
-                    ? 'Operator only'
-                    : source.sharedWithProjects === false
-                      ? 'Not shared with Projects'
-                      : 'Excluded by Project policy'
-                }
-                tone="caution"
-              />
+              <StatusChip tone="caution">
+                {source.operatorOnly
+                  ? 'Operator only'
+                  : source.sharedWithProjects === false
+                    ? 'Not shared with Projects'
+                    : 'Excluded by Project policy'}
+              </StatusChip>
             )}
             {source.installed && source.enabled && source.permitted && (
-              <Badge value="Project permits source" tone="neutral" />
+              <Tag>Project permits source</Tag>
             )}
           </span>
         </summary>
@@ -320,7 +318,9 @@ function SourceTools({
                 <li key={tool.name}>
                   <strong>{tool.title || tool.name}</strong>
                   {tool.title && <code>{tool.name}</code>}
-                  {tool.disabled && <Badge value="Disabled" tone="caution" />}
+                  {tool.disabled && (
+                    <StatusChip tone="caution">Disabled</StatusChip>
+                  )}
                   {tool.description && <p>{tool.description}</p>}
                 </li>
               ))}

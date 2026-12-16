@@ -13,7 +13,7 @@ import {
   useDeleteProjectLibraryFileMutation,
   useProjectLibraryQuery,
 } from '@kontourai/station-sdk/project-library';
-import { Badge, Select } from '@kontourai/ui/react';
+import { Select } from '@kontourai/ui/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
@@ -38,6 +38,7 @@ import {
   planLibraryUpload,
 } from './project-library-upload-plan';
 import './ProjectLibrarySection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -364,7 +365,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
                         </span>
                         <span className="project-library__origin">
                           {item.kind === 'upload' ? (
-                            <Badge tone="neutral" value="Added" />
+                            <StatusChip tone="neutral">Added</StatusChip>
                           ) : item.task.state === 'present' ? (
                             <button
                               type="button"
@@ -378,7 +379,7 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
                               From {item.task.title}
                             </button>
                           ) : (
-                            <Badge tone="caution" value="Orphaned" />
+                            <StatusChip tone="caution">Orphaned</StatusChip>
                           )}
                           {item.kind === 'task-output' &&
                             item.task.state === 'orphaned' && (

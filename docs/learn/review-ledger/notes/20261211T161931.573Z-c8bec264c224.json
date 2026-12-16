@@ -1,0 +1,25 @@
+{
+  "revision": "1103197b7124ee898c6777b6255ab1cec36a0244",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked paired request classification and diagnostics in the production comparison and its focused tests. Either side's two to five early starts exclude both sides' cost. Six or seven starts count against zero or one, both consistently early bodies retain the byte comparison, and candidate-only ambiguous requests emit a warning. The approval and dispatch paths use the same entry points.","inputs":["docs/guides/development.md","scripts/lib/ui-first-paint-measurement.mts","scripts/ui-first-paint.mts","scripts/__tests__/ui-first-paint.test.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the Home verification pointer against the development guide, the merged queue job, the local probe command and the entry JS report. The pointer routes intended increases to the existing owner-approved path.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the changed Cold Home verification guidance against the comparison and queue caller. The module and context maps, process and shell designs, verification and theming guides, contributor patterns and paired agent instructions retain accurate ownership and links. The update changes a comparison rule and preserves fixture, approval and dispatch interfaces.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Reviewed the changed Cold Home verification guidance against the comparison and queue caller. The module and context maps, process and shell designs, verification and theming guides, contributor patterns and paired agent instructions retain accurate ownership and links. The update changes a comparison rule and preserves fixture, approval and dispatch interfaces.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the changed Cold Home verification guidance against the comparison and queue caller. The module and context maps, process and shell designs, verification and theming guides, contributor patterns and paired agent instructions retain accurate ownership and links. The update changes a comparison rule and preserves fixture, approval and dispatch interfaces.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Reviewed the changed Cold Home verification guidance against the comparison and queue caller. The module and context maps, process and shell designs, verification and theming guides, contributor patterns and paired agent instructions retain accurate ownership and links. The update changes a comparison rule and preserves fixture, approval and dispatch interfaces.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the changed Cold Home verification guidance against the comparison and queue caller. The module and context maps, process and shell designs, verification and theming guides, contributor patterns and paired agent instructions retain accurate ownership and links. The update changes a comparison rule and preserves fixture, approval and dispatch interfaces.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the two-line Cold Home pointer against theming, frontend and shell guidance and the paired agent instruction import. The pointer adds a contribution check and approval route without changing UI ownership or runtime behavior.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the two-line Cold Home pointer against theming, frontend and shell guidance and the paired agent instruction import. The pointer adds a contribution check and approval route without changing UI ownership or runtime behavior.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Reviewed the two-line Cold Home pointer against theming, frontend and shell guidance and the paired agent instruction import. The pointer adds a contribution check and approval route without changing UI ownership or runtime behavior.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

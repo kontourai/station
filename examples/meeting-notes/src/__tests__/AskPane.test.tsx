@@ -158,7 +158,7 @@ describe('AskPane', () => {
     await waitFor(() =>
       expect(screen.getByText('No embedding model configured')).toBeTruthy(),
     );
-    expect(screen.getByText(/embedding-capable Model connection/)).toBeTruthy();
+    expect(screen.getByText(/embedding-capable provider/)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('mn-ask-configure-embedder'));
     expect(navigateMock).toHaveBeenCalledWith('/connections/models');

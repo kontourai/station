@@ -1,0 +1,7 @@
+{
+  "revision": "56095f1774c3f8895b24c269c37270b13f77563b",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Rewrote the Home paragraph for the usage-sharing card; checked it against UsageSharingPrompt/UsageSharingChoices (setting selected, differing destinations select nothing, close records no notice, Save choice records it), the card slot (fresh Home or outstanding notice only) and the card tests.","inputs":["docs/reference/usage-telemetry.md","docs/decisions/telemetry-tiers.md","src-ui/src/components/UsageSharingChoices.tsx","src-ui/src/components/UsageSharingPrompt.tsx","src-ui/src/components/UsageTelemetryDisclosure.css","src-ui/src/components/UsageTelemetryDisclosure.tsx","src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx","tests/screenshots.spec.ts"]}
+  ]
+}

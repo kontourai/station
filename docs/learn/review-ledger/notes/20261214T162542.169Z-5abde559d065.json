@@ -1,0 +1,233 @@
+{
+  "revision": "f1067081fe63aa01814c196c7dfefc53ed0733c8",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked the disabled gates, operator and Access routes, seven-day retries, separate linked SQL storage, tombstones, and complete npm and rolling asset snapshots against the Worker.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/src/insights-page.ts","deploy/telemetry-worker/src/worker.ts","packages/telemetry-broker/src/public-dashboard.ts","src-server/services/telemetry-publisher-service.ts","deploy/telemetry-worker/src/installation-store.ts","deploy/telemetry-worker/src/downloads.ts","deploy/telemetry-worker/src/installation-page.ts","deploy/telemetry-worker/src/receiver.ts","deploy/telemetry-worker/test/installation.test.ts","deploy/telemetry-worker/test/downloads.test.ts","deploy/telemetry-worker/test/pages.test.ts"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Separated the implemented opt-in preview from the remaining proposals for lifecycle events and comprehensive distribution coverage. No production or packaged qualification claimed.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Compared release-only focused checks with the workflow and separated simulated consent and receipt evidence from the remaining packaged host, upgrade and backup checks.","inputs":["docs/guides/release-rings.md",".github/workflows/full-regression.yml","deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the generated inventory against the sender and receiver, including persistent linkage, replacement of anonymous reporting, secret-based deletion and recovery history.","inputs":["docs/privacy-policy.md","src-server/services/__tests__/privacy-inventory.test.ts","src-server/services/privacy-inventory.ts","src-server/services/usage-telemetry-service.ts","src-server/services/installation-analytics.ts","deploy/telemetry-worker/src/installation-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the four installation actions, managing scope and human caller checks, preview and consent refusals, and redacted status responses against the handler.","inputs":["docs/reference/api.md","src-server/routes/operations/usage-telemetry-disclosure.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts","src-server/services/usage-telemetry-service.ts","src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the versioned report shape and timestamp limits and optional publisher management hint against the exported telemetry contract.","inputs":["docs/reference/contracts.md","packages/contracts/src/product-telemetry.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts","packages/contracts/src/installation-analytics.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Regenerated Play draft from the privacy inventory and checked the linked usage declaration, analytics purpose, and separate consent condition.","inputs":["docs/reference/play-data-safety.md","src-server/services/__tests__/privacy-inventory.test.ts","src-server/services/privacy-inventory.ts","src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the personal runtime and preview gate, per-destination consent, closed UTC day reports, retry and expiry, group semantics, and deletion contract against the running sender and simulated receiver.","inputs":["docs/reference/usage-telemetry.md","deploy/telemetry-worker/src/insights-page.ts","deploy/telemetry-worker/src/worker.ts","deploy/telemetry-worker/test/station-sender.test.ts","packages/contracts/src/product-telemetry.ts","src-server/routes/operations/usage-telemetry-disclosure.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/telemetry-publisher-service.ts","src-server/services/usage-telemetry-service.ts","src-ui/src/views/settings/TelemetryTierSettings.tsx","src-server/services/installation-analytics.ts","src-ui/src/views/settings/InstallationAnalytics.tsx","packages/contracts/src/installation-analytics.ts","deploy/telemetry-worker/src/installation-store.ts","deploy/telemetry-worker/src/installation-page.ts","src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the preview label, Advanced controls, separate opt-in, and linked-data retention wording against the live runtime binding and settings component.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/views/settings/InstallationAnalytics.tsx","config/feature-previews/installation-analytics.json"]},
+
+    {"path":".veritas/README.md","note":"A release-only focused telemetry step follows dependency installation. Existing capacity classes, reuse policy, phase selection and integration routing are unchanged.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"A release-only focused telemetry step follows dependency installation. Existing capacity classes, reuse policy, phase selection and integration routing are unchanged.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/development.md","note":"A release-only focused telemetry step follows dependency installation. Existing capacity classes, reuse policy, phase selection and integration routing are unchanged.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"A release-only focused telemetry step follows dependency installation. Existing capacity classes, reuse policy, phase selection and integration routing are unchanged.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"A release-only focused telemetry step follows dependency installation. Existing capacity classes, reuse policy, phase selection and integration routing are unchanged.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"A release-only focused telemetry step follows dependency installation. Existing capacity classes, reuse policy, phase selection and integration routing are unchanged.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed labels for unclassified reports and first-activity flags, separate linked cards and the existing Access read. No cross-stream attribution.","inputs":["deploy/telemetry-worker/src/insights-page.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed labels for unclassified reports and first-activity flags, separate linked cards and the existing Access read. No cross-stream attribution.","inputs":["deploy/telemetry-worker/src/insights-page.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked gated ingestion, deletion with ingestion disabled, operator reconciliation and signed aggregate reads. The public Lite mechanism and Access validation remain independent.","inputs":["deploy/telemetry-worker/src/worker.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked gated ingestion, deletion with ingestion disabled, operator reconciliation and signed aggregate reads. The public Lite mechanism and Access validation remain independent.","inputs":["deploy/telemetry-worker/src/worker.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Verified the actual service, authenticated route and SQLite-backed receiver exercise opt-in, receipt loss, restart, pausing, stopping, deletion and disabling sharing.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified the actual service, authenticated route and SQLite-backed receiver exercise opt-in, receipt loss, restart, pausing, stopping, deletion and disabling sharing.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"The installation checklist adds local and packaged qualification conditions without changing RC promotion provenance.","inputs":["docs/guides/release-rings.md"]},
+
+    {"path":"README.md","note":"Checked the additional explicit linked analytics choice and retention against existing statements about optional sharing and separate provider activity.","inputs":["docs/privacy-policy.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the additional explicit linked analytics choice and retention against existing statements about optional sharing and separate provider activity.","inputs":["docs/privacy-policy.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The new management action is confined to the usage telemetry path and leaves integration and terminal contracts unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The new management action is confined to the usage telemetry path and leaves integration and terminal contracts unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"The linked preview exports a dedicated report validator alongside the publisher status. Existing Lite, SDK and environment contracts stay intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The linked preview exports a dedicated report validator alongside the publisher status. Existing Lite, SDK and environment contracts stay intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The linked preview exports a dedicated report validator alongside the publisher status. Existing Lite, SDK and environment contracts stay intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The new feature preview row describes the additional sharing choice. Preview administration and unrelated settings paths are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The new feature preview row describes the additional sharing choice. Preview administration and unrelated settings paths are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the additive publisher hint and separate installation export. Existing Lite inventory and publisher tier resolution remain unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the additive publisher hint and separate installation export. Existing Lite inventory and publisher tier resolution remain unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Checked the additive publisher hint and separate installation export. Existing Lite inventory and publisher tier resolution remain unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive publisher hint and separate installation export. Existing Lite inventory and publisher tier resolution remain unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the additive publisher hint and separate installation export. Existing Lite inventory and publisher tier resolution remain unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the additive publisher hint and separate installation export. Existing Lite inventory and publisher tier resolution remain unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Checked the additive publisher hint and separate installation export. Existing Lite inventory and publisher tier resolution remain unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked display filters and independent public download history. The weekly publication, estimates and noise threshold are unchanged.","inputs":["packages/telemetry-broker/src/public-dashboard.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Checked display filters and independent public download history. The weekly publication, estimates and noise threshold are unchanged.","inputs":["packages/telemetry-broker/src/public-dashboard.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the new manage-only installation action uses the existing human authority check and returns redacted local summaries. Existing disclosure and feedback paths are unchanged.","inputs":["src-server/routes/operations/usage-telemetry-disclosure.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified the new manage-only installation action uses the existing human authority check and returns redacted local summaries. Existing disclosure and feedback paths are unchanged.","inputs":["src-server/routes/operations/usage-telemetry-disclosure.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The new parameter binds an optional installation preview only in personal execution. Reviewed the telemetry construction site and confirmed it leaves bootstrap order, hosted composition, authentication, provider and workspace setup unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed the single exact POST addition requiring access management. Existing pairing scopes, wildcard handling, route precedence and permissions on all other paths are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"README.md","note":"Checked the persistent installation code is declared linked, with no advertising tracking. The inventory generates consistent policy, Apple and Play artifacts.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the persistent installation code is declared linked, with no advertising tracking. The inventory generates consistent policy, Apple and Play artifacts.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the persistent installation code is declared linked, with no advertising tracking. The inventory generates consistent policy, Apple and Play artifacts.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"The new assertions cover persistent installation linkage across the three draft outputs. Existing inventory drift checks remain in force.","inputs":["src-server/services/__tests__/privacy-inventory.test.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The new assertions cover persistent installation linkage across the three draft outputs. Existing inventory drift checks remain in force.","inputs":["src-server/services/__tests__/privacy-inventory.test.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked projection of validated terminal outcomes and reservation of linked days before transport. The operator destination and its Lite receipts remain independent.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked projection of validated terminal outcomes and reservation of linked days before transport. The operator destination and its Lite receipts remain independent.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked projection of validated terminal outcomes and reservation of linked days before transport. The operator destination and its Lite receipts remain independent.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Reviewed opt-in preview construction and publisher status. Existing Full batching, startup, OTel, plugin handling and third-party destination configuration retain their existing behavior.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the publisher hint controls the additional settings section, including withdrawal under managed denial. The original tier and feedback controls remain in place.","inputs":["src-ui/src/views/settings/TelemetryTierSettings.tsx"]}
+  ]
+}

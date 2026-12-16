@@ -1,0 +1,9 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Daily admission, reservation and transport now also check that no unfinished choice journal stands, and a resync of the notice cache. No change to the fields sent, their destinations or the consent rules; the page's claims were read against that.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Daily admission, reservation and transport now also check that no unfinished choice journal stands, and a resync of the notice cache. No change to the fields sent, their destinations or the consent rules; the page's claims were read against that.","inputs":["src-server/services/telemetry-publisher-service.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "0e4af48c165b0634928c559c3646dc26d2959561",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Limited the no-counts sentence to anonymous counts and said a failed save changes nothing; checked against the card's lede states and the atomic save tests.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

@@ -48,7 +48,9 @@
 
     "src-desktop/src/native_secure_entry.rs",
 
-    "src-ui/src/platform/native/__tests__/bundledLocalProfileBootstrap.test.ts"
+    "src-ui/src/platform/native/__tests__/bundledLocalProfileBootstrap.test.ts",
+
+    "src-desktop/src/tray.rs"
   ],
 
   "checks": [

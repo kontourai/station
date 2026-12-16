@@ -1,0 +1,7 @@
+{
+  "revision": "18316e2595f835b3e6c6def45995f85cca2278e2",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Rechecked against station-sections.ts after #6080: the devices section label now reads PAIRING_LABELS.devicesWithAccess, which is still 'Devices with access', so the page's 'Devices with access' and Station page references still hold.","inputs":["docs/user/settings.md","src-ui/src/views/station/station-sections.ts"]}
+  ]
+}

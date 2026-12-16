@@ -15,10 +15,8 @@ import type { ProjectWorkspacePaneCatalog } from '@kontourai/station-sdk/workspa
 import { expect, type Page } from '@playwright/test';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
-import {
-  dismissSetupLauncher,
-  installMockOrchestrationSse,
-} from './helpers/orchestration';
+import { checkLiveConversation } from './helpers/live-conversation';
+import { installMockOrchestrationSse } from './helpers/orchestration';
 
 const closedSession: BrowserSessionView = {
   browserSessionId: 'bs_11111111-1111-4111-8111-111111111111',
@@ -176,6 +174,76 @@ async function settleEntrance(page: Page) {
     .toBe(0);
 }
 
+test.describe('Live view conversation', () => {
+  test.use({ serviceWorkers: 'block' });
+  for (const width of [390, 1440])
+    for (const theme of ['dark', 'light'] as const) {
+      test(`Browser at ${width} in ${theme}`, async ({ page }) => {
+        await installShell(
+          page,
+          paneCatalog(
+            WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR,
+            browserInstance,
+          ),
+        );
+        const record = {
+          ...closedSession,
+          state: 'live',
+          surfaceId: 'surface-1',
+        };
+        await page.route('**/api/browser/sessions**', (route) => {
+          if (route.request().method() !== 'GET')
+            return rejectUnexpectedFixtureRequest(route);
+          const path = new URL(route.request().url()).pathname;
+          if (
+            path === '/api/browser/sessions' ||
+            path.endsWith(record.browserSessionId)
+          )
+            return route.fulfill({
+              json: {
+                success: true,
+                data: path.endsWith('/sessions') ? [record] : record,
+              },
+            });
+          const base = `/api/browser/sessions/${record.browserSessionId}`;
+          if (path === `${base}/navigation`)
+            return route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  generation: 1,
+                  title: record.title,
+                  canGoBack: false,
+                  canGoForward: false,
+                },
+              },
+            });
+          if (path === `${base}/console`)
+            return route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  entries: [],
+                  capturing: true,
+                  dropped: 0,
+                  latestSeq: 0,
+                },
+              },
+            });
+          return route.fallback();
+        });
+        await checkLiveConversation(
+          page,
+          record.surfaceId,
+          async () => {
+            await page.goto(panePath(browserInstance));
+          },
+          theme,
+          width,
+        );
+      });
+    }
+});
 for (const width of [390, 1440]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`standalone Browser uses the available width at ${width}px in ${colorScheme}`, async ({
@@ -188,7 +256,6 @@ for (const width of [390, 1440]) {
         paneCatalog(WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR, browserInstance),
       );
       await page.goto(panePath(browserInstance));
-      await dismissSetupLauncher(page);
       await expect(
         page.getByText('This session was closed', { exact: true }),
       ).toBeVisible();
@@ -224,9 +291,8 @@ for (const width of [390, 1440]) {
       true,
     );
     await page.goto(panePath(browserInstance));
-    await dismissSetupLauncher(page);
     await expect(
-      page.getByText('Couldn’t load this pane', { exact: true }),
+      page.getByText("Couldn't load this pane", { exact: true }),
     ).toBeVisible();
     const retry = page.getByRole('button', { name: 'Retry', exact: true });
     await expect(retry).toBeInViewport({ ratio: 1 });
@@ -284,7 +350,6 @@ for (const width of [390, 1440]) {
       throw new Error('Invalid standard-data pane fixture');
     const shell = await installShell(page, paneCatalog(descriptor, instance));
     await page.goto(panePath(instance));
-    await dismissSetupLauncher(page);
     const view = page.getByRole('region', {
       name: 'Read-only standard data view',
     });
@@ -359,7 +424,6 @@ for (const width of [390, 1440]) {
       });
     });
     await page.goto('/notifications');
-    await dismissSetupLauncher(page);
     await expect(
       page.getByText('Showing 40 of 40 activity items', { exact: true }),
     ).toBeVisible();

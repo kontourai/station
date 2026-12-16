@@ -1,0 +1,29 @@
+{
+  "revision": "478ee8348d07a724d634cdd758d332a283f2fcd7",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Re-read after the first-run specs moved to the Phase 2 engine choice: the Starter clean-install line now names the engine choice; bucket assignments are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Re-read after the first-run specs moved to the Phase 2 engine choice: the onboarding line now says Home lists what Station found or shows the engine choice when it found none; lanes and commands are unchanged.","inputs":["docs/guides/testing.md","tests/first-run-live.spec.ts","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Checked against tests/screenshots.spec.ts: only the first-run Home assertion helper moved to tests/helpers/first-run-engine-choice.ts; no motion claim changed.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked against tests/e2e-manifest.mjs: only the first-run-live rationale text changed; the campaign plan claims are unaffected.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked against tests/screenshots.spec.ts: only the first-run Home assertion helper moved; no telemetry disclosure claim changed.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked against tests/e2e-manifest.mjs: only the first-run-live rationale text changed; the browser smoke contract is unaffected.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked against the one-clause edit to docs/guides/testing.md (the onboarding e2e line now says Home shows the engine choice when it found no engine); nothing this page claims changed.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked against the one-clause edit to docs/guides/testing.md (the onboarding e2e line now says Home shows the engine choice when it found no engine); nothing this page claims changed.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked against the one-clause edit to docs/guides/testing.md (the onboarding e2e line now says Home shows the engine choice when it found no engine); nothing this page claims changed.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked against the one-clause edit to docs/guides/testing.md (the onboarding e2e line now says Home shows the engine choice when it found no engine); nothing this page claims changed.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked against the one-clause edit to docs/guides/testing.md (the onboarding e2e line now says Home shows the engine choice when it found no engine); nothing this page claims changed.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked against the one-clause edit to docs/guides/testing.md (the onboarding e2e line now says Home shows the engine choice when it found no engine); nothing this page claims changed.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

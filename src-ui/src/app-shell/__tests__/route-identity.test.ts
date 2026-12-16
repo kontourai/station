@@ -84,7 +84,7 @@ const REPLAYS: Array<[string, NavigationView, NavigationView]> = [
   [
     'a different Guidance tab',
     { type: 'guidance', tab: 'skills' },
-    { type: 'guidance', tab: 'commands' },
+    { type: 'guidance', tab: 'browse' },
   ],
   [
     'a different Registry tab',
@@ -106,13 +106,6 @@ const REPLAYS: Array<[string, NavigationView, NavigationView]> = [
 
 const DOES_NOT_REPLAY: Array<[string, NavigationView, NavigationView]> = [
   [
-    // A route tab inside one engine's detail: the record and its unsaved
-    // settings stay mounted.
-    'a different tab of the same engine',
-    { type: 'connections-engine-edit', id: 'r1' },
-    { type: 'connections-engine-edit', id: 'r1', tab: 'usage' },
-  ],
-  [
     'an identical view rendered again',
     { type: 'settings' },
     { type: 'settings' },
@@ -121,8 +114,8 @@ const DOES_NOT_REPLAY: Array<[string, NavigationView, NavigationView]> = [
   // tab from then on, so re-keying would remount it mid-edit.
   [
     'the same agent reached with a different initial tab',
-    { type: 'agent-edit', slug: 'a', initialTab: 'basic' },
-    { type: 'agent-edit', slug: 'a', initialTab: 'tools' },
+    { type: 'agent-edit', slug: 'a', tab: 'overview' },
+    { type: 'agent-edit', slug: 'a', tab: 'tools' },
   ],
   // Selecting a row in a split pane's list is not leaving the surface.
   [
@@ -134,7 +127,7 @@ const DOES_NOT_REPLAY: Array<[string, NavigationView, NavigationView]> = [
   [
     'the same Guidance tab reached via an alias redirect',
     { type: 'guidance', tab: 'skills' },
-    { type: 'guidance', tab: 'skills', redirectFromAlias: true },
+    { type: 'guidance', tab: 'skills', filter: 'command' },
   ],
 ];
 
@@ -221,13 +214,6 @@ describe('routeSurfaceIdentity', () => {
       routeSurfaceIdentity(engineEdit),
     );
     expect(routeSurfaceIdentity(engines)).toBe(routeSurfaceIdentity(engineNew));
-    expect(routeSurfaceIdentity(engines)).toBe(
-      routeSurfaceIdentity({
-        type: 'connections-engine-edit',
-        id: 'r1',
-        tab: 'settings',
-      }),
-    );
     expect(routeSurfaceIdentity(tools)).toBe(routeSurfaceIdentity(toolEdit));
     expect(routeSurfaceIdentity(models)).not.toBe(
       routeSurfaceIdentity(engines),

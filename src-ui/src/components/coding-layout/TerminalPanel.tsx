@@ -23,6 +23,8 @@ import {
   useOpenBrowserSessionInRegion,
   useOpenFilePreviewInRegion,
 } from '../../contexts/useOpenInRegion';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { MAX_TERMINAL_QUOTE_CHARS } from '../../utils/answer-quotes';
@@ -34,6 +36,7 @@ import { activeTerminalWriter } from './activeTerminal';
 import { terminalLinkRelativePath } from './terminalLinkPath';
 import { selectionContainsCredential } from './terminalSelectionHandoff';
 import { useTerminalSessionStore } from './terminalSessionStore';
+import './TerminalPanel.css';
 
 /**
  * One terminal view on the shared SDK session store: the same-origin socket
@@ -53,6 +56,7 @@ export function TerminalPanel({
   isActive = false,
   attachOnly = false,
   readOnly = false,
+  quietEnd = false,
   command = false,
   ended,
   onRestarted,
@@ -75,6 +79,12 @@ export function TerminalPanel({
   attachOnly?: boolean;
   /** Watch without typing, pasting or resizing, whatever the session allows. */
   readOnly?: boolean;
+  /**
+   * The page around this pane already says how the session ended (the
+   * installer's notice and caption), so the pane shows no "shell has exited"
+   * strip of its own. A pane watched in Coding keeps it.
+   */
+  quietEnd?: boolean;
   /** A program without a terminal (a script), which writes bare line feeds. */
   command?: boolean;
   /** What to say once the program ends, instead of the shell's words. */
@@ -103,6 +113,11 @@ export function TerminalPanel({
   const [exited, setExited] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const isMobile = useIsMobile();
+  const coarse = useCoarsePointer();
+  const terminalRef = useRef<HTMLDivElement>(null);
+  const split = useFoldSplit(terminalRef);
+  const laptop =
+    split?.axis === 'horizontal' && split.start >= 160 && split.end >= 64;
   const { terminalScreenReader } = useDeviceSettings();
   // #1244: the server's specific degraded-terminal reason (node-pty failed
   // to load). Distinct from wsError so a dead PTY backend reads as "here is
@@ -373,7 +388,7 @@ export function TerminalPanel({
         <p className="coding-terminal-connection" role="status">
           {ended?.message ?? 'Sign-in command ended.'}
         </p>
-      ) : exited ? (
+      ) : exited && quietEnd ? null : exited ? (
         <div className="coding-terminal-connection">
           <ErrorState
             variant="compact"
@@ -412,6 +427,8 @@ export function TerminalPanel({
       ) : null}
       {handoffError && <p role="alert">{handoffError}</p>}
       <div
+        ref={terminalRef}
+        data-laptop={laptop || undefined}
         className="coding-terminal"
         onFocusCapture={() => setShortcutContext('terminalFocused', true)}
         onBlurCapture={(event) => {
@@ -422,7 +439,9 @@ export function TerminalPanel({
         <TerminalView
           session={viewSession}
           label="Terminal"
-          touchKeys={isMobile}
+          touchKeys={
+            (isMobile || coarse) && !readOnly && !viewSession?.readOnly
+          }
           screenReaderMode={terminalScreenReader}
           notices={false}
           onAddToChat={(text) => void sendSelectionToChat(text)}
@@ -579,8 +598,8 @@ function CommandExecutor({
         display: 'flex',
         flexDirection: 'column',
         background: 'var(--terminal-background)',
-        fontFamily: 'monospace',
-        fontSize: '12px',
+        fontFamily: 'var(--font-mono)',
+        fontSize: 'var(--st-meta)',
       }}
       onClick={() => inputRef.current?.focus()}
       onKeyDown={(event) => {

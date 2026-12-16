@@ -3,78 +3,8 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { fixtures } from './project-settings-fixtures';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
-
-// Query fixtures exercise production controls and layout, without claiming API persistence.
-const fixtures: Plugin = {
-  name: 'project-settings-data',
-  setup(builder) {
-    const modules: Record<string, string> = {
-      '@kontourai/station-sdk': `
-        export const telemetry={track:()=>{}}; export const layoutCatalogErrorReason=()=>undefined;
-        const project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/home/developer/projects/station',description:'A workspace for product development'};
-        const agents=[{slug:'builder',name:'Builder'},{slug:'reviewer',name:'Reviewer'}];
-        const query=data=>({data,isLoading:false,isError:false,refetch:()=>{}});
-        const mutation=()=>({isPending:false,isError:false,mutate:()=>{},mutateAsync:async()=>project});
-        export const useUpdateProjectMutation=mutation,useDeleteProjectMutation=mutation,
-          useKnowledgeBulkDeleteMutation=mutation,useKnowledgeDeleteMutation=mutation,
-          useKnowledgeSaveMutation=mutation,useKnowledgeScanMutation=mutation,
-          useMigratePreIndexKnowledgeMutation=mutation,useApplyProjectLayoutMutation=mutation,
-          useDeleteProjectLayoutMutation=mutation,useProjectLifecycleMutation=mutation,
-          useSetProjectPullRequestWatchMutation=mutation;
-        export const usePatchNotificationPreferencesMutation=()=>({
-          ...mutation(),mutateAsync:async({perProject})=>{
-            document.documentElement.dataset.fixtureNotification=perProject['demo-id'];
-          },
-        });
-        export const useNotificationPreferencesQuery=()=>query({perProject:{}});
-        export const useProjectDeletionPreviewQuery=()=>query(undefined);
-        export const usePullRequestContextQuery=()=>query({available:false,reason:'The project has no repository connection.'});
-        export const useProjectIconCandidatesQuery=()=>query([]),useModelConnectionsQuery=()=>query([]),
-          useEngineConnectionsQuery=()=>query([]),useAgentsQuery=()=>query(agents),
-          useProjectLayoutsQuery=()=>query([{id:'code',slug:'code',name:'Coding',type:'coding'}]),
-          useAvailableProjectLayoutsQuery=()=>query([]),useKnowledgeDocsQuery=()=>query([{id:'readme',filename:'README.md',chunkCount:4}]),
-          useKnowledgeStatusQuery=()=>query({totalChunks:4,documentCount:1}),
-          useIntegrationsQuery=()=>query([]),useKnowledgeRootsQuery=()=>query([]),
-          useFeaturePreviewsQuery=()=>query([{id:'stale-project-checkout',enabled:true},{id:'project-overview',enabled:true},{id:'project-coordination',enabled:true}]);
-        // #4518: the managed policy read every approval picker imports
-        // (ManagedPolicyContext); this host has none.
-        export const useManagedPolicyStatusQuery=()=>query({state:'none'});
-      `,
-      ConfigContext:
-        'export const useConfig=()=>({defaultApprovalMode:"ask"});',
-      ApiBaseContext:
-        'export const useHostRequestAuthorityScope=()=>({apiBase:"http://station.test",authorityKey:"fixture"}); export const useApiBase=()=>({apiBase:"http://station.test"});',
-      ProjectsContext: `const project={id:'demo-id',slug:'demo',name:'Demo project',workingDirectory:'/home/developer/projects/station',description:'A workspace for product development'}; export const useScopedProjectQuery=()=>({data:project}); export const useScopedProjectChatDefaultsQuery=()=>({data:undefined}); export const useScopedProjectCheckoutFreshnessQuery=()=>({data:{version:'station.project-checkout-freshness/v1',status:'stale',staleBecause:['commits'],thresholds:{commits:50,days:3},branch:'main',upstream:'origin/main',behind:183,ahead:0,upstreamFetchedAt:new Date(Date.now()-2*86400000).toISOString(),updateCommand:'git -C /home/developer/projects/station pull --ff-only',checkedAt:new Date().toISOString()},error:null,isFetching:false,refetch:async()=>{}});`,
-      AgentsContext: 'export const useAgents=()=>[];',
-      useShowSurface: 'export const useShowSurface=()=>()=>{};',
-      useDevicePresentation:
-        'export const useDevicePresentation=()=>({hostName:"Kontour",deviceClass:"desktop"});',
-      useKeyboardShortcut: 'export const useKeyboardShortcut=()=>{};',
-      PathAutocomplete: `import React from 'react';export const PathAutocomplete=({id,value,onChange,className})=><input id={id} className={className} value={value} onChange={e=>onChange(e.target.value)}/>;`,
-      ModelSelector: `import React from 'react';export const ModelSelector=({value,disabled})=><input aria-label="Default model" value={value} disabled={disabled} readOnly/>;`,
-      EnvironmentPicker: `import React from 'react';export const EnvironmentPicker=()=> <p>Current Station</p>;`,
-      ProjectSourcesSection: `import React from 'react';export const ProjectSourcesSection=()=> <section id="section-resources" className="page-section"><h2>Sources</h2><p>Source administration is covered by its own tests.</p></section>;`,
-      AccessSection: `import React from 'react';export const AccessSection=()=> <section id="section-access" className="page-section"><h2>People and access</h2></section>;`,
-      ProjectSchedulesSection: `import React from 'react';export const ProjectSchedulesSection=()=> <section id="section-schedules" className="page-section"><h2>Schedules</h2><p>Project schedules are covered by their own tests.</p></section>;`,
-    };
-    builder.onResolve({ filter: /./ }, (args) => {
-      const key =
-        args.path in modules ? args.path : args.path.split('/').at(-1)!;
-      return key in modules
-        ? { path: key, namespace: 'settings-fixtures' }
-        : undefined;
-    });
-    builder.onLoad(
-      { filter: /.*/, namespace: 'settings-fixtures' },
-      (args) => ({
-        contents: modules[args.path],
-        loader: 'tsx',
-        resolveDir: process.cwd(),
-      }),
-    );
-  },
-};
 
 const fixture = `
 import React from 'react';
@@ -628,21 +558,24 @@ test('invitation setup and its created link remain usable at both widths and the
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
     const owner=humanPrincipal('deployment','owner','Station owner');
-    const at='2026-11-02T12:00:00.000Z';
-    const invitation={id:'invite-one',recipientEmail:null,role:'viewer',actions:['view'],invitedBy:owner,status:'pending',expiresAt:'2026-11-09T12:00:00.000Z',createdAt:at};
-    const view={version:PROJECT_MEMBERSHIP_VERSION,actingPrincipal:owner,invitationOrigin:'http://127.0.0.1:45678',scope:{stationId:'station-one',localProjectId:'one',localProjectSlug:'example',portableProjectId:'prj_one'},members:[{principal:owner,role:'owner',actions:PROJECT_MEMBER_ROLES.owner,status:'active',revision:1,grantedBy:owner,updatedAt:at}],invitations:[invitation]};
+    const at=new Date().toISOString();
+    const invitation={id:'invite-one',recipientEmail:null,role:'viewer',actions:['view'],invitedBy:owner,status:'pending',expiresAt:new Date(Date.now()+7*86400_000).toISOString(),createdAt:at};
+    const view={version:PROJECT_MEMBERSHIP_VERSION,actingPrincipal:owner,invitationOrigin:'http://127.0.0.1:45678',scope:{stationId:'station-one',localProjectId:'one',localProjectSlug:'example',portableProjectId:'prj_one'},members:[{principal:owner,role:'owner',actions:PROJECT_MEMBER_ROLES.owner,status:'active',revision:1,grantedBy:owner,updatedAt:at}],invitations:[]};
     setClientCredentialResolver(()=>({origin:'http://station.test',requestAuthority:{apiBase:'http://station.test',authorityKey:'fixture',isCurrent:()=>true}}));
     window.fetch=async(input,init)=>{
       const path=new URL(String(input),'http://station.test').pathname;
+      if(path==='/api/feature-previews') return Response.json({success:true,data:[{id:'project-sharing-setting',enabled:true}]});
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
       if(path==='/api/projects/example/access/invitations' && init?.method==='POST') {
         const requested=JSON.parse(init.body);
-        return Response.json({success:true,data:{token:'k'.repeat(43),invitation:{...invitation,recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt}}});
+        const created={...invitation,recipientEmail:requested.email,role:requested.role,actions:PROJECT_MEMBER_ROLES[requested.role],expiresAt:requested.expiresAt};
+        view.invitations.push(created);
+        return Response.json({success:true,data:{token:'k'.repeat(43),invitation:created}});
       }
       throw new Error('Unexpected invitation fixture request: '+path);
     };
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
-    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{maxWidth:'1000px',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><NavigationProvider><main style={{width:'100%',maxWidth:'1000px',boxSizing:'border-box',margin:'auto',padding:'16px'}}><AccessSection slug="example" projectId="one"/></main></NavigationProvider></QueryClientProvider>);
   `;
   const authorityFixture: Plugin = {
     name: 'invitation-authority-fixture',
@@ -676,8 +609,51 @@ test('invitation setup and its created link remain usable at both widths and the
     const out = resolve('.kontourai/invitation-journey-audit');
     mkdirSync(out, { recursive: true });
     page.setDefaultTimeout(5000);
+    const create = page.getByRole('button', { name: 'Create link' });
+    const checkSteps = async (width: number) => {
+      const steps = page
+        .getByRole('list', { name: 'Invitation steps' })
+        .getByRole('listitem');
+      const rows = await steps.evaluateAll((items) =>
+        items.map((item) => Math.round(item.getBoundingClientRect().top)),
+      );
+      expect(rows).toHaveLength(3);
+      expect(new Set(rows).size).toBe(width === 390 ? 3 : 1);
+    };
     try {
-      await page.getByRole('button', { name: 'Create invitation' }).click();
+      await create.waitFor();
+      expect(await page.getByText('No invitations yet.').isVisible()).toBe(
+        true,
+      );
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute('data-theme', value),
+          theme,
+        );
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          await checkSteps(width);
+          const box = await create.boundingBox();
+          expect(box!.height).toBeGreaterThanOrEqual(44);
+          const gap = await create.evaluate(
+            (button) =>
+              button.parentElement!.getBoundingClientRect().right -
+              button.getBoundingClientRect().right,
+          );
+          expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          await page.screenshot({
+            path: `${out}/before-${width}-${theme}.png`,
+            fullPage: true,
+            animations: 'disabled',
+          });
+        }
+      }
+      await create.press('Enter');
       await page
         .getByRole('region', { name: 'Share this invitation' })
         .waitFor();
@@ -687,14 +663,17 @@ test('invitation setup and its created link remain usable at both widths and the
         fullPage: true,
       });
       throw new Error(
-        `Invitation fixture did not reach creation: ${JSON.stringify(errors)}; ${await page.locator('body').innerText()}`,
+        `Invitation fixture did not reach creation: ${JSON.stringify(errors)}; ${await page.locator('body').textContent()}`,
         { cause },
       );
     }
-    await page
-      .locator('summary')
-      .filter({ hasText: 'Invitation link' })
-      .click();
+    await page.getByRole('button', { name: 'Cancel invitation' }).waitFor();
+    expect(await create.count()).toBe(0);
+    expect(
+      await page
+        .getByRole('button', { name: 'Copy link' })
+        .evaluate((node) => node === document.activeElement),
+    ).toBe(true);
     for (const theme of ['dark', 'light']) {
       await page.evaluate(
         (value) => document.documentElement.setAttribute('data-theme', value),
@@ -702,25 +681,48 @@ test('invitation setup and its created link remain usable at both widths and the
       );
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        await checkSteps(width);
+        expect(await page.getByText('This computer only').isVisible()).toBe(
+          true,
+        );
         expect(
-          await page
-            .getByText(/This address only works on this computer/)
-            .isVisible(),
-        ).toBe(true);
-        const copy = await page
-          .getByRole('button', { name: 'Copy invitation', exact: true })
-          .boundingBox();
-        expect(copy!.height).toBeGreaterThanOrEqual(44);
+          (await page
+            .getByRole('button', { name: 'Invite another' })
+            .boundingBox())!.height,
+        ).toBeGreaterThanOrEqual(44);
         for (const name of [
-          'Sharing setup',
-          'Review browser requests',
-          'Feature previews',
+          'Copy link',
+          'Browser requests',
+          'Cancel invitation',
         ]) {
-          const action = await page
-            .getByRole('button', { name, exact: true })
-            .boundingBox();
-          expect(action!.height).toBeGreaterThanOrEqual(44);
+          const action = page.getByRole('button', { name, exact: true });
+          const geometry = await action.evaluate(async (button) => {
+            await Promise.all(
+              button.getAnimations().map((animation) => animation.finished),
+            );
+            const parent = button.parentElement!;
+            const box = button.getBoundingClientRect();
+            const style = getComputedStyle(parent);
+            const right =
+              parent.getBoundingClientRect().right -
+              Number.parseFloat(style.paddingRight) -
+              Number.parseFloat(style.borderRightWidth);
+            return {
+              gap: Math.abs(right - box.right),
+              height: box.height,
+              width: box.width,
+            };
+          });
+          expect(geometry.gap, name).toBeLessThanOrEqual(1);
+          expect(geometry.height, name).toBeGreaterThanOrEqual(44);
+          expect(geometry.width, name).toBeLessThan(200);
         }
+        const setup = page.getByRole('button', { name: 'Sharing setup' });
+        expect(await setup.isEnabled()).toBe(true);
+        expect((await setup.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(
+          await page.getByRole('button', { name: 'Feature previews' }).count(),
+        ).toBe(0);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -734,7 +736,24 @@ test('invitation setup and its created link remain usable at both widths and the
       }
     }
     await page
-      .getByRole('button', { name: 'Review browser requests', exact: true })
+      .locator('summary')
+      .filter({ hasText: 'Invitation link' })
+      .click();
+    expect(
+      await page.getByRole('textbox', { name: 'Invitation link' }).inputValue(),
+    ).toMatch(/account\/join#invitation=/);
+    await page.getByRole('button', { name: 'Invite another' }).press('Enter');
+    expect(
+      await page
+        .getByRole('heading', { name: 'Invite a person' })
+        .evaluate((node) => node === document.activeElement),
+    ).toBe(true);
+    expect(await create.isEnabled()).toBe(true);
+    expect(
+      await page.getByRole('textbox', { name: 'Invitation link' }).count(),
+    ).toBe(0);
+    await page
+      .getByRole('button', { name: 'Browser requests', exact: true })
       .click();
     expect(new URL(page.url()).pathname).toBe('/notifications');
     expect(errors).toEqual([]);
@@ -742,3 +761,56 @@ test('invitation setup and its created link remain usable at both widths and the
     await browser.close();
   }
 });
+
+test('Layouts settings: closing Add layout puts focus back on the Add layout button', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture, [
+    fixtures,
+  ]);
+  page.setDefaultTimeout(5000);
+  try {
+    const baseStyles = await page.addStyleTag({
+      content:
+        resolveCssImports(
+          resolve(import.meta.dirname, '../components/editor-controls.css'),
+        ) + resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    await baseStyles.evaluate((element) => document.head.prepend(element));
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (width <= 768)
+        await page
+          .getByLabel('Project settings section', { exact: true })
+          .selectOption('layouts');
+      else
+        await page.getByRole('link', { name: 'Layouts', exact: true }).click();
+      await page.waitForFunction(
+        () => document.activeElement?.id === 'section-layouts',
+      );
+      const opener = page.getByRole('button', { name: 'Add layout' });
+      await opener.focus();
+      await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Add layout' });
+      await dialog.waitFor();
+      for (const close of ['Escape', 'button']) {
+        if (close === 'Escape') await page.keyboard.press('Escape');
+        else
+          await dialog
+            .getByRole('button', { name: 'Close layout picker' })
+            .click();
+        await dialog.waitFor({ state: 'detached' });
+        await page.waitForFunction(
+          (button) => document.activeElement === button,
+          await opener.elementHandle(),
+        );
+        await opener.focus();
+        await page.keyboard.press('Enter');
+        await dialog.waitFor();
+      }
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);

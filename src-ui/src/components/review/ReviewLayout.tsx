@@ -147,7 +147,7 @@ export function ReviewLayout({
   ];
   const sourceNotices = [
     failedSources.length > 0
-      ? `Failed to load: ${failedSources.join(', ')}. Items may be pending that are not shown.`
+      ? `Couldn't load: ${failedSources.join(', ')}. Items may be pending that are not shown.`
       : null,
     ...partialNotices,
   ].filter((notice): notice is string => notice !== null);
@@ -259,7 +259,7 @@ export function ReviewLayout({
   }
 
   return (
-    <div className="pane-host" data-first-run-anchor="review">
+    <div className="pane-host">
       {deepLinkMissing && (
         <p role="status">
           That review item is no longer pending in {projectSlug}.
@@ -287,7 +287,7 @@ export function ReviewLayout({
         searchPlaceholder="Search reviews…"
         listEmptyTitle={
           sourceNotices.length > 0
-            ? 'Some reviews could not load'
+            ? "Couldn't load some reviews"
             : 'Nothing to review'
         }
         listEmptyDescription={
@@ -326,7 +326,7 @@ export function ReviewLayout({
                 </Button>
                 <Button
                   size="sm"
-                  variant="danger-outline"
+                  variant="danger"
                   disabled={bulkPending}
                   onClick={() => setBulkAction('reject')}
                 >

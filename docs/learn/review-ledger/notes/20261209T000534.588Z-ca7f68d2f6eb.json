@@ -1,0 +1,7 @@
+{
+  "revision": "0c8f6c949dd461973807bcd177a4b75d331c94f0",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Only the schedule preview's next-run chips change color (faint to --k-text-muted) for AA contrast; getting-started makes no claim about chip styling, so its prose stays accurate.","inputs":["src-ui/src/views/ScheduleView.css"]}
+  ]
+}

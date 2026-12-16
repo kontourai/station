@@ -1,0 +1,7 @@
+{
+  "revision": "a336ff99300a672d43fa59f288e7206e37b8924f",
+
+  "notes": [
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked against CustomizeLanding as changed; only the banner's one-problem sentence changed. The README's Model connection wording is the concept, left as is.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

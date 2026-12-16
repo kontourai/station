@@ -12,6 +12,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -42,8 +43,8 @@ vi.mock(
     resyncOrchestrationEventStream: resyncStream,
   }),
 );
-const transcriptStateMock = vi.hoisted(() => ({
-  current: {
+const transcriptStateMock = vi.hoisted(() => {
+  const create = () => ({
     enabled: false,
     messages: [] as any[],
     events: [] as any[],
@@ -54,8 +55,10 @@ const transcriptStateMock = vi.hoisted(() => ({
     loadOlder: vi.fn(async () => {}),
     reload: vi.fn(async () => {}),
     setReaderPlace: vi.fn(),
-  },
-}));
+    readerPositionKey: undefined,
+  });
+  return { create, current: create() };
+});
 
 vi.mock('@kontourai/station-connect', () => ({
   useConnections: () => ({
@@ -78,19 +81,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 vi.mock('../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn() }),
 }));
-
-vi.mock('../contexts/NavigationContext', () => {
-  // NavigationContext publishes two read hooks: `useNavigation` (subscribes to
-  // the store, optionally through a selector) and `useNavigationActions` (the
-  // memoized actions, no subscription). This mock answers both from one value.
-  const navigation = () => ({ navigate: vi.fn() });
-  return {
-    useNavigation: (
-      selector?: (state: ReturnType<typeof navigation>) => unknown,
-    ) => (selector ? selector(navigation()) : navigation()),
-    useNavigationActions: navigation,
-  };
-});
 
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { alias: 'operator' } }),
@@ -158,6 +148,7 @@ import {
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 import { useActiveChatTranscript } from '../hooks/orchestration/useActiveChatTranscript';
 import type { ChatSession } from '../types';
@@ -254,7 +245,7 @@ function renderDock(
       />
     </QueryClientProvider>
   );
-  const view = render(ui(session));
+  const view = render(ui(session), { wrapper: NavigationProvider });
   return {
     ...view,
     rerenderSession: (next: ChatSession) => view.rerender(ui(next)),
@@ -278,18 +269,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
       openTurnProjected: false,
     }));
     setStreamConnectionState('http://localhost:3242', 'caught-up');
-    transcriptStateMock.current = {
-      enabled: false,
-      messages: [],
-      events: [],
-      hasMore: false,
-      loading: false,
-      upgradeRequired: false,
-      error: null,
-      loadOlder: vi.fn(async () => {}),
-      reload: vi.fn(async () => {}),
-      setReaderPlace: vi.fn(),
-    };
+    transcriptStateMock.current = transcriptStateMock.create();
   });
 
   afterEach(() => {
@@ -322,11 +302,10 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
           })),
         }}
         renderCall={(part) => <div>{part.toolCallId}</div>}
-        pending={<p>Pending standalone calls</p>}
       />,
     );
     expect(markup).toContain('tool-call-batch__summary');
-    expect(markup).not.toContain('Pending standalone calls');
+    expect(markup).not.toContain('data-condensed-run');
   });
 
   test('Resync refreshes both the failed transcript and the failed execution record', async () => {
@@ -491,9 +470,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
               : 'Status unavailable — resync this conversation',
         }),
       ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: /Needs approval/ }),
-      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /Needs you/ })).toBeNull();
     },
   );
 
@@ -655,7 +632,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
             setStreamConnectionState('http://localhost:3242', 'caught-up'),
           );
           if (scenario === 'approval-focus')
-            await screen.findByRole('button', { name: /Needs approval/ });
+            await screen.findByRole('button', { name: /Needs you/ });
           else await screen.findByText('Connected');
         }
         await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
@@ -802,6 +779,7 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
           threadId: 'thread-alpha',
           method: 'request.opened',
           requestId: 'req-cached',
+          allowedDecisions: approvalDecisions(),
           requestType: 'approval',
           title: 'Allow Bash',
           payload: { toolName: 'Bash', toolCallId: 'sub-call', agentId: 'a1' },

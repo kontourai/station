@@ -1,0 +1,11 @@
+{
+  "revision": "edacd43eb5bec8f9cf033f96ee05b495227623f7",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked the connection read/save/check claims in patterns/frontend.md, reference/api.md and reference/sdk.md against the change: the three body reads now pass a mid-body request deadline on as StationRequestTimeoutError; status, machine code, message override, the 404 ConnectionCheckUnsupportedError and the non-JSON-as-failed-read behaviour are unchanged, so no prose needed editing.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the connection read/save/check claims in patterns/frontend.md, reference/api.md and reference/sdk.md against the change: the three body reads now pass a mid-body request deadline on as StationRequestTimeoutError; status, machine code, message override, the 404 ConnectionCheckUnsupportedError and the non-JSON-as-failed-read behaviour are unchanged, so no prose needed editing.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the connection read/save/check claims in patterns/frontend.md, reference/api.md and reference/sdk.md against the change: the three body reads now pass a mid-body request deadline on as StationRequestTimeoutError; status, machine code, message override, the 404 ConnectionCheckUnsupportedError and the non-JSON-as-failed-read behaviour are unchanged, so no prose needed editing.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]}
+  ]
+}

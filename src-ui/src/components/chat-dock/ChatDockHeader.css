@@ -3,6 +3,11 @@
  * lazy chunk, not the entry stylesheet: nothing else draws these.
  */
 
+.chat-dock__header .chat-dock__tab-actions .chat-dock__new--icon {
+  min-height: 28px;
+  padding-block: 0;
+}
+
 .chat-dock__mobile-identity {
   cursor: default;
 }
@@ -162,4 +167,8 @@
 .child-chat-trail__back svg {
   width: var(--k-space-4);
   height: var(--k-space-4);
+}
+
+.chat-dock__header-identity[data-fold-split="vertical"] > * {
+  max-inline-size: var(--fold-split-start);
 }

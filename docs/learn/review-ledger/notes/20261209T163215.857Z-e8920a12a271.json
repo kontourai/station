@@ -1,0 +1,47 @@
+{
+  "revision": "8d1659926af8b808885b0f4884a13326b50f7dfe",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"#5462 adds one inherited-leaf entry for POST /api/me/layouts/from-plugin-layout, the caller's own Board write; no scope family changes.","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

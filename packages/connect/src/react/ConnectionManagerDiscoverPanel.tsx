@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { ConnectionCandidateProviderResult } from '../core/connectionCandidates';
 import {
   httpConnectionConsentRequired,
@@ -24,7 +25,23 @@ interface ConnectionManagerDiscoverPanelProps {
   onRefresh: () => void;
   onSelect: (candidate: ConnectionCandidate) => void;
   onBack?: () => void;
+  /** Offered when nothing is found; absent where there is no camera. */
+  onScanQr?: () => void;
+  /** Offered when nothing is found. */
+  onEnterPairingCode?: () => void;
 }
+
+/**
+ * Why a computer running Station may not appear, in the order a person can
+ * check them. Each is a real cause: a desktop app that accepts only local
+ * connections and has no HTTPS address advertises nothing.
+ */
+const NOT_FOUND_CAUSES = [
+  'It isn’t advertising. On the computer, turn on Let nearby devices find this Station under Station › Devices with access.',
+  'It only accepts local connections, like the desktop app without an HTTPS address.',
+  'This device is on a different or guest Wi-Fi.',
+  'You reach it only over Tailscale. Nearby discovery sees only the local network.',
+];
 
 export function ConnectionManagerDiscoverPanel({
   discovering,
@@ -35,6 +52,8 @@ export function ConnectionManagerDiscoverPanel({
   onRefresh,
   onSelect,
   onBack,
+  onScanQr,
+  onEnterPairingCode,
 }: ConnectionManagerDiscoverPanelProps) {
   const cancelled = providers.some(
     (provider) => provider.status === 'cancelled',
@@ -42,9 +61,10 @@ export function ConnectionManagerDiscoverPanel({
   const permissionRequired = providers.some(
     (provider) => provider.status === 'permission-required',
   );
-  const denied = providers.some(
+  const deniedProvider = providers.find(
     (provider) => provider.status === 'permission-denied',
   );
+  const denied = Boolean(deniedProvider);
   const unavailable = providers.some(
     (provider) => provider.status === 'unavailable',
   );
@@ -52,6 +72,17 @@ export function ConnectionManagerDiscoverPanel({
     (provider) => provider.status === 'timed-out',
   );
   const failed = providers.some((provider) => provider.status === 'failed');
+  const causesId = useId();
+  const notFound =
+    providerCount > 0 &&
+    !discovering &&
+    candidates.length === 0 &&
+    !permissionRequired &&
+    !denied &&
+    !unavailable &&
+    !timedOut &&
+    !cancelled &&
+    !failed;
   return (
     <div className="station-connect-discovery">
       <p className="station-connect-discovery__intro">
@@ -73,7 +104,9 @@ export function ConnectionManagerDiscoverPanel({
                 : permissionRequired
                   ? 'Allow local network access when asked. After returning to Station, choose Check again.'
                   : denied
-                    ? 'Local network permission is denied. Allow access in system settings, then check again.'
+                    ? deniedProvider?.remedy
+                      ? `Local network permission is denied. ${deniedProvider.remedy}`
+                      : 'Local network permission is denied. Allow access in system settings, then check again.'
                     : unavailable
                       ? 'Local network discovery is unavailable on this device. Use a QR code or address.'
                       : timedOut
@@ -82,7 +115,7 @@ export function ConnectionManagerDiscoverPanel({
                           ? 'Discovery stopped. Keep Station open and check again.'
                           : failed
                             ? 'Local network discovery failed. Try again or use a QR code.'
-                            : 'No Stations found. On your computer, enable nearby discovery in Settings → Devices → Pairing.'}
+                            : 'No Stations found.'}
           </span>
           <button
             type="button"
@@ -94,6 +127,44 @@ export function ConnectionManagerDiscoverPanel({
           >
             {discovering ? 'Checking…' : 'Check again'}
           </button>
+        </div>
+      )}
+
+      {notFound && (
+        <div className="station-connect-discovery__empty">
+          <p id={causesId} className="station-connect-discovery__causes-title">
+            Your computer may not appear because:
+          </p>
+          <ul
+            aria-labelledby={causesId}
+            className="station-connect-discovery__causes"
+          >
+            {NOT_FOUND_CAUSES.map((cause) => (
+              <li key={cause}>{cause}</li>
+            ))}
+          </ul>
+          {(onScanQr || onEnterPairingCode) && (
+            <div className="station-connect-discovery__fallbacks">
+              {onScanQr && (
+                <button
+                  type="button"
+                  onClick={onScanQr}
+                  className="station-connect-btn station-connect-btn--primary"
+                >
+                  Scan a QR code
+                </button>
+              )}
+              {onEnterPairingCode && (
+                <button
+                  type="button"
+                  onClick={onEnterPairingCode}
+                  className="station-connect-btn station-connect-btn--secondary"
+                >
+                  Enter a pairing code
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 

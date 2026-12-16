@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import {
+  parseManagedPolicyDocument,
+  summarizeManagedPolicy,
+} from '@kontourai/station-contracts/managed-policy';
+import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-codes';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -15,6 +21,7 @@ import {
   clearAll,
   registerACPConnectionRegistryProvider,
 } from '../../../providers/registries/registry.js';
+import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { InProcessShellHost } from '../../../services/terminal/shell-host.js';
@@ -22,6 +29,18 @@ import { TerminalSessions } from '../../../services/terminal/terminal-sessions.j
 import { createEngineSetupActionsRoutes } from '../engine-setup-actions.js';
 
 const temp = trackTempDirs();
+function installPolicy(engines: Record<string, unknown>) {
+  const parsed = parseManagedPolicyDocument({
+    schemaVersion: 1,
+    organization: 'Acme',
+    limits: { engines },
+  });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.problems));
+  installManagedEngineLimits({
+    document: parsed.document,
+    summary: summarizeManagedPolicy(parsed.document),
+  });
+}
 const command =
   process.platform === 'win32'
     ? 'Write-Output engine-installed'
@@ -29,7 +48,7 @@ const command =
 let installCommand = command;
 let sessions: TerminalSessions<Request>;
 let configLoader: ConfigLoader;
-let enabled = true;
+let terminalAllowed = true;
 let current = true;
 let http = true;
 let changed = vi.fn();
@@ -68,12 +87,11 @@ function app(agent = false) {
     '/',
     createEngineSetupActionsRoutes({
       configLoader,
-      preview: {
-        select: (branches) =>
-          enabled ? branches.enabled() : branches.disabled(),
-      },
       personalHost: true,
       terminals: () => sessions,
+      terminalAllows: () => terminalAllowed,
+      operateAllows: () => true,
+      installerConfigDirectory: join(home, 'engine-install'),
       current: () => current,
       changed,
       advertisedHttp: () => http,
@@ -94,7 +112,7 @@ beforeEach(async () => {
   configLoader = new ConfigLoader({ projectHomeDir: home });
   await loadOrCreateAgentRegistry(configLoader);
   installCommand = command;
-  enabled = true;
+  terminalAllowed = true;
   current = true;
   http = true;
   changed = vi.fn();
@@ -172,7 +190,7 @@ describe('person-owned engine setup actions', () => {
     expect(recoveredOpen).not.toHaveBeenCalled();
   });
 
-  test('turning the preview off retains observation and Stop for an existing installer', async () => {
+  test('a managed policy that no longer lets an engine install keeps its running installer watchable and stoppable', async () => {
     installCommand =
       process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
     const router = app();
@@ -183,27 +201,33 @@ describe('person-owned engine setup actions', () => {
       terminalId: launched.data.terminal.terminalId,
       operationId: launched.data.terminal.operationId,
     };
-    enabled = false;
-    const retained = await json(
-      await router.request('/registry/fixture-engine/install-terminal'),
-    );
-    expect(retained.data).toMatchObject({
-      allowed: false,
-      canStop: true,
-      terminal: { status: 'running' },
-    });
-    expect((await start(router, randomUUID(), installCommand)).status).toBe(
-      404,
-    );
-    expect(
-      (
-        await router.request('/registry/fixture-engine/install-terminal', {
-          method: 'DELETE',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(target),
-        })
-      ).status,
-    ).toBe(200);
+    installPolicy({ allowed: ['claude'] });
+    try {
+      const retained = await json(
+        await router.request('/registry/fixture-engine/install-terminal'),
+      );
+      expect(retained.data).toMatchObject({
+        allowed: false,
+        canStop: true,
+        terminal: { status: 'running' },
+      });
+      const refused = await start(router, randomUUID(), installCommand);
+      expect(refused.status).toBe(403);
+      expect(await json(refused)).toMatchObject({
+        code: MANAGED_POLICY_ENGINE_REFUSED_CODE,
+      });
+      expect(
+        (
+          await router.request('/registry/fixture-engine/install-terminal', {
+            method: 'DELETE',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(target),
+          })
+        ).status,
+      ).toBe(200);
+    } finally {
+      installManagedEngineLimits(null);
+    }
     expect(
       (
         await json(
@@ -211,6 +235,243 @@ describe('person-owned engine setup actions', () => {
         )
       ).data.terminal.status,
     ).toBe('exited');
+  });
+
+  describe('an installer that ends badly says why', () => {
+    // The terminal service is stood in for, so the route's own reading of an
+    // ended installer is what runs, on every host. The journal holds output
+    // captured from a shell that could not find `npm`.
+    const missingNpm = 'sh: 1: npm: not found\r\n';
+    function installerEnded(
+      record: { status: string; exitCode: number | null },
+      journal: () => Promise<string>,
+    ) {
+      const terminalId = randomUUID();
+      const stub = {
+        list: async () => [
+          {
+            projectId: '.engine-install',
+            bindingKey: 'install:fixture-engine',
+            terminalId,
+            operationId: randomUUID(),
+            ...record,
+          },
+        ],
+        readInternal: async (
+          _scope: unknown,
+          _id: string,
+          fromSeq: number,
+        ) => ({
+          journal: {
+            lastSeq: 1,
+            records: fromSeq >= 1 ? [] : [{ seq: 1, data: await journal() }],
+          },
+        }),
+        dispose: async () => undefined,
+      };
+      sessions = stub as unknown as TerminalSessions<Request>;
+      return app();
+    }
+    async function read(router: Hono) {
+      const response = await router.request(
+        '/registry/fixture-engine/install-terminal',
+      );
+      expect(response.status).toBe(200);
+      return (await json(response)).data;
+    }
+
+    test('names what the installer could not find', async () => {
+      const data = await read(
+        installerEnded(
+          { status: 'exited', exitCode: 127 },
+          async () => missingNpm,
+        ),
+      );
+      expect(data.failure).toEqual({
+        kind: 'missing-node',
+        tool: 'npm',
+        exitCode: 127,
+      });
+    });
+
+    test('a journal that cannot be read still says the installer stopped', async () => {
+      const data = await read(
+        installerEnded({ status: 'failed', exitCode: null }, async () => {
+          throw new Error('journal unavailable');
+        }),
+      );
+      expect(data.failure).toEqual({ kind: 'stopped', exitCode: null });
+    });
+
+    test('says nothing after an installer that succeeded', async () => {
+      const data = await read(
+        installerEnded(
+          { status: 'exited', exitCode: 0 },
+          async () => missingNpm,
+        ),
+      );
+      expect(data).not.toHaveProperty('failure');
+    });
+
+    test('says nothing while the installer is still running', async () => {
+      const data = await read(
+        installerEnded(
+          { status: 'running', exitCode: null },
+          async () => missingNpm,
+        ),
+      );
+      expect(data).not.toHaveProperty('failure');
+    });
+  });
+
+  describe('the reason comes from the newest attempt in its own binding', () => {
+    type Entry = { seq: number; data: string };
+    // A journal service that honours what it is asked: the binding must match
+    // the terminal, and only records after `fromSeq` come back.
+    function journals(
+      attempts: {
+        bindingKey: string;
+        terminalId: string;
+        exitCode: number;
+        records: Entry[];
+      }[],
+    ) {
+      const stub = {
+        list: async (_request: unknown, scope: { bindingKey: string }) =>
+          attempts
+            .filter((attempt) => attempt.bindingKey === scope.bindingKey)
+            .map((attempt) => ({
+              projectId: '.engine-install',
+              bindingKey: attempt.bindingKey,
+              terminalId: attempt.terminalId,
+              operationId: randomUUID(),
+              status: 'exited',
+              exitCode: attempt.exitCode,
+            })),
+        readInternal: async (
+          scope: { bindingKey: string },
+          terminalId: string,
+          fromSeq: number,
+        ) => {
+          const attempt = attempts.find(
+            (item) =>
+              item.terminalId === terminalId &&
+              item.bindingKey === scope.bindingKey,
+          );
+          if (!attempt) throw new Error('Terminal not found');
+          return {
+            journal: {
+              lastSeq: attempt.records.at(-1)?.seq ?? 0,
+              records: attempt.records.filter((record) => record.seq > fromSeq),
+            },
+          };
+        },
+        dispose: async () => undefined,
+      };
+      sessions = stub as unknown as TerminalSessions<Request>;
+      return app();
+    }
+    const read = async (router: Hono) =>
+      (
+        await json(
+          await router.request('/registry/fixture-engine/install-terminal'),
+        )
+      ).data;
+
+    test('an earlier attempt and another engine’s installer are not read', async () => {
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 13,
+          records: [{ seq: 1, data: 'npm error code EACCES\r\n' }],
+        },
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 6,
+          records: [
+            { seq: 1, data: 'curl: (6) Could not resolve host: x\r\n' },
+          ],
+        },
+        {
+          bindingKey: 'install:other-engine',
+          terminalId: randomUUID(),
+          exitCode: 127,
+          records: [{ seq: 1, data: 'sh: 1: npm: not found\r\n' }],
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'network',
+        exitCode: 6,
+      });
+    });
+
+    test('a long journal is read from a whole line, not from the middle of one', async () => {
+      // 300 records, so the read starts part-way. Its first record begins in
+      // the middle of a line whose front is not here: the part that is
+      // left looks like a shell diagnostic and is not one.
+      const records: Entry[] = Array.from({ length: 300 }, (_, index) => ({
+        seq: index + 1,
+        data: 'downloading…\r\n',
+      }));
+      // The read begins after record 44, so record 45 is the first it gets.
+      records[44] = { seq: 45, data: 'sh: 1: npm: not found\r\n' };
+      records[299] = { seq: 300, data: 'npm error code EACCES\r\n' };
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 1,
+          records,
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'permissions',
+        exitCode: 1,
+      });
+    });
+
+    test('a legacy npm cleanup warning before its error does not choose the remedy', async () => {
+      // npm before version 10 prints `WARN` and `ERR!`.
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 1,
+          records: [
+            {
+              seq: 1,
+              data: 'npm WARN cleanup EPERM: operation not permitted\r\n',
+            },
+            { seq: 2, data: 'npm ERR! code ENOTFOUND\r\n' },
+          ],
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'network',
+        exitCode: 1,
+      });
+    });
+
+    test('a short journal is read from its first line', async () => {
+      const router = journals([
+        {
+          bindingKey: 'install:fixture-engine',
+          terminalId: randomUUID(),
+          exitCode: 127,
+          records: [
+            { seq: 1, data: 'sh: 1: npm: not found\r\n' },
+            { seq: 2, data: 'npm error code EACCES\r\n' },
+          ],
+        },
+      ]);
+      expect((await read(router)).failure).toEqual({
+        kind: 'missing-node',
+        tool: 'npm',
+        exitCode: 127,
+      });
+    });
   });
 
   test('a delayed Stop for an ended installer cannot stop its successor', async () => {
@@ -251,11 +512,8 @@ describe('person-owned engine setup actions', () => {
     expect((await stop(second)).status).toBe(200);
   });
 
-  test('preview-off, agent, changed command and withdrawn authority refuse before launch', async () => {
+  test('an agent, a changed command and withdrawn authority refuse before launch', async () => {
     const open = vi.spyOn(sessions, 'openInternal');
-    enabled = false;
-    expect((await start(app(), randomUUID())).status).toBe(404);
-    enabled = true;
     expect((await start(app(true), randomUUID())).status).toBe(403);
     expect((await start(app(), randomUUID(), 'different command')).status).toBe(
       409,

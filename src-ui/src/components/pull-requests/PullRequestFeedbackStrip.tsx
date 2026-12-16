@@ -76,7 +76,7 @@ export function PullRequestFeedbackStrip({
         <Separator />
         {/* An __actions row: the shared touch floor sizes it on phones. */}
         <span className="pr-feedback-strip__actions">
-          <Button variant="link" size="sm" onClick={settings}>
+          <Button variant="ghost" tone="link" size="sm" onClick={settings}>
             Turn on…
           </Button>
         </span>
@@ -195,7 +195,8 @@ function ReadableOwner({
           <span className="pr-feedback-strip__owner">this chat</span>
         ) : (
           <Button
-            variant="link"
+            variant="ghost"
+            tone="link"
             size="sm"
             className="pr-feedback-strip__owner"
             title={`Open “${owner.title}”`}

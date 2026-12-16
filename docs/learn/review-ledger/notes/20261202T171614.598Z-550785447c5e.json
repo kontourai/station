@@ -1,0 +1,7 @@
+{
+  "revision": "cae712920bb320c214bc39d2e71c42fe9b7ee298",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Connections row against the connect-modal and connections-crud spec changes: the receiver now declares three reads and one test became a fixme. No spec moved between buckets or was added or removed, so no coverage claim changed. These specs do not run on Windows.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-modal.spec.ts","tests/connections-crud.spec.ts"]}
+  ]
+}

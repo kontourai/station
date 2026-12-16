@@ -8,11 +8,9 @@ import {
   installJourneyProfile,
   profileJourney,
 } from './helpers/journey-profile';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
-import {
-  dismissSetupLauncher,
-  installMockOrchestrationSse,
-} from './helpers/orchestration';
+import { installMockOrchestrationSse } from './helpers/orchestration';
 import {
   attachTimeline,
   inputFreeFramesAfter,
@@ -115,6 +113,17 @@ function gate(): Gate & { wait(): Promise<void> } {
 }
 
 async function mockTranscriptSupportReads(page: Page, threadId: string) {
+  await page.route(
+    (url) =>
+      url.pathname ===
+      `/api/orchestration/sessions/${threadId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: { success: true, data: { settlement: null, worktree: null } },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
   await page.route('**/api/projects/default/chat-defaults', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -246,7 +255,6 @@ async function openThrottledConversation(
     rate: CPU_THROTTLE_RATE,
   });
   await page.goto(`/?dock=open&maximize=true&chat=${THREAD_ID}`);
-  await dismissSetupLauncher(page);
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   // The first page renders rows from their readable source before any late
   // chunk resolves.
@@ -322,7 +330,9 @@ test('a cold open on a throttled phone settles pinned to the newest message', as
   // Then the late renderers arrive and every row grows into its final shape.
   expect(lateChunks.held, 'rows waited on a late chunk').toBeGreaterThan(0);
   lateChunks.release();
-  await expect(transcript.locator('pre').first()).toBeVisible();
+  await expect(transcript.locator('pre').first()).toBeVisible({
+    timeout: LAZY_CHUNK_ALLOWANCE_MS,
+  });
   await markTimeline(page, 'chunks-resolved');
   await waitForStableTranscript(page, 30);
   await markTimeline(page, 'settled');
@@ -445,9 +455,13 @@ test('the composer measuring itself never opens a gap under the newest message',
     (mark) => mark.label === 'rows-visible',
   )!.t;
   const framed = timeline.frames.filter(
-    (frame) => frame.t >= rowsVisible && frame.log && frame.composer,
+    (frame) => frame.t >= rowsVisible && frame.log,
   );
   expect(framed.length).toBeGreaterThan(0);
+  expect(
+    framed.filter((frame) => !frame.composer).map((frame) => frame.t),
+    'frames with a transcript but no measurable composer surface',
+  ).toEqual([]);
   expect(
     framed
       .filter((frame) => frame.distanceFromBottom > 1)
@@ -460,8 +474,11 @@ test('the composer measuring itself never opens a gap under the newest message',
         (frame) =>
           Math.abs(frame.composer!.top - frame.composer!.regionBottom) > 0.5,
       )
-      .map((frame) => frame.t),
-    'frames where the composer came loose from the transcript',
+      .map((frame) => ({
+        t: frame.t,
+        offset: frame.composer!.top - frame.composer!.regionBottom,
+      })),
+    'frames where the visible composer edge came loose from the transcript',
   ).toEqual([]);
   await expect(transcript).toBeVisible();
 });
@@ -539,11 +556,11 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
       if (scrolls) {
         expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
         expect(after.overflowY).toBe('auto');
-        await page.keyboard.press('ControlOrMeta+Home');
+        await draft.press('PageUp');
         await expect
           .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
           .toBe(0);
-        await page.keyboard.press('ControlOrMeta+End');
+        await draft.press('PageDown');
         await expect
           .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
           .toBeGreaterThan(0);
@@ -1015,7 +1032,6 @@ test.describe('wheeling back to the newest message', () => {
       });
       await mockTranscriptSupportReads(page, threadId);
       await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
-      await dismissSetupLauncher(page);
       const transcript = page.getByRole('log', {
         name: 'Conversation transcript',
       });
@@ -1092,7 +1108,6 @@ test.describe('keyboard End with virtualized history', () => {
       });
       await mockTranscriptSupportReads(page, threadId);
       await page.goto(`/?dock=open&maximize=true&chat=${threadId}`);
-      await dismissSetupLauncher(page);
       const transcript = page.getByRole('log', {
         name: 'Conversation transcript',
       });

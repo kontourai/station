@@ -14,14 +14,28 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
-import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
+import {
+  PAIRING_SCOPE_CODING_EXEC,
+  PAIRING_SCOPE_PRESETS,
+  pairingScopePresetString,
+} from '@kontourai/station-contracts/environment-security';
+import {
+  agentId,
+  delegateTask,
+  type ExecutionTarget,
+  environmentId,
+  lookupDelegationAttempt,
+  observeDelegatedTaskEvents,
+} from '@kontourai/station-sdk/agent';
 import { expect } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { exerciseReview } from './helpers/independent-task-review';
 import {
   allocateLiveStation,
   type LiveStation,
+  prepareLiveStationBuild,
   startStation,
   stopStation,
 } from './helpers/live-station-task';
@@ -32,7 +46,7 @@ import {
 } from './live/helpers/station-instance.mjs';
 
 /**
- * #484/#106 — an ACTUAL two-independent-Station portable-execution proof.
+ * #484/#106 — two Station processes under one test operator.
  *
  * Two real server processes are booted from this checkout's committed source:
  * a CONTROLLER (the delegating Station) and a RECEIVER (the executing
@@ -85,7 +99,7 @@ import {
  * tracking of the projection remains next-slice work.
  *
  * #2875 slice 1 rides the same harness: a `project-portable-prepared`
- * create naming the receiver checkout's real HEAD runs one echo turn in the
+ * create naming the controller's published review commit runs one echo turn in the
  * execution root with a path-free "matched when checked" receipt; one naming
  * the controller's different real commit refuses with the typed mismatch
  * code, no provider effect, and the code recorded on the attempt claim.
@@ -129,6 +143,8 @@ let fixture: ProofFixture | undefined;
 // The completed portable task id from the continuation test, reused by
 // the post-withdrawal continuation refusal below (serial suite order).
 let continuedTaskId: string | undefined;
+// The serial revocation case reads the same accepted review claim.
+const reviewAttemptId = attemptIdFor('published-review');
 // The opt-in attempt claim proven by the attempt tests below (serial suite
 // order): the exact attempt id, prompt, receiver task, and initial turn,
 // reused by the redelivery and mismatch tests.
@@ -330,17 +346,31 @@ interface ProofFixture {
 }
 
 async function buildFixture(): Promise<ProofFixture> {
-  const root = mkdtempSync(join(tmpdir(), 'portable-receiver-proof-'));
+  // The nested fixture's tsx IPC socket must fit Darwin's Unix socket path.
+  const root = mkdtempSync(join(tmpdir(), 'peer-'));
   // Register the root the moment it exists, before anything can fail.
   ownedRoots.push(root);
 
   const controllerCheckout = join(root, 'controller', CONTROLLER_SLUG);
   const receiverCheckout = join(root, 'receiver', 'checkout-elsewhere');
-  await createFixtureCheckout(controllerCheckout, FIXTURE_REMOTE);
-  await createFixtureCheckout(receiverCheckout, FIXTURE_REMOTE, [
+  await createFixtureCheckout(controllerCheckout, FIXTURE_REMOTE, [
     'service',
     'inner',
   ]);
+  // Publish a single ref out of band. Station checks B's existing checkout,
+  // and A's later work must never become the input by following HEAD.
+  const source = { cwd: controllerCheckout };
+  const bundle = join(root, 'review.bundle');
+  await run('git', ['branch', 'review'], source);
+  await run('git', ['bundle', 'create', bundle, 'refs/heads/review'], source);
+  writeFileSync(join(controllerCheckout, 'private.md'), 'unpublished draft');
+  await run('git', ['add', 'private.md'], source);
+  await run('git', ['commit', '-m', 'unpublished replacement'], source);
+  await run('git', ['clone', '--branch', 'review', bundle, receiverCheckout]);
+  await run('git', ['remote', 'set-url', 'origin', FIXTURE_REMOTE], {
+    cwd: receiverCheckout,
+  });
+  expect(existsSync(join(receiverCheckout, 'private.md'))).toBe(false);
   const receiverExecutionRoot = realpathSync(
     join(receiverCheckout, ...EXECUTION_ROOT_PATH.split('/')),
   );
@@ -417,7 +447,8 @@ async function buildFixture(): Promise<ProofFixture> {
       path: join(root, 'muse-launch-observations.jsonl'),
     },
   );
-  const controllerBoot = startStation(controllerLive, true, {
+  await prepareLiveStationBuild(controllerLive, controllerEnv);
+  const controllerBoot = startStation(controllerLive, false, {
     environment: controllerEnv,
     logFile: join(root, 'controller-station.log'),
   });
@@ -582,6 +613,7 @@ async function buildFixture(): Promise<ProofFixture> {
     {
       body: {
         deviceName: 'Portable proof controller',
+        showsMatchNumber: true,
         offerId: offerData.offerId,
         proof: offerData.challenge,
       },
@@ -598,7 +630,10 @@ async function buildFixture(): Promise<ProofFixture> {
     `/api/pairing/requests/${encodeURIComponent(
       requestData.requestId as string,
     )}/confirm`,
-    { headers: operatorHeaders(receiverOperator) },
+    {
+      headers: operatorHeaders(receiverOperator),
+      body: { matchNumber: requestData.matchNumber },
+    },
   );
   expect(confirmed.status, JSON.stringify(confirmed.payload)).toBe(200);
   const exchanged = await api(
@@ -633,6 +668,8 @@ async function buildFixture(): Promise<ProofFixture> {
   expect(receiverEnvironmentId).toBeTruthy();
   const capabilities = handshakeData.capabilities as JsonRecord;
   expect(capabilities.portableExecutionOffers).toBe(true);
+  expect(capabilities.delegationAttemptClaims).toBe(true);
+  expect(capabilities.executionPreparation).toBe(true);
 
   // --- Controller: save the outbound peer credential through its REAL API.
   const savedPeer = await api(
@@ -886,10 +923,13 @@ function delegationTarget(
 function preparedDelegationTarget(
   fixture: ProofFixture,
   commit: string,
-): JsonRecord {
+): ExecutionTarget {
   return {
-    environment: { kind: 'saved', id: fixture.receiverEnvironmentId },
-    agent: fixture.museAgentSlug,
+    environment: {
+      kind: 'saved',
+      id: environmentId(fixture.receiverEnvironmentId),
+    },
+    agent: agentId(fixture.museAgentSlug),
     workspace: {
       kind: 'project-portable-prepared',
       portableProjectId: fixture.portableProjectId,
@@ -916,7 +956,7 @@ async function delegateFromController(
   // prerequisite. Callers that intentionally send duplicates (redelivery,
   // race) issue each request explicitly.
   return api(fixture.controller.api, 'POST', '/api/orchestration/delegations', {
-    body: { prompt, target },
+    body: { prompt, target, clientTurnId: attemptIdFor('dispatch') },
     headers: operatorHeaders(fixture.controllerOperator),
   });
 }
@@ -938,7 +978,7 @@ function attemptIdFor(prefix: string): string {
 
 async function delegateAttemptFromController(
   fixture: ProofFixture,
-  target: JsonRecord,
+  target: JsonRecord | ExecutionTarget,
   attemptId: string,
   prompt: string,
 ): Promise<ApiResult> {
@@ -948,7 +988,7 @@ async function delegateAttemptFromController(
   // in buildFixture. Callers that intentionally send duplicates (redelivery,
   // the race test) issue each request explicitly.
   return api(fixture.controller.api, 'POST', '/api/orchestration/delegations', {
-    body: { prompt, target, attemptId },
+    body: { prompt, target, attemptId, clientTurnId: attemptId },
     headers: operatorHeaders(fixture.controllerOperator),
   });
 }
@@ -1053,7 +1093,7 @@ async function postAttemptThroughLostAckProxy(
       'POST',
       '/api/orchestration/delegations',
       {
-        body: { prompt, target, attemptId },
+        body: { prompt, target, attemptId, clientTurnId: attemptId },
         headers: operatorHeaders(fixture.controllerOperator),
       },
     );
@@ -1340,41 +1380,54 @@ test.describe
     // checkout. The requirement rides the real controller → receiver peer
     // hop as the `project-portable-prepared` variant with an attempt id; the
     // receiver's real git-commit adapter reads its own checkout.
-    test('#2875 a version-matched prepared turn runs at the requested commit on the receiver', async () => {
+    test('#2875 #6400 matches a published review revision to the receiver Agent and initial turn through the SDK', async () => {
       test.setTimeout(600_000);
-      test.fixme(setupError !== undefined, 'setup failed');
       const current = fixture!;
       const baseline = await captureEffectBaseline(current);
-      const receiverHead = (
-        await run('git', ['rev-parse', 'HEAD'], {
-          cwd: current.receiverCheckout,
-        })
+      const source = { cwd: join(current.root, 'controller', CONTROLLER_SLUG) };
+      const commit = (
+        await run('git', ['rev-parse', 'refs/heads/review'], source)
       ).stdout.trim();
-      const turnToken = `prepared-match-${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 10)}`;
-      const attemptId = attemptIdFor('prepared-match');
-      const delegated = await delegateAttemptFromController(
-        current,
-        preparedDelegationTarget(current, receiverHead),
-        attemptId,
-        `Return this token unchanged: ${turnToken}`,
+      const replacement = (
+        await run('git', ['rev-parse', 'HEAD'], source)
+      ).stdout.trim();
+      expect(commit).not.toBe(replacement);
+      const controller = {
+        credential: current.controllerOperator,
+        credentialOrigin: current.controller.api,
+      };
+      const peer = {
+        credential: current.delegationCredential,
+        credentialOrigin: current.receiver.api,
+      };
+      const turnToken = reviewAttemptId;
+      const request = {
+        target: preparedDelegationTarget(current, commit),
+        attemptId: reviewAttemptId,
+        prompt: `Review ${commit} at service/inner/PROOF.md:1. Report uncertainty. Reference ${turnToken}.`,
+      };
+      const handle = await delegateTask(
+        current.controller.api,
+        request,
+        controller,
       );
-      expect(delegated.status, JSON.stringify(delegated.payload)).toBe(200);
-      const handle = (delegated.payload as JsonRecord).data as JsonRecord;
-      const resolution = handle.resolution as JsonRecord;
+      expect(handle.turnId).toBeTruthy();
+      expect(handle.target).toEqual({
+        kind: 'agent',
+        id: current.museAgentSlug,
+      });
+      const resolution = handle.resolution;
+      if (!resolution?.preparation) throw new Error('Missing revision receipt');
       expect(resolution.environmentId).toBe(current.receiverEnvironmentId);
-      expect((resolution.workspace as JsonRecord).cwd).toBe(
-        current.receiverExecutionRoot,
-      );
+      expect(resolution.workspace?.cwd).toBe(current.receiverExecutionRoot);
       // DECLARED receipt: path-free, "matched when checked", no setup.
-      const preparation = resolution.preparation as JsonRecord;
+      const preparation = resolution.preparation;
       expect(preparation).toMatchObject({
         protocol: 'station.execution-preparation/v1',
         mode: 'existing-realization',
         resourceId: current.resourceId,
-        requested: { scheme: 'git-commit', value: receiverHead },
-        observed: { scheme: 'git-commit', value: receiverHead },
+        requested: { scheme: 'git-commit', value: commit },
+        observed: { scheme: 'git-commit', value: commit },
         guarantee: 'version-matched-when-checked',
         trackedChanges: 'none',
         setup: 'not-performed',
@@ -1398,51 +1451,89 @@ test.describe
       expect(turnLaunches.length).toBe(1);
       expect(turnLaunches[0]!.cwd).toBe(current.receiverExecutionRoot);
 
-      // PROVIDER output on the receiver's own conversation.
-      const taskId = handle.taskId as string;
-      await poll('the prepared turn to complete', 240_000, async () => {
-        const observed = await api(
-          current.receiver.api,
-          'GET',
-          `/api/orchestration/delegations/${encodeURIComponent(taskId)}`,
-          { headers: operatorHeaders(current.delegationCredential) },
-        );
-        const status = ((observed.payload as JsonRecord)?.data as JsonRecord)
-          ?.status;
-        return (
-          observed.status === 200 &&
-          (status === 'completed' || status === 'failed')
-        );
-      });
-      const events = await api(
+      const claim = await lookupDelegationAttempt(
         current.receiver.api,
-        'GET',
-        `/api/orchestration/delegations/${encodeURIComponent(taskId)}/events`,
-        { headers: operatorHeaders(current.delegationCredential) },
+        reviewAttemptId,
+        peer,
       );
-      expect(events.status).toBe(200);
-      expect(JSON.stringify(events.payload)).toMatch(
-        new RegExp(`echo:[\\s\\S]*${turnToken}`),
-      );
-      // The attempt claim names the one accepted execution.
-      const lookedUp = await lookupAttemptOnReceiver(
-        current,
-        attemptId,
-        current.delegationCredential,
-      );
-      expect(lookedUp.status).toBe(200);
-      expect((lookedUp.payload as JsonRecord).data).toMatchObject({
+      expect(claim).toMatchObject({
         state: 'accepted',
-        taskId,
+        attemptId: reviewAttemptId,
+        taskId: handle.taskId,
+        turnId: handle.turnId,
+        workspaceRevision: {
+          resourceId: current.resourceId,
+          scheme: 'git-commit',
+          value: commit,
+          // The claim retains admission time. The handle reports a fresh
+          // check immediately before Session start.
+          checkedAt: expect.any(String),
+        },
       });
+      expect(Date.parse(claim.workspaceRevision!.checkedAt)).toBeGreaterThan(0);
+      expect(Date.parse(preparation.checkedAt)).toBeGreaterThan(0);
+      const readReply = () =>
+        observeDelegatedTaskEvents(
+          current.controller.api,
+          handle.taskId,
+          { environmentId: current.receiverEnvironmentId },
+          controller,
+        );
+      await poll('the prepared turn to complete', 240_000, async () => {
+        const page = await readReply();
+        return ['completed', 'failed', 'canceled'].includes(page.status);
+      });
+      const page = await readReply();
+      expect(page).toMatchObject({
+        status: 'completed',
+        taskId: claim.taskId,
+        sessionId: handle.sessionId,
+        target: handle.target,
+        provider: 'muse',
+      });
+      const replies = page.events.filter(
+        (event) =>
+          event.method === 'turn.completed' && event.turnId === claim.turnId,
+      );
+      expect(replies).toHaveLength(1);
+      expect(replies[0]?.text).toContain('echo:');
+      expect(replies[0]?.text).toContain(request.prompt);
+
+      const settled = await captureEffectBaseline(current);
+      await expect(
+        delegateTask(current.controller.api, request, controller),
+      ).rejects.toMatchObject({
+        status: 409,
+        code: 'delegation_attempt_exists',
+      });
+      await expect(
+        delegateTask(
+          current.controller.api,
+          {
+            ...request,
+            target: preparedDelegationTarget(current, replacement),
+          },
+          controller,
+        ),
+      ).rejects.toMatchObject({
+        status: 409,
+        code: 'delegation_attempt_conflict',
+      });
+      expect(
+        await lookupDelegationAttempt(
+          current.receiver.api,
+          reviewAttemptId,
+          peer,
+        ),
+      ).toEqual(claim);
+      await assertNoProviderEffect(current, settled);
     });
 
     test('#2875 a mismatched version refuses on the receiver before any provider effect', async () => {
       test.setTimeout(600_000);
       test.fixme(setupError !== undefined, 'setup failed');
       const current = fixture!;
-      // A real commit the receiver does not have checked out: the
-      // controller's own checkout of the same remote, committed separately.
+      // A's unpublished replacement is absent from B's review checkout.
       const controllerHead = (
         await run('git', ['rev-parse', 'HEAD'], {
           cwd: join(current.root, 'controller', CONTROLLER_SLUG),
@@ -1492,6 +1583,27 @@ test.describe
       test.setTimeout(600_000);
       test.fixme(setupError !== undefined, 'setup failed');
       const current = fixture!;
+      const waitForCompletion = async (started: ApiResult) => {
+        const taskId = ((started.payload as JsonRecord).data as JsonRecord)
+          .taskId as string;
+        expect(taskId).toBeTruthy();
+        await poll(
+          'the control turn to finish on the receiver',
+          120_000,
+          async () => {
+            const response = await api(
+              current.receiver.api,
+              'GET',
+              `/api/orchestration/delegations/${encodeURIComponent(taskId)}`,
+              { headers: operatorHeaders(current.delegationCredential) },
+            );
+            const data = (response.payload as JsonRecord)?.data as
+              | JsonRecord
+              | undefined;
+            return response.status === 200 && data?.status === 'completed';
+          },
+        );
+      };
       const portable = await delegateFromController(
         current,
         delegationTarget(current) as unknown as JsonRecord,
@@ -1505,17 +1617,41 @@ test.describe
         current.receiverEnvironmentId,
       );
       expect(portableResolution.preparation).toBeUndefined();
+      await waitForCompletion(portable);
 
-      const directory = await delegateFromController(
-        current,
-        {
-          environment: { kind: 'saved', id: current.receiverEnvironmentId },
-          agent: current.museAgentSlug,
-          workspace: { kind: 'directory', cwd: current.receiverExecutionRoot },
-        },
-        `Return this token unchanged: directory-control-${Date.now()}`,
+      const target = {
+        environment: { kind: 'saved', id: current.receiverEnvironmentId },
+        agent: current.museAgentSlug,
+        workspace: { kind: 'directory', cwd: current.receiverExecutionRoot },
+      };
+      const prompt = `Return this token unchanged: directory-control-${Date.now()}`;
+      const refused = await delegateFromController(current, target, prompt);
+      expect(refused.status, JSON.stringify(refused.payload)).toBe(400);
+      expect((refused.payload as JsonRecord).error).toContain(
+        'choose a working folder',
       );
-      expect(directory.status, JSON.stringify(directory.payload)).toBe(200);
+
+      const scopePath = `/api/pairing/devices/${encodeURIComponent(current.peerDeviceId)}/scope`;
+      const headers = operatorHeaders(current.receiverOperator);
+      const scope = PAIRING_SCOPE_PRESETS.delegation;
+      const promoted = await api(current.receiver.api, 'POST', scopePath, {
+        body: { scope: [...scope, PAIRING_SCOPE_CODING_EXEC] },
+        headers,
+      });
+      expect(promoted.status, JSON.stringify(promoted.payload)).toBe(200);
+
+      let directory: ApiResult;
+      try {
+        directory = await delegateFromController(current, target, prompt);
+        expect(directory.status, JSON.stringify(directory.payload)).toBe(200);
+        await waitForCompletion(directory);
+      } finally {
+        const restored = await api(current.receiver.api, 'POST', scopePath, {
+          body: { scope },
+          headers,
+        });
+        expect(restored.status, JSON.stringify(restored.payload)).toBe(200);
+      }
       const directoryResolution = (
         (directory.payload as JsonRecord).data as JsonRecord
       ).resolution as JsonRecord;
@@ -1580,6 +1716,7 @@ test.describe
         {
           body: {
             message: `Return this token unchanged: ${followToken}`,
+            clientTurnId: followToken,
             environmentId: current.receiverEnvironmentId,
           },
           headers: operatorHeaders(current.controllerOperator),
@@ -2014,6 +2151,7 @@ test.describe
         {
           body: {
             deviceName: 'Claim-proof second grant',
+            showsMatchNumber: true,
             offerId: offerData.offerId,
             proof: offerData.challenge,
           },
@@ -2029,7 +2167,10 @@ test.describe
         current.receiver.api,
         'POST',
         `/api/pairing/requests/${encodeURIComponent(requestData.requestId as string)}/confirm`,
-        { headers: operatorHeaders(current.receiverOperator) },
+        {
+          headers: operatorHeaders(current.receiverOperator),
+          body: { matchNumber: requestData.matchNumber },
+        },
       );
       expect(confirmed.status, JSON.stringify(confirmed.payload)).toBe(200);
       const exchanged = await api(
@@ -2097,6 +2238,7 @@ test.describe
             prompt: claimedPrompt,
             target: delegationTarget(current) as unknown as JsonRecord,
             attemptId: claimedAttemptId,
+            clientTurnId: claimedAttemptId,
           },
           headers: operatorHeaders(secondCredential),
         },
@@ -2135,6 +2277,7 @@ test.describe
         {
           body: {
             prompt: 'direct receiver check',
+            clientTurnId: attemptIdFor('direct'),
             target: delegationTarget(current, {
               resourceId: OTHER_REMOTE_CANONICAL,
             }) as unknown as JsonRecord,
@@ -2231,9 +2374,9 @@ test.describe
       test.fixme(setupError !== undefined, 'setup failed');
       const current = fixture!;
       const baseline = await captureEffectBaseline(current);
-      // A peer credential saved under an environmentId the receiver will not
-      // confirm back: the controller's portable pre-wire check must refuse
-      // locally, before any dispatch.
+      const peerLabel = 'Portable proof misnamed environment';
+      // The controller must refuse before dispatch when a different Station
+      // answers at the saved address.
       const misnamed = await api(
         current.controller.api,
         'POST',
@@ -2244,7 +2387,7 @@ test.describe
             apiBase: current.receiver.api,
             credential: current.delegationCredential,
             scope: current.delegationScope,
-            label: 'Portable proof misnamed environment',
+            label: peerLabel,
           },
           headers: operatorHeaders(current.controllerOperator),
         },
@@ -2256,11 +2399,11 @@ test.describe
           environmentId: 'portable-proof-wrong-environment',
         }) as unknown as JsonRecord,
       );
-      expectPortableRefusal(
-        refused,
-        'receiver_execution_not_offered',
-        'This Station does not currently offer execution for the requested Project resource.',
-      );
+      expect(refused.status, JSON.stringify(refused.payload)).toBe(400);
+      expect(refused.payload).toEqual({
+        success: false,
+        error: `Paired Station '${peerLabel}' is not ready: Identity mismatch · a different Station answers at this address`,
+      });
       const removed = await api(
         current.controller.api,
         'DELETE',
@@ -2349,6 +2492,7 @@ test.describe
         {
           body: {
             message: 'follow-up after withdrawal',
+            clientTurnId: attemptIdFor('withdrawn'),
             environmentId: current.receiverEnvironmentId,
           },
           headers: operatorHeaders(current.controllerOperator),
@@ -2367,6 +2511,15 @@ test.describe
       test.fixme(setupError !== undefined, 'setup failed');
       const current = fixture!;
       const baseline = await captureEffectBaseline(current);
+      const readClaim = () =>
+        lookupDelegationAttempt(current.receiver.api, reviewAttemptId, {
+          credential: current.delegationCredential,
+          credentialOrigin: current.receiver.api,
+        });
+      expect(await readClaim()).toMatchObject({
+        state: 'accepted',
+        attemptId: reviewAttemptId,
+      });
       const revoked = await api(
         current.receiver.api,
         'DELETE',
@@ -2374,6 +2527,8 @@ test.describe
         { headers: operatorHeaders(current.receiverOperator) },
       );
       expect(revoked.status, JSON.stringify(revoked.payload)).toBe(200);
+
+      await expect(readClaim()).rejects.toMatchObject({ status: 401 });
 
       // The SAME credential is refused by the receiver on the contribution
       // query it was previously authorized for — exact 401.
@@ -2404,5 +2559,17 @@ test.describe
         'Portable execution authority changed before forwarding.',
       );
       await assertNoProviderEffect(current, baseline);
+    });
+
+    test('#6400 returns a signed Plan review to its Task using only local operator credentials after peer revocation', async () => {
+      test.setTimeout(300_000);
+      const current = fixture!;
+      const lookup = await lookupAttemptOnReceiver(
+        current,
+        reviewAttemptId,
+        current.delegationCredential,
+      );
+      expect(lookup.status).toBe(401);
+      await exerciseReview(current, CONTROLLER_SLUG);
     });
   });

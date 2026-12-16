@@ -1,0 +1,7 @@
+{
+  "revision": "c6db0e321ae41e42c8e6ea6f33e65733beadd33a",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the pagination instructions against the newly bound Station Control tool, the SDK query serializer and the Agent route. The existing work-state filter forwards the same cursor even when a filtered page is empty.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

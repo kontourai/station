@@ -104,6 +104,45 @@ describe('bundled client admission', () => {
     expect(lazyStart).not.toHaveBeenCalled();
   });
 
+  test('the packaged interactive menu can check status but cannot install or uninstall', async () => {
+    vi.stubGlobal('__STATION_CLI_BUNDLE__', {
+      version: '0.6.0',
+      sourceSha: 'a'.repeat(40),
+      channel: 'development',
+    });
+    const promptSelect = vi.fn().mockResolvedValue('status');
+    vi.doMock('../commands/prompt.js', () => ({ promptSelect }));
+    try {
+      const { runCli, service } = await loadCliWithLifecycleMocks();
+      await runCli(['service'], { isInteractive: true });
+      const actions = promptSelect.mock.calls[0][1].map(
+        (item: { value: string }) => item.value,
+      );
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          'status',
+          'pair',
+          'requests',
+          'devices',
+          'updates',
+          'manage',
+        ]),
+      );
+      expect(actions).not.toContain('install');
+      expect(actions).not.toContain('uninstall');
+      expect(service.runServiceCommand).toHaveBeenCalledWith(
+        ['status'],
+        expect.anything(),
+      );
+      await expect(
+        runCli(['service', 'install'], { isInteractive: true }),
+      ).rejects.toThrow('./station service install');
+      expect(service.runServiceCommand).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('../commands/prompt.js');
+      vi.unstubAllGlobals();
+    }
+  });
   test('admits packaged access approval and remote SSH show commands', async () => {
     const environment = vi.fn();
     vi.doMock('../commands/environment.js', async (importOriginal) => ({
@@ -739,6 +778,20 @@ describe('runCli', () => {
     expect(lifecycle.stop).not.toHaveBeenCalled();
   });
 
+  test.each([
+    { flags: ['--safe-mode'], safeMode: true },
+    { flags: [], safeMode: false },
+  ])(
+    'start passes safeMode=$safeMode to the lifecycle',
+    async ({ flags, safeMode }) => {
+      const { lifecycle, runCli } = await loadCliWithLifecycleMocks();
+      await runCli(['start', ...flags]);
+      expect(lifecycle.start).toHaveBeenCalledWith(
+        expect.objectContaining({ safeMode }),
+      );
+    },
+  );
+
   // station#3677: the consent listener's explicit override survives the whole
   // flag path — parsed, validated with the pair, and handed to start().
   test('start passes --consent-port through validation and into the lifecycle', async () => {
@@ -906,6 +959,7 @@ describe('runCli', () => {
       logFile: undefined,
       readinessFile: undefined,
       rotateLogOnRestart: false,
+      safeMode: false,
       serverPort: 3242,
       consentPort: 3245,
       uiPort: 5274,

@@ -1,0 +1,13 @@
+{
+  "revision": "f2553c0d1f48edd4e79c0148f0620d0b6d407649",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Checked the pairing panel claims: the only change since the last review swaps the address-check note's colour from the undefined --status-warning token to --warning-text; no documented label, flow or behaviour changed.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the pairing panel claims: the only change since the last review swaps the address-check note's colour from the undefined --status-warning token to --warning-text; no documented label, flow or behaviour changed.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the pairing panel claims: the only change since the last review swaps the address-check note's colour from the undefined --status-warning token to --warning-text; no documented label, flow or behaviour changed.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the pairing panel claims: the only change since the last review swaps the address-check note's colour from the undefined --status-warning token to --warning-text; no documented label, flow or behaviour changed.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

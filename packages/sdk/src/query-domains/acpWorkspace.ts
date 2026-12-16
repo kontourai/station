@@ -2,6 +2,7 @@ import type {
   ACPConnectionRegistryEntry,
   ACPPublicRegistrySourceStatus,
 } from '@kontourai/station-contracts/acp';
+import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import {
   type QueryClient,
   useMutation,
@@ -69,7 +70,11 @@ export interface ACPConnectionInfo {
   command?: string;
   /** The host supports applying approval modes to this engine's ACP asks. */
   stationApprovalRequests?: true;
+  /** Older hosts may return the original arguments. */
   args?: string[];
+  /** The host has saved arguments that it omits from this response. */
+  argsConfigured?: true;
+  interactiveArgsConfigured?: true;
   cwd?: string;
   enabled: boolean;
   status: string;
@@ -379,9 +384,14 @@ export async function createACPConnection(data: {
   return result.data;
 }
 
+type ACPConnectionUpdates = Record<string, unknown> & {
+  /** Explicitly clears saved launch arguments. Omitted or empty args keep them. */
+  argsClearRequested?: boolean;
+};
+
 export async function updateACPConnection(
   id: string,
-  updates: Record<string, unknown>,
+  updates: ACPConnectionUpdates,
 ) {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(
@@ -499,16 +509,47 @@ export async function refreshACPPublicRegistrySource(): Promise<ACPPublicRegistr
   return { status: 'refreshed', source: result.data };
 }
 
+/**
+ * What the host's one look for engines saw during a re-check. `observed` lists
+ * only the engines whose lookup completed in that look, with the time it was
+ * made; one it could not verify is absent. `unobserved` says the look could not
+ * be made (it ran out of time, failed, or was already running before the
+ * re-check began). Neither reports an engine from an earlier look.
+ */
+export type ACPEngineDetection =
+  | {
+      status: 'observed';
+      observedAt: string;
+      engines: ExternalEngineReadinessProjection[];
+    }
+  | {
+      status: 'unobserved';
+      reason: 'timed_out' | 'failed' | 'earlier_scan';
+      /**
+       * Why a `failed` look will not mend by asking again right away: the
+       * host's saved settings could not be read and two earlier reads are
+       * still stuck (one settling makes room again). A
+       * reader that does not know it treats the reply as an ordinary `failed`.
+       */
+      cause?: 'settings_unreadable';
+    };
+
 export type ACPConnectionRegistryRecheck =
-  | { status: 'rechecked'; entries: ACPConnectionRegistryEntry[] }
+  | {
+      status: 'rechecked';
+      entries: ACPConnectionRegistryEntry[];
+      /** Absent from a host that does not report what its look saw. */
+      detection?: ACPEngineDetection;
+    }
   /** This credential lacks the operate scope the host's re-check requires. */
   | { status: 'not-permitted' };
 
 /**
  * Asks the host to re-read its login-shell PATH and detect engines again, so
- * one installed since it started can be found. The host rate-limits the
- * re-read and requires the operate scope; a refusal for scope is returned as
- * `not-permitted`, any other failure throws.
+ * one installed since it started can be found, and reports what that one look
+ * saw (`detection`). The host rate-limits the re-read and requires the operate
+ * scope; a refusal for scope is returned as `not-permitted`, any other failure
+ * throws.
  */
 export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegistryRecheck> {
   const apiBase = await _getApiBase();
@@ -518,6 +559,7 @@ export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegis
   const result = (await response.json().catch(unlessDeadline(() => ({})))) as {
     success?: boolean;
     data?: ACPConnectionRegistryEntry[];
+    detection?: ACPEngineDetection;
     error?: string | { code?: string };
   };
   const code =
@@ -537,7 +579,11 @@ export async function recheckACPConnectionRegistry(): Promise<ACPConnectionRegis
           ),
     );
   }
-  return { status: 'rechecked', entries: result.data ?? [] };
+  return {
+    status: 'rechecked',
+    entries: result.data ?? [],
+    ...(result.detection ? { detection: result.detection } : {}),
+  };
 }
 
 /**
@@ -616,6 +662,23 @@ export class EngineStillStartingError extends Error {
   }
 }
 
+/**
+ * The engine was saved but its first probe failed. Carries the probe's own
+ * reason, so a surface can say which kind of failure it was; the message is
+ * the diagnostic the connection recorded, never shown as is.
+ */
+class EngineDidNotConnectError extends Error {
+  constructor(
+    readonly engineName: string,
+    readonly lastError: { message: string; phase: string; code?: string },
+  ) {
+    super(
+      `${engineName} did not connect. ${lastError.phase}: ${lastError.message}`,
+    );
+    this.name = 'EngineDidNotConnectError';
+  }
+}
+
 export async function connectAndMaterializeACPRegistryEngine(
   id: string,
 ): Promise<ACPRegistryInstallAgentReceipt> {
@@ -645,9 +708,7 @@ export async function connectAndMaterializeACPRegistryEngine(
     // registered no Agent, and its `data` carries the probe's reason.
     const failure = result.data?.lastError;
     if (failure) {
-      throw new Error(
-        `${result.data?.name ?? id} did not connect. ${failure.phase}: ${failure.message}`,
-      );
+      throw new EngineDidNotConnectError(result.data?.name ?? id, failure);
     }
     throw new Error(
       'Engine connection was saved, but no Agent receipt was returned.',
@@ -849,14 +910,14 @@ export function useInstallACPConnectionRegistryEntryMutation(
 export function useUpdateACPConnectionMutation(
   options?: MutationOptions<
     ACPConnectionInfo | undefined,
-    { id: string; updates: Record<string, unknown> }
+    { id: string; updates: ACPConnectionUpdates }
   >,
 ) {
   const queryClient = useQueryClient();
   return useMutation<
     ACPConnectionInfo | undefined,
     Error,
-    { id: string; updates: Record<string, unknown> }
+    { id: string; updates: ACPConnectionUpdates }
   >({
     mutationFn: async ({ id, updates }) => updateACPConnection(id, updates),
     onSuccess: (data, variables) => {

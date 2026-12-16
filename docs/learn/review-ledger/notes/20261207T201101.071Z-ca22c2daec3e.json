@@ -1,0 +1,17 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Added optional bounded Autopilot auto-allow evaluated after all hard security denies, guardian enforcement, and unattended non-delegated exclusions; existing policy stages and full-access semantics are unchanged.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Added optional bounded Autopilot auto-allow evaluated after all hard security denies, guardian enforcement, and unattended non-delegated exclusions; existing policy stages and full-access semantics are unchanged.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added optional bounded Autopilot auto-allow evaluated after all hard security denies, guardian enforcement, and unattended non-delegated exclusions; existing policy stages and full-access semantics are unchanged.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Added optional bounded Autopilot auto-allow evaluated after all hard security denies, guardian enforcement, and unattended non-delegated exclusions; existing policy stages and full-access semantics are unchanged.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Added optional bounded Autopilot auto-allow evaluated after all hard security denies, guardian enforcement, and unattended non-delegated exclusions; existing policy stages and full-access semantics are unchanged.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Added optional bounded Autopilot auto-allow evaluated after all hard security denies, guardian enforcement, and unattended non-delegated exclusions; existing policy stages and full-access semantics are unchanged.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]}
+  ]
+}

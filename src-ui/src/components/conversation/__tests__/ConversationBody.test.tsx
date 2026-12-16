@@ -3,17 +3,22 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
+import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { ChatWorkspacePreviewContext } from '../../../app-shell/chat-workspace-preview';
+import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import type { AgentData } from '../../../contexts/AgentsContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
-import type { useChatInput } from '../../../hooks/useChatInput';
+import { useChatInput } from '../../../hooks/useChatInput';
 import type { ChatSession } from '../../../types';
+import type { SelectableModel } from '../../../utils/modelCapabilities';
+import { useLiveChat } from '../../visual-assistance/LiveChatPort';
 import { ConversationBody } from '../ConversationBody';
 import { ConversationConnectionProvider } from '../ConversationConnectionContext';
 import { createConversationTransport } from '../conversation-transport';
@@ -27,16 +32,26 @@ vi.mock('@kontourai/station-connect', () => ({
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({
   useAgents: () => [agent],
+  useAgent: () => agent,
   useAgentsLoaded: () => true,
+}));
+const hostAuthority = vi.hoisted(() => ({
+  current: undefined as
+    | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
+    | undefined,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://source.test' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => hostAuthority.current,
 }));
 vi.mock('../../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
+  navigationStore: {
+    getSnapshot: () => ({ activeChat: 'tab-host' }),
+    subscribe: () => () => {},
+  },
   useNavigationActions: () => ({ navigate: vi.fn() }),
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
@@ -75,6 +90,7 @@ const workState = vi.hoisted(() => ({
   current: {
     supported: false,
     settled: {} as Record<string, string>,
+    autoSettled: {} as Record<string, string>,
     query: { isError: false, refetch: vi.fn() },
     change: { isPending: false, mutate: vi.fn() },
   },
@@ -82,11 +98,17 @@ const workState = vi.hoisted(() => ({
 vi.mock('../../chat-dock/useConversationWorkState', () => ({
   useConversationWorkState: () => workState.current,
 }));
+const flags = vi.hoisted(() => new Set<string>());
+vi.mock('../../../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => null,
+  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set<string>(),
+  useSurfaceVisibilityFlags: () => flags,
 }));
 vi.mock('../../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
+  useCancelMessage: () => vi.fn(),
 }));
 vi.mock('../../../lib/outboundQueue', () => ({
   outboundDispatch: {
@@ -94,14 +116,22 @@ vi.mock('../../../lib/outboundQueue', () => ({
     retiredKeys: vi.fn(async () => ({ accepted: [] })),
   },
 }));
-vi.mock('../../../contexts/ActiveChatsContext', () => ({
-  activeChatsStore,
-  useActiveChatActions: () => ({
-    updateChat: activeChatsStore.updateChat.bind(activeChatsStore),
-    clearEphemeralMessages: vi.fn(),
-    addEphemeralMessage: vi.fn(),
-  }),
-}));
+vi.mock('../../../contexts/ActiveChatsContext', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('../../../contexts/ActiveChatsContext')
+    >();
+  return {
+    ...actual,
+    useActiveChatActions: () => ({
+      updateChat: actual.activeChatsStore.updateChat.bind(
+        actual.activeChatsStore,
+      ),
+      clearEphemeralMessages: vi.fn(),
+      addEphemeralMessage: vi.fn(),
+    }),
+  };
+});
 
 const agent: AgentData = {
   slug: agentId('codex'),
@@ -111,14 +141,17 @@ const agent: AgentData = {
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  flags.clear();
   workState.current = {
     supported: false,
     settled: {},
+    autoSettled: {},
     query: { isError: false, refetch: vi.fn() },
     change: { isPending: false, mutate: vi.fn() },
   };
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
+  hostAuthority.current = undefined;
   vi.unstubAllGlobals();
   for (const id of Object.keys(activeChatsStore.getSnapshot()))
     activeChatsStore.removeChat(id);
@@ -178,6 +211,7 @@ function Harness({
   const transport = createConversationTransport(connection);
   const chatInput: ReturnType<typeof useChatInput> = {
     textareaRef,
+    canSendLiveImages: flags.has('visual-assistance'),
     quotes: [],
     quotedDraftText: input,
     removeQuote: () => {},
@@ -189,6 +223,8 @@ function Harness({
     input: stored?.input ?? input,
     attachments: [],
     attachmentError: null,
+    refusedAttachments: [],
+    dismissRefusedAttachment: () => {},
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,
@@ -284,6 +320,177 @@ function Harness({
   );
 }
 
+const modelCommandModels: SelectableModel[] = [
+  { id: 'small', name: 'Small', providerId: 'same-provider' },
+  { id: 'large', name: 'Large', providerId: 'same-provider' },
+];
+
+function ModelCommandChat({ session }: { session: ChatSession }) {
+  const chatInput = useChatInput({
+    apiBase: 'http://source.test',
+    sessionId: session.id,
+    agentSlug: session.agentSlug,
+    conversationId: session.conversationId,
+    availableModels: modelCommandModels,
+  });
+  return (
+    <ConversationConnectionProvider value={{ apiBase: 'http://source.test' }}>
+      <ConversationBody
+        activeSession={session}
+        chatFontSize={14}
+        dockHeight={600}
+        showStatsPanel={false}
+        showReasoning={false}
+        showToolDetails={false}
+        modelSupportsAttachments={false}
+        fileAttachmentsSupported={false}
+        availableModels={modelCommandModels}
+        executionModels={[
+          ...modelCommandModels,
+          {
+            id: 'external',
+            name: 'External',
+            executionAgentId: 'external-agent',
+          },
+        ]}
+        chatInput={chatInput}
+        setShowStatsPanel={() => {}}
+      />
+    </ConversationConnectionProvider>
+  );
+}
+
+test('the Chats slash model picker excludes other engines and closes after a local choice', async () => {
+  const session: ChatSession = {
+    id: 'model-command',
+    title: 'Model choices',
+    agentSlug: agent.slug,
+    agentName: agent.name,
+    conversationId: 'conversation-model-command',
+    source: 'manual',
+    messages: [],
+    input: '',
+    attachments: [],
+    queuedMessages: [],
+    inputHistory: [],
+    status: 'idle',
+    error: null,
+    createdAt: 0,
+    updatedAt: 0,
+    executionMode: EXECUTION_MODE.STATION,
+  };
+  activeChatsStore.initChat(session.id, {
+    agentSlug: session.agentSlug,
+    agentName: session.agentName,
+    title: session.title,
+    conversationId: session.conversationId,
+    executionMode: EXECUTION_MODE.STATION,
+    providerId: 'same-provider',
+    model: 'small',
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ success: true, data: [] })),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <ActiveChatsProvider>
+          <ChatWorkspacePreviewContext.Provider
+            value={{
+              enabled: true,
+              foldLeft: false,
+              foldRight: false,
+              foldSidebar: false,
+              spanDock: false,
+              workspaceWidth: 1200,
+            }}
+          >
+            <ModelCommandChat session={session} />
+          </ChatWorkspacePreviewContext.Provider>
+        </ActiveChatsProvider>
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  await user.type(await screen.findByRole('textbox'), '/model ');
+  await screen.findByRole('option', { name: /Large/ });
+  expect(screen.queryByRole('option', { name: /External/ })).toBeNull();
+  expect(
+    activeChatsStore.getSnapshot()[session.id]?.requestedModel,
+  ).toBeUndefined();
+  await user.click(screen.getByRole('option', { name: /Large/ }));
+  expect(activeChatsStore.getSnapshot()[session.id]?.requestedModel).toBe(
+    'large',
+  );
+  expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull();
+});
+
+function Destination({
+  scope,
+}: {
+  scope: NonNullable<typeof hostAuthority.current>;
+}) {
+  const port = useLiveChat(scope, null);
+  return <output>{port?.current.agent ?? 'No live chat'}</output>;
+}
+test('a writable host composer withdraws live pictures on access loss', async () => {
+  const connection = conversationConnection('host');
+  const scope = { ...connection.requestScope, isCurrent: connection.isCurrent };
+  hostAuthority.current = scope;
+  flags.add('visual-assistance');
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: scope,
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input) =>
+      Response.json({
+        success: true,
+        data: String(input).endsWith('/api/agents') ? [agent] : [],
+      }),
+    ),
+  );
+  activeChatsStore.initChat('tab-host', {
+    agentSlug: agent.slug,
+    agentName: agent.name,
+    title: 'Shared chat',
+    conversationId: 'thread',
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  const tree = (denied: boolean) => (
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          denyContinue={denied}
+          sessionFacts={{ conversationId: 'thread' }}
+        />
+        <Destination scope={scope} />
+      </PreviewProvider>
+    </QueryClientProvider>
+  );
+  const view = render(tree(false));
+  await waitFor(() =>
+    expect(view.container.querySelector('output')?.textContent).toBe('Codex'),
+  );
+  view.rerender(tree(true));
+  await waitFor(() =>
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'No live chat',
+    ),
+  );
+});
+
 test('the real composer applies a narrowed connection ceiling and retains its draft without an open caller-access response', async () => {
   const connection = conversationConnection('relay');
   setClientCredentialResolver(() => ({
@@ -325,6 +532,86 @@ test('the real composer applies a narrowed connection ceiling and retains its dr
   expect(
     request.mock.calls.filter(([, options]) => options?.method === 'POST'),
   ).toEqual([]);
+});
+
+test('a trusted visual reply choice appends to this conversation’s draft and waits for Send', async () => {
+  const connection = conversationConnection('host');
+  const reference = {
+    version: 1 as const,
+    sessionId: 'tab-host',
+    pageId: '3eb7cd0b-b201-460f-9999-7f6452c78aa9',
+  };
+  setClientCredentialResolver(() => ({
+    origin: connection.requestScope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+  }));
+  const request = vi.fn<typeof fetch>(async (input) => {
+    const path = new URL(String(input)).pathname;
+    if (path === `/api/html-replies/${reference.sessionId}/${reference.pageId}`)
+      return Response.json({
+        success: true,
+        interactive: true,
+        frameOrigin: 'http://sandbox.test',
+        data: {
+          ...reference,
+          reference,
+          conversationId: 'conversation-1',
+          html: '<h1>Layout</h1>',
+          height: 320,
+          choices: [{ id: 'side', label: 'Side panel' }],
+        },
+      });
+    return Response.json({
+      success: true,
+      data: path === '/api/agents' ? [agent] : [],
+    });
+  });
+  vi.stubGlobal('fetch', request);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          sessionFacts={{
+            conversationId: 'conversation-1',
+            messages: [
+              {
+                id: 'visual',
+                role: 'assistant',
+                content: '',
+                timestamp: 0,
+                contentParts: [
+                  {
+                    type: 'tool-invocation',
+                    state: 'result',
+                    toolCallId: `html-reply:${reference.pageId}`,
+                    toolName: 'station-control/html_render',
+                    htmlReply: reference,
+                  },
+                ],
+              },
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  const composer = await screen.findByRole<HTMLTextAreaElement>('textbox');
+  await user.type(composer, 'Keep my notes.');
+  await user.click(
+    await screen.findByRole('button', { name: 'Choose Side panel' }),
+  );
+  expect(composer.value).toBe('Keep my notes.\n\nI choose Side panel (side).');
+  expect(document.activeElement).toBe(composer);
+  expect(
+    request.mock.calls.some(([, options]) => options?.method === 'POST'),
+  ).toBe(false);
 });
 
 test.each(['host', 'direct', 'relay'] as const)(
@@ -547,13 +834,114 @@ test.each([
   },
 );
 
+describe('the composer of a chat with a worktree record', () => {
+  test.each([
+    [
+      'discarded',
+      { state: 'settled', outcome: 'discarded' },
+      'This chat’s worktree was discarded. The chat cannot continue.',
+    ],
+    [
+      'cleanup with confirmed removal',
+      {
+        state: 'settled',
+        outcome: 'cleaned-up-without-decision',
+        evidence: { afterCleanup: { worktree: 'absent' } },
+      },
+      'This chat’s worktree is gone. The chat cannot continue.',
+    ],
+    ['pending', { state: 'pending', outcome: 'discarded' }, null],
+    ['no settlement', null, null],
+  ] as const)(
+    '%s controls whether the chat can continue',
+    async (_label, settlement, notice) => {
+      const connection = conversationConnection('host');
+      hostAuthority.current = {
+        ...connection.requestScope,
+        isCurrent: connection.isCurrent,
+      };
+      setClientCredentialResolver(() => ({
+        origin: connection.requestScope.apiBase,
+        credential: 'fixture-token',
+        requestAuthority: hostAuthority.current,
+      }));
+      const request = vi.fn<typeof fetch>(async (input) => {
+        const { pathname } = new URL(String(input));
+        if (pathname.endsWith('/worktree-settlement'))
+          return Response.json({
+            success: true,
+            data: { settlement, worktree: null },
+          });
+        if (pathname.startsWith('/api/orchestration/agent-schedule/'))
+          return Response.json({
+            success: true,
+            data: { wakeUps: [], jobProposals: [], jobs: [] },
+          });
+        if (pathname === '/api/terminal/runs')
+          return Response.json({ success: true, data: { runs: [] } });
+        return Response.json({
+          success: true,
+          data: pathname === '/api/agents' ? [agent] : [],
+        });
+      });
+      vi.stubGlobal('fetch', request);
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      clients.push(client);
+      render(
+        <QueryClientProvider client={client}>
+          <PreviewProvider>
+            <Harness
+              route="host"
+              sessionFacts={{ conversationId: 'conversation-1' }}
+            />
+          </PreviewProvider>
+        </QueryClientProvider>,
+      );
+      await waitFor(() =>
+        expect(
+          client.getQueryState([
+            'session-worktree',
+            hostAuthority.current?.apiBase,
+            hostAuthority.current?.authorityKey,
+            'conversation-1',
+          ])?.status,
+        ).toBe('success'),
+      );
+      const composer = await screen.findByRole<HTMLTextAreaElement>('textbox');
+      if (notice) {
+        await screen.findByText(notice);
+      } else {
+        expect(screen.queryByText(/The chat cannot continue/)).toBeNull();
+        await userEvent.setup().type(composer, 'A draft');
+        expect(composer.value).toBe('A draft');
+      }
+      expect(composer.disabled).toBe(Boolean(notice));
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Send' })
+          .disabled,
+      ).toBe(Boolean(notice));
+      expect(
+        request.mock.calls.some(([, init]) => init?.method === 'POST'),
+      ).toBe(false);
+    },
+  );
+});
+
 describe('a conversation this person settled', () => {
   const settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
-  function renderSettled(route: 'host' | 'relay', supported = true) {
+  function renderSettled(
+    route: 'host' | 'relay',
+    supported = true,
+    /** When the Station settled each chat because its pull requests merged. */
+    autoSettled: Record<string, string> = {},
+  ) {
     const connection = conversationConnection(route);
     workState.current = {
       supported,
       settled: supported ? { 'conversation-1': settledAt } : {},
+      autoSettled,
       query: { isError: false, refetch: vi.fn() },
       change: { isPending: false, mutate: vi.fn() },
     };
@@ -608,6 +996,25 @@ describe('a conversation this person settled', () => {
     );
   }
 
+  test('the host composer offers a call only with consent and available providers', async () => {
+    const first = renderSettled('host', false);
+    await screen.findByRole('textbox');
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    first.unmount();
+    flags.add('station-voice');
+    renderSettled('host', false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Talk' }));
+    expect(
+      screen
+        .getByRole('button', { name: 'Start call' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.getByText(/Choose available input/)).toBeTruthy();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+    ).toBe(false);
+  });
+
   test('ends the transcript with when it was settled and a Reopen', async () => {
     const { container } = renderSettled('host');
     await screen.findByText('Shipped');
@@ -629,6 +1036,48 @@ describe('a conversation this person settled', () => {
       conversationId: 'conversation-1',
       settled: false,
     });
+  });
+
+  test('a chat the Station settled because its pull requests merged says so, and reopens like any other', async () => {
+    const { container } = renderSettled('host', true, {
+      'conversation-1': settledAt,
+    });
+    await screen.findByText('Shipped');
+    const footer = await waitFor(() => {
+      const found = container.querySelector('.settled-conversation-footer');
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(footer.textContent).toBe(
+      'Settled 2h ago when its pull requests merged·Reopen',
+    );
+    // Reopen is the same act as for a chat the person settled.
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Reopen' }));
+    expect(workState.current.change.mutate).toHaveBeenCalledWith({
+      conversationId: 'conversation-1',
+      settled: false,
+    });
+  });
+
+  test.each([
+    [
+      'a chat reopened and settled again by hand',
+      {
+        'conversation-1': new Date(Date.now() - 9 * 60 * 60_000).toISOString(),
+      },
+    ],
+    ['an automatic settle of another chat', { 'conversation-2': 'any' }],
+    ['no automatic settle at all', {}],
+  ])('%s leaves this footer as the person’s own', async (_name, marks) => {
+    const { container } = renderSettled('host', true, marks);
+    await screen.findByText('Shipped');
+    await waitFor(() =>
+      expect(
+        container.querySelector('.settled-conversation-footer')?.textContent,
+      ).toBe('Settled 2h ago·Reopen'),
+    );
   });
 
   test('the composer says sending reopens it, and a send re-reads the record', async () => {

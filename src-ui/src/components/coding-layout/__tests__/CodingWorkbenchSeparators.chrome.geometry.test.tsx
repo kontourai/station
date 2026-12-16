@@ -12,6 +12,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { MIN_TOUCH_TARGET_PX } from '../../../../../tests/helpers/touch-target';
 
 /**
  * The Chat column's edges with the app's real cascade: the panels'
@@ -323,8 +324,12 @@ describe.skipIf(!chromiumAvailable)(
         const touch = await measure(touchContext);
         expect(touch.hoverNone).toBe(true);
         for (const tool of touch.tools) {
-          expect(tool.hit.r - tool.hit.l).toBeGreaterThanOrEqual(44);
-          expect(tool.hit.b - tool.hit.t).toBeGreaterThanOrEqual(44);
+          expect(tool.hit.r - tool.hit.l).toBeGreaterThanOrEqual(
+            MIN_TOUCH_TARGET_PX,
+          );
+          expect(tool.hit.b - tool.hit.t).toBeGreaterThanOrEqual(
+            MIN_TOUCH_TARGET_PX,
+          );
         }
         assertApart(touch);
       } finally {

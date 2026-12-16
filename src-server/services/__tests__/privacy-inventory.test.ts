@@ -195,6 +195,18 @@ describe('privacy inventory', () => {
     expect(reference).toContain(renderUsageTelemetryInventory());
   });
 
+  test('declares opt-in installation continuity as linked usage in each draft', () => {
+    expect(renderPrivacyPolicy()).toContain(
+      '| `opt-in-installation-analytics` | Other Usage Data | true | false | Analytics |',
+    );
+    expect(renderPlayDataSafety()).toMatch(
+      /opt-in-installation-analytics[^\n]+Analytics \| Yes \| No \|/,
+    );
+    expect(renderPrivacyInfo()).toContain(
+      '<string>NSPrivacyCollectedDataTypeOtherUsageData</string><key>NSPrivacyCollectedDataTypeLinked</key><true/>',
+    );
+  });
+
   test('covers the real telemetry inventory', () => {
     expect(() => assertPrivacyInventoryCoversUsageTelemetry()).not.toThrow();
   });

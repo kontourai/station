@@ -243,6 +243,16 @@ const snapshotSchema = z
   .object({
     protocolVersion: z.literal(1),
     forkEventId: z.string().min(1),
+    checkpoint: z
+      .object({
+        digest: nativeForkDigest,
+        context: z
+          .string()
+          .min(1)
+          .max(13 * 1024),
+      })
+      .strict()
+      .optional(),
     sourceConversationId: z.string().min(1),
     sourceAgent: z.string().min(1),
     targetConversationId: z.string().min(1),
@@ -255,6 +265,8 @@ const snapshotSchema = z
     idempotencyKey: z.string().min(1).optional(),
     branchPointTurnId: z.string().min(1).optional(),
     sourceSessionId: z.string().min(1).optional(),
+    /** `side-chat` marks the fork as a side chat of its source; absent, an ordinary fork. */
+    relation: z.literal('side-chat').optional(),
     title: z.string(),
     createdAt: z.string(),
     copiedMessagesJson: z.string(),
@@ -305,6 +317,12 @@ function contextDigest(
         snapshot.createdAt,
         snapshot.copiedMessagesJson,
         snapshot.seedPinJson,
+        // Appended only when set, so a snapshot saved before the marker
+        // existed keeps the digest it was stored with.
+        ...(snapshot.relation ? [snapshot.relation] : []),
+        ...(snapshot.checkpoint
+          ? [snapshot.checkpoint.digest, snapshot.checkpoint.context]
+          : []),
       ]),
     )
     .digest('hex');
@@ -330,8 +348,19 @@ export function createConversationForkContext(
     sourceTitle,
     sourceAgent: input.sourceAgent,
     messages,
-    ...(imported ? { imported } : {}),
+    ...(imported
+      ? {
+          imported: {
+            ...imported,
+            checkpointContext: identity.checkpoint?.context,
+          },
+        }
+      : {}),
   });
+  if (identity.checkpoint && !seed.text.includes(identity.checkpoint.context))
+    throw new ConversationForkContextError(
+      'The reviewed patch exceeds the context budget.',
+    );
   const seedPin = createConversationContextSeedPin({
     text: seed.text,
     sourceCutoffs: [],
@@ -503,6 +532,8 @@ export function forkRequestMatches(
 }
 
 export interface InitialConversationForkContext {
+  /** Station-memory engines already have the messages, but need the one-turn patch separately. */
+  checkpointContext?: string;
   contextId: string;
   contextDigest: string;
   seed: ReturnType<typeof readConversationContextSeedPin>;
@@ -693,8 +724,9 @@ export class ConversationForkContextModule {
     const reference = this.reference(id, scope);
     if (reference === undefined) {
       if (
-        store?.readConversationForkProvenance(id).forkedFrom?.continuation ===
-        'replay-seed'
+        // A side chat always has a saved context, so it never reaches here.
+        store?.readConversationForkProvenance(id, { includeSideChats: false })
+          .forkedFrom?.continuation === 'replay-seed'
       )
         throw new ConversationForkContextError(
           'This legacy fork has no verified saved context. Create a new fork explicitly.',
@@ -722,6 +754,9 @@ export class ConversationForkContextModule {
       contextId: reference.forkEventId,
       contextDigest: reference.digest,
       seed: readConversationContextSeedPin(snapshot.seedPinJson),
+      ...(snapshot.checkpoint
+        ? { checkpointContext: snapshot.checkpoint.context }
+        : {}),
       fallbackClientTurnId: `fork:${createHash('sha256').update(reference.forkEventId).digest('hex')}`,
     };
   }

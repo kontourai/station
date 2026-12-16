@@ -6,6 +6,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { type SideChatMenuAction, SideChatMenuRow } from './SideChatMenuRow';
 
 export interface ComposerActionsMenuProps {
   /**
@@ -40,7 +41,13 @@ export interface ComposerActionsMenuProps {
   handoffDisabledReason?: string;
   onOpenContextReset?: () => void;
   contextBoundaryStatus?: string;
+  onOpenVisualAssistance?: () => void;
   onOpenConversationReference?: () => void;
+  /**
+   * Side chats preview: this chat's side chat action, as one row (see
+   * `SideChatMenuRow`). Absent while the preview is off.
+   */
+  sideChat?: SideChatMenuAction;
 }
 
 /**
@@ -72,6 +79,8 @@ export function ComposerActionsMenu({
   onOpenContextReset,
   contextBoundaryStatus,
   onOpenConversationReference,
+  onOpenVisualAssistance,
+  sideChat,
   commandLauncherShortcut: registeredShortcut,
 }: ComposerActionsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -89,6 +98,18 @@ export function ComposerActionsMenu({
   };
 
   const messageRows: ReactNode[] = [];
+  if (onOpenVisualAssistance)
+    messageRows.push(
+      <button
+        key="visual"
+        type="button"
+        role="menuitem"
+        className="composer-actions-menu__item"
+        onClick={run(onOpenVisualAssistance)}
+      >
+        Ask about a screen…
+      </button>,
+    );
   if (onOpenConversationReference)
     messageRows.push(
       <button
@@ -182,6 +203,10 @@ export function ComposerActionsMenu({
     );
 
   const conversationRows: ReactNode[] = [];
+  if (sideChat)
+    conversationRows.push(
+      <SideChatMenuRow key="side-chat" action={sideChat} run={run} />,
+    );
   if (onOpenHandoff)
     conversationRows.push(
       <button

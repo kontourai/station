@@ -25,7 +25,10 @@ vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '1');
 vi.mock('../../../telemetry/metrics.js', () => ({
   acpOps: { add: vi.fn() },
 }));
-const recaptureLoginShellPath = vi.hoisted(() => vi.fn(async () => {}));
+// The fresh read answers whether it gave a current PATH; the default does.
+const recaptureLoginShellPath = vi.hoisted(() =>
+  vi.fn(async (..._args: unknown[]): Promise<boolean | undefined> => true),
+);
 vi.mock('../../../providers/auth/cli-auth.js', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('../../../providers/auth/cli-auth.js')
@@ -192,16 +195,23 @@ describe('ACP Routes', () => {
     expect(body.data.connected).toBe(false);
   });
 
-  test('guided setup refuses a disabled preview or unsupported host before reading configuration', async () => {
+  test('guided setup refuses an unsupported host before reading configuration, and a personal one needs no preview', async () => {
     const ctx = createMockRuntimeContext();
-    for (const options of [{ personalHost: false }, { personalHost: true }]) {
-      const response = await asOperator(
-        createACPRoutes(ctx as any, options),
-      ).request('/setup');
-      expect(response.status).toBe(404);
-      expect(await json(response)).toMatchObject({ success: false });
-    }
+    const refused = await asOperator(
+      createACPRoutes(ctx as any, { personalHost: false }),
+    ).request('/setup');
+    expect(refused.status).toBe(404);
+    expect(await json(refused)).toMatchObject({
+      success: false,
+      code: 'engine_setup_unavailable',
+    });
     expect(ctx.configLoader.loadACPConfig).not.toHaveBeenCalled();
+    // A personal host answers the owner with no preview to turn on.
+    const personal = await asOperator(
+      createACPRoutes(ctx as any, { personalHost: true }),
+    ).request('/setup');
+    expect(personal.status).toBe(200);
+    expect(await json(personal)).not.toHaveProperty('previewId');
     expect(ctx.acpBridge.addConnection).not.toHaveBeenCalled();
   });
 
@@ -229,7 +239,6 @@ describe('ACP Routes', () => {
         '/',
         createACPRoutes(ctx as any, {
           personalHost: true,
-          engineSetupPreview: { select: (branches) => branches.enabled() },
         }),
       );
       const response = await app.request('/setup');
@@ -296,7 +305,6 @@ describe('ACP Routes', () => {
     const response = await asOperator(
       createACPRoutes(ctx as any, {
         personalHost: true,
-        engineSetupPreview: { select: (branches) => branches.enabled() },
       }),
     ).request('/setup');
     const result = await json(response);
@@ -370,7 +378,6 @@ describe('ACP Routes', () => {
     const response = await asOperator(
       createACPRoutes(ctx as any, {
         personalHost: true,
-        engineSetupPreview: { select: (branches) => branches.enabled() },
       }),
     ).request('/setup');
     expect(response.status).toBe(200);
@@ -421,6 +428,135 @@ describe('ACP Routes', () => {
     const body = await json(await app.request('/connections'));
     expect(body.success).toBe(true);
     expect(body.data).toEqual([]);
+  });
+
+  test('ACP connection reads and mutations publish the presence of saved launch arguments', async () => {
+    const { ctx, configLoader } = await createFilesystemRuntimeContext();
+    const app = asOperator(createACPRoutes(ctx));
+    const secret = 'fixture-acp-argument-value';
+    const args = ['--token', secret];
+    const env = { FIXTURE_TOKEN: 'fixture-connection-env-value' };
+    const write = (
+      path: string,
+      method: string,
+      body: Record<string, unknown>,
+    ) =>
+      app.request(path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const assertProjection = (row: unknown) => {
+      expect(JSON.stringify(row)).not.toContain(secret);
+      expect(row).toMatchObject({ id: 'fixture', argsConfigured: true });
+      expect(row).not.toHaveProperty('args');
+    };
+    try {
+      const create = await write('/connections', 'POST', {
+        id: 'fixture',
+        name: 'Fixture',
+        command: 'fixture-cli',
+        args,
+      });
+      expect(create.status).toBe(200);
+      assertProjection((await json(create)).data);
+      const list = await app.request('/connections');
+      expect(list.status).toBe(200);
+      assertProjection(
+        (await json(list)).data.find(
+          (row: { id: string }) => row.id === 'fixture',
+        ),
+      );
+      const checked = await app.request('/connections/fixture/check', {
+        method: 'POST',
+      });
+      expect(checked.status).toBe(200);
+      assertProjection((await json(checked)).data);
+      await configLoader.updateAppConfig({
+        agentConnections: { fixture: { config: { env } } },
+      });
+      const rename = await write('/connections/fixture', 'PUT', {
+        name: 'Renamed',
+        command: 'fixture-cli',
+        icon: '🔌',
+        cwd: '',
+      });
+      expect(rename.status).toBe(200);
+      assertProjection((await json(rename)).data);
+      let saved = (await configLoader.loadACPConfig()).connections[0];
+      expect(saved).toMatchObject({ name: 'Renamed', args });
+      expect(saved).not.toHaveProperty('argsConfigured');
+      expect(
+        (await configLoader.loadAppConfig()).agentConnections?.fixture?.config,
+      ).toEqual({ env });
+      const legacySave = await write('/connections/fixture', 'PUT', {
+        name: 'Legacy client rename',
+        args: [],
+      });
+      expect(legacySave.status).toBe(200);
+      assertProjection((await json(legacySave)).data);
+      expect((await configLoader.loadACPConfig()).connections[0]).toMatchObject(
+        {
+          name: 'Legacy client rename',
+          args,
+        },
+      );
+      for (const update of [
+        { command: 'other-cli' },
+        { command: 'other-cli', args: [] },
+      ]) {
+        const response = await write('/connections/fixture', 'PUT', update);
+        expect(response.status).toBe(400);
+        expect((await json(response)).error).toMatch(
+          /Enter or clear the saved arguments/,
+        );
+      }
+      const replace = await write('/connections/fixture', 'PUT', {
+        command: 'other-cli',
+        args: ['--replacement'],
+      });
+      expect(replace.status).toBe(200);
+      expect((await json(replace)).data).not.toHaveProperty('args');
+      saved = (await configLoader.loadACPConfig()).connections[0];
+      expect(saved).toMatchObject({
+        command: 'other-cli',
+        args: ['--replacement'],
+      });
+      const clear = await write('/connections/fixture', 'PUT', {
+        argsClearRequested: true,
+      });
+      expect(clear.status).toBe(200);
+      expect((await json(clear)).data).not.toHaveProperty('argsConfigured');
+      saved = (await configLoader.loadACPConfig()).connections[0];
+      expect(saved.args).toEqual([]);
+      expect(saved).not.toHaveProperty('argsClearRequested');
+
+      const pending = {
+        id: 'pending',
+        name: 'Pending',
+        command: 'fixture-cli',
+        enabled: true,
+        args: [secret],
+        interactive: { args: ['fixture-interactive-value'] },
+      };
+      const stored = await configLoader.loadACPConfig();
+      await configLoader.saveACPConfig({
+        connections: [...stored.connections, pending],
+      });
+      const unregistered = await app.request('/connections/unregistered');
+      expect(unregistered.status).toBe(200);
+      const row = (await json(unregistered)).data.find(
+        (item: { id: string }) => item.id === 'pending',
+      );
+      expect(row).toMatchObject({
+        argsConfigured: true,
+        interactiveArgsConfigured: true,
+      });
+      expect(JSON.stringify(row)).not.toContain(secret);
+      expect(JSON.stringify(row)).not.toContain('fixture-interactive-value');
+    } finally {
+      configLoader.dispose();
+    }
   });
 
   // station#1548: the first-run Engines chapter offers registry entries that
@@ -736,6 +872,7 @@ describe('ACP Routes', () => {
     recaptureLoginShellPath.mockImplementation(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       order.push('recapture');
+      return true;
     });
     const app = asOperator(createACPRoutes(createMockRuntimeContext() as any));
     await app.request('/registry');
@@ -745,6 +882,88 @@ describe('ACP Routes', () => {
     expect(response.status).toBe(200);
     expect(order).toEqual(['detect', 'detect', 'recapture', 'detect']);
     expect((await json(response)).data).toMatchObject([{ id: 'kiro' }]);
+  });
+
+  test('POST /registry/recheck asks the engine discovery to look once, after the PATH is read again, and reports what that look saw or that it saw nothing', async () => {
+    const order: string[] = [];
+    recaptureLoginShellPath.mockReset();
+    recaptureLoginShellPath.mockImplementation(async () => {
+      order.push('recapture');
+      return true;
+    });
+    const saw = {
+      status: 'observed' as const,
+      observedAt: '2026-12-03T10:00:00.000Z',
+      engines: [{ engineId: 'codex', detected: true }],
+    };
+    const engineDiscovery = {
+      scansBegun: vi.fn(() => {
+        order.push('mark');
+        return 7;
+      }),
+      observeAfter: vi.fn(async (_began: number) => {
+        order.push('observe');
+        return saw as never;
+      }),
+    };
+    const app = asOperator(
+      createACPRoutes(createMockRuntimeContext() as any, { engineDiscovery }),
+    );
+    const response = await app.request('/registry/recheck', { method: 'POST' });
+    expect(response.status).toBe(200);
+    // A scan already running when the PATH was read began before the change, so
+    // the mark is taken after the PATH is read, and the look is asked after it.
+    expect(order).toEqual(['recapture', 'mark', 'observe']);
+    // The PATH is read again every time, never reused from the last ten seconds.
+    expect(recaptureLoginShellPath).toHaveBeenCalledWith(undefined, {
+      fresh: true,
+      signal: expect.any(AbortSignal),
+    });
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledTimes(1);
+    expect(engineDiscovery.observeAfter).toHaveBeenCalledWith(7);
+    expect((await json(response)).detection).toEqual(saw);
+
+    engineDiscovery.observeAfter.mockResolvedValueOnce({
+      status: 'unobserved',
+      reason: 'timed_out',
+    } as never);
+    const unobserved = await json(
+      await app.request('/registry/recheck', { method: 'POST' }),
+    );
+    expect(unobserved.detection).toEqual({
+      status: 'unobserved',
+      reason: 'timed_out',
+    });
+  });
+
+  test('POST /registry/recheck that cannot read the PATH again answers the list and an unobserved detection, and never asks the discovery for a miss', async () => {
+    recaptureLoginShellPath.mockReset();
+    recaptureLoginShellPath.mockResolvedValue(false);
+    const engineDiscovery = {
+      scansBegun: vi.fn(() => 3),
+      observeAfter: vi.fn(async () => {
+        throw new Error('a miss must not be read without a current PATH');
+      }),
+    };
+    const app = asOperator(
+      createACPRoutes(createMockRuntimeContext() as any, { engineDiscovery }),
+    );
+    const response = await app.request('/registry/recheck', { method: 'POST' });
+    expect(response.status).toBe(200);
+    const body = await json(response);
+    expect(body.success).toBe(true);
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.detection).toEqual({ status: 'unobserved', reason: 'failed' });
+    expect(engineDiscovery.observeAfter).not.toHaveBeenCalled();
+  });
+
+  test('POST /registry/recheck without an engine discovery answers the list and no detection, so a caller never reads a miss from it', async () => {
+    const app = asOperator(createACPRoutes(createMockRuntimeContext() as any));
+    const body = await json(
+      await app.request('/registry/recheck', { method: 'POST' }),
+    );
+    expect(body.success).toBe(true);
+    expect('detection' in body).toBe(false);
   });
 
   test('POST /registry/:id/install refuses an entry that does not launch on this platform, saving nothing', async () => {
@@ -1070,8 +1289,9 @@ describe('ACP Routes', () => {
       id: 'kiro',
       name: 'Kiro CLI',
       command: 'kiro-cli',
-      args: ['acp'],
+      argsConfigured: true,
     });
+    expect(body.data).not.toHaveProperty('args');
     expect(ctx.configLoader.saveACPConfig).toHaveBeenCalledWith({
       connections: [
         expect.objectContaining({
@@ -1399,7 +1619,6 @@ describe('ACP Routes', () => {
       id: 'muse',
       name: 'Muse',
       command: 'muse',
-      args: [],
       icon: '🔌',
       enabled: true,
       status: 'unavailable',

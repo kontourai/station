@@ -1,0 +1,11 @@
+{
+  "revision": "0f7b87d5548e8081d49d12ac54f0015fca9ba9c0",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the Station menu paragraph against StationSwitcherMenu and useThisDeviceAccess. Added that the invitation is also withheld while the browser is offline and cannot ask: a refresh React Query pauses is neither fetching nor failed, so the hook now counts an answer only once this menu's read has received a new result. Verified by three unit tests over the real hook (cached accept offline, cached refusal offline, back online).","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Connections row against tests/connect-reconnect-banner.spec.ts. This round made the spec's Customize helper take the drawer entry whenever it starts on a Computers route, since that page has no Customize eyebrow; every assertion is kept. The row's claims are unchanged and still accurate. The e2e runner refuses Windows, so the spec was typechecked but not executed here.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Re-read the Connect a device paragraph after the connections guide's Station menu wording changed again. It states the relationship (a device reaches this Station with a scoped credential), not when the header menu offers the action, so it stays accurate and needs no prose change.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

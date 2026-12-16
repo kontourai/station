@@ -4,11 +4,12 @@ import {
 } from '@kontourai/station-contracts/workspace-home-pane';
 import type { WorkspaceHomeRoleStatus } from '@kontourai/station-contracts/workspace-home-role';
 import { lazy, Suspense } from 'react';
+import {
+  RequiredSlotRenderBoundary,
+  registerBuiltinRecovery,
+} from '../app-shell/RequiredSlotRenderRecovery';
 import { Button } from '../components/Button';
-import { FirstRunHomeChapter } from '../components/first-run/FirstRunHomeChapter';
-import { PageCalloutStack } from '../components/PageCallout';
 import { SkeletonList } from '../components/state';
-import { UsageTelemetryDisclosure } from '../components/UsageTelemetryDisclosure';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
 import { RequiredSlotHost } from '../workspace-panes/RequiredSlotHost';
@@ -25,6 +26,8 @@ import {
 } from './home/useWorkspaceHomeRole';
 import './HomeView.css';
 
+const homeRecovery = registerBuiltinRecovery('Home');
+
 // Lazy for the same reason `getBuiltinWorkspacePaneRenderer` is not imported
 // here: the granted path exists only after an explicit grant, so the root
 // route without one must not download its chunk.
@@ -34,10 +37,22 @@ const HomeRolePane = lazy(() =>
   })),
 );
 
+export function isBuiltinHomeSelected(mcpAppsEnabled: boolean): boolean {
+  const selection = selectClientWorkspacePaneRenderer(
+    WORKSPACE_HOME_PANE_DESCRIPTOR,
+    { mcpAppsEnabled, instance: WORKSPACE_HOME_PANE_INSTANCE },
+  );
+  return (
+    selection.state === 'selected' &&
+    selection.candidate.source === 'primary' &&
+    selection.candidate.renderer.kind === 'builtin-component'
+  );
+}
+
 /**
  * Home's host.
  *
- * Owns the shared model and mounts whichever renderer the Workspace Pane
+ * Mounts whichever renderer the Workspace Pane
  * selector admits for this build's fixed Home descriptor (archive#3122 stage
  * 2). That descriptor's primary renderer is the built-in component. The
  * built-in renders because `selectClientWorkspacePaneRenderer` selected it,
@@ -66,43 +81,17 @@ const HomeRolePane = lazy(() =>
  * the winner contributed. That registry was a rival seam with no provenance,
  * capability gating or security kind; this is the Pane system instead.
  */
-export function HomeView({
-  continuation,
-  onNavigate,
-}: {
+interface HomeViewProps {
   continuation: Extract<
     NavigationView,
     { type: 'layout' } | { type: 'project' }
   > | null;
   onNavigate: (view: NavigationView) => void;
-}) {
-  const model = useHomeViewModel(onNavigate);
-  const config = useConfig();
-  const selection = selectClientWorkspacePaneRenderer(
-    WORKSPACE_HOME_PANE_DESCRIPTOR,
-    {
-      mcpAppsEnabled: config?.mcpUiHost !== false,
-      instance: WORKSPACE_HOME_PANE_INSTANCE,
-    },
-  );
-  // The built-in is mounted directly rather than looked up through
-  // `getBuiltinWorkspacePaneRenderer`, and only that lookup is skipped —
-  // the authorization above is the shared one. The registry's component
-  // table statically reaches Chat, the Coding panels, Flow and the evidence
-  // inspectors (~800kB of chunk, measured), which the root route must not
-  // download to render Home. `HomeWorkspacePane` is registered there under
-  // the same renderer name, and a test pins that the registry resolves
-  // Home's descriptor so the two cannot silently diverge.
-  const builtinSelected =
-    selection.state === 'selected' &&
-    selection.candidate.source === 'primary' &&
-    selection.candidate.renderer.kind === 'builtin-component';
+}
 
-  // The un-removable floor (archive#3122): built once, used by both
-  // branches below, so the granted path can only ever ADD a Pane above it —
-  // there is no code path where a grant makes the built-in unreachable.
-  const closeHome = () => onNavigate(continuation ?? { type: 'settings' });
-  const builtinHome = builtinSelected ? (
+function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
+  const model = useHomeViewModel(onNavigate);
+  return (
     <HomeWorkspacePaneBindingProvider
       binding={{ model, continuation, onNavigate }}
     >
@@ -111,6 +100,29 @@ export function HomeView({
         instance={WORKSPACE_HOME_PANE_INSTANCE}
       />
     </HomeWorkspacePaneBindingProvider>
+  );
+}
+
+export function HomeView({ continuation, onNavigate }: HomeViewProps) {
+  const config = useConfig();
+  // The built-in is mounted directly rather than looked up through
+  // `getBuiltinWorkspacePaneRenderer`, and only that lookup is skipped —
+  // the authorization above is the shared one. The registry's component
+  // table statically reaches Chat, the Coding panels, Flow and the evidence
+  // inspectors (~800kB of chunk, measured), which the root route must not
+  // download to render Home. `HomeWorkspacePane` is registered there under
+  // the same renderer name, and a test pins that the registry resolves
+  // Home's descriptor so the two cannot silently diverge.
+  const builtinSelected = isBuiltinHomeSelected(config?.mcpUiHost !== false);
+
+  // The un-removable floor (archive#3122): built once, used by both
+  // branches below, so the granted path can only ever ADD a Pane above it —
+  // there is no code path where a grant makes the built-in unreachable.
+  const closeHome = () => onNavigate(continuation ?? { type: 'settings' });
+  const builtinHome = builtinSelected ? (
+    <RequiredSlotRenderBoundary registration={homeRecovery}>
+      <BuiltinHome continuation={continuation} onNavigate={onNavigate} />
+    </RequiredSlotRenderBoundary>
   ) : null;
 
   // The Home role. Absent, unresolved, or unreadable — the floor
@@ -126,18 +138,6 @@ export function HomeView({
     // not a stronger signal than one — it is an ambiguous landmark list and a
     // skip target that means two different things.
     <section className="home-view" aria-label="Home">
-      {/* Home is where the guided first run lives (UX audit RT-02/SHELL-12).
-          Mounted HERE rather than in `DeferredAppOverlays` on purpose: a
-          surface that renders only inside this route cannot follow the user
-          across routes, and cannot render on a page it has nothing to do
-          with. It renders nothing at all unless this home's durable
-          `firstRun` fact says it is on the table. Route chrome, not a Home
-          renderer: it stays above BOTH the built-in and a granted Home. */}
-      {/* Home's page callouts, in one stack so they share one rhythm and one
-          identity check (#1582 C4). The chapter's DIALOG is not a callout —
-          it renders from the same component, above this stack's flow, and is
-          unaffected by it. */}
-
       {status?.state === 'lapsed' ? (
         <HomeRoleLapsedNotice status={status} onRevoke={revoke} />
       ) : null}
@@ -145,6 +145,7 @@ export function HomeView({
         instanceId={WORKSPACE_HOME_PANE_INSTANCE.instanceId}
         paneName="Home"
         readFailureContext={() => ({
+          preferRetry: true,
           back: {
             label: 'Close Home',
             onBack: closeHome,
@@ -182,10 +183,6 @@ export function HomeView({
           }
         />
       </WorkspacePaneFrame>
-      <PageCalloutStack>
-        <FirstRunHomeChapter intentFirst />
-        <UsageTelemetryDisclosure firstRun offerOnHome />
-      </PageCalloutStack>
     </section>
   );
 }

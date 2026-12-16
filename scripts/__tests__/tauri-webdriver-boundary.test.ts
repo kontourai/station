@@ -15,10 +15,14 @@ const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 
 describe('Tauri embedded WebDriver boundary', () => {
   test('keeps the real-keyring relay lane explicit', () => {
-    const relay = SHELL_E2E_LANES.find(
-      (lane) => lane.name === 'native-relay-key-approval',
-    );
-    expect(relay?.manual).toBe(true);
+    for (const name of [
+      'native-relay-key-prepare',
+      'native-relay-key-approval',
+    ]) {
+      expect(SHELL_E2E_LANES.find((lane) => lane.name === name)?.manual).toBe(
+        true,
+      );
+    }
     expect(
       SHELL_E2E_LANES.filter((lane) => !lane.manual).map((lane) => lane.name),
     ).toEqual(['plugin-host-security', 'device-pane']);
@@ -35,7 +39,7 @@ describe('Tauri embedded WebDriver boundary', () => {
 
     expect(cargo).toContain('webdriver = ["dep:tauri-plugin-wdio-webdriver"]');
     expect(cargo).toContain(
-      'tauri-plugin-wdio-webdriver = { version = "=1.5.1", optional = true }',
+      'tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }',
     );
     expect(rust).toContain('#[cfg(all(not(mobile), feature = "webdriver"))]');
     expect(rust).toContain(
@@ -69,6 +73,17 @@ describe('Tauri embedded WebDriver boundary', () => {
     expect(
       JSON.parse(read('src-desktop/tauri.conf.json')).build.features ?? [],
     ).not.toContain('native-devtools');
+  });
+
+  test('packaged key recovery cannot fall back to the bare debug executable', () => {
+    const candidates = tauriShellBinaryCandidates('/repo', 'darwin', true);
+    expect(candidates).toHaveLength(2);
+    for (const candidate of candidates) {
+      expect(candidate).toContain(
+        join('Station Tauri Shell E2E.app', 'Contents', 'MacOS'),
+      );
+    }
+    expect(tauriShellBinaryCandidates('/repo', 'linux', true)).toEqual([]);
   });
 
   test('resolves only bounded platform-specific binary locations', () => {
@@ -348,6 +363,27 @@ describe('Tauri embedded WebDriver boundary', () => {
       ).resolves.toBeUndefined();
       expect(attempts).toBe(3);
     });
+  });
+
+  test('navigateApp waits for the shell URL before resolving a pane route', async () => {
+    const driver = new DirectWebDriver(4444);
+    driver.sessionId = 'session-under-test';
+    const reads = ['about:blank', 'tauri://localhost/index.html'];
+    const navigations: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      if (init.method === 'GET') return Response.json({ value: reads.shift() });
+      navigations.push(JSON.parse(String(init.body)));
+      return Response.json({ value: null });
+    });
+    try {
+      await driver.navigateApp('/?surface=device');
+      expect(reads).toEqual([]);
+      expect(navigations).toEqual([
+        { url: 'tauri://localhost/?surface=device' },
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   describe('the script timeout is applied, not merely requested (#2089)', () => {

@@ -2887,77 +2887,139 @@ describe('lifecycle instance state', () => {
     ).not.toThrow();
   });
 
-  it.each(['fresh', 'shown', 'saved'] as const)(
+  /** Starts an instance in `state` and returns what its banner wrote to stderr. */
+  async function printedTelemetryGuidance(
+    state: 'fresh' | 'shown' | 'saved' | 'unfinished',
+    host?: string,
+  ): Promise<string[]> {
+    ensureDir(TEST_CWD);
+    ensureBuildOutputs('notice-test');
+    ensureDir(join(TEST_ALT_HOME, 'config'));
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const { LITE_TELEMETRY_INVENTORY_REVISION } = await import(
+      '@kontourai/station-shared/product-telemetry'
+    );
+    const receipt = (shownAt: string) =>
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'telemetry-daily.json'),
+        JSON.stringify({
+          notices: Object.fromEntries(
+            ['kontour', 'operator'].map((publisher) => [
+              publisher,
+              {
+                publisher,
+                inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
+                shownAt,
+              },
+            ]),
+          ),
+        }),
+      );
+    if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
+    if (state === 'saved' || state === 'unfinished')
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'app.json'),
+        JSON.stringify({
+          defaultModel: 'fixture',
+          invokeModel: 'fixture',
+          structureModel: 'fixture',
+          telemetryTier: { kontour: 'lite', operator: 'off' },
+        }),
+      );
+    // A choice that did not finish is undone on the next start, so what it
+    // saved is not a choice yet: its journal keeps the instructions printed.
+    if (state === 'unfinished')
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'telemetry-consent-pending.json'),
+        '{}',
+      );
+    const spawn = vi
+      .fn()
+      .mockReturnValueOnce({ pid: 41001, unref: vi.fn() })
+      .mockReturnValueOnce({ pid: 41002, unref: vi.fn() });
+    vi.spyOn(process, 'kill').mockImplementation(((
+      pid: number,
+      signal: unknown,
+    ) => {
+      if (signal === 0 && (pid === 41001 || pid === 41002)) return true;
+      throw new Error('Unexpected process signal');
+    }) as typeof process.kill);
+    vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { lifecycle } = await loadLifecycleModule({
+      childProcessMock: { execSync: vi.fn(), spawn },
+      platformOverrides: { sleepSync: vi.fn() },
+    });
+    await lifecycle.start({
+      baseDir: TEST_ALT_HOME,
+      homeSource: '--base',
+      instanceName: 'notice-test',
+      serverPort: 43180,
+      uiPort: 43190,
+      ...(host ? { host } : {}),
+    });
+    return stderr.mock.calls.map(([message]) => String(message));
+  }
+
+  it.each(['fresh', 'shown', 'saved', 'unfinished'] as const)(
     'prints confirmation instructions only for an outstanding telemetry choice (%s)',
     async (state) => {
-      ensureDir(TEST_CWD);
-      ensureBuildOutputs('notice-test');
-      ensureDir(join(TEST_ALT_HOME, 'config'));
-      ensureStationHomeSchemaSync(TEST_ALT_HOME);
-      const { LITE_TELEMETRY_INVENTORY_REVISION } = await import(
-        '@kontourai/station-shared/product-telemetry'
-      );
-      const receipt = (shownAt: string) =>
-        writeFileSync(
-          join(TEST_ALT_HOME, 'config', 'telemetry-daily.json'),
-          JSON.stringify({
-            notices: Object.fromEntries(
-              ['kontour', 'operator'].map((publisher) => [
-                publisher,
-                {
-                  publisher,
-                  inventoryRevision: LITE_TELEMETRY_INVENTORY_REVISION,
-                  shownAt,
-                },
-              ]),
-            ),
-          }),
-        );
-      if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
-      if (state === 'saved')
-        writeFileSync(
-          join(TEST_ALT_HOME, 'config', 'app.json'),
-          JSON.stringify({
-            defaultModel: 'fixture',
-            invokeModel: 'fixture',
-            structureModel: 'fixture',
-            telemetryTier: { kontour: 'lite', operator: 'off' },
-          }),
-        );
-      const spawn = vi
-        .fn()
-        .mockReturnValueOnce({ pid: 41001, unref: vi.fn() })
-        .mockReturnValueOnce({ pid: 41002, unref: vi.fn() });
-      vi.spyOn(process, 'kill').mockImplementation(((
-        pid: number,
-        signal: unknown,
-      ) => {
-        if (signal === 0 && (pid === 41001 || pid === 41002)) return true;
-        throw new Error('Unexpected process signal');
-      }) as typeof process.kill);
-      vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
-      vi.spyOn(console, 'log').mockImplementation(() => {});
-      const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { lifecycle } = await loadLifecycleModule({
-        childProcessMock: { execSync: vi.fn(), spawn },
-        platformOverrides: { sleepSync: vi.fn() },
-      });
-      await lifecycle.start({
-        baseDir: TEST_ALT_HOME,
-        homeSource: '--base',
-        instanceName: 'notice-test',
-        serverPort: 43180,
-        uiPort: 43190,
-      });
+      const printed = await printedTelemetryGuidance(state);
       expect(
-        stderr.mock.calls.filter(([message]) =>
-          String(message).includes('Station usage sharing:'),
-        ),
+        printed.filter((message) => message.includes('Station usage sharing:')),
       ).toHaveLength(state === 'saved' ? 0 : 1);
+      const terminalLines = printed.filter((message) =>
+        /station (stations add|telemetry confirm)/.test(message),
+      );
+      if (state === 'saved') {
+        expect(terminalLines).toHaveLength(0);
+        return;
+      }
+      // One command per line, none sharing its line with prose, and each runs
+      // when copied: pairing uses an IP-literal loopback endpoint (a bare
+      // `localhost` is refused for bearer credentials) and the confirm goes
+      // through the saved Station. No bare confirm and no `--api-base`.
+      expect(terminalLines).toEqual([
+        '    station stations add <name> http://127.0.0.1:43180 --pair',
+        '    station telemetry confirm --tier lite --station=<name>',
+      ]);
+      expect(printed).toContain('  Or pair a terminal:');
+      expect(printed).toContain('  Then confirm:');
+      expect(printed).toContain(
+        '  To turn sharing off instead, use --tier off in that command.',
+      );
+      for (const line of terminalLines) {
+        // The whole printed line, as a person copies it: only the command.
+        const command = line.trim();
+        expect(command).toMatch(/^station /);
+        // With the name chosen, nothing is left that a shell would read as
+        // syntax: no redirects, groups, quotes, expansions or chaining.
+        expect(command.replaceAll('<name>', 'mine')).not.toMatch(
+          /[()<>|&;$`"'*?{}!#~]/,
+        );
+      }
+      expect(printed.join('\n')).not.toContain('--api-base');
+      expect(printed.join('\n')).not.toContain('localhost');
+      const notice = printed.find((message) =>
+        message.includes('Station usage sharing:'),
+      );
+      expect(notice).toContain('Choose in Settings > Privacy & sharing.');
+      expect(notice).not.toContain('station telemetry confirm');
     },
   );
 
-  it('writes per-instance state and injects instance env on start', async () => {
+  it('prints the in-app choice alone when the listener is not reachable on loopback', async () => {
+    const printed = (
+      await printedTelemetryGuidance('fresh', '192.0.2.10')
+    ).join('\n');
+    expect(printed).toContain('Choose in Settings > Privacy & sharing.');
+    expect(printed).not.toMatch(/station (stations add|telemetry confirm)/);
+    expect(printed).not.toContain('127.0.0.1');
+    expect(printed).not.toContain('--tier off');
+  });
+
+  it('writes per-instance state and injects instance env on a Safe mode start', async () => {
     vi.stubEnv('STATION_HOME_SOURCE', '--temp-home');
     ensureDir(TEST_CWD);
     ensureBuildOutputs('smoke-a');
@@ -2992,6 +3054,7 @@ describe('lifecycle instance state', () => {
       instanceName: 'smoke-a',
       serverPort: 3242,
       uiPort: 5274,
+      safeMode: true,
     });
 
     const statePath = getInstanceStatePath('smoke-a');
@@ -3022,6 +3085,7 @@ describe('lifecycle instance state', () => {
         STATION_HOST: '0.0.0.0',
         STATION_INSTANCE_ID: 'smoke-a',
         STATION_INSTANCE_STATE_PATH: statePath,
+        STATION_SHELL_SAFE_MODE: '1',
       }),
     );
     expect(state).toMatchObject({
@@ -3040,9 +3104,17 @@ describe('lifecycle instance state', () => {
         readFileSync(join(TEST_ALT_HOME, STATION_HOME_SCHEMA_FILE), 'utf-8'),
       ),
     ).toEqual({ version: STATION_HOME_SCHEMA_VERSION });
-    expect(consoleLog).toHaveBeenCalledWith(
-      '\n  Stop with: station stop --instance=smoke-a',
-    );
+    // This start chose its home with --base, so its Stop line carries the
+    // same selector as its Open line: a bare `station stop` would not find it.
+    const stopLine = consoleLog.mock.calls
+      .map(([line]) => String(line))
+      .join('\n')
+      .match(/^\s+Stop with: (station stop [^\r\n]+)$/mu)?.[1];
+    expectStationArguments(stopLine, [
+      'stop',
+      `--home=${TEST_ALT_HOME}`,
+      '--instance=smoke-a',
+    ]);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:3242/api/system/identity',
       {
@@ -5388,7 +5460,7 @@ describe('collectDoctorReport', () => {
     // schema, which requires these fields (connectionSchema in
     // src-server/routes/schemas/schema-definitions/runtime.ts).
     const saveOllama = report.fixCommands.find(
-      (fix) => fix.label === 'Save detected Ollama as a model connection',
+      (fix) => fix.label === 'Save detected Ollama as a provider',
     );
     const payload = JSON.parse(
       /--data '(.*)'$/.exec(saveOllama?.command ?? '')?.[1] ?? 'null',
@@ -5404,7 +5476,7 @@ describe('collectDoctorReport', () => {
     expect(report.fixCommands).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: 'Save detected Ollama as a model connection',
+          label: 'Save detected Ollama as a provider',
           command: expect.stringContaining('station connections create'),
         }),
         expect.objectContaining({
@@ -5479,7 +5551,7 @@ describe('collectDoctorReport', () => {
     expect(report.checks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          label: 'Configured chat model connections',
+          label: 'Configured chat providers',
           status: 'pass',
         }),
       ]),
@@ -5528,7 +5600,7 @@ describe('collectDoctorReport', () => {
         expect.objectContaining({
           label: 'Start a local Ollama runtime',
           command: 'ollama serve',
-          reason: expect.stringContaining('No chat-capable model connection'),
+          reason: expect.stringContaining('No chat-capable provider'),
         }),
         expect.objectContaining({
           label: 'Review connected runtimes',
@@ -6905,6 +6977,42 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     expect(receivedHeaders?.host).toBe(`127.0.0.1:${upstreamPort}`);
   });
 
+  it('forwards account callback navigations with the full query and returns the provider redirect', async () => {
+    uiDir = makeTrackedUiDir('station-ui-account-callback-');
+    writeFileSync(join(uiDir, 'index.html'), '<head></head><body>app</body>');
+    await startUpstream((_req, res) => {
+      res.writeHead(302, {
+        Location: '/account',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': 'account=fixture; HttpOnly; Path=/',
+      });
+      res.end();
+    });
+    serverModule = await startServer();
+    const origin = `http://127.0.0.1:${serverModule.port}`;
+    const callback = '/api/account-auth/callback/example?code=a%2Bb&state=c%3D';
+    const headers = { Accept: 'text/html,application/xhtml+xml' };
+    const response = await fetch(origin + callback, {
+      headers,
+      redirect: 'manual',
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/account');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.getSetCookie()).toEqual([
+      'account=fixture; HttpOnly; Path=/',
+    ]);
+
+    for (const path of [
+      '/account',
+      '/api/account-auth/callback-extra/example',
+    ]) {
+      const page = await fetch(origin + path, { headers, redirect: 'manual' });
+      expect(await page.text()).toContain('app');
+    }
+    expect(upstreamHits).toEqual([callback]);
+  });
+
   it('station#3677: the retired host-approval navigation carve-out no longer proxies a backend review document', async () => {
     // The review page moved to the distinct-origin consent listener (its own
     // port, never behind this proxy), and the old same-origin review path was
@@ -7268,11 +7376,12 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
 
     it('keeps a refused connection unavailable, with the recovery document for navigation', async () => {
       const readinessFile = declareReady();
-      // Bind and close to obtain a port that refuses connections.
+      // Keep the upstream port reserved until the UI has its own port.
+      // Otherwise the proxy can connect to itself instead of getting a refusal.
       await startUpstream(() => {});
+      serverModule = await startServer({ readinessFile, identity });
       await new Promise<void>((r) => upstream!.close(() => r()));
       upstream = null;
-      serverModule = await startServer({ readinessFile, identity });
 
       const response = await readiness({
         'x-station-readiness-budget-ms': '5000',

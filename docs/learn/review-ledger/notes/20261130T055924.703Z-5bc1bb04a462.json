@@ -1,0 +1,9 @@
+{
+  "revision": "eff36532b691c4e88f6e497b36cea9a58ff7dec8",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API reference gained the telemetryConsent description for PUT /config/app and the bundledConsent status field; the page's own claims do not depend on them.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference gained the telemetryConsent description for PUT /config/app and the bundledConsent status field; the page's own claims do not depend on them.","inputs":["docs/reference/api.md"]}
+  ]
+}

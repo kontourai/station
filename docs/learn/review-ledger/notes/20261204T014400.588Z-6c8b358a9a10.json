@@ -1,0 +1,7 @@
+{
+  "revision": "5db186c7b952df64cc1aa05e96b39d3753e9d5bb",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Searched for any claim about the login-shell or registry Path capture, the recheck read or its blank handling: this page makes none. The Path capture change (a fresh read that names no folder is a failed read) leaves its claims unchanged.","inputs":["docs/guides/development.md","src-server/providers/auth/cli-auth.ts"]}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "revision": "dc6ba48a601bd5bc2cbba0bca03f5cef40b2dd8b",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"Reviewed the published prompt listing, slash catalog and SDK request and refusal paths. Station chats offer prompts returned from the active Agent's authorized tool view because Station expands them to text before invoking the model. The built-in MCP and tool commands still use the engine capability gate.","inputs":["src-ui/src/hooks/useSlashCommands.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the published prompt listing, slash catalog and SDK request and refusal paths. Station chats offer prompts returned from the active Agent's authorized tool view because Station expands them to text before invoking the model. The built-in MCP and tool commands still use the engine capability gate.","inputs":["src-ui/src/hooks/useSlashCommands.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Brief autosave, durable room publication, convergence, and the existing shared document capture. The editor starts at most one save per active Task generation when blur and View brief run together. The browser comments and relocation journey used the same Brief controls and proved that the saved paragraph appears once. The historical image still shows the same rendered brief and autosave hint.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Brief autosave, durable room publication, convergence, and the existing shared document capture. The editor starts at most one save per active Task generation when blur and View brief run together. The browser comments and relocation journey used the same Brief controls and proved that the saved paragraph appears once. The historical image still shows the same rendered brief and autosave hint.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed Brief autosave, durable room publication, convergence, and the existing shared document capture. The editor starts at most one save per active Task generation when blur and View brief run together. The browser comments and relocation journey used the same Brief controls and proved that the saved paragraph appears once. The historical image still shows the same rendered brief and autosave hint.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed Brief autosave, durable room publication, convergence, and the existing shared document capture. The editor starts at most one save per active Task generation when blur and View brief run together. The browser comments and relocation journey used the same Brief controls and proved that the saved paragraph appears once. The historical image still shows the same rendered brief and autosave hint.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed Brief autosave, durable room publication, convergence, and the existing shared document capture. The editor starts at most one save per active Task generation when blur and View brief run together. The browser comments and relocation journey used the same Brief controls and proved that the saved paragraph appears once. The historical image still shows the same rendered brief and autosave hint.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the isolated browser journey that comments on the saved Brief, relocates the quote, resolves and reopens the thread, and receives the expected send refusal. The stronger anchor assertion checks the submitted paragraph was saved once. The change concerns Brief writes and leaves the existing Browser and Device capture claims as documented.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified the isolated browser journey that comments on the saved Brief, relocates the quote, resolves and reopens the thread, and receives the expected send refusal. The stronger anchor assertion checks the submitted paragraph was saved once. The change concerns Brief writes and leaves the existing Browser and Device capture claims as documented.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the isolated browser journey that comments on the saved Brief, relocates the quote, resolves and reopens the thread, and receives the expected send refusal. The stronger anchor assertion checks the submitted paragraph was saved once. The change concerns Brief writes and leaves the existing Browser and Device capture claims as documented.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the isolated browser journey that comments on the saved Brief, relocates the quote, resolves and reopens the thread, and receives the expected send refusal. The stronger anchor assertion checks the submitted paragraph was saved once. The change concerns Brief writes and leaves the existing Browser and Device capture claims as documented.","inputs":["tests/task-review.spec.ts"]}
+  ]
+}

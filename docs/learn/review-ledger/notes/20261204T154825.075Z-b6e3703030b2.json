@@ -1,0 +1,63 @@
+{
+  "revision": "fe09ac74cbc29048b5dac076c98b9617674fa9bc",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Round 2 wording only (#5835): queue claims now state GitHub's bounded pending behaviour for queue: max (100 pending per group, extras cancelled) and scope the no-shared-bucket claim to legs 1-4; the 120-minute figure is an estimate with assumptions and the shard-dependent tail (105-118 minutes, runner queueing excluded); opening summaries mention the adaptive 5-16 range. Re-read against ci.yml, fast-checks-shard.mjs and both test files; no behaviour changed.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Round 2 wording only (#5835): the nine-slot and five-shard-slot statements now apply to ordinary PRs, matching the release-bot exception already described in the same paragraph. Checked against the ci.yml concurrency comment; no behaviour changed.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml"]},
+
+    {"path":".veritas/README.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Round 2 (#5835) changed only comments in the fast-checks-shard concurrency block (bounded pending queue, shards 1-4 scope); no job, expression, permission or step changed, and gate:workflows passes with zero actionlint findings. The page's claims about CI behaviour are unaffected.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":".veritas/README.md","note":"Round 2 (#5835) changed only a comment and one test title about the queue guarantee; assertions are unchanged. The page's claims about this suite are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Round 2 (#5835) changed only a comment and one test title about the queue guarantee; assertions are unchanged. The page's claims about this suite are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Round 2 (#5835) changed only a comment and one test title about the queue guarantee; assertions are unchanged. The page's claims about this suite are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Round 2 (#5835) changed only a comment and one test title about the queue guarantee; assertions are unchanged. The page's claims about this suite are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Round 2 (#5835) changed only a comment and one test title about the queue guarantee; assertions are unchanged. The page's claims about this suite are unaffected.","inputs":["scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Round 2 (#5835) changed only one comment about the queue guarantee; assertions are unchanged. The page's claims about this suite are unaffected.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Round 2 (#5835) changed only wording in the PR source-computation and adaptive-shard paragraphs (bounded pending queue, estimate with assumptions, adaptive range summary). Pages that cite testing.md make no claim about those paragraphs.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Round 2 (#5835) changed only wording in the PR source-computation and adaptive-shard paragraphs (bounded pending queue, estimate with assumptions, adaptive range summary). Pages that cite testing.md make no claim about those paragraphs.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Round 2 (#5835) changed only wording in the PR source-computation and adaptive-shard paragraphs (bounded pending queue, estimate with assumptions, adaptive range summary). Pages that cite testing.md make no claim about those paragraphs.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Round 2 (#5835) changed only wording in the PR source-computation and adaptive-shard paragraphs (bounded pending queue, estimate with assumptions, adaptive range summary). Pages that cite testing.md make no claim about those paragraphs.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Round 2 (#5835) changed only wording in the PR source-computation and adaptive-shard paragraphs (bounded pending queue, estimate with assumptions, adaptive range summary). Pages that cite testing.md make no claim about those paragraphs.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Round 2 (#5835) changed only wording in the PR source-computation and adaptive-shard paragraphs (bounded pending queue, estimate with assumptions, adaptive range summary). Pages that cite testing.md make no claim about those paragraphs.","inputs":["docs/guides/testing.md"]}
+  ]
+}

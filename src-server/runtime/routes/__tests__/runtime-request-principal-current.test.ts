@@ -38,7 +38,10 @@ function pairOperationCapableDevice() {
     proof: offer.challenge,
     deviceName: 'Scoped phone',
   });
-  pairing.confirmRequest(request.requestId, operatorApproval);
+  pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
+    matchNumber: request.matchNumber,
+    mayDeny: true,
+  });
   return {
     pairing,
     paired: pairing.exchange({

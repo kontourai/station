@@ -34,6 +34,7 @@ let rootsQueryResult: {
   refetch: () => void;
 };
 
+let scopedRecall = false;
 const createRootMutate = vi.fn();
 type ValidateRoot = ReturnType<
   typeof useValidateKnowledgeRootMutation
@@ -58,6 +59,12 @@ const navigateMock = vi.fn(
   (...args: Parameters<typeof navigationStore.navigate>) =>
     navigationStore.navigate(...args),
 );
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+  }),
+}));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),
 }));
@@ -70,11 +77,20 @@ vi.mock('../views/settings/MemoryReview', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'scoped-recall', enabled: scopedRecall }],
+  }),
+  useDeleteKnowledgeRootMutation: () => ({ isPending: false }),
+  useKnowledgeSourceCapabilitiesQuery: () => ({
+    data: { canManageSources: true, canCheckHostPaths: true },
+  }),
+  useFileSystemBrowseQuery: () => ({ data: undefined }),
   useKnowledgeRootsQuery: () => rootsQueryResult,
   useKnowledgeAdaptersQuery: () => ({
     data: [
       { id: 'kit-default-store', displayName: 'Default store' },
       { id: 'kit-obsidian-store', displayName: 'Obsidian vault' },
+      { id: 'markdown-folder', displayName: 'Markdown folder' },
     ],
   }),
   useCreateKnowledgeRootMutation: () => ({
@@ -85,25 +101,6 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useValidateKnowledgeRootMutation: () =>
     useMutation({ mutationFn: validateRootMutateAsync }),
-}));
-
-vi.mock('../components/PathAutocomplete', () => ({
-  PathAutocomplete: ({
-    value,
-    onChange,
-    placeholder,
-  }: {
-    value: string;
-    onChange: (v: string) => void;
-    placeholder?: string;
-  }) => (
-    <input
-      aria-label="Obsidian vault path"
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
 }));
 
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -203,6 +200,7 @@ describe('KnowledgeStoreSection', () => {
   });
 
   beforeEach(() => {
+    scopedRecall = false;
     createRootMutate.mockReset();
     validateRootMutateAsync.mockReset();
     createRootIsPending = false;
@@ -214,6 +212,22 @@ describe('KnowledgeStoreSection', () => {
       isError: false,
       refetch: vi.fn(),
     };
+  });
+
+  test('a successful folder check without a directory identity still blocks connection', async () => {
+    scopedRecall = true;
+    validateRootMutateAsync.mockResolvedValue({ ok: true });
+    render(<KnowledgeStoreSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect folder' }));
+    fireEvent.change(screen.getByLabelText('Folder on this Station'), {
+      target: { value: '/home/notes' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Check folder' }));
+    await screen.findByText('Update Station to verify this folder.');
+    const connect = screen.getByRole('button', { name: 'Connect read only' });
+    expect(connect.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(connect);
+    expect(createRootMutate).not.toHaveBeenCalled();
   });
 
   test('shows a loading skeleton while roots are fetching', () => {
@@ -403,15 +417,13 @@ describe('KnowledgeStoreSection', () => {
   });
 
   // archive#settings-revamp 1.
-  describe('unsaved-guard wiring for the "Open Knowledge infrastructure" cross-link', () => {
+  describe('unsaved-guard wiring for the "Open Knowledge" cross-link', () => {
     test('navigates to /customize/knowledge when the page is not dirty', () => {
       navigationStore.navigate('/guard-origin');
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(navigateMock).toHaveBeenCalledWith('/customize/knowledge');
       expect(window.location.pathname).toBe('/customize/knowledge');
@@ -428,9 +440,7 @@ describe('KnowledgeStoreSection', () => {
       navigateMock.mockClear();
       render(<GuardedHarness dirty />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open Knowledge infrastructure' }),
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Knowledge' }));
 
       expect(window.location.pathname).toBe('/guard-origin');
       expect(screen.getByText('Unsaved Changes')).toBeTruthy();

@@ -1,0 +1,17 @@
+{
+  "revision": "270dfb098daf81aa797db2c03f000a495a8a3ae9",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked this page for claims about the hit-target audit's exemptions, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked this page for claims about the hit-target audit's exemptions, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked this page for claims about the hit-target audit's exemptions, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked this page for claims about the hit-target audit's exemptions, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked this page for claims about the hit-target audit's exemptions, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked this page for claims about the hit-target audit's exemptions, scroll reach or will-change handling: none. Its only changed source, docs/guides/testing.md, reworded the Gallery hit-target bullet, which this page neither repeats nor contradicts.","inputs":["docs/guides/testing.md"]}
+  ]
+}

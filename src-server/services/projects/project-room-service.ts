@@ -241,9 +241,20 @@ export class ProjectRoomService {
         for (const listener of listeners) listener();
       };
       const committed = (changed: readonly string[]) => {
-        if (!this.rooms.has(roomId)) return;
+        const room = this.rooms.get(roomId);
+        if (!room) return;
+        const before = room.value;
         read();
-        for (const listener of listeners) listener(changed);
+        const after = room.value;
+        // A second connection may have committed an edit since our last
+        // sample. Never acknowledge its activity using only our own IDs.
+        const contiguous =
+          before &&
+          after &&
+          before.epoch === after.epoch &&
+          after.activity === before.activity + (changed.length ? 1 : 0);
+        for (const listener of listeners)
+          listener(contiguous ? changed : undefined);
       };
       room = {
         listeners,

@@ -1,0 +1,49 @@
+{
+  "revision": "a31eea66f844270c1b9defd9f67f2ad0f17ebf72",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Rechecked the seven-pair per-asset majority rule, Vite hash-normalized Brotli-11 sizing, exact queue scope and maintainer label verification. Confirmed the hosted A/A workflow needs default-branch registration and the local commands still resolve.","inputs":["docs/guides/development.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the citing development-guide contracts. The cold Home additions concern gate accounting, qualification and owner-approved queue labels. Build prerequisites, source verification lanes and server lifecycle guidance are accurate.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Rechecked the citing development-guide contracts. The cold Home additions concern gate accounting, qualification and owner-approved queue labels. Build prerequisites, source verification lanes and server lifecycle guidance are accurate.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Rechecked the citing development-guide contracts. The cold Home additions concern gate accounting, qualification and owner-approved queue labels. Build prerequisites, source verification lanes and server lifecycle guidance are accurate.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Rechecked the citing development-guide contracts. The cold Home additions concern gate accounting, qualification and owner-approved queue labels. Build prerequisites, source verification lanes and server lifecycle guidance are accurate.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Rechecked the citing development-guide contracts. The cold Home additions concern gate accounting, qualification and owner-approved queue labels. Build prerequisites, source verification lanes and server lifecycle guidance are accurate.","inputs":["docs/guides/development.md"]},
+
+    {"path":".veritas/README.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the first-paint job's infrastructure verdict and repository-variable approval input. It keeps its exact merge-group admission and hosted runner. Existing source verification, release, isolation, delivery, platform and browser smoke routing remain accurate.","inputs":[".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/issue-lifecycle.md","note":"The new first-paint approval label belongs to the queue budget and is independent of priority, triage, incident and issue lifecycle routing.","inputs":[".github/labels.json"]}
+  ]
+}

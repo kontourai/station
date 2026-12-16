@@ -1,0 +1,7 @@
+{
+  "revision": "969f79ff9d0e2419ef340c9d9becebf63666df28",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-read the Gallery product assertions section against the audit and its tests. Added the one clause for the new rules: a fixed control is cut only by an ancestor that is its containing block, and overflow: clip reaches to overflow-clip-margin. The rest of the section, the findings judge, ceiling and allowlist prose, are unchanged by this branch's edit.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts","tests/helpers/hit-target-audit.ts"]}
+  ]
+}

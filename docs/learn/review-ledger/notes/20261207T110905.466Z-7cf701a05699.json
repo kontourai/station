@@ -1,0 +1,85 @@
+{
+  "revision": "6162e32267474b91bb013adc7de50da276b6e8a6",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked saved environment edits against both write routes. Keeping a saved value allows unchanged entries or removals that preserve the launch target. The guide lists which changes require re-entering values and which need engine sign-in permission.","inputs":["docs/guides/connections.md","src-server/services/connections/connection-env.ts","src-ui/src/components/acp-connections/ACPConnectionSetupPanel.tsx","src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx","src-ui/src/components/acp-connections/useACPConnectionSetupOwner.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked both engine environment write routes and ACP updates against their route tests. The reference covers strict saved-value retention, recovery refusals, the sign-in authority gate, and explicit clearing of saved arguments.","inputs":["docs/reference/api.md","packages/contracts/src/connection.ts","src-server/routes/schemas/schema-definitions/runtime.ts","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked that ACP connection update forwards the supplied JSON. The CLI reference describes how omitted, empty, replacement, and explicit clear arguments are handled.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the ACP SDK read and update types. The update shape includes the explicit clear flag and describes the server's compatibility behavior for an empty array.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked environment redaction, saved-value reuse and the settings authority check. The threat model describes those write boundaries alongside local launch configuration and backup access.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked machine relationship guidance against the strict engine environment write rules. The guidance still describes the effective role of saved connection and host settings.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the Terminal and integration guide citations. The API additions concern engine connection and Settings saves. The cited console routes and client setup still match.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Terminal and integration guide citations. The API additions concern engine connection and Settings saves. The cited console routes and client setup still match.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Checked the integration, setup and triage citations against the ACP update example. The same command surface now documents the explicit JSON flag for clearing saved arguments.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the integration, setup and triage citations against the ACP update example. The same command surface now documents the explicit JSON flag for clearing saved arguments.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the integration, setup and triage citations against the ACP update example. The same command surface now documents the explicit JSON flag for clearing saved arguments.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration, setup and triage citations against the ACP update example. The same command surface now documents the explicit JSON flag for clearing saved arguments.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the integration, setup and triage citations against the ACP update example. The same command surface now documents the explicit JSON flag for clearing saved arguments.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK usage citations. The new ACP update argument contract fits the existing client and package boundaries.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK usage citations. The new ACP update argument contract fits the existing client and package boundaries.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the automation design citation. Engine sign-in authority and strict secret reuse constrain connection writes; the automation admission rules remain as documented.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked against the API reference. The CLI and server now use the same sanitizer before exposing environment variable names.","inputs":["packages/contracts/src/connection.ts"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Checked the Settings route inventory and generated response contract. PUT /config/app describes the 403 for managed settings and engine sign-in authority.","inputs":["src-server/openapi/spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the ACP module ownership. It retains saved arguments on an omitted or empty patch, replaces them on a nonempty patch, and clears them only on request.","inputs":["src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the ACP patch schema and the API and confidence references. The explicit clear flag is an update input. Existing ACP probe and confidence behavior remains as described.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the ACP patch schema and the API and confidence references. The explicit clear flag is an update input. Existing ACP probe and confidence behavior remains as described.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Checked the telemetry test references after adding separate engine Settings route proof. The cited telemetry tests still cover the documented choices and refusal behavior.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the telemetry test references after adding separate engine Settings route proof. The cited telemetry tests still cover the documented choices and refusal behavior.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked Settings ownership, offline safety, network authority, managed configuration and telemetry citations. The updated route restores permitted saved values in the serialized mutation, recognizes managed readback, and checks engine sign-in authority before applying a namespace change.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked Settings ownership, offline safety, network authority, managed configuration and telemetry citations. The updated route restores permitted saved values in the serialized mutation, recognizes managed readback, and checks engine sign-in authority before applying a namespace change.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Settings ownership, offline safety, network authority, managed configuration and telemetry citations. The updated route restores permitted saved values in the serialized mutation, recognizes managed readback, and checks engine sign-in authority before applying a namespace change.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Settings ownership, offline safety, network authority, managed configuration and telemetry citations. The updated route restores permitted saved values in the serialized mutation, recognizes managed readback, and checks engine sign-in authority before applying a namespace change.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked Settings ownership, offline safety, network authority, managed configuration and telemetry citations. The updated route restores permitted saved values in the serialized mutation, recognizes managed readback, and checks engine sign-in authority before applying a namespace change.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked Settings ownership, offline safety, network authority, managed configuration and telemetry citations. The updated route restores permitted saved values in the serialized mutation, recognizes managed readback, and checks engine sign-in authority before applying a namespace change.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked Settings ownership, offline safety, network authority, managed configuration and telemetry citations. The updated route restores permitted saved values in the serialized mutation, recognizes managed readback, and checks engine sign-in authority before applying a namespace change.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked engine launch and application-guide citations. The shared sanitizer defines eligible names, and saved values are preserved only for matching launch settings and unchanged environment entries.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked engine launch and application-guide citations. The shared sanitizer defines eligible names, and saved values are preserved only for matching launch settings and unchanged environment entries.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked engine launch and application-guide citations. The shared sanitizer defines eligible names, and saved values are preserved only for matching launch settings and unchanged environment entries.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked engine launch and application-guide citations. The shared sanitizer defines eligible names, and saved values are preserved only for matching launch settings and unchanged environment entries.","inputs":["src-server/services/connections/connection-env.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the setup dialog instructions. Editing a connection reports the saved arguments as set and exposes a distinct clear action.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupPanel.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the setup instructions and examples. The ACP arguments field shows saved status and the clear control expresses explicit intent.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the setup instructions and examples. The ACP arguments field shows saved status and the clear control expresses explicit intent.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the setup instructions and examples. The ACP arguments field shows saved status and the clear control expresses explicit intent.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the setup instructions and examples. The ACP arguments field shows saved status and the clear control expresses explicit intent.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the setup save request. Typing and erasing carries no clear flag, while the separate clear action produces the explicit ACP update signal.","inputs":["src-ui/src/components/acp-connections/useACPConnectionSetupOwner.ts"]}
+  ]
+}

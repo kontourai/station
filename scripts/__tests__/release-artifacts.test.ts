@@ -20,6 +20,7 @@ import { PORTABLE_SERVER_TARGETS } from '../../packages/shared/src/portable-serv
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import {
   assertOnlyExpectedAssets,
+  CLIENT_MANIFEST_ASSET,
   createReleaseInventory,
   HOST_MANIFEST_PAYLOAD_ASSET,
   releaseVariants,
@@ -346,7 +347,16 @@ describe('release artifact inventory', () => {
     expect(inventory.variants.map((variant) => variant.id)).toEqual(
       releaseVariants(TAG).map((variant) => variant.id),
     );
-    expect(inventory.assets).toHaveLength(32);
+    expect(inventory.assets).toHaveLength(34);
+    for (const ext of ['deb', 'rpm']) {
+      expect(inventory.assets).toContainEqual(
+        expect.objectContaining({
+          name: `station-${TAG}-linux-x86_64.${ext}`,
+          role: 'primary',
+          variantId: `linux-x86_64-${ext}`,
+        }),
+      );
+    }
     expect(inventory.assets).toContainEqual(
       expect.objectContaining({
         name: 'station-updater-public-key.txt',
@@ -741,7 +751,10 @@ describe('release artifact inventory: the host stream (#2959)', () => {
     privateKey: KeyObject,
     payload: unknown,
   ) {
-    const name = signedHostManifestAsset(TAG);
+    const name =
+      (payload as { schemaVersion: number }).schemaVersion === 3
+        ? CLIENT_MANIFEST_ASSET
+        : signedHostManifestAsset(TAG);
     writeFileSync(
       join(assetsDir, name),
       JSON.stringify({
@@ -833,6 +846,35 @@ describe('release artifact inventory: the host stream (#2959)', () => {
     expect(() =>
       validateReleaseInventory(inventory, { assetsDir, updaterPublicKey }),
     ).toThrow('checksum mismatch: station-server-linux-x64.tar.gz');
+  });
+
+  it('binds the client manifest to the verified release and rejects a separately signed mismatch', () => {
+    const { assetsDir, inventory, updaterPublicKey } = createFixtureInventory();
+    const { table, privateKey } = testKeys(join(assetsDir, '..'));
+    const payload = JSON.parse(
+      readFileSync(join(assetsDir, HOST_MANIFEST_PAYLOAD_ASSET), 'utf8'),
+    );
+    const client = { ...payload, schemaVersion: 3, minClientProtocol: 1 };
+    const check = () =>
+      validateReleaseInventory(inventory, {
+        assetsDir,
+        updaterPublicKey,
+        manifestKeys: table,
+      });
+    attachSignedManifest(assetsDir, privateKey, client);
+    expect(check).toThrow('lacks its signed host manifest');
+    attachSignedManifest(assetsDir, privateKey, payload);
+    expect(check).not.toThrow();
+    expect(() =>
+      assertOnlyExpectedAssets(assetsDir, TAG, {
+        allowSignedHostManifest: true,
+      }),
+    ).not.toThrow();
+    attachSignedManifest(assetsDir, privateKey, {
+      ...client,
+      sourceSha: 'e'.repeat(40),
+    });
+    expect(check).toThrow('client manifest differs');
   });
 
   it('admits the signed manifest only when it verifies and signs the staged payload', () => {

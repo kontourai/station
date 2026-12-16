@@ -100,8 +100,6 @@
 
     "src-ui/src/views/provider-settings/ProviderConnectionForm.tsx",
 
-    "src-ui/src/views/provider-settings/ProviderStackOverview.tsx",
-
     "src-ui/src/views/ProviderSettingsView.tsx",
 
     "src-ui/src/views/TaskWorkspaceView.css",

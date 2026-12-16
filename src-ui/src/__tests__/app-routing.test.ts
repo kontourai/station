@@ -6,6 +6,10 @@ import {
   getPathForView,
   resolveViewFromPath,
 } from '../app-shell/routing';
+import {
+  skillDetailPath,
+  skillNameForSelection,
+} from '../app-shell/skill-routes';
 import type { NavigationView } from '../types';
 
 const LEGACY_PATH_CASES = [
@@ -28,16 +32,19 @@ const LEGACY_PATH_CASES = [
   ['/developer/storage', '/customize/knowledge'],
   ['/developer/mcp', '/customize/tools'],
   ['/developer/mcp/example', '/customize/tools/example'],
-  ['/agents/planner/tools', '/agents/planner'],
   ['/agents/planner/workflows', '/agents/planner'],
   // Playbooks are Skills: the retired paths land on the surface that absorbed
   // them, not on a tab that no longer exists.
-  ['/prompts', '/guidance?tab=skills'],
-  ['/prompts/release-review', '/guidance/release-review?tab=skills'],
-  ['/playbooks', '/guidance?tab=skills'],
-  ['/playbooks/release-review', '/guidance/release-review?tab=skills'],
-  ['/skills', '/guidance?tab=skills'],
-  ['/skills/code-review', '/guidance/code-review?tab=skills'],
+  ['/prompts', '/skills'],
+  ['/prompts/release-review', '/skills/release-review'],
+  ['/playbooks', '/skills'],
+  ['/playbooks/release-review', '/skills/release-review'],
+  ['/guidance', '/skills'],
+  ['/guidance?tab=skills', '/skills'],
+  ['/guidance?tab=commands', '/skills?filter=command'],
+  ['/commands', '/skills?filter=command'],
+  ['/registry/skills', '/skills?tab=browse'],
+  ['/registry/integrations', '/customize/tools/new?from=list'],
   ['/integrations', '/customize/tools'],
   ['/integrations/example', '/customize/tools/example'],
   ['/monitoring', '/developer/telemetry'],
@@ -82,8 +89,8 @@ const LEGACY_PATH_CASES = [
   ['/review-queue?change=change-1', '/notifications'],
   ['/manage/agents', '/agents'],
   ['/manage/agents/planner', '/agents/planner'],
-  ['/manage/prompts', '/guidance?tab=skills'],
-  ['/manage/prompts/release-review', '/guidance/release-review?tab=skills'],
+  ['/manage/prompts', '/skills'],
+  ['/manage/prompts/release-review', '/skills/release-review'],
   ['/manage/plugins', '/apps/library'],
   ['/manage/plugins/example', '/apps/library/example'],
   // Plugins is Apps › Library and the Registry's Plugins catalogue is Apps ›
@@ -128,7 +135,7 @@ const LEGACY_PATH_CASES = [
   ['/connections/models', '/customize/providers'],
   ['/connections/models/example', '/customize/providers/example'],
   ['/connections/engines', '/customize/engines'],
-  ['/connections/engines/claude/usage', '/customize/engines/claude/usage'],
+  ['/connections/engines/claude', '/customize/engines/claude'],
   ['/connections/engines/new/opencode', '/customize/engines/new/opencode'],
   ['/connections/tools', '/customize/tools'],
   ['/connections/tools/example', '/customize/tools/example'],
@@ -138,6 +145,7 @@ const LEGACY_PATH_CASES = [
 
 const CANONICAL_VIEWS = [
   { type: 'home' },
+  { type: 'chats', chatId: 'conv/one' },
   { type: 'agents' },
   { type: 'agent-new' },
   { type: 'agent-edit', slug: 'planner' },
@@ -145,20 +153,28 @@ const CANONICAL_VIEWS = [
   { type: 'customize' },
   { type: 'connections-models' },
   { type: 'connections-model-edit', id: 'provider' },
+  // An engine's id holding `/` is encoded, so it round-trips.
+  { type: 'connections-subscription', id: 'claude' },
+  { type: 'connections-subscription', id: 'team/engine' },
   { type: 'connections-engine-new', providerId: 'custom' },
   { type: 'connections-engines' },
   { type: 'connections-engine-edit', id: 'engine' },
-  { type: 'connections-engine-edit', id: 'engine', tab: 'usage' },
   // An id holding `/` is encoded, so it round-trips.
-  { type: 'connections-engine-edit', id: 'team/engine', tab: 'settings' },
+  { type: 'connections-engine-edit', id: 'team/engine' },
   { type: 'connections-tools' },
   { type: 'connections-tool-edit', id: 'tool' },
   { type: 'connections-knowledge' },
   { type: 'connections-computers' },
+  { type: 'station', section: 'overview' },
+  { type: 'station', section: 'devices' },
+  { type: 'station', section: 'people' },
+  { type: 'station', section: 'stations' },
+  { type: 'station', section: 'saved' },
   { type: 'apps', tab: 'discover' },
   { type: 'apps', tab: 'library' },
-  { type: 'registry', tab: 'skills' },
+  { type: 'registry', tab: 'layouts' },
   { type: 'developer', tab: 'telemetry' },
+  { type: 'standing-agents' },
   { type: 'schedule' },
   { type: 'automation', name: 'daily digest/one' },
   { type: 'settings' },
@@ -285,14 +301,10 @@ describe('app-shell routing', () => {
       '/developer/config?view=caller-choice&foo=bar&view=duplicate',
       '/settings?foo=bar',
     ],
-    [
-      '/agents/planner/tools?source=notification',
-      '/agents/planner?source=notification',
-    ],
     ['/agents/planner/workflows?tab=history', '/agents/planner?tab=history'],
     [
       '/prompts/release-review?source=notification',
-      '/guidance/release-review?tab=skills&source=notification',
+      '/skills/release-review?source=notification',
     ],
     [
       '/connections/agents/claude?source=notification',
@@ -305,18 +317,21 @@ describe('app-shell routing', () => {
     },
   );
 
-  test('redirects retired agent subviews before resolving the editor route', () => {
-    for (const legacy of [
-      '/agents/planner/tools',
-      '/agents/planner/workflows',
-    ]) {
-      const redirect = getLegacyPathRedirect(legacy);
-      expect(redirect).toBe('/agents/planner');
-      expect(resolveViewFromPath(redirect!)).toEqual({
-        type: 'agent-edit',
-        slug: 'planner',
-      });
-    }
+  test('resolves Tools at its Agent deep link and redirects the retired Workflows page', () => {
+    const tools = '/agents/planner/tools?source=notification';
+    expect(getLegacyPathRedirect(tools)).toBeNull();
+    expect(resolveViewFromPath(tools)).toEqual({
+      type: 'agent-edit',
+      slug: 'planner',
+      tab: 'tools',
+    });
+
+    const workflows = getLegacyPathRedirect('/agents/planner/workflows');
+    expect(workflows).toBe('/agents/planner');
+    expect(resolveViewFromPath(workflows!)).toEqual({
+      type: 'agent-edit',
+      slug: 'planner',
+    });
   });
   test('getParentView returns semantic Station parents instead of browser history', () => {
     expect(getParentView({ type: 'home' })).toBeNull();
@@ -341,7 +356,6 @@ describe('app-shell routing', () => {
   test.each([
     ['agents'],
     ['customize'],
-    ['guidance'],
     ['apps'],
     ['developer'],
     ['schedule'],
@@ -374,13 +388,7 @@ describe('app-shell routing', () => {
       },
     );
     // Each catalogue page goes up to the place it is opened from.
-    expect(getParentView({ type: 'registry', tab: 'skills' })).toEqual({
-      type: 'guidance',
-      tab: 'skills',
-    });
-    expect(getParentView({ type: 'registry', tab: 'integrations' })).toEqual({
-      type: 'connections-tools',
-    });
+    expect(getParentView({ type: 'guidance' })).toEqual({ type: 'customize' });
     expect(getParentView({ type: 'registry', tab: 'layouts' })).toEqual({
       type: 'apps',
       tab: 'discover',
@@ -520,10 +528,6 @@ describe('app-shell routing', () => {
       type: 'apps',
       tab: 'discover',
     });
-    expect(resolveViewFromPath('/registry/integrations')).toEqual({
-      type: 'registry',
-      tab: 'integrations',
-    });
     expect(resolveViewFromPath('/registry/agents')).toEqual({ type: 'agents' });
     expect(resolveViewFromPath('/registry/not-a-real-tab')).toEqual({
       type: 'apps',
@@ -533,14 +537,12 @@ describe('app-shell routing', () => {
 
   // Skills, tool servers, layouts and kits keep their catalogue pages until
   // their own screens take them over.
-  test.each([
-    '/registry/skills',
-    '/registry/integrations',
-    '/registry/layouts',
-    '/registry/kits',
-  ])('keeps the catalogue page %s where it is', (path) => {
-    expect(getLegacyPathRedirect(path)).toBeNull();
-  });
+  test.each(['/registry/layouts', '/registry/kits'])(
+    'keeps the catalogue page %s where it is',
+    (path) => {
+      expect(getLegacyPathRedirect(path)).toBeNull();
+    },
+  );
 
   test('resolveViewFromPath maps the Apps tabs and a Library selection', () => {
     expect(resolveViewFromPath('/apps')).toEqual({
@@ -583,40 +585,31 @@ describe('app-shell routing', () => {
         lastProjectLayout: 'coding',
       }),
     ).toEqual({ type: 'home' });
-    expect(resolveViewFromPath('/guidance?tab=skills')).toEqual({
+    expect(resolveViewFromPath('/skills')).toEqual({
       type: 'guidance',
       tab: 'skills',
     });
-    expect(resolveViewFromPath('/guidance?tab=commands')).toEqual({
+    expect(resolveViewFromPath('/skills?tab=browse')).toEqual({
       type: 'guidance',
-      tab: 'commands',
+      tab: 'browse',
     });
-    expect(resolveViewFromPath('/guidance/skill%20one?tab=skills')).toEqual({
+    expect(resolveViewFromPath('/skills/skill%20one')).toEqual({
       type: 'guidance',
       tab: 'skills',
       selectedId: 'skill one',
     });
-    // A tab the UI no longer has is not a tab: it is dropped rather than
-    // carried into a view that cannot render it.
-    expect(resolveViewFromPath('/guidance?tab=playbooks')).toEqual({
+    expect(resolveViewFromPath('/skills?filter=command')).toEqual({
       type: 'guidance',
+      tab: 'skills',
+      filter: 'command',
     });
-    // `?filter=commands` narrows the Skills list, so it has to survive a URL
-    // round trip.
-    expect(resolveViewFromPath('/guidance?tab=skills&filter=commands')).toEqual(
-      {
-        type: 'guidance',
-        tab: 'skills',
-        filter: 'commands',
-      },
+    expect(getPathForView({ type: 'guidance', filter: 'command' })).toBe(
+      '/skills?filter=command',
     );
-    expect(
-      getPathForView({ type: 'guidance', tab: 'skills', filter: 'commands' }),
-    ).toBe('/guidance?tab=skills&filter=commands');
-    // A filter nothing defines is dropped rather than carried into the view.
-    expect(resolveViewFromPath('/guidance?tab=skills&filter=nonsense')).toEqual(
-      { type: 'guidance', tab: 'skills' },
-    );
+    expect(resolveViewFromPath('/skills?filter=nonsense')).toEqual({
+      type: 'guidance',
+      tab: 'skills',
+    });
   });
 
   test('resolveViewFromPath returns not-found for unmatched non-root paths', () => {
@@ -866,26 +859,17 @@ describe('app-shell routing', () => {
     ).toBe('/customize/engines/demo');
   });
 
-  test('an engine detail takes an allow-listed tab segment; any other is not found', () => {
-    expect(resolveViewFromPath('/customize/engines/claude/accounts')).toEqual({
-      type: 'connections-engine-edit',
-      id: 'claude',
-      tab: 'accounts',
-    });
-    expect(
-      getPathForView({
-        type: 'connections-engine-edit',
-        id: 'claude',
-        tab: 'accounts',
-      }),
-    ).toBe('/customize/engines/claude/accounts');
-    // The 4th segment used to be dropped silently.
+  test('an engine page is one segment after the list: a tab address is not found', () => {
+    // The engine page has no tabs. These addresses used to open the engine
+    // and drop the tab, which showed an empty "Select an engine" pane.
     for (const path of [
-      '/customize/engines/claude/bogus',
+      '/customize/engines/codex/models',
+      '/customize/engines/claude/accounts',
+      '/customize/engines/claude/usage/',
       '/customize/engines/claude/usage/extra',
     ])
       expect(resolveViewFromPath(path)).toEqual({ type: 'not-found', path });
-    // No tab, or a trailing slash, is the detail itself.
+    // No further segment, or a trailing slash, is the engine's page.
     for (const path of [
       '/customize/engines/claude',
       '/customize/engines/claude/',
@@ -894,12 +878,6 @@ describe('app-shell routing', () => {
         type: 'connections-engine-edit',
         id: 'claude',
       });
-    // A trailing slash is the same route, with a tab too.
-    expect(resolveViewFromPath('/customize/engines/claude/usage/')).toEqual({
-      type: 'connections-engine-edit',
-      id: 'claude',
-      tab: 'usage',
-    });
     expect(
       getPathForView({ type: 'connections-engine-edit', id: 'team/engine' }),
     ).toBe('/customize/engines/team%2Fengine');
@@ -1054,3 +1032,15 @@ describe('retired Activity route (#928)', () => {
     });
   });
 });
+
+test.each(['new', 'release review', 'new%2Foverview'])(
+  'a saved skill named %s round-trips without opening the create form',
+  (name) => {
+    const path = skillDetailPath(name);
+    expect(path).not.toBe('/skills/new');
+    const view = resolveViewFromPath(path);
+    if (view.type !== 'guidance') throw new Error('Expected Skills');
+    expect(skillNameForSelection(view.selectedId ?? null)).toBe(name);
+    expect(getPathForView(view)).toBe(path);
+  },
+);

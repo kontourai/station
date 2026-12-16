@@ -1,4 +1,5 @@
 import { apiErrorMessage } from '../api-core';
+import { envelopeError } from '../client/api-error-message';
 import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import {
   type QueryConfig,
@@ -12,6 +13,11 @@ export interface FeaturePreview {
   description: string;
   defaultEnabled?: boolean;
   enabled: boolean;
+  /**
+   * A preview that has graduated, listed only for clients from before it did.
+   * It is not a choice, so this client does not offer it.
+   */
+  transitional?: boolean;
 }
 
 export async function fetchFeaturePreviews(
@@ -31,7 +37,7 @@ export async function fetchFeaturePreviews(
   if (!response.ok || !result.success || !result.data) {
     throw new Error(apiErrorMessage(result, `HTTP ${response.status}`));
   }
-  return result.data;
+  return result.data.filter((preview) => preview.transitional !== true);
 }
 
 export async function updateFeaturePreview(
@@ -53,7 +59,9 @@ export async function updateFeaturePreview(
     error?: string;
   };
   if (!response.ok || !result.success || !result.data) {
-    throw new Error(apiErrorMessage(result, `HTTP ${response.status}`));
+    // The failure keeps its status and the route's `persisted: false`, so a
+    // caller can tell a refusal from an answer that never came.
+    throw envelopeError(response, result, `HTTP ${response.status}`);
   }
   return result.data;
 }
@@ -78,6 +86,12 @@ export function useUpdateFeaturePreviewMutation(apiBase?: string) {
   return useApiMutation(
     (input: { id: string; enabled: boolean }) =>
       updateFeaturePreview(input, apiBase),
-    { invalidateKeys: [['feature-previews']] },
+    {
+      invalidateKeys: [
+        ['feature-previews'],
+        ['html-reply'],
+        ['mcp-app-preview'],
+      ],
+    },
   );
 }

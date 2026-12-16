@@ -9,37 +9,9 @@ import {
 import { relativeTime } from '../utils/relativeTime';
 import { isStationUiProxyUnavailableResponse } from './station-ui-proxy';
 
-const RECENT_KEY = 'station.switcher.recent';
-const RECENT_LIMIT = 20;
 export const PROBE_TIMEOUT_MS = 2_500;
 /** How long an `online` answer is reused; the open menu re-checks after it. */
 const PROBE_FRESH_MS = 10_000;
-
-/** Saved Station ids, most recently used first. */
-export function readRecentStations(): string[] {
-  try {
-    const parsed: unknown = JSON.parse(
-      window.localStorage.getItem(RECENT_KEY) ?? '[]',
-    );
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === 'string')
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-export function recordStationUse(id: string): void {
-  const recent = [id, ...readRecentStations().filter((item) => item !== id)];
-  try {
-    window.localStorage.setItem(
-      RECENT_KEY,
-      JSON.stringify(recent.slice(0, RECENT_LIMIT)),
-    );
-  } catch {
-    // Ordering is a convenience; a full or blocked storage keeps saved order.
-  }
-}
 
 /** The active Station first, then by most recent use, then in saved order. */
 export function orderStations(
@@ -302,6 +274,39 @@ export interface StationRowInput {
   probe?: StationProbe;
 }
 
+/** What a "Switch to" row ends with, and whether it is still waiting. */
+export interface SwitchRowWord {
+  word: string;
+  /** Still being checked: drawn muted, since it is not an answer yet. */
+  pending: boolean;
+}
+
+/**
+ * The one word a "Switch to" row ends with. A Station is `Online`, `Needs
+ * access` or `Unreachable`; every state that means "choosing it would fail"
+ * (recovering behind its proxy, not running, a saved failure) reads
+ * `Unreachable`, and a row still being checked keeps `Checking…`. The longer
+ * reasons live on the Station page.
+ */
+export function switchRowWord(status: StationRowStatus): SwitchRowWord {
+  const pending = status.label === CHECKING_LABEL;
+  switch (status.label) {
+    case 'Recovering':
+    case "Can't connect":
+    case 'Failed to start':
+    case 'Not running':
+      return { word: 'Unreachable', pending };
+    // Something answered, but not as a Station this page may read: this app
+    // is not admitted there, which is a matter of access.
+    case 'Not confirmed':
+      return { word: 'Needs access', pending };
+    default:
+      return { word: status.label, pending };
+  }
+}
+
+const CHECKING_LABEL = 'Checking…';
+
 function join(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(' · ');
 }
@@ -383,7 +388,7 @@ export function describeStationRow({
       ),
     };
   }
-  if (probeable) return { label: 'Checking…', detail: lastConnected };
+  if (probeable) return { label: CHECKING_LABEL, detail: lastConnected };
   // Not probeable from here (a broker route, or plain HTTP from an HTTPS
   // page): the last thing this device saw is all there is, so say how old it is.
   if (connection.lastError) {

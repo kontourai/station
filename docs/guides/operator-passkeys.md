@@ -72,15 +72,15 @@ authority.
 
 ## Sign in from a paired browser
 
-1. Open **Paired devices**. A browser without inventory access offers **Sign in
+1. Open **Devices with access**. A browser without inventory access offers **Sign in
    as operator** when an HTTPS consent origin is available. If the Device
    credential is no longer live, the panel asks you to **Reconnect it** first;
    operator sign-in requires a paired Device.
 2. Open that link, or go directly to `<consent origin>/operator/sign-in`.
    Choose **Sign in with passkey** and complete user verification (biometric
    or PIN). A passkey prompt on the app origin is never part of this flow.
-3. Return to Paired devices. Its next refresh loads the inventory and shows
-   the session's absolute expiry. Choose **Change access**, **Revoke** or
+3. Return to Devices with access. Its next refresh loads the inventory and shows
+   the session's absolute expiry. Choose **Change access**, **Remove** or
    **Remove record** to request a fresh passkey confirmation. The panel has no
    operator-credential paste field.
 4. Choose **Sign out**, then confirm on the consent-origin page to end the
@@ -88,11 +88,12 @@ authority.
 
 To approve an ordinary pending Device pairing, open its review in **Needs
 attention** or the pairing panel. If asked, sign in as operator and return to
-the request. Choose **Approve**, then open **Review and confirm with passkey**
-and confirm the requested access. The request remains pending until the
-passkey confirmation succeeds; a denied, expired or changed request cannot be
-approved by an earlier review. Account-bound and delegation requests still
-require the host approval path.
+the request. Choose **Continue** and open the passkey review. On the consent
+page, type the six digits shown on the requesting device, choose **Approve**
+and confirm with your passkey. A different number turns down that request.
+An expired or already decided request, an ended session or a revoked passkey
+stops approval. Account binding also takes the number on the consent page.
+Delegation uses its host approval path.
 
 The session uses `__Host-station-operator`, a Secure, HttpOnly,
 SameSite=Strict cookie with Path=/ and no Domain. Cookies are scoped by hostname,
@@ -120,20 +121,24 @@ the host channel remains available with no identity provider or passkey setup.
 
 ## Change device access from the browser
 
-A browser on the Station host without a configured HTTPS consent origin can no
-longer change device access from this panel. Use `station environment access …`
-on the host instead.
+To approve an invited person's browser, open **Review** in **Devices**.
+Check the account name and expand **Account details** to verify the provider
+and account ID. Choose the account's Project access, then **Continue**.
+The separate consent page names the browser, account and read-only grant.
+Enter the six digits the guest sees and confirm with a fresh owner passkey.
+If asked, enroll and sign in first, then return to the request.
 
-To approve an invited person's browser, open pairing management and choose the
-account's Project access. Approve opens a separate passkey review naming the
-browser, Station account and read-only access; account details expose the
-provider and account ID. Confirm with a fresh
-passkey; the request stays pending until that confirmation succeeds. If needed,
-enroll and sign in as described above, then return and approve again. Without a
-configured HTTPS consent origin, use the host CLI's `--bind-account` path.
+Passkey review needs a trusted HTTPS consent origin. Without one, follow
+the [host approval instructions](deployment-authentication.md#invite-and-manage-people-from-a-project)
+and use the dialog's `--bind-account` command on the Station host. Approval
+starts the browser read-only. [Allowing replies](deployment-authentication.md#browser-invitation-entry)
+is a separate access change.
 
-1. Sign in as operator. Choose **Change access**, select permissions, and choose
-   **Apply**. Revoking a device or removing its revoked record uses the same flow.
+For a change made through the operator passkey session, follow these steps.
+
+1. Sign in as operator. Choose **Change access** and select permissions.
+   Choose **Save** in Devices or **Apply** in the connection panel.
+   Revoking a device or removing its revoked record uses the same flow.
 2. The panel opens a separate consent-origin review. If the browser blocks the
    new window, choose **Review access change** in the panel. Review the Device
    name and ID and the before/after access. Granting full access shows a warning.
@@ -171,8 +176,8 @@ the Project-sharing enable route, with one passkey confirmation per Project
    even with an operator session. Sign in as operator as above.
 2. Open the Project's **Settings → People and access**. If you are not signed
    in, the section offers **Sign in as operator**. Once you are, it offers
-   **Enable Project sharing**.
-3. Choose **Enable Project sharing**. A separate consent-origin review opens.
+   **Enable sharing**.
+3. Choose **Enable sharing**. A separate consent-origin review opens.
    It names the Project and the **Owner**: the identity this browser acts as.
    Behind Tailscale Serve with WhoIs that is your tailnet identity, so your
    other tailnet devices manage the Project too. A browser with no person
@@ -192,8 +197,8 @@ gains operator authority from that role.
 
 Group changes and operator-managed personal-token API actions also require per-action
 step-up. The group review names Devices whose stored grants would gain full
-access. If that list changes before confirmation, open a fresh review. The passkey session cannot read `GET /api/pairing/people`, so **Settings →
-People** and its token controls are unavailable to that session today. The Desktop
+access. If that list changes before confirmation, open a fresh review. The passkey session cannot read `GET /api/pairing/people`, so **People** on the
+Station page (open it from **Settings → Pairing**) and its token controls are unavailable to that session today. The Desktop
 can list People through its independent home-possession grant, but that grant
 cannot change groups or manage other people's tokens; signing in does not elevate
 those independently admitted requests. Only the operator credential (host CLI)

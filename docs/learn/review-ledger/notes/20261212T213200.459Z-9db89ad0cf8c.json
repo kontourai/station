@@ -1,0 +1,19 @@
+{
+  "revision": "ccd19a0bb04230d7fc198e8b3554ceb0bf65a13c",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the Gallery addition against the verification lane registry. It describes browser geometry only. Local, hosted and release evidence still have the same owners.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the new dock guidance against the transfer, host slot and verification references. It changes no check selection, push policy or code quality threshold.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced auditGalleryScreen through the dock check. The new full-width assertion reproduced the false finding despite scrolling and clicking the row in Chromium. The blocked case measured zero remaining travel and a centre hit on the dock. Reviewed the separate overlap and sticky control rules.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the fixture guidance and verification schedule. The dock assertions use the existing Gallery browser suite and add no runner, fixture exemption or change to slot ownership.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the profiling and mutation reference. The new dock geometry check concerns the browser only and makes no claims about server reads or device performance.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the mobile UI guidance against the Gallery assertions. A control that fits above the dock still needs enough scroll to reveal it. The 16px field check, touch target minimum and manual layout review still apply.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Compared the browser tests with the action and fixture guidance. The scrolling row is pressed with a normal Playwright click. The blocked control is verified through a real centre hit at the end of the scroll.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

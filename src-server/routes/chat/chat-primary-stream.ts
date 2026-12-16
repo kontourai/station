@@ -6,6 +6,8 @@ import { SpanStatusCode } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import { stream } from 'hono/streaming';
 import { STATION_ENGINE_PROVIDER } from '../../../src-shared/monitoring-keys.js';
+import type { MemoryBrief } from '../../knowledge-store/memory-brief-provider.js';
+import { withMemoryPitfallCheck } from '../../knowledge-store/memory-pitfall.js';
 import {
   prepareDurableForegroundHandoff,
   releaseDurableForeground,
@@ -60,6 +62,7 @@ import {
 } from './chat-context.js';
 import {
   approxAppliedTokenDelta,
+  approxInjectedTokens,
   CHAT_CONTEXT_INJECTION_EVENT,
   totalApproxInjectedTokens,
 } from './chat-context-injection.js';
@@ -114,7 +117,7 @@ interface StreamPrimaryAgentChatArgs {
    * `delivered` when the agent is invoked with it and `abandoned` whenever the
    * turn ends without reaching the agent (a refusal, a replayed turn, an error).
    */
-  memoryBrief?: { delivered(): void; abandoned(): void };
+  memoryBrief?: MemoryBrief;
   c: Context;
   ctx: RuntimeContext;
   slug: string;
@@ -157,6 +160,10 @@ interface StreamPrimaryAgentChatArgs {
    * so their registry notification is known to be on the agent-activity card.
    */
   orchestrationThreadId?: string;
+  memoryPitfall?: {
+    sessionId: string;
+    check: import('../../knowledge-store/memory-pitfall.js').MemoryPitfallCheck;
+  };
   /** Private native-output capability from the authenticated internal relay. */
   nativeOutputGrant?: NativeOutputTurnContext;
   nativeForeground?: NativeForegroundRelayCompanion;
@@ -222,6 +229,7 @@ export function streamPrimaryAgentChat({
   turnCorrelation,
   mcpPromptOrigin,
   orchestrationThreadId,
+  memoryPitfall,
   nativeOutputGrant,
   nativeForeground,
   nativeWorkspace,
@@ -356,7 +364,6 @@ export function streamPrimaryAgentChat({
       }): Promise<any>;
       updateConversation(id: string, updates: any): Promise<any>;
     } | null = null;
-    let effectiveRagContext: string | null = ragContext;
     const chatStartMs = Date.now();
     const chatSpan = tracer.startSpan('station.chat', {
       attributes: { 'station.agent': slug },
@@ -573,70 +580,88 @@ export function streamPrimaryAgentChat({
       const feedbackInjection = injectConversationFeedbackContext(
         ctx.feedbackService.getRatings(),
         operationContext.conversationId,
-        effectiveRagContext,
+        ragContext,
       );
-      effectiveRagContext = feedbackInjection.ragContext;
-      // archive#2649: the blocks this dispatch COMPOSED. Composition is not
-      // yet a claim — the receipt below is built only from what the
-      // composers report actually reaching the model input.
-      const composedContext: TurnProvenanceContextInjection | undefined =
-        contextInjection
-          ? {
-              ...contextInjection,
-              ...(feedbackInjection.feedback
-                ? { conversationFeedback: feedbackInjection.feedback }
-                : {}),
-            }
-          : undefined;
+      // Re-read outside the synchronous invocation guard. The final owner and
+      // preview check runs inside it, before composing any private text.
+      const approvedBrief =
+        memoryBrief && (await memoryBrief.recheck()) ? memoryBrief : undefined;
+      let contextInjectionRecord: TurnProvenanceContextInjection | undefined;
+      const prepareModelInput = () => {
+        const currentBrief = approvedBrief?.isCurrent() ? approvedBrief : null;
+        const privateText = currentBrief?.text;
+        const effectiveRagContext =
+          [feedbackInjection.ragContext, privateText]
+            .filter(Boolean)
+            .join('\n\n') || null;
+        // archive#2649: the blocks this dispatch COMPOSED. Composition is not
+        // yet a claim — the receipt below is built only from what the
+        // composers report actually reaching the model input.
+        const composedContext: TurnProvenanceContextInjection | undefined =
+          contextInjection
+            ? {
+                ...contextInjection,
+                ...(currentBrief && privateText
+                  ? {
+                      memoryBrief: {
+                        entries: currentBrief.entries,
+                        approxTokens: approxInjectedTokens(privateText),
+                      },
+                    }
+                  : {}),
+                ...(feedbackInjection.feedback
+                  ? { conversationFeedback: feedbackInjection.feedback }
+                  : {}),
+              }
+            : undefined;
 
-      // Model-facing choke point (archive#685): ambient, skill, project and
-      // retrieval context join the model input only. #3112: the agent is
-      // handed the authored `input` — the framework persists and titles from
-      // what it is handed — and applies this composition where the model
-      // reads the turn.
-      const composeModelInput = (authored: string | ChatMessage[]) => {
-        const ambientApplication = applyAmbientContextToInput(
-          authored,
-          ambientContext,
-        );
-        const skillInput = skillExperienceContext
-          ? typeof ambientApplication.input === 'string'
-            ? `${skillExperienceContext}\n\n${ambientApplication.input}`
-            : [
-                {
-                  role: 'user' as const,
-                  parts: [
-                    { type: 'text' as const, text: skillExperienceContext },
-                  ],
-                },
-                ...ambientApplication.input,
-              ]
-          : ambientApplication.input;
-        const combinedApplication = applyCombinedContextToInput(
-          skillInput,
-          injectContext,
-          effectiveRagContext,
-        );
-        return { ambientApplication, combinedApplication };
-      };
-      const { ambientApplication, combinedApplication } =
-        composeModelInput(input);
-      const streamOptions = {
-        ...operationContext,
-        composeModelInput: (authored: string | ChatMessage[]) =>
-          composeModelInput(authored).combinedApplication.input,
-      };
+        // Model-facing choke point (archive#685): ambient, skill, project and
+        // retrieval context join the model input only. #3112: the agent is
+        // handed the authored `input` — the framework persists and titles from
+        // what it is handed — and applies this composition where the model
+        // reads the turn.
+        const composeModelInput = (authored: string | ChatMessage[]) => {
+          const ambientApplication = applyAmbientContextToInput(
+            authored,
+            ambientContext,
+          );
+          const skillInput = skillExperienceContext
+            ? typeof ambientApplication.input === 'string'
+              ? `${skillExperienceContext}\n\n${ambientApplication.input}`
+              : [
+                  {
+                    role: 'user' as const,
+                    parts: [
+                      { type: 'text' as const, text: skillExperienceContext },
+                    ],
+                  },
+                  ...ambientApplication.input,
+                ]
+            : ambientApplication.input;
+          const combinedApplication = applyCombinedContextToInput(
+            skillInput,
+            injectContext,
+            effectiveRagContext,
+          );
+          return { ambientApplication, combinedApplication };
+        };
+        const { ambientApplication, combinedApplication } =
+          composeModelInput(input);
+        const streamOptions = {
+          ...operationContext,
+          composeModelInput: (authored: string | ChatMessage[]) =>
+            composeModelInput(authored).combinedApplication.input,
+        };
 
-      // archive#2649 (review fix): the composers are the AUTHORITY for this
-      // receipt, not the composition above. Both drop their whole block when
-      // the user message is array-shaped with no text part — an uncaptioned
-      // attachment — and recording intent there would state that the model
-      // read project rules and guidelines it never received. When the
-      // combined block did not land, its blocks are omitted; what remains is
-      // an honest empty record ("no Station-composed context reached the
-      // model"), which is exactly what the card renders.
-      const contextInjectionRecord: TurnProvenanceContextInjection | undefined =
-        composedContext
+        // archive#2649 (review fix): the composers are the AUTHORITY for this
+        // receipt, not the composition above. Both drop their whole block when
+        // the user message is array-shaped with no text part — an uncaptioned
+        // attachment — and recording intent there would state that the model
+        // read project rules and guidelines it never received. When the
+        // combined block did not land, its blocks are omitted; what remains is
+        // an honest empty record ("no Station-composed context reached the
+        // model"), which is exactly what the card renders.
+        contextInjectionRecord = composedContext
           ? {
               ...(combinedApplication.applied ? composedContext : {}),
               ...(ambientApplication.applied
@@ -651,28 +676,38 @@ export function streamPrimaryAgentChat({
                 : {}),
             }
           : undefined;
-      if (composedContext && !combinedApplication.applied) {
-        // The drop itself is a product defect (archive#2743), not a
-        // provenance one: the receipt now tells the truth about it, and this
-        // line is what makes the silent discard observable.
-        ctx.logger.debug('Composed chat context was not applied to the input', {
-          conversationId: operationContext.conversationId,
-          blocks: Object.keys(composedContext),
-        });
-      }
+        if (composedContext && !combinedApplication.applied) {
+          // The drop itself is a product defect (archive#2743), not a
+          // provenance one: the receipt now tells the truth about it, and this
+          // line is what makes the silent discard observable.
+          ctx.logger.debug(
+            'Composed chat context was not applied to the input',
+            {
+              conversationId: operationContext.conversationId,
+              blocks: Object.keys(composedContext),
+            },
+          );
+        }
 
+        return {
+          streamOptions,
+          briefApplied: Boolean(privateText && combinedApplication.applied),
+        };
+      };
       requireCurrentRuntimeConfiguration(ctx, configurationLease);
       const invokeAgent = () => {
         if (abortController.signal.aborted) {
           completionReason = 'aborted';
           throw new Error('Stream aborted by client');
         }
+        const { streamOptions, briefApplied } = prepareModelInput();
         // The durable marker precedes the physical call inside the final
         // foreground guard; a guard refusal has invoked nothing.
         if (clientTurnId && ownsClientTurnClaim)
           dedupStore?.beginInvocation(clientTurnId);
         agentInvoked = true;
-        memoryBrief?.delivered();
+        if (briefApplied) memoryBrief?.delivered();
+        else memoryBrief?.abandoned();
         return agent.streamText(input as string, streamOptions);
       };
       const invokedResult: IStreamResult = nativeForeground
@@ -979,7 +1014,14 @@ export function streamPrimaryAgentChat({
   return stream(c, (streamWriter) => {
     const write = async () => {
       try {
-        return await writeStream(streamWriter);
+        const run = () => writeStream(streamWriter);
+        return await (memoryPitfall
+          ? withMemoryPitfallCheck(
+              memoryPitfall.sessionId,
+              memoryPitfall.check,
+              run,
+            )
+          : run());
       } finally {
         releaseDurableForeground(streamWriter, () =>
           releaseForegroundScopes(nativeForeground, nativeWorkspace),

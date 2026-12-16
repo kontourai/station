@@ -435,7 +435,7 @@ describe('/api/me/appearance', () => {
     const f = fixture(undefined, () => enabled);
     const visual = {
       ...appearance,
-      visual: { panelOpacity: 0.7, radius: 12, fontSize: 16 },
+      visual: { landscape: 0.6, panelOpacity: 0.7, radius: 12, fontSize: 16 },
     };
     const saved = await f.call('PUT', '/appearance', {
       revision: (await f.read()).revision,
@@ -715,6 +715,10 @@ describe('/api/me/appearance', () => {
       expect(refused.status, dataUrl.slice(0, 80)).toBe(400);
     }
     for (const bad of [
+      { landscape: 0 },
+      { landscape: 1.01 },
+      { landscape: 'https://example.test/valley' },
+      { landscape: 0.4, ...visual },
       { panelOpacity: 0.1 },
       { radius: 25 },
       { fontSize: 21 },

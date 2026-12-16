@@ -1,0 +1,7 @@
+{
+  "revision": "a26c4b3c6ba151f5b084babfb2728a0184bb43b1",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the probe paragraph against desktop.rs and the live test (probe sends cleanly with access allowed), and recorded the 2026-12-09 live observation: fresh dns-sd -B browses for _raop/_googlecast/_hap during a scan found the same counts as after it. Unicast-reply contention is described as possible, not disproven.","inputs":["docs/guides/native-shell-verification.md","src-desktop/Cargo.lock","src-ui/src/platform/native/connectionDiscovery.ts"]}
+  ]
+}

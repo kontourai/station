@@ -1,10 +1,9 @@
 # Visual replies
 
-An Agent can publish a chart, table, diagram, collage or mockup as an HTML page
-inside its chat. The built-in **Station Assistant** Agent already receives these tools. For
-other Agents, configure the `station-control` attachment as described below. The shared registrations
-are available through Claude Code, Codex and capable ACP connections. A
-connection that cannot carry MCP servers reports that delivery limitation.
+Ask **Station Assistant** to publish a chart, table, diagram, collage or
+mockup as an interactive HTML page in chat. A designated coordinator session
+can also publish visual replies. See [which Agents receive the tools](#which-agents-receive-the-tools)
+for engine and access requirements.
 
 | Goal | Tool | Result |
 | --- | --- | --- |
@@ -21,7 +20,8 @@ and a disposable profile. If Chromium is unavailable, install it through the
 Browser workspace; publishing itself does not need Chromium. Preview checks the
 browser's effective WebRTC policy before loading authored content. It refuses an
 unsupported browser or enterprise override that prevents the restrictive policy,
-even when the profile file requests it.
+even when the profile file requests it. If preview is refused, the Agent can
+still publish the same HTML with `html_render`.
 
 Local HTML pages and PNG images that a reply links to, or embeds as a
 Markdown image, in a Project conversation also open inline. A path
@@ -37,6 +37,39 @@ error. A path
 that does not resolve inside the Project gets the same answer whether or not
 anything exists there. These file previews follow
 the current file bytes and are not retained published pages.
+
+## Draft references
+
+Turn on **Draft references** and **Visual reply actions** under **Settings →
+Advanced → Feature previews**. In an editable chat on the current Station,
+choose **More visual reply actions → Add page to draft** below a published page.
+Station appends the page and Session IDs to your draft. Add your request before
+sending. This action is unavailable in chats on a paired Station.
+
+In a Task conversation, choose **Ask an agent**, select an Agent and open
+**Task references** beside the message. The menu also holds **Discard draft**.
+
+- **Task context** lets you choose goals, checklist items and Task memory
+  entries. Add them to the current draft or, with **Chat workspace choice**
+  enabled, choose **New worktree draft** to request a new worktree. Station keeps
+  an existing draft intact. Review the Agent and workspace before starting.
+- **Link requirement** appears for items under **Done when** or **Checklist**
+  in the brief. Select a requirement and choose **Add to draft** to include it
+  in your message. To save a link in Task memory, also select a kept output
+  and choose **Save review reference**. This records the plan revision and
+  output identity and leaves the checklist and Task status unchanged.
+- **Compare pages** shows up to two visual replies kept in the Task. Viewing
+  requires access to the original pages. Choose one to reference in your draft
+  or save the selection as a Task memory decision.
+
+References identify outputs without copying their files. Add your own request
+before sending. For feedback on a running page, [annotate it in the Browser](https://github.com/kontourai/station/blob/main/docs/guides/browser-workspace.md)
+and add what should change.
+
+For a guided workflow, choose **Use a visual skill** in New chat when one is
+installed. The optional [Product workshop plugin](https://github.com/kontourai/station/tree/main/examples/product-workshop)
+offers interviews, interactive prototypes, planning and verification. It works
+independently of Draft references. Clickable prototypes require publishing tools.
 
 ## Images saved on the host
 
@@ -95,7 +128,9 @@ For example, Codex configured with approval policy `never` can refuse the write;
 select a session mode that permits approval. Station does not mislabel the
 publishing tool as read-only to avoid that decision.
 
-Pages appear at their tool result, remain outside collapsed tool batches, and
+For Codex and ACP, Station records the page in the active turn when publishing,
+including calls made inside a tool wrapper. Pages appear at their publication,
+remain outside collapsed tool batches, and
 survive reload. They follow light/dark mode, support 50–200% zoom and an expanded
 view. Expanding recreates the page and resets unsaved interaction state. Links
 require recent interaction with that reply and confirmation before opening
@@ -142,43 +177,31 @@ page in it. See the [security and deletion decision](https://github.com/kontoura
 
 ## Which Agents receive the tools
 
-The built-in **Station Assistant** Agent receives station-control's full catalog by
-default, including visual replies, when its selected engine supports that MCP
-passthrough. The runtime default Agent also receives the full catalog. Preview
-and render are bounded writes on Station's auto-approved tool list; the engine
-or session's approval mode can still refuse them. Preview runs in a disposable
-browser with profile-wide RTC routing restrictions and denied DNS/HTTP egress. These controls
-are separate from the accepted viewer-side WebRTC limitation above.
+Station provides Station Control automatically to **Station Assistant** and
+designated coordinator sessions. Ordinary Agents and Project tool defaults
+cannot attach it. The runtime default Agent also loads Station Control.
 
-Other authored Agents, including direct Claude and Codex Agents, need the
-built-in `station-control` MCP server attached. In the Agent's tool settings,
-attach it and select `html_preview` and `html_render`. For Claude and Codex,
-the equivalent configuration is:
+Claude Code, Codex and ACP connections can receive these tools when the engine
+supports MCP passthrough. A connection that cannot carry MCP servers reports
+that limitation. Station classifies preview and publication as bounded writes.
+The engine, session approval mode or Station policy can still refuse them.
 
-```json
-{
-  "tools": {
-    "mcpServers": ["station-control"],
-    "available": ["station-control_html_preview", "station-control_html_render"]
-  }
-}
-```
+## Choose or keep a visual reply
 
-For an Agent using an **ACP engine**, attach the server without an `available` filter:
+Turn on **Visual reply actions** in **Settings → Advanced → Feature previews**.
+When an agent publishes choices, select **Choose** below the visual reply to
+add that choice to your draft. Review the draft and send it when ready. A page
+can highlight one of its choices to point it out. Choices stay visible while
+the reply composer is unavailable and become selectable when it is ready.
 
-```json
-{
-  "tools": {
-    "mcpServers": ["station-control"]
-  }
-}
-```
+**Open beside** opens the same reply in the right region when there is room.
+**Pin to Board** adds it to the Session or Task Board. A pin follows access to
+the original conversation. When the conversation belongs to a Task, use
+**Keep in Task** to save a downloadable copy in its Outputs. The action may
+appear under **More visual reply actions**. A downloaded copy can run scripts
+outside Station's sandbox when you open it in a browser.
 
-ACP passthrough exposes the server's full tool catalog. Station refuses
-per-tool `available` filters or disabled-tool selections on this path with
-`engine-unsupported`; do not copy the Claude/Codex filter into an Agent using an ACP engine.
-An ACP engine without MCP passthrough cannot use these tools. Merge server
-entries into existing arrays rather than removing other tool servers. Start a
-new conversation after saving tool settings. Authored Agents may optionally
-configure auto-approval; otherwise approve the calls when the engine asks.
-Codex policy `never`, for example, can refuse either call.
+The same switch offers **Open beside** and **Pin to Board** for eligible MCP App
+previews. These actions are available to the Station operator. App pins require
+access to the original Session and use the current App resource to display its
+recorded result.

@@ -1,0 +1,7 @@
+{
+  "revision": "249e2a651df8c4a6cf4d38802d3a268033a84b20",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed bounded ancestry and per-turn usage reporting. The next person prompt or Claude task notice flushes prior usage, and late turn duration still uses known ancestry. Isolated event replay returned one usage receipt for each of the two closed turns.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

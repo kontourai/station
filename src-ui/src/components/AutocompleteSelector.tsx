@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useAnchoredPopup } from '../hooks/useAnchoredPopup';
+import { ComposerAnchoredPopup } from './ComposerAnchoredPopup';
 
 export interface AutocompleteItem {
   id: string;
@@ -44,8 +44,6 @@ export function AutocompleteSelector({
   const itemsRef = useRef<AutocompleteItem[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-
-  const { popupStyle, renderPopup } = useAnchoredPopup(anchorRef);
 
   selectedIndexRef.current = selectedIndex;
   itemsRef.current = items;
@@ -104,23 +102,23 @@ export function AutocompleteSelector({
           e.stopPropagation();
           onSelect(item);
         }
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose?.();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onSelect, onClose]);
+  }, [onSelect]);
 
   if (items.length === 0) {
-    return renderPopup(
-      <div
-        ref={containerRef}
+    return (
+      <ComposerAnchoredPopup
+        composerAnchorRef={anchorRef}
+        onClose={onClose}
+        focusOnOpen={false}
+        dismissOnOutsidePress={false}
+        panelRef={containerRef}
         role="listbox"
-        aria-label="Suggestions"
+        label="Suggestions"
         style={{
           position: 'absolute',
           bottom: '100%',
@@ -134,21 +132,24 @@ export function AutocompleteSelector({
           zIndex: 1000,
           boxShadow: '0 -4px 12px rgba(0, 0, 0, 0.1)',
           color: 'var(--text-muted)',
-          fontSize: '14px',
+          fontSize: 'var(--st-prose)',
           textAlign: 'center',
-          ...popupStyle,
         }}
       >
         {emptyMessage}
-      </div>,
+      </ComposerAnchoredPopup>
     );
   }
 
-  return renderPopup(
-    <div
+  return (
+    <ComposerAnchoredPopup
+      composerAnchorRef={anchorRef}
+      onClose={onClose}
+      focusOnOpen={false}
+      dismissOnOutsidePress={false}
       role="listbox"
-      aria-label="Suggestions"
-      ref={containerRef}
+      label="Suggestions"
+      panelRef={containerRef}
       style={{
         position: 'absolute',
         bottom: '100%',
@@ -162,7 +163,6 @@ export function AutocompleteSelector({
         overflowY: 'auto',
         zIndex: 1000,
         boxShadow: '0 -4px 12px rgba(0, 0, 0, 0.1)',
-        ...popupStyle,
       }}
     >
       {items.map((item, idx) => (
@@ -218,7 +218,9 @@ export function AutocompleteSelector({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: item.isCustomIcon ? '18px' : '13px',
+                  fontSize: item.isCustomIcon
+                    ? 'var(--st-heading)'
+                    : 'var(--st-body)',
                   fontWeight: 600,
                   flexShrink: 0,
                 }}
@@ -267,13 +269,18 @@ export function AutocompleteSelector({
               )}
             </div>
             {item.description && (
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+              <div
+                style={{
+                  fontSize: 'var(--st-meta)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
                 {item.description}
               </div>
             )}
           </div>
         </div>
       ))}
-    </div>,
+    </ComposerAnchoredPopup>
   );
 }

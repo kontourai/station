@@ -80,7 +80,7 @@ export function useNewProjectFormSubmit(state: NewProjectModalState) {
       !submission.recoveryBusy &&
       !submission.recovery.corrupt &&
       !submission.directoryError &&
-      !submission.slugError &&
+      !submission.nameConflict &&
       !projectIconInputProblem(draft.icon.trim()),
     submit,
   };

@@ -15,7 +15,6 @@ import { useDesktopRestartServerImpact } from '../../components/desktop-update/u
 import { useDesktopUpdateState } from '../../components/desktop-update/useDesktopUpdateState';
 import { StatusSummary } from '../../components/StatusSummary';
 import { SkeletonBlock } from '../../components/state';
-import { ReleaseNotes } from '../../components/updates/ReleaseNotes';
 import {
   checkForDesktopUpdate,
   downloadDesktopUpdate,
@@ -79,7 +78,7 @@ function StatusLine({ state }: { state: DesktopUpdateState }) {
   }
 }
 
-const PHASE_BADGES: Record<
+export const PHASE_BADGES: Record<
   DesktopUpdateState['phase']['status'],
   { label: string; tone: SemanticTone }
 > = {
@@ -93,31 +92,27 @@ const PHASE_BADGES: Record<
   installing: { label: 'Installing', tone: 'active' },
 };
 
-const ERROR_LEADS = {
+export const ERROR_LEADS = {
   check: 'Could not check for desktop app updates.',
   download: 'The download did not complete.',
 } as const;
-const ERROR_BADGE_LABELS = {
+export const ERROR_BADGE_LABELS = {
   check: 'Check failed',
   download: 'Download failed',
   install: 'Install failed',
 } as const;
 
 /**
- * The desktop app's update controls in Settings and Updates (#3851): the native
- * state, its progress, the automatic-download policy and a manual check.
- * Check failures are shown here rather than on the sidebar trigger.
+ * The desktop app's update controls in Settings (#3851): the native state, its
+ * progress, the automatic-download policy and a manual check. Updates uses
+ * the one-row `DesktopAppUpdateRow` over the same state.
  */
 export function DesktopUpdateCheck({
   active = true,
-  showPolicy = true,
-  showReleaseNotes = false,
   title = 'Desktop app',
   headingId,
 }: {
   active?: boolean;
-  showPolicy?: boolean;
-  showReleaseNotes?: boolean;
   title?: string;
   headingId?: string;
 }) {
@@ -258,24 +253,13 @@ export function DesktopUpdateCheck({
           }
         />
       )}
-      {showReleaseNotes ? (
-        <ReleaseNotes
-          version={'version' in phase ? phase.version : state.currentVersion}
-          nativeApp
-          notes={phase.status === 'available' ? phase.notes : null}
-          active={active}
-          collapsible={phase.status === 'up-to-date' || phase.status === 'idle'}
-        />
-      ) : (
-        phase.status === 'available' &&
-        phase.notes && (
-          <details>
-            <summary>What’s new in {phase.version}</summary>
-            <p className="settings__field-hint">{phase.notes}</p>
-          </details>
-        )
+      {phase.status === 'available' && phase.notes && (
+        <details>
+          <summary>What’s new in {phase.version}</summary>
+          <p className="settings__field-hint">{phase.notes}</p>
+        </details>
       )}
-      {showPolicy && phase.status !== 'disabled' && (
+      {phase.status !== 'disabled' && (
         <Field
           label="Automatic desktop app download"
           htmlFor={policyId}

@@ -1,4 +1,5 @@
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
+import { Tag } from '../Tag';
 import './AttributionChip.css';
 
 interface OwnerChipProps {
@@ -15,7 +16,7 @@ export function OwnerChip({ owner, className = '' }: OwnerChipProps) {
   if (!owner) return null;
   return (
     <span className={`attribution-chip ${className}`.trim()}>
-      <span className="attribution-chip__pill">via {owner.label}</span>
+      <Tag className="attribution-chip__pill">via {owner.label}</Tag>
     </span>
   );
 }

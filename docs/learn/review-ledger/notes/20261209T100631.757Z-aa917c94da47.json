@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Added The Connect a device screen (routes from /api/system/routes, QR with Opens Station/Station Nightly and Change, code, More options with Scan with and Station app on your phone, phone welcome order, PAIRING_LABELS); Station menu links that section; reachability intro reworded; Station page entry path fixed to Settings → Pairing and Manage Station. Checked against DevicePairingPanel, OnboardingGate pairingAppChannel and MobileWelcomeBoundary.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx","packages/connect/src/react/connection-manager-modal-utils.ts","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx","src-ui/src/components/OnboardingGate.tsx","src-ui/src/components/header/StationSwitcherMenu.tsx"]}
+  ]
+}

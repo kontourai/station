@@ -16,6 +16,7 @@ import {
 } from '@kontourai/station-contracts/native-push';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { wireNotificationDelivery } from '../../../runtime/routes/notification-delivery-wiring.js';
@@ -118,9 +119,14 @@ async function harness(
     proof: offer.challenge,
     deviceName: 'iPhone',
   });
-  pairing.confirmRequest(pairingRequest.requestId, {
-    kind: 'presented-credential',
-  });
+  pairing.confirmRequest(
+    pairingRequest.requestId,
+    {
+      kind: 'presented-credential',
+    },
+    undefined,
+    { matchNumber: pairingRequest.matchNumber, mayDeny: true },
+  );
   const deviceId = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,
@@ -733,6 +739,29 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
 });
 
 describe('composeApnsAlertPlaintext', () => {
+  test.each([true, false])(
+    'APNs seals the published approval IDs (known: %s)',
+    (known) => {
+      const payload = JSON.parse(
+        composeApnsAlertPlaintext({
+          stationId: ENVIRONMENT_ID,
+          notification: {
+            source: 'approval-inbox',
+            id: 'approval-fixture',
+            title: 'Approval fixture',
+            metadata: known
+              ? { allowedDecisions: approvalDecisions({ canAllow: false }) }
+              : {},
+          },
+          urgency: 'attention',
+          hideContent: true,
+          now: NOW,
+        }),
+      );
+      expect(payload.allowedDecisions).toBe(known ? 'decline' : undefined);
+    },
+  );
+
   test('the session reference is never cut, however long the text', () => {
     const session = {
       session_id: `t${'x'.repeat(127)}`,

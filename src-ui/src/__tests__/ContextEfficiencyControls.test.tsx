@@ -9,7 +9,11 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ get: vi.fn(), mutate: vi.fn() }));
+const api = vi.hoisted(() => ({
+  get: vi.fn(),
+  mutate: vi.fn(),
+  delivery: vi.fn(),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   getJson: api.get,
   mutateJson: api.mutate,
@@ -18,6 +22,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     if (!response.ok) throw new Error(value.error);
     return value.data;
   },
+}));
+vi.mock('@kontourai/station-sdk/client', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk/client')>()),
+  getTurnDelivery: api.delivery,
 }));
 const previews = vi.hoisted(() => ({ coordinator: true }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
@@ -132,13 +140,21 @@ test('supervision pause and stop use the displayed generation and retain visible
       serverNow: Date.now(),
       coordinatorConversationId: 'coordinator',
       wakes: [
-        { id: 'wake', state: 'attention', reason: 'No resend permitted' },
+        {
+          id: 'wake',
+          generation: intent.generation,
+          createdAt: Date.now(),
+          conversationId: 'original-chat',
+          state: 'attention',
+          reason: 'No resend permitted',
+        },
       ],
     }),
   );
   api.mutate.mockImplementation(async () => response({}));
   mount(
     <TaskSupervisionPanel
+      projectSlug="alpha"
       taskId="task"
       taskCreatedAt="created"
       projectId="project"
@@ -165,12 +181,52 @@ test('supervision pause and stop use the displayed generation and retain visible
   });
   expect(screen.getByText('Original wake outcome is unconfirmed')).toBeTruthy();
   expect(screen.getByText('attention: No resend permitted')).toBeTruthy();
+  api.delivery.mockResolvedValue({ outcome: 'indeterminate' });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Check original delivery' }),
+  );
+  expect(
+    await screen.findByText('Station cannot confirm whether the turn started.'),
+  ).toBeTruthy();
+  expect(api.delivery).toHaveBeenCalledWith(
+    'http://host',
+    'original-chat',
+    'project-supervision:wake',
+    expect.objectContaining({
+      requestScope: expect.objectContaining({ authorityKey: 'current' }),
+    }),
+  );
+  expect(api.mutate).toHaveBeenCalledTimes(2);
+});
+
+test('missing coordinator opens Work chats without enabling supervision', async () => {
+  window.history.replaceState(null, '', '/tasks/task?taskView=overview');
+  api.get.mockImplementation(async () =>
+    response({ intent: null, serverNow: Date.now(), wakes: [] }),
+  );
+  mount(
+    <TaskSupervisionPanel
+      projectSlug="alpha"
+      taskId="task"
+      taskCreatedAt="created"
+      projectId="project"
+      authority={{ apiBase: 'http://host', authorityKey: 'current' }}
+    />,
+  );
+  const open = await screen.findByRole('button', { name: 'Open work chats' });
+  expect(
+    screen.getByRole('button', { name: 'Enable supervision' }),
+  ).toHaveProperty('disabled', true);
+  fireEvent.click(open);
+  expect(window.location.search).toContain('taskView=work-chats');
+  expect(api.mutate).not.toHaveBeenCalled();
 });
 
 test('supervision is not offered while the coordinator-session preview is off', async () => {
   previews.coordinator = false;
   mount(
     <TaskSupervisionPanel
+      projectSlug="alpha"
       taskId="task"
       taskCreatedAt="created"
       projectId="project"

@@ -1,4 +1,7 @@
+import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { expect, type Page, test } from '@playwright/test';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
+import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 /**
@@ -41,6 +44,7 @@ interface ModelConnection {
   status: string;
   prerequisites: unknown[];
   lastCheckedAt: string | null;
+  readinessEvidence?: ConnectionReadinessEvidence;
 }
 
 /**
@@ -89,13 +93,15 @@ interface Integration {
 const SECTIONS: ReadonlyArray<{
   path: string;
   title: string;
-  addLabel: string;
+  navigationLabel?: string;
+  /** Left out for a page with nothing to add: Knowledge is a status page. */
+  addLabel?: string;
   addPath?: string;
 }> = [
   {
     path: '/customize/providers',
     title: 'Providers',
-    addLabel: 'Add model connection',
+    addLabel: 'Add provider',
     addPath: '/customize/providers/new',
   },
   {
@@ -106,18 +112,17 @@ const SECTIONS: ReadonlyArray<{
   },
   {
     path: '/customize/tools',
-    title: 'Tools',
+    title: 'Tool servers',
+    navigationLabel: 'Tools',
     addLabel: 'Add tool server',
     addPath: '/customize/tools/new',
   },
   {
     path: '/customize/knowledge',
     title: 'Knowledge',
-    addLabel: 'Add knowledge source',
-    addPath: '/settings?view=knowledge',
   },
-  // Not a Customize item: devices move to the Station page, and until it
-  // exists this address keeps today's Computers screen.
+  // Not a Customize item and no longer listed anywhere: devices are on the
+  // Station page. The address still opens its screen (relay invites name it).
   {
     path: '/connections/computers',
     title: 'Computers',
@@ -127,15 +132,13 @@ const SECTIONS: ReadonlyArray<{
 
 const CUSTOMIZE_ITEMS = [
   ['Agents', '/agents'],
-  // Straight to its tab, so opening Skills is one history entry.
-  ['Skills', '/guidance?tab=skills'],
+  ['Skills', '/skills'],
   ['Engines', '/customize/engines'],
   ['Providers', '/customize/providers'],
   ['Tools', '/customize/tools'],
   ['Knowledge', '/customize/knowledge'],
 ] as const;
 
-/** Where the page is, including the query that tells Skills its tab. */
 function address(url: URL) {
   return `${url.pathname}${url.search}`;
 }
@@ -155,10 +158,13 @@ async function seedRoutes(
     models: ModelConnection[];
     integrations: Integration[];
     engines: EngineConnection[];
+    /** Each candidate the page asked to have checked before it was saved. */
+    checks: ModelConnection[];
   } = {
     models: opts.models ?? [],
     integrations: opts.integrations ?? [],
     engines: opts.engines ?? [],
+    checks: [],
   };
 
   await page.route('**/api/**', async (route) => {
@@ -266,12 +272,60 @@ async function seedRoutes(
       await route.fulfill(json({ success: true, data: state.engines }));
       return;
     }
-    const testMatch = path.match(/^\/api\/connections\/([^/]+)\/test$/);
-    if (testMatch && method === 'POST') {
+    // The check before a save is answered here, never by a real provider: a
+    // local stub that lists two models and records what it was asked.
+    if (path === '/api/connections/check' && method === 'POST') {
+      state.checks.push(request.postDataJSON() as ModelConnection);
       await route.fulfill(
         json({
           success: true,
-          data: { healthy: false, reason: MODEL_TEST_FAILURE_REASON },
+          data: {
+            status: 'passed',
+            checkedAt: new Date().toISOString(),
+            models: [
+              { id: 'stub-large', name: 'Stub Large' },
+              { id: 'stub-small', name: 'Stub Small' },
+            ],
+            modelCount: 2,
+            testMessage: 'not-sent',
+          },
+        }),
+      );
+      return;
+    }
+    const testMatch = path.match(/^\/api\/connections\/([^/]+)\/test$/);
+    if (testMatch && method === 'POST') {
+      // The seeded connection fails its test; a provider added in the journey
+      // answers its repeat check.
+      const seeded = testMatch[1] === 'oa-compat-1';
+      const tested = state.models.find((model) => model.id === testMatch[1]);
+      if (seeded && tested) {
+        // The check records what it saw, as the Station does: the page reads
+        // the saved record, so a refusal only shows once the record carries it.
+        const checkedAt = new Date().toISOString();
+        tested.lastCheckedAt = checkedAt;
+        tested.status = 'missing_prerequisites';
+        tested.readinessEvidence = {
+          evidenceVersion: 1,
+          level: 'discovered',
+          observedAt: checkedAt,
+          freshness: 'fresh',
+          summary: MODEL_TEST_FAILURE_REASON,
+          check: {
+            status: 'failed',
+            checkedAt,
+            reason: MODEL_TEST_FAILURE_REASON,
+            source: 'explicit-test',
+          },
+          smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        };
+      }
+      await route.fulfill(
+        json({
+          success: true,
+          data: seeded
+            ? { healthy: false, reason: MODEL_TEST_FAILURE_REASON }
+            : { healthy: true },
         }),
       );
       return;
@@ -279,35 +333,42 @@ async function seedRoutes(
 
     await route.fulfill(json({ success: true, data: [] }));
   });
+  await mockShellRecoveryStatus(page);
 
-  await page.route('**/integrations**', async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const method = request.method();
+  await page.route(
+    /\/(?:api\/)?integrations(?:\/[^/?#]+)?(?:\?.*)?$/,
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.replace(/^\/api(?=\/)/, '');
+      const method = request.method();
 
-    if (path === '/integrations' && method === 'GET') {
-      await route.fulfill(json({ success: true, data: state.integrations }));
-      return;
-    }
-    const idMatch = path.match(/^\/integrations\/([^/]+)$/);
-    if (idMatch && method === 'GET') {
-      const found = state.integrations.find(
-        (entry) => entry.id === decodeURIComponent(idMatch[1]),
-      );
-      if (!found) {
-        await route.fulfill(json({ success: false, error: 'Not found' }, 404));
+      if (path === '/integrations' && method === 'GET') {
+        await route.fulfill(json({ success: true, data: state.integrations }));
         return;
       }
-      await route.fulfill(json({ success: true, data: found }));
-      return;
-    }
+      const idMatch = path.match(/^\/integrations\/([^/]+)$/);
+      if (idMatch && method === 'GET') {
+        const found = state.integrations.find(
+          (entry) => entry.id === decodeURIComponent(idMatch[1]),
+        );
+        if (!found) {
+          await route.fulfill(
+            json({ success: false, error: 'Not found' }, 404),
+          );
+          return;
+        }
+        await route.fulfill(json({ success: true, data: found }));
+        return;
+      }
 
-    await route.fulfill(json({ success: true, data: [] }));
-  });
+      await route.fallback();
+    },
+  );
 
   await page.route('**/acp/**', async (route) => {
     await route.fulfill(json({ success: true, data: [] }));
   });
+  return state;
 }
 
 test.describe('Customize page', () => {
@@ -368,17 +429,23 @@ test.describe('Customize page', () => {
     }
   });
 
-  test('Computers is reachable from the landing and from its old section address', async ({
+  test('the landing leads to the Station page, not Computers, which stays reachable at its own address', async ({
     page,
   }) => {
     await page.goto('/customize');
-    await page
-      .locator('.customize-landing')
-      .getByRole('link', { name: 'Computers', exact: true })
-      .click();
-    await expect(page).toHaveURL(
-      (url) => url.pathname === '/connections/computers',
-    );
+    const landing = page.locator('.customize-landing');
+    await expect(
+      landing.getByRole('link', { name: 'Computers', exact: true }),
+    ).toHaveCount(0);
+    await landing.getByRole('link', { name: 'Station', exact: true }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/station');
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Station' })
+        .getByRole('link', { name: /^Devices with access\b/ }),
+    ).toBeVisible();
+    // The old addresses still open the screen the relay invites name.
+    await page.goto('/connections/computers');
     await expect(
       page.getByRole('heading', { name: 'Computers', level: 1, exact: true }),
     ).toBeVisible();
@@ -397,7 +464,7 @@ test.describe('Customize page', () => {
       ['/connections/providers', '/customize/providers', 'Providers'],
       ['/connections/engines', '/customize/engines', 'Engines'],
       ['/connections/acp', '/customize/engines', 'Engines'],
-      ['/connections/tools', '/customize/tools', 'Tools'],
+      ['/connections/tools', '/customize/tools', 'Tool servers'],
       ['/connections/knowledge', '/customize/knowledge', 'Knowledge'],
     ] as const) {
       await page.goto(legacy);
@@ -438,11 +505,20 @@ test.describe('Customize page', () => {
         await expect(
           page
             .getByRole('navigation', { name: 'Customize' })
-            .getByRole('link', { name: new RegExp(`^${section.title}\\b`) }),
+            .getByRole('link', {
+              name: new RegExp(
+                `^${section.navigationLabel ?? section.title}\\b`,
+              ),
+            }),
         ).toHaveAttribute('aria-current', 'page');
       }
 
       const actionButtons = page.locator('.page__actions').getByRole('button');
+      if (!section.addLabel) {
+        // A page with nothing to add draws no add control at all.
+        await expect(actionButtons).toHaveCount(0);
+        continue;
+      }
       await expect(actionButtons).toHaveCount(1);
       // The action is NAMED, not merely present — see SECTIONS above.
       await expect(
@@ -463,7 +539,7 @@ test.describe('Customize page', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/customize');
   });
 
-  test("the Add-provider picker offers OpenAI-Compatible, and testing an existing model connection renders the server's own failure sentence", async ({
+  test("the Add-provider catalogue checks a custom endpoint before saving it, and re-checking an existing model connection renders the server's own failure sentence", async ({
     page,
   }) => {
     const stub: ModelConnection = {
@@ -478,41 +554,65 @@ test.describe('Customize page', () => {
       prerequisites: [],
       lastCheckedAt: null,
     };
-    await seedRoutes(page, { models: [stub] });
+    const served = await seedRoutes(page, { models: [stub] });
     await page.goto('/customize/providers');
 
-    // Drive the real Add affordance: it opens the picker with the
-    // OpenAI-Compatible type genuinely reachable.
-    await page.getByRole('button', { name: 'Add model connection' }).click();
+    // Drive the real Add affordance: it opens the catalogue, where a custom
+    // endpoint is one choice.
+    await page.getByRole('button', { name: 'Add provider' }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/new$/);
     await expect(
-      page.getByRole('heading', { name: 'Add model connection' }),
+      page.getByRole('heading', { name: 'Add a provider' }),
     ).toBeVisible();
-    // The "More" group's entry, not the "OpenAI" preset — regex anchored
-    // to the start of the accessible name so it cannot match the preset.
-    await expect(
-      page.getByRole('button', { name: /^OpenAI-Compatible/ }),
-    ).toBeVisible();
+    await page
+      .getByRole('button', { name: 'Add a custom endpoint', exact: true })
+      .click();
 
-    // Drive the real Test affordance against the seeded connection.
-    await page.getByRole('button', { name: /Custom OpenAI/ }).click();
+    // The check is the first thing sent, and a save follows only its pass.
+    await page
+      .getByRole('textbox', { name: 'Address', exact: true })
+      .fill('http://127.0.0.1:8317/v1');
+    await page.getByLabel('Key', { exact: true }).fill('not-a-real-key');
+    expect(served.checks).toHaveLength(0);
+    await page.getByRole('button', { name: 'Check and add' }).click();
+    await expect(page.getByText(/Connected\. .* answered/)).toBeVisible();
+    expect(served.checks).toHaveLength(1);
+    expect(served.checks[0].config.baseUrl).toBe('http://127.0.0.1:8317/v1');
+    // The real persistence: the provider is in the saved list after the pass.
+    expect(served.models.map((model) => model.name)).toContain(
+      'Custom endpoint',
+    );
+
+    await page.goto('/customize/providers');
+
+    // Drive the provider's own re-check against the seeded connection. The
+    // check records its refusal on the saved record, which the page then reads:
+    // the provider's own words sit folded under Technical detail.
+    await page.getByRole('link', { name: /Custom OpenAI/ }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/oa-compat-1$/);
 
-    const testButton = page.getByRole('button', {
-      name: 'Test connection',
+    const retryCheck = page.getByRole('button', {
+      name: 'Retry check',
       exact: true,
     });
-    await expect(testButton).toBeVisible();
-    await testButton.click();
+    await expect(retryCheck).toBeVisible();
+    const rechecked = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          '/api/connections/oa-compat-1/test' &&
+        response.request().method() === 'POST',
+    );
+    await retryCheck.click();
+    await rechecked;
 
     // Assertion is on rendered UI text, not on the mocked response object.
-    await expect(
-      page.getByText('Connection failed', { exact: false }),
-    ).toBeVisible();
-    await expect(page.getByText(MODEL_TEST_FAILURE_REASON)).toBeVisible();
+    await page.getByRole('button', { name: /^Technical detail/ }).click();
+    await expect(page.locator('.provider-page__raw')).toContainText(
+      MODEL_TEST_FAILURE_REASON,
+    );
   });
 
-  test('a built-in tool server shows a Built in tag with no Delete; a user tool server keeps Delete', async ({
+  test('a built-in tool server has Turn off and an added tool server has Remove', async ({
     page,
   }) => {
     const builtin: Integration = {
@@ -522,6 +622,7 @@ test.describe('Customize page', () => {
       displayName: 'Station Docs',
       description: 'Built-in Station documentation search.',
       enabled: true,
+      transport: 'stdio',
     };
     const userServer: Integration = {
       id: 'browser-tools',
@@ -537,25 +638,43 @@ test.describe('Customize page', () => {
     await seedRoutes(page, { integrations: [builtin, userServer] });
 
     await page.goto('/customize/tools');
+    const open = async (name: string, slug: string) => {
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/customize/tools/${slug}$`));
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+    };
+    const moreActions = page.getByRole('button', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const actions = page.getByRole('menu', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const remove = actions.getByRole('menuitem', {
+      name: 'Remove',
+      exact: true,
+    });
+    const builtInTag = page
+      .getByRole('heading', { level: 1 })
+      .getByText('Built into Station', { exact: true });
 
-    await page.getByRole('button', { name: /Station Docs/ }).click();
-    await expect(page).toHaveURL(/\/customize\/tools\/station-docs$/);
-    const detailPanel = page.locator('.integration-editor-panel');
+    await open('Station Docs', 'station-docs');
+    await expect(builtInTag).toBeVisible();
+    await moreActions.click();
     await expect(
-      detailPanel.getByText('Built in', { exact: true }),
+      actions.getByRole('menuitem', { name: 'Turn off' }),
     ).toBeVisible();
-    await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toHaveCount(0);
+    await expect(remove).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(actions).toBeHidden();
 
-    await page.getByRole('button', { name: /Browser Tools/ }).click();
-    await expect(page).toHaveURL(/\/customize\/tools\/browser-tools$/);
-    await expect(
-      detailPanel.getByText('Built in', { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/customize\/tools$/);
+    await open('Browser Tools', 'browser-tools');
+    await expect(builtInTag).toHaveCount(0);
+    await moreActions.click();
+    await expect(remove).toBeVisible();
   });
 });
 
@@ -605,6 +724,10 @@ const RETIRED_HUB_WORDS = [
   'Developer services',
 ];
 
+function installedEngineGroup(page: Page) {
+  return page.getByRole('region', { name: /^Installed, sign-in not checked/ });
+}
+
 test.describe('Customize — Engines item', () => {
   test.beforeEach(async ({ page }) => {
     await seedRoutes(page, { engines: [...ENGINES] });
@@ -618,7 +741,7 @@ test.describe('Customize — Engines item', () => {
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
 
-    const rows = page.locator('.split-pane__item');
+    const rows = installedEngineGroup(page).locator('.page-row');
     await expect(rows).toHaveCount(ENGINES.length);
 
     for (const engine of ENGINES) {
@@ -638,7 +761,9 @@ test.describe('Customize — Engines item', () => {
     await expect(
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.split-pane__item').first()).toBeVisible();
+    await expect(
+      installedEngineGroup(page).locator('.page-row').first(),
+    ).toBeVisible();
 
     // The item's page only: the Customize list beside it names its siblings
     // (Providers among them), which is the first-release design's word.
@@ -691,10 +816,11 @@ test.describe('Customize items at 390x844', () => {
         .locator('.page__label')
         .getByRole('link', { name: 'Customize', exact: true });
       await expect(back).toBeVisible();
-      const backBox = (await back.boundingBox())!;
-      expect(backBox.height, `${label} way back`).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX - 0.001,
-      );
+      await expect
+        .poll(async () => (await back.boundingBox())?.height ?? 0, {
+          message: `${label} way back`,
+        })
+        .toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX - 0.001);
       await back.tap();
       await expect(page).toHaveURL((url) => address(url) === '/customize');
     }
@@ -714,6 +840,18 @@ test.describe('Customize items at 390x844', () => {
         }),
       ).toBeVisible();
 
+      if (!section.addLabel) {
+        // Knowledge has nothing to add: no button, and no sideways scroll.
+        await expect(page.getByRole('button', { name: /^Add\b/ })).toHaveCount(
+          0,
+        );
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        ).toBe(true);
+        continue;
+      }
       const add = page.getByRole('button', {
         name: section.addLabel,
         exact: true,
@@ -751,7 +889,7 @@ test.describe('Customize items at 390x844', () => {
     }
   });
 
-  test('the Add-provider picker opens and testing an existing model connection shows the server failure sentence at 390 too', async ({
+  test('the Add-provider catalogue opens and re-checking an existing model connection shows the server failure sentence at 390 too', async ({
     page,
   }) => {
     const stub: ModelConnection = {
@@ -769,25 +907,35 @@ test.describe('Customize items at 390x844', () => {
     await seedRoutes(page, { models: [stub] });
     await page.goto('/customize/providers');
 
-    await page.getByRole('button', { name: 'Add model connection' }).click();
+    await page.getByRole('button', { name: 'Add provider' }).click();
     await expect(
-      page.getByRole('button', { name: /^OpenAI-Compatible/ }),
+      page.getByRole('button', { name: 'Add a custom endpoint', exact: true }),
     ).toBeVisible();
 
-    // At 390 the list and the open picker occupy separate mobile sheets —
+    // At 390 the list and the open catalogue occupy separate mobile sheets —
     // return to the list before selecting the existing connection.
     await page.goto('/customize/providers');
-    await page.getByRole('button', { name: /Custom OpenAI/ }).click();
+    await page.getByRole('link', { name: /Custom OpenAI/ }).click();
     await expect(page).toHaveURL(/\/customize\/providers\/oa-compat-1$/);
 
-    const testButton = page.getByRole('button', {
-      name: 'Test connection',
+    const retryCheck = page.getByRole('button', {
+      name: 'Retry check',
       exact: true,
     });
-    await expect(testButton).toBeVisible();
-    await testButton.click();
+    await expect(retryCheck).toBeVisible();
+    const rechecked = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+          '/api/connections/oa-compat-1/test' &&
+        response.request().method() === 'POST',
+    );
+    await retryCheck.click();
+    await rechecked;
 
-    await expect(page.getByText(MODEL_TEST_FAILURE_REASON)).toBeVisible();
+    await page.getByRole('button', { name: /^Technical detail/ }).click();
+    await expect(page.locator('.provider-page__raw')).toContainText(
+      MODEL_TEST_FAILURE_REASON,
+    );
 
     const noHorizontalScroll = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -795,7 +943,9 @@ test.describe('Customize items at 390x844', () => {
     expect(noHorizontalScroll).toBe(true);
   });
 
-  test('a built-in tool server hides Delete at 390 too', async ({ page }) => {
+  test('a built-in tool server keeps Remove out of the menu at 390 too', async ({
+    page,
+  }) => {
     const builtin: Integration = {
       id: 'station-docs',
       kind: 'mcp',
@@ -806,16 +956,18 @@ test.describe('Customize items at 390x844', () => {
     };
     await seedRoutes(page, { integrations: [builtin] });
 
-    await page.goto('/customize/tools');
-    await page.getByRole('button', { name: /Station Docs/ }).click();
-
-    const detailPanel = page.locator('.integration-editor-panel');
+    await page.goto('/customize/tools/station-docs');
     await expect(
-      detailPanel.getByText('Built in', { exact: true }),
+      page.getByRole('heading', { name: /Station Docs/ }),
     ).toBeVisible();
+
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
     await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toHaveCount(0);
+      page.getByRole('menuitem', { name: 'Turn off' }),
+    ).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toHaveCount(0);
   });
 
   test('the Engines rows render at 390 with no horizontal document scroll', async ({
@@ -827,7 +979,7 @@ test.describe('Customize items at 390x844', () => {
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
 
-    const rows = page.locator('.split-pane__item');
+    const rows = installedEngineGroup(page).locator('.page-row');
     await expect(rows).toHaveCount(ENGINES.length);
 
     const noHorizontalScroll = await page.evaluate(
@@ -855,7 +1007,7 @@ test.describe('Customize items at 390x844', () => {
  * catalog" was `runtimeCatalogSourceLabel('none')` read out loud.
  */
 test.describe('Engines vocabulary', () => {
-  test('an engine is named, and its catalogue reads as a sentence', async ({
+  test('engine rows name an engine once and report known model counts', async ({
     page,
   }) => {
     await seedRoutes(page);
@@ -865,44 +1017,43 @@ test.describe('Engines vocabulary', () => {
         json({
           success: true,
           data: [
-            {
+            agentConnectionFixture({
               id: 'muse',
-              kind: 'agent',
               type: 'muse',
               name: 'Muse Code',
-              enabled: true,
-              status: 'ready',
-              capabilities: ['agent-runtime'],
-              config: { engineId: 'muse' },
-              prerequisites: [],
-              runtimeCatalog: { source: 'none' },
-            },
-            {
+              runtimeCatalog: { source: 'none', models: [], builtInModels: [] },
+            }),
+            agentConnectionFixture({
               id: 'claude',
-              kind: 'agent',
               type: 'claude',
               name: 'Claude Code',
-              enabled: true,
-              status: 'ready',
-              capabilities: ['agent-runtime'],
-              config: { engineId: 'claude' },
-              prerequisites: [],
-              runtimeCatalog: { source: 'live' },
-            },
+              runtimeCatalog: {
+                source: 'live',
+                models: [
+                  { id: 'opus', name: 'Opus', originalId: 'opus' },
+                  { id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' },
+                ],
+                builtInModels: [],
+              },
+            }),
           ],
         }),
       );
     });
 
     await page.goto('/customize/engines');
-    const list = page.locator('.split-pane__list');
-    await expect(list.getByText('Muse Code').first()).toBeVisible({
-      timeout: 15_000,
-    });
+    const list = installedEngineGroup(page);
+    const muse = list.locator('.page-row').filter({ hasText: 'Muse Code' });
+    const claude = list.locator('.page-row').filter({ hasText: 'Claude Code' });
+    await expect(
+      muse.getByRole('link', { name: 'Muse Code', exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(claude).toContainText('2 models');
+    await expect(muse).not.toContainText(/\d+ models?/);
     const listing = await list.innerText();
-    expect(listing).toContain('No model catalog');
-    expect(listing).toContain('Live model catalog');
     expect(listing).not.toContain('muse');
+    expect(listing).not.toContain('No model catalog');
+    expect(listing).not.toContain('Live model catalog');
     expect(listing).not.toContain('None catalog');
     // The row is already named; the subtitle must not repeat it.
     expect(listing.match(/Claude Code/g)?.length).toBe(1);

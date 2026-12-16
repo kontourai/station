@@ -1,0 +1,25 @@
+{
+  "revision": "c5c8aa48858707d5514413fe812e778e05762257",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared dock, attached-session and coding reply composer. ConversationBody still owns the reply surface and retains the existing conversation-bound Autopilot control. The separate Permission picker displays approval mode, and transport, policy and ownership boundaries were preserved.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared dock, attached-session and coding reply composer. ConversationBody still owns the reply surface and retains the existing conversation-bound Autopilot control. The separate Permission picker displays approval mode, and transport, policy and ownership boundaries were preserved.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the shared dock, attached-session and coding reply composer. ConversationBody still owns the reply surface and retains the existing conversation-bound Autopilot control. The separate Permission picker displays approval mode, and transport, policy and ownership boundaries were preserved.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the shared dock, attached-session and coding reply composer. ConversationBody still owns the reply surface and retains the existing conversation-bound Autopilot control. The separate Permission picker displays approval mode, and transport, policy and ownership boundaries were preserved.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared dock, attached-session and coding reply composer. ConversationBody still owns the reply surface and retains the existing conversation-bound Autopilot control. The separate Permission picker displays approval mode, and transport, policy and ownership boundaries were preserved.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the reply meta row and Run setup. The existing Autopilot trigger is visible for eligible replies and opens its duration menu. The separate Permissions chip reports and edits approval mode. The Home selection steps in the getting-started guide continue to apply.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the reply meta row and Run setup. The existing Autopilot trigger is visible for eligible replies and opens its duration menu. The separate Permissions chip reports and edits approval mode. The Home selection steps in the getting-started guide continue to apply.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the permission picker modes, managed ceiling and engine notes against delivery conformance. Home's Autopilot duration choices stay in the draft picker. The reply picker no longer carries the separate bound Autopilot control; permission delivery and policy still follow the existing adapter paths.","inputs":["src-ui/src/components/badges/ComposerModeSheet.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Home permission mode selection in the getting-started guide and composer design. The updated regression matches the full accessible name Ask first and continues to check that the first send carries the selected ask mode.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Home permission mode selection in the getting-started guide and composer design. The updated regression matches the full accessible name Ask first and continues to check that the first send carries the selected ask mode.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

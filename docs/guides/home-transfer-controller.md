@@ -1,8 +1,14 @@
 # Preparing a personal home-transfer controller
 
+For a personal Project's discussion channels, see [Mirror a Project room](#mirror-a-project-room).
+That preview can switch writers with a standby alone or with a third Station as a witness. Task rooms use the separate
+controller below.
+
 This integration preview binds explicitly paired Stations to real Task-room
-identities. It supports durable preparation and live binding checks. It does not
-move a home, activate a target, resume Agents, or enable hosted tenant sharing.
+identities. It supports durable preparation, live binding checks and an optional
+[sealed Task room replica](#copy-a-sealed-task-room). A second approval can
+open the verified target for new edits. Whole-home moves, Agent resumption and hosted tenant sharing
+remain outside this protocol.
 The [authority design](../design/channel-home-authority.md) owns the protocol and
 remaining execution requirements. The mounted owner is
 [`home-authority-routes.ts`](../../src-server/routes/environments/home-authority-routes.ts),
@@ -56,8 +62,8 @@ participant and for each direction:
 | --- | --- | --- |
 | Source participant credential | Controller | Source preparation and its own binding reads |
 | Target participant credential | Controller | Target operation and binding reads |
-| Controller outbound source credential | Source Station | Source room identity probe |
-| Controller outbound target credential | Target Station | Target room identity probe |
+| Controller outbound source credential | Source Station | Source identity and seal probes, approved export |
+| Controller outbound target credential | Target Station | Target identity and seal probes, approved import |
 
 A controller-issued participant ID is different from the device ID the remote
 Station assigned to the controller. Record which issuer owns each ID. Ordinary
@@ -156,7 +162,7 @@ path does not create that seal. After a separate owner action closes the source
 and its state is restored, the controller reads the closing seals from both
 expected endpoints, verifies the exact identities/nonce/tuple/digest, and may
 commit the metadata decision. HTTP 200 `decision-committed` still has both
-execution flags false. The copied target stays sealed and cannot execute.
+execution flags false. This step leaves the copied target sealed.
 
 The remote read-only endpoint is
 `POST /api/home-authority/rooms/:taskId/seal-observation`. Its body contains
@@ -169,8 +175,9 @@ operation ID, not by assuming rollback. A committed replay uses the stored
 decision and current controller-side participant grants; it does not require
 the source or its outbound peer record to remain available.
 
-No raw closure/readiness submission, remote source-close command, target
-activation or Agent launch endpoint is enabled.
+Use the separate replica action below to close and copy a room. The controller
+checks both Stations itself. Only the activation step opens the target for
+writing. None of these operations launches an Agent.
 
 Revoked participants, removed/changed peer records, failed remote authentication,
 wrong identities and corrupt storage prevent a successful binding result. Missing
@@ -178,6 +185,88 @@ records use 404, denied caller authority 403, conflicting identity/mapping 409,
 and unavailable storage/transport 503. A failed remote credential can appear as
 unavailable transport to the controller; never interpret it as permission to use
 another endpoint or start execution.
+
+## Copy a sealed Task room
+
+> **Use disposable Tasks for this preview.** Source approval lets the specified
+> paired controller close this room permanently and read its contents. After
+> closure, writes, Task memory updates and new bound executions stay fenced,
+> even if delivery fails. Both Stations can read the copied room after import.
+> Only the target can become writable. Keep all three Stations and their
+> credentials intact until you have confirmed the result.
+
+1. Enable **Station Fleet** on all three personal Stations. Register HTTPS peer
+   addresses. HTTP replication is restricted to loopback. Use a trusted controller
+   because it relays the room contents in memory.
+2. Prepare the transfer above. Both Stations need the same Project ID, Project
+   slug and Task ID. Match title, description, priority and status (`todo` or
+   `ready`). Use a standalone Task with no dispatch, Agent, skill, tracker,
+   links, parent, child or work chat. Open the source room first. Keep the
+   target empty and idle. Check the operation, channel and both home references.
+3. As each Station's **local operator**, send
+   `POST /api/home-authority/rooms/:taskId/replica-approval` to that Station.
+   Replace the example values below. On the target, use role `target` and the
+   device ID the **target** issued to the controller.
+
+   ```json
+   {
+     "operationId": "<prepared operation ID>",
+     "channelId": "<prepared channel ID>",
+     "sourceHomeRef": "paired:<controller-issued source participant ID>",
+     "targetHomeRef": "paired:<controller-issued target participant ID>",
+     "deviceId": "<source-issued controller device ID>",
+     "role": "source"
+   }
+   ```
+
+   Each Task has one approval lasting five minutes in the current process.
+   A replacement supersedes it. Send the same fields with role `revoke` to
+   withdraw it. Restart requires fresh approval. Revocation cannot undo a seal.
+4. With the **source participant** credential, send `{}` to the controller's
+   `POST /api/home-authority/transfers/:operationId/replicate`. The controller
+   checks both sides, reserves the target and closes the source. It relays
+   the archive to the target and verifies the two durable seals. Ordinary `/advance` never starts a
+   copy, even while approvals exist.
+
+| Result | Action |
+| --- | --- |
+| HTTP 200 `decision-committed` | Read the sealed target. Both execution flags remain false. |
+| HTTP 202 `pending` | Resolve outstanding execution, publication, admission or connectivity and retry the same operation. |
+| HTTP 409 `conflict` | Check the enrolled identities, target contents and seal. The importer refuses to overwrite an existing room. |
+| Lost response or HTTP 503 | Inspect the stored operation, check preview settings, pairings, approval expiry and peer connectivity. Retry with the original ID. A lost response can follow a durable seal or import. |
+
+The [room archive](../../src-server/services/orchestration/project-task-room-replica.ts)
+holds up to 2 MiB including encoded files. Use the same build on all three Stations.
+
+| Travels with the Task | Stays local | Blocks transfer |
+| --- | --- | --- |
+| Retained messages, posted attachments and send receipts | Unposted uploads and drafts | Missing files or an oversized archive |
+| Working documents, edit receipts, retained revision history and save order | Live cursors and local workspace paths | Pending saves, claimed publications and Station-signed evidence |
+| Task summary, records, Brief answers and settled acknowledgements | Credentials, Sessions and provider state | Pending execution, notification delivery, automation and Learning records with local effects |
+
+### Start writing on the target
+
+1. Inspect the copy and confirm the controller says `decision-committed`.
+   Leave the original Station online. Copy approval alone keeps both sides sealed.
+2. On the target, repeat the operator approval above with role `activate`.
+   Keep the same Task, controller device and four transfer fields.
+3. Within five minutes, use the source participant credential to send `{}` to
+   `POST /api/home-authority/transfers/:operationId/activate` on the controller.
+   Check for HTTP 200 with `value.roomActivated: true`. Open the target Task,
+   read the last message and send the next one there.
+4. If the reply is lost, renew approval if needed and repeat the same request.
+   Activation checks the current owner and the original source seal again.
+   A retry preserves later messages. A failed response can follow a successful
+   write. Never start a second transfer to resolve an uncertain one.
+
+The source stays read-only across restart. A crash during the move can leave
+Task details locked until the same operation completes. The target reservation
+survives a failed export or import and never expires automatically. If the
+source changed after inspection, resolve the conflict on the source and retry
+the same operation. A change that cannot be reversed can strand the reservation. Keep the original
+data and never restore an old home into service. This one-way preview cannot
+move the Task again or resume a provider Session. Both execution flags stay
+false. Start any new work separately under the target's own permissions.
 
 ## Private admission journal
 
@@ -317,8 +406,7 @@ both are always false; a refusal carries only its `kind` and has no such
 flags, so it is not a place those flags could be true. A malformed body is
 refused with 400 before this route's control-session authority runs, so a payload that can never
 succeed is distinguishable from a 409 the caller can act on. There is no
-admission begin/finish endpoint, room writer, Agent launch or target
-activation yet.
+admission begin/finish endpoint or Agent launch in the control-session API.
 
 ## Private room-write adapter
 
@@ -335,7 +423,7 @@ The owning `plannedHomeControlRoomWriteAdmissionId` helper defines that mapping.
 Receipt-verifier adapters must verify this mapping against the actual retained
 proposal and intent digest; the controller admission ID is not the room's raw
 proposal ID. No network transport or production bootstrap installs this adapter
-yet. Target activation and provider execution still require their own owners.
+yet. The activation procedure above runs independently of this adapter.
 
 ## Private operator receipt reconciliation
 
@@ -396,7 +484,242 @@ npm run test:focused -- \
 ```
 
 These tests use disposable pairing registries, external SQLite and authenticated
-HTTP fixtures. Runtime tests separately use real persisted TaskGraph scope and
+HTTP fixtures. The replica test copies a real message and document between
+separate databases, rejects a corrupt import and verifies both seals after
+reopen. It also tests a lost activation response and a subsequent write on the target. Runtime identity tests separately use persisted TaskGraph scope and
 the production principal composition, asserting no room-history effects. They
 do not establish a real cloud deployment, hardware attestation, unique physical
-hosts, live Agent continuation, or target activation.
+hosts or live Agent continuation.
+
+## Mirror a Project room
+
+For a phone and laptop, sign in to **one Station** from both. It owns the
+room, orders messages and keeps history. No second server is needed.
+
+For a planned change of computer, use **Keep a copy** on a disposable personal
+Project with the **Station Fleet** preview. Sends complete on the current
+Station. The other Station can sleep. Only **Move room** changes where people
+write. The destination never opens the copy just because the source disappears.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant L as Laptop
+  participant S as Studio
+  C->>L: Send message
+  L-->>C: Saved locally
+  opt Studio is reachable
+    L->>S: Copy changed channels together
+    S-->>L: Copy verified
+  end
+  C->>L: Confirm move
+  L->>S: Check the latest copy
+  S-->>L: Exact version saved
+  L->>L: Stop writes if unchanged
+  L->>S: Open this version
+  S-->>C: Continue here
+```
+
+### Start from the Project room
+
+[Pair the servers](#set-up-the-pair) first. A saved sign-in on your device
+alone cannot copy a discussion. Use the desktop connected to its own server
+on each computer or [the operator API](../reference/api.md).
+
+| On Studio · destination | On Laptop · current home |
+| --- | --- |
+| **Receive a copy** → **Laptop** → **Allow for 5 minutes** | |
+| | **Keep a copy** → **Studio** → **Check destination** |
+| | Check the arrow points to Studio. Select **Start copying**. |
+| **Copy ready** | Send a message. Check the copy time after Studio reconnects. |
+
+**Cancel approval** releases the empty room. If approval expires before the
+first copy starts, allow the same source again. Station checks for changes
+every ten seconds. Linked files, unfinished Agent requests or a snapshot over
+1 MiB can block the copy. Local messages still save. The version and time
+show the last confirmed copy, which may be behind.
+
+**Ready to switch?** Bring both Stations online. On Laptop choose **Move room**
+→ **Confirm move**. A failed final copy leaves Laptop writable. After Laptop
+seals its history, only Studio can accept new writes. If the reply goes missing,
+keep both Stations and their original storage intact. They retry the same
+move. Check for **Active here** on Studio before sending there. There is no
+automatic switch back. If Laptop is lost before the move, recover Laptop.
+A passive copy cannot replace a backup.
+
+The servers generate the key and install one private configuration per home.
+Keep the hidden sibling directory `.station-project-room-<hash>` beside each
+home on persistent local storage. The server user needs permission to create
+it. Never share or move it with a copied home. Disabling the preview pauses
+copying and cannot undo a completed move.
+
+### Set up the pair
+
+1. Use two personal POSIX Stations on the same build with distinct homes,
+   Station identities and local disks. Keep hosted tenancy, accounts and
+   Project sharing off. Enable **Station Fleet** in Feature Previews on both.
+   This path uses no third controller or external authority database.
+2. Use the same portable Project on both Stations. Check the portable `id`
+   in each Project's `manifest.json`. Open the source room. Leave the target room **unopened
+   and empty**. Check the source has no linked files or unsettled Agent
+   requests. All channels together must fit in a 1 MiB snapshot.
+3. On the target, issue a dedicated `home:transfer` pairing to the source.
+   Follow [Register outbound peers](#register-outbound-peers) on the source.
+   Use the target's environment ID and bare HTTPS origin. Plain HTTP is
+   limited to IP loopback for tests. The target's paired device ID identifies
+   this grant. Record both environment IDs from `/.well-known/station/v1`.
+   Use a test pair with no other outbound credential for that target, since
+   the peer store has one slot per Station.
+
+For two Stations, [continue in the Project room](#start-from-the-project-room).
+For automatic failover, choose the separate manual configuration below
+**before** enrolling. Never switch protocols on an enrolled pair.
+
+### Manual enrollment
+
+**Advanced automatic failover only.** Use this when the loss of a source
+must allow a new writer without a planned move. Each send then needs an
+independent vote to prevent two writers during a network partition.
+
+| Setup | Required for writes | If the source fails |
+| --- | --- | --- |
+| Automatic failover | Source and standby | A synchronized standby can take over after 90 seconds |
+| Independent witness | Source and witness | The standby needs the witness and the latest confirmed copy |
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as Source
+  participant T as Standby
+  C->>S: Send message
+  S->>T: Reserve next write
+  T-->>S: Durable grant
+  S->>S: Commit once
+  S->>T: Publish all channels with grant
+  T-->>S: Verified copy saved
+  S-->>C: Message confirmed
+  Note over T: After 90 seconds without contact
+  alt No outstanding grant
+    T->>T: Activate verified copy
+    C->>T: Continue on this Station
+  else Write unresolved
+    T->>T: Wait for original source to recover
+  end
+```
+
+1. Record each local `id` from its `project.json`.
+   Generate a fresh UUID and a random 32-byte key for this pair. Store the
+   following JSON under a private, owner-only directory **outside both homes**
+   on each server. Use mode `0700` for the directory and `0600` for the file.
+   Replace each placeholder. Only `slug` can differ between copies. Never
+   use the pairing credential as the key or include either secret in a Project.
+
+```json
+{
+  "slug": "<local-project-slug>",
+  "deviceId": "<target-issued-device-id>",
+  "targetOrigin": "https://standby.example.test",
+  "secret": "<64 lowercase hex characters>",
+  "transfer": {
+    "operationId": "<fresh UUID>",
+    "sourceStationId": "<source environment ID>",
+    "targetStationId": "<target environment ID>",
+    "portableProjectId": "<shared portable ID>",
+    "sourceLocalProjectId": "<source local ID>",
+    "targetLocalProjectId": "<target local ID>"
+  }
+}
+```
+
+2. Set `STATION_PROJECT_ROOM_MIRROR` to the absolute path of that server's
+   file. Restart the standby first and then the source. Each supports one
+   configured Project. On each server, use its operator credential to read
+   `GET /api/home-authority/project-rooms/status`. Wait for `ready` with
+   the same `version` and a recent `updatedAt` on both sides. Send a message
+   on the source, then check that both versions advance together.
+
+### Optional independent witness
+
+Use a third personal POSIX Station on a separate failure domain. Enable
+Station Fleet there. Give the source and standby separate `home:transfer`
+grants on the witness, then register its HTTPS origin and the corresponding
+credential on each peer. Keep the original direct pairing for content.
+
+On the witness, create a private configuration file as above. Use the exact
+same `transfer` object as the pair and one additional top-level field named
+`witness`. Its value looks like this.
+
+```json
+{
+  "stationId": "<witness environment ID>",
+  "origin": "https://witness.example.test",
+  "sourceDeviceId": "<witness grant to source>",
+  "targetDeviceId": "<witness grant to standby>"
+}
+```
+
+Start the witness with `STATION_PROJECT_ROOM_MIRROR` pointing to its file.
+Station creates a private `.sqlite` journal and a `.key` file beside it.
+Add that same `witness` object to each peer configuration, with an extra
+`secret` field inside the object containing the key file's value. Transfer it
+privately. Keep it separate from the direct pair secret. Start the standby,
+then the source. Do not change the witness on an enrolled pair.
+
+The witness records a digest, version and outstanding write, without room
+contents. It serializes grants and promotion. If the standby disconnects,
+writes can continue. Check `standbyVersion` against `version` on the source.
+A lower value means the standby is behind and cannot take over. Reconnect
+the standby and wait for a checkpoint. If the source disappears before then,
+restore the same source. If the witness goes offline, recover its original
+journal before attempting writes or takeover. Never replace it with a fresh
+database.
+
+### Check a takeover
+
+| Status | Action |
+| --- | --- |
+| `waiting` or `arming` | Confirm pairing, preview, matching identities and empty target. The standby cannot take over yet. |
+| `ready` | The source contacts the standby every 10 seconds. To exercise takeover, stop the source after both copies agree. |
+| `granted` or `settling` | The write may have committed. Restore the original source and link so Station can republish the actual stored history. Retry an uncertain send with the same intent on the original Station. |
+| `promoting` | The decision is durable. Restore the same standby if interrupted. |
+| `active` | Open the target Station and its Project. Check the last message and send the next one there. The source can still show stale history and cannot write. |
+
+After 90 seconds without contact the standby can promote on its next check
+only with a verified snapshot and no open grant. A network partition, sleep,
+preview change or clock jump can trigger a switch. Preview disablement or
+revocation on the standby stops automatic promotion. A failed check sets
+`lastAttemptFailed` on that server. Inspect both statuses before retrying.
+A version counts completed write attempts, including duplicate sends.
+
+Do not copy, restore, rename or replace a live database or enrollment file.
+The fence binds the database to the host, location and file identity.
+Keep the source intact if a grant remains outstanding. Loss of that source
+can leave the room read-only indefinitely. With two Stations alone, loss of the standby blocks writes
+on the source. There is no force-promote endpoint.
+
+Channels, messages, edits, reactions, notes and send receipts travel together.
+The mirror refuses file links, new Agent requests and changes that would
+exceed its budget. Presence, local access, unread markers, workspaces, provider
+Sessions and credentials stay local. Accounts and actors retain their original identifiers.
+
+### Follow a room on this device
+
+Save a direct sign-in to the standby and enable **Paired Station chats** on
+the source. Setup records the destination slug. For manual enrollment with
+different slugs, set `targetSlug` in the source file. Open the full room and
+select **Follow move** (**Follow takeover** for automatic failover). While
+that room stays open, Station checks the saved destination every 15 seconds. It
+keeps the channel and thread when the verified copy becomes active. It pauses
+while you edit or a send is pending. Drafts and pending sends stay on their
+original Station. Turn off the switch to cancel.
+
+Use **Connect** to add the missing sign-in or **Manage stations** to resolve
+duplicate sign-ins. If the original Station is already offline when you open
+the app, select the standby yourself and
+check its status. There is no automatic switch back.
+
+The [setup tests](../../src-server/runtime/routes/__tests__/project-room-setup.test.ts),
+[HTTP tests](../../src-server/runtime/routes/__tests__/project-room-continuity.test.ts)
+and [process test](../../src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts)
+exercise isolated homes on loopback. They do not certify a two-machine
+installation or provide a general backup procedure.

@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Reviewed both docs:truth:gate mentions, a historical failure count and the required-evidence sentence. One more lane changes neither, and the new script adds no code-quality finding.","inputs":["docs/guides/code-quality.md","package.json#/scripts","scripts/docs-truth-gate-aggregate.mjs"]}
+  ]
+}

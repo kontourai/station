@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Edited for slice 1.10b: the engine setup handoff paragraph no longer says the owner-only setup read sits behind a preview; the rest of the section is unchanged.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter.ts","src-server/routes/connections/acp.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/terminal/shell-host.ts","src-server/services/terminal/terminal-sessions.ts"]}
+  ]
+}

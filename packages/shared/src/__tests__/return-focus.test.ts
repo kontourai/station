@@ -15,8 +15,13 @@
  * Chromium where `.focus()` on a hidden node is the no-op that produced
  * station#1126's `activeElement = BODY` in the first place.
  */
-import { afterEach, describe, expect, test } from 'vitest';
-import { applyReturnFocus, captureReturnFocus } from '../return-focus';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  applyReturnFocus,
+  captureReturnFocus,
+  handleSurfaceKey,
+  tabStops,
+} from '../return-focus';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -229,5 +234,95 @@ describe('applyReturnFocus — the tabindex it writes', () => {
 
     expect(document.activeElement).toBe(trigger);
     expect(trigger.hasAttribute('tabindex')).toBe(false);
+  });
+});
+
+describe('tabStops', () => {
+  test('leaves out controls inside an inert, hidden or aria-hidden branch of the container, and keeps the rest', () => {
+    const root = mount(`
+      <div id="dialog">
+        <button id="a">a</button>
+        <div inert><button id="inert">x</button></div>
+        <div hidden><button id="hidden">x</button></div>
+        <div aria-hidden="true"><button id="aria">x</button></div>
+        <fieldset disabled><input id="fieldset" /></fieldset>
+        <button id="b">b</button>
+      </div>
+    `);
+    expect(tabStops(root).map((element) => element.id)).toEqual(['a', 'b']);
+  });
+
+  test('a container that is itself inside an aria-hidden tree still has stops', () => {
+    document.body.innerHTML =
+      '<div aria-hidden="true"><div id="dialog"><button id="a">a</button></div></div>';
+    const dialog = document.querySelector<HTMLElement>('#dialog');
+    expect(tabStops(dialog).map((element) => element.id)).toEqual(['a']);
+  });
+});
+
+describe('handleSurfaceKey', () => {
+  const key = (name: string, shiftKey = false, defaultPrevented = false) => ({
+    key: name,
+    shiftKey,
+    defaultPrevented,
+    preventDefault: vi.fn(),
+  });
+
+  test('Escape dismisses once and is marked handled', () => {
+    const container = mount('<div><button>a</button></div>');
+    const onEscape = vi.fn();
+    const event = key('Escape');
+    expect(handleSurfaceKey(event, { container, onEscape })).toBe(true);
+    expect(onEscape).toHaveBeenCalledOnce();
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+  });
+
+  test('an Escape something already handled does not dismiss', () => {
+    const container = mount('<div><button>a</button></div>');
+    const onEscape = vi.fn();
+    expect(
+      handleSurfaceKey(key('Escape', false, true), { container, onEscape }),
+    ).toBe(false);
+    expect(onEscape).not.toHaveBeenCalled();
+  });
+
+  test('Tab on the last stop wraps to the first, Shift+Tab on the first wraps to the last', () => {
+    const container = mount(
+      '<div><button id="first">1</button><button id="last">2</button></div>',
+    );
+    const first = container.querySelector<HTMLElement>('#first')!;
+    const last = container.querySelector<HTMLElement>('#last')!;
+    last.focus();
+    expect(handleSurfaceKey(key('Tab'), { container })).toBe(true);
+    expect(document.activeElement).toBe(first);
+    expect(handleSurfaceKey(key('Tab', true), { container })).toBe(true);
+    expect(document.activeElement).toBe(last);
+  });
+
+  test('Tab between stops is left to the browser', () => {
+    const container = mount(
+      '<div><button id="a">1</button><button id="b">2</button><button id="c">3</button></div>',
+    );
+    container.querySelector<HTMLElement>('#b')!.focus();
+    const event = key('Tab');
+    expect(handleSurfaceKey(event, { container })).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+});
+
+describe('when the whole chain is gone', () => {
+  test('focus goes to the nearest landmark, never to body', () => {
+    document.body.innerHTML =
+      '<main id="main"><section><div id="row"><button id="trigger" type="button">Open</button></div></section></main>';
+    const trigger = document.querySelector<HTMLElement>('#trigger')!;
+    const chain = captureReturnFocus(trigger);
+    // The region the opener lived in is replaced outright.
+    document.querySelector('section')!.remove();
+    expect(document.activeElement).toBe(document.body);
+
+    applyReturnFocus(chain);
+
+    expect(document.activeElement).toBe(document.querySelector('#main'));
+    expect(document.activeElement).not.toBe(document.body);
   });
 });

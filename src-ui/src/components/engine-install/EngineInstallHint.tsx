@@ -1,8 +1,10 @@
 /**
  * How to install an engine Station did not find, on the computer Station runs
  * on. The recipe is the server's projection for the host's platform
- * (`hostInstall`); Station only shows it and never runs it. On a paired
- * device the command moves into `HostAction`'s guidance, which names the host.
+ * (`hostInstall`); this hint only shows it. The Station operator can run a
+ * reviewed recipe from the engine page (`EngineInstallTerminal`); anyone else
+ * gets the command to copy. On a paired device the command moves into
+ * `HostAction`'s guidance, which names the host.
  */
 
 import type { ACPEngineInstallRecipe } from '@kontourai/station-contracts/acp';

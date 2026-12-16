@@ -7,6 +7,7 @@ import type { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { NodePtyAdapter } from '../../adapters/node-pty-adapter.js';
 import {
+  assertEngineConnectionRegistrable,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
   unregisterEngineConnection,
@@ -153,7 +154,11 @@ export function createRuntimeServiceBundle(
 ) {
   const storageAdapter =
     factories.createStorageAdapter?.(context.projectHomeDir) ??
-    new FileStorageAdapter(context.configLoader.getProjectHomeDir());
+    new FileStorageAdapter(
+      context.configLoader.getProjectHomeDir(),
+      undefined,
+      context.orchestrationEventStore.sharedComputeGenerations(),
+    );
   const agentPluginLoader = context.agentPluginLoader;
   let connectionService: ConnectionService | undefined;
   // The default ConnectionService owns this monitor and disposes it with the
@@ -408,6 +413,12 @@ export function createRuntimeServiceBundle(
       context.eventBus,
     ) ??
     new ACPManager(context.logger, acpManagedWorkspaceHome, context.eventBus);
+  // The periodic probe round reads the live ACP switch each tick.
+  acpBridge.setSwitchReader?.(
+    async () =>
+      (await context.configLoader.loadAppConfig()).agentConnections?.acp
+        ?.enabled !== false,
+  );
 
   connectionService = factories.createConnectionService
     ? factories.createConnectionService(
@@ -440,6 +451,8 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          assertRegistrable: (id: EngineConnectionId) =>
+            assertEngineConnectionRegistrable(context.configLoader, id),
         },
       )
     : new ConnectionService(
@@ -471,12 +484,25 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          assertRegistrable: (id: EngineConnectionId) =>
+            assertEngineConnectionRegistrable(context.configLoader, id),
         },
       );
 
   if (!connectionService) {
     throw new Error('Connection service factory did not return a service.');
   }
+  // Every writer of an engine's proxy route (the connection route, the app
+  // config route behind `station config set` and Station Control's
+  // `update_config`) reaches the config loader, so the proxy is asked for the
+  // engine's format there, once, for whichever writer it was.
+  const routeGuardedService = connectionService;
+  context.configLoader.setAppConfigWriteGuard?.((before, after) =>
+    routeGuardedService.assertEngineRoutesAnswer(
+      before.agentConnections,
+      after.agentConnections,
+    ),
+  );
 
   const feedbackService =
     factories.createFeedbackService?.(context.projectHomeDir) ??

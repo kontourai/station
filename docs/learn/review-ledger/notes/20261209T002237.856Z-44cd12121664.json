@@ -1,0 +1,73 @@
+{
+  "revision": "6e04ae6756cfe1c7e88d8cc04d72d7988ce861cf",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the changed foreground sender against this historical decision. The new caller observes an accepted response from the existing orchestration route.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the dock draft into the shared Model picker, local tab creation and the foreground sender. The new sequence lives with the dock and uses the established transport and outbox.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the foreground response path against the bridge design. The added callback receives the existing execution response and carries no rendering instruction.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the preview offer, the model choices, the ordered starts and the refusal notices through the dock. The isolated scripted run produced two worktrees and confirmed the Add model control is hidden in a shared Project and with the preview off.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat-start/StartPickerMenus.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useNewChatSelectionModel.ts","src-ui/src/components/chat-dock/severalModelStart.ts","src-ui/src/__tests__/ChatDockSeveralModelStart.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the New chat draft's setup and sign-in branches. The new model picker is available for local worktree starts outside those branches.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the accepted response callback after the existing outbox settlement. Unconfirmed delivery still uses the existing lookup, and the sequence needs the first worktree response to proceed.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the dock's tab creation and pane scope. A later start creates an ordinary chat tab without creating a pane relationship or moving focus.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked draft settlement and the first tab's focus transfer in the dock. The follow-on tabs use the same Project scope with activation disabled.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the per-tab Permissions carry through the existing foreground sender. The added response callback leaves the default precedence and recorded decision in their existing owners.","inputs":["docs/design/settings-architecture.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the dock action's activation option and the preview's local-only placement. The existing paired-Station start and send transport own their connections as before.","inputs":["docs/design/station-connection.md","src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the new Settings table row against the preview catalog. It covers ordinary chat starts. The isolated repair preview remains described by its own row and guide.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the change to the foreground response path. It reports acceptance to the new caller after the existing sender has handled command and transport results.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the registry's constructor-owned UI preview, the disabled catalog default and the dock's live preview recheck before opening another chat.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the existing StartComposer surface entry and the live 390 and 1440 pixel crops. Added chips use the composer fieldset and its 44 pixel remove controls.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the changed responsive surface entry and live captures of the composer in light and dark. The new controls use kit tokens and the same theme owner.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the responsive surface entry against the unchanged foreground route. Its new controls all dispatch ordinary chats through that route.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the model row, wrapping fieldset and reusable remove control against the shared composer and kit tokens. Inspected live light and dark crops.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the additional catalog entry against this historical campaign. The new preview governs the dock composer and does not change the campaign's placement claims.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the dock's shared start arguments and worktree response gate against the existing orchestration route. This change uses the existing request and response shapes.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the composer against the Project override and Station default for workspace isolation. The user setting keeps its existing precedence through the shared resolver.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the UI's receipt observer. It reads the existing Project workspace isolation field through the published foreground response type.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked local tab key allocation and the app's receipt observer against the SDK entry points. These changes belong to the application and use the current SDK response type.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useActiveChatSessionLifecycle.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked that separate local chat identities become separate conversation keys on the existing Session start route. The route still supplies the worktree receipt.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the visual skill eligibility exclusion and the foreground callback placement. Visual skills still use their existing first-send preparation and activation.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the changed lifecycle hook against the shipped documentation interface. The local ID allocator keeps a single chat's base key and adds a suffix for collisions.","inputs":["docs/reference/station-docs.md","src-ui/src/hooks/useActiveChatSessionLifecycle.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked how the ordered start opens ordinary chats for one Agent. Each chat retains its own identity and the usual Project and Session relationships.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the added instructions through the live Agent and Model picker. Two scripted chats received separate worktrees, and the first chat stayed selected.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useActiveChatSessionLifecycle.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock's connection to Project composer drafts. Multi-start is offered only for eligible Project worktree starts, and board draft handoff keeps its current entry point.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the new Feature Preview table row with the registry, the worktree offer rule, the model cap and the separate engine cost note.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the UI lifecycle and sender edits against the SDK boundary. The new dock calls the session-addressed sender and reads the existing SDK receipt.","inputs":["packages/sdk/README.md","src-ui/src/hooks/useActiveChatSessionLifecycle.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Opened the historical before capture. It shows a draft without a Project, where this preview has no controls.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Opened the historical after capture. It shows a draft without a Project, where this preview has no controls.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.css","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Opened the historical Project page before capture. The new control belongs to the chat dock's worktree draft.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Opened the historical Project page after capture. That inline composer uses the ordinary Start control and is outside this preview.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

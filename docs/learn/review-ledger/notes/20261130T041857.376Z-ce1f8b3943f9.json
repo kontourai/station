@@ -1,0 +1,7 @@
+{
+  "revision": "b0abeac5410a3aa228db2258b2dc89d7eaf0d1a6",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Rechecked the banner mention (the Customize list renders in the left list pane): round 2 changes a link and tap areas inside the landing, not the skeleton or list pane.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

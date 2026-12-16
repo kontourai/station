@@ -45,7 +45,7 @@ plumbing-debt slice (#6).
 
 **Some fields have since moved.** `knowledgeStores` was
 `userFacing: false` with no Settings row for a time; it is user-facing again
-as **Past conversations in Knowledge** in the My knowledge store card
+as **Past conversations in Knowledge** in the Your knowledge card
 (catalog id `knowledge-conversation-history`). Personal startup reads it to
 register the read-only `root:conversations` Knowledge root. Ordinary
 Knowledge routes do not depend on it, and disabling it does not remove an
@@ -71,8 +71,8 @@ retain their normal ownership and upgrade behavior. See
 ## Settings presentation
 
 The current [topic navigation](../../src-ui/src/views/settings/settings-pages.ts)
-keeps General, Appearance, Chat, Notifications & voice, Keyboard shortcuts,
-Devices, Privacy & sharing, My knowledge, and Advanced in one Settings surface.
+keeps General, Appearance, Chat and voice, Notifications, Keyboard shortcuts,
+Devices, Privacy & sharing, Your knowledge, and Advanced in one Settings surface.
 Storage scope remains separate from those topics.
 
 [Settings styles](../../src-ui/src/views/SettingsView.css) use the shared UI
@@ -97,7 +97,7 @@ and compact switch sit beneath them.
 
 ## Experimental project tools
 
-Advanced → Developer tools reveals independent Flow delivery, Veritas readiness,
+Advanced → Developer tools reveals independent Account and usage, Flow delivery, Veritas readiness,
 Trust, Swipe actions, Station routes, Station updates, and Inbox row actions
 preview switches. Each starts off on this device and needs its own opt-in.
 Disabling Developer tools withdraws previews
@@ -139,16 +139,41 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Answer width** offers Comfortable, Wide (default)
-and Full width. It changes assistant answers only; phone answers use the
-available width. The shared device-setting key `chatAnswerWidth` supplies the
-legacy/default value and participates in account preferences.
+**Appearance → Display → Answer width** offers Narrow, Wide (default)
+and Full. Narrow retains the stored value `comfortable`. This preference
+changes assistant answers only. Phone answers use the available width.
+The shared device-setting key `chatAnswerWidth` supplies the legacy/default
+value and participates in account preferences.
 
-**Appearance → Display** offers Density (Comfortable, the 13px
-default, or Compact, the earlier 12px sizes) and Motion (System, the default,
-or Reduced). The device-setting keys `density` and `motion` are account
+**Display** also offers Mode, Density (Comfortable by default or Compact
+for smaller text and tighter spacing) and Motion (System by default or
+Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+
+**Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
+and Code font. Settings → Appearance offers the same Text size control
+directly, including in search results. Unlike Density, the device-setting keys `textSize`,
+`interfaceFont` and `codeFont` have `scope: 'device'`: they are not account
+preferences, are never written to a Station, and are read at first paint from
+the device envelope itself rather than the appearance cache. A font installed
+on one device is not assumed on another, and nothing here needs server state
+([theming](../guides/theming.md#text-size-and-fonts)).
+
+The Customize items a person pinned to the sidebar (`customizePins`, an ordered list
+of item ids) are an account preference with no Settings row: the Customize page's
+cards and the sidebar's pinned rows own them. Like the send-mode default, they sit in
+a sibling file (`.sidebar`) so an older server, which parses the main file strictly,
+never opens the key. The list is never written whole: a change is one operation
+(`customizePinOp`: pin, unpin, or place an item immediately before or after another, so a repeated move is a no-op) that the server applies
+to the list it holds under the sibling file's lock, so a device that read the list
+earlier cannot write it back over what another device did since. An empty list stores
+nothing, a pin past 32 is refused with 422, an operation sent with any other preference
+is refused whole with 400 and writes nothing, and every read answers with the list (empty
+for none), so a Station that leaves it out is one that cannot store pins. The ids are
+parsed as ids, not checked against the items this server's UI offers, so a newer
+client's pin survives an older server and is skipped, not dropped, by a client that
+lacks the item.
 
 Device scope retains microphone and output providers, push permission, haptics,
 Return behavior, keyboard shortcuts, panel dimensions/placement and navigation
@@ -365,7 +390,7 @@ template variables when building those prompts. External engines use the
 authored Agent prompt through their own delivery channel.
 
 ### S3. Device — this browser/client
-Theme, accent color, chat font size, voice STT/TTS providers, feature toggles
+Theme, accent color, chat font size, voice STT/TTS providers, system voice and playback speed, feature toggles
 (voice pill, TTS readback, mobile pairing, push), dock/layout geometry, chat
 display prefs (show reasoning, show tool details, auto-hide), known-environments
 registry, saved connections. Today: ~25 ad-hoc localStorage keys. Target: **one
@@ -404,9 +429,9 @@ mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
 
-The Settings rail now contains nine topics: General, Appearance, Chat,
-Notifications & voice, Keyboard shortcuts, Devices, Privacy & sharing,
-My knowledge, and Advanced. General is the default. The topic inventory in
+The Settings rail now contains nine topics: General, Appearance, Chat and voice,
+Notifications, Keyboard shortcuts, Devices, Privacy & sharing,
+Your knowledge, and Advanced. General is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
 existing sections without changing their row identities or persistence scopes.
 Settings, Project Settings and Developer share [SectionNavigation](../../src-ui/src/components/SectionNavigation.tsx),
@@ -420,13 +445,13 @@ The project selector appears only alongside model/workspace defaults and
 permissions. Device settings still save immediately; Station and Project drafts
 keep their existing Save and discard guard.
 
-The sidebar footer places **Automations** and **Customize** on the left, with
-an icon-only **Updates** control immediately before the profile button on the
-right. Updates keeps its status in its accessible name and tooltip and shows
-an indicator when update details need attention. Live work and the separate
-Settings gear no longer appear in the footer. A collapsed workspace map puts
-Automations and Customize in its Sidebar utilities popup, while Updates and the
-profile button remain on the rail. The obsolete Open chats/Drafts section
+The sidebar footer places labelled **Customize** and **Settings** rows at the
+bottom, with an icon-only **Updates** control and the profile button beside
+Settings. Updates keeps its status in its accessible name and tooltip and shows
+an indicator when update details need attention. Live work no longer appears
+in the footer, and Settings is a labelled row there, not a separate gear. **Automations** sits above the
+Projects. A collapsed workspace map keeps each row as an icon, with Updates and
+the profile button below them. The obsolete Open chats/Drafts section
 toggles no longer appear in Appearance; existing device values remain compatible.
 Customize opens the Customize page (`/customize`), whose list is Agents and
 Skills, Engines and Providers, and Tools and Knowledge (first-release slice
@@ -455,6 +480,7 @@ which get their UI home under Connections → Stations), knowledge infrastructur
 tool servers. The hub is close to right already; the revamp only renames the three
 "Knowledge" surfaces distinctly (e.g. "My knowledge store" / "Project knowledge" /
 "Knowledge infrastructure") and cross-links them.
+Amended in first-release slice 2.17: the three surfaces are now **Your knowledge** (Settings), **Project knowledge** (each project) and **Knowledge** (Customize); "My knowledge store" and "Knowledge infrastructure" are retired.
 
 ## 4. Mechanism: the settings registry
 
@@ -712,7 +738,10 @@ focuses the declared safe row/control, not an arbitrary button. It cancels when
 superseded or when the person has intentionally focused elsewhere, so it does
 not compete with palette return focus. Navigating within mounted Settings keeps
 the form and its drafts alive; only a genuine route leave crosses the existing
-unsaved-changes guard, so Back retains the expected Settings intent.
+unsaved-changes guard, so Back retains the expected Settings intent. The
+Settings filter keeps focus while Overview gives way to search results and
+while the Station configuration loads. A section that loads an editor shows
+its loading state inside the results area so typing can continue.
 
 Epic #2144 slice 3 gives every generic registry row a status strip
 (`src-ui/src/views/settings/SettingRowStatus.tsx`): a scope badge naming the
@@ -784,7 +813,7 @@ connection/model draft must be completed before Save.
    against it.
 5. **Naming and cross-links. Partially shipped (station#2679).** The three
    Knowledge surfaces are named My knowledge store / Project knowledge /
-   Knowledge infrastructure; Notifications and every other in-app Settings
+   Knowledge infrastructure (renamed in first-release slice 2.17 to Your knowledge, Project knowledge and Knowledge); Notifications and every other in-app Settings
    deep link use canonical `?view=` while the existing `?section=` fallback
    remains accepted. Effective-value chain work, the peer-credentials UI home,
    and `/providers` alias removal remain separate (the alias is owned by the

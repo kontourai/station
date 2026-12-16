@@ -1,5 +1,6 @@
 import { useServerLogsQuery } from '@kontourai/station-sdk/developer-runtime';
-import { useEffect, useState } from 'react';
+import { Input, Select } from '@kontourai/ui/react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { HostAction } from '../../components/host-action/HostAction';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
@@ -9,6 +10,7 @@ import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 const LEVELS = ['', 'debug', 'info', 'warn', 'error', 'fatal'] as const;
 
 export default function LogsTab() {
+  const id = useId();
   const { apiBase } = useApiBase();
   // archive#3843. redacts this read for any principal that did not prove home
   // possession, and it is right to. What was missing is the sentence: a page
@@ -69,9 +71,10 @@ export default function LogsTab() {
         </div>
       </div>
       <div className="developer-tab__controls">
-        <label>
+        <label htmlFor={`${id}-level`}>
           Minimum level
-          <select
+          <Select
+            id={`${id}-level`}
             value={level}
             onChange={(event) => setLevel(event.target.value as typeof level)}
           >
@@ -81,24 +84,21 @@ export default function LogsTab() {
                 {item}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label>
+        <label htmlFor={`${id}-query`}>
           Search
-          <input
+          <Input
+            id={`${id}-query`}
             value={q}
             onChange={(event) => setQuery(event.target.value)}
-            // Not "Search redacted logs": that said `redacted` to a local
-            // operator who is receiving UNREDACTED bytes, which is a state
-            // word nothing on this page derived. Whether the read is redacted
-            // follows from the device class, and the host-named sentence
-            // below the list is where that is said.
             placeholder="Search logs"
           />
         </label>
-        <label>
+        <label htmlFor={`${id}-limit`}>
           Limit
-          <select
+          <Select
+            id={`${id}-limit`}
             value={limit}
             onChange={(event) => setLimit(Number(event.target.value))}
           >
@@ -107,7 +107,7 @@ export default function LogsTab() {
                 {item}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <details className="developer-tab__time-range">
@@ -122,17 +122,19 @@ export default function LogsTab() {
             });
           }}
         >
-          <label>
+          <label htmlFor={`${id}-start`}>
             From
-            <input
+            <Input
+              id={`${id}-start`}
               type="datetime-local"
               value={start}
               onChange={(event) => setStart(event.target.value)}
             />
           </label>
-          <label>
+          <label htmlFor={`${id}-end`}>
             Until
-            <input
+            <Input
+              id={`${id}-end`}
               type="datetime-local"
               min={start || undefined}
               value={end}
@@ -161,7 +163,7 @@ export default function LogsTab() {
         // healthy, the cached error simply had no way out).
         <ErrorState
           variant="compact"
-          title="Unable to load server logs."
+          title="Couldn't load server logs."
           action={
             <button
               type="button"

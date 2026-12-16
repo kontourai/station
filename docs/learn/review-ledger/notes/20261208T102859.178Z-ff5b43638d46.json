@@ -1,0 +1,7 @@
+{
+  "revision": "e422f928b2c6aec178ae70994e4de252e29c60d4",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the empty inspector state against the UI primitive. The waiting label now renders using the supported label prop when there is no model usage. The guide still describes when observed measurements appear.","inputs":["docs/guides/agent-efficiency.md","src-ui/src/components/conversation-stats/ContextCacheInspector.tsx"]}
+  ]
+}

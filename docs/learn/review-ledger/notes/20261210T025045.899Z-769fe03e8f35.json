@@ -1,0 +1,9 @@
+{
+  "revision": "6cc9df4246ebd3c45a5f9df55e5372bea94acf1b",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked the real peer relay and lifecycle coverage. The final formatting pass leaves the exact Queue, Resync, release, and continued conversation assertions intact.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the real peer relay and lifecycle coverage. The final formatting pass leaves the exact Queue, Resync, release, and continued conversation assertions intact.","inputs":["tests/station-connection-chat.spec.ts"]}
+  ]
+}

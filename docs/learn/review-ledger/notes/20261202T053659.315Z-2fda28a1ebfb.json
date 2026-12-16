@@ -1,0 +1,7 @@
+{
+  "revision": "2e8630e142c87d97758aa7a289371aeda736a594",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The journal reader now builds the notice receipt from its three checked fields instead of a double cast; the journal behaviour described here is unchanged.","inputs":["src-server/services/telemetry-local-state.ts"]}
+  ]
+}

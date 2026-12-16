@@ -114,14 +114,17 @@ describe('FileReviewReceiptStore', () => {
     // Admission alone must retain the relation, before any reviewer or receipt.
     const restored = new FileReviewReceiptStore(resolver, options);
     await expect(
-      restored.taskRequestIds('station', taskBinding),
-    ).resolves.toEqual({ requestIds: ['task-review'], omitted: 0 });
+      restored.listTaskRequests('station', taskBinding),
+    ).resolves.toEqual({
+      requests: [{ requestId: 'task-review' }],
+      omitted: 0,
+    });
     await expect(
-      restored.taskRequestIds('station', {
+      restored.listTaskRequests('station', {
         ...taskBinding,
         taskCreatedAt: '2026-01-03T00:00:00Z',
       }),
-    ).resolves.toEqual({ requestIds: [], omitted: 0 });
+    ).resolves.toEqual({ requests: [], omitted: 0 });
     await expect(
       restored.begin({
         request,

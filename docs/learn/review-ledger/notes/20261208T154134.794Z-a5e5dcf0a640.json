@@ -1,0 +1,17 @@
+{
+  "revision": "df049f2ad8ae7e139f6267333fea84867c6cf23b",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Checked how the factory carries the accepted connection binding into generation and stream results. The observer requires provider response identity before attributing the receipt, including when two accounts use the same model.","inputs":["src-server/runtime/frameworks/framework-model-factory.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the VoltAgent observer and its existing turn scope. The direct and pooled model paths use the same connection binding, and the pooled dispatcher supplies the binding of the connection that accepted the request.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the VoltAgent observer and its existing turn scope. The direct and pooled model paths use the same connection binding, and the pooled dispatcher supplies the binding of the connection that accepted the request.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Checked the VoltAgent observer and its existing turn scope. The direct and pooled model paths use the same connection binding, and the pooled dispatcher supplies the binding of the connection that accepted the request.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the VoltAgent observer and its existing turn scope. The direct and pooled model paths use the same connection binding, and the pooled dispatcher supplies the binding of the connection that accepted the request.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the VoltAgent observer and its existing turn scope. The direct and pooled model paths use the same connection binding, and the pooled dispatcher supplies the binding of the connection that accepted the request.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]}
+  ]
+}

@@ -112,7 +112,13 @@
 
     "src-ui/src/workspace-panes/DeviceWorkspacePane.tsx",
 
-    "src-ui/src/views/settings/BrowserAgentSettingsPanel.tsx"
+    "src-ui/src/views/settings/BrowserAgentSettingsPanel.tsx",
+
+    "src-desktop/src/windows_frame.rs",
+
+    "src-desktop/capabilities/windows-caption.json",
+
+    "src-desktop/src/lib.rs"
   ],
 
   "checks": [

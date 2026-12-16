@@ -30,7 +30,21 @@
 
     "src-server/services/projects/__tests__/worktree-output-settlement.test.ts",
 
-    "src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"
+    "src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts",
+
+    "src-server/services/projects/project-kept-worktrees.ts",
+
+    "src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts",
+
+    "src-server/services/projects/project-worktree-sizes.ts",
+
+    "src-server/services/projects/verified-worktrees.ts",
+
+    "src-server/utils/worktree-fs-budget.ts",
+
+    "src-server/services/projects/__tests__/project-worktree-sizes.test.ts",
+
+    "src-server/utils/__tests__/worktree-fs-budget.test.ts"
   ],
 
   "checks": [

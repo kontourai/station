@@ -32,7 +32,19 @@
 
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx",
 
-    "src-ui/src/components/chat/MessageBubble.tsx"
+    "src-ui/src/components/chat/MessageBubble.tsx",
+
+    "src-server/services/checkpoints/turn-patch-comments.ts",
+
+    "src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx",
+
+    "src-ui/src/components/chat/TurnWork.tsx",
+
+    "src-ui/src/components/chat/turnWorkModel.ts",
+
+    "src-server/services/checkpoints/checkpoint-index-store.ts",
+
+    "src-server/services/checkpoints/__tests__/turn-checkpoint-capture.test.ts"
   ],
 
   "checks": [

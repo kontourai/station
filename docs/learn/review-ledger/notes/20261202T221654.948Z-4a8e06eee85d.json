@@ -1,0 +1,7 @@
+{
+  "revision": "482876c0a0be99f3a51d4f9c7ece5f4f527a0656",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed ProjectSidebar.tsx: while the phone drawer is open the page behind it (.app__main) is inert, cleared before the drawer's focus return runs. The drawer structure and the New chat focus claims (composer or first control; any other close returns focus to the menu button) are unchanged; the New chat row's name now includes its shortcut hint.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]}
+  ]
+}

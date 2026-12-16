@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -47,6 +46,19 @@ vi.mock('../../../components/home/HomeStartComposer', () => ({
     <form aria-label="Start work" data-compact={String(Boolean(compact))} />
   ),
 }));
+// What Station found on first run has its own tests (`FoundEngines.test.tsx`);
+// Home only decides where it stands, and reads nothing from the server here.
+vi.mock('../../../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({
+    rows: [],
+    hostName: 'this computer',
+    loading: false,
+    error: false,
+    refetch: () => undefined,
+    lede: undefined,
+  }),
+  FoundEngines: () => <section aria-label="What Station found" />,
+}));
 vi.mock('../../../hooks/useProjectNames', () => ({
   useProjectNames: () => new Map(),
 }));
@@ -59,6 +71,22 @@ vi.mock('../../../components/home/HomeCoordinatorCard', () => ({
   HomeCoordinatorCard: () => <section aria-label="Coordinator pin" />,
 }));
 
+// What Station found owns its own tests (`FoundEngines.test.tsx`); it reads
+// the engine connections and the system status, which this file does not
+// mount. Here it is the block a first visit puts where the action cards go.
+vi.mock('../../../components/home/FoundEngines', () => ({
+  useFoundEngines: () => ({ lede: undefined }),
+  FoundEngines: () => <section aria-label="What Station found" />,
+}));
+// The card slot owns its own tests (`HomeCardSlot.routes.test.tsx`); here it
+// is the one card whose place under the composer Home decides.
+vi.mock('../../../components/home/HomeCardSlot', () => ({
+  HomeCardSlot: ({ fresh }: { fresh: boolean }) => (
+    <section aria-label="Home card" data-fresh={String(fresh)} />
+  ),
+}));
+
+import { forgetOpener, peekOpener } from '../../../hooks/sectionFocusIntent';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
 import { HomeSurface } from '../HomeSurface';
 
@@ -327,18 +355,41 @@ describe('HomeSurface composition', () => {
     },
   );
 
-  test('the start composer is compact above a page of work, full on an empty one', () => {
-    renderHome({ workItems: [] });
-    expect(
-      screen.getByRole('form', { name: 'Start work' }).dataset.compact,
-    ).toBe('false');
-    cleanup();
-    renderHome({
-      workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
-    });
+  test('the start composer is compact on established Home even without recent work', () => {
+    renderHome({ firstSession: false, workItems: [] });
     expect(
       screen.getByRole('form', { name: 'Start work' }).dataset.compact,
     ).toBe('true');
+  });
+
+  test('the first-run welcome keeps the roomy start composer', () => {
+    renderHome({ firstSession: true, projects: [], workItems: [] });
+    expect(
+      screen.getByRole('form', { name: 'Start work' }).dataset.compact,
+    ).toBe('false');
+  });
+
+  test('keeps the welcome once it opens while a first-run engine becomes ready', () => {
+    const home = (firstSession: boolean, available: boolean) => (
+      <HomeSurface
+        model={model({
+          firstSession,
+          projects: [],
+          agents: [{ slug: 'codex-agent', name: 'Codex', available }],
+        })}
+        continuation={null}
+        onNavigate={vi.fn()}
+      />
+    );
+    const welcome = () =>
+      screen.queryByRole('region', { name: 'What Station found' });
+    const view = render(home(false, false));
+    expect(welcome()).toBeNull();
+    fireEvent.focus(screen.getByRole('form', { name: 'Start work' }));
+    view.rerender(home(true, false));
+    expect(welcome()).not.toBeNull();
+    view.rerender(home(true, true));
+    expect(welcome()).not.toBeNull();
   });
 
   // The Continue and Last project cards read like the inbox rows (owner,
@@ -470,7 +521,7 @@ describe('HomeSurface composition', () => {
     ).toBeTruthy();
     const recent = screen.getByRole('region', { name: 'Recent work' });
     expect(
-      within(recent).getByRole('heading', { name: 'Running · 1' }),
+      within(recent).getByRole('heading', { name: 'Working · 1' }),
     ).toBeTruthy();
     // The one-list constraint, pinned: an item appears exactly once in the
     // list. Two recent-work lists is the failure this composition exists to
@@ -517,13 +568,22 @@ describe('HomeSurface composition', () => {
       'station.activity.snoozed',
       JSON.stringify({ snoozy: NOW + 60 * 60_000 }),
     );
+    const primaryWorkItem = item(
+      'snoozy',
+      'Snoozed work',
+      'Station',
+      4,
+      'Running',
+    );
     renderHome({
+      primaryWorkItem,
       workItems: [
-        item('snoozy', 'Snoozed work', 'Station', 4, 'Running'),
+        primaryWorkItem,
         item('other', 'Visible work', 'Station', 6, 'Running'),
         item('elsewhere', 'Other project work', 'Forage', 8, 'Running'),
       ],
     });
+    expect(screen.queryByRole('region', { name: 'Continue' })).toBeNull();
     expect(screen.queryByText('Snoozed work')).toBeNull();
     // The shelf's own heading carries the count: no second strip of numbers.
     expect(screen.getByRole('button', { name: 'Snoozed · 1' })).toBeTruthy();
@@ -570,12 +630,167 @@ describe('HomeSurface composition', () => {
 
   test('a failed load sends the reader to Activity rather than counting nothing', () => {
     const { model: m } = renderHome({ workItems: [], workError: true });
-    expect(screen.getByText('Recent work unavailable')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.getByText("Couldn't load recent work")).toBeTruthy();
+    expect(screen.queryByText('Recent work unavailable')).toBeNull();
     expect(m.retryWork).not.toHaveBeenCalled();
+    // The family's one Retry: a ghost button, never a bare <button>.
+    const retries = screen.getAllByRole('button', { name: 'Retry' });
+    expect(retries).toHaveLength(1);
+    expect(retries[0].classList.contains('button--ghost')).toBe(true);
+    const region = screen.getByRole('region', { name: 'Recent work' });
+    expect(
+      [...region.querySelectorAll('button')].filter(
+        (button) => !button.className,
+      ),
+    ).toEqual([]);
+    fireEvent.click(retries[0]);
+    expect(m.retryWork).toHaveBeenCalledTimes(1);
     expect(
       screen.queryAllByRole('button', { name: LEGACY_SURFACE_LABEL }),
     ).toEqual([]);
+  });
+
+  test('rows held over a failed refresh say From {time} with Refresh, in the shared words', () => {
+    const { model: m } = renderHome({
+      workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+      workHeld: { since: min(5), failed: true },
+    });
+    expect(screen.getByText('Held work')).toBeTruthy();
+    const note = screen.getByRole('status', { name: '' });
+    expect(note.textContent).toMatch(/^From .+·Refresh$/);
+    expect(screen.queryByText(/last known/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(m.retryWork).toHaveBeenCalledTimes(1);
+  });
+
+  test('offline, held rows read Offline · from {time}, with no Refresh and no Retry', async () => {
+    const { onlineManager } = await import('@tanstack/react-query');
+    onlineManager.setOnline(false);
+    try {
+      renderHome({
+        workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+        workHeld: { since: min(5), failed: false },
+      });
+      expect(screen.getByRole('status').textContent).toMatch(
+        /^Offline · from /,
+      );
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  test('the degraded read is the family row too: one ghost Retry, no description, no bare button', () => {
+    const { model: m } = renderHome({ workItems: [], workDegraded: true });
+    expect(
+      screen.getByText('Recent work is taking longer than expected'),
+    ).toBeTruthy();
+    expect(screen.queryByText("This view hasn't loaded yet.")).toBeNull();
+    const retries = screen.getAllByRole('button', { name: 'Retry' });
+    expect(retries).toHaveLength(1);
+    expect(retries[0].classList.contains('button--ghost')).toBe(true);
+    fireEvent.click(retries[0]);
+    expect(m.retryWork).toHaveBeenCalledTimes(1);
+  });
+
+  // B2: a list says a failure once, in the list. The header's status says
+  // only "Refreshing …" and "Updated".
+  describe('a failed refresh is said once, in the list, never in the header', () => {
+    const failedRefresh = {
+      run: vi.fn(),
+      phase: 'failed' as const,
+      recovering: false,
+    };
+    const headerOf = (name: string) =>
+      screen
+        .getByRole('region', { name })
+        .querySelector<HTMLElement>('.home-view__section-heading')!;
+
+    test('Recent work: held rows over a failed refresh', () => {
+      renderHome({
+        workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+        workHeld: { since: min(5), failed: true },
+        refreshWork: failedRefresh,
+      });
+      const statements = screen.getAllByText(/couldn.t refresh|^From /i);
+      expect(statements).toHaveLength(1);
+      expect(headerOf('Recent work').textContent).not.toMatch(/refresh/i);
+      expect(
+        headerOf('Recent work').querySelector('.list-refresh__pill'),
+      ).toBeNull();
+    });
+
+    test('Recent work: offline says Offline · from {time} once', async () => {
+      const { onlineManager } = await import('@tanstack/react-query');
+      onlineManager.setOnline(false);
+      try {
+        renderHome({
+          workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+          workHeld: { since: min(5), failed: false },
+          refreshWork: { ...failedRefresh, phase: 'refreshing' },
+        });
+        expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
+        expect(screen.queryByText(/waiting for connection/i)).toBeNull();
+        expect(headerOf('Recent work').textContent).not.toMatch(
+          /waiting|offline|couldn.t/i,
+        );
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
+
+    test('Continue (Recent work not drawn) carries the same one note', () => {
+      const only = item('a', 'Held work', 'Station', 3, 'Running');
+      renderHome({
+        workItems: [only],
+        primaryWorkItem: only,
+        workHeld: { since: min(5), failed: true },
+        refreshWork: failedRefresh,
+      });
+      expect(screen.queryByRole('region', { name: 'Recent work' })).toBeNull();
+      const note = screen.getByRole('status', { name: '' });
+      expect(note.textContent).toMatch(/^From .+·Refresh$/);
+      expect(screen.getAllByText(/couldn.t refresh|^From /i)).toHaveLength(1);
+      expect(headerOf('Continue').textContent).not.toMatch(/refresh/i);
+    });
+
+    test('Continue offline reads Offline · from {time} with no Refresh', async () => {
+      const { onlineManager } = await import('@tanstack/react-query');
+      onlineManager.setOnline(false);
+      try {
+        const only = item('a', 'Held work', 'Station', 3, 'Running');
+        renderHome({
+          workItems: [only],
+          primaryWorkItem: only,
+          workHeld: { since: min(5), failed: false },
+          refreshWork: failedRefresh,
+        });
+        expect(screen.getAllByText(/^Offline · from /)).toHaveLength(1);
+        expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      } finally {
+        onlineManager.setOnline(true);
+      }
+    });
+  });
+
+  test('held rows that are fresh and online carry no note at all', () => {
+    renderHome({
+      workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
+      workHeld: { since: min(1), failed: false },
+    });
+    expect(screen.queryByText(/^From /)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('the New Project card names itself, so closing the route can return focus to it', () => {
+    const { onNavigate } = renderHome({
+      workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /New Project/ }));
+    expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
+    expect(peekOpener()).toBe('home-new-project');
+    forgetOpener();
   });
 
   test('an empty list renders no chart, only the one-line empty state', () => {
@@ -753,5 +968,42 @@ describe('HomeSurface coordinator pin (#3628)', () => {
     expect(
       actions.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+});
+
+describe('HomeSurface card slot', () => {
+  beforeEach(() => localStorage.clear());
+
+  test('a first visit puts the one card after what Station found', () => {
+    renderHome({ firstSession: true, projects: [], workItems: [] });
+    const found = screen.getByRole('region', { name: 'What Station found' });
+    const card = screen.getByRole('region', { name: 'Home card' });
+    expect(card.getAttribute('data-fresh')).toBe('true');
+    expect(
+      found.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Home card' })).toHaveLength(
+      1,
+    );
+  });
+
+  test('a page with work puts the one card right under the composer, not as a first visit', () => {
+    renderHome({
+      firstSession: false,
+      workItems: [item('a', 'Wire the verbs', 'Station', 2)],
+    });
+    const composer = screen.getByRole('form', { name: 'Start work' });
+    const card = screen.getByRole('region', { name: 'Home card' });
+    const recent = screen.getByText('Wire the verbs');
+    expect(card.getAttribute('data-fresh')).toBe('false');
+    expect(
+      composer.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      card.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByRole('region', { name: 'Home card' })).toHaveLength(
+      1,
+    );
   });
 });

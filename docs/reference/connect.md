@@ -402,9 +402,10 @@ interface ConnectionCandidate {
 
 ### `LocalStorageAdapter`
 
-Wraps `window.localStorage`. Silently swallows quota errors and SSR exceptions.
-This is the default for non-secret connection profiles. It is not the default
-credential store.
+Wraps `window.localStorage` for non-secret data. `set` and `remove` return
+whether the operation succeeded. `get` returns `null` when a key is missing
+or storage is unavailable. `keysWithPrefix(prefix)` lists matching keys and
+returns an empty array when storage is unavailable.
 
 ```ts
 import { LocalStorageAdapter } from '@kontourai/station-connect';
@@ -552,13 +553,15 @@ for all of it (full device access: Standard, `coding:exec` and
 account-bound access request asks for Read-only; the server caps older or
 overbroad account-bound access requests to Read-only as well.
 
-Every approval surface (the **Paired devices** inbox, **Needs attention**, and
+Every approval surface (the **Devices with access** inbox, **Needs attention**, and
 `station environment access approve --scope=<scope,…>`) lists what the request
 asks for, summarized ("asks for full device access"), and approves it as asked
 unless the approver narrows it under **Limit access** (or with `--scope`). In
 **Needs attention** the request is a one-line card whose **Review** opens a
-dialog with that summary and Approve/Deny for ordinary requests. An
-account-binding-required request instead opens pairing management; its attention
+dialog with that summary, Deny, and an approval action. Direct approvers type
+the six digits shown on the requesting device. An operator-session action
+continues to entry and fresh confirmation on the passkey consent page. An
+account-binding-required request instead opens pairing management. Its attention
 item does not disclose the account identity. The confirm
 route takes the kept scope as `scope`, which must be a non-empty subset of the
 request; omitted, the device gets what it asked for. Requested extras are the
@@ -566,9 +569,12 @@ operator's to grant: an approval that keeps one needs the operator credential or
 the desktop's own local grant, never an `access:approve` device or the
 unauthenticated at-the-machine approval, which may still approve the rest with
 the extras left out. The same rule covers an operator-created offer whose scope
-carries one. A delegation, relay or account-bound grant cannot be trimmed, and
-its **Needs attention** item carries no `requestedScope`; an account binding
-review shows the read-only grant. The pairing panel requests a fresh operator
+carries one. A delegation, relay or account-bound grant cannot be trimmed: a delegation's
+**Needs attention** item carries its `delegationScope` and `requestKind:
+'delegation'` so the approver sees what it grants, with no list to limit it (a
+delegation never carries `requestedScope`, the field a client reads as a list to
+trim), and a relay or account-bound item carries none; an account binding review shows the
+read-only grant. The pairing panel requests a fresh operator
 passkey confirmation on the consent origin; the host CLI retains its direct
 operator-credential path. An operator can separately promote a Device after
 pairing when its role and use require more. Pairing with a Station
@@ -581,7 +587,12 @@ response, and an approval refused with `approval_requires_operator`, carry
 (`npx @kontourai/station-cli@nightly` for a nightly Station, otherwise
 `npx @kontourai/station-cli@latest`). Connect shows it in the approve command
 it prints, and accepts only `station` or the published package through `npx`,
-so a Station cannot put other text in a command a person is asked to run.
+so a Station cannot put other text in a command a person is asked to run. The
+202 response of an access request also carries `deviceName`, the name the
+request was accepted under, which differs from the requested name when that was
+taken (`Browser (2)`). The waiting screen shows it, so the person approving
+sees the same name; a Station that predates the field omits it and the screen
+shows the name the device asked for.
 
 Ordinary Device invitations keep their existing encoded payload shape: default
 Device kind is omitted so older strict invitation parsers remain usable.
@@ -621,11 +632,11 @@ remove the saved peer instead of claiming the pending request was cancelled.
 For a browser already open at the Station URL, choose **Connections → Request
 access to this Station**. Station creates a rate-limited, five-minute request
 for that same origin without asking for a URL, camera, code, or operator
-credential. An already trusted session must approve the displayed device name
-and scope or explicitly deny the request; the requesting browser cannot decide
-either outcome itself. At exchange, Station may add a numeric suffix if a
-Device in a different authority domain has reserved or claimed that name; the
-approval still addresses the request ID. The host inbox shows the remaining lifetime and removes
+credential. The waiting device shows a six-digit number. Whoever reviews the
+request checks the device name and scope and types that number to approve.
+Deny is a separate action. A different number turns the request down. If the name is already reserved or in use, Station may
+add a numeric suffix when it accepts the request or exchanges the approved
+request for access, and approval still applies to the request ID. The host inbox shows the remaining lifetime and removes
 expired requests automatically. It distinguishes same-origin requests from
 pairing-code requests. A deployment with the explicit Tailscale Serve identity
 adapter also labels a request with the verified tailnet account returned by
@@ -634,9 +645,14 @@ recorded in metrics. A denial stops requester polling with a specific,
 non-secret-bearing result. After approval,
 the browser receives the durable HttpOnly device session described below.
 
-When no browser is trusted yet, the waiting screen includes a local operator
-command containing only the short-lived request ID. Run it in a terminal on the
-Station host or over SSH:
+An invited guest sees the browser name and six-digit number. The operator
+[reviews that account request](../guides/operator-passkeys.md#change-device-access-from-the-browser)
+in Devices. The guest does not need a terminal.
+
+For personal pairing when no browser is trusted yet, the waiting screen
+includes a local operator command containing only the short-lived request ID.
+Run it in a terminal on the Station host or over SSH. Approve prompts for the
+number shown on the device.
 
 ```bash
 station environment access list
@@ -687,30 +703,51 @@ an invitation, a pending request's final approved scope, or another Device's
 permissions. Ordinary Device-use grants, including running commands and full
 access, remain available; protected promotions keep their separate operator path.
 
-At the end of onboarding or in the Connections modal, choose **Connect another device** to invite a phone
-to the selected Station server. A host that cannot pair other devices (its
+In the Station menu, choose **Connect a device** to open the **Connect a phone or
+computer** step and invite a device to the selected Station server. A host that cannot pair other devices (its
 [managed policy](../guides/managed-policy.md#network-exposure) allows no
 remote clients) passes its explanation as `pairingRefusal`: the modal then
-disables **Connect another device** and **Approve another device**, and shows
+disables **Connect a device** in the Station menu and the Devices list, and shows
 the explanation in place of the pairing panel. The panel asks the Station for its reachable
-routes (`GET /api/system/routes`) and opens straight to a pre-approved code on
+routes (`GET /api/system/routes`) and opens straight to a pairing code on
 the first HTTPS one (a code carries a secret, and the phone's decoder accepts
-only HTTPS, so cleartext LAN and Tailscale IP routes are not listed); choosing
-another route replaces the code and cancels the old one. Beside the routes, the
+only HTTPS, so cleartext LAN and Tailscale IP routes are not listed). With
+several routes, a full-width **Reach this Station through** list sits above the
+code, and choosing another route replaces the code and cancels the old one;
+with one, its address and hint sit under the QR instead. The
 code card shows the QR, the manual code, a countdown, **Copy link** and
 **Copy code**; an expired code offers **New code**. The scan target, app channel,
 browser link and access sit under **More options**. If no HTTPS route exists or
 the code cannot be created, the panel says why and opens the address and access
-form. The existing client and the phone both connect
+form. With the `host-reachability` Feature Preview on, a missing HTTPS route
+instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
+fix, such as **Make reachable on my tailnet**, which publishes the Station with
+Tailscale Serve and opens the code on the new origin; the address form moves
+under **Use another address**, and **More options → Stop sharing on my
+tailnet** undoes a published origin. A change that may have left the address
+shared keeps it on screen with **Stop sharing** and the command that removes it
+by hand
+([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)). The existing client and the phone both connect
 to that server; the existing client does not become a server. Check the visible
 server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
 reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
-Scan the code with the phone camera to open the selected
-installed Station channel, then redeem the invitation. Creating it approves
-the selected access; no second approval is needed. For Station’s in-app scanner, select **Scanner inside Station** under **More options**.
-**Paired devices → Approve another device** also opens the invitation panel.
+Scan the code with the phone's Camera app to open the selected
+installed Station channel. Under the code the panel says which app it opens
+(**Opens Station** or **Opens Station Nightly**), and **Change** opens **More
+options** at **Station app on your phone**. The receiving Station assigns a
+matching number when the phone requests access. Review the request on the
+receiving Station and type the six digits shown on the phone. This applies to a
+published tailnet address and to an address you enter yourself. If the digits
+do not match, Station ends the request. Create a new pairing code on the
+receiving Station and enter it on the phone. Station’s in-app scanner (**Scan a
+QR code** on the phone) reads that same QR (the app link of any channel), so
+**Scan with → Station app: Scan a QR code** under **More options**, which shows
+the raw payload instead, is optional.
+**Devices with access → Connect a device** also opens the invitation panel. The step
+ends with **Done**, and says new devices appear in **Devices with access** once
+approved; on a phone it is a full-height sheet.
 The selected client channel controls both the app-opening QR and any published
 mobile download links. Public store and TestFlight invitation URLs are maintained in
 `packages/connect/src/core/mobileAppDownloads.ts`; absent destinations have no
@@ -727,7 +764,7 @@ created it. Use a reachable HTTPS endpoint for that scan flow. Browser camera
 and mixed-content restrictions still apply. The
 QR contains that offer only—never a bearer credential. A 10-character manual
 code plus the Station address is available when camera access is unavailable.
-Where the browser has no camera API, **Manage Stations** does not offer **Scan
+Where the browser has no camera API, the Stations dialog does not offer **Scan
 a QR code** and says to use the Station address or a pairing code, the pairing
 dialog is titled **Enter a pairing code** and opens on code entry, and the
 Connect Station dialog has no **Scan QR** method. Only when the page is not a
@@ -746,19 +783,54 @@ The CLI equivalent is `station environment offer --browser-url=<web-origin>`.
 App links and raw scanner payloads remain available for installed Station apps.
 
 On the other device, choose **Scan a QR code** or **Enter a pairing code**, and
-name the device. An invitation approved at creation can be exchanged once for
-a random device credential. Legacy offers and offers created with
-`station environment offer --require-approval` still require the host to confirm
-the displayed name and scope before exchange. Unsolicited **Request access**
-requests always require approval. When
+name the device. A CLI invitation that explicitly approves at creation can
+be exchanged once for a random device credential. **Connect a device**,
+legacy offers, and offers created with
+`station environment offer --require-approval` require the host to review the
+displayed name and scope and enter the digits shown on the requesting device
+before exchange. Unsolicited **Request access** requests use the same ceremony. When
 the Station endpoint is the browser's own origin, the server returns only safe
 device/environment metadata and stores that credential in a host-only,
 persistent `HttpOnly` `SameSite=Strict` cookie. Closing and reopening the phone
 browser can therefore retain the pairing while that cookie remains present,
 valid and unrevoked. Cross-origin and native exchanges support bearer delivery;
-Station's native host captures and holds it outside the WebView.
+Station's native host captures and holds it outside the WebView. A page on an
+address the operator only added to the Station's allowed list is always given
+the bearer in the response, never a cookie: the Station refuses cookie delivery
+there, and the client asks again for the bearer. The exchange also tells the
+device what it may use now (`access`: the grant capped by its person's group,
+and whether it holds owner-device standing) and the Station's name.
 Expired, denied, cancelled, altered, replayed, and unconfirmed offers are
 rejected.
+
+The typed-code form asks the Station about this page's address before it
+spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
+yes or no with no name). The Name this device field appears once the address is
+accepted. A Station built before the
+check has no such route (`404`/`405`) or refuses it through its scope gate (`403`
+with no CORS headers, which a browser reports as a failed fetch). When the check's
+fetch fails, or it answers `403` with a body that is not an address-check answer,
+`checkPairingAddress` (`packages/connect/src/core/pairingAddressCheck.ts`, loaded with the pairing panel) reads the public handshake
+(`/.well-known/station/v1`) within the same 6-second deadline: a `200` Station
+handshake there means the address check is `unchecked` and the form offers
+**Connect**. Anything else, including a page that is not a Station, is
+`unreachable`. Any other refusal (`400`, `429`, `5xx`) comes from a Station
+that has the check and stays `unreachable` without the handshake read, so a
+rate limit never lets a code go to an address that may be refused. A failed
+read is never `accepted`, and a Station that answers the check with
+`accepts: false` stays `blocked`. Both bodies are read in chunks and dropped
+past their size cap. Before a code or access request goes out, the Station
+must advertise matching-number support in its public handshake. If it
+doesn't, update the Station you are connecting to and try again. The form
+keeps the unsent code. A browser page asks for
+access only from the Station's own address: from another address the dialog
+offers the way there and sends nothing. After a code, a scanned link or an
+approved request, the connect screen's `onPairingSucceeded` is told the
+device's name, granted scope, address and that `access` receipt, and
+`describeConnectedAccess` says what the device may do from them: only what the
+known scope proves, so a device with just its grant is told no more than the
+grant bounds. The compatibility handshake that follows carries the device's own
+bearer, because a Station answers a page on an added address only with it.
 
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs
@@ -766,18 +838,22 @@ approval, the dialog stays open on a waiting view that names the Station,
 counts down to the request's expiry and offers **Stop waiting**. The
 application shell owns the exchange from that point
 (`src-ui/src/components/PendingPairingReconciler.tsx`): it keeps polling with
-the existing backoff while **Manage Stations** is open, the dialog is closed,
+the existing backoff while the Stations dialog is open, the dialog is closed,
 or the saved Station is renamed, and stops only on approval, decline, expiry,
-or **Stop waiting**. On approval the device connects without further action
-and the waiting dialog closes.
+or **Stop waiting**. Stopping clears that request's number from the toolbar,
+even during a check. A newer request for the same Station keeps its number.
+If a check was already sent and its outcome is unknown, the device keeps
+the attempt for review. On approval during a normal wait, the device connects
+and the dialog closes automatically.
 
 `completeVerifiedPairing` (`packages/connect/src/react/pairingCompletion.ts`)
 refuses to save access that would replace the selected Station's access or
 route, except when the selected Station is the target and this device holds no
 access to it (no saved credential or device session, and no differing reported
-identity). A held exchange attempt (`exchangeAttempt`) is not reported as
-awaiting approval by `observePendingPairingApproval`; its recovery is **Pair
-again**, which retires the hold and sends a fresh request whose approval
+identity). `observePendingPairingApproval` skips records marked
+`exchangeAttempt`. Choose **Connect again** to retire a held attempt.
+A direct request starts again immediately. For a code, create a new one
+on the Station and enter it on this device. Approving the new request
 supersedes the unsaved grant for the same client instance.
 
 Use the paired-device inventory in the same host panel to revoke one device.
@@ -789,7 +865,7 @@ not recall data already delivered or guarantee cancellation of effects already
 dispatched. Paired credentials without owner-device standing cannot create
 pairing offers. An explicitly promoted
 `access:devices` Device can list, change scopes, revoke and remove revoked
-records using the same authenticated principal in the Paired devices panel.
+records using the same authenticated principal in the Devices with access panel.
 Only the operator can grant or remove `access:devices`; a person-bound holder
 also needs the Admin group ceiling, and account-bound guest route restrictions
 remain independent. Other scopes, including `approval:full-access`, do not
@@ -803,7 +879,8 @@ review records terminal denial, and the panel shows **Cancelled**. See
 [Operator passkeys](../guides/operator-passkeys.md).
 An operator session can also request a passkey review for an ordinary Device
 pairing approval. The review binds the pending request and selected scope;
-the request stays pending until confirmation.
+the approver enters the six digits on that origin and confirms with a fresh
+passkey assertion.
 A device explicitly granted `access:approve` can list and decide pending requests (a
 device tied to a person only while that person's Station group is Admin); that
 does not grant device-inventory or offer-management access. The native desktop's local grant, minted using proof of Station-home possession, can manage pairing within its current scope. A host-browser `ui-bootstrap` grant has only the exact Device-administration leaves described above; it does not gain the native desktop consent broker's `local-grant` authority.
@@ -946,6 +1023,7 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
 |---|---|---|---|
 | `defaultUrl` | `string` | `'http://localhost:3141'` | Fallback URL when no connections are saved |
 | `store` | `ConnectionStore` | module singleton | Custom store instance |
+| `onActiveConnectionSelected` | `({ previousId, id }) => void` | — | Called synchronously when a selection through the provider (`setActiveConnection`, `setApiBase`, `resetToDefault`) commits a different active connection, before the selecting caller resumes. Not called when the store settles on another connection by itself (an injected connection appearing or going, a removal, another tab's selection). |
 | `children` | `ReactNode` | — | — |
 
 ---
@@ -1120,12 +1198,18 @@ available empty inventory differs from unavailable/corrupt or partial recovery.
 Explicit retirement follows operator review/revocation and does not itself revoke
 remote access. Browser storage or device loss is outside this persistence guarantee.
 
-The optional `renderPairingEndpointSuggestions` modal slot accepts host-owned
-content with `{apiBase, request, onSuggest}`. Station's host UI fetches the
-permission-protected raw endpoint inventory with React Query and shows an exact
-HTTPS address with an explicit Use action. It never overwrites entered/remembered
-addresses automatically. Host QR creation requires a reachable nonloopback HTTPS
-address, matching the decoder, which retains HTTPS and strict HTTP loopback
+Before a typed address goes into a code, **Create pairing code** asks the host
+whether it answers as this Station (`checkPairingEndpoint`,
+`POST /api/pairing/endpoint-check`). A different Station or no answer stops
+with a message and **Create anyway**; a host without the check, or any other
+refusal, creates the code unchecked. An answer that arrives after the address
+field was edited is dropped, with no message and no code. An address the
+Station already reported as a route is not checked
+([Connections](../guides/connections.md#check-a-typed-address)). The
+host-owned `renderPairingEndpointSuggestions` slot was removed: the routes
+list already offers every Serve origin this Station owns. Host QR creation
+requires a reachable HTTPS address that is neither loopback nor unspecified
+(`isLoopbackOrUnspecifiedHost`, the rule the check route also applies), matching the decoder, which retains HTTPS and strict HTTP loopback
 compatibility. The offer service also accepts private-network HTTP, but the panel
 does not create a secret-bearing code for it. Native LAN
 HTTP uses the separate direct access flow instead of secret QR invitations.
@@ -1177,14 +1261,19 @@ suggestion. A failing provider is isolated from healthy providers. Provider regi
 reactive: removal or replacement cancels stale scan results. Scans default to an
 18-second outer deadline. Providers distinguish available, empty,
 permission-required, permission-denied, unavailable, timed-out, cancelled and failed.
+A provider error may carry a one-sentence remedy (at most 200 characters) that
+the panel shows with that status; macOS desktop names System Settings ›
+Privacy & Security › Local Network for denied access.
 
-Trusted Windows Tauri shells register the native DNS-SD provider and separately
+Trusted Windows and macOS Tauri shells register the native DNS-SD provider and separately
 check the selected authorized controller's default-off `desktop-nearby` Feature
-Preview before preparation and browsing.
+Preview before preparation and browsing. The provider's `available()` check asks
+the same admission when a hosting surface opens or the selected Station changes;
+the Nearby entry point stays hidden until it answers yes.
 The browse window is five seconds with up to 1.5 seconds for confirmed shutdown;
-unconfirmed shutdown blocks another scan until restart. Windows returns at most
+unconfirmed shutdown blocks another scan until restart. The desktop browser returns at most
 32 untrusted private/link-local IPv4 hints through the same registry and access
-review. macOS/Linux desktop browsing is not enabled.
+review. Linux desktop browsing is not enabled.
 
 Native iOS and Android 14+ shells register the system DNS-SD provider for
 `_station._tcp.local.`. It validates TXT version/transport and resolved private
@@ -1226,6 +1315,20 @@ The optional `renderConnectionDetails(connection)` callback renders host-owned
 controls inside an expanded saved Station row. It receives the row's public
 connection metadata and does not select the Station or grant access. Station uses
 it for extension management on the current Station.
+
+`ConnectionManagerPage` renders the same panels in a page's own column (no
+overlay, focus trap or title bar) for the Station page's Stations you can open:
+the list, then the inline Open another Station form. Each saved Station is
+checked when the page opens, and a row that is not the current one shows a visible
+**Switch** (it answered) or **Retry** (it did not). The form offers two choices,
+**Use it from this device** (today's add-and-request flow) and, only when the
+host passes `peerSetup`, **Let this Station send work to it**: that one hands the
+address and both choices to `peerSetup.onSetUp`, and the host opens its own
+consent step. Its `onOpenStep(panel)`
+hands the steps that need the dialog's approval hand-off (a code, a QR scan, an
+access request, nearby discovery, pairing a device) to the dialog, and
+`connectionLabel(connection)` lets the host name an entry by the Station's own
+name instead of the stored label.
 
 Full-featured modal for managing connections. Includes one-time host/device
 pairing, manual endpoint add, and provider-backed connection suggestions.
@@ -1332,8 +1435,24 @@ flow. Displaying a raw address as a QR code does not create such an offer.
 ### `QRScanner`
 
 Opens the device camera and decodes QR codes using `jsqr`. Calls `onScan` only
-for a schema-valid, unexpired `station-pairing:v1` offer. Raw endpoint URLs are
-not accepted. Camera access requires a secure context (HTTPS or localhost); the
+for a schema-valid, unexpired `station-pairing:v1` offer, always with the raw
+payload. `readPairingCode` reads it from every form a host shows: the raw
+payload, the `station-<channel>://pair?linkVersion=1&…` app link that the host
+QR shows by default, and the `#station-pairing=` browser link. A browser link
+pairs through its own origin only when it is read on a page at that origin,
+as it does when opened in a browser; read anywhere else (the app, another
+browser or computer) it keeps the offer's own endpoint, because its browser
+address may be the host's `localhost`. A link whose final payload the decoder
+refuses (a plain-HTTP LAN page pairing through itself) is named, never
+accepted. The app
+link's channel is not checked: the channel only tells the phone which app to
+open, so it does not matter once a person scans the code inside an app. The OS link
+association (`parsePairingDeepLink`) still requires the app's own channel. The
+scanner keeps scanning past any other code and names why it was not used: an
+expired code, a damaged one, one that needs a newer Station app, or a code that
+is not a Station code. The panel's **Paste pairing code** and the Connect
+Station dialog's pairing-code field use the same reader and show the same
+reasons. Raw endpoint URLs are not accepted. Camera access requires a secure context (HTTPS or localhost); the
 connection modal always exposes the accessible manual-code fallback.
 
 With `onUnavailable`, a browser with no camera is not shown an error: no camera
@@ -1346,7 +1465,10 @@ shows the error as an alert, with **Enter the pairing code manually** when
 granted camera whose video fails to play shows its error whatever the error
 name. `JoinDevicePairingPanel` opens on code entry without mounting the scanner
 when there is no camera API, and drops the scanner when capture reports no
-camera; either way the cursor goes to the first empty field. `hasCameraApi()`
+camera; either way the cursor goes to the first empty field. A screen that
+opens straight on code entry below other content passes `focusOnOpen={false}`
+(the phone welcome does), so the panel opens without moving the cursor; a
+later switch to typing still does. `hasCameraApi()`
 reports whether the browser exposes the capture API at all; it does not prove a
 camera exists.
 

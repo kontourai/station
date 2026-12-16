@@ -13,7 +13,6 @@ import {
   type TaskResumeView,
 } from '@kontourai/station-sdk/task-resume';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Badge } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
@@ -24,7 +23,9 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { dispatchTarget } from '../project-page/taskDispatch';
 import './TaskResumeSection.css';
+import { StatusChip } from '../../components/StatusChip';
 
 const KIND_WORDS: Record<TaskResumeFollowUp['kind'], string> = {
   comment: 'Comment',
@@ -211,13 +212,20 @@ function TaskResumeDialog({
         { apiBase: scope.apiBase, requestScope: scope },
       );
       // Dispatch is its own request, authorized on its own.
-      if (andDispatch && task.agentId)
+      // Eligibility is asked of the Task the server returned, never of the
+      // finished record the dialog was opened on: its status and its agent are
+      // what is true now.
+      const resumed = result.task;
+      const target = andDispatch
+        ? dispatchTarget(resumed, undefined, false)
+        : null;
+      if (target)
         try {
           await dispatch.mutateAsync({
-            taskId: task.id,
+            taskId: resumed.id,
             apiBase: scope.apiBase,
             requestScope: scope,
-            dispatch: { agentId: task.agentId, sourceSurface: 'task-resume' },
+            dispatch: { agentId: target.agentId, sourceSurface: 'task-resume' },
           });
         } catch (error) {
           // The ready Task refresh unmounts this section; keep the failure visible.
@@ -314,7 +322,7 @@ function TaskResumeDialog({
                 <div className="task-resume__follow-up-heading">
                   <strong>{KIND_WORDS[item.kind] ?? 'Item'}</strong>
                   <span>{item.author}</span>
-                  <Badge value={item.actorClass} tone="neutral" />
+                  <StatusChip tone="neutral">{item.actorClass}</StatusChip>
                   {item.association &&
                     item.association.toLowerCase() !== item.actorClass && (
                       <span>{item.association}</span>

@@ -1,6 +1,7 @@
 import {
   createHash,
   randomBytes,
+  randomInt,
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
@@ -17,6 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { deriveDefaultDeviceName } from '@kontourai/station-connect/device-label';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   DEVICE_PAIRING_PROTOCOL_VERSION,
@@ -43,7 +45,10 @@ import {
   webPushRegistrationFingerprintInput,
 } from '@kontourai/station-contracts';
 import {
+  DEVICE_PAIRING_OFFER_TTL_MS,
+  type DevicePairingCodeRequestResponse,
   deviceRequestedExtraScopes,
+  MATCH_NUMBER_PATTERN,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_ORCHESTRATION_READ,
   PAIRING_SCOPE_TERMINAL_OPERATE,
@@ -58,13 +63,10 @@ import {
   type MintedPersonalAccessToken,
   type PersonalAccessToken,
 } from '@kontourai/station-contracts/personal-tokens';
-import {
-  humanPrincipal,
-  isPrincipalRef,
-  type PrincipalRef,
-} from '@kontourai/station-contracts/principal';
+import { isPrincipalRef } from '@kontourai/station-contracts/principal';
 import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { RelayManagementApproval } from '../../security/relay-management-authority.js';
+import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import {
   PersonalTokenStore,
   PersonalTokenUnavailableError,
@@ -81,6 +83,17 @@ import {
   type NativePushRegistration,
   NativePushRegistrationStore,
 } from '../notifications/native-push-registration-store.js';
+import {
+  cascadeCredentialAliasRevocation,
+  devicePrincipal,
+  holdsSharedTaskScopes,
+  narrowCredentialAliasesToParent,
+  personalTokenDevice,
+  publicDevice,
+  requesterPrincipal,
+  type StoredCredentialAlias,
+  type StoredDevice,
+} from './paired-device-record.js';
 
 /** Host browser device use grants must not transfer administration or consent. */
 export function isProtectedPairingPromotionScope(token: PairingScope): boolean {
@@ -99,7 +112,6 @@ const REGISTRY_FILE = 'paired-devices.json';
 const PRIVATE_FILE_MODE = 0o600;
 const MAX_RELAY_CREDENTIAL_ALIAS_TTL_MS = 30 * 24 * 60 * 60_000;
 const MAX_RELAY_CREDENTIAL_ALIASES_PER_DEVICE = 8;
-const DEFAULT_OFFER_TTL_MS = 5 * 60_000;
 const DEFAULT_MAX_ACTIVE_OFFERS = 256;
 const DEFAULT_MAX_ACTIVE_CREDENTIALS_PER_VERIFIED_IDENTITY = 5;
 const DEFAULT_MAX_ACTIVE_CREDENTIALS_WITHOUT_VERIFIED_IDENTITY = 16;
@@ -176,6 +188,7 @@ const DEVICE_RECORD_KEYS = new Set([
   // UNREADABLE at the next boot — the review caught exactly that.
   'mintKind',
   'homeControlGrantRevision',
+  'sharedTaskGrantId',
   'principalBinding',
   'credentialAliases',
   'relayEnrollmentId',
@@ -185,9 +198,18 @@ const DEVICE_RECORD_KEYS = new Set([
   // registry that older Stations can still read. Registrations now live in
   // `native-push-registrations.json`.
   'nativePush',
+  // Tolerated, never written: a built pre-release revision marked a renamed
+  // record `nameSettled: true` in a current-version registry. It is dropped on
+  // load and the cleaned shape persisted, never reading as a name change.
+  'nameSettled',
 ]);
 const PRE_CREDENTIAL_ALIAS_DEVICE_RECORD_KEYS = new Set(
-  [...DEVICE_RECORD_KEYS].filter((key) => key !== 'credentialAliases'),
+  [...DEVICE_RECORD_KEYS].filter(
+    (key) =>
+      key !== 'credentialAliases' &&
+      key !== 'nameSettled' &&
+      key !== 'sharedTaskGrantId',
+  ),
 );
 const PRE_ACTIVITY_DEVICE_RECORD_KEYS = new Set([
   'id',
@@ -218,45 +240,9 @@ const CREDENTIAL_ALIAS_KEYS = new Set([
   'revokedAt',
 ]);
 
-interface StoredDevice extends PairedDevice {
-  credentialHash: string;
-  /** PRIVATE bearer aliases for the same approved Device ID. */
-  credentialAliases?: StoredCredentialAlias[];
-  /** PRIVATE — never surfaced through publicDevice()/PairedDevice. */
-  clientInstanceId?: string;
-  /** PRIVATE — never surfaced through publicDevice()/PairedDevice. */
-  pushSubscription: WebPushSubscription | null;
-  /**
-   * PRIVATE — mint-time proof that issuance presented the local-grant
-   * secret or a direct-loopback UI-bootstrap (no proxy attestation).
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  locality?: 'home-possession';
-  /**
-   * PRIVATE — WHICH home-possession mint path issued this credential
-   * (archive#3677 PR 3). `local-grant` means the per-boot owner-only secret
-   * FILE was read and presented — a proof no browser/webview JS context can
-   * produce, which is exactly why the native consent broker keys on it:
-   * `locality` alone also covers the UI-bootstrap mint, whose credential
-   * lives IN browser JS on the host, where same-origin plugin code runs.
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  mintKind?: 'local-grant' | 'ui-bootstrap';
-  /** PRIVATE — changes whenever home-control scope membership changes. */
-  homeControlGrantRevision?: number;
-  /** PRIVATE, durable owner of a Device created by relay enrollment. */
-  relayEnrollmentId?: string;
-  /** PRIVATE admission fence cleared only after the signed activation ACK. */
-  pendingEnrollmentId?: string;
-}
-
-interface StoredCredentialAlias {
-  id: string;
-  credentialHash: string;
-  scope: typeof PAIRING_SCOPE_ORCHESTRATION_READ;
-  issuedAt: number;
-  expiresAt: number;
-  revokedAt: number | null;
+interface SharedTaskAccount {
+  readonly principalId: string;
+  readonly authenticatedAt: string;
 }
 
 interface CredentialMatch {
@@ -280,7 +266,9 @@ interface DeviceRegistry {
 
 interface PairingOfferState extends DevicePairingOffer {
   /** Private authorization recorded when the operator creates an invitation. */
-  preapproved?: true;
+  readonly approvalMode: 'preapproved' | 'human-match' | 'relay';
+  matchNumber?: string;
+  denyReason?: 'match_mismatch';
   principalBinding?: DevicePrincipalBinding;
   status: 'open' | 'requested' | 'confirmed' | 'used' | 'cancelled';
   request?: DevicePairingRequest;
@@ -314,6 +302,24 @@ type PairingProvenance =
       source?: 'same-origin' | 'pairing-code';
       requester?: never;
     };
+
+type PairingRequestInput = {
+  offerId: string;
+  proof: string;
+  deviceName: string;
+  clientInstanceId?: string;
+  requesterPosition: PairingRequesterPosition;
+  accountCandidate?: DeviceAccountBindingCandidate;
+  accountCandidateSessionId?: string;
+  requireAccountBinding?: true;
+} & PairingProvenance;
+
+interface PairingApprovalGrant {
+  readonly scope?: string;
+  readonly matchNumber?: unknown;
+  readonly mayDeny?: boolean;
+  readonly onMismatch?: (source: DevicePairingRequest['source']) => void;
+}
 
 interface DevicePairingExchangeInput {
   offerId: string;
@@ -415,7 +421,8 @@ export type PairingApproval =
   | { readonly kind: 'local-grant' }
   /** Single-use launcher capability exchanged by the Station UI. */
   | { readonly kind: 'ui-bootstrap' }
-  | { readonly kind: 'unauthenticated' }
+  | { readonly kind: 'unauthenticated'; readonly stationAttested?: true }
+  | { readonly kind: 'agent' }
   | RelayManagementApproval;
 
 export type DeviceAccessApproval =
@@ -480,6 +487,7 @@ interface DevicePairingServiceOptions {
   now?: () => number;
   offerTtlMs?: number;
   maxActiveOffers?: number;
+  randomInt?: (min: number, max: number) => number;
   /**
    * Limits concurrently active credentials issued for one server-verified
    * ingress identity. The only identity source today is Tailscale Serve, so
@@ -541,6 +549,12 @@ export class DevicePairingError extends Error {
       | 'request_not_found'
       | 'request_not_confirmed'
       | 'request_denied'
+      | 'request_decided'
+      | 'update_required'
+      | 'match_number_unavailable'
+      | 'match_number_required'
+      | 'match_number_invalid'
+      | 'match_number_mismatch'
       | 'approval_requires_operator'
       | 'device_revoked'
       | 'device_active'
@@ -555,13 +569,18 @@ export class DevicePairingError extends Error {
       // editing it. Its whole-scope replacement is refused rather than
       // silently reverting someone else's decision.
       | 'scope_changed'
+      // Another live device or pending request already has the name a rename
+      // asked for; two devices a person cannot tell apart is what a rename
+      // exists to end.
+      | 'device_name_taken'
       // #4519: the managed policy allows no remote clients.
       | typeof MANAGED_POLICY_REMOTE_CLIENTS_CODE,
+    readonly reason?: 'match_mismatch',
   ) {
     super(
       code === 'identity_credential_quota_reached' ||
         code === 'unattributed_credential_quota_reached'
-        ? 'Credential grant quota reached. Open Paired Devices in the connection manager to review last-used grants and revoke stale ones.'
+        ? 'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.'
         : code,
     );
     this.name = 'DevicePairingError';
@@ -619,72 +638,6 @@ export function manualCodeFromEntropy(
 
 function manualCode(): string {
   return manualCodeFromEntropy();
-}
-
-/**
- * The principal a paired DEVICE itself acts as, when no person binding
- * narrows it further. One derivation, read by the personal-conversation
- * family, by {@link DevicePairingService.listKnownPrincipals}, and by nothing
- * that spells it out again — three copies of this expression is how two
- * readers of the same registry end up disagreeing about who a device is.
- */
-function devicePrincipal(device: StoredDevice): PrincipalRef {
-  return humanPrincipal('device', device.id, device.name.trim() || device.id);
-}
-
-/** The person who requested a pairing, when the approval recorded one. */
-function requesterPrincipal(device: StoredDevice): PrincipalRef | null {
-  return device.requester
-    ? humanPrincipal(
-        device.requester.provider,
-        device.requester.login,
-        device.requester.login,
-      )
-    : null;
-}
-
-/** #3557: a personal access token, seen as a headless device of its owner. */
-function personalTokenDevice(token: StoredPersonalToken): PairedDevice {
-  return {
-    id: token.id,
-    name: token.name,
-    scope: token.scope,
-    kind: 'device',
-    credentialKind: 'personal-token',
-    principalBinding: structuredClone(token.binding),
-    createdAt: token.createdAt,
-    issuedAt: token.createdAt,
-    ...(token.lastUsedAt !== null ? { lastUsedAt: token.lastUsedAt } : {}),
-    activityTracking: 'unobserved-before-activity-tracking',
-    lastSeenFrom: null,
-    usageCount: null,
-    lastActiveDay: null,
-    revokedAt: null,
-    revocation: { state: 'not-revoked' },
-  };
-}
-
-function publicDevice(device: StoredDevice): PairedDevice {
-  const {
-    credentialHash: _credentialHash,
-    credentialAliases: _credentialAliases,
-    clientInstanceId: _clientInstanceId,
-    pushSubscription: _pushSubscription,
-    locality: _locality,
-    mintKind: _mintKind,
-    homeControlGrantRevision: _homeControlGrantRevision,
-    relayEnrollmentId: _relayEnrollmentId,
-    pendingEnrollmentId: _pendingEnrollmentId,
-    ...safe
-  } = device;
-  return {
-    ...safe,
-    ...(safe.requester ? { requester: { ...safe.requester } } : {}),
-    revocation: { ...safe.revocation },
-    ...(safe.principalBinding
-      ? { principalBinding: { ...safe.principalBinding } }
-      : {}),
-  };
 }
 
 function isValidAccountCandidate(value: unknown): boolean {
@@ -825,6 +778,61 @@ function safeRequesterText(value: string, maxLength: number): boolean {
 }
 
 /**
+ * The name a browser gets when a sign-in link pairs it and nobody chose one
+ * ("Windows · Chrome"), read from its own `User-Agent` with the same rules the
+ * pairing form uses for its default. A header that names nothing readable, or
+ * carries something unsafe to print, falls back to "Browser".
+ */
+export async function deviceNameFromUserAgent(
+  userAgent: string | undefined,
+): Promise<string> {
+  const label = userAgent
+    ? (await deriveDefaultDeviceName({ userAgent, coarse: true })).trim()
+    : '';
+  return label && label !== 'This browser' && safeDeviceLabel(label)
+    ? label
+    : 'Browser';
+}
+
+/** Longest device name, shared by pairing requests and a rename. */
+const MAX_DEVICE_NAME_LENGTH = 64;
+
+/**
+ * Text a person typed to name a device. Stricter than a pairing request's
+ * label: the approver and the device list print it back, so a bidirectional
+ * override or other invisible format character (which can make one device
+ * read as another) is refused as well as control characters.
+ */
+function safeDeviceLabel(value: string): boolean {
+  return (
+    safeRequesterText(value, MAX_DEVICE_NAME_LENGTH) &&
+    // Control characters (C0 and C1), every invisible or directional format
+    // character, lone surrogates, private-use code points and line or
+    // paragraph separators. Written as property escapes: a literal invisible
+    // character in a regex survives into the server bundle, which refuses it.
+    !/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Zl}\p{Zp}]/u.test(value)
+  );
+}
+
+/** `name`, or `name (2)`, `name (3)`... the first one `taken` does not hold. */
+function firstFreeName(
+  name: string,
+  taken: ReadonlySet<string>,
+): string | null {
+  if (!taken.has(name)) return name;
+  for (let suffix = 2; suffix < 1000; suffix += 1) {
+    const suffixText = ` (${suffix})`;
+    const base =
+      name.length + suffixText.length > MAX_DEVICE_NAME_LENGTH
+        ? truncateToCodeUnits(name, MAX_DEVICE_NAME_LENGTH - suffixText.length)
+        : name;
+    const candidate = `${base}${suffixText}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
  * Same shape check {@link pairingProvenance} applies to an incoming request,
  * reused for a persisted {@link PairedDevice.requester} on registry load
  * (archive#1878) so a corrupted or hand-edited record fails closed
@@ -921,21 +929,6 @@ function isValidCredentialAliases(
       (parentRevokedAt === null || alias.revokedAt !== null)
     );
   });
-}
-
-function cascadeCredentialAliasRevocation(
-  device: StoredDevice,
-  revokedAt: number,
-): void {
-  for (const alias of device.credentialAliases ?? [])
-    alias.revokedAt ??= revokedAt;
-}
-
-function narrowCredentialAliasesToParent(device: StoredDevice, now: number) {
-  for (const alias of device.credentialAliases ?? []) {
-    if (!isPairingScopeSubset(alias.scope, device.scope))
-      alias.revokedAt ??= now;
-  }
 }
 
 function validateRegistry(
@@ -1042,6 +1035,10 @@ function validateRegistry(
       // A present value that is not the one token is corruption.
       (device.locality !== undefined &&
         device.locality !== 'home-possession') ||
+      // Only the historical `true`: a pre-release revision wrote exactly that.
+      // Any other value is corruption.
+      (Object.hasOwn(deviceRecord, 'nameSettled') &&
+        deviceRecord.nameSettled !== true) ||
       // archive#3677 PR 3, same posture as `locality`: absent on every
       // historical record; a present value outside the two mint kinds is
       // corruption. And a kind WITHOUT the possession proof is refused at
@@ -1051,6 +1048,10 @@ function validateRegistry(
         (device.locality !== 'home-possession' ||
           (device.mintKind !== 'local-grant' &&
             device.mintKind !== 'ui-bootstrap'))) ||
+      (device.sharedTaskGrantId !== undefined &&
+        (typeof device.sharedTaskGrantId !== 'string' ||
+          !CLIENT_INSTANCE_ID_PATTERN.test(device.sharedTaskGrantId) ||
+          !holdsSharedTaskScopes(device.scope))) ||
       (device.homeControlGrantRevision !== undefined &&
         (!Number.isSafeInteger(device.homeControlGrantRevision) ||
           device.homeControlGrantRevision <= 0 ||
@@ -1113,8 +1114,12 @@ function validateRegistry(
         issuedAt,
         lastUsedAt,
         nativePush: _retiredNativePush,
+        nameSettled: _retiredNameSettled,
         ...device
-      } = rawDevice as typeof rawDevice & { nativePush?: unknown };
+      } = rawDevice as typeof rawDevice & {
+        nativePush?: unknown;
+        nameSettled?: unknown;
+      };
       return {
         ...device,
         // R4/AC3 migration: a pre-scoping device reads as full access, in
@@ -1253,6 +1258,8 @@ export class DevicePairingService {
    */
   #accountDirectory: AccountDirectory | undefined;
   readonly #offers = new Map<string, PairingOfferState>();
+  readonly #reservedNumbers = new Map<string, number>();
+  readonly #randomInt: (min: number, max: number) => number;
   #registry: DeviceRegistry;
   #pendingRegistryMigrationPersist = false;
   /** Native push registrations: sidecars, never a registry field. */
@@ -1281,7 +1288,8 @@ export class DevicePairingService {
     );
     this.#environmentId = options.environmentId;
     this.#now = options.now ?? Date.now;
-    this.#offerTtlMs = options.offerTtlMs ?? DEFAULT_OFFER_TTL_MS;
+    this.#randomInt = options.randomInt ?? randomInt;
+    this.#offerTtlMs = options.offerTtlMs ?? DEVICE_PAIRING_OFFER_TTL_MS;
     this.#maxActiveOffers =
       options.maxActiveOffers ?? DEFAULT_MAX_ACTIVE_OFFERS;
     if (!Number.isInteger(this.#maxActiveOffers) || this.#maxActiveOffers < 1) {
@@ -1346,6 +1354,16 @@ export class DevicePairingService {
      */
     homePossession?: true;
   }): DevicePairingOffer {
+    return this.#createOffer(
+      input,
+      input.approval === 'on-create' ? 'preapproved' : 'human-match',
+    );
+  }
+
+  #createOffer(
+    input: Parameters<DevicePairingService['createOffer']>[0],
+    approvalMode: PairingOfferState['approvalMode'],
+  ): DevicePairingOffer {
     if (this.#localClientsOnly && input.homePossession !== true)
       throw new DevicePairingError(MANAGED_POLICY_REMOTE_CLIENTS_CODE);
     let endpoint: URL;
@@ -1401,7 +1419,7 @@ export class DevicePairingService {
       scope,
       expiresAt: this.#now() + this.#offerTtlMs,
       status: 'open',
-      ...(input.approval === 'on-create' ? { preapproved: true as const } : {}),
+      approvalMode,
       kind: input.kind ?? 'device',
     };
     this.#offers.set(offer.offerId, offer);
@@ -1418,19 +1436,24 @@ export class DevicePairingService {
    *   anybody can.
    */
   requestPairing(
-    input: {
-      offerId: string;
-      proof: string;
-      deviceName: string;
-      clientInstanceId?: string;
-      requesterPosition: PairingRequesterPosition;
-      accountCandidate?: DeviceAccountBindingCandidate;
-      accountCandidateSessionId?: string;
-      requireAccountBinding?: true;
-      /** Server-only; HTTP pairing routes never accept this field. */
-      relayEnrollmentId?: string;
-    } & PairingProvenance,
-  ): DevicePairingRequest {
+    input: PairingRequestInput,
+    showsMatchNumber = true,
+  ): DevicePairingCodeRequestResponse {
+    const claim = this.#claimOffer(input, showsMatchNumber);
+    if (claim.matchNumber !== undefined) {
+      return {
+        ...claim.request,
+        status: 'pending',
+        matchNumber: claim.matchNumber,
+      };
+    }
+    return { ...claim.request, status: 'confirmed' };
+  }
+
+  #claimOffer(
+    input: PairingRequestInput & { relayEnrollmentId?: string },
+    showsMatchNumber: boolean,
+  ): { request: DevicePairingRequest; matchNumber?: string } {
     const offer = input.offerId
       ? this.#activeOffer(input.offerId)
       : this.#activeOfferForManualCode(input.proof);
@@ -1438,8 +1461,9 @@ export class DevicePairingService {
       throw new DevicePairingError('offer_unavailable');
     const name = input.deviceName.trim();
     if (
-      !name ||
-      name.length > 64 ||
+      // The one rule every entry point names a device by: a request, a
+      // browser's own default and a rename read alike.
+      !safeDeviceLabel(name) ||
       (input.clientInstanceId !== undefined &&
         !CLIENT_INSTANCE_ID_PATTERN.test(input.clientInstanceId)) ||
       (input.offerId !== '' && !OFFER_ID_PATTERN.test(input.offerId)) ||
@@ -1447,7 +1471,10 @@ export class DevicePairingService {
         !equalSecret(input.proof.toUpperCase(), offer.manualCode)) ||
       (input.accountCandidate === undefined) !==
         (input.accountCandidateSessionId === undefined) ||
-      (offer.preapproved === true && input.requireAccountBinding === true) ||
+      (offer.approvalMode === 'preapproved' &&
+        input.requireAccountBinding === true) ||
+      (offer.approvalMode === 'relay') !==
+        (input.relayEnrollmentId !== undefined) ||
       (input.requireAccountBinding === true &&
         input.accountCandidate === undefined) ||
       (input.accountCandidate !== undefined &&
@@ -1462,9 +1489,8 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('invalid_request');
     }
-    offer.clientInstanceId = input.clientInstanceId;
-    offer.accountCandidateSessionId = input.accountCandidateSessionId;
-    offer.relayEnrollmentId = input.relayEnrollmentId;
+    if (offer.approvalMode === 'human-match' && !showsMatchNumber)
+      throw new DevicePairingError('update_required');
     const provenance = pairingProvenance(input);
     const request: DevicePairingRequest = {
       requestId: randomUUID(),
@@ -1488,13 +1514,78 @@ export class DevicePairingService {
       ...(input.requireAccountBinding === true
         ? { requireAccountBinding: true as const }
         : {}),
-      status: 'pending',
+      status: offer.approvalMode === 'preapproved' ? 'confirmed' : 'pending',
     };
+    const matchNumber =
+      offer.approvalMode === 'human-match'
+        ? this.#reserveMatchNumber(offer.expiresAt)
+        : undefined;
+    offer.clientInstanceId = input.clientInstanceId;
+    offer.accountCandidateSessionId = input.accountCandidateSessionId;
+    offer.relayEnrollmentId = input.relayEnrollmentId;
     offer.request = request;
     offer.requesterPosition = input.requesterPosition;
-    offer.status = offer.preapproved ? 'confirmed' : 'requested';
-    if (offer.preapproved) request.status = 'confirmed';
-    return cloneRequest(request);
+    offer.matchNumber = matchNumber;
+    offer.status = request.status === 'confirmed' ? 'confirmed' : 'requested';
+    return { request: cloneRequest(request), matchNumber };
+  }
+
+  #reserveMatchNumber(expiresAt: number): string {
+    const now = this.#now();
+    for (const [number, reservedUntil] of this.#reservedNumbers) {
+      if (reservedUntil <= now) this.#reservedNumbers.delete(number);
+    }
+    if (this.#reservedNumbers.size < this.#maxActiveOffers) {
+      for (let draw = 0; draw < 32; draw += 1) {
+        const number = String(this.#randomInt(0, 1_000_000)).padStart(6, '0');
+        if (this.#reservedNumbers.has(number)) continue;
+        this.#reservedNumbers.set(number, expiresAt);
+        return number;
+      }
+    }
+    throw new DevicePairingError('match_number_unavailable');
+  }
+
+  /** The owner-secret and launcher routes redeem only an offer created here. */
+  mintDeviceSession(input: {
+    endpoint: string;
+    deviceName: string;
+    clientInstanceId?: string;
+    locality?: 'home-possession';
+    mintKind?: 'local-grant' | 'ui-bootstrap';
+  }): DevicePairingExchangeResult {
+    const offer = this.#createOffer(
+      {
+        endpoint: input.endpoint,
+        ...(input.locality === 'home-possession'
+          ? { homePossession: true }
+          : {}),
+      },
+      'preapproved',
+    );
+    try {
+      const claim = this.#claimOffer(
+        {
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          deviceName: input.deviceName,
+          clientInstanceId: input.clientInstanceId,
+          requesterPosition: 'unproven',
+          source: 'same-origin',
+        },
+        false,
+      );
+      return this.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: claim.request.requestId,
+        clientInstanceId: input.clientInstanceId,
+        locality: input.locality,
+        mintKind: input.mintKind,
+      });
+    } finally {
+      this.discardOffer(offer.offerId);
+    }
   }
 
   requestAccess(
@@ -1535,13 +1626,17 @@ export class DevicePairingService {
         requireAccountBinding: input.requireAccountBinding,
         ...provenance,
       });
+      if (request.status !== 'pending')
+        throw new DevicePairingError('invalid_request');
       return {
         environmentId: offer.environmentId,
+        matchNumber: request.matchNumber,
         kind: input.kind ?? 'device',
         offerId: offer.offerId,
         proof: offer.challenge,
         requestId: request.requestId,
         expiresAt: offer.expiresAt,
+        deviceName: request.deviceName,
         ...(request.accountCandidate
           ? { accountCandidate: structuredClone(request.accountCandidate) }
           : {}),
@@ -1572,24 +1667,29 @@ export class DevicePairingService {
       !safeRequesterText(input.sessionId, 512)
     )
       throw new DevicePairingError('invalid_request');
-    const offer = this.createOffer({
-      endpoint: input.endpoint,
-      // This is the only scope a fresh relay enrollment may receive. The
-      // exchange still runs the issued-session subset invariant.
-      scope: PAIRING_SCOPE_ORCHESTRATION_READ,
-    });
+    const offer = this.#createOffer(
+      {
+        endpoint: input.endpoint,
+        // The exchange still runs the issued-session subset invariant.
+        scope: PAIRING_SCOPE_ORCHESTRATION_READ,
+      },
+      'relay',
+    );
     try {
-      const request = this.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        deviceName: 'Encrypted relay browser',
-        requesterPosition: 'unproven',
-        source: 'same-origin',
-        accountCandidate: structuredClone(input.candidate),
-        accountCandidateSessionId: input.sessionId,
-        requireAccountBinding: true,
-        relayEnrollmentId: input.enrollmentId,
-      });
+      const { request } = this.#claimOffer(
+        {
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          deviceName: 'Encrypted relay browser',
+          requesterPosition: 'unproven',
+          source: 'same-origin',
+          accountCandidate: structuredClone(input.candidate),
+          accountCandidateSessionId: input.sessionId,
+          requireAccountBinding: true,
+          relayEnrollmentId: input.enrollmentId,
+        },
+        false,
+      );
       return {
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -1639,11 +1739,14 @@ export class DevicePairingService {
     );
   }
 
-  listRequests(): DevicePairingRequest[] {
+  listRequests({ includeDenied = false } = {}): DevicePairingRequest[] {
     this.#pruneOffers();
     return [...this.#offers.values()]
       .filter(
-        (offer) => offer.status === 'requested' || offer.status === 'confirmed',
+        (offer) =>
+          offer.status === 'requested' ||
+          offer.status === 'confirmed' ||
+          (includeDenied && offer.request?.status === 'denied'),
       )
       .flatMap((offer) => (offer.request ? [cloneRequest(offer.request)] : []));
   }
@@ -1701,14 +1804,14 @@ export class DevicePairingService {
       readonly principalId: string;
       readonly kind?: 'verified-ingress' | 'account';
     },
-    grant?: { readonly scope?: string },
+    grant?: PairingApprovalGrant,
   ): DevicePairingConfirmation {
-    return this.#confirmRequest(
+    return this.#decide(
       requestId,
       approval,
       personBindingApproval,
       undefined,
-      grant?.scope,
+      grant,
     );
   }
 
@@ -1719,7 +1822,7 @@ export class DevicePairingService {
     principalId: string,
     verified: VerifiedRelayEnrollmentCandidate,
   ): DevicePairingConfirmation {
-    return this.#confirmRequest(
+    return this.#decide(
       requestId,
       approval,
       { principalId, kind: 'account' },
@@ -1727,7 +1830,7 @@ export class DevicePairingService {
     );
   }
 
-  #confirmRequest(
+  #decide(
     requestId: string,
     approval: PairingApproval,
     personBindingApproval?: {
@@ -1735,15 +1838,21 @@ export class DevicePairingService {
       readonly kind?: 'verified-ingress' | 'account';
     },
     relayVerification?: VerifiedRelayEnrollmentCandidate,
-    grantedScope?: string,
+    grant?: PairingApprovalGrant,
   ): DevicePairingConfirmation {
+    if (approval.kind === 'agent')
+      throw new DevicePairingError('approval_requires_operator');
+    const grantedScope = grant?.scope;
     const offer = [...this.#offers.values()].find(
       (candidate) => candidate.request?.requestId === requestId,
     );
     if (!offer) throw new DevicePairingError('request_not_found');
-    this.#ensureNotExpired(offer);
-    if (offer.status !== 'requested' || !offer.request) {
-      throw new DevicePairingError('offer_unavailable');
+    if (
+      offer.expiresAt <= this.#now() ||
+      offer.status !== 'requested' ||
+      !offer.request
+    ) {
+      throw new DevicePairingError('request_decided');
     }
     // The approver may keep less than was requested, never more, and only
     // of an ordinary device request (a delegation or relay grant is fixed).
@@ -1769,12 +1878,11 @@ export class DevicePairingService {
     if (
       deviceRequestedExtraScopes(finalScope).length > 0 &&
       approval.kind !== 'presented-credential' &&
-      approval.kind !== 'local-grant' &&
-      approval.kind !== 'ui-bootstrap'
+      approval.kind !== 'operator-passkey'
     ) {
       throw new DevicePairingError('approval_requires_operator');
     }
-    if (offer.relayEnrollmentId) {
+    if (offer.approvalMode === 'relay') {
       const candidate = offer.request.accountCandidate;
       if (
         !relayVerification ||
@@ -1799,10 +1907,13 @@ export class DevicePairingService {
     // floor's permission by omission.
     if (
       approval.kind !== 'presented-credential' &&
-      approval.kind !== 'local-grant' &&
-      approval.kind !== 'ui-bootstrap' &&
+      approval.kind !== 'operator-passkey' &&
       !managedRelayApproval &&
-      !unauthenticatedApprovalAllowed(offer)
+      !(
+        approval.kind === 'unauthenticated' &&
+        approval.stationAttested === true &&
+        unauthenticatedApprovalAllowed(offer)
+      )
     ) {
       throw new DevicePairingError('approval_requires_operator');
     }
@@ -1813,9 +1924,12 @@ export class DevicePairingService {
       throw new DevicePairingError('invalid_request');
     if (offer.relayEnrollmentId && personBindingApproval?.kind !== 'account')
       throw new DevicePairingError('invalid_request');
+    let principalBinding: DevicePrincipalBinding | undefined;
     if (personBindingApproval) {
       if (
-        (approval.kind !== 'presented-credential' && !managedRelayApproval) ||
+        (approval.kind !== 'presented-credential' &&
+          approval.kind !== 'operator-passkey' &&
+          !managedRelayApproval) ||
         offer.kind !== 'device' ||
         !isPrincipalRef({
           id: personBindingApproval.principalId,
@@ -1833,7 +1947,7 @@ export class DevicePairingService {
       if (personBindingApproval.kind === 'account') {
         if (!isValidAccountCandidate(offer.request.accountCandidate))
           throw new DevicePairingError('invalid_request');
-        offer.principalBinding = {
+        principalBinding = {
           kind: 'account',
           ...offer.request.accountCandidate!,
           ...common,
@@ -1844,13 +1958,42 @@ export class DevicePairingService {
           !isValidStoredRequester(offer.request.requester)
         )
           throw new DevicePairingError('invalid_request');
-        offer.principalBinding = {
+        principalBinding = {
           provider: 'tailscale-serve',
           subject: offer.request.requester.login,
           ...common,
         };
       }
     }
+    if (offer.approvalMode === 'human-match') {
+      if (grant?.mayDeny !== true)
+        throw new DevicePairingError('approval_requires_operator');
+      if (grant.matchNumber === undefined)
+        throw new DevicePairingError('match_number_required');
+      if (
+        typeof grant.matchNumber !== 'string' ||
+        !MATCH_NUMBER_PATTERN.test(grant.matchNumber)
+      )
+        throw new DevicePairingError('match_number_invalid');
+      const expected = offer.matchNumber;
+      if (!expected || !MATCH_NUMBER_PATTERN.test(expected))
+        throw new DevicePairingError('match_number_unavailable');
+      if (
+        !timingSafeEqual(
+          Buffer.from(grant.matchNumber, 'ascii'),
+          Buffer.from(expected, 'ascii'),
+        )
+      ) {
+        offer.matchNumber = undefined;
+        offer.status = 'cancelled';
+        offer.request.status = 'denied';
+        offer.denyReason = 'match_mismatch';
+        grant.onMismatch?.(offer.request.source);
+        throw new DevicePairingError('match_number_mismatch');
+      }
+    }
+    offer.matchNumber = undefined;
+    offer.principalBinding = principalBinding;
     offer.scope = finalScope;
     offer.request.scope = finalScope;
     offer.status = 'confirmed';
@@ -1881,6 +2024,7 @@ export class DevicePairingService {
       throw new DevicePairingError('offer_unavailable');
     }
     offer.status = 'cancelled';
+    offer.matchNumber = undefined;
     offer.request.status = 'denied';
     return cloneRequest(offer.request);
   }
@@ -1938,11 +2082,21 @@ export class DevicePairingService {
     )
       throw new DevicePairingError('invalid_request');
     if (
+      (offer.request?.requestId === input.requestId ||
+        offer.status === 'confirmed') &&
+      !equalSecret(input.proof, offer.challenge) &&
+      !equalSecret(input.proof.toUpperCase(), offer.manualCode)
+    ) {
+      throw new DevicePairingError('invalid_request');
+    }
+    if (
       offer.status === 'cancelled' &&
       offer.request?.requestId === input.requestId &&
       offer.request.status === 'denied'
     ) {
-      throw new DevicePairingError('request_denied');
+      if (input.clientInstanceId !== offer.clientInstanceId)
+        throw new DevicePairingError('invalid_request');
+      throw new DevicePairingError('request_denied', offer.denyReason);
     }
     if (offer.status === 'used' || offer.status === 'cancelled') {
       // Definitive: another exchange already consumed this offer, or the host
@@ -1993,12 +2147,6 @@ export class DevicePairingService {
     )
       throw new DevicePairingError('invalid_request');
     const requestProvenance = pairingProvenance(request);
-    if (
-      !equalSecret(input.proof, offer.challenge) &&
-      !equalSecret(input.proof.toUpperCase(), offer.manualCode)
-    ) {
-      throw new DevicePairingError('invalid_request');
-    }
     // The issued Device scope can be narrower than the approved grant, but
     // must never carry authority the offer did not grant. Ordinary exchanges
     // retain the offer scope; server-owned callers may explicitly narrow it.
@@ -2090,15 +2238,16 @@ export class DevicePairingService {
       }
     }
     const issuedAt = this.#now();
+    const issuedName = this.#uniqueDeviceName(
+      request.deviceName,
+      input.clientInstanceId,
+      requestProvenance,
+      offer.principalBinding,
+      offer.offerId,
+    );
     const device: StoredDevice = {
       id: relayReservation?.deviceId ?? randomUUID(),
-      name: this.#uniqueDeviceName(
-        request.deviceName,
-        input.clientInstanceId,
-        requestProvenance,
-        offer.principalBinding,
-        offer.offerId,
-      ),
+      name: issuedName,
       scope: sessionScope,
       kind: offer.kind,
       createdAt: issuedAt,
@@ -2276,6 +2425,7 @@ export class DevicePairingService {
     if (expectedKind !== undefined && offer.kind !== expectedKind)
       throw new DevicePairingError('approval_requires_operator');
     offer.status = 'cancelled';
+    offer.matchNumber = undefined;
   }
 
   /** Remove a server-owned offer that must never be resumed by a caller. */
@@ -2464,6 +2614,86 @@ export class DevicePairingService {
         this.credentialMayManagePairing(candidate))
       ? device
       : null;
+  }
+
+  /** A private reference for a server-owned request. This grants no compute. */
+  captureSharedTaskDevice(
+    credential: string,
+    deviceId: string,
+    session: SharedTaskAccount,
+  ) {
+    if (!BASE64URL_32_PATTERN.test(credential)) return undefined;
+    const match = this.#findActiveCredential(this.#registry, credential);
+    if (!match || match.alias || match.device.id !== deviceId) return undefined;
+    const device = match.device;
+    const approval = this.#sharedTaskApproval(device, session);
+    if (!approval) return undefined;
+    // Ordinary pairing never needs this field. Allocate it on first use,
+    // and persist before returning any reference to it.
+    let grantId = device.sharedTaskGrantId;
+    if (!grantId) {
+      const next = cloneRegistry(this.#registry);
+      grantId = randomUUID();
+      next.devices.find((item) => item.id === deviceId)!.sharedTaskGrantId =
+        grantId;
+      this.#persistRegistry(next);
+      this.#registry = next;
+    }
+    return Object.freeze({
+      environmentId: this.#environmentId,
+      deviceId,
+      approvalId: approval.approvalId,
+      approvedAt: approval.approvedAt,
+      grantId,
+    });
+  }
+
+  /** Recheck only an original, server-held reference. Never allocate on recovery. */
+  sharedTaskDeviceCurrent(
+    reference: NonNullable<
+      ReturnType<DevicePairingService['captureSharedTaskDevice']>
+    >,
+    session: SharedTaskAccount,
+  ): boolean {
+    const device = this.#registry.devices.find(
+      (item) => item.id === reference.deviceId,
+    );
+    if (
+      !device ||
+      this.#environmentId !== reference.environmentId ||
+      !device.sharedTaskGrantId ||
+      device.sharedTaskGrantId !== reference.grantId
+    )
+      return false;
+    const approval = this.#sharedTaskApproval(device, session);
+    return (
+      !!approval &&
+      approval.approvalId === reference.approvalId &&
+      approval.approvedAt === reference.approvedAt
+    );
+  }
+
+  #sharedTaskApproval(device: StoredDevice, session: SharedTaskAccount) {
+    const binding = device.principalBinding;
+    const since = Date.parse(session.authenticatedAt);
+    if (
+      device.kind !== 'device' ||
+      device.revokedAt !== null ||
+      device.locality !== undefined ||
+      device.relayEnrollmentId !== undefined ||
+      this.#isPendingRelayDevice(device) ||
+      this.#signedOutByPolicy(device) ||
+      !binding ||
+      !('kind' in binding) ||
+      binding.kind !== 'account' ||
+      principalForDeviceBinding(binding).id !== session.principalId ||
+      !Number.isFinite(since) ||
+      !this.#accountStandingCurrent(binding, since) ||
+      !holdsSharedTaskScopes(device.scope) ||
+      !holdsSharedTaskScopes(this.#capScope(publicDevice(device)))
+    )
+      return undefined;
+    return binding;
   }
 
   /** #3557: a live device's effective scope, by id (device lists). */
@@ -2831,6 +3061,7 @@ export class DevicePairingService {
       const revision = device.homeControlGrantRevision ?? 0;
       device.homeControlGrantRevision = revision + 1;
     }
+    if (!holdsSharedTaskScopes(canonical)) delete device.sharedTaskGrantId;
     device.scope = canonical;
     narrowCredentialAliasesToParent(device, this.#now());
     // Persisted before it is exposed in memory, for the same reason the
@@ -2861,16 +3092,24 @@ export class DevicePairingService {
     ) {
       throw new DevicePairingError('approval_requires_operator');
     }
+    const device = this.#registry.devices.find((item) => item.id === deviceId);
     for (const token of scope) {
       if (!PAIRING_SCOPES.includes(token)) {
         throw new DevicePairingError('invalid_scope');
       }
       const paths = PAIRING_SCOPE_GRANT_PATHS[token] ?? [];
-      if (paths.length === 1 && paths[0] === 'default-grant') {
+      // A token only the frozen default grant carries is never added. A device
+      // that already holds it may keep it, so an edit of its base level does
+      // not silently strip an authority the editor never showed (a host-issued
+      // browser loses its standing with it).
+      if (
+        paths.length === 1 &&
+        paths[0] === 'default-grant' &&
+        !(device && pairingScopeIncludes(device.scope, token))
+      ) {
         throw new DevicePairingError('scope_not_grantable');
       }
     }
-    const device = this.#registry.devices.find((item) => item.id === deviceId);
     if (!device) throw new DevicePairingError('device_not_found');
     if (
       approval.kind === 'device-access' &&
@@ -3888,17 +4127,145 @@ export class DevicePairingService {
     return this.#findActiveCredential(registry, candidate)?.device;
   }
 
-  #uniqueDeviceName(
-    name: string,
-    clientInstanceId?: string,
-    provenance?: PairingProvenance,
-    requestedBinding?: ReplacementBinding,
-    excludeOfferId?: string,
+  /**
+   * Renames a live paired device (#5774). Operator-only, on the same terms as
+   * {@link DevicePairingService.setDeviceScope}: the operator, an operator
+   * passkey, or a current device explicitly granted `access:devices`, and a
+   * delegated administrator may not touch anything but an ordinary device.
+   * It changes the label only: scope, credential and sessions are untouched.
+   * A name another live device or pending request already carries is refused
+   * rather than suffixed, so a rename never leaves two look-alikes.
+   */
+  renameDevice(
+    deviceId: string,
+    requestedName: string,
+    approval: DeviceAccessApproval,
+  ): PairedDevice {
+    const name = this.validateDeviceRename(deviceId, requestedName, approval);
+    const nextRegistry = cloneRegistry(this.#registry);
+    const device = nextRegistry.devices.find((item) => item.id === deviceId)!;
+    if (device.name === name) return publicDevice(device);
+    device.name = name;
+    // Persisted before it is exposed in memory, as a scope change is: a write
+    // fault must not leave the list and the file disagreeing about a name.
+    this.#persistRegistry(nextRegistry);
+    this.#registry = nextRegistry;
+    return publicDevice(device);
+  }
+
+  /**
+   * Preflights a rename under the same policy {@link renameDevice} applies, so
+   * a route can refuse before opening a passkey review. Returns the trimmed
+   * name it would apply.
+   */
+  validateDeviceRename(
+    deviceId: string,
+    requestedName: string,
+    approval: DeviceAccessApproval,
   ): string {
+    this.#assertMayRename(approval);
+    const name = requestedName.trim();
+    if (!safeDeviceLabel(name)) throw new DevicePairingError('invalid_request');
+    const device = this.#assertMayRenameDevice(deviceId, approval);
+    if (
+      device.name !== name &&
+      this.#reservedDeviceNames({ excludeDeviceId: deviceId }).has(name)
+    )
+      throw new DevicePairingError('device_name_taken');
+    return name;
+  }
+
+  /**
+   * Whether {@link renameDevice} would let this caller rename this device to
+   * some name: the same two checks the rename applies before it looks at the
+   * name, so an interface can offer Rename only where it would go through.
+   * Which name is another matter (a taken or malformed one is refused on its
+   * own).
+   */
+  mayRenameDevice(deviceId: string, approval: DeviceAccessApproval): boolean {
+    try {
+      this.#assertMayRename(approval);
+      this.#assertMayRenameDevice(deviceId, approval);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Who may rename at all: the operator, its passkey, or a device allowed to manage device access. */
+  #assertMayRename(approval: DeviceAccessApproval): void {
+    if (
+      approval.kind !== 'presented-credential' &&
+      approval.kind !== 'local-grant' &&
+      approval.kind !== 'operator-passkey' &&
+      !(
+        approval.kind === 'device-access' &&
+        this.deviceAccessAdministrator(approval.credential)
+      )
+    )
+      throw new DevicePairingError('approval_requires_operator');
+  }
+
+  /** What this caller may rename: a live, ordinary record, and for a delegated caller never its own or the operator's. */
+  #assertMayRenameDevice(
+    deviceId: string,
+    approval: DeviceAccessApproval,
+  ): StoredDevice {
+    const device = this.#registry.devices.find((item) => item.id === deviceId);
+    if (!device || device.pendingEnrollmentId !== undefined)
+      throw new DevicePairingError('device_not_found');
+    if (
+      approval.kind === 'device-access' &&
+      !this.#delegatedRenameMayTarget(approval.credential, device)
+    )
+      throw new DevicePairingError('approval_requires_operator');
+    if (device.revokedAt !== null)
+      throw new DevicePairingError('device_revoked');
+    return device;
+  }
+
+  /**
+   * What a delegated caller (a device admitted by an explicit `access:devices`
+   * grant, a host-issued browser or an owner device) may rename, whatever its
+   * own standing: an ordinary device record and nothing else. Never a
+   * delegation, never the operator's own credentials (a host-issued browser or
+   * the desktop's local grant, both stamped `home-possession`), and never the
+   * caller itself, so a name cannot be used to relabel the record that holds
+   * the authority. The operator's own approvals are not limited here.
+   */
+  #delegatedRenameMayTarget(
+    callerCredential: string,
+    target: StoredDevice,
+  ): boolean {
+    return (
+      target.kind === 'device' &&
+      target.locality !== 'home-possession' &&
+      this.identifyDevice(callerCredential)?.id !== target.id
+    );
+  }
+
+  /**
+   * The names live devices and still-open pairing requests already hold. With
+   * a `clientInstanceId` and provenance, a device or request that the new
+   * request would replace does not reserve its name (see
+   * {@link DevicePairingService.requestPairing}).
+   */
+  #reservedDeviceNames(
+    input: {
+      clientInstanceId?: string;
+      provenance?: PairingProvenance;
+      requestedBinding?: ReplacementBinding;
+      excludeOfferId?: string;
+      excludeDeviceId?: string;
+    } = {},
+  ): Set<string> {
+    const { clientInstanceId, provenance, requestedBinding, excludeOfferId } =
+      input;
     const existingNames = new Set(
       this.#registry.devices
         .filter(
           (device) =>
+            device.id !== input.excludeDeviceId &&
             device.revokedAt === null &&
             (!clientInstanceId ||
               !provenance ||
@@ -3935,18 +4302,25 @@ export class DevicePairingService {
         existingNames.add(offer.request.deviceName);
       }
     }
-    if (!existingNames.has(name)) return name;
-    const maxLength = 64;
-    for (let suffix = 2; suffix < 1000; suffix += 1) {
-      const suffixText = ` (${suffix})`;
-      const base =
-        name.length + suffixText.length > maxLength
-          ? truncateToCodeUnits(name, maxLength - suffixText.length)
-          : name;
-      const candidate = `${base}${suffixText}`;
-      if (!existingNames.has(candidate)) return candidate;
-    }
-    throw new DevicePairingError('invalid_request');
+    return existingNames;
+  }
+
+  #uniqueDeviceName(
+    name: string,
+    clientInstanceId?: string,
+    provenance?: PairingProvenance,
+    requestedBinding?: ReplacementBinding,
+    excludeOfferId?: string,
+  ): string {
+    const existingNames = this.#reservedDeviceNames({
+      clientInstanceId,
+      provenance,
+      requestedBinding,
+      excludeOfferId,
+    });
+    const free = firstFreeName(name, existingNames);
+    if (free === null) throw new DevicePairingError('invalid_request');
+    return free;
   }
 
   #activeOffer(offerId: string): PairingOfferState {
@@ -3982,14 +4356,17 @@ export class DevicePairingService {
   }
 
   #publicOffer(offer: PairingOfferState): DevicePairingOffer {
-    const {
-      status: _status,
-      request: _request,
-      clientInstanceId: _clientInstanceId,
-      preapproved: _preapproved,
-      ...safe
-    } = offer;
-    return safe;
+    return {
+      protocolVersion: offer.protocolVersion,
+      environmentId: offer.environmentId,
+      offerId: offer.offerId,
+      challenge: offer.challenge,
+      manualCode: offer.manualCode,
+      endpoint: offer.endpoint,
+      scope: offer.scope,
+      expiresAt: offer.expiresAt,
+      kind: offer.kind,
+    };
   }
 
   #loadRegistry(): DeviceRegistry {
@@ -4026,7 +4403,13 @@ export class DevicePairingService {
       // The retired pre-release native push field: rewrite now, so the file
       // an older Station may read next is clean without waiting for an
       // unrelated write.
-      rawDevices.some((device) => Object.hasOwn(device, 'nativePush'));
+      rawDevices.some((device) => Object.hasOwn(device, 'nativePush')) ||
+      // The same for a built pre-release revision's `nameSettled` marker,
+      // which an earlier release's validator refuses. Rollback is supported
+      // to released builds only: an intermediate build of this work was never
+      // released, and is not a supported rollback target, so the cleanup does
+      // not try to keep that build's marker protection.
+      rawDevices.some((device) => Object.hasOwn(device, 'nameSettled'));
     return registry;
   }
 
@@ -4044,7 +4427,12 @@ export class DevicePairingService {
       );
       if (process.platform !== 'win32')
         fchmodSync(descriptor, PRIVATE_FILE_MODE);
-      writeFileSync(descriptor, `${JSON.stringify(registry)}\n`, 'utf8');
+      writeFileSync(
+        descriptor,
+        `${JSON.stringify(registry)}
+`,
+        'utf8',
+      );
       fsyncSync(descriptor);
       closeSync(descriptor);
       descriptor = undefined;

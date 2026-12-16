@@ -1,0 +1,13 @@
+{
+  "revision": "db9a16c5a1f05811db2b1b068a226699097ebae1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-checked after the preference provider changed again (it now remembers a Station that refused a pin operation by schema). The DestinationRegistry section is unaffected: resolveCustomizePins still maps a person's saved ids onto advertised Customize items in saved order and skips unknown ids, non-Customize places, preview-off surfaces and repeats.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Edited the account preferences section: a pin change is customizePinOp (pin, unpin, or place an item immediately before or after another, so a repeated move is a no-op), an operation sent with any other preference is refused whole with 400 and writes nothing, a pin past 32 is 422, every read answers with the list. Checked against account-preferences.ts (contract helper, store), the route tests for the stale two-device reorder, the mixed patch at capacity and the move semantics, and the provider's remembered schema refusal.","inputs":["docs/design/settings-architecture.md","packages/contracts/src/account-preferences.ts","src-server/services/identity/account-preferences.ts","src-ui/src/contexts/AccountPreferencesContext.tsx","src-ui/src/contexts/AccountPreferencesProvider.tsx","src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Edited the quiet sidebar section: Customize is current on its page and on every item it lists except an item with its own pinned row, whose row is then the one current row in both sidebars; Move up is before the item above and Move down after the item below, a pin operation is never sent with another preference and is refused whole, and a Station that refuses a pin by schema is remembered for the session as unable to save pins. Checked against useCustomizePins.ts, the footers, the provider and a running build.","inputs":["docs/design/shell-ownership-and-boards.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Re-checked the Customize landing paragraph after the provider change: the pin still stays on the card, unavailable but focusable, and says why. The new case, a Station that refuses a pin operation as one it does not know, shows the same reason as one that cannot store pins (This Station can't save pins yet), which this paragraph already lists.","inputs":["docs/guides/connections.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]}
+  ]
+}

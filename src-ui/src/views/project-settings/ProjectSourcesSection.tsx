@@ -165,7 +165,11 @@ export function ProjectRepositoriesSection({
       aria-label="Project repositories"
     >
       <div className="project-sources__repo-toolbar">
-        <details className="project-sources__diagnostics project-sources__repo-add">
+        <details
+          className={`project-sources__diagnostics project-sources__repo-add${
+            onManageSources ? ' project-sources__repo-add--secondary' : ''
+          }`}
+        >
           <summary>
             <PlusGlyph />{' '}
             {onManageSources ? 'Add repository' : 'Add a repository'}
@@ -178,7 +182,7 @@ export function ProjectRepositoriesSection({
           />
         </details>
         {onManageSources && (
-          <Button variant="link" onClick={onManageSources}>
+          <Button variant="ghost" tone="link" onClick={onManageSources}>
             Manage sources
           </Button>
         )}

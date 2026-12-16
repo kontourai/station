@@ -1,0 +1,11 @@
+{
+  "revision": "7be8f52eebe762b4d4ab3e4a808006731d79288a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the exact accessible name query in the mounted Chat workspace fixture. The typed matcher drives the same real header control. The rerun passed and module routing stays with its existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Scoped closed-entry skipping to the dialog’s same-URL layer entry. Verified the indexed Chats dismissal keeps its own visitable entry in the provider and browser sequences. The typed dock query matches the same exact Chats control, and the six focused suites passed after the update.","inputs":["docs/design/placement.md"]},
+
+    {"path":"docs/design/station-connection.md","note":"Rechecked the typed Chats button selector in the mounted dock fixture. It exercises the same phone interaction. The connection, authority and request inputs remain those of the existing fixture.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

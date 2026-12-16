@@ -196,6 +196,12 @@ export type ToolPolicyDelivery =
       state: 'unsupported';
       /** Known adapter module, if this is a declared engine rather than unknown. */
       adapterModule?: string;
+      /** A separate pre-dispatch path available only on eligible preview sessions. */
+      boundToolPreview?: {
+        id: 'codex-bound-browser-device-tools';
+        hook: 'approveBoundTool';
+        coverageLimit: string;
+      };
     };
 
 export type ExternalToolPolicyDelivery =
@@ -404,6 +410,42 @@ export const STATION_ENGINE_DURABILITY: ProviderDurabilityProfile = {
     state: 'emulated',
     detail:
       'A new conversation receives replayed history rather than a native fork.',
+  },
+};
+
+/**
+ * A remote task keeps running at the vendor whatever Station does: Station
+ * recovers nothing itself, and the vendor keeps the work and its context.
+ */
+export const REMOTE_TASK_ENGINE_DURABILITY: ProviderDurabilityProfile = {
+  steerPlacement: {
+    state: 'none',
+    detail: 'A follow-up is a new turn; a running remote task is not steered.',
+  },
+  crashContinuation: {
+    state: 'none',
+    detail: 'The task keeps running at the vendor; Station only catches up.',
+  },
+  toolReplay: { state: 'none', detail: 'No tool runs on this host.' },
+  pendingApprovals: { state: 'none', detail: 'No Station approval is opened.' },
+  contextCarriage: {
+    state: 'none',
+    detail: 'The vendor keeps the task context; Station sends only messages.',
+  },
+  fork: { state: 'none', detail: 'A remote task cannot be forked.' },
+  compaction: {
+    state: 'none',
+    owner: 'engine',
+    detail: 'The vendor manages its own context.',
+  },
+  partialOutput: {
+    state: 'none',
+    detail:
+      'Station stores messages the vendor has finished, not partial text.',
+  },
+  usage: {
+    state: 'none',
+    detail: "Usage is reported in the vendor's own unit, not as tokens.",
   },
 };
 
@@ -726,6 +768,8 @@ export function toolPolicyDeliveryLabel(
       ? 'Station approvals partly apply'
       : 'Station auto-approvals only';
   }
+  if (delivery.boundToolPreview)
+    return 'Station approvals depend on tool delivery';
   return 'Station approvals do not apply';
 }
 
@@ -751,6 +795,9 @@ export function toolPolicyDeliveryExplanation(
         : undefined,
     ].filter(Boolean);
     return limits.join(' ');
+  }
+  if (delivery.boundToolPreview) {
+    return 'Codex handles its own approvals. With the Codex browser and device tools preview, Station checks rules on eligible bound tools.';
   }
   return "This engine handles its own approvals; Station's rules aren't used.";
 }
@@ -1067,8 +1114,16 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     skills: { state: 'unsupported' },
     commands: { state: 'unsupported' },
     modelSelection: { state: 'session', channel: 'flag' },
-    // The app-server adapter has no Station pre-tool interception seam.
-    toolPolicy: { state: 'unsupported', adapterModule: 'codex-adapter' },
+    toolPolicy: {
+      state: 'unsupported',
+      adapterModule: 'codex-adapter',
+      boundToolPreview: {
+        id: 'codex-bound-browser-device-tools',
+        hook: 'approveBoundTool',
+        coverageLimit:
+          'Rules apply to eligible Station browser and Station Control tools, including devices.',
+      },
+    },
     // `codex-adapter.ts` sends `{type:'image', url:'data:...'}` entries in the
     // `turn/start` input array. Documents are separately refused there
     // (`rejectFileAttachments`), which is why only images are declared here.
@@ -1448,7 +1503,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       evidence: 'sharedStagedPolicy',
       toolIdentity: 'self-reported',
       coverageLimit:
-        'Only calls that invoke requestPermission and report a tool name enter this policy seam.',
+        'Rules apply when the engine asks for approval and names the tool.',
       adapterModule: 'acp-adapter',
     },
     // `acp-adapter.ts` builds ACP image `ContentBlock`s — but only when THIS
@@ -1496,6 +1551,39 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       // No client request stops or resumes one engine subagent on ACP.
       reason: 'No ACP engine offers a per-subagent stop Station has wired.',
     },
+    builtInTools: { state: 'unenumerated' },
+    builtInToolControl: { state: 'none' },
+  },
+  // docs/decisions/remote-task-engines.md: a cloud coding agent working on
+  // the vendor's machines. Station sends the person's message and nothing
+  // else: no instructions, tools, skills or commands leave the host with it,
+  // and no approval or confinement applies there. The model picker lists the
+  // remote task connections; a chat runs on the one it picked.
+  'remote-task': {
+    engineId: toEngineId('remote-task'),
+    durability: REMOTE_TASK_ENGINE_DURABILITY,
+    subagentObservability: {
+      state: 'none',
+      reason: 'A remote task engine reports no subagents of its own.',
+    },
+    subagentControl: {
+      state: 'none',
+      reason: 'Station cannot act on work inside a remote task.',
+    },
+    systemPrompt: { state: 'unsupported' },
+    instructionsInFirstTurn: { state: 'unsupported' },
+    toolServers: { state: 'unsupported' },
+    skills: { state: 'unsupported' },
+    commands: { state: 'unsupported' },
+    // The picker's "model" is the remote task connection, fixed at start.
+    modelSelection: { state: 'session', channel: 'flag' },
+    toolPolicy: { state: 'unsupported' },
+    imageInput: {
+      state: 'unsupported',
+      reason: 'Station sends a remote task text only.',
+    },
+    // A follow-up reaches a running task only through the next turn.
+    midTurnSteer: false,
     builtInTools: { state: 'unenumerated' },
     builtInToolControl: { state: 'none' },
   },
@@ -1561,7 +1649,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
       evidence: 'sharedStagedPolicy',
       toolIdentity: 'self-reported',
       coverageLimit:
-        "Only calls OpenCode asks permission for and names a tool for enter this policy seam, over ACP or OpenCode's own server.",
+        'Rules apply when OpenCode asks for approval and names the tool.',
       adapterModule: 'acp-adapter',
     },
     // Native: images go as `POST .../prompt` `files` (data URIs), as

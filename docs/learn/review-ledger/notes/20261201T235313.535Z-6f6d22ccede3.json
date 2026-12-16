@@ -1,0 +1,7 @@
+{
+  "revision": "3a276e19e85d6d2309114a59a09e672f1f7b86a6",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Edited or cites an edited page: the connections guide now says what a turned-off engine's page reads (models listed when on, Not checked, Turn this engine on to sign in, optional sign-in row, dated last-known status); checked against the changed UI and server words.","inputs":["docs/guides/machine-relationships.md"]}
+  ]
+}

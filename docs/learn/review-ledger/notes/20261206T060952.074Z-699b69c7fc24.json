@@ -1,0 +1,9 @@
+{
+  "revision": "88a2ad75badbf04d3702b293c78253bfed2d4f28",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the phone reader reveal against the module map and Station connection design: a cold open matches a retained chat only after hydration and focus admission. Desktop extent, persistence, Station binding, cancellation, and opens without reveal are unchanged. Local Chromium fixtures cover the reader, not cross-Station or physical-device verification.","inputs":["src-ui/src/hooks/useChatDockActions.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the phone reader reveal against the module map and Station connection design: a cold open matches a retained chat only after hydration and focus admission. Desktop extent, persistence, Station binding, cancellation, and opens without reveal are unchanged. Local Chromium fixtures cover the reader, not cross-Station or physical-device verification.","inputs":["src-ui/src/hooks/useChatDockActions.ts"]}
+  ]
+}

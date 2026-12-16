@@ -107,7 +107,7 @@ export function TerminalHistoryUsage() {
           </p>
         )}
         <Button
-          variant="danger-outline"
+          variant="danger"
           disabled={data.terminals === 0}
           onClick={() => setConfirming(null)}
         >

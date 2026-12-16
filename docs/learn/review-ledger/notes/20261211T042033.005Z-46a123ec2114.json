@@ -1,0 +1,23 @@
+{
+  "revision": "9d128b6805e0e9d5822b35c4b3b6846c3cee7cf8",
+
+  "notes": [
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Reviewed the shared content schema diff. Only the annotation on the Board move request changed. Skills schema, flags and historical behavior are unaffected.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the personal Board route and workspace-surfaces links. Destination authority and owner-scoped storage remain. The move response reports the actual published slug.","inputs":["docs/architecture/module-map.md","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the D1 promotion rule against the route and store. The Project receives the Board at a free address with its existing name and ID, then the personal copy is removed.","inputs":["docs/design/shell-ownership-and-boards.md","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-layout-service.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the API reference diff against the terminal socket and session links. The Board move section is the only change, and terminal routes and authorization are untouched.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference link and integration guidance. The Board move request remains compatible and its response already carries the stored layout and slug.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Compared the changed shared content schema with localSkillCreateSchema. Only a comment on a different schema changed. Local skill creation and its defaults are unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the promotion route uses destination manage-layouts authority and returns the actual assigned slug. Route tests cover free-address selection, lineage, and preservation when an earlier move diverged or a competing writer won.","inputs":["docs/reference/api.md","src-server/routes/me/personal-layouts.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/services/layouts/personal-layout-service.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Read the dated promotion evidence in its original scope. Targeted route tests exercise the new alternate-address case; the older packet remains historical and is not used as a new capture.","inputs":["docs/reviews/personal-boards-20261016/README.md","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced Move to project from the sidebar through the response and refresh. The user-facing name, Undo window, pending-proposal refusal and preservation of edited copies remain as described.","inputs":["docs/user/personal-boards.md","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-layout-service.ts"]}
+  ]
+}

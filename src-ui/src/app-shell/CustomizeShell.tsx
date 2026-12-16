@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { navigationStore } from '../contexts/navigation-store';
 import { useIsMobile } from '../hooks/useIsMobile';
+import type { StationSection } from '../types';
 import './customize-shell.css';
 
 // Lazy: the list reads every item's data, which first paint of any other
@@ -11,12 +12,21 @@ const loadCustomizeNav = () =>
     default: module.CustomizeNav,
   }));
 
+const loadStationNav = () =>
+  import('../views/station/StationNav').then((module) => ({
+    default: module.StationNav,
+  }));
+
 const CUSTOMIZE_NAV_SURFACE = { id: 'customize-nav', label: 'Customize' };
+const STATION_NAV_SURFACE = { id: 'station-nav', label: 'Station' };
 
 /**
  * The Customize page: its left list beside the routed page. The list
  * stays mounted while moving between items, so it does not reload or lose
  * its scroll on each click.
+ *
+ * The Station page borrows the same frame: its own left list (the Station's
+ * two scopes) beside the routed section, with the same phone rule.
  *
  * Every route renders inside it, at the same place in the tree, so moving
  * between a Customize item and any other page keeps the departing page
@@ -26,11 +36,14 @@ const CUSTOMIZE_NAV_SURFACE = { id: 'customize-nav', label: 'Customize' };
  */
 export function CustomizeShell({
   activeId,
+  stationSection = null,
   fill,
   children,
 }: {
   /** The Customize item the routed page belongs to, or null for any other page. */
   activeId: string | null;
+  /** The Station page's section, or null off the Station page. */
+  stationSection?: StationSection | null;
   /** The routed page fills the height and scrolls inside itself. */
   fill: boolean;
   children: ReactNode;
@@ -40,14 +53,16 @@ export function CustomizeShell({
   const isMobile = useIsMobile();
   const className = [
     'customize-shell',
-    activeId === null ? 'customize-shell--off' : null,
+    activeId === null && stationSection === null
+      ? 'customize-shell--off'
+      : null,
     fill ? 'customize-shell--fill' : null,
   ]
     .filter(Boolean)
     .join(' ');
   return (
     <div className={className}>
-      {activeId === null || isMobile ? null : (
+      {isMobile ? null : activeId !== null ? (
         <div className="customize-shell__nav">
           <LazyBoundary
             load={loadCustomizeNav}
@@ -57,7 +72,17 @@ export function CustomizeShell({
             shareAcrossMounts
           />
         </div>
-      )}
+      ) : stationSection !== null ? (
+        <div className="customize-shell__nav">
+          <LazyBoundary
+            load={loadStationNav}
+            componentProps={{ section: stationSection }}
+            surface={STATION_NAV_SURFACE}
+            pending={null}
+            shareAcrossMounts
+          />
+        </div>
+      ) : null}
       <div className="customize-shell__main">{children}</div>
     </div>
   );

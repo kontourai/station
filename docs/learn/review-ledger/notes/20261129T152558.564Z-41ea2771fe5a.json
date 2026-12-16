@@ -1,0 +1,17 @@
+{
+  "revision": "7911438a9da41fb24a2c1af2f122d25bdf2e7bda",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Slice 1.7 round 3: device-settings.ts changed only the help and description of the device first-run progress record. Read the placement-record claims that cite that file (the versioned per-device placement record, lines 404 and 1860): unchanged. Line 289 listed the first-run tour's palette step among the callers that navigate to /; the tour no longer exists in the signed-in app, so that caller is removed from the list.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Slice 1.7 round 3: device-settings.ts changed only the help and description of the device first-run progress record. The page cites the device-settings envelope for Agent & model Return in chat (line 1527), which is a different record and unchanged. FoundEngines.tsx now also names a default that no found-engine row carries; the page's first-run Home sentence about the links is unchanged and still true.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Slice 1.7 round 3: section 4.1 now also says a default no listed engine carries (Station's own assistant) is named under the links instead of by the tag, as FoundEngines does. The suggestion principle is unchanged: nothing is written until a person picks.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Slice 1.7 round 3: the page links the configuration reference for current limits (line 300). docs/reference/config.md only changed its registry summary to call the first-run entry a compatibility record; the limits the review points to are unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Slice 1.7 round 3: docs/user/settings.md gained a sentence on About you saving across leaving Settings. This page links only the Feature previews section of that guide (line 7); that section and its anchor are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Slice 1.7 round 3: docs/user/settings.md gained a sentence on About you saving across leaving Settings. This page links the Feature previews section (lines 20 and 181); that section, its anchor and the preview table are unchanged, and About you is not a Feature Preview.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

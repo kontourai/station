@@ -141,6 +141,15 @@ export interface SettingDefinition<
   defaultValue?: unknown;
 }
 
+/**
+ * A Station name is one printable line: no control, bidirectional or
+ * zero-width characters (the ones a device label refuses, so a name cannot be
+ * spoofed in a sentence about access), and no leading or trailing space.
+ */
+const STATION_NAME_UNSAFE =
+  '\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff';
+const STATION_NAME_PATTERN = `^[^${STATION_NAME_UNSAFE} ](?:[^${STATION_NAME_UNSAFE}]*[^${STATION_NAME_UNSAFE} ])?$`;
+
 function defineSetting<K extends keyof AppConfig>(
   definition: SettingDefinition<K>,
 ): SettingDefinition<K> {
@@ -170,13 +179,13 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'defaults',
     descriptor: { kind: 'string' },
     label: 'Default model',
-    help: 'The Station-level fallback uses this model when neither the agent, the project, nor the model connection names one.',
+    help: 'The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.',
     // Was "Default Bedrock model ID for new agents", which named one engine
     // family and one moment. `ProviderService.resolveProviderAndModel` reads
     // this as the LAST step of a chain every managed turn walks, whatever the
     // engine, and `resolveDefaultManagedModelHint` reads it again.
     description:
-      'The last step of the model chain: the agent, then the project, then the model connection’s own default, then this. Every managed turn that gets this far uses it.',
+      'The last step of the model chain: the agent, then the project, then the provider’s own default, then this. Every managed turn that gets this far uses it.',
     required: true,
   }),
   defineSetting({
@@ -247,11 +256,35 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'lanDiscoveryEnabled',
     scope: 'station',
     descriptor: { kind: 'boolean' },
-    label: 'Discover this Station nearby',
-    help: 'Make this Station name and local API address visible to nearby devices.',
+    label: 'Let nearby devices find this Station',
+    help: 'Make this Station name and its local address, or its one HTTPS app address, visible to nearby devices.',
     description:
       'Opt-in DNS-SD publication on reachable local interfaces. Discovery does not grant access; connecting still requires consent and host approval.',
     defaultValue: false,
+  }),
+  defineSetting({
+    key: 'lanListenerEnabled',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Accept connections from this Wi-Fi',
+    help: 'Let devices on the same network reach this Station over unencrypted HTTP.',
+    description:
+      'With the Wi-Fi connections Feature Preview, a Station that accepts only local connections also listens on this computer’s private address on the network where it was turned on, and pauses on any other. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the operator at this computer can turn it on.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'stationName',
+    scope: 'station',
+    descriptor: {
+      kind: 'string',
+      minLength: 1,
+      maxLength: 64,
+      pattern: STATION_NAME_PATTERN,
+    },
+    label: 'Station name',
+    help: 'Every device sees this name for this Station, in the header, the Station page and the list of Stations.',
+    description:
+      'Shown for this Station on every device that opens it. Absent, it reads as the computer’s name. Only the Station operator can change it.',
   }),
   defineSetting({
     key: 'trustedConsentOrigin',
@@ -798,6 +831,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: {},
   }),
   defineSetting({
+    key: 'modelConnectionFallbacks',
+    scope: 'station',
+    descriptor: { kind: 'composite' },
+    label: 'Provider fallback order',
+    help: 'Choose the providers to try after a retryable refusal.',
+    description:
+      'Ordered fallback providers for each primary provider in the Provider failover preview.',
+    userFacing: false,
+  }),
+  defineSetting({
     key: 'providerAllowanceReceipts',
     scope: 'station',
     descriptor: { kind: 'composite' },
@@ -843,9 +886,9 @@ export const APP_SETTINGS_REGISTRY = [
     key: 'defaultLLMProvider',
     scope: 'station',
     descriptor: { kind: 'string' },
-    label: 'Default model connection',
-    help: 'Model options resolve through this model connection when nothing closer names one.',
-    description: 'Default model connection used to resolve LLM model options.',
+    label: 'Default provider',
+    help: 'Model options resolve through this provider when nothing closer names one.',
+    description: 'Default provider used to resolve LLM model options.',
   }),
   defineSetting({
     key: 'defaultEmbeddingProvider',
@@ -916,10 +959,10 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'Fleet contribution',
-    help: 'Your inference fleet may use the local model connections named here, and nothing else.',
+    help: 'Your inference fleet may use the local providers named here, and nothing else.',
     // station#1398.
     description:
-      'Which local model connections this Station offers to your inference fleet. Nothing is contributed until you turn this on and name the connections.',
+      'Which local providers this Station offers to your inference fleet. Nothing is contributed until you turn this on and name the connections.',
     // No `defaultValue`: absent is not a synthesizable value here, it is the
     // off state itself. `isFleetContributionEnabled` (fleet-contribution.ts)
     // is the single fail-closed read, and it treats absent, `enabled`
@@ -930,11 +973,11 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'Contribution',
-    help: 'Each shared space may use only the repos, agents, and model connections named for it here.',
+    help: 'Each shared space may use only the repos, agents, and providers named for it here.',
     // station#1500. Persisted as a map keyed by scope key; the "fleet" key is
     // NOT read here — fleet contribution is its own setting above.
     description:
-      'What this Station offers to each shared space — repos it will run work in, agents it makes available, and model connections it contributes. Nothing is offered until you turn this on and name the resources. Fleet contribution is configured separately.',
+      'What this Station offers to each shared space — repos it will run work in, agents it makes available, and providers it contributes. Nothing is offered until you turn this on and name the resources. Fleet contribution is configured separately.',
     // No `defaultValue`, for the same reason `fleetContribution` has none:
     // absent is not a synthesizable value, it is the off state itself.
     // `isContributionEnabled` (contribution.ts) is the single fail-closed read.
@@ -945,8 +988,8 @@ export const APP_SETTINGS_REGISTRY = [
     descriptor: { kind: 'composite' },
     label: 'About you',
     help: 'Chats run by Station’s own engine include what you said about your role and the detail you want back.',
-    // station#2652. Persisted as `{ role?, comfort? }` from the first-run
-    // "About you" step. The description states the reach honestly: this is
+    // station#2652. Persisted as `{ role?, comfort? }` from the About you row in
+    // Settings (it was once a first-run step). The description states the reach honestly: this is
     // read on Station's own engine's turn path only, and no default is
     // assumed when the questions go unanswered.
     description:
@@ -961,13 +1004,18 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'composite' },
     label: 'First run',
-    help: 'Station offers the guided first run only while this records that you have neither finished nor skipped it.',
+    help: 'A record kept for this Station of whether its first run was left undecided, completed or skipped, which Home does not read.',
     // UX audit RT-02/SHELL-12. Persisted as `{ status, completedAt?,
-    // skippedAt? }`. Registered so `PUT /config/app` accepts the write the
-    // first-run chapter makes when it is completed or deferred; it has no
-    // Settings control (see `DEFERRED_COMPOSITE_KEYS`).
+    // skippedAt? }`. It is a compatibility record: the guided first-run
+    // chapter it was written for is gone (first run is Home itself), but the
+    // stored record and its transition stay so existing homes keep their
+    // history. It has no Settings control (see `DEFERRED_COMPOSITE_KEYS`).
+    // `PUT /config/app` refuses it outright. The only writer is the dedicated
+    // forward-only transition, `POST /config/first-run`, which accepts
+    // `{ status: 'skipped' | 'completed' }` and stamps the timestamp itself;
+    // `pending` is written once, when a home is created.
     description:
-      'Whether the guided first run has been offered on this Station and what you did with it. Written by the first-run chapter itself; absent means this home predates the chapter and it is not offered.',
+      'Whether this Station\u2019s first run was left undecided, completed or skipped. Kept as a compatibility record; Home no longer runs a guided first run and does not read it. Written only by the dedicated first-run transition (`POST /config/first-run`), never by the general config write; absent means this home predates the record.',
     // No `defaultValue`: absent is not a synthesizable value here, it is
     // "this home predates the field", which is a different state from
     // `pending` — see `AppConfig.firstRun`.

@@ -1,0 +1,7 @@
+{
+  "revision": "5db186c7b952df64cc1aa05e96b39d3753e9d5bb",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Searched for Check again, the recheck route and Path reading: this page makes no claim about them. The connections guide edit about which Windows Path values count as read does not touch it.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

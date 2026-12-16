@@ -115,6 +115,10 @@ const expectedDependencies = new Map(
     // it. `presentation`, not `operation-receipt`: it is the user-facing
     // sentence per unavailable reason, not a receipt the composition emits.
     'src-ui/src/app-shell/codingEvidenceUnavailableCopy.ts': 'presentation',
+    // Names "Z.AI Coding Plan", a model service's subscription tier. It is a
+    // catalogue label the Add provider page shows beside other services, and
+    // opens, renders and runs nothing of Station's Coding layout.
+    'src-ui/src/views/providers/provider-catalogue.ts': 'presentation',
     'src-ui/src/components/chat-dock/ChatDock.tsx': 'chat-handoff',
     // The composer "+" offers Open in Coding (the chat's coding layout, which
     // shows this chat) as a row; ChatDock supplies the layout and the open.
@@ -124,12 +128,36 @@ const expectedDependencies = new Map(
     // pane and grants no workspace authority; classify the dependency at the
     // chat handoff seam so the inventory remains explicit.
     'src-ui/src/components/chat/FileMentionAutocomplete.tsx': 'chat-handoff',
+    // The transcript renders the Session's checkpoint patch read-only
+    // with the same viewer used by Coding and pull request review.
+    'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
+    'src-ui/src/components/chat/TurnWorkPatch.tsx': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorCustomization.tsx':
+      'presentation',
+    'src-ui/src/components/coding-layout/ChatInspectorDetails.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorLineage.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorSetup.tsx':
+      'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx':
+      'git-review',
+    'src-ui/src/components/coding-layout/ChatInspectorUsage.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingLayout.css': 'presentation',
+    // The terminal's own flex chain, imported by `TerminalPanel` so every
+    // place that mounts one (the Coding pane, an engine's install or sign-in
+    // terminal) sizes its grid. Presentation only.
+    'src-ui/src/components/coding-layout/TerminalPanel.css': 'presentation',
     // The Coding layout's navigation stack (#928 coding stack): the Chat page
     // and the chromeless pane host's drill-ins under one breadcrumb and icon
     // rail. Part of the built-in host, like `ProjectLayoutRenderer.tsx`: it
@@ -168,6 +196,8 @@ const expectedDependencies = new Map(
       'privileged-renderer',
     'src-ui/src/components/coding-layout/DiffCommentThread.tsx': 'git-review',
     'src-ui/src/components/coding-layout/DiffPanel.css': 'presentation',
+    'src-ui/src/components/coding-layout/turn-comment-gutter.css':
+      'presentation',
     'src-ui/src/components/coding-layout/DiffPanel.tsx': 'git-review',
     // The Diff toolbar's four glyphs, kept out of the entry's shared Glyph
     // module: drawn pixels, nothing decided.
@@ -185,6 +215,7 @@ const expectedDependencies = new Map(
       'presentation',
     'src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx':
       'git-review',
+    'src-ui/src/components/coding-layout/PullRequestChecks.tsx': 'git-review',
     'src-ui/src/components/coding-layout/PullRequestDependencyStacks.css':
       'presentation',
     'src-ui/src/components/coding-layout/PullRequestDependencyStacks.tsx':

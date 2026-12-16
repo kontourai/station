@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIVE_RETIRED_USER_TERMS,
   BANNED_WORD_PATTERN,
+  listShellDestinationFiles,
   maskExpressions,
   RETIRED_NOUN_PATTERN,
   RETIRED_PRODUCT_NOUN_PATTERN,
@@ -10,6 +12,7 @@ import {
   SCAN_ROOTS,
   scanCopySourceContent,
   scanFileContent,
+  scanShellDestinationNames,
   stripComments,
 } from '../noun-consistency-gate.mjs';
 
@@ -21,6 +24,47 @@ describe('noun-consistency-gate', () => {
     it('covers the src-ui tree and the SDK component tree', () => {
       expect(SCAN_ROOTS).toContain('src-ui/src');
       expect(SCAN_ROOTS).toContain('packages/sdk/src/components');
+    });
+
+    it("covers the Connect package's copy owners", () => {
+      expect(SCAN_ROOTS).toContain('packages/connect/src/react');
+    });
+  });
+
+  // The Connect package renders the pairing and access dialogs; its copy
+  // follows the same vocabulary as the Station menu.
+  describe('the Connect package copy', () => {
+    const file = 'packages/connect/src/react/DevicePairingPanel.tsx';
+
+    it('flags the retired phrase in a visible sentence, as a JSX line and as a string', () => {
+      expect(
+        scanFileContent(file, '<p>This code cannot pair this device.</p>'),
+      ).toHaveLength(1);
+      expect(
+        scanFileContent(
+          file,
+          "const note = 'This code grants peer Station access and cannot pair this device.';",
+        ),
+      ).toHaveLength(1);
+      expect(
+        scanFileContent(file, '<Button>Pair another device</Button>'),
+      ).toHaveLength(1);
+    });
+
+    it('accepts the new words, and the API and identifier terms that keep "pair"', () => {
+      for (const source of [
+        '<p>This code cannot connect this device.</p>',
+        "const note = 'Use Connect a Station to request peer access.';",
+        // Identifiers and routes are API vocabulary, not copy.
+        'await pairDevice(code);',
+        "const path = '/api/pairing/devices';",
+        "await fetch('/api/pairing/devices', { method: 'POST' });",
+      ])
+        expect(scanFileContent(file, source), source).toEqual([]);
+    });
+
+    it("has no retired phrase in the dialog's real source", () => {
+      expect(scanFileContent(file, readFileSync(file, 'utf8'))).toEqual([]);
     });
   });
   describe('BANNED_WORD_PATTERN', () => {
@@ -431,6 +475,78 @@ describe('noun-consistency-gate', () => {
     });
   });
 
+  // Registry, Plugins and Connections are not destinations any more: the quiet
+  // sidebar and the Customize page are the only shell. The phrase rules catch
+  // copy that sends a reader there; this catches the shell naming something
+  // with the bare word.
+  describe('retired destination names in the shell', () => {
+    it('flags a destination, row, tab or button named by a retired word', () => {
+      for (const source of [
+        "const D = { id: 'x', label: () => 'Plugins' };",
+        'const D = { title: "Registry" };',
+        "const D = { name: 'Connections' };",
+        'export const V = () => <button aria-label="Connections" />;',
+        "export const V = () => <Row accessibleLabel={'Plugins'} />;",
+        'export const V = () => <span className="x">Registry</span>;',
+        'export const V = () => <span>\n  Plugins\n</span>;',
+      ])
+        expect(
+          scanShellDestinationNames(
+            'src-ui/src/components/project-sidebar/X.tsx',
+            source,
+          ),
+          source,
+        ).toHaveLength(1);
+    });
+
+    it('leaves the replacement words, ids, routes, other sentences and comments alone', () => {
+      for (const source of [
+        "const D = { id: 'registry', route: '/registry', label: () => 'Apps' };",
+        "const D = { label: () => 'Customize' };",
+        'export const V = () => <span>Reload plugins</span>;',
+        'export const V = () => <span>Plugins are packages</span>;',
+        'export const V = () => <span>Connections to this Station</span>;',
+        "// label: () => 'Plugins'\nconst x = 1;",
+        '/* <span>Registry</span> */\nconst x = 1;',
+      ])
+        expect(
+          scanShellDestinationNames(
+            'src-ui/src/components/project-sidebar/X.tsx',
+            source,
+          ),
+          source,
+        ).toEqual([]);
+    });
+
+    it('is run by the gate over the shell files it is given', () => {
+      const result = runGate({
+        files: [],
+        shellFiles: ['Shell.tsx'],
+        readFile: () => "const D = { label: () => 'Plugins' };",
+        allowlist: [],
+      });
+      expect(result.unallowlisted).toHaveLength(1);
+      expect(result.unallowlisted[0]?.file).toBe('Shell.tsx');
+    });
+
+    it('passes over the real shell: the destination registry, the sidebar and the Customize page', () => {
+      const files = listShellDestinationFiles();
+      expect(files).toEqual(
+        expect.arrayContaining([
+          'src-ui/src/app-shell/destination-registry.ts',
+          'src-ui/src/app-shell/CustomizeShell.tsx',
+          'src-ui/src/components/project-sidebar/ProjectSidebar.tsx',
+          'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+          'src-ui/src/views/customize/CustomizeLanding.tsx',
+        ]),
+      );
+      const findings = files.flatMap((file) =>
+        scanShellDestinationNames(file, readFileSync(file, 'utf8')),
+      );
+      expect(findings).toEqual([]);
+    });
+  });
+
   describe('runGate', () => {
     it('reports un-allowlisted findings and accepts exact-matched allowlist entries', () => {
       const files = ['Example.tsx'];
@@ -481,9 +597,18 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Use the built-in assistant',
       'default assistant': 'Set the default assistant',
       'credential entry': 'Remove this credential entry',
+      'Take the tour': 'Take the tour',
+      'Set up Station': 'Set up Station',
+      'Choose your AI': '1 · Choose your AI',
+      'Knowledge infrastructure': 'Open Knowledge infrastructure',
+      'My knowledge store': 'My knowledge store',
       'model connection': 'Add model connection',
       'Connect through': 'Connect through',
       'Pair a device': 'Pair a device',
+      'Connect a phone or computer': 'Connect a phone or computer',
+      'Scan pairing QR code': 'Scan pairing QR code',
+      'Enter manually': 'Enter manually',
+      'square code': 'Scan the square code',
       'Workspace view': 'Choose a workspace view',
       'Starter layout': 'Starter layout',
       'Files and connections': 'Files and connections',
@@ -517,9 +642,18 @@ describe('noun-consistency-gate', () => {
       'built-in assistant': 'Built-in Assistants',
       'default assistant': 'two default assistants',
       'credential entry': 'Credential entries',
+      'Take the tour': 'then take the tour again',
+      'Set up Station': 'Set up Station now',
+      'Choose your AI': '2 · choose your ai',
+      'Knowledge infrastructure': 'knowledge infrastructure is ready',
+      'My knowledge store': 'open my knowledge store',
       'model connection': 'Open model connections',
       'Connect through': 'connect through a proxy',
       'Pair a device': 'choose Pair phone',
+      'Connect a phone or computer': 'then connect a phone or computer',
+      'Scan pairing QR code': 'Scan code',
+      'Enter manually': 'or enter manually',
+      'square code': 'Shown under the square codes',
       'Workspace view': 'Workspace views',
       'Starter layout': 'starter layouts',
       'Files and connections': 'Files & connections',
@@ -547,6 +681,17 @@ describe('noun-consistency-gate', () => {
     };
     /** Retired by a slice that removed every use, so enforced now. */
     const ACTIVE = [
+      'Take the tour',
+      'Set up Station',
+      'Choose your AI',
+      'Knowledge infrastructure',
+      'My knowledge store',
+      'model connection',
+      'Pair a device',
+      'Connect a phone or computer',
+      'Scan pairing QR code',
+      'Enter manually',
+      'square code',
       'Connections as a place',
       'Registry as a place',
       'Plugins as a place',
@@ -625,6 +770,8 @@ describe('noun-consistency-gate', () => {
         'Pair your phone',
         'Pair phone',
         'Pair devices',
+        'Connect another device',
+        'Approve another device',
       ]) {
         expect(
           scanFileContent('Pair.tsx', `<p>${text}</p>`, enabled),
@@ -654,6 +801,12 @@ describe('noun-consistency-gate', () => {
         '<p>Runs through: Claude subscription</p>',
         '<p>Connect a device</p>',
         '<p>Repair a device</p>',
+        // The pairing labels that replace them (#6048).
+        '<p>Devices with access</p>',
+        '<p>Scan a QR code</p>',
+        '<p>Enter a pairing code</p>',
+        '<p>Shown under the QR code on your computer.</p>',
+        '<p>Choose Connect a device to add a phone or computer.</p>',
         '<p>Add a view</p>',
         '<p>Files</p>',
         '<p>Show chats</p>',

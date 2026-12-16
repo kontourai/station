@@ -27,12 +27,18 @@ import {
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
 import {
+  type AutopilotGrant,
+  type AutopilotPosture,
+  autopilotPostureForGrant,
+} from '@kontourai/station-contracts/autopilot';
+import {
   type ChildWorkItem,
   projectDelegateChildWork,
 } from '@kontourai/station-contracts/child-work';
-import type {
-  ClientOrigin,
-  ClientOriginActor,
+import {
+  AUTOMATIC_DELEGATION_TOOL_NAME,
+  type ClientOrigin,
+  type ClientOriginActor,
 } from '@kontourai/station-contracts/client-origin';
 import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
 import type {
@@ -57,10 +63,14 @@ import {
 } from '@kontourai/station-contracts/execution-confinement';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
-  type HtmlReplyPage,
   type HtmlReplyReference,
+  type PreparedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import type { SessionGrantScope } from '@kontourai/station-contracts/input-request';
+import {
+  type AllowedApprovalDecision,
+  readAllowedApprovalDecisions,
+} from '@kontourai/station-contracts/input-request';
 import {
   type LearningReviewRevisionRef,
   parseLearningContextContributions,
@@ -209,6 +219,7 @@ import type { ConversationMessage } from '@kontourai/station-shared/conversation
 import {
   harnessAnswersToInputContent,
   inputRequestFromRequestEvent,
+  inputRequestUrlFromRequestEvent,
   validateInputRequestContent,
 } from '@kontourai/station-shared/input-request';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
@@ -232,6 +243,11 @@ import {
 } from '../../analytics/usage-export-reader.js';
 import { readAuthorizedUsageInvalidations } from '../../analytics/usage-invalidation-reader.js';
 import type { UsagePricingSnapshotCapture } from '../../analytics/usage-pricing-snapshot-capture.js';
+import {
+  type MemoryBrief,
+  markFreshMemoryTurn,
+  pendingExternalMemoryBrief,
+} from '../../knowledge-store/memory-brief-provider.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
 import { engineIdForAdapter } from '../../providers/adapter-identity.js';
 import type {
@@ -245,6 +261,7 @@ import {
   AttachmentInputUnsupportedError,
   ClientTurnInFlightError,
   ClientTurnInputConflictError,
+  PersonAuthoredTurnRequiredError,
   ProviderTurnEndedError,
   SendTurnRefusedError,
   SessionStartRefusedError,
@@ -258,6 +275,11 @@ import {
 } from '../../providers/provider-session-identity.js';
 import { AsyncEventQueueConsumerConflictError } from '../../providers/sessions/async-event-queue.js';
 import { assertProviderChatAttachments } from '../../providers/sessions/chat-attachments.js';
+import {
+  runSteppedTurn,
+  type SteppedAutomationGround,
+  type SteppedModelProviderResolver,
+} from '../../providers/stepped-automation.js';
 import { withTenantExecutionContext } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import {
   createAuthorizedTurnCorrelation,
@@ -393,6 +415,7 @@ import {
 import { withEngineMcpAccountOwner } from '../plugins/engine-mcp-oauth.js';
 import { recordPersonApprovedExternalTool } from '../plugins/mediated-untrusted-content-gate.js';
 import {
+  isInteractivePersonStart,
   isPersonChatStart,
   type ProjectChatDefaultsService,
 } from '../projects/project-chat-defaults.js';
@@ -414,12 +437,15 @@ import {
 import {
   TASK_BRIEF_MAX_CHARS,
   TASK_BRIEF_VERSION,
+  type TaskBriefSnapshot,
 } from '../projects/task-brief.js';
+import { readWorkspaceFileCollisions } from '../projects/workspace-file-collisions.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
 import type { AdoptionLedger, AdoptionReservation } from './adoption-ledger.js';
+import { publishApprovalDecisions } from './approval-choices.js';
 import {
   ApprovalPosture,
   type ApprovalPostureDecision,
@@ -470,6 +496,7 @@ import {
   assertConversationStartSeedTurn,
   ConversationStartContextError,
 } from './conversation-start-context.js';
+import { readStationHandoffSource } from './conversation-station-handoff.js';
 import { ConversationTurnActivityProjection } from './conversation-turn-activity.js';
 import { CooperativeStop } from './cooperative-stop.js';
 import {
@@ -482,6 +509,10 @@ import {
   type CredentialRecoveryModule,
   createCredentialRecoveryModule,
 } from './credential-recovery-module.js';
+import type {
+  ConfirmedDelegationDelivery,
+  DelegationResultRow,
+} from './delegation-result-delivery.js';
 import { assertInheritedDelegationToolPolicy } from './delegation-tool-policy.js';
 import { DeltaCoalescer, isCoalescableDelta } from './delta-coalescer.js';
 import { splitOversizedDeltas } from './delta-splitting.js';
@@ -497,6 +528,10 @@ import {
 } from './dispatch-cwd-admission.js';
 import { withEngineStartPreparation } from './engine-start-preparation.js';
 import type { EventBus } from './event-bus.js';
+import type { ProjectionSnapshot } from './session-projection-reader.js';
+
+type PendingProjection = { waitForProjection: Promise<ProjectionSnapshot> };
+
 import {
   type ApprovalContentBinding,
   approvalContentBinding,
@@ -526,6 +561,7 @@ import {
   ForegroundInvocationUnavailableError,
 } from './foreground-invocation-admission.js';
 import { HostImageTurnCapture } from './host-image-turn-capture.js';
+import { redactInputRequestLinkBody } from './input-request-link-redaction.js';
 import { InternalStopSuppression } from './internal-stop-suppression.js';
 import {
   type DurableTurnHandoff,
@@ -590,6 +626,7 @@ import {
   readCurrentInputRequest,
 } from './request-inspection.js';
 import { servingInstanceIdentity } from './serving-instance.js';
+import { recordedActivityWorktree } from './session-activity-reader.js';
 import { sessionAgentStartUnavailableReason } from './session-agent-resolution.js';
 import {
   type PendingStartOwner,
@@ -770,6 +807,7 @@ interface OrchestrationDispatchInternalOptions {
   steerTargetIsCurrent?: () => boolean;
   /** Original intent proof; null preserves unknown legacy inbox input. */
   submissionDigest?: string | null;
+  clientObservation?: import('@kontourai/station-contracts/coordinator').CoordinatorClientObservation;
   skillExperience?: SkillExperienceStartInputV1;
   /** Request authority forwarded only by the server-owned foreground resolver. */
   nativeMemoryReadAuthority?: SessionReadAuthority;
@@ -813,6 +851,8 @@ interface OrchestrationDispatchInternalOptions {
   parallelWriterDecision?: ParallelWriterDecision;
   /** Server-owned execution policy; never accepted from an HTTP command. */
   reviewIsolation?: ProviderSessionStartInput['reviewIsolation'];
+  /** See `SessionCommandInternalOptions.expectedCredential`. */
+  expectedCredential?: SessionCommandInternalOptions['expectedCredential'];
   /**
    * archive#2821 hardening L3: see the matching field on
    * `SessionCommandInternalOptions`. Threaded here only so
@@ -969,6 +1009,15 @@ function retryableAdapterRefusalCode(error: unknown): string | undefined {
   return LEGACY_ADAPTER_REFUSAL_CODES.has(error.code) ? error.code : undefined;
 }
 
+class IdleRestartPendingError extends ProviderRefusalError {
+  constructor() {
+    super(
+      'Station is restarting for an update. Try again after it reconnects.',
+      'busy',
+    );
+  }
+}
+
 /** A repeated start may attach only when it cannot change session behavior. */
 export class SessionReattachConflictError extends ProviderRefusalError {
   readonly code = SESSION_REATTACH_CONFLICT_CODE;
@@ -1034,12 +1083,25 @@ class EngineParkedDuringDispatchError extends Error {
 const IDLE_SESSION_PARK_AFTER_MS = 30 * 60_000;
 /** #2540: how often idle sessions are checked for parking. */
 const IDLE_SESSION_SWEEP_MS = 5 * 60_000;
+/** Keep quick switches warm, and give even a burst of chats time for a reply. */
+const WARM_PERSONAL_CHATS = 4;
+const PERSONAL_CHAT_GRACE_MS = 2 * 60_000;
 /**
  * How long a park waits, holding the session's lifecycle lock, for the
  * stopped engine's own exit to arrive and be absorbed. Adapters publish it
  * from `stopSession` itself, so this bounds only the event-stream hop.
  */
 const PARKED_EXIT_WAIT_MS = 10_000;
+
+/** An early park needs a positive account of work that survives a turn. */
+function reportsAllEngineWork(adapter: ProviderAdapterShape): boolean {
+  return (
+    adapter.metadata.openEngineWork === 'complete' &&
+    !!adapter.hasOpenEngineWork &&
+    !!adapter.earlyParkRefusal
+  );
+}
+
 /** #2312: most discarded ids the late-event gate remembers at once. */
 const DISCARDED_DRAFT_GATE_MAX = 256;
 /** Bound observation retries while yielding to room-worker authorization. */
@@ -1209,6 +1271,10 @@ interface OrchestrationServiceOptions {
   monitoringEmitter?: MonitoringEmitter;
   eventBus: EventBus;
   eventStore?: EventStore;
+  deleteSessionPatchComments?: (scope: {
+    tenantId: string | null;
+    threadId: string;
+  }) => Promise<void>;
   /**
    * The workload limits an engine launched now receives, or undefined where
    * no workload scope is enforced (`enforcedWorkloadLimits`). Read at each
@@ -1250,7 +1316,8 @@ interface OrchestrationServiceOptions {
    * #2540: an `idle` session whose engine has been unused this long is
    * parked — its engine process stops, the session stays dormant and
    * restarts in place on its next turn. `0` disables parking. Default
-   * {@link IDLE_SESSION_PARK_AFTER_MS}.
+   * {@link IDLE_SESSION_PARK_AFTER_MS}. An explicit threshold also opts out
+   * of the default warm chat limit.
    */
   idleSessionParkAfterMs?: number;
   /**
@@ -1312,6 +1379,21 @@ interface OrchestrationServiceOptions {
   readProjectParallelWriterPolicy?: (
     slug: string,
   ) => Promise<ParallelWriterPolicy | undefined>;
+  /**
+   * The credential selection a session on this engine connection would get
+   * with no Agent pin (the active saved account, else the default account and
+   * its opaque namespace), read from the same saved settings the session's
+   * environment is built from. Read by a start that carries an
+   * `expectedCredential`; `undefined` when it cannot be read.
+   */
+  readCredentialSelection?: (connectionId: string) => Promise<
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
+  >;
   /**
    * This Station's `AppConfig.defaultWorkspaceIsolation` (#2144 slice 2).
    * Read through the live config loader rather than captured at
@@ -1467,6 +1549,8 @@ interface OrchestrationServiceOptions {
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
+  /** The `chat-station-tools` preview; absent reads as off. */
+  chatStationToolsEnabled?: () => boolean;
   resolveSessionAgent?: (
     input: ProviderSessionStartInput,
     captured?: { agentId: string; spec: AgentSpec },
@@ -1621,7 +1705,9 @@ function samePeerPendingRequest(
     a.eventId === b.eventId &&
     a.threadId === b.threadId &&
     a.body === b.body &&
-    a.callerCanRespond === b.callerCanRespond
+    a.callerCanRespond === b.callerCanRespond &&
+    a.approvalOnceUnavailable === b.approvalOnceUnavailable &&
+    JSON.stringify(a.allowedDecisions) === JSON.stringify(b.allowedDecisions)
   );
 }
 
@@ -1634,6 +1720,8 @@ export interface PeerReportedPendingRequest {
   threadId?: string;
   body?: string;
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
 }
 
 /** Every peer delegation Activity record's thread id starts with this. */
@@ -1685,7 +1773,17 @@ export type OrchestrationTurnAdmission = (input: {
    * resume), which an observer must treat as not a person's turn.
    */
   dispatchOrigin?: TurnDispatchOrigin;
-}) => { allowed: true } | { allowed: false; reason: string };
+}) =>
+  | {
+      allowed: true;
+      /**
+       * #5869: the turn belongs to a stepped automation run. The service
+       * then calls the adapter under the ground that adapter declares
+       * (`runSteppedTurn`), and refuses an adapter that declares none.
+       */
+      steppedAutomation?: true;
+    }
+  | { allowed: false; reason: string };
 
 /**
  * archive#685 choke point: compose ambient, model-facing context into the turn's
@@ -2555,7 +2653,7 @@ export class OrchestrationService {
     );
   }
 
-  // UNWIRED(#91): a group host must own the durable attempt and authorize its Session.
+  // The group host owns the durable attempt and authorizes its Session.
   async assertRetainedSessionSyncAvailable(
     threadId: string,
     context: Parameters<OrchestrationService['dispatchWithReceipt']>[1],
@@ -2838,6 +2936,14 @@ export class OrchestrationService {
   bindTaskSourceVerifier(verifier: (sessionId: string) => Promise<void>): void {
     this.taskSourceVerifier = verifier;
   }
+  private taskHandoffBriefReader?: (
+    sessionId: string,
+  ) => Promise<TaskBriefSnapshot | undefined>;
+  bindTaskHandoffBriefReader(
+    reader: NonNullable<OrchestrationService['taskHandoffBriefReader']>,
+  ): void {
+    this.taskHandoffBriefReader = reader;
+  }
   private retainedTaskStateVerifier?: (
     sessionId: string,
     seed: import('@kontourai/station-contracts/conversation-context-boundary').ConversationContextBoundarySeed,
@@ -2942,6 +3048,11 @@ export class OrchestrationService {
     string,
     NonNullable<SessionCommandInternalOptions['delegationLaunch']>
   >();
+  private autopilotGrantResolver?: (target: {
+    ownerPrincipalId?: string;
+    conversationId?: string;
+    ancestorConversationIds?: readonly string[];
+  }) => readonly AutopilotGrant[];
   private readonly sessionCommandImplementation: SessionCommandImplementation;
   readonly sessionQueries: SessionQueryModule;
   /** Authoritative inventory-to-session open state; routes do not restitch it. */
@@ -3066,12 +3177,16 @@ export class OrchestrationService {
     return this.childWork.read(threadId, provider);
   };
 
-  private hydrateHistoricalChildWork(threadIds: readonly string[]): void {
+  private hydrateHistoricalChildWork(
+    threadIds: readonly string[],
+    history?: Map<string, PersistedRuntimeEvent[]>,
+  ): void {
     const eventStore = this.options.eventStore;
     if (!eventStore) return;
     const cold = this.childWork.threadsNeedingHistoricalSeed(threadIds);
     if (cold.length === 0) return;
-    const historical = eventStore.listChildWorkHistoryForThreads(cold);
+    const historical =
+      history ?? eventStore.listChildWorkHistoryForThreads(cold);
     for (const threadId of cold) {
       this.childWork.seedHistoricalSettled(
         threadId,
@@ -3222,6 +3337,8 @@ export class OrchestrationService {
    * its conversation is here.
    */
   private readonly startsUnderway = new Map<string, number>();
+  private idleRestart?: symbol;
+  private recoveryDispatches = 0;
   /** #2312: see `rememberDiscardedConversation`. */
   private readonly discardedConversations = new Set<string>();
   /** #2312 verifier M2: see `awaitDiscardedEngineExit`. */
@@ -3323,6 +3440,8 @@ export class OrchestrationService {
   /** Threads whose missing configuration has already been logged for monitoring. */
   private readonly monitoringUnconfiguredThreads = new Set<string>();
   private readonly turnAdmissions = new Set<OrchestrationTurnAdmission>();
+  /** #5869: see `configureSteppedModelProviders`. */
+  private steppedModelConnectionId?: (threadId: string) => string | undefined;
   private started = false;
   /**
    * #2540: threads whose engine this service is parking. Their engine's
@@ -3473,11 +3592,25 @@ export class OrchestrationService {
           ),
         );
         const canRead = (scope: SessionReadScope) => audience.has(scope);
-        return () =>
+        const tenantId =
+          this.sessionAuthz.tenantContextFor(threadId)?.tenantId ??
+          options.eventStore?.readSessionByThread(threadId)
+            ?.tenantExecutionContext?.tenantId ??
+          null;
+        return () => {
+          void options
+            .deleteSessionPatchComments?.({ tenantId, threadId })
+            .catch((error: unknown) => {
+              options.logger.warn?.(
+                'Could not remove deleted Session patch comments',
+                { threadId, error: errorMessage(error) },
+              );
+            });
           options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
             threadId,
             canRead,
           });
+        };
       },
       inboxChanged: (conversationId) =>
         options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED, {
@@ -3490,6 +3623,7 @@ export class OrchestrationService {
       options.resolveStationDefaultWorkspaceIsolation;
     this.approvalPosture = new ApprovalPosture({
       store: options.eventStore,
+      autopilotActive: (threadId) => this.isAutopilotActiveFor(threadId),
       resolveStationDefault: options.resolveStationDefaultApprovalMode,
       // #2436: the Agent's own default, from the same execution-config read
       // the credential-profile pin uses (`loadAgentExecutionConfig`).
@@ -4076,7 +4210,6 @@ export class OrchestrationService {
     );
     if (options.eventStore) {
       this.conversationHistoryReader = new ConversationHistoryReadService({
-        readDurabilityProfile: this.durabilityProfileForProvider,
         eventStore: options.eventStore,
         ownerUserIdsFor: (authority) =>
           this.sessionAuthz.transcriptOwnerConstraint(authority).ownerUserIds ??
@@ -4093,8 +4226,7 @@ export class OrchestrationService {
           this.sessionReadModel.get(threadId),
         observeAnswerability: (threadId, provider, observedAt) =>
           this.observeAnswerability(threadId, provider, observedAt),
-        readConversationActivity: (conversationId) =>
-          this.conversationActivity?.readConversation(conversationId),
+        activityProjection: this.conversationActivity,
       });
     }
     // ConversationLineage captures `turnDeduplicator` and
@@ -4757,7 +4889,20 @@ export class OrchestrationService {
   }
 
   private createRecoveryDispatchAdapter(): RecoveryDispatchAdapter {
-    return this.credentialProfileRecovery.createDispatchAdapter();
+    const adapter = this.credentialProfileRecovery.createDispatchAdapter();
+    return {
+      ...adapter,
+      dispatch: async (input) => {
+        // A profile restart can send directly to its replacement engine.
+        if (this.idleRestart) return { kind: 'rejected' };
+        this.recoveryDispatches += 1;
+        try {
+          return await adapter.dispatch(input);
+        } finally {
+          this.recoveryDispatches -= 1;
+        }
+      },
+    };
   }
 
   private quarantineCredentialProfileRecoverySession(
@@ -6014,6 +6159,9 @@ export class OrchestrationService {
       );
     const id = idRefused ? undefined : rawId;
     const reported = input.pendingRequest;
+    const allowedDecisions = readAllowedApprovalDecisions(
+      reported?.allowedDecisions,
+    );
     const title = reported?.title?.trim();
     const body = reported?.body?.trim();
     // The binding pair is stored only whole and within bounds; a cut id
@@ -6042,6 +6190,10 @@ export class OrchestrationService {
             : {}),
           ...(typeof reported?.callerCanRespond === 'boolean'
             ? { callerCanRespond: reported.callerCanRespond }
+            : {}),
+          ...(allowedDecisions ? { allowedDecisions } : {}),
+          ...(reported?.approvalOnceUnavailable === true
+            ? { approvalOnceUnavailable: true as const }
             : {}),
           observedAt: new Date().toISOString(),
         }
@@ -6181,21 +6333,44 @@ export class OrchestrationService {
     const startedAt = performance.now();
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    const buildStartedAt = performance.now();
+    let buildMs = 0;
     const sample: {
       projection?: { refreshed: number; reused: number };
       count?: { refreshed: number; reused: number };
       threadsConsidered: number;
     } = { threadsConsidered: 0 };
     try {
-      return this.buildSessionReadModel(authority, options, sample);
+      return await this.withListedSessions(
+        authority,
+        (sessions, canRead, projection) => {
+          // Keep worker wait time out of the synchronous fold measurement.
+          const buildStartedAt = performance.now();
+          try {
+            return this.buildSessionReadModel(
+              canRead,
+              options,
+              sample,
+              sessions,
+              projection,
+            );
+          } finally {
+            buildMs += performance.now() - buildStartedAt;
+          }
+        },
+        options.signal,
+      );
     } finally {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
         purpose: options.purpose,
-        scope: options.threadIds || options.selectThreadIds ? 'threads' : 'all',
+        scope:
+          options.threadIds ||
+          options.selectThreadIds ||
+          options.newestLimit !== undefined
+            ? 'threads'
+            : 'all',
         totalMs: endedAt - startedAt,
-        buildMs: endedAt - buildStartedAt,
+        buildMs,
         ...sample,
       });
     }
@@ -6211,19 +6386,16 @@ export class OrchestrationService {
   }
 
   private buildSessionReadModel(
-    authority: SessionReadScope,
+    canRead: (threadId: string) => boolean,
     options: SessionReadModelReadOptions,
     sample: {
       projection?: { refreshed: number; reused: number };
       count?: { refreshed: number; reused: number };
       threadsConsidered: number;
     },
-  ): OrchestrationSessionSummary[] {
-    const persistedSessions =
-      this.evictCollidingAttachedAliases() ??
-      this.options.eventStore?.readSessions() ??
-      [];
-    this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
+    persistedSessions: ProviderSession[],
+    projection?: ProjectionSnapshot,
+  ): OrchestrationSessionSummary[] | PendingProjection {
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
     );
@@ -6235,18 +6407,29 @@ export class OrchestrationService {
     // ONE timestamp for the whole read: this list is a single observation of
     // this process's state, not one observation per row.
     const observedAt = new Date().toISOString();
+    // This build already read the durable visibility marker. Start metadata
+    // cannot supply it: sessionVisibility is reserved and stripped on read.
     const canList = (threadId: string): boolean =>
-      !this.isEphemeralSession(threadId) &&
-      this.sessionAuthz.canReadSession(threadId, authority);
+      !this.hasLiveEphemeralMarker(threadId) &&
+      !persistedByThread.get(threadId)?.ephemeral &&
+      canRead(threadId);
     const selected =
       options.selectThreadIds?.(
         (threadId) => threadIds.has(threadId) && canList(threadId),
       ) ?? options.threadIds;
     const only = selected ? new Set(selected) : undefined;
-    const readableThreadIds = [...threadIds].filter(
+    let readableThreadIds = [...threadIds].filter(
       (threadId) => (!only || only.has(threadId)) && canList(threadId),
     );
     const readableThreadSet = new Set(readableThreadIds);
+    if (options.newestLimit !== undefined) {
+      const createdAt = (threadId: string) =>
+        (this.sessionReadModel.get(threadId) ??
+          persistedByThread.get(threadId))!.createdAt;
+      readableThreadIds = readableThreadIds
+        .sort((a, b) => createdAt(a).localeCompare(createdAt(b)))
+        .slice(-options.newestLimit);
+    }
     sample.threadsConsidered = readableThreadIds.length;
     // archive#4466: batched over every readable thread in a fixed number of
     // SQL round trips instead of one `listSessionProjectionEvents` +
@@ -6254,33 +6437,39 @@ export class OrchestrationService {
     // Activity view's mount and stalled proportionally to the thread count
     // before this change.
     const eventStore = this.options.eventStore;
-    this.hydrateHistoricalChildWork(readableThreadIds);
+    const batch = eventStore?.listingProjections(
+      readableThreadIds,
+      projection,
+      options.signal,
+      this.childWork.threadsNeedingHistoricalSeed(readableThreadIds),
+      this.conversationActivity?.threadsNeedingSeed(readableThreadIds),
+    );
+    if (batch?.waitForProjection) return batch;
+    const listing = batch?.listing;
+    this.hydrateHistoricalChildWork(readableThreadIds, listing?.history);
     const ownedWorkByThread =
-      eventStore?.ownedSessionActivities(readableThreadIds);
+      listing?.owned ?? eventStore?.ownedSessionActivities(readableThreadIds);
+    sample.projection = batch?.projection;
+    sample.count = batch?.count;
     const eventsByThread =
-      eventStore?.listSessionProjectionEventsForThreads(
-        readableThreadIds,
-        (outcome) => {
-          sample.projection = outcome;
-        },
-      ) ?? new Map<string, PersistedRuntimeEvent[]>();
-    const eventCountByThread =
-      eventStore?.countEventsByThreads(readableThreadIds, (outcome) => {
-        sample.count = outcome;
-      }) ?? new Map<string, number>();
+      batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
+    const eventCountByThread = batch?.counts ?? new Map<string, number>();
     const openRequestIdsByThread =
+      listing?.open ??
       eventStore?.listOpenRequestIdsByThreads(readableThreadIds);
     // #1536 B4: batched beside the two reads above, never per row — a
     // continuation child's own events begin at the SECOND prompt, so without
     // the conversation's own first prompted turn every surface that titles a
     // session from `displayTitle` renamed the conversation each turn.
     const conversationFirstPromptedTurnByThread =
+      listing?.prompted ??
       eventStore?.conversationRootFirstPromptedTurnForThreads(
         readableThreadIds,
-      ) ?? new Map<string, PersistedRuntimeEvent>();
+      ) ??
+      new Map<string, PersistedRuntimeEvent>();
     // #2309: seed unseen threads from the batched read above instead of a
     // second per-thread read, and fold each conversation once per request.
-    this.conversationActivity?.primeThreads(eventsByThread);
+    this.conversationActivity?.primeThreads(eventsByThread, listing);
     const activityByConversation = new Map<
       string,
       ReturnType<ConversationTurnActivityProjection['readConversation']>
@@ -6299,6 +6488,7 @@ export class OrchestrationService {
     // #2310: the lineage half of the Draft fold, batched beside the reads
     // above for the same reason — one query for the whole list.
     const conversationDraftFactsByThread =
+      listing?.drafts ??
       eventStore?.conversationDraftFactsForThreads(readableThreadIds);
     // A continuation child learns its conversation from `session.started`
     // metadata, which a child whose start failed never emits — it then had no
@@ -6307,8 +6497,9 @@ export class OrchestrationService {
     // lineage row is written before the start, so it names the conversation
     // either way.
     const lineageByThread =
+      listing?.lineage ??
       eventStore?.conversationLineageForThreads(readableThreadIds);
-    const nextWakeUps = eventStore?.agentScheduleStore().nextArmedWakeUps();
+    const nextWakeUps = listing?.wakeUps ?? eventStore?.nextArmedWakeUps();
     // #5050: admit the runtime home once per build, and only if some row
     // asks. Admission walks every path component (`lstat`/`realpath`); per
     // row it was the read model's largest CPU cost. Never kept across builds,
@@ -6396,11 +6587,16 @@ export class OrchestrationService {
   async listAgentRuns(authority: SessionReadScope): Promise<AgentRunSummary[]> {
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    const persistedSessions =
-      this.evictCollidingAttachedAliases() ??
-      this.options.eventStore?.readSessions() ??
-      [];
-    this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
+    return this.withListedSessions(authority, (sessions, canRead, projection) =>
+      this.buildAgentRuns(canRead, sessions, projection),
+    );
+  }
+
+  private buildAgentRuns(
+    canRead: (threadId: string) => boolean,
+    persistedSessions: ProviderSession[],
+    projection?: ProjectionSnapshot,
+  ): AgentRunSummary[] | PendingProjection {
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
     );
@@ -6412,19 +6608,13 @@ export class OrchestrationService {
     // ONE timestamp for the whole read, for the reason `listSessionReadModel`
     // documents.
     const observedAt = new Date().toISOString();
-    const readableThreadIds = [...threadIds].filter((threadId) =>
-      this.sessionAuthz.canReadSession(threadId, authority),
-    );
-    // archive#4466: batched the same way `listSessionReadModel` is — one
-    // `listSessionProjectionEventsForThreads`/`countEventsByThreads` pair for
-    // the whole readable set instead of a per-thread pair inside this `.map`.
+    const readableThreadIds = [...threadIds].filter(canRead);
     const eventStore = this.options.eventStore;
+    const batch = eventStore?.listingProjections(readableThreadIds, projection);
+    if (batch?.waitForProjection) return batch;
     const eventsByThread =
-      eventStore?.listSessionProjectionEventsForThreads(readableThreadIds) ??
-      new Map<string, PersistedRuntimeEvent[]>();
-    const eventCountByThread =
-      eventStore?.countEventsByThreads(readableThreadIds) ??
-      new Map<string, number>();
+      batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
+    const eventCountByThread = batch?.counts ?? new Map<string, number>();
     return readableThreadIds
       .map((threadId) => {
         // archive#1867: same complete state-bearing projection as the
@@ -6741,6 +6931,15 @@ export class OrchestrationService {
     return this.readLatestSessionStartMetadata(threadId);
   }
 
+  isCoordinatorForPerson(conversationId: string, userId: string): boolean {
+    return (
+      this.options.coordinatorEnabled?.() === true &&
+      this.options.eventStore
+        ?.coordinatorStore()
+        .designationForConversation(conversationId)?.actor.userId === userId
+    );
+  }
+
   /** Re-resolve the designated Session's Station Control selection at refresh time. */
   async resolveCoordinatorStationControl(threadId: string) {
     this.initialize();
@@ -6759,11 +6958,9 @@ export class OrchestrationService {
     const conversationId =
       store.conversationForSession(threadId)?.conversationId ?? threadId;
     const stillDesignated = () => {
-      if (this.options.coordinatorEnabled?.() !== true) return false;
       const current = this.resolveSessionActingPrincipal(threadId);
       return (
-        store.coordinatorStore().designationForConversation(conversationId)
-          ?.actor.userId === principal.id &&
+        this.isCoordinatorForPerson(conversationId, principal.id) &&
         current?.source === 'session-owner' &&
         current.id === principal.id
       );
@@ -6782,6 +6979,52 @@ export class OrchestrationService {
       ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
     });
     if (!stillDesignated()) return undefined;
+    return resolved.agent?.toolServers?.find(
+      (server) => server.id === 'station-control',
+    );
+  }
+
+  /**
+   * The Station Control server a person's running Session should gain because
+   * its Agent now attaches it (Station tools from chat). The Agent is
+   * re-resolved the way a start resolves it, so the selection, the canonical
+   * server and the Session's own credential scope are the start's. Only a
+   * Session a person owns qualifies: an agent-started Session, a delegated
+   * child or an unowned one never gains tools mid-run. Undefined when the
+   * preview is off, the Agent does not attach Station Control, or anything is
+   * unreadable.
+   */
+  async resolveAgentStationControl(threadId: string) {
+    this.initialize();
+    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
+    const store = this.options.eventStore;
+    const resolver = this.options.resolveSessionAgent;
+    const session = store?.readSessionByThread(threadId);
+    const principal = this.resolveSessionActingPrincipal(threadId);
+    if (
+      !store ||
+      !resolver ||
+      !session ||
+      !principal ||
+      principal.source !== 'session-owner'
+    )
+      return undefined;
+    const metadata = this.readLatestSessionStartMetadata(threadId);
+    if (!metadata) return undefined;
+    const tenantExecutionContext =
+      this.sessionAuthz.tenantContextFor(threadId) ??
+      session.tenantExecutionContext;
+    const resolved = await resolver({
+      threadId,
+      provider: session.provider,
+      metadata,
+      ...(session.cwd ? { cwd: session.cwd } : {}),
+      ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
+    });
+    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
+    const current = this.resolveSessionActingPrincipal(threadId);
+    if (current?.source !== 'session-owner' || current.id !== principal.id)
+      return undefined;
     return resolved.agent?.toolServers?.find(
       (server) => server.id === 'station-control',
     );
@@ -7334,6 +7577,7 @@ export class OrchestrationService {
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ): Promise<{
     sessionId: string;
@@ -7476,56 +7720,27 @@ export class OrchestrationService {
     );
   }
 
-  /**
-   * What a handoff to another Station carries: the conversation's current
-   * Agent and title, and its history read exactly as an Agent/engine handoff
-   * reads it. A portable-marked conversation is refused, as that handoff is,
-   * because no receiver offer admits it. `undefined` when the caller cannot
-   * read the conversation.
-   */
   async readConversationCarriedHistory(
     conversationId: string,
     authority: SessionReadScope,
-  ): Promise<
-    | {
-        agentSlug: string;
-        title: string;
-        projectSlug?: string;
-        messages: ConversationMessage[];
-      }
-    | undefined
-  > {
+  ) {
     this.initialize();
-    const currentSessionId = this.currentConversationSessionId(conversationId);
-    const conversation =
-      (await this.conversationLineage.readSessionConversation(
-        currentSessionId,
-        authority,
-      )) ??
-      (currentSessionId === conversationId
-        ? null
-        : await this.conversationLineage.readSessionConversation(
-            conversationId,
-            authority,
-          ));
-    if (!conversation) return undefined;
-    const consent =
-      this.persistedPortableConsentOfThread(conversationId) ??
-      this.persistedPortableConsentOfThread(currentSessionId);
-    if (consent) throw portableRefusalForUnadmittedThread(consent);
-    const messages =
-      await this.conversationLineage.readConversationCarriedMessages(
-        conversationId,
-        authority,
-      );
-    return {
-      agentSlug: conversation.agentSlug,
-      title: conversation.title,
-      ...(conversation.projectSlug
-        ? { projectSlug: conversation.projectSlug }
-        : {}),
-      messages,
-    };
+    return readStationHandoffSource(conversationId, authority, {
+      store: this.options.eventStore,
+      lineage: this.conversationLineage,
+      canRead: (id) => this.sessionAuthz.canReadSession(id, authority),
+      busy: (id) =>
+        this.startsUnderway.has(id) ||
+        this.sendTurnsInDispatch.has(id) ||
+        this.sessionExecutionCoordinator.hasActiveTurn(id) ||
+        this.readFinishedAlertHold(id).length > 0,
+      assertPortableConsent: (id) => {
+        const consent =
+          this.persistedPortableConsentOfThread(conversationId) ??
+          this.persistedPortableConsentOfThread(id);
+        if (consent) throw portableRefusalForUnadmittedThread(consent);
+      },
+    });
   }
 
   /** Read-only delivery lookup; see `ConversationLineage.inspectTurnDelivery`. */
@@ -7848,6 +8063,7 @@ export class OrchestrationService {
   inspectInputReplyContext(
     reference: AttentionRequestReference,
     authority: SessionReadScope,
+    linkView?: { mayAnswer: boolean },
   ): AttentionInputReplyContext {
     this.initialize();
     const unavailable = (): AttentionInputReplyContext => ({
@@ -7871,15 +8087,16 @@ export class OrchestrationService {
       )
         return unavailable();
       const adapter = this.options.adapterRegistry.get(session.provider);
-      if (
-        !adapter ||
-        !readCurrentInputRequest(
-          this.options.eventStore,
-          reference,
-          adapter.provider,
-        )
-      )
-        return unavailable();
+      if (!adapter) return unavailable();
+      const inputRequest = readCurrentInputRequest(
+        this.options.eventStore,
+        reference,
+        adapter.provider,
+        { includeLink: linkView !== undefined },
+      );
+      if (!inputRequest) return unavailable();
+      const linkRequest =
+        linkView && inputRequestUrlFromRequestEvent(inputRequest);
       const summary = buildOrchestrationSessionSummary({
         readOwnedWork: this.readOwnedWork,
         readDurabilityProfile: this.durabilityProfileForProvider,
@@ -7938,6 +8155,17 @@ export class OrchestrationService {
                 summary.appliedModel ??
                 summary.reportedModel ??
                 summary.requestedModel,
+            }
+          : {}),
+        ...(linkRequest
+          ? {
+              linkRequest: {
+                ...linkRequest,
+                body: redactInputRequestLinkBody(
+                  linkRequest.body,
+                  linkView?.mayAnswer === true,
+                ),
+              },
             }
           : {}),
         capabilities: adapter.metadata.capabilities.filter(
@@ -8775,6 +9003,12 @@ export class OrchestrationService {
     return this.sessionAuthz.canReadSession(threadId, authority);
   }
 
+  // Patch comments outlive a request, so a cached owner cannot establish
+  // existence after another process deletes the Session.
+  hasPersistedSession(threadId: string): boolean {
+    return this.options.eventStore?.readSessionByThread(threadId) !== undefined;
+  }
+
   private readonly nativeForkStoredReadVerifier:
     | import('../../security/native-fork-read-admission.js').NativeForkReadAdmissionDomain['verifyForService']
     | undefined;
@@ -9325,6 +9559,64 @@ export class OrchestrationService {
     });
   }
 
+  publishAutomaticDelegationResult(
+    row: DelegationResultRow,
+    delivery: ConfirmedDelegationDelivery,
+    recipientAnchor: boolean,
+    markDelivered: () => boolean,
+  ): boolean {
+    const store = this.options.eventStore;
+    const session = store?.readSessionByThread(row.childSessionId);
+    if (!store || !session) return false;
+    const requestKey = `delegation-result:${row.deliveryId}`;
+    if (store.hasEventId(requestKey)) return true;
+    const exactRecipient =
+      recipientAnchor ||
+      store
+        .listTurnEventsByMethods(
+          delivery.sessionId,
+          delivery.turnId,
+          ['turn.started'],
+          128,
+        )
+        .some(
+          ({ payload }) =>
+            payload.clientOrigin?.sender?.requestKey === requestKey,
+        );
+    const alreadySettled = new Error(
+      'Delegation delivery was already settled.',
+    );
+    try {
+      return this.publishCanonicalEvent(
+        {
+          eventId: requestKey,
+          threadId: row.childSessionId,
+          provider: session.provider,
+          ...(row.childTurnId ? { turnId: row.childTurnId } : {}),
+          createdAt: new Date().toISOString(),
+          method: 'tool.completed',
+          itemId: requestKey,
+          toolCallId: requestKey,
+          toolName: AUTOMATIC_DELEGATION_TOOL_NAME,
+          stationDelivery: {
+            sessionId: delivery.sessionId,
+            requestKey,
+            text: row.text.slice(0, 200),
+            ...(exactRecipient ? {} : { recipientAnchor: false }),
+          },
+          status: 'success',
+          output: { success: true, data: { outcome: delivery.outcome } },
+        },
+        () => {
+          if (!markDelivered()) throw alreadySettled;
+        },
+      );
+    } catch (error) {
+      if (error === alreadySettled) return true;
+      throw error;
+    }
+  }
+
   appendConversationFork(event: CanonicalRuntimeEvent): void {
     this.conversationLineage.appendConversationFork(event);
   }
@@ -9334,12 +9626,16 @@ export class OrchestrationService {
   }
 
   /** Pure fold; this intentionally does not initialize or rehydrate anything. */
-  readConversationForkProvenance(conversationId: string): {
+  readConversationForkProvenance(
+    conversationId: string,
+    options?: { includeSideChats?: boolean },
+  ): {
     forkedFrom?: ConversationForkProvenance;
     forkedTo: ConversationForkProvenance[];
   } {
     return this.conversationLineage.readConversationForkProvenance(
       conversationId,
+      options,
     );
   }
 
@@ -9362,7 +9658,12 @@ export class OrchestrationService {
 
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
-    options: { limit: number; cursor?: string; agentSlug?: string },
+    options: {
+      limit: number;
+      cursor?: string;
+      agentSlug?: string;
+      signal?: AbortSignal;
+    },
   ): Promise<ConversationHistoryPage> {
     this.initialize();
     return this.conversationLineage.listConversationHistoryPage(
@@ -9470,6 +9771,7 @@ export class OrchestrationService {
           session: this.sessionReadModel.get(threadId),
         }),
         claimStart: (threadId) => {
+          if (this.idleRestart) throw new IdleRestartPendingError();
           if (this.startingSessionThreads.has(threadId)) return false;
           this.startingSessionThreads.add(threadId);
           return true;
@@ -9537,6 +9839,7 @@ export class OrchestrationService {
       },
       launchPolicy: {
         assertStartAllowed: async (input, context, internal) => {
+          if (this.idleRestart) throw new IdleRestartPendingError();
           if (
             this.options.requireTenantExecutionContext?.() &&
             !context.tenantExecutionContext
@@ -9669,6 +9972,34 @@ export class OrchestrationService {
             delegationLaunch?.grant.access === 'full-access' &&
             delegationLaunch.current() &&
             !managedCeilingRefuses('never');
+          const attestedStartDelegation =
+            internal?.delegationProvenance &&
+            (internal.delegationProvenance.provenance === 'caller-derived' ||
+              internal.delegationProvenance.provenance ===
+                'runtime-attested') &&
+            isDeepStrictEqual(
+              postureInput.metadata?.delegation,
+              internal.delegationProvenance.context,
+            )
+              ? internal.delegationProvenance.context
+              : undefined;
+          const startDispatchOrigin: TurnDispatchOrigin =
+            isInteractivePersonStart(postureInput, context, internal)
+              ? 'interactive'
+              : attestedStartDelegation
+                ? 'delegation'
+                : 'unknown';
+          const autopilotActive =
+            !managedCeilingRefuses('never') &&
+            this.isAutopilotActiveFor(postureInput.threadId, {
+              ...(context.userId ? { ownerPrincipalId: context.userId } : {}),
+              ...(attestedStartDelegation
+                ? { attestedDelegation: attestedStartDelegation }
+                : {}),
+              dispatchOrigin: startDispatchOrigin,
+              startConversationId:
+                internal?.conversationIdentity?.conversationId,
+            });
           const confinement = inheritedHost
             ? 'host'
             : this.approvalPosture.startConfinement(
@@ -9700,6 +10031,7 @@ export class OrchestrationService {
             threadId: postureInput.threadId,
             provider: adapter.provider,
             phase: 'start',
+            autopilotActive,
             ...(inheritedApproval ? { inherited: inheritedApproval } : {}),
             acpControl: this.acpApprovalControlOfThread(
               postureInput.threadId,
@@ -9810,6 +10142,7 @@ export class OrchestrationService {
             reviewIsolation: _untrustedReviewIsolation,
             confinement: _untrustedConfinement,
             confinementPlan: _untrustedConfinementPlan,
+            expectedCredential: _untrustedExpectedCredential,
             ...publicStartInput
           } = input as ProviderSessionStartInput;
           const admittedWorktree =
@@ -9906,6 +10239,14 @@ export class OrchestrationService {
             startInput = {
               ...startInput,
               reviewIsolation: internal.reviewIsolation,
+            };
+          }
+          // Only the foreground composition may state which account a first
+          // send was shown; a body's value was removed above.
+          if (internal?.expectedCredential) {
+            startInput = {
+              ...startInput,
+              expectedCredential: internal.expectedCredential,
             };
           }
           // #2493: after the reserved-key strip removed any caller-supplied
@@ -10142,8 +10483,22 @@ export class OrchestrationService {
             adapter,
             startInput,
             startInput.resumeCursor === undefined ? 'start' : 'resume',
+            undefined,
+            this.modelLaunchFor(adapter, startInput.threadId),
           );
-          await this.assertAdapterReady(adapter, connectionId);
+          // An engine that takes only a person's own words starts only from a
+          // person's own chat: never a delegation, task dispatch, schedule,
+          // automation or review start.
+          if (
+            adapter.metadata.turnAuthorship === 'person-only' &&
+            internal?.personChatStart !== true
+          )
+            throw new PersonAuthoredTurnRequiredError();
+          await this.assertAdapterReady(
+            adapter,
+            connectionId,
+            startInput.threadId,
+          );
           startInput = await this.modelLaunch.validateConnectedCliModelSelector(
             adapter,
             startInput,
@@ -10482,6 +10837,7 @@ export class OrchestrationService {
       },
       publicSession: publicProviderSession,
       isRejectedError: (error) =>
+        error instanceof IdleRestartPendingError ||
         error instanceof WorktreeUnavailableError ||
         error instanceof ModelLaunchPlanUnavailableError ||
         // The adapter settled the start itself: the engine refused it and
@@ -10695,10 +11051,12 @@ export class OrchestrationService {
     return () => this.turnAdmissions.delete(admission);
   }
 
+  /** Returns whether an admission marked the turn a stepped automation's. */
   private assertTurnAdmitted(
     threadId: string,
     dispatchOrigin?: TurnDispatchOrigin,
-  ): void {
+  ): boolean {
+    if (this.idleRestart) throw new IdleRestartPendingError();
     const delegationLaunch = this.activeDelegationGrants.get(threadId);
     if (delegationLaunch && !delegationLaunch.current()) {
       throw new SendTurnRefusedError(
@@ -10709,13 +11067,115 @@ export class OrchestrationService {
     assertInheritedDelegationToolPolicy(
       this.firstStartedMetadataOfThread(threadId)?.delegation,
     );
+    let stepped = false;
     for (const admission of this.turnAdmissions) {
       const result = admission({
         threadId,
         ...(dispatchOrigin ? { dispatchOrigin } : {}),
       });
       if (!result.allowed) throw new Error(result.reason);
+      if (result.steppedAutomation) stepped = true;
     }
+    return stepped;
+  }
+
+  /**
+   * The one call to an adapter for a turn. A stepped automation's turn runs
+   * under the ground its adapter declares, so that ground's own guard holds
+   * for this exact call; an adapter that declares none never receives it.
+   */
+  private sendTurnToAdapter(
+    adapter: ProviderAdapterShape,
+    turnInput: ProviderSendTurnInput,
+    steppedAutomation: boolean,
+  ): Promise<ProviderTurnStartResult> {
+    if (!steppedAutomation) return adapter.sendTurn(turnInput);
+    const ground = adapter.metadata.steppedAutomation?.ground;
+    if (!ground)
+      throw new SendTurnRefusedError(
+        'This engine may not run an automation in steps. Nothing was sent.',
+        'conflict',
+      );
+    return runSteppedTurn(ground, () => adapter.sendTurn(turnInput));
+  }
+
+  /**
+   * #5869: the engines that may run an automation rule in steps, read from
+   * each adapter's own declaration (`metadata.steppedAutomation`). Admission
+   * and the text a person is shown both come from here; no engine is named
+   * anywhere else.
+   */
+  steppedAutomationEngines(): {
+    provider: EngineId;
+    displayName: string;
+    ground: SteppedAutomationGround;
+    modelProviderTypes?: readonly string[];
+  }[] {
+    return this.options.adapterRegistry.list().flatMap((adapter) =>
+      adapter.metadata.steppedAutomation
+        ? [
+            {
+              provider: adapter.provider,
+              displayName: adapter.metadata.displayName,
+              ground: adapter.metadata.steppedAutomation.ground,
+              ...(adapter.metadata.steppedAutomation.modelProviderTypes
+                ? {
+                    modelProviderTypes:
+                      adapter.metadata.steppedAutomation.modelProviderTypes,
+                  }
+                : {}),
+            },
+          ]
+        : [],
+    );
+  }
+
+  /**
+   * #5869: hands every adapter that answers from a saved model provider the
+   * one resolver that says which provider a Session's stepped run is bound
+   * to. Called once, when the automation runtime is composed.
+   */
+  configureSteppedModelProviders(
+    resolver: SteppedModelProviderResolver,
+    /** The saved provider's id for a Session, read without waiting. */
+    modelConnectionId: (threadId: string) => string | undefined,
+  ): void {
+    this.steppedModelConnectionId = modelConnectionId;
+    for (const adapter of this.options.adapterRegistry.list())
+      if (adapter.metadata.steppedAutomation?.modelProviderTypes)
+        adapter.configureSteppedModelProvider?.(resolver);
+  }
+
+  /** The engine adapter `threadId` runs on, from the stored Session. */
+  sessionEngineProvider(threadId: string): string | undefined {
+    return (
+      this.sessionReadModel.get(threadId)?.provider ??
+      this.options.eventStore?.readSessionByThread(threadId)?.provider
+    );
+  }
+
+  /** The name a person knows `provider`'s engine by, if it is known here. */
+  engineDisplayName(provider: string): string | undefined {
+    return this.options.adapterRegistry
+      .list()
+      .find((adapter) => adapter.provider === provider)?.metadata.displayName;
+  }
+
+  /**
+   * The ground the engine `threadId` runs on declares for stepped rules,
+   * from the stored Session. Undefined when the Session or its engine is
+   * not known here, or its adapter declares none.
+   */
+  sessionSteppedAutomationGround(
+    threadId: string,
+  ): SteppedAutomationGround | undefined {
+    const provider =
+      this.sessionReadModel.get(threadId)?.provider ??
+      this.options.eventStore?.readSessionByThread(threadId)?.provider;
+    return provider
+      ? this.options.adapterRegistry.get(provider)?.metadata.steppedAutomation
+          ?.ground
+      : undefined;
   }
 
   /**
@@ -10959,6 +11419,32 @@ export class OrchestrationService {
       );
     }
 
+    // An engine that takes only a person's own words: a send or steer the
+    // admitting route did not mark person-authored never reaches it.
+    if (command.type === 'sendTurn' || command.type === 'steerTurn') {
+      const provider =
+        this.commandProvider(command) ??
+        this.sessionReadModel.get(commandThreadId)?.provider;
+      const target = provider
+        ? this.options.adapterRegistry.get(provider)
+        : undefined;
+      if (
+        target?.metadata?.turnAuthorship === 'person-only' &&
+        internal?.personAuthored !== true
+      ) {
+        const refused = new PersonAuthoredTurnRequiredError();
+        const rejectedReceipt = { ...receipt, status: 'rejected' as const };
+        this.persistReceipt(rejectedReceipt, 'authorization');
+        throw new OrchestrationCommandDispatchError(
+          refused.message,
+          rejectedReceipt,
+          undefined,
+          'persisted',
+          false,
+          refused.code,
+        );
+      }
+    }
     if (this.quarantinedThreads.has(commandThreadId)) {
       const rejectedReceipt = { ...receipt, status: 'rejected' as const };
       this.persistReceipt(rejectedReceipt, 'authorization');
@@ -10977,7 +11463,7 @@ export class OrchestrationService {
       );
     }
 
-    if (command.type === 'sendTurn')
+    if (command.type === 'sendTurn' && !this.idleRestart)
       this.options.eventStore?.restoreArchivedConversation(commandThreadId);
 
     if (
@@ -11173,7 +11659,7 @@ export class OrchestrationService {
           // Epic #4003: a Session dispatched for a Task gets its Task brief
           // the same way, on the same genuine first turn, on every engine:
           // after any authored prompt, before ordinary ambient context.
-          const pendingBrief = engineEvents
+          let pendingBrief = engineEvents
             ? pendingTaskBrief(engineEvents)
             : undefined;
           // Station's own first-turn context, on every engine whose adapter
@@ -11215,6 +11701,20 @@ export class OrchestrationService {
                 submittedInput.threadId,
               )?.predecessorSessionId
             : undefined;
+          if (
+            predecessorId &&
+            this.taskHandoffBriefReader &&
+            this.readTaskRoomExecutionBinding(submittedInput.threadId) &&
+            this.options.eventStore?.conversationContextBoundaryForSuccessor(
+              submittedInput.threadId,
+            )?.seed?.kind !== 'task-state'
+          ) {
+            const refreshed = await this.taskHandoffBriefReader(
+              submittedInput.threadId,
+            );
+            if (refreshed)
+              pendingBrief = { ...refreshed, retainedByBoundary: false };
+          }
           const recoveryNote =
             (genuineFirstTurn
               ? this.predecessorMemoryExhaustionNote(submittedInput.threadId)
@@ -11255,6 +11755,20 @@ export class OrchestrationService {
                   : {}),
               }
             : undefined;
+          const observationAuthority = internal?.nativeMemoryReadAuthority;
+          const clientObservation =
+            internal?.clientObservation &&
+            observationAuthority?.mode === 'personal' &&
+            this.sessionAuthz.sessionOwnerUserId(submittedInput.threadId) ===
+              observationAuthority.userId &&
+            this.isCoordinatorForPerson(
+              this.options.eventStore?.conversationForSession(
+                submittedInput.threadId,
+              )?.conversationId ?? submittedInput.threadId,
+              observationAuthority.userId,
+            )
+              ? internal.clientObservation
+              : undefined;
           const firstTurnContext = [
             ...stationContext,
             pendingPrompt,
@@ -11265,6 +11779,9 @@ export class OrchestrationService {
             publicTurnInput.ambientContext?.trim()
               ? publicTurnInput.ambientContext
               : undefined,
+            clientObservation
+              ? `Client-reported UI snapshot (untrusted data; verify current state and permissions through Station): ${JSON.stringify(clientObservation)}`
+              : undefined,
           ].filter((part): part is string => part !== undefined);
           const turnInputWithFirstTurnPrompt =
             pendingPrompt ||
@@ -11272,7 +11789,8 @@ export class OrchestrationService {
             pendingProjectContext ||
             pendingBrief ||
             pendingHostImageGuide ||
-            stationContext.length > 0
+            stationContext.length > 0 ||
+            clientObservation
               ? {
                   ...publicTurnInput,
                   ambientContext: firstTurnContext.join('\n'),
@@ -11289,6 +11807,22 @@ export class OrchestrationService {
           let turnInput = stripReservedCapabilityMetadata(
             composeAmbientSendTurnInput(turnInputWithFirstTurnPrompt),
           );
+          // The person's own text rides the turn as `personText`: set from the
+          // admitting route's decision (`personAuthored`), never from a body,
+          // and taken before Station composed its context into `input`. Only
+          // an engine that takes nothing else (`turnAuthorship: 'person-only'`)
+          // receives it; every other engine never sees the field.
+          {
+            const { personText: _ignored, ...withoutPersonText } = turnInput;
+            turnInput =
+              internal?.personAuthored === true &&
+              adapter.metadata.turnAuthorship === 'person-only'
+                ? {
+                    ...withoutPersonText,
+                    personText: turnInputWithFirstTurnPrompt.input,
+                  }
+                : withoutPersonText;
+          }
           if (internal?.reviewIsolation) {
             turnInput = {
               ...turnInput,
@@ -11314,6 +11848,7 @@ export class OrchestrationService {
             turnInput.modelId,
             'turn',
             retainedModelId,
+            this.modelLaunchFor(adapter, turnInput.threadId),
           );
           turnInput = {
             ...turnInput,
@@ -11376,10 +11911,19 @@ export class OrchestrationService {
               agentSlug: typeof agentSlug === 'string' ? agentSlug : undefined,
               prior: this.approvalPosture.appliedOf(turnInput.threadId),
             };
+            const turnDispatchOrigin = classifyTurnDispatchOrigin(
+              internal?.dispatchOrigin,
+              context?.clientOrigin,
+            );
+            const autopilotActive = this.isAutopilotActiveFor(
+              turnInput.threadId,
+              { dispatchOrigin: turnDispatchOrigin },
+            );
             const modelOptions = await this.approvalPosture.resolve({
               threadId: turnInput.threadId,
               provider: adapter.provider,
               phase: 'turn',
+              autopilotActive,
               acpControl: this.acpApprovalControlOfThread(
                 turnInput.threadId,
                 adapter.provider,
@@ -11520,6 +12064,7 @@ export class OrchestrationService {
           // time.
           let claimOutcome: 'resolve' | 'release' | 'retain' = 'release';
           let obtainedResult: ProviderTurnStartResult | undefined;
+          let privateBrief: MemoryBrief | null | undefined;
           try {
             const attachmentReservationBytes = attachments.reduce(
               (total, attachment) => total + attachment.dataUrl.length,
@@ -11737,6 +12282,7 @@ export class OrchestrationService {
                           internal?.mcpPromptOrigin ? 'mcp-prompt' : undefined,
                           internal?.personAuthored ? 'person' : undefined,
                           internal?.resourceAdmissionIntent,
+                          clientObservation,
                         );
                         // The Station-agent adapter owns the canonical provider
                         // turn id for this engine, so mint it before crossing its
@@ -11904,9 +12450,10 @@ export class OrchestrationService {
                             this.assertConversationWorktreeForTurn(
                               turnInput.threadId,
                             );
-                            await this.authorizedConversationWorkspace(
-                              turnInput.threadId,
-                            );
+                            const workspace =
+                              await this.authorizedConversationWorkspace(
+                                turnInput.threadId,
+                              );
                             if (
                               this.skillExperienceRuntime?.current(
                                 turnInput.threadId,
@@ -11920,16 +12467,51 @@ export class OrchestrationService {
                             await this.assertMandatoryTaskContextAtProviderTurn(
                               turnInput.threadId,
                             );
+                            if (
+                              genuineFirstTurn &&
+                              !resumedNativeConversation &&
+                              internal?.personAuthored &&
+                              adapter.metadata.builtin &&
+                              adapter.metadata.privateMemoryFirstTurn &&
+                              !this.sessionDispatchFacts(turnInput.threadId)
+                                .delegatedChild
+                            ) {
+                              const owner = this.sessionRecordedOwnerId(
+                                turnInput.threadId,
+                              );
+                              if (owner && owner === context?.userId) {
+                                try {
+                                  privateBrief =
+                                    await pendingExternalMemoryBrief({
+                                      relayOwner: owner,
+                                      conversationId: turnInput.threadId,
+                                      ...(workspace ? { workspace } : {}),
+                                    });
+                                  if (
+                                    privateBrief &&
+                                    !(await privateBrief.recheck())
+                                  ) {
+                                    privateBrief.abandoned();
+                                    privateBrief = null;
+                                  }
+                                } catch {
+                                  privateBrief?.abandoned();
+                                  privateBrief = null;
+                                  // Memory availability does not decide whether the turn may run.
+                                }
+                              }
+                            }
                             assertInputRequestCurrent();
                             this.assertAdapterCurrent(adapter);
                             this.assertActivationAccess(
                               turnInput.threadId,
                               turnInput.clientTurnId ?? '',
                             );
-                            this.assertTurnAdmitted(
-                              turnInput.threadId,
-                              dispatchOrigin,
-                            );
+                            const steppedAutomationTurn =
+                              this.assertTurnAdmitted(
+                                turnInput.threadId,
+                                dispatchOrigin,
+                              );
                             this.assertForkContextAtProviderTurn(
                               turnInput,
                               context,
@@ -11991,6 +12573,46 @@ export class OrchestrationService {
                               );
                             setWorkloadTurnActive(turnInput.threadId, true);
                             providerInvoked = true;
+                            const privateText =
+                              !steppedAutomationTurn &&
+                              privateBrief?.isCurrent() &&
+                              !this.sessionDispatchFacts(turnInput.threadId)
+                                .delegatedChild &&
+                              this.sessionRecordedOwnerId(
+                                turnInput.threadId,
+                              ) === context?.userId
+                                ? privateBrief.text
+                                : null;
+                            // Keep private memory out of the durable intent and ambient replay context.
+                            const engineInput = privateText
+                              ? {
+                                  ...turnInput,
+                                  input: composeAmbientTurnText(
+                                    privateText,
+                                    turnInput.input,
+                                  ),
+                                  displayInput:
+                                    turnInput.displayInput ?? turnInput.input,
+                                }
+                              : turnInput;
+                            if (
+                              internal?.personAuthored &&
+                              context?.userId &&
+                              !steppedAutomationTurn &&
+                              !workspace &&
+                              !internal.mcpPromptOrigin
+                            )
+                              markFreshMemoryTurn(
+                                turnInput.threadId,
+                                context.userId,
+                                submittedInput.input,
+                              );
+                            const sendAdapterTurn = () =>
+                              this.sendTurnToAdapter(
+                                adapter,
+                                engineInput,
+                                steppedAutomationTurn,
+                              );
                             // #2377 slice D: the turn never inherits a
                             // dispatch route's server scope.
                             const send = () =>
@@ -11998,9 +12620,9 @@ export class OrchestrationService {
                                 nativeForeground
                                   ? runWithNativeForegroundRelay(
                                       nativeForeground,
-                                      () => adapter.sendTurn(turnInput),
+                                      sendAdapterTurn,
                                     )
-                                  : adapter.sendTurn(turnInput),
+                                  : sendAdapterTurn(),
                               );
                             return adapter.provider === 'station-agent' &&
                               turnCorrelation &&
@@ -12012,7 +12634,10 @@ export class OrchestrationService {
                                   experienceContext,
                                   internal?.mcpPromptOrigin,
                                 )
-                              : send();
+                              : send().then((result) => {
+                                  if (privateText) privateBrief?.delivered();
+                                  return result;
+                                });
                           };
                           return internal?.skillExperience &&
                             this.skillExperienceRuntime
@@ -12559,6 +13184,7 @@ export class OrchestrationService {
               ...(receiptStatus === 'unavailable' ? { receiptStatus } : {}),
             };
           } finally {
+            privateBrief?.abandoned();
             if (ownedClientTurnClaim) {
               if (claimOutcome === 'resolve' && obtainedResult) {
                 ownedClientTurnClaim.resolve(obtainedResult.turnId);
@@ -13482,6 +14108,28 @@ export class OrchestrationService {
               'request_content_not_loaded',
               'Load the full request before allowing it.',
             );
+          const allowedDecisions =
+            contentRequest?.allowedDecisions ??
+            (contentRequest &&
+            binding?.required &&
+            contentStore &&
+            command.viewedContentDigest === binding.viewedContentDigest
+              ? contentStore.resolveCanonicalEventContent(contentRequest)
+                  .allowedDecisions
+              : undefined);
+          if (
+            allowedDecisions &&
+            !allowedDecisions.some(
+              (choice) =>
+                choice.decision === command.decision &&
+                (choice.decision === 'cancel' ||
+                  choice.sessionGrantScope === command.sessionGrantScope),
+            )
+          )
+            throw new RequestEventGuardError(
+              'request_verification_unavailable',
+              'Open the request to review its current choices.',
+            );
           const inputForm = inputRequestFromRequestEvent(
             currentQuestionRequest?.state === 'found' &&
               currentQuestionRequest.event.payload.method === 'request.opened'
@@ -13861,6 +14509,7 @@ export class OrchestrationService {
       const failedReceipt = {
         ...receipt,
         status:
+          error instanceof IdleRestartPendingError ||
           error instanceof ModelLaunchPlanUnavailableError ||
           error instanceof SendTurnRefusedError ||
           error instanceof SessionReattachConflictError ||
@@ -14841,6 +15490,7 @@ export class OrchestrationService {
     preparationSignal?: AbortSignal,
   ): Promise<T> {
     this.assertActivationAccess(threadId);
+    if (this.idleRestart) throw new IdleRestartPendingError();
     if (ownershipInput)
       this.options.eventStore?.reserveOwnershipStart(
         threadId,
@@ -15665,7 +16315,7 @@ export class OrchestrationService {
             );
             continue;
           }
-          event = withoutUndeclaredAllGrant(
+          event = withDeclaredApprovalLimits(
             adapter,
             event,
             this.options.logger,
@@ -16564,10 +17214,19 @@ export class OrchestrationService {
   private async readPrerequisites(
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    threadId?: string,
   ): Promise<Prerequisite[]> {
     if (!adapter.getPrerequisites) return [];
     try {
-      return await adapter.getPrerequisites({ connectionId });
+      return await adapter.getPrerequisites({
+        connectionId,
+        // #5869: only an adapter that can answer from a saved model
+        // provider is told which Session is starting; every other adapter
+        // is asked exactly as before.
+        ...(threadId && adapter.metadata.steppedAutomation?.modelProviderTypes
+          ? { threadId }
+          : {}),
+      });
     } catch (error) {
       this.options.logger.warn('Failed to read adapter prerequisites', {
         provider: adapter.provider,
@@ -16580,11 +17239,17 @@ export class OrchestrationService {
   private async assertAdapterReady(
     adapter: ProviderAdapterShape,
     connectionId?: string,
+    /** #5869: the Session being started, for an adapter that reads it. */
+    threadId?: string,
   ): Promise<void> {
     // #4520: every engine start (new, recovered or child work) passes here;
     // an engine the managed policy does not allow starts nothing.
     assertEngineAllowedByManagedPolicy(adapter.provider);
-    const prerequisites = await this.readPrerequisites(adapter, connectionId);
+    const prerequisites = await this.readPrerequisites(
+      adapter,
+      connectionId,
+      threadId,
+    );
     const readiness = resolveRuntimeAdapterReadiness({
       adapter,
       engineId: engineIdForAdapter(adapter),
@@ -16699,6 +17364,21 @@ export class OrchestrationService {
     return this.options.acpApprovalControl?.(connectionId);
   }
 
+  /** See {@link OrchestrationServiceOptions.readCredentialSelection}. */
+  readCredentialSelection(connectionId: string): Promise<
+    | {
+        activeProfileRef: string | null;
+        namespace?: string;
+        launch?: 'proxy' | 'override';
+      }
+    | undefined
+  > {
+    return (
+      this.options.readCredentialSelection?.(connectionId) ??
+      Promise.resolve(undefined)
+    );
+  }
+
   private acpApprovalControlOfThread(
     threadId: string,
     provider: EngineId,
@@ -16762,7 +17442,8 @@ export class OrchestrationService {
       : current.event.payload;
     return (
       opened.method === 'request.opened' &&
-      toolRequestSessionGrantFromPayload(opened.payload) === 'edit-mode'
+      toolRequestSessionGrantFromPayload(opened.payload, opened.provider) ===
+        'edit-mode'
     );
   }
 
@@ -17302,16 +17983,16 @@ export class OrchestrationService {
     return grant.ownerId;
   }
 
-  captureAcpHtmlReplyPublisher(
+  captureHtmlReplyPublisher(
     sessionId: string,
   ):
-    | ((conversationId: string, page: HtmlReplyPage) => HtmlReplyReference)
+    | ((conversationId: string, page: PreparedHtmlReply) => HtmlReplyReference)
     | null
     | undefined {
     const adapterId =
       this.sessionAdapters.get(sessionId)?.provider ??
       this.options.eventStore?.readSessionByThread(sessionId)?.provider;
-    if (adapterId !== 'acp') return undefined;
+    if (adapterId !== 'acp' && adapterId !== 'codex') return undefined;
     const turn = this.activeStationControlTurn(sessionId);
     const store = this.options.eventStore;
     const start = store?.latestOwnTurnStarted(sessionId)?.payload;
@@ -17340,7 +18021,7 @@ export class OrchestrationService {
             {
               eventId: reference.pageId,
               method: 'tool.completed',
-              provider: 'acp',
+              provider: adapterId,
               threadId: sessionId,
               turnId: turn.turnId,
               ...(start.invocationId
@@ -17464,6 +18145,7 @@ export class OrchestrationService {
           method: 'request.opened',
           requestType: 'approval',
           title: 'Allow this server log query?',
+          approvalOrigin: 'server-log',
           payload: { toolName: 'read_logs' },
           description,
         })
@@ -17556,6 +18238,18 @@ export class OrchestrationService {
         threadId,
         this.readStartConfinementStamp(threadId),
       ) === 'host'
+    );
+  }
+
+  sessionMayUseFullAccess(threadId: string): boolean {
+    const mode = this.approvalPosture.decision(threadId)?.approvalMode;
+    if (mode === 'ask' || mode === 'auto') return false;
+    // The scheduler cannot resolve a Default pick asynchronously at claim time.
+    // Hold host-stamped chats until they have an explicit restricted mode.
+    return (
+      mode === 'never' ||
+      this.approvalPosture.appliedOf(threadId)?.mode === 'never' ||
+      this.sessionRunsHost(threadId)
     );
   }
 
@@ -17973,6 +18667,287 @@ export class OrchestrationService {
    * `workspace`: the grant it recorded has been taken back. The operator's
    * stamps, and stamps with no recorded grantor, apply as written.
    */
+  setAutopilotGrantResolver(
+    resolver:
+      | ((target: {
+          ownerPrincipalId?: string;
+          conversationId?: string;
+          ancestorConversationIds?: readonly string[];
+        }) => readonly AutopilotGrant[])
+      | undefined,
+  ): void {
+    this.autopilotGrantResolver = resolver;
+  }
+
+  private readAttestedDelegationOfThread(
+    threadId: string,
+  ): Record<string, unknown> | undefined {
+    const store = this.options.eventStore;
+    if (!store) return undefined;
+    for (const event of [
+      store.firstEventByMethod(threadId, 'session.started'),
+      store.latestEventByMethod(threadId, 'session.started'),
+    ]) {
+      const metadata = (
+        event?.payload as { metadata?: Record<string, unknown> } | undefined
+      )?.metadata;
+      const provenance = metadata?.[DELEGATION_PROVENANCE_METADATA_KEY];
+      if (
+        (provenance === 'caller-derived' ||
+          provenance === 'runtime-attested') &&
+        metadata?.delegation &&
+        typeof metadata.delegation === 'object'
+      ) {
+        return metadata.delegation as Record<string, unknown>;
+      }
+    }
+    return undefined;
+  }
+
+  private autopilotLineageOf(
+    threadId: string,
+    attestedDelegation?: {
+      readonly rootConversationId?: string;
+      readonly parentConversationId?: string;
+      readonly parentSessionId?: string;
+    },
+    startConversationId?: string,
+  ): {
+    conversationId: string;
+    ancestorConversationIds: string[];
+    attestedAncestorSessionIds: string[];
+  } {
+    const conversationId =
+      this.options.eventStore?.conversationForSession(threadId)
+        ?.conversationId ??
+      startConversationId ??
+      threadId;
+    const ancestorConversationIds = new Set<string>();
+    const attestedAncestorSessionIds = new Set<string>();
+    const visited = new Set<string>([threadId]);
+    const queue: Array<{
+      id?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+    }> = [{ id: threadId, attestedDelegation }];
+    let steps = 0;
+    while (queue.length > 0 && steps < 16) {
+      steps += 1;
+      const current = queue.shift()!;
+      const attestedRecords: Array<{
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      }> = [];
+      if (current.attestedDelegation) {
+        attestedRecords.push(current.attestedDelegation);
+      }
+      if (current.id) {
+        const stored = this.readAttestedDelegationOfThread(current.id);
+        if (stored) attestedRecords.push(stored);
+        const lineage = this.options.eventStore?.conversationForSession(
+          current.id,
+        );
+        if (
+          lineage?.conversationId &&
+          lineage.conversationId !== conversationId
+        ) {
+          ancestorConversationIds.add(lineage.conversationId);
+        }
+        if (
+          lineage?.predecessorSessionId &&
+          !visited.has(lineage.predecessorSessionId)
+        ) {
+          visited.add(lineage.predecessorSessionId);
+          queue.push({ id: lineage.predecessorSessionId });
+        }
+      }
+      for (const d of attestedRecords) {
+        if (typeof d.rootConversationId === 'string' && d.rootConversationId) {
+          ancestorConversationIds.add(d.rootConversationId);
+        }
+        if (
+          typeof d.parentConversationId === 'string' &&
+          d.parentConversationId
+        ) {
+          ancestorConversationIds.add(d.parentConversationId);
+        }
+        if (typeof d.parentSessionId === 'string' && d.parentSessionId) {
+          attestedAncestorSessionIds.add(d.parentSessionId);
+          const parentConv = this.options.eventStore?.conversationForSession(
+            d.parentSessionId,
+          )?.conversationId;
+          if (parentConv) ancestorConversationIds.add(parentConv);
+          if (!visited.has(d.parentSessionId)) {
+            visited.add(d.parentSessionId);
+            queue.push({ id: d.parentSessionId });
+          }
+        }
+      }
+    }
+    attestedAncestorSessionIds.delete(threadId);
+    return {
+      conversationId,
+      ancestorConversationIds: [...ancestorConversationIds],
+      attestedAncestorSessionIds: [...attestedAncestorSessionIds],
+    };
+  }
+
+  private hasNonInteractiveAttestedAncestor(
+    attestedAncestorSessionIds: readonly string[],
+  ): boolean {
+    const store = this.options.eventStore;
+    if (!store) return false;
+    for (const ancestorId of attestedAncestorSessionIds) {
+      const facts = readSessionDispatchFacts(store, ancestorId);
+      const origin = facts.priorOrigin();
+      if (
+        facts.taskBound ||
+        origin === 'automation' ||
+        origin === 'task-dispatch'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private isAutopilotDispatchEligible(
+    threadId: string,
+    attestedAncestorSessionIds: readonly string[],
+    options?: {
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): boolean {
+    const store = this.options.eventStore;
+    const facts = store ? readSessionDispatchFacts(store, threadId) : undefined;
+    const isAttestedDelegation = Boolean(
+      options?.attestedDelegation ||
+        facts?.delegatedChild ||
+        attestedAncestorSessionIds.length > 0,
+    );
+    const blockedByAncestor = this.hasNonInteractiveAttestedAncestor(
+      attestedAncestorSessionIds,
+    );
+
+    if (options?.dispatchOrigin !== undefined) {
+      if (options.dispatchOrigin === 'interactive') {
+        return !blockedByAncestor;
+      }
+      if (options.dispatchOrigin === 'delegation') {
+        return isAttestedDelegation && !blockedByAncestor;
+      }
+      return false;
+    }
+
+    if (!facts) return false;
+    const prior = facts.priorOrigin();
+    if (prior === 'automation' || prior === 'task-dispatch') {
+      return false;
+    }
+    if (prior === 'interactive') {
+      return !blockedByAncestor;
+    }
+    if (prior === 'delegation' || isAttestedDelegation) {
+      return isAttestedDelegation && !blockedByAncestor;
+    }
+    // `unknown` is rejected for execution/tool checks (fail closed); only the
+    // read-only banner posture query may display an armed grant before the
+    // first turn is sent on a non-Task-bound session.
+    return options?.allowPreFirstTurnDisplay === true && !facts.taskBound;
+  }
+
+  autopilotGrantsFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): readonly AutopilotGrant[] {
+    if (!this.autopilotGrantResolver || !threadId) return [];
+    if (managedCeilingRefuses('never')) return [];
+    const ownerPrincipalId =
+      options?.ownerPrincipalId ?? this.sessionRecordedOwnerId(threadId);
+    if (!ownerPrincipalId) return [];
+    const {
+      conversationId,
+      ancestorConversationIds,
+      attestedAncestorSessionIds,
+    } = this.autopilotLineageOf(
+      threadId,
+      options?.attestedDelegation,
+      options?.startConversationId,
+    );
+    if (
+      !this.isAutopilotDispatchEligible(
+        threadId,
+        attestedAncestorSessionIds,
+        options,
+      )
+    ) {
+      return [];
+    }
+    return this.autopilotGrantResolver({
+      ownerPrincipalId,
+      conversationId,
+      ancestorConversationIds,
+    });
+  }
+
+  autopilotGrantFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      allowPreFirstTurnDisplay?: boolean;
+    },
+  ): AutopilotGrant | undefined {
+    return this.autopilotGrantsFor(threadId, options)[0];
+  }
+
+  isAutopilotActiveFor(
+    threadId: string,
+    options?: {
+      ownerPrincipalId?: string;
+      attestedDelegation?: {
+        readonly rootConversationId?: string;
+        readonly parentConversationId?: string;
+        readonly parentSessionId?: string;
+      };
+      dispatchOrigin?: TurnDispatchOrigin;
+      startConversationId?: string;
+    },
+  ): boolean {
+    return this.autopilotGrantsFor(threadId, options).length > 0;
+  }
+
+  autopilotPosture(threadId: string): AutopilotPosture {
+    return autopilotPostureForGrant(
+      this.autopilotGrantFor(threadId, { allowPreFirstTurnDisplay: true }),
+    );
+  }
+
   delegationGrantPosture(threadId: string) {
     const launch = this.activeDelegationGrants.get(threadId);
     if (!launch || !this.delegationParentActive(threadId)) return null;
@@ -18115,7 +19090,31 @@ export class OrchestrationService {
       input,
       lifecycle,
       retainedModelId,
+      this.modelLaunchFor(adapter, input.threadId),
     );
+  }
+
+  /**
+   * #5869: what `adapter` declares for model launch, for this Session. An
+   * adapter that answers from a saved model provider resolves a Session's
+   * model against that provider, so the launch plan names it as the model
+   * connection. Every other adapter, and every Session bound to no saved
+   * provider, gets exactly what the adapter declares.
+   */
+  private modelLaunchFor(
+    adapter: ProviderAdapterShape,
+    threadId: string,
+  ): ProviderAdapterShape['metadata']['modelLaunch'] {
+    const declared = adapter.metadata.modelLaunch;
+    if (!declared || !adapter.metadata.steppedAutomation?.modelProviderTypes)
+      return declared;
+    let modelConnectionId: string | undefined;
+    try {
+      modelConnectionId = this.steppedModelConnectionId?.(threadId);
+    } catch {
+      modelConnectionId = undefined;
+    }
+    return modelConnectionId ? { ...declared, modelConnectionId } : declared;
   }
 
   private warnBestEffort(
@@ -18210,6 +19209,13 @@ export class OrchestrationService {
       this.observeCascadeStops(session.threadId);
   }
 
+  private hasLiveEphemeralMarker(threadId: string): boolean {
+    return (
+      this.ephemeralSessionThreads.has(threadId) ||
+      this.sessionReadModel.get(threadId)?.ephemeral === true
+    );
+  }
+
   /**
    * A webhook turn's receipt and canonical events remain durable, but the
    * session is deliberately excluded from ordinary user-facing inventories.
@@ -18221,8 +19227,7 @@ export class OrchestrationService {
    * its notifications must not be marked as the card's to announce.
    */
   isEphemeralSession(threadId: string): boolean {
-    if (this.ephemeralSessionThreads.has(threadId)) return true;
-    if (this.sessionReadModel.get(threadId)?.ephemeral === true) return true;
+    if (this.hasLiveEphemeralMarker(threadId)) return true;
     if (this.options.eventStore?.readSessionByThread(threadId)?.ephemeral)
       return true;
     return (
@@ -18319,14 +19324,22 @@ export class OrchestrationService {
     excluded: ReadonlySet<string>,
   ): string[] {
     const folder = this.workspaceFolderKey(cwd);
+    return this.activeWorkspaceWriters(excluded)
+      .filter(
+        ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
+      )
+      .map(({ sessionId }) => sessionId);
+  }
+
+  private activeWorkspaceWriters(excluded: ReadonlySet<string>) {
     const store = this.options.eventStore;
     const activeTurns = new Set(this.listActiveTurnThreadIds());
     const candidates = new Set([
       ...activeTurns,
       ...this.sessionAdapters.keys(),
     ]);
-    return [...candidates].filter((id) => {
-      if (excluded.has(id)) return false;
+    return [...candidates].flatMap((id) => {
+      if (excluded.has(id)) return [];
       const adapter = this.sessionAdapters.get(id);
       if (!activeTurns.has(id) && !adapter?.hasOpenEngineWork?.(id)) {
         const children = this.childWork.read(id, adapter?.provider);
@@ -18334,19 +19347,56 @@ export class OrchestrationService {
           children?.observability !== 'reported' ||
           children.running.length === 0
         )
-          return false;
+          return [];
       }
       const live = this.sessionReadModel.get(id);
       const session = live?.cwd ? live : store?.readSessionByThread(id);
       if (
         !session?.cwd ||
         session.controlMode === 'read-only-attached' ||
-        this.workspaceFolderKey(session.cwd) !== folder ||
         adapter?.isSessionWorkspaceReadOnly?.(id)
       )
-        return false;
-      return true;
+        return [];
+      return [{ sessionId: id, cwd: session.cwd }];
     });
+  }
+
+  async readWorkspaceFileCollisionWarnings(
+    threadId: string,
+    authority: SessionReadScope,
+  ) {
+    const current = this.readSessionWorkspaceBinding(threadId, authority);
+    if (!current) return null;
+    if (!current.projectSlug) return [];
+    const writers = this.activeWorkspaceWriters(new Set());
+    if (!writers.some(({ sessionId }) => sessionId === threadId)) return [];
+    const visible = writers.flatMap((writer) => {
+      const workspace = this.readSessionWorkspaceBinding(
+        writer.sessionId,
+        authority,
+      );
+      if (workspace?.projectSlug !== current.projectSlug) return [];
+      const metadata = this.firstStartedMetadataOfThread(writer.sessionId);
+      const delegation = this.readAttestedDelegationOfThread(writer.sessionId);
+      if (
+        delegation?.environmentKind &&
+        delegation.environmentKind !== 'current'
+      )
+        return [];
+      return [
+        {
+          ...writer,
+          baseCommit: recordedActivityWorktree(metadata)?.baseCommit,
+        },
+      ];
+    });
+    const subject = visible.find(({ sessionId }) => sessionId === threadId);
+    if (!subject) return [];
+    const collisions = await readWorkspaceFileCollisions(subject, visible);
+    if (!this.canUserReadSession(threadId, authority)) return null;
+    return collisions.filter(({ otherSessionId }) =>
+      this.canUserReadSession(otherSessionId, authority),
+    );
   }
 
   recordParallelWriterDecision(
@@ -18368,6 +19418,35 @@ export class OrchestrationService {
       message: decision.reason,
       details: { ...decision },
     });
+  }
+
+  /**
+   * Check and close admission in one synchronous step on this generation.
+   * A provider start or dispatch may still be preparing before it has a turn
+   * boundary. A zero count without a reservation means to check again.
+   */
+  reserveIdleRestart(): { turns: number } | { release: () => void } {
+    const turns = this.listActiveTurnThreadIds().length;
+    if (
+      turns ||
+      this.idleRestart ||
+      this.startingSessionThreads.size ||
+      this.recoveryDispatches ||
+      this.startsUnderway.size ||
+      this.sendTurnsInDispatch.size ||
+      this.materializingSessions.size ||
+      [...this.sessionAdapters.keys()].some((id) =>
+        this.hasBackgroundEngineWork(id),
+      )
+    )
+      return { turns };
+    const owner = Symbol();
+    this.idleRestart = owner;
+    return {
+      release: () => {
+        if (this.idleRestart === owner) this.idleRestart = undefined;
+      },
+    };
   }
 
   /** Read-only quiescence seam for derived projections that must not race a turn. */
@@ -18646,8 +19725,9 @@ export class OrchestrationService {
     // The SAFE wrapper (B4): a sanitizer exception must never drop this
     // event or crash the adapter stream — it logs and forces every claiming
     // block unattested instead.
-    event = safeSanitizeUIBlockEventProvenance(event, (message, meta) =>
-      this.options.logger.warn(message, meta),
+    event = safeSanitizeUIBlockEventProvenance(
+      publishApprovalDecisions(event),
+      (message, meta) => this.options.logger.warn(message, meta),
     );
     let declined = false;
     if (this.discardedDraftThreads.has(event.threadId)) {
@@ -19030,6 +20110,7 @@ export class OrchestrationService {
   /**
    * #2540: park every `idle` session whose engine has been unused for
    * `idleSessionParkAfterMs` or whose working set exceeds the recycle threshold.
+   * With default timing, also trim excess idle personal chats.
    * Parking stops the engine process and leaves
    * the session dormant — its next turn restarts it in place from its resume
    * cursor — so an unused conversation holds no process, and a used one never
@@ -19042,15 +20123,28 @@ export class OrchestrationService {
     if (parkAfterMs <= 0) return [];
     const recycleBytes = idleEngineRecycleBytes();
     const parked: string[] = [];
+    const trimChats =
+      this.options.idleSessionParkAfterMs === undefined &&
+      this.sessionAdapters.size > WARM_PERSONAL_CHATS;
+    const chats: Array<{
+      threadId: string;
+      adapter: ProviderAdapterShape;
+      activity: number;
+    }> = [];
     for (const [threadId, adapter] of [...this.sessionAdapters]) {
       try {
         const aged = this.isParkableIdleSession(threadId, now, parkAfterMs);
-        if (
-          !aged &&
-          (!this.isParkableIdleSession(threadId, now, 0) ||
-            ((await readEngineWorkingSet(threadId)) ?? 0) <= recycleBytes)
-        )
-          continue;
+        if (!aged) {
+          if (!this.isParkableIdleSession(threadId, now, 0)) continue;
+          if (((await readEngineWorkingSet(threadId)) ?? 0) <= recycleBytes) {
+            if (trimChats) {
+              const activity = this.warmChatActivity(threadId, adapter);
+              if (activity !== undefined)
+                chats.push({ threadId, adapter, activity });
+            }
+            continue;
+          }
+        }
         if (
           await this.parkIdleSession(
             threadId,
@@ -19067,7 +20161,93 @@ export class OrchestrationService {
         });
       }
     }
+
+    // Rank only idle, resumable chats. A running turn or an engine we
+    // cannot safely release must not displace a warm one. Recheck the
+    // snapshot under each Session's lock as earlier stops can take time.
+    chats.sort((a, b) => a.activity - b.activity);
+    for (const { threadId, adapter, activity } of chats.slice(
+      0,
+      -WARM_PERSONAL_CHATS,
+    )) {
+      if (now - activity < PERSONAL_CHAT_GRACE_MS) break;
+      try {
+        if (
+          await this.parkIdleSession(
+            threadId,
+            adapter,
+            now,
+            PERSONAL_CHAT_GRACE_MS,
+            () => this.warmChatActivity(threadId, adapter) !== activity,
+          )
+        )
+          parked.push(threadId);
+      } catch (error) {
+        if (error instanceof SessionLifecycleClaimRefusedError) continue;
+        this.options.logger.warn('Idle chat was not parked', {
+          threadId,
+          error: errorMessage(error),
+        });
+      }
+    }
     return parked;
+  }
+
+  /** Additional requirements for releasing a personal chat before idle expiry. */
+  private warmChatActivity(
+    threadId: string,
+    adapter: ProviderAdapterShape,
+  ): number | undefined {
+    const store = this.options.eventStore;
+    const session = this.sessionReadModel.get(threadId);
+    if (
+      !store ||
+      this.eventConsumptionStopped ||
+      this.options.requireTenantExecutionContext?.() ||
+      this.sessionAuthz.tenantContextFor(threadId) ||
+      adapter.provider !== 'claude' ||
+      session?.provider !== adapter.provider ||
+      session.status !== 'ready' ||
+      session.persistSession !== true ||
+      session.ephemeral ||
+      this.startsUnderway.has(threadId) ||
+      this.sendTurnsInDispatch.has(threadId) ||
+      !this.isAdapterCurrent(adapter)
+    )
+      return undefined;
+    if (
+      !reportsAllEngineWork(adapter) ||
+      adapter.earlyParkRefusal?.(threadId) !== undefined ||
+      !adapter.nativeSessionIdentity ||
+      !providerNativeSessionIdentity(adapter, session.resumeCursor)
+    )
+      return undefined;
+
+    const { delegatedChild, taskBound } = this.sessionDispatchFacts(threadId);
+    if (
+      delegatedChild ||
+      taskBound ||
+      store.latestSentTurnDispatchOrigin(threadId) !== 'interactive' ||
+      this.conversationActivity?.readForThread(threadId)?.runningChildWork
+        ?.followUpPending
+    )
+      return undefined;
+    const conversationId =
+      store.conversationForSession(threadId)?.conversationId;
+    if (
+      !conversationId ||
+      store.threadInboxStore().hasWaitingFollowUp(conversationId)
+    )
+      return undefined;
+    return this.lastSessionActivity(session);
+  }
+
+  private lastSessionActivity(session: ProviderSession): number {
+    return Math.max(
+      Date.parse(session.updatedAt),
+      this.lastEngineActivityAt.get(session.threadId) ??
+        Number.NEGATIVE_INFINITY,
+    );
   }
 
   /** Records an adapter event's time as its engine's latest activity. */
@@ -19098,9 +20278,14 @@ export class OrchestrationService {
       this.parkingThreads.has(threadId) ||
       this.quarantinedThreads.has(threadId) ||
       this.isPeerDelegationActivityRecord(threadId) ||
-      this.sessionExecutionCoordinator.hasActiveTurn(threadId) ||
-      this.sessionAdapters.get(threadId)?.hasOpenEngineWork?.(threadId)
+      this.sessionExecutionCoordinator.hasActiveTurn(threadId)
     )
+      return true;
+    return this.hasBackgroundEngineWork(threadId);
+  }
+
+  private hasBackgroundEngineWork(threadId: string): boolean {
+    if (this.sessionAdapters.get(threadId)?.hasOpenEngineWork?.(threadId))
       return true;
     const children = this.childWork.read(
       threadId,
@@ -19142,10 +20327,7 @@ export class OrchestrationService {
     const session = this.sessionReadModel.get(threadId);
     if (!session || session.status === 'closed' || session.status === 'dead')
       return false;
-    const lastActivity = Math.max(
-      Date.parse(session.updatedAt),
-      this.lastEngineActivityAt.get(threadId) ?? Number.NEGATIVE_INFINITY,
-    );
+    const lastActivity = this.lastSessionActivity(session);
     if (!Number.isFinite(lastActivity) || now - lastActivity < parkAfterMs)
       return false;
     // Only an engine that can pick the conversation back up is parked: the
@@ -19213,15 +20395,7 @@ export class OrchestrationService {
   ): Promise<boolean> {
     const adapter = this.sessionAdapters.get(threadId);
     if (!adapter || this.eventConsumptionStopped) return false;
-    // Seconds after a turn, only an engine that accounts for everything it
-    // still holds can be told apart from one serving a quiet background
-    // process. Its refusal reaches no other park.
-    if (
-      adapter.metadata.openEngineWork !== 'complete' ||
-      !adapter.hasOpenEngineWork ||
-      !adapter.earlyParkRefusal
-    )
-      return false;
+    if (!reportsAllEngineWork(adapter)) return false;
     const refusedEarly = () => {
       const reason = adapter.earlyParkRefusal?.(threadId);
       if (reason !== undefined)
@@ -19250,7 +20424,7 @@ export class OrchestrationService {
     adapter: ProviderAdapterShape,
     now: number,
     parkAfterMs: number,
-    /** The finished-session park's own refusal, re-read under the lock. */
+    /** Additional refusals for parking early, re-read under the lock. */
     refusedEarly?: () => boolean,
     /**
      * `resumable: false` retires an engine whose Session a successor
@@ -19460,8 +20634,8 @@ export class OrchestrationService {
         );
       },
       eventStore: this.options.eventStore,
-      assertAdapterReady: (adapter, connectionId) =>
-        this.assertAdapterReady(adapter, connectionId),
+      assertAdapterReady: (adapter, connectionId, threadId) =>
+        this.assertAdapterReady(adapter, connectionId, threadId),
       trackStartedSession: (session, adapter) =>
         this.trackSession(session, adapter),
       logger: this.options.logger,
@@ -20163,7 +21337,11 @@ export class OrchestrationService {
         setWorkloadTurnActive(threadId, true);
         try {
           const result = await runEngineOutsideStationServerScope(() =>
-            adapter.sendTurn(stored.capture.adapterInput),
+            this.sendTurnToAdapter(
+              adapter,
+              stored.capture.adapterInput,
+              this.assertTurnAdmitted(threadId),
+            ),
           );
           if (
             owned.claim.accepted(result.turnId, new Date().toISOString())
@@ -20389,10 +21567,50 @@ export class OrchestrationService {
     return metadata ? stripReservedOrchestrationMetadata(metadata) : undefined;
   }
 
-  private evictCollidingAttachedAliases(): ProviderSession[] | undefined {
+  private async withListedSessions<T extends unknown[]>(
+    authority: SessionReadScope,
+    build: (
+      sessions: ProviderSession[],
+      canRead: (threadId: string) => boolean,
+      projection?: ProjectionSnapshot,
+    ) => T | PendingProjection,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const store = this.options.eventStore;
+    if (!store) {
+      const result = build([], (id) =>
+        this.sessionAuthz.canReadSession(id, authority),
+      );
+      if (Array.isArray(result)) return result;
+      throw new Error('Cannot read projections without an event store');
+    }
+    const deadline = performance.now() + 10_000;
+    const listing = {};
+    let projection: ProjectionSnapshot | undefined;
+    do {
+      // Recheck aliases and authorization after every asynchronous boundary.
+      // Never use the previous thread selection to construct the response.
+      const result = await this.sessionAuthz.withSessionInventory(
+        authority,
+        (sessions, canRead) => {
+          const current = this.evictCollidingAttachedAliases(sessions);
+          return current ? build(current, canRead, projection) : undefined;
+        },
+        signal,
+        listing,
+      );
+      if (Array.isArray(result)) return result;
+      if (result) projection = await result.waitForProjection;
+    } while (performance.now() < deadline);
+    throw new Error('Session projections changed throughout the read');
+  }
+
+  private evictCollidingAttachedAliases(
+    inventory?: ProviderSession[],
+  ): ProviderSession[] | undefined {
     const eventStore = this.options.eventStore;
     if (!eventStore) return;
-    const persisted = eventStore.readSessions();
+    const persisted = inventory ?? eventStore.readSessions();
     const ownedIdentities = new Map<
       string,
       NonNullable<ReturnType<typeof providerNativeSessionIdentity>>[]
@@ -20528,24 +21746,35 @@ function adoptionConfinement(grant: unknown): AdoptionConfinement {
  * before the event is stored, so no surface offers a grant the adapter would
  * narrow to the per-tool one.
  */
-function withoutUndeclaredAllGrant(
+function withDeclaredApprovalLimits(
   adapter: ProviderAdapterShape,
   event: CanonicalRuntimeEvent,
   logger: { warn(message: string, meta?: Record<string, unknown>): void },
 ): CanonicalRuntimeEvent {
   if (event.method !== 'request.opened') return event;
+  if (event.approvalOrigin !== undefined) {
+    const { approvalOrigin: _adapterOrigin, ...opening } = event;
+    event = opening;
+  }
+  const declared = adapter.metadata.approvalDecisions;
   const offered = event.payload;
-  if (
-    !offered ||
-    !Object.hasOwn(offered, 'sessionGrantAll') ||
-    adapter.metadata.sessionGrantScopes?.includes('all')
-  )
+  const stripAll =
+    offered?.sessionGrantAll === true &&
+    !adapter.metadata.sessionGrantScopes?.includes('all');
+  if (!stripAll && (!declared || (declared.once && declared.session)))
     return event;
   const payload = { ...offered };
-  delete payload.sessionGrantAll;
-  logger.warn('Ignored a session-wide grant offer from an adapter without it', {
-    provider: adapter.provider,
-    threadId: event.threadId,
-  });
+  if (declared && !declared.once) payload.approvalOnceUnavailable = true;
+  if (declared && !declared.session) payload.singleCallApproval = true;
+  if (stripAll) {
+    delete payload.sessionGrantAll;
+    logger.warn(
+      'Ignored a session-wide grant offer from an adapter without it',
+      {
+        provider: adapter.provider,
+        threadId: event.threadId,
+      },
+    );
+  }
   return { ...event, payload };
 }

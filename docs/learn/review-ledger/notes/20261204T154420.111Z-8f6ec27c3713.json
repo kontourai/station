@@ -1,0 +1,17 @@
+{
+  "revision": "d69790e9262d84c9088fded2b11a8bbcbd0318ff",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the ACP connection save paragraph against the locked settings merge in the route. Every changing save of a connection called acp now removes a leftover default model from the global entry, including a rename or a settings-only save beside an existing own key, keeps the own value, and leaves the switch and other global fields. Matches the route tests for both overlaps and the config-write round trip.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the legacy default model paragraph for an engine whose ID is acp against the same locked merge. It now says every later saved change removes a model left on the global setting and keeps the engine's own model, so a config write that drops the own settings cannot bring the old model back. Matches the route tests.","inputs":["docs/guides/connections.md","src-server/services/connections/connection-service-helpers.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Updated the ACP route paragraph: every later changing save removes a model left on the global entry and keeps the own value, not only the first save. Checked against the locked merge in the route and its tests.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/acp.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked against the api.md edit, which only widens when the ACP connection save removes a leftover global default model. Terminal behaviour is not described there and is unaffected.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked against the api.md edit. The integration guide cites the API reference only for route shapes; the ACP save paragraph changed in when a leftover global model is consumed, not in any shape the guide describes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked against the connections.md edit. The change is limited to the saved default model of an engine whose ID is acp and does not touch machine relationships.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

@@ -33,6 +33,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
 import { TaskOutputRow } from './TaskOutputsSection';
+import { taskPlan } from './task-plan';
 
 const ChecklistBoxGlyph = glyph('M3 3h10v10H3Z');
 const ChecklistBulletGlyph = glyph('M7 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0');
@@ -230,12 +231,12 @@ export function TaskRoomHeader({
           { key: 'details', label: 'Task details', onSelect: onDetails },
           {
             key: 'copy',
-            label: 'Copy link',
+            label: 'Copy personal Task link',
             onSelect: () => {
               void copyToClipboard(window.location.href).then((copied) =>
                 setNotice(
                   copied
-                    ? 'Task link copied.'
+                    ? 'Personal Task link copied.'
                     : 'The Task link could not be copied.',
                 ),
               );
@@ -311,7 +312,7 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
       {runNotice && <p role="alert">{runNotice}</p>}
       {unavailable && (
         <p role="alert">
-          Some results could not be loaded.{' '}
+          Couldn't load some results.{' '}
           <Button
             size="sm"
             aria-label="Retry results"
@@ -410,39 +411,7 @@ export function TaskRoomRail({
       ? document.data.text
       : '';
   const source = (text || task.description || '').trim();
-  const lines = source.split('\n');
-  const section = (name: string) => {
-    const start = lines.findIndex((line) =>
-      new RegExp(`^#{1,6}\\s+${name}\\s*#*\\s*$`, 'i').test(line),
-    );
-    if (start < 0) return undefined;
-    const following = lines.slice(start + 1);
-    const end = following.findIndex((line) => /^#{1,6}\s/.test(line));
-    return following
-      .slice(0, end < 0 ? undefined : end)
-      .join('\n')
-      .trim();
-  };
-  const goalSection = section('Goal');
-  const doneSection = section('Done when') ?? section('Checklist');
-  const firstHeading = lines.findIndex((line) => /^#{1,6}\s/.test(line));
-  const prose = lines
-    .slice(0, firstHeading < 0 ? undefined : firstHeading)
-    .join('\n')
-    .trim();
-  const goal = (goalSection ?? prose).split(/\n\s*\n/)[0];
-  const checklist = (doneSection ?? '').split('\n').flatMap((line) => {
-    const match = /^\s*(?:[-*+]|\d+\.)\s+(?:\[([ xX])\]\s+)?(.+)$/.exec(line);
-    return match
-      ? [
-          {
-            done:
-              match[1] === undefined ? null : match[1].toLowerCase() === 'x',
-            text: match[2],
-          },
-        ]
-      : [];
-  });
+  const { goal, section, checklist, doneSection } = taskPlan(source);
   return (
     <div className="task-room-rail-content">
       <section>

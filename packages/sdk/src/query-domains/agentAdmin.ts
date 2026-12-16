@@ -2,6 +2,7 @@ import type {
   AppConfig,
   FirstRunState,
   FirstRunTransitionRequest,
+  LanListenerStatus,
   NewChatDefault,
 } from '@kontourai/station-contracts/config';
 import type { AgentMcpPromptListing } from '@kontourai/station-contracts/mcp-prompts';
@@ -10,6 +11,7 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
+import type { ApiRequestScope } from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import {
   captureConnectionReadTarget,
@@ -84,17 +86,19 @@ export async function createAgentDetailed(
  */
 export async function materializeEngineAgent(
   engineId: string,
+  options?: { explicitAdd?: true },
 ): Promise<{ data: unknown; created: boolean; warnings?: string[] }> {
   const apiBase = await _getApiBase();
-  return materializeEngineAgentRaw(apiBase, engineId);
+  return materializeEngineAgentRaw(apiBase, engineId, options);
 }
 
 export async function updateAgent(
   slug: string,
   agent: Record<string, unknown>,
+  requestScope?: ApiRequestScope,
 ): Promise<unknown> {
-  const apiBase = await _getApiBase();
-  return updateAgentRaw(apiBase, slug, agent);
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return updateAgentRaw(apiBase, slug, agent, { requestScope });
 }
 
 export async function deleteAgent(slug: string): Promise<unknown> {
@@ -210,14 +214,22 @@ export function useCreateAgentDetailedMutation(
 export function useMaterializeEngineAgentMutation(
   options?: MutationOptions<
     { data: unknown; created: boolean; warnings?: string[] },
-    string
+    string | { engineId: string; explicitAdd: true }
   >,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (engineId: string) => materializeEngineAgent(engineId),
+    mutationFn: async (
+      input: string | { engineId: string; explicitAdd: true },
+    ) =>
+      typeof input === 'string'
+        ? materializeEngineAgent(input)
+        : materializeEngineAgent(input.engineId, {
+            explicitAdd: input.explicitAdd,
+          }),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
@@ -226,7 +238,13 @@ export function useMaterializeEngineAgentMutation(
   });
 }
 
-/** Connect a detected local Engine registry entry, then return its Agent receipt. */
+/**
+ * Connect a detected local Engine registry entry, then return its Agent
+ * receipt. The route saves the connection before it probes the engine, so a
+ * failed probe still leaves a saved record without an Agent: the same reads a
+ * success refreshes are refreshed on failure too, or the catalogue would not
+ * know the saved record is there.
+ */
 export function useConnectAndMaterializeEngineMutation(
   options?: MutationOptions<
     { data: unknown; created: boolean; warnings?: string[] },
@@ -234,23 +252,37 @@ export function useConnectAndMaterializeEngineMutation(
   >,
 ) {
   const queryClient = useQueryClient();
+  const refreshInventory = () => {
+    for (const key of [
+      'agents',
+      'acp-connections',
+      'acp-unregistered-connections',
+      'acp-connection-registry',
+      'system-status',
+    ])
+      void queryClient.invalidateQueries({ queryKey: [key] });
+  };
   return useMutation({
     mutationFn: connectAndMaterializeACPRegistryEngine,
     onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({ queryKey: ['system-status'] });
+      refreshInventory();
       options?.onSuccess?.(data, variables);
     },
-    onError: (error, variables) =>
-      options?.onError?.(error as Error, variables),
+    onError: (error, variables) => {
+      refreshInventory();
+      options?.onError?.(error as Error, variables);
+    },
   });
 }
 
 export function useUpdateAgentMutation(
   options?: MutationOptions<
     unknown,
-    { slug: string; agent: Record<string, unknown> }
+    {
+      slug: string;
+      agent: Record<string, unknown>;
+      requestScope?: ApiRequestScope;
+    }
   >,
 ) {
   const queryClient = useQueryClient();
@@ -258,10 +290,12 @@ export function useUpdateAgentMutation(
     mutationFn: async ({
       slug,
       agent,
+      requestScope,
     }: {
       slug: string;
       agent: Record<string, unknown>;
-    }) => updateAgent(slug, agent),
+      requestScope?: ApiRequestScope;
+    }) => updateAgent(slug, agent, requestScope),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({ queryKey: ['agent', variables.slug] });
@@ -635,6 +669,44 @@ export async function recordFirstRunDecision(
     throw new Error(result.error);
   }
   return result.data as FirstRunState;
+}
+
+/**
+ * "Use this network" for the Wi-Fi listener (#6048): `POST
+ * /config/lan-listener/network` records the network this Station's computer
+ * is on now, so a `paused` listener opens there. Only the local operator may;
+ * any other caller is refused (403, as is a managed policy without remote
+ * clients); 404 is the preview being off and 409 a listener that is off or a
+ * network that cannot be used. Resolves the listener's status.
+ */
+export async function confirmLanListenerNetwork(): Promise<LanListenerStatus> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(
+    `${apiBase}/config/lan-listener/network`,
+    { method: 'POST' },
+  );
+  const result = await response.json();
+  // The route's refusals are sentences for the person; `status` tells a
+  // caller it may show them.
+  if (!result.success)
+    throw Object.assign(new Error(result.error), {
+      code: result.code,
+      status: response.status,
+    });
+  return result.data as LanListenerStatus;
+}
+
+export function useConfirmLanListenerNetworkMutation(
+  options?: MutationOptions<LanListenerStatus, void>,
+) {
+  return useApiMutation<LanListenerStatus, void>(
+    () => confirmLanListenerNetwork(),
+    {
+      invalidateKeys: [['config']],
+      onSuccess: options?.onSuccess,
+      onError: options?.onError,
+    },
+  );
 }
 
 export function useRecordFirstRunDecisionMutation(

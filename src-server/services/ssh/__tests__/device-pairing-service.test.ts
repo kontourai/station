@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -9,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   DEFAULT_GRANT_PAIRING_SCOPE,
   DEVICE_PAIRING_SCOPE,
@@ -21,11 +23,14 @@ import {
 } from '@kontourai/station-contracts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { runDeviceScopeCommand } from '../../../../packages/cli/src/commands/device-access.js';
+import { execFileSyncBounded } from '../../../../scripts/lib/bounded-capture.mjs';
 import { credentialAuthorizedForScope } from '../../../security/pairing-route-scopes.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import {
   DevicePairingError,
   DevicePairingService,
+  deviceNameFromUserAgent,
   MANUAL_CODE_ENTROPY_BITS,
   manualCodeFromEntropy,
   type PairingApproval,
@@ -61,7 +66,24 @@ const MAX_RELAY_ALIASES_PER_DEVICE = 8;
  * every pre-archive#1490 `confirmRequest()` call implicitly assumed it was.
  */
 const OPERATOR_APPROVAL: PairingApproval = { kind: 'presented-credential' };
-const FLOOR_APPROVAL: PairingApproval = { kind: 'unauthenticated' };
+const FLOOR_APPROVAL: PairingApproval = {
+  kind: 'unauthenticated',
+  stationAttested: true,
+};
+
+function confirmMatching(
+  service: DevicePairingService,
+  receipt: { requestId: string; matchNumber?: string },
+  approval: PairingApproval,
+  binding?: Parameters<DevicePairingService['confirmRequest']>[2],
+  grant?: Parameters<DevicePairingService['confirmRequest']>[3],
+) {
+  return service.confirmRequest(receipt.requestId, approval, binding, {
+    matchNumber: receipt.matchNumber,
+    mayDeny: true,
+    ...grant,
+  });
+}
 const homes: string[] = [];
 
 describe('manual pairing-code entropy (station#2060)', () => {
@@ -124,7 +146,7 @@ describe('same-device relay credential aliases (station#2386)', () => {
       proof: offer.challenge,
       deviceName: 'Owner browser',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const parent = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -243,7 +265,7 @@ describe('same-device relay credential aliases (station#2386)', () => {
       proof: noReadOffer.challenge,
       deviceName: 'Operate-only device',
     });
-    service.confirmRequest(noReadRequest.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, noReadRequest, OPERATOR_APPROVAL);
     const noRead = service.exchange({
       offerId: noReadOffer.offerId,
       proof: noReadOffer.challenge,
@@ -276,7 +298,7 @@ describe('same-device relay credential aliases (station#2386)', () => {
       accountCandidateSessionId: 'provider-session-opaque',
       requireAccountBinding: true,
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, request, OPERATOR_APPROVAL, {
       principalId: 'human:deployment:operator',
       kind: 'account',
     });
@@ -445,6 +467,234 @@ describe('same-device relay credential aliases (station#2386)', () => {
   });
 });
 
+describe('naming a paired device (#5774)', () => {
+  test('the operator renames a device, and the name survives a restart with its access untouched', () => {
+    const { service, homeDir } = harness();
+    const phone = pair(service, 'Windows · Chrome').result;
+
+    const renamed = service.renameDevice(
+      phone.device.id,
+      '  Kitchen laptop ',
+      OPERATOR_APPROVAL,
+    );
+
+    expect(renamed.name).toBe('Kitchen laptop');
+    expect(service.listDevices()[0]?.name).toBe('Kitchen laptop');
+    // A label only: the credential and what it may do are exactly as before.
+    expect(service.verifyCredential(phone.credential)).toBe(true);
+    expect(service.identifyDevice(phone.credential)?.scope).toBe(
+      phone.device.scope,
+    );
+    const restarted = new DevicePairingService({
+      homeDir,
+      environmentId: ENVIRONMENT_ID,
+      now: () => 1_000,
+    });
+    expect(restarted.listDevices()[0]?.name).toBe('Kitchen laptop');
+  });
+
+  test('only the operator, a passkey session or a device granted access:devices may rename', () => {
+    const { service } = harness();
+    const phone = pair(service, 'Phone').result;
+    const other = pair(service, 'Other phone').result;
+
+    for (const approval of [
+      FLOOR_APPROVAL,
+      // An ordinary paired device holds no device-administration grant.
+      { kind: 'device-access', credential: other.credential } as const,
+    ]) {
+      expect(() =>
+        service.renameDevice(phone.device.id, 'Mine now', approval),
+      ).toThrow(
+        expect.objectContaining({ code: 'approval_requires_operator' }),
+      );
+    }
+    expect(service.listDevices().map((device) => device.name)).toEqual([
+      'Phone',
+      'Other phone',
+    ]);
+    expect(
+      service.renameDevice(phone.device.id, 'Phone (passkey)', {
+        kind: 'operator-passkey',
+        passkeyId: 'passkey',
+        sessionId: 'session',
+      }).name,
+    ).toBe('Phone (passkey)');
+  });
+
+  test('refuses a name another live device or pending request holds, a revoked or unknown device, and unsafe text', () => {
+    const { service } = harness();
+    const phone = pair(service, 'Phone').result;
+    const tablet = pair(service, 'Tablet').result;
+    const pendingOffer = service.createOffer({
+      endpoint: 'https://station.example.test',
+    });
+    service.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: pendingOffer.offerId,
+      proof: pendingOffer.challenge,
+      deviceName: 'Waiting phone',
+    });
+    service.revokeDevice(tablet.device.id, 'operator-credential');
+
+    const code = (id: string, name: string) => {
+      try {
+        service.renameDevice(id, name, OPERATOR_APPROVAL);
+        return 'renamed';
+      } catch (error) {
+        return error instanceof DevicePairingError ? error.code : 'unexpected';
+      }
+    };
+
+    expect(code(phone.device.id, 'Waiting phone')).toBe('device_name_taken');
+    expect(code(phone.device.id, 'Tablet')).toBe('renamed');
+    expect(code(tablet.device.id, 'Revived')).toBe('device_revoked');
+    expect(code('missing-device-id', 'Ghost')).toBe('device_not_found');
+    for (const unsafe of [
+      '',
+      '   ',
+      'x'.repeat(65),
+      'Line\nbreak',
+      'Phone\u202Egpj.exe',
+      'Zero\u200Bwidth',
+    ])
+      expect(code(phone.device.id, unsafe)).toBe('invalid_request');
+    // Renaming a device to the name it already has is not a collision.
+    expect(code(phone.device.id, 'Tablet')).toBe('renamed');
+  });
+});
+
+describe('device names are shown as stored (#5774)', () => {
+  test('a home the earlier release wrote lists a Browser and a Station local UI as stored, and the CLI resolves each exact name', async () => {
+    const { homeDir } = harness();
+    // Written by the real service of that release: two live devices, one named
+    // `Browser` and one named by the sign-in link.
+    const stored = installRegistryFixture(
+      homeDir,
+      'registry-7e6e3af1a7-browser-and-generated-name.json',
+    );
+    vi.mocked(renameSync).mockClear();
+
+    for (let start = 0; start < 2; start += 1) {
+      const reopened = reopen(homeDir);
+      const listed = reopened.listDevices();
+      expect(listed.map((device) => device.name)).toEqual([
+        'Browser',
+        'Station local UI',
+      ]);
+      // Every place that prints a device's name prints the stored one.
+      expect(
+        reopened.listKnownPrincipals().map((principal) => principal.display),
+      ).toEqual(['Browser', 'Station local UI']);
+      // Starting neither rewrote the file nor even wrote it again.
+      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(stored);
+      expect(
+        vi
+          .mocked(renameSync)
+          .mock.calls.filter(([, to]) => String(to).endsWith(REGISTRY_FILE)),
+      ).toEqual([]);
+
+      const channel = {
+        target: 'synthetic Station',
+        request: async (path: string) => {
+          expect(path).toBe('/api/pairing/devices');
+          return { devices: reopened.listDevices() };
+        },
+      };
+      for (const device of listed) {
+        const printed: string[] = [];
+        await runDeviceScopeCommand(
+          channel,
+          {
+            selector: device.name,
+            change: { add: ['orchestration:read'] },
+            dryRun: true,
+          },
+          (line) => printed.push(line),
+        );
+        // The exact name picks that device and no other.
+        expect(printed[0]).toBe(
+          `Device "${device.name}" (${device.id.slice(0, 8)}) on synthetic Station`,
+        );
+      }
+    }
+  });
+
+  test('a stored name that looks generated is taken and released like any other name', () => {
+    const { homeDir } = harness();
+    installRegistryFixture(
+      homeDir,
+      'registry-7e6e3af1a7-browser-and-generated-name.json',
+    );
+    const reopened = reopen(homeDir);
+    const [browser, generated] = reopened.listDevices();
+
+    // Nothing about the spelling is special: it is taken like any other name,
+    // and free once its holder is renamed.
+    expect(() =>
+      reopened.renameDevice(browser!.id, 'Station local UI', OPERATOR_APPROVAL),
+    ).toThrow(expect.objectContaining({ code: 'device_name_taken' }));
+    expect(
+      reopened.renameDevice(generated!.id, 'Kitchen tablet', OPERATOR_APPROVAL)
+        .name,
+    ).toBe('Kitchen tablet');
+    expect(
+      reopened.renameDevice(browser!.id, 'Station local UI', OPERATOR_APPROVAL)
+        .name,
+    ).toBe('Station local UI');
+    expect(pair(reopened, 'Station local UI').result.device.name).toBe(
+      'Station local UI (2)',
+    );
+  });
+
+  test('a device that asked for a name with a control or invisible character is refused, like a rename', () => {
+    const { service } = harness();
+    for (const unsafe of [
+      'Phone\u0085',
+      'Phone\u00AD',
+      'Pho\u200Dne',
+      'Pho\u2028ne',
+    ]) {
+      const offer = service.createOffer({
+        endpoint: 'https://station.example.test',
+      });
+      expect(() =>
+        service.requestPairing({
+          requesterPosition: 'off-box',
+          offerId: offer.offerId,
+          proof: offer.challenge,
+          deviceName: unsafe,
+        }),
+      ).toThrow(expect.objectContaining({ code: 'invalid_request' }));
+    }
+  });
+});
+
+describe('naming a browser from its user agent (#5774)', () => {
+  test('names the system and the browser, and never prints something unreadable or unsafe', async () => {
+    expect(
+      await deviceNameFromUserAgent(
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+      ),
+    ).toBe('Windows · Chrome');
+    expect(
+      await deviceNameFromUserAgent(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+      ),
+    ).toBe('Mac · Safari');
+    expect(await deviceNameFromUserAgent(undefined)).toBe('Browser');
+    expect(await deviceNameFromUserAgent('curl/8.0')).toBe('Browser');
+    // A name the Station assigns is the platform and the browser only: the
+    // device model is whatever the caller's header said, so it is never used.
+    for (const model of ['Pixel 8', 'Pixel\\u202E 8', 'x'.repeat(200)])
+      expect(
+        await deviceNameFromUserAgent(
+          `Mozilla/5.0 (Linux; Android 14; ${model}) Chrome/125.0.0.0 Mobile Safari/537.36`,
+        ),
+      ).toBe('Android \u00B7 Chrome');
+  });
+});
+
 function harness(
   now = 1_000,
   options: {
@@ -471,6 +721,67 @@ function harness(
   return { service, homeDir, advance: (ms: number) => (current += ms) };
 }
 
+const REGISTRY_FILE = 'paired-devices.json';
+const registryPathOf = (homeDir: string) =>
+  join(homeDir, 'security', REGISTRY_FILE);
+
+function reopen(homeDir: string) {
+  return new DevicePairingService({
+    homeDir,
+    environmentId: ENVIRONMENT_ID,
+    now: () => 1_000,
+  });
+}
+
+/**
+ * A browser the Station's sign-in link paired (a same-origin record, with no
+ * requester), optionally minted by this computer's own link.
+ */
+function sameOriginBrowser(
+  service: DevicePairingService,
+  name: string,
+  hostIssued = false,
+) {
+  return service.mintDeviceSession({
+    endpoint: 'https://station.example.test',
+    deviceName: name,
+    clientInstanceId: crypto.randomUUID(),
+    ...(hostIssued
+      ? { locality: 'home-possession', mintKind: 'ui-bootstrap' }
+      : {}),
+  }).device;
+}
+
+/**
+ * Puts a registry file a real earlier service wrote (see the fixtures folder)
+ * in a home, as that release left it. Returns the bytes.
+ */
+function installRegistryFixture(homeDir: string, fixture: string) {
+  const text = readFileSync(resolve(__dirname, 'fixtures', fixture), 'utf8');
+  writeFileSync(registryPathOf(homeDir), text, { mode: 0o600 });
+  return text;
+}
+
+/**
+ * The registry as a release before browser names left it: the file this
+ * service wrote, with the name its sign-in link generated for one record.
+ */
+function storeNameAsEarlierBuildDid(
+  homeDir: string,
+  deviceId: string,
+  name: string,
+) {
+  const registry = JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8'));
+  registry.devices.find(
+    (device: { id: string }) => device.id === deviceId,
+  ).name = name;
+  writeFileSync(
+    registryPathOf(homeDir),
+    `${JSON.stringify(registry)}
+`,
+  );
+}
+
 function pair(
   service: DevicePairingService,
   name = 'Casey phone',
@@ -486,7 +797,7 @@ function pair(
     deviceName: name,
     clientInstanceId,
   });
-  service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+  confirmMatching(service, request, OPERATOR_APPROVAL);
   return {
     offer,
     request,
@@ -523,7 +834,7 @@ function pairTailnet(
     source: 'tailnet',
     requester: { provider: 'tailscale-serve', login },
   });
-  service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+  confirmMatching(service, request, OPERATOR_APPROVAL);
   return {
     offer,
     request,
@@ -578,7 +889,7 @@ describe('DevicePairingService', () => {
     });
 
     expect(() =>
-      service.confirmRequest(pending.requestId, OPERATOR_APPROVAL, {
+      confirmMatching(service, pending, OPERATOR_APPROVAL, {
         principalId: 'human:deployment:operator',
         kind: 'account',
       }),
@@ -758,7 +1069,7 @@ describe('DevicePairingService', () => {
       proof: offer.challenge,
       deviceName: 'Delegate',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const delegate = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1043,7 +1354,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Home possession',
       source: 'same-origin',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const minted = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1081,7 +1392,7 @@ describe('DevicePairingService', () => {
         deviceName: name,
         source: 'same-origin',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       return service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -1253,7 +1564,23 @@ describe('DevicePairingService', () => {
 
   test('station#3816: a token with no legitimate promotion path is refused', () => {
     const { service } = harness();
-    const paired = pair(service, 'Phone').result;
+    const offer = service.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: 'orchestration:read orchestration:operate',
+    });
+    const request = service.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Phone',
+    });
+    confirmMatching(service, request, OPERATOR_APPROVAL);
+    const paired = service.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+    });
+    expect(paired.device.scope).not.toContain('access:manage');
     // access:manage is inherited by migrated, scope-omitting and
     // continuity-flow credentials — a permanently ambiguous population the
     // contracts say must not grow. There is deliberately no promotion path
@@ -1269,6 +1596,37 @@ describe('DevicePairingService', () => {
     expect(
       service.listDevices().find((d) => d.id === paired.device.id)?.scope,
     ).toBe(paired.device.scope);
+  });
+
+  test('a device that already holds access:manage keeps it through an edit of its base level, and the token is never added to another', () => {
+    const { service } = harness();
+    // The default grant a launcher-minted or migrated browser carries.
+    const holder = pair(service, 'Browser').result;
+    expect(holder.device.scope).toContain('access:manage');
+
+    const narrowed = service.setDeviceScope(
+      holder.device.id,
+      ['orchestration:read', 'access:manage'],
+      OPERATOR_APPROVAL,
+      holder.device.scope,
+    );
+
+    expect(narrowed.scope).toBe('orchestration:read access:manage');
+    // Dropping it stays possible: the operator may remove, never add.
+    expect(
+      service.setDeviceScope(
+        holder.device.id,
+        ['orchestration:read'],
+        OPERATOR_APPROVAL,
+      ).scope,
+    ).toBe('orchestration:read');
+    expect(() =>
+      service.setDeviceScope(
+        holder.device.id,
+        ['orchestration:read', 'access:manage'],
+        OPERATOR_APPROVAL,
+      ),
+    ).toThrowError(new DevicePairingError('scope_not_grantable'));
   });
 
   test('station#3816: an unknown token, an empty scope, a revoked device, and a non-operator are all refused', () => {
@@ -1345,7 +1703,7 @@ describe('DevicePairingService', () => {
         accountCandidateSessionId: 'verified-session',
         requireAccountBinding: true,
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL, {
+      confirmMatching(service, request, OPERATOR_APPROVAL, {
         kind: 'account',
         principalId: 'human:deployment:operator',
       });
@@ -1382,7 +1740,7 @@ describe('DevicePairingService', () => {
       clientInstanceId,
       source: 'same-origin',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const second = service.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1427,7 +1785,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Rotated client instance',
       clientInstanceId: '22222222-2222-4222-8222-222222222222',
     });
-    service.confirmRequest(blockedRequest.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, blockedRequest, OPERATOR_APPROVAL);
 
     expect(() =>
       service.exchange({
@@ -1447,7 +1805,7 @@ describe('DevicePairingService', () => {
         clientInstanceId: '22222222-2222-4222-8222-222222222222',
       }),
     ).toThrow(
-      'Credential grant quota reached. Open Paired Devices in the connection manager to review last-used grants and revoke stale ones.',
+      'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.',
     );
     expect(service.verifyCredential(first.credential)).toBe(true);
 
@@ -1574,7 +1932,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Pending phone',
     });
 
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     expect(service.listDevices()).toEqual([]);
 
     advance(1_001);
@@ -1677,7 +2035,7 @@ describe('DevicePairingService', () => {
       return { offer, request };
     };
     const original = requestFor('alice');
-    service.confirmRequest(original.request.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, original.request, OPERATOR_APPROVAL, {
       kind: 'account',
       principalId: 'human:deployment:operator',
     });
@@ -1690,7 +2048,7 @@ describe('DevicePairingService', () => {
 
     const alice = requestFor('alice');
     expect(alice.request.deviceName).toBe('Shared browser');
-    service.confirmRequest(alice.request.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, alice.request, OPERATOR_APPROVAL, {
       kind: 'account',
       principalId: 'human:deployment:operator',
     });
@@ -1733,7 +2091,7 @@ describe('DevicePairingService', () => {
         return { offer, pending };
       };
       const first = request(true);
-      service.confirmRequest(first.pending.requestId, OPERATOR_APPROVAL, {
+      confirmMatching(service, first.pending, OPERATOR_APPROVAL, {
         kind: 'account',
         principalId: 'human:deployment:operator',
       });
@@ -1745,8 +2103,9 @@ describe('DevicePairingService', () => {
       });
       const second = request(false);
       expect(second.pending.deviceName).toBe('Shared browser (2)');
-      service.confirmRequest(
-        second.pending.requestId,
+      confirmMatching(
+        service,
+        second.pending,
         OPERATOR_APPROVAL,
         mode === 'personal'
           ? undefined
@@ -1826,8 +2185,8 @@ describe('DevicePairingService', () => {
     const account = request();
     expect(personal.pending.deviceName).toBe('Shared browser');
     expect(account.pending.deviceName).toBe('Shared browser');
-    service.confirmRequest(personal.pending.requestId, OPERATOR_APPROVAL);
-    service.confirmRequest(account.pending.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, personal.pending, OPERATOR_APPROVAL);
+    confirmMatching(service, account.pending, OPERATOR_APPROVAL, {
       kind: 'account',
       principalId: 'human:deployment:operator',
     });
@@ -1863,7 +2222,7 @@ describe('DevicePairingService', () => {
       deviceName: 'Casey phone',
       clientInstanceId: '11111111-1111-4111-8111-111111111111',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
 
     expect(() =>
       service.exchange({
@@ -1887,7 +2246,7 @@ describe('DevicePairingService', () => {
       proof: offer.challenge,
       deviceName: 'Legacy phone',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
 
     expect(() =>
       service.exchange({
@@ -2066,7 +2425,7 @@ describe('DevicePairingService', () => {
       proof: offerA.challenge,
       deviceName: 'Mac · Chrome',
     });
-    service.confirmRequest(requestA.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, requestA, OPERATOR_APPROVAL);
 
     const offerB = service.createOffer({
       endpoint: 'https://station.example.test',
@@ -2247,6 +2606,26 @@ describe('DevicePairingService', () => {
     ]);
   });
 
+  test('an access request answers with the name it was accepted under when the asked name is taken', () => {
+    const { service } = harness();
+    const requestAccess = () =>
+      service.requestAccess({
+        requesterPosition: 'off-box',
+        endpoint: 'https://station.example.test',
+        deviceName: 'Station local UI',
+      });
+
+    const first = requestAccess();
+    const second = requestAccess();
+
+    expect(first.deviceName).toBe('Station local UI');
+    expect(second.deviceName).toBe('Station local UI (2)');
+    expect(
+      service.listRequests().find((item) => item.requestId === second.requestId)
+        ?.deviceName,
+    ).toBe(second.deviceName);
+  });
+
   test('denies a pending request and makes that decision final for exchange', () => {
     const { service } = harness();
     const access = service.requestAccess({
@@ -2296,7 +2675,7 @@ describe('DevicePairingService', () => {
       proof: offer.challenge,
       deviceName: 'Racing phone',
     });
-    service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+    confirmMatching(service, request, OPERATOR_APPROVAL);
     const exchange = () =>
       service.exchange({
         offerId: offer.offerId,
@@ -2529,7 +2908,7 @@ describe('DevicePairingService', () => {
       });
       expect(request.scope).toBe(readOnlyScope);
 
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -2557,7 +2936,7 @@ describe('DevicePairingService', () => {
         proof: offer.challenge,
         deviceName: 'Read-only phone',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
 
       expect(() =>
         service.exchange({
@@ -2665,7 +3044,7 @@ describe('DevicePairingService', () => {
         proof: offer.challenge,
         deviceName: 'Read-only phone',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -2703,7 +3082,7 @@ describe('DevicePairingService', () => {
         proof: offer.challenge,
         deviceName: 'Peer: box-b',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -2807,7 +3186,7 @@ describe('DevicePairingService', () => {
         deviceName: 'Same-origin browser',
         source: 'same-origin',
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -2849,7 +3228,7 @@ describe('DevicePairingService', () => {
           displayName: 'Casey',
         },
       });
-      service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+      confirmMatching(service, request, OPERATOR_APPROVAL);
       const result = service.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,
@@ -3002,14 +3381,15 @@ describe('confirmRequest approval guard (station#1490)', () => {
         ?.scope,
     ).toBe('orchestration:read');
     expect(() =>
-      service.confirmRequest(
-        access.requestId,
+      confirmMatching(
+        service,
+        access,
         OPERATOR_APPROVAL,
         { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'account' },
         { scope: 'orchestration:read orchestration:operate' },
       ),
     ).toThrow();
-    service.confirmRequest(access.requestId, OPERATOR_APPROVAL, {
+    confirmMatching(service, access, OPERATOR_APPROVAL, {
       principalId: LOCAL_OPERATOR_PRINCIPAL_ID,
       kind: 'account',
     });
@@ -3051,13 +3431,11 @@ describe('confirmRequest approval guard (station#1490)', () => {
       'orchestration:read orchestration:operate terminal:operate approval:full-access',
     );
 
-    expect(() =>
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL),
-    ).toThrowError(
+    expect(() => confirmMatching(service, access, FLOOR_APPROVAL)).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );
     expect(
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL, undefined, {
+      confirmMatching(service, access, FLOOR_APPROVAL, undefined, {
         scope: 'orchestration:read orchestration:operate terminal:operate',
       }).status,
     ).toBe('confirmed');
@@ -3080,8 +3458,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
     );
     for (const scope of ['orchestration:read coding:exec', '', 'nonsense'])
       expect(() =>
-        service.confirmRequest(
-          access.requestId,
+        confirmMatching(
+          service,
+          access,
           { kind: 'presented-credential' },
           undefined,
           { scope },
@@ -3095,8 +3474,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
       scope: 'orchestration:read orchestration:operate',
     });
     expect(() =>
-      service.confirmRequest(
-        delegation.requestId,
+      confirmMatching(
+        service,
+        delegation,
         { kind: 'presented-credential' },
         undefined,
         { scope: 'orchestration:read' },
@@ -3108,9 +3488,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
     const { service } = harness();
     const access = accessRequest(service, 'unproven');
 
-    expect(() =>
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL),
-    ).toThrowError(
+    expect(() => confirmMatching(service, access, FLOOR_APPROVAL)).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );
     // The refusal must leave the request approvable by someone else, not
@@ -3138,9 +3516,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
     const { service } = harness();
     const access = accessRequest(service, 'unproven');
 
-    expect(
-      service.confirmRequest(access.requestId, OPERATOR_APPROVAL).status,
-    ).toBe('confirmed');
+    expect(confirmMatching(service, access, OPERATOR_APPROVAL).status).toBe(
+      'confirmed',
+    );
     expect(
       service.exchange({
         offerId: access.offerId,
@@ -3150,18 +3528,13 @@ describe('confirmRequest approval guard (station#1490)', () => {
     ).toBe('Tunnel probe');
   });
 
-  test('still lets an unauthenticated caller approve a device that reached this Station from off-box', () => {
+  test('an attested caller can approve a device that reached this Station from off-box', () => {
     const { service } = harness();
-    // The primary journey: a phone on the LAN opens Station's own UI and asks
-    // for access; the operator approves from an unenrolled browser at the
-    // machine, presenting nothing. Note the grant is the unscoped default —
-    // this is also the regression guard for refusing that journey on
-    // provenance or scope grounds.
     const access = accessRequest(service, 'off-box', 'Casey phone');
 
-    expect(
-      service.confirmRequest(access.requestId, FLOOR_APPROVAL).status,
-    ).toBe('confirmed');
+    expect(confirmMatching(service, access, FLOOR_APPROVAL).status).toBe(
+      'confirmed',
+    );
     expect(
       service.exchange({
         offerId: access.offerId,
@@ -3171,7 +3544,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
     ).toBe(DEFAULT_GRANT_PAIRING_SCOPE);
   });
 
-  test('still lets an unauthenticated caller approve the scanned pairing-code journey', () => {
+  test('an attested caller can approve a scanned pairing-code request from off-box', () => {
     const { service } = harness();
     const offer = service.createOffer({
       endpoint: 'https://station.example.test',
@@ -3185,9 +3558,9 @@ describe('confirmRequest approval guard (station#1490)', () => {
       requesterPosition: 'off-box',
     });
 
-    expect(
-      service.confirmRequest(request.requestId, FLOOR_APPROVAL).status,
-    ).toBe('confirmed');
+    expect(confirmMatching(service, request, FLOOR_APPROVAL).status).toBe(
+      'confirmed',
+    );
   });
 
   test('refuses an unauthenticated approval of a pairing-code request of unproven origin', () => {
@@ -3208,7 +3581,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
     });
 
     expect(() =>
-      service.confirmRequest(request.requestId, FLOOR_APPROVAL),
+      confirmMatching(service, request, FLOOR_APPROVAL),
     ).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );
@@ -3225,7 +3598,7 @@ describe('confirmRequest approval guard (station#1490)', () => {
       kind: 'operator-was-here',
     } as unknown as PairingApproval;
     expect(() =>
-      service.confirmRequest(access.requestId, unknownApproval),
+      confirmMatching(service, access, unknownApproval),
     ).toThrowError(
       expect.objectContaining({ code: 'approval_requires_operator' }),
     );
@@ -3329,6 +3702,238 @@ describe('confirmRequest approval guard (station#1490)', () => {
       const tokens = first.scope.split(' ');
       expect([...tokens].sort()).toEqual(tokens.slice().sort());
       expect(tokens.at(-1)).toBe('access:approve');
+    });
+  });
+});
+
+describe('a stored device name is never rewritten, so a rollback and a return lose nothing (#5774)', () => {
+  const READER = resolve(__dirname, 'previous-release-registry-reader.cjs');
+  const namesSidecarOf = (homeDir: string) =>
+    join(homeDir, 'security', 'paired-device-names.json');
+  /** The release before browser names, in its own process, on this home. */
+  const previousReleaseReads = (homeDir: string) => {
+    try {
+      return JSON.parse(
+        execFileSyncBounded(
+          process.execPath,
+          [READER, registryPathOf(homeDir), ENVIRONMENT_ID],
+          { encoding: 'utf8', windowsHide: true },
+        ),
+      ) as { ok: true; devices: Array<{ id: string; name: string }> };
+    } catch (error) {
+      return JSON.parse((error as { stdout: string }).stdout) as {
+        ok: false;
+        error: string;
+      };
+    }
+  };
+
+  test('the previous release reads the registry after a rename', () => {
+    const { service, homeDir } = harness();
+    const phone = pair(service, 'Casey phone').result.device;
+    service.renameDevice(phone.id, 'Kitchen tablet', OPERATOR_APPROVAL);
+
+    expect(previousReleaseReads(homeDir)).toEqual({
+      ok: true,
+      devices: [{ id: phone.id, name: 'Kitchen tablet' }],
+    });
+  });
+
+  test('the previous release reads the registry of a home with a generated label, with that label as it was', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
+    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
+
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Station local UI');
+    expect(previousReleaseReads(homeDir)).toEqual({
+      ok: true,
+      devices: [{ id: legacy.id, name: 'Station local UI' }],
+    });
+  });
+
+  test('the reader is the one that refuses a record carrying a key it does not know (the fixture bites)', () => {
+    const { service, homeDir } = harness();
+    pair(service, 'Casey phone');
+    const registry = JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8'));
+    registry.devices[0].aKeyOnlyALaterReleaseWrites = true;
+    writeFileSync(registryPathOf(homeDir), JSON.stringify(registry));
+
+    expect(previousReleaseReads(homeDir)).toEqual({
+      ok: false,
+      error: 'Invalid paired-device record',
+    });
+  });
+
+  test('a rollback and a return never change a stored name, including one the earlier release added', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
+    pair(service, 'Kitchen tablet');
+    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
+    // The rollback: the earlier release starts on this home and issues a
+    // browser of its own, named by its sign-in link as it always did.
+    expect(previousReleaseReads(homeDir).ok).toBe(true);
+    const registry = JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8'));
+    registry.devices.push({
+      ...registry.devices[0],
+      id: crypto.randomUUID(),
+      name: 'Station local UI (2)',
+      credentialHash: createHash('sha256')
+        .update('another')
+        .digest('base64url'),
+    });
+    writeFileSync(registryPathOf(homeDir), `${JSON.stringify(registry)}\n`);
+    const written = readFileSync(registryPathOf(homeDir), 'utf8');
+
+    // The return, and every start after it.
+    for (let start = 0; start < 2; start += 1) {
+      const returned = reopen(homeDir);
+      expect(returned.listDevices().map((device) => device.name)).toEqual([
+        'Station local UI',
+        'Kitchen tablet',
+        'Station local UI (2)',
+      ]);
+      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(written);
+    }
+    expect(
+      JSON.parse(written).devices.map(
+        (device: { name: string }) => device.name,
+      ),
+    ).toEqual(['Station local UI', 'Kitchen tablet', 'Station local UI (2)']);
+    // And the earlier release still reads it.
+    expect(previousReleaseReads(homeDir).ok).toBe(true);
+  });
+
+  test('a rename that fails to write leaves the list, the file and the next start on the name the device had', () => {
+    const { service, homeDir } = harness();
+    const phone = pair(service, 'Synthetic prior name').result.device;
+    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
+    vi.mocked(renameSync).mockImplementation((from, to) => {
+      if (String(to).endsWith(REGISTRY_FILE))
+        throw Object.assign(new Error('i/o error'), { code: 'EIO' });
+      return actualRename(from, to);
+    });
+
+    expect(() =>
+      service.renameDevice(phone.id, 'Kitchen tablet', OPERATOR_APPROVAL),
+    ).toThrow('i/o error');
+
+    vi.mocked(renameSync).mockImplementation(actualRename);
+    expect(service.listDevices()[0]?.name).toBe('Synthetic prior name');
+    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
+    expect(reopen(homeDir).listDevices()[0]?.name).toBe('Synthetic prior name');
+    // There is no second file for the failure to split the two across.
+    expect(existsSync(namesSidecarOf(homeDir))).toBe(false);
+    expect(
+      readdirSync(join(homeDir, 'security')).filter((entry) =>
+        entry.endsWith('.tmp'),
+      ),
+    ).toEqual([]);
+  });
+
+  test('a first start on a home last written by an earlier release loses nothing, and writes nothing', () => {
+    const { service, homeDir } = harness();
+    const explicit = sameOriginBrowser(service, 'Windows · Chrome');
+    // That release stored the name exactly as asked, whatever the person typed,
+    // and kept no other file.
+    storeNameAsEarlierBuildDid(homeDir, explicit.id, 'Station local UI');
+    const registryBefore = readFileSync(registryPathOf(homeDir), 'utf8');
+    expect(existsSync(namesSidecarOf(homeDir))).toBe(false);
+    vi.mocked(renameSync).mockClear();
+
+    const upgraded = reopen(homeDir);
+
+    // Shown and stored as the person had it, so no name is gone.
+    expect(upgraded.listDevices()[0]?.name).toBe('Station local UI');
+    expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(registryBefore);
+    expect(existsSync(namesSidecarOf(homeDir))).toBe(false);
+    expect(vi.mocked(renameSync)).not.toHaveBeenCalled();
+  });
+
+  test('a names file an earlier build of this change left behind is ignored and left where it is', () => {
+    const { service, homeDir } = harness();
+    const legacy = sameOriginBrowser(service, 'Windows · Chrome');
+    storeNameAsEarlierBuildDid(homeDir, legacy.id, 'Station local UI');
+    const leftover = `${JSON.stringify({
+      schemaVersion: 2,
+      settled: { [legacy.id]: 'Something else entirely' },
+    })}\n`;
+    writeFileSync(namesSidecarOf(homeDir), leftover);
+
+    const reopened = reopen(homeDir);
+    expect(reopened.listDevices()[0]?.name).toBe('Station local UI');
+    pair(reopened, 'Phone');
+
+    expect(readFileSync(namesSidecarOf(homeDir), 'utf8')).toBe(leftover);
+    expect(
+      JSON.parse(readFileSync(registryPathOf(homeDir), 'utf8')).devices[0].name,
+    ).toBe('Station local UI');
+  });
+
+  describe('a registry a built pre-release revision wrote (`nameSettled`)', () => {
+    // The real service of that revision renamed a device and wrote
+    // `nameSettled: true` on the record, in a version 3 registry.
+    const FIXTURE = 'registry-028c27ca13-name-settled.json';
+    const storedNames = (text: string) =>
+      (JSON.parse(text) as { devices: Array<{ name: string }> }).devices.map(
+        (device) => device.name,
+      );
+
+    test('loads, lists every name byte for byte, and leaves the earlier release able to read the cleaned file', () => {
+      const { homeDir } = harness();
+      const written = installRegistryFixture(homeDir, FIXTURE);
+      const before = storedNames(written);
+      expect(before).toEqual([
+        'Name written by the built revision',
+        'Station local UI (2)',
+      ]);
+      // The fixture bites: the marker is what the earlier release refuses.
+      expect(JSON.parse(written).devices[0].nameSettled).toBe(true);
+      expect(previousReleaseReads(homeDir)).toEqual({
+        ok: false,
+        error: 'Invalid paired-device record',
+      });
+
+      const reopened = reopen(homeDir);
+      expect(reopened.listDevices().map((device) => device.name)).toEqual(
+        before,
+      );
+
+      // The cleaned shape is on disk now, without waiting for another write,
+      // and no name moved.
+      const cleaned = readFileSync(registryPathOf(homeDir), 'utf8');
+      expect(cleaned).not.toContain('nameSettled');
+      expect(storedNames(cleaned)).toEqual(before);
+      expect(previousReleaseReads(homeDir)).toEqual({
+        ok: true,
+        devices: JSON.parse(written).devices.map(
+          ({ id, name }: { id: string; name: string }) => ({ id, name }),
+        ),
+      });
+      // And it stays that way across another start.
+      reopen(homeDir);
+      expect(readFileSync(registryPathOf(homeDir), 'utf8')).toBe(cleaned);
+    });
+
+    test('only the historical `true`, and only in the registry version that wrote it, is accepted', () => {
+      const { homeDir } = harness();
+      const registry = JSON.parse(installRegistryFixture(homeDir, FIXTURE));
+
+      for (const value of [false, 'true', 1, null]) {
+        registry.devices[0].nameSettled = value;
+        writeFileSync(registryPathOf(homeDir), JSON.stringify(registry), {
+          mode: 0o600,
+        });
+        expect(() => reopen(homeDir)).toThrow('Invalid paired-device record');
+      }
+
+      // An earlier registry version never carried the marker.
+      registry.devices[0].nameSettled = true;
+      registry.schemaVersion = 2;
+      for (const device of registry.devices) delete device.credentialAliases;
+      writeFileSync(registryPathOf(homeDir), JSON.stringify(registry), {
+        mode: 0o600,
+      });
+      expect(() => reopen(homeDir)).toThrow('Invalid paired-device record');
     });
   });
 });

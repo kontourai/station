@@ -1,0 +1,101 @@
+/* The one card under Home's composer. */
+.home-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "icon main action dismiss"
+    "below below below below";
+  align-items: start;
+  gap: var(--k-space-3);
+  margin: var(--k-space-4) 0;
+  padding: var(--k-space-3) var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.home-card__icon {
+  grid-area: icon;
+  display: inline-flex;
+  padding-top: var(--k-space-1);
+  color: var(--k-text-muted);
+}
+.home-card__main {
+  grid-area: main;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+.home-card__main > p {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.home-card__title {
+  margin: 0;
+  font-size: var(--k-text-md);
+  font-weight: var(--weight-semibold);
+  color: var(--k-text);
+  text-wrap: balance;
+}
+.home-card__action {
+  grid-area: action;
+  align-self: center;
+}
+.home-card__dismiss {
+  grid-area: dismiss;
+  /* The shared touch floor, in both dimensions (the icon is 30px otherwise). */
+  --icon-button-size: max(30px, var(--touch-target-min, 0px));
+}
+.home-card__action > * {
+  /* The control height on desktop, lifted to the touch floor on a phone. */
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+}
+/* Full width under the header: choices that need the room. */
+.home-card__below {
+  grid-area: below;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+
+/* A card's own actions: a quiet link on the left, the one choice on the right. */
+.home-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+.home-card__footer > * {
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+}
+/* Flush with the boxes above it: the link's own padding read as an indent. */
+.home-card__footer > .button--link {
+  padding-inline: 0;
+}
+
+/* The tip about apps draws its glyph in the accent colour, in a tinted square. */
+.home-card__icon--accent {
+  padding: var(--k-space-1);
+  border-radius: var(--k-radius-sm);
+  background: color-mix(in srgb, var(--k-brand) 12%, var(--k-panel));
+  color: var(--k-brand);
+}
+
+/* What "See exactly what is sent" opens reads at the card's small size. */
+.home-card__below .usage-telemetry-disclosure__included-content {
+  margin-top: 0;
+  font-size: var(--k-text-sm);
+}
+.home-card__below .usage-telemetry-disclosure__included-content h3 {
+  font-size: var(--k-text-md);
+  margin: 0;
+}
+.home-card__below .usage-telemetry-disclosure__included-content p {
+  margin: 0;
+}
+.home-card__below .usage-telemetry-disclosure__technical > summary {
+  font-size: var(--k-text-sm);
+}

@@ -8,12 +8,16 @@ import {
 import type {
   AgentConnectionView,
   ConnectionConfig,
+  ConnectionPreSaveCheck,
   ConnectionReadinessEvidence,
   ModelConnectionConfig,
   ModelOption,
+  ProviderApiFormat,
+  ProviderFormatAnswer,
 } from '@kontourai/station-contracts/tool';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { envelopeError, StationHttpError } from '../client/api-error-message';
 import {
   captureConnectionReadTarget,
   connectionQueryKey,
@@ -33,7 +37,19 @@ export interface GlobalKnowledgeStatus {
     type: string;
     enabled: boolean;
   } | null;
-  stats: { totalDocuments: number; totalChunks: number; projectCount: number };
+  stats: {
+    totalDocuments: number;
+    totalChunks: number;
+    projectCount: number;
+    /**
+     * Projects that hold at least one indexed file, the most recent change to
+     * any indexed file and the project it was in. Absent from a Station that
+     * predates them.
+     */
+    indexedProjectCount?: number;
+    lastIndexedAt?: string | null;
+    lastIndexedProjectName?: string | null;
+  };
 }
 
 export interface ModelConnectionMutationInput {
@@ -43,7 +59,13 @@ export interface ModelConnectionMutationInput {
 
 export interface AgentConnectionMutationInput {
   connection: AgentConnectionView;
-  isNew?: boolean;
+  /**
+   * An engine connection is adapter-owned, so it is never created from here:
+   * the save is always a PUT of the existing registration. `POST
+   * /api/connections` is create-only and refuses an engine connection with
+   * 409, so this input no longer offers it.
+   */
+  isNew?: false;
 }
 
 export class ConnectionModelSelectionError extends Error {
@@ -552,7 +574,12 @@ export function useConnectionQuery(
       );
       const result = await response.json();
       if (!result.success) {
-        throw new Error(apiErrorMessage(result, 'Failed to load connection'));
+        // Keeps the status: a 404 says this id is not held, which no other
+        // failure does, and a caller reading by id to settle a delete needs it.
+        // The message stays what this hook always threw; only the class is new.
+        throw envelopeError(response, result, 'Failed to load connection', {
+          message: apiErrorMessage(result, 'Failed to load connection'),
+        });
       }
       return result.data as ConnectionConfig;
     },
@@ -572,10 +599,17 @@ export function useAgentConnectionQuery(
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}`,
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(
-          apiErrorMessage(result, 'Failed to load agent connection'),
+      // A failed read keeps the status it came back with: a caller shows an
+      // engine as absent only on a 404, and any other failure (a timeout, a
+      // 5xx, a page that is not JSON) is a read that failed, not an absence.
+      const result = (await readJsonBody(response)) as
+        | { success?: boolean; data?: unknown }
+        | undefined;
+      if (!response.ok || !result?.success) {
+        throw envelopeError(
+          response,
+          result,
+          'Failed to load agent connection',
         );
       }
       return result.data as AgentConnectionView;
@@ -616,7 +650,13 @@ export function useSaveModelConnectionMutation(
             result.modelOptions,
           );
         }
-        throw new Error(apiErrorMessage(result, 'Failed to save connection'));
+        // An answer arrived, so the error says so: it keeps the observed status
+        // and the envelope's code, which a caller needs to tell a refusal
+        // (nothing was written) from a gateway failure (the write may have
+        // landed). It is still an `Error` carrying the same sentence as before.
+        throw envelopeError(response, result, 'Failed to save connection', {
+          message: apiErrorMessage(result, 'Failed to save connection'),
+        });
       }
       return result.data as ModelConnectionConfig;
     },
@@ -633,6 +673,10 @@ export function useSaveModelConnectionMutation(
     onError: (error, variables) => {
       options?.onError?.(error as Error, variables);
     },
+    // The variables carry the provider's API key. Zero retention evicts a
+    // settled mutation from the cache at once, so the key does not outlive the
+    // request (the same pattern as the token mint in `stationPeople.ts`).
+    gcTime: 0,
   });
 }
 
@@ -641,22 +685,27 @@ export function useSaveAgentConnectionMutation(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ connection, isNew }: AgentConnectionMutationInput) => {
+    mutationFn: async ({ connection }: AgentConnectionMutationInput) => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
-        isNew
-          ? `${apiBase}/api/connections`
-          : `${apiBase}/api/connections/${encodeURIComponent(connection.id)}`,
+        `${apiBase}/api/connections/${encodeURIComponent(connection.id)}`,
         {
-          method: isNew ? 'POST' : 'PUT',
+          method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(connection),
         },
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(
-          apiErrorMessage(result, 'Failed to save agent connection'),
+      // A refusal keeps its status and machine `code` (`use_engine_route`
+      // names a user ACP connection saved through the wrong route), so a
+      // caller can send it to the right one instead of reading a sentence.
+      const result = (await readJsonBody(response)) as
+        | { success?: boolean; data?: unknown }
+        | undefined;
+      if (!response.ok || !result?.success) {
+        throw envelopeError(
+          response,
+          result,
+          'Failed to save agent connection',
         );
       }
       return result.data as AgentConnectionView;
@@ -675,6 +724,24 @@ export function useSaveAgentConnectionMutation(
   });
 }
 
+/** Whether the Station said, in its own answer, that it deleted nothing. */
+function deleteWasRefused(error: unknown): boolean {
+  return error instanceof StationHttpError && error.persisted === false;
+}
+
+function invalidateAfterModelDelete(
+  queryClient: ReturnType<typeof useQueryClient>,
+  id: string,
+) {
+  queryClient.invalidateQueries({ queryKey: ['connections'] });
+  queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
+  queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
+  queryClient.invalidateQueries({
+    queryKey: ['connections', 'model-inventory'],
+  });
+  queryClient.removeQueries({ queryKey: ['connections', id] });
+}
+
 export function useDeleteModelConnectionMutation(
   options?: MutationOptions<void, string>,
 ) {
@@ -689,20 +756,23 @@ export function useDeleteModelConnectionMutation(
       );
       const result = await response.json();
       if (!result.success) {
-        throw new Error(apiErrorMessage(result, 'Failed to delete connection'));
+        // Keeps the status and the envelope's `code` and `persisted` marker: a
+        // refusal that says nothing was deleted is a different answer from a
+        // failure after the delete began, which may have removed it.
+        throw envelopeError(response, result, 'Failed to delete connection', {
+          message: apiErrorMessage(result, 'Failed to delete connection'),
+        });
       }
     },
     onSuccess: (_, id) => {
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
-      queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
-      queryClient.invalidateQueries({
-        queryKey: ['connections', 'model-inventory'],
-      });
-      queryClient.removeQueries({ queryKey: ['connections', id] });
+      invalidateAfterModelDelete(queryClient, id);
       options?.onSuccess?.(undefined, id);
     },
     onError: (error, id) => {
+      // A failure that is not an acknowledged refusal may have followed the
+      // delete, so the lists are refreshed: a row that is gone must not stay
+      // on screen because the answer was an error.
+      if (!deleteWasRefused(error)) invalidateAfterModelDelete(queryClient, id);
       options?.onError?.(error as Error, id);
     },
   });
@@ -761,6 +831,199 @@ export function useTestModelConnectionMutation(
       queryClient.invalidateQueries({ queryKey: ['connections'] });
       queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
       queryClient.invalidateQueries({ queryKey: ['connections', 'runtimes'] });
+      queryClient.invalidateQueries({
+        queryKey: ['connections', 'model-inventory'],
+      });
+      queryClient.invalidateQueries({ queryKey: ['connections', id] });
+      options?.onSuccess?.(data, id);
+    },
+    onError: (error, id) => {
+      options?.onError?.(error as Error, id);
+    },
+  });
+}
+
+/**
+ * The host this Station is talking to does not have the check-before-save
+ * route (an older Station answers 404, or with a page that is not JSON). The
+ * caller says the Station needs updating; it does not fall back to a save that
+ * would store the provider unchecked.
+ */
+export class ConnectionCheckUnsupportedError extends Error {
+  constructor() {
+    super('This Station needs updating before it can check a provider.');
+    this.name = 'ConnectionCheckUnsupportedError';
+  }
+}
+
+export interface ModelConnectionCheckInput {
+  connection: ModelConnectionConfig;
+  /** Abort the check, for example when the person leaves the page it is on. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Check a provider before keeping it. Nothing is saved or recorded: the caller
+ * keeps the settings with the save mutation after a `passed` answer, so a
+ * refused key never replaces a saved one and a refused provider is never
+ * created. Only the key in `connection` is checked; a saved provider's stored
+ * key is never used (a saved provider is re-checked with its test mutation).
+ * `signal` aborts the request, and the host stops the check with it.
+ */
+export function useCheckModelConnectionMutation(
+  options?: MutationOptions<ConnectionPreSaveCheck, ModelConnectionCheckInput>,
+) {
+  return useMutation({
+    mutationFn: async ({ connection, signal }: ModelConnectionCheckInput) => {
+      const apiBase = await _getApiBase();
+      const response = await authenticatedFetch(
+        `${apiBase}/api/connections/check`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(connection),
+          ...(signal ? { signal } : {}),
+        },
+      );
+      if (response.status === 404) throw new ConnectionCheckUnsupportedError();
+      let result: { success?: boolean; data?: unknown; error?: unknown };
+      try {
+        result = await response.json();
+      } catch (error) {
+        // A request deadline that fired mid-body is a timeout, not a host that
+        // lacks the route; only an unreadable body means "unsupported".
+        rethrowDeadline(error);
+        if (signal?.aborted)
+          throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+        throw new ConnectionCheckUnsupportedError();
+      }
+      if (!result.success) {
+        throw new Error(apiErrorMessage(result, 'Provider check failed'));
+      }
+      return result.data as ConnectionPreSaveCheck;
+    },
+    onSuccess: (data, variables) => options?.onSuccess?.(data, variables),
+    onError: (error, variables) =>
+      options?.onError?.(error as Error, variables),
+    // The variables carry the key being checked: evict them once settled.
+    gcTime: 0,
+  });
+}
+
+/**
+ * This Station does not have the format check. An older host answers the route
+ * with a 404 of its own, which is not a failed check: the person is told to
+ * update Station, and anything that can be read without the check still is.
+ */
+export class ProviderFormatsUnsupportedError extends Error {
+  constructor() {
+    super("This Station can't check formats. Update Station to check them.");
+    this.name = 'ProviderFormatsUnsupportedError';
+  }
+}
+
+const PROVIDER_FORMAT_ANSWERS: readonly string[] = [
+  'answers',
+  'does-not-answer',
+  'unknown',
+];
+
+/**
+ * What a format check answers with: three enumerated values per format, and a
+ * time. Anything else is not an answer, and none of it is passed on.
+ */
+function providerFormatsAnswer(value: unknown):
+  | {
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+      checkedAt: string;
+    }
+  | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { formats, checkedAt } = value as Record<string, unknown>;
+  if (typeof checkedAt !== 'string' || checkedAt.length > 64) return undefined;
+  if (!formats || typeof formats !== 'object') return undefined;
+  const answers = formats as Record<string, unknown>;
+  const read = (format: ProviderApiFormat) => {
+    const answer = answers[format];
+    return typeof answer === 'string' &&
+      PROVIDER_FORMAT_ANSWERS.includes(answer)
+      ? (answer as ProviderFormatAnswer)
+      : undefined;
+  };
+  const chat = read('openai-chat');
+  const responses = read('openai-responses');
+  const messages = read('anthropic-messages');
+  if (!chat || !responses || !messages) return undefined;
+  return {
+    formats: {
+      'openai-chat': chat,
+      'openai-responses': responses,
+      'anthropic-messages': messages,
+    },
+    checkedAt,
+  };
+}
+
+/** A format answer is a few hundred bytes; anything near this is not one. */
+const PROVIDER_FORMATS_RESPONSE_BYTES = 16 * 1024;
+
+/**
+ * Ask a saved OpenAI-compatible provider which request formats its address
+ * answers (`POST /api/connections/:id/formats`), with the key it was saved
+ * with. Station keeps the answer with the provider, so the provider's check
+ * evidence (`formats`) carries it afterwards; this refetches the lists that
+ * read it. The answer is an enumerated value per format, never text the server
+ * sent.
+ *
+ * Three outcomes are told apart: a host that has no such route (an older
+ * Station, `ProviderFormatsUnsupportedError`), a refusal (the host's own
+ * sentence, for example when the caller is not the operator), and an answer.
+ * The body is read through the bounded envelope reader and validated before
+ * anything of it reaches a consumer.
+ */
+export function useCheckProviderFormatsMutation(
+  options?: MutationOptions<
+    {
+      formats: Record<ProviderApiFormat, ProviderFormatAnswer>;
+      checkedAt: string;
+    },
+    string
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const apiBase = await _getApiBase();
+      const response = await mutateJson(
+        `${apiBase}/api/connections/${encodeURIComponent(id)}/formats`,
+        'POST',
+        { maxResponseBytes: PROVIDER_FORMATS_RESPONSE_BYTES },
+      );
+      const result = await readJsonBody(response);
+      // The route answers a provider it does not know with its own code. A 404
+      // without it is a host that has no such route at all.
+      if (
+        response.status === 404 &&
+        (result as { code?: unknown } | undefined)?.code !==
+          'connection_not_found'
+      ) {
+        throw new ProviderFormatsUnsupportedError();
+      }
+      if (!response.ok || !(result as { success?: unknown })?.success) {
+        throw new Error(
+          apiErrorMessage(
+            result as { error?: unknown } | undefined,
+            'Format check failed',
+          ),
+        );
+      }
+      const answer = providerFormatsAnswer((result as { data?: unknown }).data);
+      if (!answer) throw new Error('Format check failed');
+      return answer;
+    },
+    onSuccess: (data, id) => {
+      queryClient.invalidateQueries({ queryKey: ['connections'] });
+      queryClient.invalidateQueries({ queryKey: ['connections', 'models'] });
       queryClient.invalidateQueries({
         queryKey: ['connections', 'model-inventory'],
       });
@@ -1238,7 +1501,12 @@ export function useClearAppHomeProfileMutation(
 }
 
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import {
+  authenticatedFetch,
+  mutateJson,
+  readJsonBody,
+  rethrowDeadline,
+} from '../client/http';
 
 function isCanonicalModelIdentity(
   value: unknown,

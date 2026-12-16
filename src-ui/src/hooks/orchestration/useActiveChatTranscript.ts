@@ -386,7 +386,11 @@ function mergeTranscriptMessages(...groups: ChatMessage[][]): ChatMessage[] {
  * unbounded conversation endpoint for a Station-owned thread. The app-wide
  * orchestration stream remains the only live authority.
  */
-export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
+export function useActiveChatTranscript(
+  apiBase: string,
+  session: ChatSession,
+  readerPositionProject?: string | null,
+) {
   const contextTarget = useOptionalConversationConnection();
   const { connection, unavailable, resolving } = useChatStationConnection(
     session,
@@ -426,6 +430,17 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     session.orchestrationHistoryRevision,
     session.currentSessionId ?? session.id,
     target,
+    session.conversationId &&
+      !session.replay &&
+      !replay &&
+      !unavailable &&
+      !resolving &&
+      readerPositionProject !== undefined
+      ? {
+          conversationId: session.conversationId,
+          project: readerPositionProject,
+        }
+      : undefined,
   );
   const retryHistory = useCallback(() => {
     invalidateSessionEventWindowCapabilityCache(apiBase);
@@ -444,6 +459,7 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
             reload: () => requestReplayHistory(session.id),
             // A replay's tape is read whole; there is no window to keep.
             setReaderPlace: serverWindow.setReaderPlace,
+            readerPositionKey: undefined,
             // A replay's tape is never painted from the reopen cache.
             revalidating: false,
           }
@@ -640,18 +656,17 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
         session.orchestrationTurnOpen) &&
       projectedOpenTurn,
   );
-  // The open turn renders from the projection, and the server says it is
-  // still executing: its calls with no outcome yet are in flight, not
-  // abandoned. Only this caller knows that, so it tells the projection —
-  // naming the turn by the SERVER's record (`conversationActivity.openTurn`),
-  // never by the window's own last turn: a window that ends inside some
-  // other unterminated turn must not have that turn's calls claimed live.
-  // Without the server's record, nothing is claimed.
   const serverOpenTurn = session.conversationActivity?.openTurn;
-  const liveOpenTurnThread =
-    openTurnProjected && serverOpenTurn ? serverOpenTurn.threadId : undefined;
-  const liveOpenTurnId =
-    openTurnProjected && serverOpenTurn ? serverOpenTurn.turnId : undefined;
+  // A reconnect can project an open turn before its activity record arrives.
+  // Only that record can attest that an individual call is running.
+  const liveOpenTurnId = openTurnProjected
+    ? (serverOpenTurn?.turnId ??
+      session.openTurnId ??
+      projectedOpenTurn?.turnId)
+    : undefined;
+  const runningTools = serverOpenTurn
+    ? session.conversationActivity?.runningTools
+    : undefined;
   const checkpointRevision = session.orchestrationHistoryRevision ?? 0;
 
   useEffect(() => {
@@ -844,12 +859,17 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
       {
         stableIds: true,
         markEndedTurns: true,
+        includesFirstTurn:
+          window.settled && !window.hasMore && !partialTurnStartEventIds?.size,
         ...(partialTurnStartEventIds ? { partialTurnStartEventIds } : {}),
-        ...(liveOpenTurnThread
+        ...(liveOpenTurnId
           ? {
               liveOpenTurn: {
-                threadId: liveOpenTurnThread,
+                threadId: projectedOpenThread,
                 turnId: liveOpenTurnId,
+                runningCallIds: new Set(
+                  runningTools?.map((tool) => tool.callId),
+                ),
               },
             }
           : {}),
@@ -1205,7 +1225,7 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     session.orchestrationStatus,
     session.orchestrationTurnOpen,
     openTurnProjected,
-    liveOpenTurnThread,
+    runningTools,
     liveOpenTurnId,
     session.status,
     session.conversationActivity,
@@ -1217,6 +1237,8 @@ export function useActiveChatTranscript(apiBase: string, session: ChatSession) {
     projectedOpenThread,
     projectedOpenTurn?.turnId,
     window.events,
+    window.hasMore,
+    window.settled,
     serverWindow.memoryContinuation,
     stitchedEvents,
     partialTurnStartEventIds,

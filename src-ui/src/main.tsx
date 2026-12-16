@@ -1,11 +1,11 @@
 import { useConnections } from '@kontourai/station-connect';
 import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer-share';
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
-import React, { lazy } from 'react';
+import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { afterHomeStartPaint } from './app-shell/after-home-paint';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
-import { CustomAppearanceBridge } from './components/CustomAppearanceBridge';
 import { LazyBoundary } from './components/LazyBoundary';
 import { SkeletonBlock } from './components/state';
 import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvider';
@@ -14,10 +14,15 @@ import { installPluginSharedRuntime } from './core/pluginSharedRuntime';
 import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
-import { installFoldGeometry } from './platform/fold/foldSources';
+import { hasTauriRuntime } from './platform/native';
+import { DesktopWindowShortcuts } from './platform/native/DesktopWindowShortcuts';
 import { NativeRelayEntryBoundary } from './platform/native/NativeRelayEntryBoundary';
 import { NativeRelayLinkIntake } from './platform/native/NativeRelayLinkIntake';
 import { NativeRendererMountCommit } from './platform/native/rendererLiveness';
+import {
+  WindowsCaption,
+  WindowsDesktopCaption,
+} from './platform/native/WindowsCaption';
 import { SharedAnswerBoundary } from './views/share/SharedAnswerBoundary';
 
 // Expose shared modules globally for dynamically loaded plugin bundles. This
@@ -33,9 +38,28 @@ installAndroidSafeArea();
 // The visible-viewport bottom inset, on the document element, so every fixed
 // surface reads one value instead of the one its own subtree happens to carry.
 installVisualViewportInset();
-// A foldable display's crease (iOS shell plugin, else CSS Viewport Segments),
-// published once for every layout that has to keep text off it.
-installFoldGeometry();
+// A flat browser can acquire a second segment without resizing. Load the
+// platform readers once, when the shell or a segmented window needs them.
+function startFoldReader() {
+  const viewport = (window as Window & { viewport?: { segments?: DOMRect[] } })
+    .viewport;
+  if (!hasTauriRuntime() && viewport?.segments?.length !== 2) return;
+  document.removeEventListener('DOMContentLoaded', startFoldReader);
+  window.removeEventListener('resize', startFoldReader);
+  document.removeEventListener('visibilitychange', startFoldReader);
+  folded.removeEventListener('change', startFoldReader);
+  void import('./platform/fold/foldSources')
+    .then(({ installFoldGeometry }) => installFoldGeometry())
+    .catch((error) => console.warn('Fold geometry unavailable', error));
+}
+const folded = window.matchMedia(
+  '(device-posture: folded), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2)',
+);
+document.addEventListener('DOMContentLoaded', startFoldReader, { once: true });
+window.addEventListener('resize', startFoldReader);
+document.addEventListener('visibilitychange', startFoldReader);
+folded.addEventListener('change', startFoldReader);
+startFoldReader();
 
 import App from './App';
 import { NativeConnectionStartup } from './components/NativeConnectionStartup';
@@ -53,7 +77,7 @@ import {
 import { InboxDismissUndo } from './components/chat-dock/inbox-dismissals';
 import { ConversationWorkStateProvider } from './components/chat-dock/useConversationWorkState';
 import { DeferredCapabilityBoundary } from './components/DeferredCapabilityBoundary';
-import { NotificationContainer } from './components/notifications/NotificationContainer';
+import { LazyNotificationContainer } from './components/notifications/LazyNotificationContainer';
 import { StartupHandoff } from './components/StartupHandoff';
 import { UndoableActionShortcut } from './components/undo/UndoableActionShortcut';
 import { ActiveChatsProvider } from './contexts/ActiveChatsContext';
@@ -91,7 +115,7 @@ import {
   bindColorThemeToSettings,
   renderWhenColorThemeSettled,
 } from './lib/color-theme-apply';
-import { applyCachedCustomAppearance } from './lib/custom-appearance/controller';
+import { shouldLoadCustomAppearanceBeforeRender } from './lib/custom-appearance/cache';
 import {
   deviceSettingsStore,
   resolveBootAccentColor,
@@ -111,6 +135,11 @@ import {
 } from './platform/PlatformProfileContext';
 import { PlatformSessionGate } from './platform/PlatformSessionGate';
 import './providers/context/index';
+
+const loadCustomAppearanceBridge = () =>
+  import('./components/CustomAppearanceBridge').then((module) => ({
+    default: module.CustomAppearanceBridge,
+  }));
 
 // Connection onboarding is mounted after the provider shell has booted. Keep
 // its recovery/pairing machinery out of the first-paint graph; the gate itself
@@ -138,40 +167,64 @@ const loadMobileConnectionStartup = async () => {
   };
 };
 
-// Voice providers subscribe through VoiceProviderContext, so they can load off
-// the startup bundle and notify the mounted tree when registration completes.
-void import('./providers/voice/index');
+// Only defer for the Home composer. A chat link can open over Home
+// without painting that composer, so it needs its providers on arrival.
+const registerVoice = () => void import('./providers/voice/index');
+const entryQuery = new URLSearchParams(window.location.search);
+if (
+  ['/', '/home'].includes(window.location.pathname) &&
+  !entryQuery.has('chat') &&
+  entryQuery.get('dock') !== 'open'
+) {
+  const timer = window.setTimeout(() => {
+    unsubscribe();
+    registerVoice();
+  }, 30000);
+  const unsubscribe = afterHomeStartPaint(() => {
+    window.clearTimeout(timer);
+    registerVoice();
+  });
+} else registerVoice();
 
-/**
- * The shared-answer permalink page (archive#1423) is lazy so none of it — nor
- * its CSS — lands in the entry chunk every operator loads. Only the one-line
- * predicate below is paid on first paint.
- */
-const SharedAnswerView = lazy(() =>
-  import('./views/share/SharedAnswerView').then((module) => ({
-    default: module.SharedAnswerView,
-  })),
-);
-
-// Registry discovery is non-blocking and its client bundle is only needed
-// after the shell has mounted. Keeping just its bootstrap lazy preserves the
-// shell's single mount while keeping registry diagnostics off first paint.
+// The recovery boundary mounts this bootstrap under the authority query
+// client only after plugin admission. Keep its client bundle off first paint.
 const loadPluginRegistryBootstrap = () =>
   import('./components/registry/PluginRegistryGate').then((module) => ({
     default: module.PluginRegistryBootstrap,
   }));
 
-/**
- * A share holder is not this Station's operator, so their page is mounted
- * ABOVE the whole provider tree rather than inside it.
- *
- * The share page stays outside the operator provider tree because a share
- * holder must not enter connection-recovery or operator chrome, and because
- * `PersistQueryClientProvider` writes fetched data into the browser's IndexedDB.
- * Mounting it inside would leave a persisted slice of someone else's Station
- * in a stranger's browser. The share page fetches once, holds nothing, and
- * stores nothing.
- */
+const loadShellBootBoundary = () =>
+  import('./app-shell/ShellBootBoundary').then((module) => ({
+    default: module.ShellBootBoundary,
+  }));
+
+function ShellRecovery({ children }: { children: React.ReactNode }) {
+  return (
+    <LazyBoundary
+      load={loadShellBootBoundary}
+      componentProps={{
+        children,
+        pluginBootstrap: (
+          <DeferredCapabilityBoundary
+            id="extension-registry"
+            failurePresentation="notification"
+            load={loadPluginRegistryBootstrap}
+            copy={{
+              failureTitle: EXTENSIONS_UNAVAILABLE_LABEL,
+              failure:
+                'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
+            }}
+          />
+        ),
+      }}
+      pending={<SkeletonBlock label="Loading Station" />}
+    />
+  );
+}
+
+// Account entry and shared answers both open outside operator recovery and
+// the persisted query cache. The reader keeps the answer in page memory and
+// checks access again when another share link opens in the same tab.
 const isAccountPath = ['/account', '/account/join', '/account/reset'].includes(
   window.location.pathname.replace(/\/$/, ''),
 );
@@ -242,15 +295,6 @@ const bootstrapQueryClient = new QueryClient({
   },
 });
 
-// Debug: Track all hash changes globally with more detail
-let lastHash = window.location.hash;
-window.addEventListener('hashchange', () => {
-  const newHash = window.location.hash;
-  if (newHash === '' && lastHash !== '') {
-  }
-  lastHash = newHash;
-});
-
 // Base resolution is the connect store's job: ApiBaseProvider seeds the
 // origin default (web) and folds any CLI `--base` / `window.__API_BASE__`
 // override into the store as an injected connection. StationCredentialBridge
@@ -304,9 +348,27 @@ bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 // this browser last applied, so a reload does not flash Station's look first.
 // CustomAppearanceBridge replaces it with the server's answer. Skipped in a
 // tab opened with ?appearance=safe. See lib/custom-appearance/controller.ts.
-applyCachedCustomAppearance();
+// A query can request safe mode even when this device has no cached appearance.
+const cachedCustomAppearanceReady = shouldLoadCustomAppearanceBeforeRender()
+  ? import('./lib/custom-appearance/controller').then(
+      (module) => module.applyCachedCustomAppearance(),
+      () => {},
+    )
+  : null;
 
 function renderApp(): void {
+  if (
+    hasTauriRuntime() &&
+    window.location.search === '?station-browser-preview-chrome'
+  ) {
+    ReactDOM.createRoot(document.getElementById('root')!).render(
+      <header className="windows-preview-titlebar" data-tauri-drag-region>
+        Station Browser Preview
+        <WindowsCaption />
+      </header>,
+    );
+    return;
+  }
   // A notification link loaded cold names its Station: hold its conversation
   // back from the URL until the opener knows which Station that is. A
   // navigation before then supersedes it.
@@ -317,41 +379,29 @@ function renderApp(): void {
     );
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
-    isAccountPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+    <React.StrictMode>
+      <StartupHandoff />
+      <NativeRendererMountCommit />
+      {isAccountPath ? (
         <LazyBoundary
           load={loadAccountEntry}
           componentProps={{ apiBase: window.location.origin }}
           pending={<SkeletonBlock label="Loading sign-in" />}
         />
-      </React.StrictMode>
-    ) : isSharedAnswerPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
-        {/* The boundary is eager (it must exist to catch the page's own chunk
-          failing to load) and carries no stylesheet, so the entry cost is a
-          few hundred bytes rather than the share page's CSS. */}
-        <SharedAnswerBoundary>
-          <SharedAnswerView />
-        </SharedAnswerBoundary>
-      </React.StrictMode>
-    ) : (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+      ) : isSharedAnswerPath ? (
+        <SharedAnswerBoundary />
+      ) : (
         <PlatformBootstrap>
-          <WebOfflineShell />
-          <NativeRelayLinkIntake>
-            <ClientOriginProfileBridge />
-            <ApiBaseProvider>
-              <NativeRelayEntryBoundary>
-                <OfflineReadingBoundary>
-                  <PlatformSessionGate apiBase={localUiApiBase}>
-                    <QueryClientProvider client={bootstrapQueryClient}>
-                      {/* COMPOSITION BOUNDARY (hosted connect-modal regression):
+          <KeyboardShortcutsProvider>
+            <WebOfflineShell />
+            <NativeRelayLinkIntake>
+              <ClientOriginProfileBridge />
+              <ApiBaseProvider>
+                <NativeRelayEntryBoundary>
+                  <OfflineReadingBoundary>
+                    <PlatformSessionGate apiBase={localUiApiBase}>
+                      <QueryClientProvider client={bootstrapQueryClient}>
+                        {/* COMPOSITION BOUNDARY (hosted connect-modal regression):
                   navigation, toasts, and the connection recovery shell are
                   STABLE across authority activation transitions.
                   `AuthorityQueryProvider` below replaces its entire
@@ -363,109 +413,104 @@ function renderApp(): void {
                   protected data stays fully quarantined per authority.
                   ScopedToastProvider clears live notices and callbacks when
                   the selected Station changes. */}
-                      <NavigationProvider>
-                        <ScopedToastProvider>
-                          <NativeConnectionStartup
-                            load={loadMobileConnectionStartup}
-                            nonMobileRecovery={
-                              <RecoveryQueryBoundary>
-                                <DeferredCapabilityBoundary
-                                  id="connection-recovery"
-                                  load={loadOnboardingGate}
-                                  copy={{
-                                    // The title renders as the banner's badge, which
-                                    // is uppercased and sits beside two-word badges —
-                                    // a sentence here reads as shouting. The full
-                                    // statement is the message below.
-                                    failureTitle: 'Recovery unavailable',
-                                    failure:
-                                      'Saved-Station recovery did not start. The workspace stays usable; reload to verify or restore saved Stations.',
-                                  }}
-                                />
-                              </RecoveryQueryBoundary>
-                            }
-                          >
-                            <AuthorityQueryProvider
-                              localUiApiBase={localUiApiBase}
+                        <NavigationProvider>
+                          <ScopedToastProvider>
+                            <NativeConnectionStartup
+                              load={loadMobileConnectionStartup}
+                              nonMobileRecovery={
+                                <RecoveryQueryBoundary>
+                                  <DeferredCapabilityBoundary
+                                    id="connection-recovery"
+                                    load={loadOnboardingGate}
+                                    copy={{
+                                      // The title renders as the banner's badge, which
+                                      // is uppercased and sits beside two-word badges —
+                                      // a sentence here reads as shouting. The full
+                                      // statement is the message below.
+                                      failureTitle: 'Recovery unavailable',
+                                      failure:
+                                        'Saved-Station recovery did not start. The workspace stays usable; reload to verify or restore saved Stations.',
+                                    }}
+                                  />
+                                </RecoveryQueryBoundary>
+                              }
                             >
-                              <TranscriptAppWorkspaceProvider>
-                                <AccountPreferencesProvider>
-                                  <ManagedPolicyProvider>
-                                    <SyntaxHighlighterProvider>
-                                      <AuthProvider>
-                                        {/* extension-registry stays in the protected
-                            query/auth boundary: PluginRegistryBootstrap
-                            invalidates ['layouts'] on the authority client
-                            and must never run against the observation
-                            bootstrap client. Navigation/toast read from
-                            the stable providers above. */}
-                                        <PermissionManager>
-                                          <KeyboardShortcutsProvider>
-                                            <ConversationsProvider>
-                                              <ActiveChatsProvider>
-                                                <VoiceProviderContext>
-                                                  <MessageContextContext>
-                                                    <AnalyticsProvider>
-                                                      <PreviewProvider>
-                                                        <LocaleProvider
-                                                          developmentLocale={
-                                                            developmentLocale
-                                                          }
-                                                        >
-                                                          <RegionModelProvider>
-                                                            <PaneRelationsProvider>
-                                                              <BrandingThemeBridge />
-                                                              <CustomAppearanceBridge />
-                                                              <WorkClaimsProvider>
-                                                                <ConversationWorkStateProvider>
-                                                                  <InboxDismissUndo>
-                                                                    <UndoableActionShortcut>
-                                                                      <App />
-                                                                    </UndoableActionShortcut>
-                                                                  </InboxDismissUndo>
-                                                                </ConversationWorkStateProvider>
-                                                              </WorkClaimsProvider>
-                                                            </PaneRelationsProvider>
-                                                          </RegionModelProvider>
-                                                          <NotificationContainer />
-                                                        </LocaleProvider>
-                                                      </PreviewProvider>
-                                                    </AnalyticsProvider>
-                                                  </MessageContextContext>
-                                                </VoiceProviderContext>
-                                              </ActiveChatsProvider>
-                                            </ConversationsProvider>
-                                          </KeyboardShortcutsProvider>
-                                        </PermissionManager>
-                                        <DeferredCapabilityBoundary
-                                          id="extension-registry"
-                                          failurePresentation="notification"
-                                          load={loadPluginRegistryBootstrap}
-                                          copy={{
-                                            failureTitle:
-                                              EXTENSIONS_UNAVAILABLE_LABEL,
-                                            failure:
-                                              'Station could not start the extension registry. Plugin-provided panes and capabilities remain unavailable until Station is reloaded.',
-                                          }}
-                                        />
-                                      </AuthProvider>
-                                    </SyntaxHighlighterProvider>
-                                  </ManagedPolicyProvider>
-                                </AccountPreferencesProvider>
-                              </TranscriptAppWorkspaceProvider>
-                            </AuthorityQueryProvider>
-                          </NativeConnectionStartup>
-                        </ScopedToastProvider>
-                      </NavigationProvider>
-                    </QueryClientProvider>
-                  </PlatformSessionGate>
-                </OfflineReadingBoundary>
-              </NativeRelayEntryBoundary>
-            </ApiBaseProvider>
-          </NativeRelayLinkIntake>
+                              <AuthorityQueryProvider
+                                localUiApiBase={localUiApiBase}
+                              >
+                                <TranscriptAppWorkspaceProvider>
+                                  <AccountPreferencesProvider>
+                                    <ManagedPolicyProvider>
+                                      <SyntaxHighlighterProvider>
+                                        <AuthProvider>
+                                          <ShellRecovery>
+                                            <PermissionManager>
+                                              <ConversationsProvider>
+                                                <ActiveChatsProvider>
+                                                  <VoiceProviderContext>
+                                                    <MessageContextContext>
+                                                      <AnalyticsProvider>
+                                                        <PreviewProvider>
+                                                          <LocaleProvider
+                                                            developmentLocale={
+                                                              developmentLocale
+                                                            }
+                                                          >
+                                                            <RegionModelProvider>
+                                                              <PaneRelationsProvider>
+                                                                <BrandingThemeBridge />
+                                                                <LazyBoundary
+                                                                  load={
+                                                                    loadCustomAppearanceBridge
+                                                                  }
+                                                                  componentProps={{}}
+                                                                  pending={null}
+                                                                  unavailable={() =>
+                                                                    null
+                                                                  }
+                                                                />
+                                                                <WorkClaimsProvider>
+                                                                  <ConversationWorkStateProvider>
+                                                                    <InboxDismissUndo>
+                                                                      <UndoableActionShortcut>
+                                                                        <App />
+                                                                      </UndoableActionShortcut>
+                                                                    </InboxDismissUndo>
+                                                                  </ConversationWorkStateProvider>
+                                                                </WorkClaimsProvider>
+                                                              </PaneRelationsProvider>
+                                                            </RegionModelProvider>
+                                                            <LazyNotificationContainer />
+                                                          </LocaleProvider>
+                                                        </PreviewProvider>
+                                                      </AnalyticsProvider>
+                                                    </MessageContextContext>
+                                                  </VoiceProviderContext>
+                                                </ActiveChatsProvider>
+                                              </ConversationsProvider>
+                                            </PermissionManager>
+                                          </ShellRecovery>
+                                        </AuthProvider>
+                                      </SyntaxHighlighterProvider>
+                                    </ManagedPolicyProvider>
+                                  </AccountPreferencesProvider>
+                                </TranscriptAppWorkspaceProvider>
+                              </AuthorityQueryProvider>
+                            </NativeConnectionStartup>
+                          </ScopedToastProvider>
+                        </NavigationProvider>
+                      </QueryClientProvider>
+                    </PlatformSessionGate>
+                  </OfflineReadingBoundary>
+                </NativeRelayEntryBoundary>
+              </ApiBaseProvider>
+            </NativeRelayLinkIntake>
+            <DesktopWindowShortcuts />
+          </KeyboardShortcutsProvider>
+          <WindowsDesktopCaption />
         </PlatformBootstrap>
-      </React.StrictMode>
-    ),
+      )}
+    </React.StrictMode>,
   );
 }
 
@@ -475,7 +520,8 @@ function renderApp(): void {
 // synchronously, as before. boot.ts awaits `rendered`, so a deferred render
 // that throws reaches the same "could not finish loading" recovery as a
 // failed module load (see renderWhenColorThemeSettled for what counts).
-export const rendered: Promise<void> = renderWhenColorThemeSettled(
-  document,
-  renderApp,
-);
+export const rendered: Promise<void> = cachedCustomAppearanceReady
+  ? cachedCustomAppearanceReady.then(() =>
+      renderWhenColorThemeSettled(document, renderApp),
+    )
+  : renderWhenColorThemeSettled(document, renderApp);

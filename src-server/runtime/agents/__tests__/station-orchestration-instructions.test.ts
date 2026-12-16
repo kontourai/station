@@ -81,6 +81,19 @@ function compose(c: StationInstructionCapabilities) {
   return r;
 }
 
+test.each(['claude', 'codex', 'acp', 'muse', 'other'] as const)(
+  '%s uses the same wait and parent handoff when the tools are available',
+  (harness) => {
+    const parent = compose(caps({ harness })).text;
+    expect(parent).toContain('watch_pull_request_status');
+    expect(parent).toContain('end your turn');
+    expect(parent).toContain('Do not poll');
+    const child = compose(caps({ harness, delegated: true })).text;
+    expect(child).toContain('The parent owns the wait');
+    expect(child).not.toContain('Do not poll or sleep');
+  },
+);
+
 describe('registry', () => {
   test('every tool-shaped name in the full text is a registered tool or pinned vocabulary', () => {
     const { text } = compose(caps());
@@ -342,15 +355,13 @@ describe('composition', () => {
     ).toEqual(['replies']);
   });
 
-  test('visual replies route through html_preview then html_render by default, with the Artifact refusal fallback', () => {
+  test('visual replies route through html_preview then html_render by default, with the preview refusal fallback', () => {
     const text = compose(caps()).text;
     // The default route for a chart or visual, before any Artifact skill.
+    expect(text).toContain('`html_preview`, then `html_render`');
+    // Preview failure still permits publication.
     expect(text).toContain(
-      'reach for `html_preview` then `html_render` by default',
-    );
-    // A refused Artifact tool must not strand the visual as a local file.
-    expect(text).toContain(
-      'On Artifact auth-token refusal, use `html_render` for the same page; no local-file-only result or server',
+      'If WebRTC or Artifact auth blocks preview, ensure `html_render` publishes it inline. Never substitute a file or local server',
     );
     // Neither line exists when the visual tools are not offered.
     const without = compose(

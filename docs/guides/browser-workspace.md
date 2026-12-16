@@ -27,7 +27,7 @@ Limits, refusal codes, network rules and evidence live in the
    pane, such as a phone, opens at that pane's size; otherwise it opens at
    1280 × 800.
 3. Use back, forward and reload beside the address bar. **New tab** opens
-   another session; closing a tab closes its session, and **Reopen tab**
+   another session; closing a tab asks before ending its session, and **Reopen tab**
    starts a new session at the last address.
 
 Links that open a new window appear as new tabs. A phone-sized viewport
@@ -61,6 +61,21 @@ Codex Agents get the same tools when the **Codex browser and device tools**
 Feature Preview is on. See
 [Agent tools and approvals](../reference/browser-and-devices.md#agent-authority-and-human-input)
 for the full rules.
+
+## Open a site on this device
+
+With **Native Project browser** enabled in **Settings → Advanced → Feature
+Previews**, open **More browser actions → Open site separately** in your
+own live session. Confirm the HTTPS site. The separate window starts at the
+site's home page. It leaves the shared page, sign-in and Agent controls alone.
+Other viewers cannot see what you do in this window.
+
+On macOS 14+, iOS 17+ and Windows with WebView2 101+, the device remembers
+cookies separately for each Station connection, Project, user and site.
+Close the separate window and choose **Clear local site data** from the
+same menu to sign out locally. Linux clears the temporary store on close.
+The option is unavailable on Android, the web, IP addresses and local hosts.
+Sites that require a redirect to another origin for sign-in may not work.
 
 ## Browser activity in a conversation
 
@@ -111,18 +126,30 @@ and limits. This preview does not automatically retain a per-turn screen
 replay. See the [implementation plan](../plans/browser-activity-inline.md)
 for the shared owners and promotion evidence.
 
+## Capture and inspect a page
+
+With **Browser artifacts** and [**Visual assistance**](visual-assistance.md)
+enabled, choose **Ask → Share live view** to talk while using the page.
+Use the microphone for dictation or the waveform for hands-free questions.
+Each question includes up to four recent pictures. Use **Pause** before
+entering private information. For a picture you can inspect before sending,
+choose **Ask → ⋯ → Review a snapshot**.
+
+Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
+**Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.
+If annotation or recording is not enabled, its setup action opens Feature
+previews; enable **Browser artifacts**, then return to the same session.
+
 ## The ⋯ menu
 
-Everything except tabs, navigation, the address bar and the driver chip is in
-**⋯**:
+The **⋯** menu holds the less frequent controls:
 
 | Group | Items |
 | --- | --- |
-| Capture | **Screenshot** (Mod+Shift+S), **Annotate**, **Record** |
 | View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Match this pane** or a preset), **Rotate viewport** |
 | Inspect | **Console**, **Network** |
-| Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…** |
-| (last, on its own) | **Close session** |
+| Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…**, **Close view** |
+| (last, on its own) | **End for everyone** |
 
 Some items need a Feature Preview in **Settings → Advanced → Feature
 previews**: **Annotate**, **Record** and **Network** need **Browser
@@ -141,9 +168,15 @@ view without zooming the page. See
 
 - **Screenshot** saves or copies a PNG of the visible page, or attaches it to
   the active chat.
-- **Annotate** lets you select an element or draw boxes and marks, then
-  attach an image and a JSON description to the chat. Attaching shares what
-  is on the page.
+- **Annotate** lets you select an element or draw on the page. With
+  [Draft references](../user/html-replies.md#draft-references) on, you can
+  add a note in **What should change?** once you select or mark part of the
+  page. Choose **Attach** to add the image and a JSON description, including
+  your note, to the chat. Review the images and page data before sending.
+- If the chat accepts images only, Station adds the capture description and
+  any note as labeled data after your existing draft. If the combined text
+  exceeds the saved-draft limit, nothing is attached. Save the image or use
+  a chat that accepts files.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.
 - **Console** and **Network** show what the current page logged and
@@ -161,7 +194,7 @@ cover storage and limits.
 
 ## Record a Task walkthrough
 
-Choose **⋯ → Record**, then **Stop recording**. If the chat is a Task's lead
+Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
 `browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.
@@ -184,10 +217,14 @@ automatically. Agents cannot answer a dialog that is waiting for you.
 
 ## Close or reopen a session
 
-Hiding or closing the pane does not stop the page; an Agent may keep working.
-Choose **⋯ → Close session** to stop it. If the browser or Station
-restarts, the session shows **needs reopen**; reopening starts a fresh browser
-for it.
+Choose **⋯ → Close view** to go back to the session list. The page keeps
+running, so other viewers and Agents can continue. In the chat floater,
+**×** dismisses the view.
+
+To stop the page, choose **⋯ → End for everyone** or **End** on the floater.
+Closing a Browser tab also asks you to confirm. Unsaved changes can be lost.
+If the browser or Station restarts, **needs reopen** means opening the page
+will start a fresh browser.
 
 A session can also be closed elsewhere, for example by an Agent closing the page
 it opened. The pane then keeps its tab, dimmed with its address bar, and says
@@ -203,16 +240,36 @@ start`). The sandbox case below has its own message and a **How to fix** link.
 
 ### No usable sandbox on Linux
 
-The pane says the Station's Linux host blocks the browser sandbox. Chromium
-needs unprivileged user namespaces for its sandbox, and Ubuntu 23.10 and later
-refuse them through AppArmor (`kernel.apparmor_restrict_unprivileged_userns =
-1`). Chromium then exits at launch with `FATAL ... No usable sandbox!`, and
-Station's log records it as `browser: Chromium could not start`. Station does
-not run Chromium without its sandbox.
+Chromium can exit with `No usable sandbox!` when host policy blocks its
+sandbox. On recent Ubuntu installations, AppArmor can restrict unprivileged
+user namespaces for executables without an applicable profile. Check on the
+machine that runs Station. Installing a browser on a phone or another client
+has no effect on the Station host.
 
-Fix it on the Station machine, not the device you view from. Allow user
-namespaces for the browser Station downloads with an AppArmor profile at
-`/etc/apparmor.d/station-chromium`:
+Choose the option that fits the host:
+
+- **System browser.** On Ubuntu, start with an administrator-managed Chrome,
+  Edge or Chromium installation whose sandbox is supported by the host.
+  Station looks for these browsers on its Linux process's `PATH` and prefers
+  an installed browser to its own download. Restart Station if you change
+  the service's `PATH`, then open a page in the Browser pane to verify launch.
+- **Station-managed Chromium.** Approve the download from the Browser pane.
+  If AppArmor refuses user namespaces for that executable, the host
+  administrator can grant them with a profile scoped to that Chromium path.
+- **Managed container or restricted host.** A container or managed service
+  can deny namespaces independently of AppArmor. In that case, run Station
+  on a host or VM that supports sandboxed Chromium, or ask the host
+  administrator to qualify a compatible configuration.
+
+Before applying an AppArmor profile, check whether the Ubuntu restriction is
+enabled with `sysctl kernel.apparmor_restrict_unprivileged_userns`. A value of
+`1` indicates that the restriction is enabled. Check the host's kernel
+journal for an AppArmor denial from the Chromium launch. A shell
+`unshare --user --map-root-user true` probe checks the shell's policy only.
+Chromium can have a different executable profile.
+
+For the default Station download locations, the administrator can save this
+profile at `/etc/apparmor.d/station-chromium`:
 
 ```text
 abi <abi/5.0>,
@@ -225,9 +282,14 @@ profile station-chromium @{HOME}/.station/{,instances/*/}browser/chromium/*/chro
 }
 ```
 
-Load it with `sudo apparmor_parser -r /etc/apparmor.d/station-chromium`, then
-open the page again. The path globs match every Station instance and Chromium
-version, so the profile survives browser updates. `@{HOME}` is AppArmor's
-home-directory variable; if your Station home is not `.station` in a home
-directory, change the path to match. Prefer this over turning the restriction
-off for the whole machine.
+For a custom Station home, replace the attachment path with the executable
+path for that home. Keep the profile scoped to the browser executable.
+The default pattern covers Station instances and Chromium updates under
+`@{HOME}/.station`.
+
+Validate the file with
+`sudo apparmor_parser -Q -K /etc/apparmor.d/station-chromium`. Then load it with
+`sudo apparmor_parser -r /etc/apparmor.d/station-chromium` and open a page from
+the Browser pane. A page opening in Station verifies the actual launch path.
+The executable profile preserves the system-wide restriction and Chromium's
+own sandbox.

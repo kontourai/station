@@ -1,0 +1,7 @@
+{
+  "revision": "59c67719e0ff23b167f1b92d0a46adb5ffc1fd63",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Added a paragraph that listing engines never starts them; read the surrounding Add an engine, adoption and Home found-engines text, which already says detection is a PATH observation and stays accurate.","inputs":["docs/guides/connections.md","src-server/providers/adapters/acp-adapter.ts","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/routes/connections/app-home.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/connections/connection-service-helpers.ts"]}
+  ]
+}

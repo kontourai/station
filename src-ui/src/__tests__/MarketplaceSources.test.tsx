@@ -446,7 +446,9 @@ test('default sources have unique labels that do not differ only by punctuation,
       enabled: true,
       status: 'ready',
     });
-  render(<MarketplaceSources selected="all" onSelect={select} />);
+  const { rerender } = render(
+    <MarketplaceSources selected="all" onSelect={select} />,
+  );
   const options = within(screen.getByLabelText('Source'))
     .getAllByRole('option')
     .map((option) => option.textContent ?? '');
@@ -462,6 +464,24 @@ test('default sources have unique labels that do not differ only by punctuation,
   expect(options.some((option) => option.includes('someone'))).toBe(false);
   const keys = labels.map((label) => labelKey(label.split(' — ')[0]!));
   expect(new Set(keys).size).toBe(keys.length);
+
+  rerender(
+    <MarketplaceSources
+      selected="all"
+      onSelect={select}
+      pathsInOptions={false}
+    />,
+  );
+  const local = screen.getByRole('option', { name: 'Claude skills · user' });
+  expect(local.title).toBe('~/.claude/.agents/skills');
+  expect(
+    screen.getByRole('option', { name: 'Community (disabled)' }).title,
+  ).toBe('/catalog');
+  expect(
+    screen.getByRole('option', {
+      name: 'anthropics/skills (default) — github.com/anthropics/skills/skills @ main',
+    }).title,
+  ).toBe('');
 });
 
 test('sources a person named alike are told apart by more than punctuation', () => {
@@ -564,15 +584,17 @@ test('a default catalog shows its last count, or that it has not been scanned', 
   expect(card('Unscanned defaults').textContent).toContain('Not scanned yet');
 });
 
-test('trust, status and counts use the shared tone badges', () => {
+test('trust, status and counts use the shared state chip', () => {
   extraSources.push(exampleSource);
   render(<MarketplaceSources selected="all" onSelect={select} />);
   const card = screen
     .getByText('example-org/example-skills-and-plugin', { selector: 'strong' })
     .closest('article') as HTMLElement;
   const badge = (text: string) => within(card).getByText(text);
-  expect(badge('Unverified').className).toBe('badge tone-caution');
-  expect(badge('ready').className).toBe('badge tone-positive');
-  expect(badge('1 skill').className).toBe('badge tone-active');
-  expect(badge('1 plugin').className).toBe('badge tone-neutral');
+  expect(badge('Unverified').className).toBe(
+    'status-pill status-pill--caution',
+  );
+  expect(badge('ready').className).toBe('status-pill status-pill--positive');
+  expect(badge('1 skill').className).toBe('status-pill status-pill--active');
+  expect(badge('1 plugin').className).toBe('status-pill status-pill--neutral');
 });

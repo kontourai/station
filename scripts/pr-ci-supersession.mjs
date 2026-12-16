@@ -46,11 +46,15 @@ const SOURCE_JOBS = new Set([
   'merge-integration-full-regression',
   'fast-checks',
   'Publish source admission / reconcile',
+  'Cold Home first paint',
   'Merge-queue regression',
   'full-regression',
   'manual-completion-diagnostics',
   `fast-checks shard \${{ matrix.shard }}`,
 ]);
+// GitHub's expanded matrix job names. A plan above 1,600 files runs up to
+// sixteen legs (#5829); a name outside 1-16 is not a shard.
+const FAST_CHECKS_SHARD_JOB = /^fast-checks shard (?:[1-9]|1[0-6])$/;
 const CORE_JOBS = [
   'fast-checks plan',
   'fast-checks statics',
@@ -200,12 +204,13 @@ function qualifiedOptionalTail(jobs, run) {
     )
   )
     return false;
-  // The bounded queue topology omits this old job. If a legacy run has it,
-  // it must still be completed/skipped: an executed corpus is not optional.
+  // Old and current runs have different queue-only jobs. Neither may
+  // have executed or still be live on a PR whose tail we retire.
   if (
     jobs.some(
       (job) =>
-        job.name === 'merge-integration-full-regression' &&
+        (job.name === 'merge-integration-full-regression' ||
+          job.name === 'Cold Home first paint') &&
         (job.status !== 'completed' || job.conclusion !== 'skipped'),
     )
   )
@@ -246,10 +251,7 @@ function qualifiedOptionalTail(jobs, run) {
             'stale',
           ].includes(job.conclusion)
         : LIVE_RUN_STATES.has(job.status) && job.conclusion === null;
-    if (
-      !SOURCE_JOBS.has(job.name) &&
-      !/^fast-checks shard [1-4]$/.test(job.name)
-    )
+    if (!SOURCE_JOBS.has(job.name) && !FAST_CHECKS_SHARD_JOB.test(job.name))
       return false;
     return (
       job.status === 'completed' &&

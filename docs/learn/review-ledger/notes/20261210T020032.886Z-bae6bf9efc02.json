@@ -1,0 +1,9 @@
+{
+  "revision": "11c2da4cff66b3ba94cc582f2776644563afdb67",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked after the event-table own-key check changed implementation (no lint suppression) with the same result for every key; no exported name, shape or documented behavior changed.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked after the event-table own-key check changed implementation (no lint suppression) with the same result for every key; no exported name, shape or documented behavior changed.","inputs":["packages/contracts/src/automation.ts"]}
+  ]
+}

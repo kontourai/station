@@ -151,6 +151,7 @@ const appearanceHook = (id: string) =>
 
 function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
   return {
+    canSendLiveImages: false,
     quotes: [],
     quotedDraftText: '',
     removeQuote: vi.fn(),
@@ -158,6 +159,8 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     input: '',
     attachments: [],
     attachmentError: null,
+    refusedAttachments: [],
+    dismissRefusedAttachment: vi.fn(),
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,

@@ -1,0 +1,27 @@
+{
+  "path": "docs/user/whats-new.md",
+
+  "kind": "generated",
+
+  "state": "source-reviewed",
+
+  "summary": "Public release summary generated from the deploy ledger. The latest eight eligible slices group channels with matching commits and changes.",
+
+  "limits": "A validated projection establishes consistency with the ledger. It cannot prove publication, delivery, release history completeness or the accuracy of individual summaries.",
+
+  "sources": [
+    "docs/reference/deploy-ledger.json",
+
+    "scripts/deploy-ledger.mjs",
+
+    "scripts/lib/documentation-review.mjs",
+
+    "scripts/whats-new-page.mjs",
+
+    "scripts/lib/deploy-ledger-commit.mjs"
+  ],
+
+  "checks": [
+    "Compared the Nightly channel entries with the generated page, checked docs:whats-new:check and exercised the renderer, drift refusal and commit-back fixtures."
+  ]
+}

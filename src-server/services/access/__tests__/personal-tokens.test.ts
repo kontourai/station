@@ -58,6 +58,7 @@ function pairCasey(pairing: DevicePairingService) {
       principalId: humanPrincipal('tailscale-serve', 'casey', 'casey').id,
       kind: 'verified-ingress',
     },
+    { matchNumber: request.matchNumber, mayDeny: true },
   );
   return pairing.exchange({
     offerId: offer.offerId,

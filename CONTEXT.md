@@ -21,7 +21,7 @@ with its own persisted event history. Direct chat does not silently create a
 Task. A **turn** is one interaction within a Session.
 
 An **Agent** is the identity selected for the work; its **engine** executes
-it. Station's engine uses a Model connection. External engines such as Claude
+it. Station's engine uses a provider. External engines such as Claude
 Code, Codex, Muse, and compatible custom CLIs own their agent loop. ACP is a
 transport to some external engines, not another Agent category.
 

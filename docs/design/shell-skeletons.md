@@ -32,18 +32,18 @@ these two — there is no third shape.
 - **Shape:** a searchable left item list + a right detail pane. Already wires the S3 state
   primitives (`Empty`/`SkeletonList` slots) internally — a port that adopts `SplitPaneLayout`
   inherits loading/empty/error handling for free instead of re-implementing it.
-- **Proven reference instances (shipping today):** `src-ui/src/views/ProviderSettingsView.tsx`
-  and `src-ui/src/views/AgentConnectionView.tsx` render `<SplitPaneLayout>` directly as their
-  list+detail shell. The former tool-management view was deleted and has no live UI consumer;
-  its server routes remain live (no CLI equivalent exists for agent-tools
-  management — see archive#2693).
+- **Proven reference instance (shipping today):** `src-ui/src/views/AgentsView.tsx`
+  renders `<SplitPaneLayout>` directly as its list+detail shell. Neither Providers nor Engines does
+  any more: Providers is a flow page whose rows open each provider's own page, and Engines is the
+  grouped list in `src-ui/src/views/engines/EnginesPage.tsx`, where each engine's page is its own
+  route in `src-ui/src/views/AgentConnectionView.tsx`. Tool servers also use a
+  full-width flow frame for the list and each server's detail route.
 - **Also present, nested:** `src-ui/src/views/SkillsView.tsx` renders a `<SplitPaneLayout>` for
   its skills list *inside* an outer `.page--full` root wrapper (see §1.2) — the two skeletons are
   not mutually exclusive at different DOM levels; a page-layout root can host a `SplitPaneLayout`
-  as its primary content when the page itself needs chrome (e.g. `GuidanceTabs`) above the
-  list+detail pane. For the purposes of the six-view mapping in §3, each named view's *governing*
-  skeleton is judged by the shape of its primary content, not by which root CSS class technically
-  wraps it.
+  as its primary content when the page itself needs chrome above the list+detail
+  pane. Skills puts its tabs in the page-frame body inset. The six-view
+  mapping in §3 follows the shape of each view's primary content.
 
 ### 1.2 `page-layout.css` + `DetailHeader` family — single-page
 
@@ -204,14 +204,11 @@ The rule now:
   `flush` + `body: 'fill'` (the shared `SPLIT_PANE` spec, and only it) gives a rail beside a detail
   pane, any other spec gives `SkeletonBlock`, and a route with no frame keeps the unshaped
   `SkeletonList` because nothing has named an arriving page.
-  Three facts the frame cannot supply are read through the SAME function the arriving view reads
-  them with, never a second copy: the **Guidance tab** (`views/guidance-tab.ts` — its Commands tab
-  is a single-column list under the same `SPLIT_PANE` spec that makes Skills a pane),
-  the **list/detail breakpoint** (`useStackedListDetail`, because below it a split pane shows one
-  side and opens on the detail whenever the route names a record; it is narrower than the phone
-  breakpoint, so a foldable open in portrait shows both), and the pane's **persisted collapse**
-  (`split-pane-metrics.ts`, whose pane ids are declared once and imported by both the view that
-  mounts the pane and the placeholder). Getting the last one wrong is a 252 px jump.
+  The placeholder uses the shared **list/detail breakpoint** (`useStackedListDetail`).
+  Below that breakpoint, a route that names a selected record opens on the detail.
+  For Agents it also reads the pane's **persisted collapse** from `split-pane-metrics.ts`
+  using the same pane id as the arriving view. Skills uses the split-pane frame,
+  with Your skills and Browse tabs above the content and commands as a list filter.
   There is no timer and no cap on the departing body. React shows a Suspense fallback — hiding the
   boundary's previous children with `display: none` — when an **urgent** update suspends, and
   Station's navigation is urgent (`App.tsx` calls a plain `setCurrentView` for clicks and
@@ -278,6 +275,8 @@ Knowledge, reasoning from a surveyed knowledge-browser tree+reader pattern. This
 - It would also require touching `ConnectionsHub.tsx` (since removed; the list this view is
   reached from) to wire a new selectable-item affordance — `ConnectionsHub.tsx` is explicitly out
   of scope for this PR (its own separate archive#193 port, mapping row 5 above).
+
+Later amendment (first-release slice 2.17): the view is now one status page inside the Customize frame, using the shared columns, facts and Advanced disclosure; the two fixed cards described above are gone, and the single-page reasoning below still holds.
 
 This is recorded here as an **explicit, evidence-backed deviation**, not a silent scope change —
 flag it at PR review. If a reviewer disagrees, the fallback is a follow-up slice that revisits
@@ -358,8 +357,7 @@ happen rather than after the fact.
 
 ### Add engine flow
 
-The Engines collection uses `SplitPaneLayout`. **Add engine** leaves that
-collection for a narrow flow page: choose an engine, complete setup, then
-return to the collection with the new engine selected. Both the plain
-`/customize/engines/new` route and engine-specific setup links use this frame.
-The collection rail and its Add action stay on the collection page.
+The Engines collection is a grouped list page, not a split pane. **Add engine**
+leaves it for a narrow flow page: choose an engine, complete setup, then go to the
+new engine's page. Both the plain `/customize/engines/new` route and
+engine-specific setup links use this frame. The Add action stays on the list page.

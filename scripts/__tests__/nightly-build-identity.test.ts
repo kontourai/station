@@ -1,8 +1,8 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gt } from 'semver';
 import { describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs';
 import {
   allocateFromEnvironment,
   githubOutputWithDate,
@@ -24,9 +24,12 @@ import {
   nightlyVersionCode,
   parseNightlyRebuildIndex,
   parseNightlyVersionCodeReservations,
+  writeCliNightlyVersion,
   writeNightlyConfig,
   writeNightlyDesktopConfig,
 } from '../lib/nightly-build-identity.mjs';
+
+const makeTempDir = trackTempDirs();
 
 /**
  * The workflow that consumes this cannot run yet (station#2211), so this is
@@ -389,7 +392,7 @@ describe('the tauri config overlay', () => {
   });
 
   it('writes an ephemeral overlay when the GitHub output sink is omitted', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'station-nightly-identity-'));
+    const directory = makeTempDir('station-nightly-identity-');
     const output = join(directory, 'tauri.nightly.version.json');
     const config = writeNightlyConfig({
       packageJsonPath: frozenPackageJson(),
@@ -422,10 +425,7 @@ describe('the tauri config overlay', () => {
 function frozenPackageJson(): string {
   // Its own directory: the callers assert the exact contents of the output
   // directory, so the fixture must not land there.
-  const path = join(
-    mkdtempSync(join(tmpdir(), 'station-nightly-package-')),
-    'package.json',
-  );
+  const path = join(makeTempDir('station-nightly-package-'), 'package.json');
   writeFileSync(path, JSON.stringify({ version: '0.1.2' }));
   return path;
 }
@@ -512,9 +512,7 @@ describe('the desktop tauri config overlay (station#575)', () => {
   });
 
   it('writes an ephemeral desktop overlay from the stable checked-in authority', () => {
-    const directory = mkdtempSync(
-      join(tmpdir(), 'station-nightly-desktop-identity-'),
-    );
+    const directory = makeTempDir('station-nightly-desktop-identity-');
     const output = join(directory, 'tauri.nightly-desktop.conf.json');
     const githubOutput = join(directory, 'github-output');
     const config = writeNightlyDesktopConfig({
@@ -1002,7 +1000,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
     // that never happened — and desktop has no rebuild input to recover
     // with, so a hand-deleted tag would be the only fix.
     const publish = desktopReleasePath.indexOf(
-      'name: Upload both desktops, then publish latest.json last',
+      'name: Upload all desktop packages, then publish latest.json last',
     );
     const advance = desktopReleasePath.indexOf(
       'name: Record only a reported-success macOS provider state',
@@ -1018,7 +1016,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
   it('refuses draft and unbootstrapped rolling releases rather than asking GITHUB_TOKEN to create a workflow-changing ref', () => {
     const publish = desktopReleasePath.slice(
       desktopReleasePath.indexOf(
-        'name: Upload both desktops, then publish latest.json last',
+        'name: Upload all desktop packages, then publish latest.json last',
       ),
       desktopReleasePath.indexOf(
         'name: Record only a reported-success macOS provider state',
@@ -1035,7 +1033,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
   it('delegates desktop uploads to the manifest-last publisher (station#575 MED-3)', () => {
     const publish = desktopReleasePath.slice(
       desktopReleasePath.indexOf(
-        'name: Upload both desktops, then publish latest.json last',
+        'name: Upload all desktop packages, then publish latest.json last',
       ),
       desktopReleasePath.indexOf(
         'name: Record only a reported-success macOS provider state',
@@ -1072,7 +1070,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
     );
     const publish = desktopReleasePath.slice(
       desktopReleasePath.indexOf(
-        'name: Upload both desktops, then publish latest.json last',
+        'name: Upload all desktop packages, then publish latest.json last',
       ),
       desktopReleasePath.indexOf(
         'name: Record only a reported-success macOS provider state',
@@ -1080,6 +1078,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
     );
     expect(publish).toContain('scripts/publish-nightly-desktop.mjs');
     expect(desktopReleasePath).toContain('cohort/windows-stage-receipt.json');
+    expect(desktopReleasePath).toContain('cohort/linux-stage-receipt.json');
   });
 
   it('verifies the nightly product name and bundle id on the notarized app (station#575 L6)', () => {
@@ -1123,7 +1122,7 @@ describe('the desktop nightly job keeps the same promises (station#575)', () => 
 
   it('records the desktop ship in the deploy ledger after publish, at the decided SHA', () => {
     const publish = desktopReleasePath.indexOf(
-      'name: Upload both desktops, then publish latest.json last',
+      'name: Upload all desktop packages, then publish latest.json last',
     );
     const ledger = desktopReleasePath.indexOf(
       'name: Record durable completion only after the verified final receipt',
@@ -1180,18 +1179,9 @@ describe('CLI publications do not collide within a UTC day', () => {
   );
 });
 
-describe('writeCliNightlyVersion (nightly CLI identity without npm version)', async () => {
-  const { writeCliNightlyVersion } = await import(
-    '../lib/nightly-build-identity.mjs'
-  );
-  const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
+describe('writeCliNightlyVersion (nightly CLI identity without npm version)', () => {
   const manifestWith = (text: string) => {
-    const path = join(
-      mkdtempSync(join(tmpdir(), 'station-cli-version-')),
-      'package.json',
-    );
+    const path = join(makeTempDir('station-cli-version-'), 'package.json');
     writeFileSync(path, text);
     return path;
   };

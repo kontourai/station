@@ -1,0 +1,7 @@
+{
+  "revision": "6aa60a98801e5203a095e527fa900a8a829449e3",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added the chat-station-tools Feature Preview row (effect, cost and risk), checked against the implementation: Agent-wide change, person-owned live add, soft warning, other engines in new chats.","inputs":["docs/user/settings.md"]}
+  ]
+}

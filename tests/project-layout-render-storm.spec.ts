@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
 import {
-  dismissSetupLauncher,
   seedActiveChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
@@ -49,9 +48,17 @@ const CHAT = {
  * product instance answering, and a command POST arriving mid-sample would be
  * a mutation this spec did not cause.
  */
-async function stubOrchestrationCommands(
+async function seedRenderStormRoutes(
   page: import('@playwright/test').Page,
 ): Promise<void> {
+  await page.route('**/api/coding/files?**', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: [{ name: 'app.ts', path: 'app.ts', type: 'file' }],
+      },
+    }),
+  );
   await page.route('**/api/orchestration/commands', (route) =>
     route.fulfill({
       status: 200,
@@ -89,19 +96,20 @@ test.describe('Project layout render storm', () => {
   test.beforeEach(async ({ page }) => {
     await seedActiveChats(page, [CHAT]);
     await seedOrchestrationRoutes(page);
-    await stubOrchestrationCommands(page);
+    await seedRenderStormRoutes(page);
   });
 
   test('the settled project-layout route stops rendering', async ({ page }) => {
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await dismissSetupLauncher(page);
 
     // The detector only means something if the surface it detects is mounted:
     // the Files drill-in (its file tree below), with the conversation kept mounted
     // (hidden) on the Chat page beside it (#928 coding stack).
     await selectCodingPane(page, 'Files');
     await expect(page.locator('#chat-workspace-pane')).toHaveCount(1);
-    await expect(page.locator('.file-tree-panel__search-input')).toHaveCount(1);
+    await expect(
+      page.getByRole('searchbox', { name: 'Filter files', exact: true }),
+    ).toHaveCount(1);
 
     const records = await sampleSteadyStateMutations(page);
     console.log(
@@ -120,24 +128,18 @@ test.describe('Project layout render storm', () => {
     try {
       await seedActiveChats(page, [CHAT]);
       await seedOrchestrationRoutes(page);
-      await stubOrchestrationCommands(page);
+      await seedRenderStormRoutes(page);
       await page.goto('/projects/dev/layouts/code?chat=conv-1');
-      await dismissSetupLauncher(page);
 
-      // A phone lands on the Chat page, which is its maximized dock; the
-      // detector samples a drilled-in pane, as the desktop case does. Collapse
-      // is the dock header's own control since #3144 (Chat actions keeps only
-      // Full screen / Exit full screen); it rides the same collapsed snap.
-      const dock = page.locator('#chat-dock');
-      await expect(dock).toHaveClass(/is-maximized/, { timeout: 20_000 });
-      await page
-        .getByTestId('chat-dock-mobile-header')
-        .getByRole('button', { name: 'Collapse chat' })
-        .click();
-      await expect(dock).not.toHaveClass(/is-maximized/);
+      // The phone Coding workspace opens on Chat, then drills into Files.
+      const chat = page
+        .getByRole('main')
+        .getByRole('region', { name: 'Chat dock', exact: true });
+      await expect(chat).toBeVisible({ timeout: 20_000 });
       await selectCodingPane(page, 'Files');
+      await expect(chat).toBeHidden();
       await expect(
-        page.locator('.file-tree-panel__search-input'),
+        page.getByRole('searchbox', { name: 'Filter files', exact: true }),
       ).toBeVisible();
 
       const records = await sampleSteadyStateMutations(page);

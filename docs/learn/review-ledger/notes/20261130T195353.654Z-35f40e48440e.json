@@ -1,0 +1,7 @@
+{
+  "revision": "59c67719e0ff23b167f1b92d0a46adb5ffc1fd63",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added a paragraph to the ConnectionInspector section saying inspection detects an engine without starting it unless it is added and turned on; checked it against the changed inspector, service, status route, app-home and boot code, and the surrounding text on boot-time exclusion of discovery, which stays accurate.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

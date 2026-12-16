@@ -1,0 +1,21 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Slice 1.10b: Claude Code and Codex rows carry an install recipe only when a completed lookup found the program missing and the managed policy allows it. Searched every citing page for claims about the install field on status rows; the guides and references that make them (acp.md, connections.md, api.md, contracts.md) were edited or read and match.","inputs":["src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

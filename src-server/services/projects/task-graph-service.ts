@@ -142,17 +142,26 @@ import {
   validTaskIdentity,
 } from './task-relationship-state.js';
 import {
+  assertTransferFences,
+  type TaskTransferFence,
+  type TaskTransferRequest,
+  transferTaskGraph,
+  validTransferFences,
+} from './task-transfer-fence.js';
+import {
   type TaskWorktreeEntry,
   type TaskWorktreeKeptReason,
   TaskWorktreeStore,
 } from './task-worktree-store.js';
 import {
   defaultTaskWorktreePath,
+  WorktreePreparationError,
   WorktreeProvisioningService,
   type WorktreeTerminalState,
 } from './worktree-provisioning-service.js';
 
 interface TaskGraphStoreData {
+  transferFences?: TaskTransferFence[];
   tasks: PersistedTaskRecord[];
   workChats: TaskWorkChatRecord[];
   relationshipReceipts: TaskRelationshipReceipt[];
@@ -298,7 +307,12 @@ type TaskDispatchOrchestration = Pick<
   OrchestrationService,
   'dispatch' | 'seedSessionRecord'
 > &
-  Partial<Pick<OrchestrationService, 'claimTaskDispatchBoundary'>>;
+  Partial<
+    Pick<
+      OrchestrationService,
+      'claimTaskDispatchBoundary' | 'getProviderAdapter'
+    >
+  >;
 
 interface TaskGraphServiceDeps {
   orchestrationService?: TaskDispatchOrchestration;
@@ -719,6 +733,7 @@ const DISPATCH_RESERVATION_LEASE_MS = 5 * 60 * 1000;
 const TASK_GRAPH_ROOT_KEYS = ['tasks', 'links', 'dispatches'] as const;
 const TASK_GRAPH_ROOT_ALLOWED_KEYS = [
   ...TASK_GRAPH_ROOT_KEYS,
+  'transferFences',
   'workChats',
   'relationshipReceipts',
   'answerNarrativePins',
@@ -1861,7 +1876,7 @@ function validateTaskGraphStoreData(
   }
   if (problems.length > 0)
     throw new TaskGraphStoreShapeError(filePath, problems);
-  return {
+  const graph = {
     ...(value as unknown as Omit<
       TaskGraphStoreData,
       | 'answerNarrativePins'
@@ -1876,6 +1891,11 @@ function validateTaskGraphStoreData(
     declaredPullRequestKeepTombstones:
       tombstones as PersistedDeclaredPullRequestKeepTombstone[],
   };
+  if (!validTransferFences(graph))
+    throw new TaskGraphStoreShapeError(filePath, [
+      'Invalid Task transfer fence',
+    ]);
+  return graph;
 }
 
 /**
@@ -2221,6 +2241,34 @@ export class TaskGraphService {
     return changed ? { ...data, tasks } : data;
   }
 
+  async transferRoom<T extends { kind: string }>(
+    input: TaskTransferRequest,
+    run: (identity: {
+      taskCreatedAt: string;
+      taskDigest: string;
+    }) => Promise<T>,
+  ) {
+    const release = await this.acquireMutationLock(
+      `${this.storePath}.mutation`,
+    );
+    try {
+      this.readCache = undefined;
+      const data = structuredClone(this.loadStore());
+      return await transferTaskGraph(
+        data,
+        input,
+        () => {
+          validateTaskGraphStoreData(data, this.storePath);
+          this.store.write(data);
+          this.readCache = undefined;
+        },
+        run,
+      );
+    } finally {
+      await release();
+    }
+  }
+
   /**
    * Runs an authoritative transition against a newly read document while the
    * cross-process lock is held. The lock surrounds the read as well as the
@@ -2240,6 +2288,7 @@ export class TaskGraphService {
       this.readCache = undefined;
       const data = this.reconcileExpiredDispatchReservations(this.loadStore());
       const next = transition(structuredClone(data));
+      assertTransferFences(data, next.data);
       validateTaskGraphStoreData(next.data, this.storePath);
       if (!hasTaskResumeFormat(data) && hasTaskResumeFormat(next.data))
         this.retainPreResumeSnapshot();
@@ -2294,6 +2343,18 @@ export class TaskGraphService {
     return tasks
       .filter((task) => !projectId || task.projectId === projectId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /** One validated read. The caller must authorize each Task and chat before projection. */
+  workMapCandidates() {
+    const data = this.readStore();
+    return {
+      tasks: data.tasks,
+      links: data.links,
+      chats: data.workChats.filter((c) => c.linked),
+      dispatches: data.dispatches,
+      keeps: data.declaredPullRequestKeeps.map(stripDeclaredPullRequestKeep),
+    };
   }
 
   taskBoundConversationIds(): ReadonlySet<string> {
@@ -2533,6 +2594,7 @@ export class TaskGraphService {
     input: TaskCreateInput & { workItemRef: string },
     workItemObservedAt: string,
     clientOrigin?: ClientOrigin,
+    authorize?: () => boolean,
   ): Promise<{ task: TaskRecord; existing: boolean }> {
     if (!normalizeText(input.workItemRef))
       throw new Error('workItemRef is required');
@@ -2541,7 +2603,7 @@ export class TaskGraphService {
       input,
       clientOrigin,
       crypto.randomUUID(),
-      undefined,
+      authorize,
       {
         workItemObservedAt,
         provenance: 'project-board',
@@ -2923,7 +2985,11 @@ export class TaskGraphService {
         (existing) => existing.id === (acceptedTaskId ?? task.id),
       );
       if (authorize && !authorize())
-        throw new Error('Shaping source is no longer available');
+        throw new Error(
+          input.githubIssueImport
+            ? 'Issue import is no longer available'
+            : 'Shaping source is no longer available',
+        );
       if (prior && input.shapingSource) {
         if (prior.projectId !== task.projectId)
           throw new Error(
@@ -4865,6 +4931,30 @@ export class TaskGraphService {
             kind: 'refused' as const,
             reason: `Agent '${agentId}' runs on ${agentStart.provider}, not ${explicitProvider}`,
           };
+        // #5869: a stepped automation run, and only that, starts on the
+        // engine its admission resolved. The Agent resolved above as for any
+        // dispatch; only the engine, the model and the model options differ.
+        if (input.steppedAutomationStart) {
+          // Whatever asked, the engine must itself declare that it runs
+          // stepped rules from a saved model provider. Any other engine is
+          // refused here, before the reservation and any provider effect.
+          if (
+            !orchestrationService?.getProviderAdapter?.(
+              input.steppedAutomationStart.provider,
+            )?.metadata.steppedAutomation?.modelProviderTypes
+          )
+            return {
+              kind: 'refused' as const,
+              reason:
+                'A rule in steps starts only on an engine that declares it may run one. Nothing was started.',
+            };
+          const { modelOptions: _none, ...resolvedStart } = agentStart;
+          agentStart = {
+            ...resolvedStart,
+            provider: input.steppedAutomationStart.provider,
+            modelId: input.steppedAutomationStart.modelId,
+          };
+        }
         // #4507: a worktree-isolated Project runs every Session of a Task in
         // that Task's own worktree, provisioned here: inside the dispatch
         // deadline, before the reservation and any provider effect, so a
@@ -4879,6 +4969,12 @@ export class TaskGraphService {
           try {
             worktree = await this.provisionTaskWorktree(task.id, agentStart);
           } catch (error) {
+            if (error instanceof WorktreePreparationError)
+              return {
+                kind: 'refused' as const,
+                reason: error.taskMessage,
+                worktreeRefusal: error.refusal,
+              };
             return {
               kind: 'refused' as const,
               reason: `The Task's worktree could not be prepared: ${errorMessage(error)}`,
@@ -4920,7 +5016,15 @@ export class TaskGraphService {
                 metadata: { ...agentStart.metadata, worktree },
               };
             } catch (error) {
-              throw new TaskDispatchStartRefusedError(errorMessage(error));
+              throw new TaskDispatchStartRefusedError(
+                error instanceof WorktreePreparationError
+                  ? error.taskMessage
+                  : errorMessage(error),
+                undefined,
+                error instanceof WorktreePreparationError
+                  ? error.refusal
+                  : undefined,
+              );
             }
           }
           const taskSlug = this.resolveDispatchTaskSlug(
@@ -4985,7 +5089,15 @@ export class TaskGraphService {
                 worktree: agentStart.worktree,
               });
             } catch (error) {
-              throw new TaskDispatchStartRefusedError(errorMessage(error));
+              throw new TaskDispatchStartRefusedError(
+                error instanceof WorktreePreparationError
+                  ? error.taskMessage
+                  : errorMessage(error),
+                undefined,
+                error instanceof WorktreePreparationError
+                  ? error.refusal
+                  : undefined,
+              );
             }
           }
           await this.assertDispatchReservationProviderStarting(

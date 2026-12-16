@@ -17,19 +17,17 @@ export const ROLE_NAMES: Record<ProjectMemberRole, string> = {
   owner: 'Owner',
 };
 
-/**
- * Whether `actor` may hand out `candidate`: only a role whose every action the
- * actor already holds. No acting member (absent or revoked) grants nothing.
- * The server enforces the same rule; this only keeps the picker honest.
- */
+/** Mirror membership administration. Ownership changes only by transfer. */
 export function canGrant(
-  actor: Pick<ProjectMemberView, 'actions'> | undefined,
+  actor: Pick<ProjectMemberView, 'actions' | 'status'> | undefined,
   candidate: ProjectMemberRole,
 ): boolean {
   return (
-    actor !== undefined &&
-    (PROJECT_MEMBER_ROLES[candidate] as readonly string[]).every((action) =>
-      actor.actions.includes(action as (typeof actor.actions)[number]),
+    candidate !== 'owner' &&
+    actor?.status === 'active' &&
+    actor.actions.includes('manage-members') &&
+    PROJECT_MEMBER_ROLES[candidate].every((action) =>
+      actor.actions.includes(action),
     )
   );
 }

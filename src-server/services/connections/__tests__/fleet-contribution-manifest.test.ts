@@ -120,7 +120,7 @@ describe('projectFleetContributionManifest — default off', () => {
         connectionId: 'station:fleet-contribution',
         code: 'contribution-empty',
         message:
-          'Fleet contribution is turned on, but no model connection is marked as contributed.',
+          'Fleet contribution is turned on, but no provider is marked as contributed.',
       },
     ]);
   });
@@ -418,7 +418,7 @@ describe('projectFleetContributionManifest — honest degraded states', () => {
         connectionId: 'claude-code',
         code: 'contribution-unsupported-connection',
         message:
-          'This connection is marked as contributed but is not a model connection. Fleet contribution covers model connections only.',
+          'This connection is marked as contributed but is not a provider. Fleet contribution covers providers only.',
       },
     ]);
   });
@@ -575,12 +575,12 @@ describe('projectFleetContributionManifest — closed message vocabulary', () =>
     'Fleet contribution is turned off for this Station. No local models are offered to the fleet.',
     'Fleet contribution is turned off for this Station. 1 marked connection is not being offered.',
     'Fleet contribution is turned off for this Station. 2 marked connections are not being offered.',
-    'Fleet contribution is turned on, but no model connection is marked as contributed.',
+    'Fleet contribution is turned on, but no provider is marked as contributed.',
     'This Station could not read its own launchable-model inventory, so what it currently contributes is unknown rather than empty.',
     'The source model inventory hit its bounded limits, so this contributed subset may be incomplete for reasons unrelated to any connection’s own health.',
     'This connection is marked as contributed but did not appear in the source inventory, which was truncated by its bounded limits.',
     'This connection is marked as contributed but no such connection exists on this Station.',
-    'This connection is marked as contributed but is not a model connection. Fleet contribution covers model connections only.',
+    'This connection is marked as contributed but is not a provider. Fleet contribution covers providers only.',
     "Contributed models on this connection report locality 'remote'. This Station holds a reference to a model it does not execute itself, so a local-capability check cannot verify it.",
     "Contributed models on this connection report locality 'unknown'. This Station holds a reference to a model it does not execute itself, so a local-capability check cannot verify it.",
   ];

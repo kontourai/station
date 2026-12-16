@@ -1,0 +1,27 @@
+{
+  "revision": "bd736e45e708f63b3e753788fcf44bc2344a3202",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked EventStore against the ledger, task, attachment, retention, usage and revision evidence contracts. Append now reuses prepared statements per connection. It still reserves the writer in the savepoint and executes fresh observation, thread sequence and global cursor reads on every append. Cache-disabled diagnostics still prepare each statement.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

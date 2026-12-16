@@ -5,12 +5,19 @@
  * production code.
  */
 
+import { createDecipheriv } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
+import { pairingScopePresetString } from '@kontourai/station-contracts/environment-security';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import { NATIVE_PUSH_NOTIFICATION_AAD_PREFIX } from '@kontourai/station-contracts/native-push';
+import type { Notification } from '@kontourai/station-contracts/notification';
 import { isRuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
@@ -20,9 +27,13 @@ import {
   computeViewedContentDigest,
   loadApprovalContent,
 } from '@kontourai/station-sdk/runtime-event-content';
+import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runApprovalsCommand } from '../../../../packages/cli/src/commands/approvals.js';
+import { runDelegateCommand } from '../../../../packages/cli/src/commands/delegate.js';
+import { buildApprovalsRespondCommand } from '../../../../packages/cli/src/commands/session-client.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -36,11 +47,29 @@ import { mapServerRequestToEvent } from '../../../providers/adapters/codex-adapt
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
+import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
+import {
+  bindRuntimeLocalOperator,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
+import {
+  observeDelegatedTask,
+  respondToDelegatedTaskRequest,
+} from '../../../tools/station-control-delegation.js';
 import {
   ApprovalInboxNotificationProvider,
   wireApprovalInboxNotifications,
 } from '../../approvals/approval-inbox.js';
+import { ApprovalRegistry } from '../../approvals/approval-registry.js';
+import { agentActivityRowsWithEntries } from '../../notifications/agent-activity-publisher.js';
+import { composeApnsAlertPlaintext } from '../../notifications/delivery/apns-alert-channel.js';
+import { deliveryEnvelopeFor } from '../../notifications/delivery/channel.js';
+import { DesktopHostChannel } from '../../notifications/delivery/desktop-host-channel.js';
+import { FcmAlertChannel } from '../../notifications/delivery/fcm-alert-channel.js';
+import { createNativePushSendFloor } from '../../notifications/native-push-send-floor.js';
 import { NotificationService } from '../../notifications/notification-service.js';
+import { composeWebPushPayload } from '../../notifications/push-payload-composer.js';
+import { PushSigningKeyStore } from '../../notifications/push-signing-key-store.js';
 import { DELTA_SPLIT_MAX_BYTES } from '../delta-splitting.js';
 import { EventBus } from '../event-bus.js';
 import {
@@ -118,6 +147,73 @@ function registry(adapter: ProviderAdapterShape): IProviderAdapterRegistry {
 
 const at = () => new Date().toISOString();
 
+async function deliveredFcmChoices(home: string, notification: Notification) {
+  mkdirSync(join(home, 'security'), { mode: 0o700 });
+  const signingKey = new PushSigningKeyStore(home, () => 'fixture-station');
+  const key = await signingKey.loadOrCreate();
+  const payloadKey = Buffer.alloc(32, 7);
+  const registration = {
+    platform: 'android',
+    packageName: 'io.kontourai.station',
+    stationKey: key.thumbprint,
+    registrationId: 'fixture-registration',
+    token: 'fixture-notification-token',
+    payloadKey: payloadKey.toString('base64url'),
+    updatedAt: Date.now(),
+  } as const;
+  const receive = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}'));
+  const channel = new FcmAlertChannel({
+    signingKey,
+    devicePairing: {
+      environmentId: () => 'fixture-station',
+      clearNativePush: vi.fn(),
+      listNativePushRegistrationsByPlatform: () => ({
+        registrations: [{ deviceId: 'fixture-device', registration }],
+        unreadable: [],
+      }),
+    },
+    gateway: {
+      sendUrl: 'https://push.fixture.test/send',
+      audience: 'https://push.fixture.test',
+    },
+    sendFloor: createNativePushSendFloor(),
+    logger: { warn: vi.fn() },
+    fetchImpl: receive,
+  });
+  const targets = channel.registrations().map(({ ref, surface }) => ({
+    ref,
+    surface,
+    hideContent: true,
+  }));
+  expect(
+    await channel.deliver(
+      notification,
+      deliveryEnvelopeFor(notification).envelope,
+      targets,
+    ),
+  ).toEqual([{ ref: 'fixture-device', result: 'sent' }]);
+  const request = JSON.parse(String(receive.mock.calls[0][1]?.body));
+  const sealed = Buffer.from(request.data.sealed, 'base64url');
+  const decipher = createDecipheriv(
+    'aes-256-gcm',
+    payloadKey,
+    sealed.subarray(0, 12),
+  );
+  decipher.setAAD(
+    Buffer.from(
+      NATIVE_PUSH_NOTIFICATION_AAD_PREFIX + registration.registrationId,
+    ),
+  );
+  decipher.setAuthTag(sealed.subarray(-16));
+  const plaintext = JSON.parse(
+    Buffer.concat([
+      decipher.update(sealed.subarray(12, -16)),
+      decipher.final(),
+    ]).toString('utf8'),
+  );
+  return plaintext.allowedDecisions?.split(',');
+}
+
 describe('oversized event content through the live adapter loop', () => {
   let tmp: string;
   let store: EventStore;
@@ -159,7 +255,7 @@ describe('oversized event content through the live adapter loop', () => {
       createdAt: at(),
       method: 'session.configured',
       sessionId: threadId,
-      metadata: { userId: 'default' },
+      metadata: { userId: 'default', assignedAgentSlug: 'fixture-agent' },
     } as CanonicalRuntimeEvent);
     adapter.events.push({
       eventId: 'turn-start',
@@ -177,6 +273,756 @@ describe('oversized event content through the live adapter loop', () => {
   });
 
   const stored = () => store.listEvents(threadId);
+
+  test('station delegate respond reports the current host refusal for an unknown choice list', async () => {
+    adapter.events.push({
+      method: 'session.configured',
+      eventId: 'cli-delegate-binding',
+      provider: 'claude',
+      createdAt: at(),
+      threadId,
+      sessionId: threadId,
+      metadata: {
+        userId: 'default',
+        environmentId: 'fixture-environment',
+        taskId: threadId,
+        targetKind: 'agent',
+        targetId: 'fixture-agent',
+      },
+    });
+    await vi.waitFor(() =>
+      expect(stored().some(({ id }) => id === 'cli-delegate-binding')).toBe(
+        true,
+      ),
+    );
+    store.appendEvent({
+      method: 'request.opened',
+      eventId: 'old-spilled-approval',
+      provider: 'claude',
+      requestType: 'approval',
+      requestId: 'older-request',
+      threadId,
+      createdAt: at(),
+      title: 'Allow Bash',
+      description: 'Historical request detail. '.repeat(8_000),
+      payload: { toolName: 'Bash' },
+    });
+    const app = new Hono();
+    app.get('/.well-known/station/v1', (c) =>
+      c.json({ environmentId: 'fixture-environment' }),
+    );
+    app.route(
+      '/api/orchestration',
+      createOrchestrationRoutes(service, {
+        eventBus: bus,
+        logger: { debug: vi.fn() },
+        getUserId: () => 'default',
+        isRequestPrincipalCurrent: () => true,
+        respondToDelegatedTaskRequest: (input) =>
+          respondToDelegatedTaskRequest(input, service),
+      }),
+    );
+    const listener = serve({
+      fetch: app.fetch,
+      hostname: '127.0.0.1',
+      port: 0,
+    });
+    await once(listener, 'listening');
+    const { port } = listener.address() as { port: number };
+    const exit = vi
+      .spyOn(process, 'exit')
+      .mockImplementation((() => undefined) as never);
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubEnv('STATION_API_BASE', `http://127.0.0.1:${port}`);
+    try {
+      await runDelegateCommand(`http://127.0.0.1:${port}`, {
+        flags: {},
+        positionals: ['respond', threadId, 'older-request', 'acceptForSession'],
+        flagValues: {},
+      } as never);
+      expect(exit).toHaveBeenCalledWith(3);
+      expect(stderr).toHaveBeenCalledWith(
+        'Error:',
+        'Open the request in Station to use its current choices.',
+      );
+      expect(adapter.respondToRequest).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      stderr.mockRestore();
+      exit.mockRestore();
+      await new Promise((resolve) => listener.close(resolve));
+    }
+  });
+
+  test.each([
+    {
+      producer: 'live engine event',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'engine prompt with server log wording and a forged origin',
+      expected: ['decline', 'cancel'],
+    },
+    {
+      producer: 'restored out-of-line approval',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'restored canonical event',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'conversation-message replay',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+    {
+      producer: 'server log',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    { producer: 'exact inspector', expected: ['accept', 'decline'] },
+    {
+      producer: 'delegated Claude edit',
+      expected: ['accept', 'decline', 'cancel'],
+    },
+    {
+      producer: 'paired Station observation',
+      expected: ['accept', 'decline', 'cancel'],
+    },
+    { producer: 'registry opening', expected: ['accept', 'decline'] },
+    { producer: 'registry form', expected: [] },
+    {
+      producer: 'relayed approval notification',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'Web Push',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'APNs alert',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'FCM alert',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'desktop notification feed',
+      expected: ['accept', 'acceptForSession', 'decline'],
+    },
+    {
+      producer: 'native activity entry',
+      expected: ['accept', 'acceptForSession', 'decline', 'cancel'],
+    },
+  ])(
+    'approval producer $producer publishes only executable choices',
+    async ({ producer, expected }) => {
+      const authority = sessionReadAuthorityFromRequest(
+        'default',
+        undefined,
+        undefined,
+      );
+      const request: RequestOpenedEvent = {
+        eventId: 'producer-opening',
+        threadId,
+        turnId: 'turn-1',
+        provider: 'claude',
+        createdAt: at(),
+        method: 'request.opened',
+        requestId: 'producer-request',
+        requestType: 'approval',
+        title: 'Allow Bash',
+        payload: {
+          toolName: 'Bash',
+          toolCallId: 'producer-call',
+          toolInput: { command: 'ls' },
+        },
+      };
+      const reference = {
+        threadId,
+        requestId: request.requestId,
+        requestEventId: request.eventId,
+      };
+      const openLive = async (opening = request) => {
+        adapter.events.push(opening);
+        await vi.waitFor(() =>
+          expect(
+            frames.some((event) => event.eventId === opening.eventId),
+          ).toBe(true),
+        );
+        const published = frames.find(
+          (event) => event.eventId === opening.eventId,
+        );
+        if (published?.method !== 'request.opened')
+          throw new Error('Missing published request');
+        return published;
+      };
+      const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
+      const approvals = new ApprovalRegistry(logger, { eventBus: bus });
+      const notifications = new NotificationService(bus, tmp, 999_999, {
+        acquireMutationLock: async () => async () => {},
+      });
+      const inbox = new ApprovalInboxNotificationProvider({
+        approvalRegistry: approvals,
+        orchestrationService: service,
+      });
+      notifications.addProvider(inbox);
+      const unwire = wireApprovalInboxNotifications(
+        bus,
+        inbox,
+        notifications,
+        logger,
+      );
+      const controller = new AbortController();
+      const observedIds = (choices: AllowedApprovalDecision[] | undefined) =>
+        choices?.map(({ decision }) => decision);
+      await notifications.start();
+      try {
+        let published: unknown;
+        switch (producer) {
+          case 'live engine event':
+            published = observedIds(
+              (
+                await openLive({
+                  ...request,
+                  allowedDecisions: approvalDecisions({ canAllow: false }),
+                })
+              ).allowedDecisions,
+            );
+            break;
+          case 'engine prompt with server log wording and a forged origin': {
+            const opening = await openLive({
+              ...request,
+              title: 'Allow this server log query?',
+              approvalOrigin: 'server-log',
+              payload: {
+                ...request.payload,
+                toolName: 'read_logs',
+                approvalOnceUnavailable: true,
+                singleCallApproval: true,
+              },
+            });
+            expect(opening.approvalOrigin).toBeUndefined();
+            published = observedIds(opening.allowedDecisions);
+            break;
+          }
+          case 'restored out-of-line approval': {
+            const description = 'Historical request detail. '.repeat(8_000);
+            store.appendEvent({ ...request, description });
+            const current = store.readCurrentRequestEvent(
+              threadId,
+              request.requestId,
+            );
+            if (
+              current.state !== 'found' ||
+              current.event.payload.method !== 'request.opened'
+            )
+              throw new Error('Stored approval was not found');
+            const saved = current.event.payload;
+            expect(saved.spilledContent).toBeDefined();
+            expect(saved.allowedDecisions).toBeUndefined();
+            const restored = store.resolveCanonicalEventContent(saved);
+            expect(restored.description).toBe(description);
+            published = observedIds(restored.allowedDecisions);
+            break;
+          }
+          case 'restored canonical event':
+            store.appendEvent(request);
+            {
+              const restored = stored().find(
+                ({ id }) => id === request.eventId,
+              )?.payload;
+              published = observedIds(
+                restored?.method === 'request.opened'
+                  ? restored.allowedDecisions
+                  : undefined,
+              );
+            }
+            break;
+          case 'conversation-message replay': {
+            store.appendEvent({
+              method: 'tool.started',
+              eventId: 'producer-tool',
+              provider: 'claude',
+              createdAt: at(),
+              threadId,
+              turnId: 'turn-1',
+              itemId: 'producer-call',
+              toolCallId: 'producer-call',
+              toolName: 'Bash',
+              arguments: { command: 'ls' },
+            });
+            store.appendEvent(request);
+            const part = service
+              .readSessionMessages(threadId, authority)
+              .flatMap((message) => message.parts)
+              .find(
+                (item) =>
+                  item.type === 'tool-invocation' &&
+                  item.approvalId === request.requestId,
+              );
+            if (part?.type !== 'tool-invocation')
+              throw new Error('No pending transcript approval');
+            published = observedIds(part.allowedDecisions);
+            break;
+          }
+          case 'server log': {
+            await vi.waitFor(() =>
+              expect(
+                frames.some(({ method }) => method === 'turn.started'),
+              ).toBe(true),
+            );
+            const oldNotification = await notifications.schedule(
+              'approval-inbox',
+              {
+                category: 'approval-request',
+                title: 'Allow this server log query?',
+                metadata: {
+                  toolName: 'read_logs',
+                  allowedDecisions: approvalDecisions({
+                    sessionGrantLabel:
+                      'Allow server log queries for this session',
+                  }).map((choice) => ({ ...choice, requiresOwnerChat: true })),
+                },
+                actions: [
+                  { id: 'accept', label: 'Allow once', variant: 'primary' },
+                ],
+              },
+            );
+            const historical = await notifications.get(oldNotification.id);
+            expect(historical?.metadata?.allowedDecisions).toEqual([]);
+            expect(historical?.actions).toEqual([]);
+            expect(
+              await notifications.action(oldNotification.id, 'accept'),
+            ).toBe('not-actionable');
+            adapter.events.push({
+              eventId: 'fixture-log-tool-started',
+              threadId,
+              turnId: 'turn-1',
+              provider: 'claude',
+              createdAt: at(),
+              method: 'tool.started',
+              itemId: 'fixture-log-call',
+              toolCallId: 'fixture-log-call',
+              toolName: 'read_logs',
+              arguments: {},
+            });
+            await vi.waitFor(() =>
+              expect(
+                frames.some(
+                  (event) => event.eventId === 'fixture-log-tool-started',
+                ),
+              ).toBe(true),
+            );
+            const waiting = service.requestServerLogRead(
+              threadId,
+              'Fixture warnings',
+              controller.signal,
+            );
+            const log = frames.find(
+              (event) =>
+                event.method === 'request.opened' &&
+                event.title === 'Allow this server log query?',
+            );
+            if (log?.method !== 'request.opened')
+              throw new Error('Log approval was not published');
+            published = observedIds(log.allowedDecisions);
+            expect(log.approvalOrigin).toBe('server-log');
+            const app = new Hono();
+            app.use('*', async (c, next) => {
+              const preset = c.req.header('x-fixture-viewer');
+              setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+                kind: 'credential',
+                credential: 'fixture-device',
+                authority: 'device-credential',
+                deviceId: 'fixture-device',
+                deviceKind: 'device',
+                standing: 'owner-device',
+                source: 'bearer',
+              });
+              bindRuntimeLocalOperator(c.req.raw);
+              setGrantedPairingScope(
+                c,
+                preset === 'owner'
+                  ? 'access:manage'
+                  : pairingScopePresetString('standard'),
+              );
+              await next();
+            });
+            app.route(
+              '/',
+              createOrchestrationRoutes(service, {
+                eventBus: bus,
+                logger,
+                getUserId: () => 'default',
+                isRequestPrincipalCurrent: () => true,
+              }),
+            );
+            const viewerChoices = async (viewer: 'owner' | 'standard') => {
+              const response = await app.request(
+                `/sessions/${threadId}/events`,
+                { headers: { 'x-fixture-viewer': viewer } },
+              );
+              expect(response.status).toBe(200);
+              const body = (await response.json()) as {
+                data: RequestOpenedEvent[];
+              };
+              const opening = body.data.find(
+                ({ eventId }) => eventId === log.eventId,
+              );
+              expect(opening?.requestId).toBe(log.requestId);
+              return observedIds(opening?.allowedDecisions);
+            };
+            await expect(viewerChoices('standard')).resolves.toBeUndefined();
+            await expect(viewerChoices('owner')).resolves.toEqual(expected);
+            const messageChoices = async (viewer: 'owner' | 'standard') => {
+              const response = await app.request(
+                `/sessions/${threadId}/messages`,
+                { headers: { 'x-fixture-viewer': viewer } },
+              );
+              expect(response.status).toBe(200);
+              const body = (await response.json()) as {
+                data: ConversationMessage[];
+              };
+              const approval = body.data
+                .flatMap(({ parts }) => parts)
+                .find(
+                  (part) =>
+                    part.type === 'tool-invocation' &&
+                    part.approvalId === log.requestId,
+                );
+              if (approval?.type !== 'tool-invocation')
+                throw new Error('Session messages omitted the log request');
+              return observedIds(approval.allowedDecisions);
+            };
+            await expect(messageChoices('owner')).resolves.toEqual(expected);
+            await expect(messageChoices('standard')).resolves.toBeUndefined();
+            const replay = await app.request(`/events?threadId=${threadId}`, {
+              headers: {
+                'x-fixture-viewer': 'standard',
+                'last-event-id': String(
+                  service.readEventGlobalSequence(log.eventId)! - 1,
+                ),
+              },
+              signal: AbortSignal.timeout(5_000),
+            });
+            expect(replay.status).toBe(200);
+            const reader = replay.body!.getReader();
+            const decoder = new TextDecoder();
+            let framesRead = '';
+            try {
+              while (!framesRead.includes(log.eventId)) {
+                const next = await reader.read();
+                if (next.done)
+                  throw new Error('SSE ended before replaying the log opening');
+                framesRead += decoder.decode(next.value, { stream: true });
+              }
+              const frame = framesRead
+                .split('\n')
+                .find(
+                  (line) =>
+                    line.startsWith('data:') && line.includes(log.eventId),
+                );
+              const event = JSON.parse(frame!.slice('data:'.length)).event;
+              expect(event.requestId).toBe(log.requestId);
+              expect(event).not.toHaveProperty('allowedDecisions');
+            } finally {
+              await reader.cancel();
+            }
+            const binding = await app.request(
+              `/sessions/${threadId}/requests/${log.requestId}/content-binding`,
+              { headers: { 'x-fixture-viewer': 'standard' } },
+            );
+            expect(binding.status).toBe(404);
+            const rejected = await app.request('/commands', {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'x-fixture-viewer': 'standard',
+              },
+              body: JSON.stringify({
+                type: 'respondToRequest',
+                threadId,
+                requestId: log.requestId,
+                expectedRequestEventId: log.eventId,
+                decision: 'accept',
+              }),
+            });
+            expect(rejected.status).not.toBe(200);
+            expect(await rejected.text()).toContain(
+              'The Station owner must answer the current log request in chat.',
+            );
+            // A stored marked opening may carry an older list with Cancel.
+            store.appendEvent({
+              ...log,
+              eventId: 'legacy-log-open',
+              requestId: 'legacy-log-request',
+              allowedDecisions: approvalDecisions({ includeCancel: true }),
+            });
+            const legacy = store
+              .listEventPayloads(threadId)
+              .find(({ eventId }) => eventId === 'legacy-log-open');
+            if (legacy?.method !== 'request.opened')
+              throw new Error('No restored log approval');
+            expect(observedIds(legacy.allowedDecisions)).toEqual(expected);
+            expect(
+              buildApprovalsRespondCommand(threadId, log.requestId, log),
+            ).toBe('Open the request in Station.');
+            await notifications.drainAsyncDispatch();
+            const publishedNotification = (await notifications.list()).find(
+              (record) => record.metadata?.requestId === log.requestId,
+            );
+            expect(publishedNotification?.metadata?.allowedDecisions).toEqual(
+              [],
+            );
+            expect(
+              await notifications.action(publishedNotification!.id, 'accept'),
+            ).toBe('not-actionable');
+            const answer = {
+              type: 'respondToRequest',
+              decision: 'accept',
+              threadId,
+              requestId: log.requestId,
+              expectedRequestEventId: log.eventId,
+            } as const;
+            await service.dispatchWithReceipt(answer, {
+              serverLogReadDecisionAuthorized: () => true,
+            });
+            await expect(waiting).resolves.toBe(true);
+            break;
+          }
+          case 'exact inspector': {
+            await openLive();
+            const result = service.inspectAttentionRequest(
+              reference,
+              authority,
+            );
+            if (result?.state !== 'open')
+              throw new Error('Expected an open inspection');
+            published = observedIds(result.allowedDecisions);
+            break;
+          }
+          case 'delegated Claude edit':
+          case 'paired Station observation': {
+            const delegateEnvironment = 'fixture-delegator';
+            adapter.events.push({
+              ...request,
+              method: 'session.configured',
+              eventId: 'delegate-binding',
+              sessionId: threadId,
+              metadata: {
+                userId: 'default',
+                environmentId: delegateEnvironment,
+                taskId: threadId,
+                targetKind: 'agent',
+                targetId: 'fixture-agent',
+              },
+            });
+            const edit = await openLive({
+              ...request,
+              title: 'Allow Write',
+              payload: {
+                toolName: 'Write',
+                toolInput: { file_path: 'fixture/output', content: 'hello' },
+                suggestions: [
+                  {
+                    type: 'setMode',
+                    mode: 'acceptEdits',
+                    destination: 'session',
+                  },
+                ],
+              },
+            });
+            expect(edit.allowedDecisions).toEqual(
+              expect.arrayContaining([
+                expect.objectContaining({
+                  decision: 'acceptForSession',
+                  requiresApprovalMode: true,
+                }),
+              ]),
+            );
+            const fetch = vi
+              .spyOn(globalThis, 'fetch')
+              .mockImplementation(async (input) => {
+                expect(new URL(String(input)).pathname).toBe(
+                  '/.well-known/station/v1',
+                );
+                return Response.json({ environmentId: delegateEnvironment });
+              });
+            try {
+              const snapshot = await observeDelegatedTask(
+                { taskId: threadId, readAuthority: authority },
+                service,
+              );
+              if (!snapshot.pendingRequest)
+                throw new Error('Expected a delegated request');
+              if (producer === 'delegated Claude edit') {
+                published = observedIds(
+                  snapshot.pendingRequest.allowedDecisions,
+                );
+                await expect(
+                  respondToDelegatedTaskRequest(
+                    {
+                      taskId: threadId,
+                      requestId: request.requestId,
+                      decision: 'acceptForSession',
+                      readAuthority: authority,
+                    },
+                    service,
+                  ),
+                ).rejects.toThrow('Open the request in Station');
+                expect(adapter.respondToRequest).not.toHaveBeenCalled();
+              } else {
+                const environment = {
+                  id: 'fixture-peer',
+                  name: 'Fixture peer',
+                  kind: 'peer',
+                } as const;
+                service.recordPeerDelegationActivityDispatch({
+                  taskId: threadId,
+                  conversationId: threadId,
+                  prompt: 'Review a fixture file',
+                  userId: 'default',
+                  environment,
+                  target: { kind: 'agent', id: 'fixture-agent' },
+                });
+                service.recordPeerDelegationPendingRequest({
+                  taskId: threadId,
+                  environmentId: environment.id,
+                  pendingRequest: snapshot.pendingRequest,
+                });
+                const peer = (
+                  await service.listSessionReadModel(authority, {
+                    purpose: 'session-list',
+                  })
+                ).find(
+                  (session) =>
+                    session.delegation?.environmentId === environment.id,
+                );
+                published = observedIds(
+                  peer?.delegation?.peerPendingRequest?.allowedDecisions,
+                );
+              }
+            } finally {
+              fetch.mockRestore();
+            }
+            break;
+          }
+          case 'registry opening':
+          case 'registry form': {
+            const registryEvent = vi.fn();
+            const unsubscribe = bus.subscribe((message) => {
+              if (message.event === SERVER_EVENTS.APPROVAL_OPENED)
+                registryEvent(message.data);
+            });
+            const waiting = approvals.registerForAnswer(
+              request.requestId,
+              producer === 'registry form' ? { requiresAnswer: true } : {},
+            );
+            try {
+              expect(registryEvent).toHaveBeenCalledOnce();
+              published = observedIds(
+                registryEvent.mock.calls[0][0].allowedDecisions,
+              );
+              await notifications.drainAsyncDispatch();
+              expect(
+                (await notifications.list())[0]?.metadata?.allowedDecisions,
+              ).toEqual(registryEvent.mock.calls[0][0].allowedDecisions);
+            } finally {
+              unsubscribe();
+              approvals.cancel(request.requestId);
+              await waiting;
+            }
+            break;
+          }
+          case 'native activity entry': {
+            await openLive();
+            const [row] = agentActivityRowsWithEntries(
+              [
+                {
+                  sessionId: threadId,
+                  isLoaded: true,
+                  lifecycleState: 'review_pending',
+                  pendingReview: true,
+                },
+              ],
+              () => new Map([[threadId, store.listEventPayloads(threadId)]]),
+            );
+            published = observedIds(row?.entry?.allowedDecisions);
+            break;
+          }
+          case 'relayed approval notification':
+          case 'Web Push':
+          case 'APNs alert':
+          case 'FCM alert':
+          case 'desktop notification feed': {
+            const waiting = approvals.registerForAnswer(request.requestId, {
+              metadata: {
+                agentName: 'Fixture agent',
+                conversationId: threadId,
+                orchestrationThreadId: threadId,
+                source: 'runtime',
+                title: request.title,
+              },
+            });
+            try {
+              await openLive(request);
+              await notifications.drainAsyncDispatch();
+              const [notification] = (await notifications.list()).filter(
+                (row) => row.metadata?.requestKind === 'orchestration',
+              );
+              if (!notification)
+                throw new Error('No relayed approval notification');
+              if (producer === 'relayed approval notification') {
+                published = observedIds(
+                  notification.metadata?.allowedDecisions as
+                    | AllowedApprovalDecision[]
+                    | undefined,
+                );
+              } else if (producer === 'Web Push') {
+                published =
+                  composeWebPushPayload(notification)?.payload.allowedDecisions;
+              } else if (producer === 'FCM alert') {
+                published = await deliveredFcmChoices(tmp, notification);
+              } else if (producer === 'desktop notification feed') {
+                const channel = new DesktopHostChannel();
+                const surface = 'local:desktop-fixture';
+                channel.read(surface, 0);
+                await channel.deliver(
+                  notification,
+                  deliveryEnvelopeFor(notification).envelope,
+                  [{ surface, ref: surface, hideContent: true }],
+                );
+                const [entry] = channel.read(surface, 0).entries;
+                published =
+                  entry?.kind === 'alert' ? entry.allowedDecisions : undefined;
+              } else {
+                const payload = JSON.parse(
+                  composeApnsAlertPlaintext({
+                    stationId: 'fixture',
+                    notification,
+                    urgency: 'attention',
+                    hideContent: true,
+                    now: 1,
+                  }),
+                );
+                published = payload.allowedDecisions?.split(',');
+              }
+            } finally {
+              approvals.cancel(request.requestId);
+              await waiting;
+            }
+            break;
+          }
+        }
+        expect(published).toEqual(expected);
+      } finally {
+        controller.abort();
+        unwire();
+        await notifications.shutdown();
+      }
+    },
+  );
 
   test('a huge single delta is split into plain-string chunks, never spilled', async () => {
     // Mixed scripts and escapes: CJK is 3 bytes per character, a quote or a
@@ -888,6 +1734,34 @@ describe('oversized event content through the live adapter loop', () => {
         unwire();
         await notifications.shutdown();
       }
+    });
+
+    test('exact inspection identifies the full bound tool content required for an allow', async () => {
+      const request = await openFileChange();
+      const authority = sessionReadAuthorityFromRequest(
+        'default',
+        undefined,
+        undefined,
+      );
+      const reference = {
+        threadId,
+        requestId: 'req-fc',
+        requestEventId: request.eventId,
+      };
+      const binding = service.readApprovalContentBinding(
+        threadId,
+        reference.requestId,
+        authority,
+      );
+      expect(binding?.required).toBe(true);
+      const inspection = service.inspectAttentionRequest(reference, authority);
+      expect(inspection).toMatchObject({
+        state: 'open',
+        approvalContentDigest: binding!.viewedContentDigest,
+        allowedDecisions: expect.arrayContaining([
+          expect.objectContaining({ decision: 'accept' }),
+        ]),
+      });
     });
 
     test('the HTTP command route refuses an accept without the digest', async () => {

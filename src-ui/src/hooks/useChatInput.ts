@@ -12,7 +12,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
 import {
@@ -28,10 +27,14 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import { chatDraftsStore } from '../contexts/chat-drafts-store';
+import {
+  CHAT_DRAFT_MAX_CHARS,
+  chatDraftsStore,
+} from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import { resolveTurnModel } from '../lib/turnModel';
+import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
 import { composeQuotedReply, type DraftQuote } from '../utils/answer-quotes';
 import type { ApprovalMode } from '../utils/approvalMode';
@@ -55,6 +58,7 @@ import {
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../utils/modelCapabilities';
+import { StationUiError } from '../utils/StationUiError';
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
 import { describeStationFailure } from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
@@ -84,10 +88,7 @@ type ComposerChatSlice = Pick<
   | 'attachmentStages'
   | 'model'
   | 'requestedModel'
-  | 'requestedModelSource'
-  | 'requestedProviderOptions'
   | 'agentConnectionId'
-  | 'currentModeId'
   | 'providerOptions'
   | 'executionMode'
   | 'provider'
@@ -111,10 +112,7 @@ function selectComposerSlice(
     attachmentStages: state.attachmentStages,
     model: state.model,
     requestedModel: state.requestedModel,
-    requestedModelSource: state.requestedModelSource,
-    requestedProviderOptions: state.requestedProviderOptions,
     agentConnectionId: state.agentConnectionId,
-    currentModeId: state.currentModeId,
     providerOptions: state.providerOptions,
     executionMode: state.executionMode,
     provider: state.provider,
@@ -173,6 +171,7 @@ interface UseChatInputOptions {
    * failure with NO visible surface at all.
    */
   isChatVisible?: boolean;
+  showSendFailureToast?: boolean;
   attachmentCapabilities?: {
     images: boolean;
     files: boolean;
@@ -213,6 +212,7 @@ export function useChatInput({
   onAuthError,
   onOpenNewChat,
   isChatVisible = true,
+  showSendFailureToast = true,
   attachmentCapabilities = { images: false, files: false },
   workingDirectory,
   mentionRequestScope,
@@ -233,9 +233,6 @@ export function useChatInput({
     closeAll,
     onInputCleared,
   } = useAutocompleteState();
-
-  // History navigation index
-  const [, setHistoryIndex] = useState<Map<string, number>>(new Map());
 
   const {
     updateChat,
@@ -277,6 +274,13 @@ export function useChatInput({
     [setDraft],
   );
 
+  const resolvedBindingStatus = useMemo(
+    () =>
+      bindingStatus ??
+      resolveBindingStatus({ agent: currentAgent, chatState: activeChatState }),
+    [bindingStatus, currentAgent, activeChatState],
+  );
+
   // Slash commands
   const { commands: slashCommands } = useSlashCommands(
     agentSlug,
@@ -288,22 +292,16 @@ export function useChatInput({
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
-      if (connection && connection.routeKind !== 'host') return false;
+      if (
+        connection &&
+        connection.routeKind !== 'host' &&
+        !isUsageCommand(command)
+      )
+        return false;
       const result = await handleSlashCommand(sid, command, {
         onInputCleared,
         availableModels,
-        bindingStatus:
-          bindingStatus ??
-          resolveBindingStatus({
-            agent: currentAgent,
-            chatState: activeChatState,
-            globalModels: availableModels.map((model) => ({
-              id: model.id,
-              name: model.name,
-              originalId: model.originalId ?? model.id,
-              capabilities: model.capabilities,
-            })),
-          }),
+        bindingStatus: resolvedBindingStatus,
         autocomplete: {
           openModel,
           openNewChat: onOpenNewChat,
@@ -332,9 +330,7 @@ export function useChatInput({
       closeAll,
       onInputCleared,
       availableModels,
-      bindingStatus,
-      currentAgent,
-      activeChatState,
+      resolvedBindingStatus,
     ],
   );
 
@@ -366,8 +362,8 @@ export function useChatInput({
       // when the notice is BOTH backed by live session state AND actually
       // visible.
       const noticeHasVisibleSurface = hasSessionContext && isChatVisible;
-      if (!noticeHasVisibleSurface) {
-        showToast(`Error: ${describeStationFailure(error).body}`, 'error');
+      if (showSendFailureToast && !noticeHasVisibleSurface) {
+        showToast(describeStationFailure(error).body, 'error');
       }
     },
     slashCommandHandler,
@@ -407,18 +403,6 @@ export function useChatInput({
     resolvedTurnModel.kind === 'override'
       ? resolvedTurnModel.modelId
       : activeChatState?.model;
-  const resolvedBindingStatus =
-    bindingStatus ??
-    resolveBindingStatus({
-      agent: currentAgent,
-      chatState: activeChatState,
-      globalModels: availableModels.map((model) => ({
-        id: model.id,
-        name: model.name,
-        originalId: model.originalId ?? model.id,
-        capabilities: model.capabilities,
-      })),
-    });
   const support = resolvedBindingStatus.capabilityState;
   const runtimeHasSessionOptions = availableModels.some((model) => {
     const capabilities = model.capabilities;
@@ -435,9 +419,14 @@ export function useChatInput({
   // launch declaration decides whether this existing conversation can accept
   // a per-turn override. ACP is start-only, so keep its picker available for
   // a fresh chat but refuse to present an unusable continuation control.
+  const stationModels =
+    activeChatState?.executionMode === EXECUTION_MODE.STATION;
+  const hasSelectableStationModel = availableModels.some(
+    (model) => model.providerId && model.available !== false,
+  );
   const engineModelSelection = resolveEngineCapabilityMatrix(
     activeChatState?.agentConnectionId,
-    activeChatState?.executionMode === EXECUTION_MODE.STATION
+    stationModels
       ? { engineId: 'station' }
       : (runtimeConnection ?? { type: activeChatState?.provider }),
   ).modelSelection;
@@ -447,9 +436,10 @@ export function useChatInput({
   // (`conversation-lineage.ts` `needsModelRestart`), which is free for a
   // conversation that never ran a turn — nothing to carry over — so only a
   // conversation with engine history keeps the picker closed.
-  const continuationModelSelection =
-    ENGINE_CAPABILITY_MATRICES[activeChatState?.provider ?? '']
-      ?.modelSelection ?? engineModelSelection;
+  const continuationModelSelection = stationModels
+    ? engineModelSelection
+    : (ENGINE_CAPABILITY_MATRICES[activeChatState?.provider ?? '']
+        ?.modelSelection ?? engineModelSelection);
   const continuationOverrideUnsupported =
     Boolean(conversationId) &&
     continuationModelSelection.overridePerTurn === false &&
@@ -474,9 +464,11 @@ export function useChatInput({
     !continuationOverrideUnsupported &&
     engineModelSelection.state !== 'unsupported' &&
     (!requiresObservedModelCatalog || hasObservedModelCatalog) &&
-    (availableModels.length === 0 ||
-      support.model_selection ||
-      runtimeHasSessionOptions);
+    (stationModels
+      ? hasSelectableStationModel
+      : availableModels.length === 0 ||
+        support.model_selection ||
+        runtimeHasSessionOptions);
 
   const flushDraft = useCallback(() => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
@@ -516,14 +508,13 @@ export function useChatInput({
       pendingDraftRef.current = { sessionId, text: cleanValue };
       if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
       draftTimerRef.current = setTimeout(flushDraft, 500);
-      setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
     },
     [sessionId, updateChat, flushDraft],
   );
 
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
-    (files: readonly FileAttachment[]) => Promise<boolean>
+    (files: readonly FileAttachment[], signal?: AbortSignal) => Promise<boolean>
   >(async () => false);
 
   /**
@@ -610,14 +601,34 @@ export function useChatInput({
         requireSteer?: boolean;
         /** The host holds a queued follow-up's files (`followUpAttachments`). */
         queueFilesOnBusy?: boolean;
+        /** Called once the send has settled: whether Station admitted it. */
+        onSent?: (admitted: boolean, result: boolean | undefined) => void;
+        /** What became of this send at the server: see `useSendMessage`. */
+        onAdmission?: (
+          status: 'accepted' | 'not-invoked' | 'indeterminate',
+          error?: unknown,
+        ) => void;
+        onAccepted?: NonNullable<
+          Parameters<typeof sendMessageAction>[7]
+        >['onAccepted'];
+        onStationRefusal?: (error: unknown) => void;
+        onForegroundRequest?: NonNullable<
+          Parameters<typeof sendMessageAction>[7]
+        >['onForegroundRequest'];
+        onPreparationRefusal?: (reason: string) => void;
+        onPrepared?: (message: string, connection?: StationConnection) => void;
+        startSignal?: AbortSignal;
       },
     ) => {
       if (!sessionId || !agentSlug) return;
       const submittedExperienceDraft = activeChatState?.skillExperienceDraft;
       const prepared = await prepareOutgoingText(overrideText);
+      if (options?.startSignal?.aborted) return;
       if (!prepared) return;
       if ('refused' in prepared) {
-        showToast(prepared.refused, 'error');
+        if (options?.onPreparationRefusal)
+          options.onPreparationRefusal(prepared.refused);
+        else showToast(prepared.refused, 'error');
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;
@@ -656,7 +667,11 @@ export function useChatInput({
         const unstaged = selectedAttachments.filter(
           (attachment) => !isStaged(attachment),
         );
-        if (unstaged.length > 0 && !(await stageFilesRef.current(unstaged))) {
+        if (
+          unstaged.length > 0 &&
+          !(await stageFilesRef.current(unstaged, options?.startSignal))
+        ) {
+          if (options?.startSignal?.aborted) return;
           // The files stay as chips showing their error. The recovered text
           // fills an empty composer; a draft already there is kept. Send again
           // stays blocked by the failed chip until it is retried or removed.
@@ -674,10 +689,8 @@ export function useChatInput({
         }
       }
 
-      if (text.trim()) {
-        addToInputHistory(sessionId, text.trim());
-        setHistoryIndex((prev) => new Map(prev).set(sessionId, -1));
-      }
+      if (options?.startSignal?.aborted) return;
+      if (text.trim()) addToInputHistory(sessionId, text.trim());
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.
@@ -710,6 +723,7 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       };
+      options?.onPrepared?.(text.trim(), connection);
       const sent = await sendMessageAction(
         sessionId,
         agentSlug,
@@ -732,6 +746,14 @@ export function useChatInput({
             : {}),
           connection,
           onDurable: handOffDraft,
+          ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
+          ...(options?.onAccepted ? { onAccepted: options.onAccepted } : {}),
+          ...(options?.onStationRefusal
+            ? { onStationRefusal: options.onStationRefusal }
+            : {}),
+          ...(options?.onForegroundRequest
+            ? { onForegroundRequest: options.onForegroundRequest }
+            : {}),
         },
       );
       // Refused after the handoff: the composer has the text back, so its
@@ -749,6 +771,7 @@ export function useChatInput({
       // debounce-persisted draft behind meant every queued message ALSO
       // surfaced as a global "Unsent draft" row in the sidebar, forever.
       const postSendState = activeChatsStore.getSnapshot()[sessionId];
+      const sendResult = typeof sent === 'boolean' ? sent : undefined;
       if (
         sent === true ||
         postSendState?.status === 'queued' ||
@@ -761,6 +784,7 @@ export function useChatInput({
             .some((quote) => !submittedQuotes.includes(quote))
         ) {
           chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
+          options?.onSent?.(sendResult === true, sendResult);
           return;
         }
         pendingDraftRef.current = null;
@@ -768,6 +792,9 @@ export function useChatInput({
         draftTimerRef.current = null;
         clearDraft(sessionId);
       }
+      // Whether Station admitted the send: one kept in the outbox for its
+      // delivery lookup, or refused, was not.
+      options?.onSent?.(sendResult === true, sendResult);
     },
     [
       sessionId,
@@ -845,6 +872,7 @@ export function useChatInput({
     if (outcome.kind === 'not-running') return;
     addEphemeralMessage(sessionId, {
       role: 'system',
+      endsWhen: 'next-send',
       content: describeStopTurnOutcome(outcome),
     });
   }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
@@ -860,13 +888,31 @@ export function useChatInput({
   }, [sessionId, clearDraft, clearInput, onInputCleared]);
 
   const handleAddAttachments = useCallback(
-    (files: FileAttachment[]) => {
+    (files: FileAttachment[], draftText?: string) => {
       if (!sessionId) return;
-      const existing =
-        activeChatsStore.getSnapshot()[sessionId]?.attachments ?? [];
-      updateChat(sessionId, { attachments: [...existing, ...files] });
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (!current)
+        throw new StationUiError('The target chat closed before file intake.');
+      const input =
+        draftText === undefined
+          ? undefined
+          : [current.input, sanitizeChatInput(draftText)]
+              .filter(Boolean)
+              .join('\n\n');
+      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+        throw new StationUiError(
+          'The capture description does not fit in this draft.',
+        );
+      updateChat(sessionId, {
+        attachments: [...(current.attachments ?? []), ...files],
+        ...(input === undefined ? {} : { input }),
+      });
+      if (input !== undefined) {
+        pendingDraftRef.current = { sessionId, text: input };
+        flushDraft();
+      }
     },
-    [sessionId, updateChat],
+    [sessionId, updateChat, flushDraft],
   );
 
   // Only when nothing at all can be attached: the paperclip then explains
@@ -877,6 +923,8 @@ export function useChatInput({
       : undefined;
   const {
     error: attachmentError,
+    refusedAttachments,
+    dismissRefusedAttachment,
     selectFiles: selectAttachmentFiles,
     selectFilesWithResult,
     stageFiles,
@@ -924,10 +972,62 @@ export function useChatInput({
     },
   });
 
-  stageFilesRef.current = stageFiles;
+  stageFilesRef.current = async (files, signal) => {
+    if (!signal || !sessionId) return stageFiles(files);
+    // Discard just this send’s chips if sharing ends before dispatch.
+    const owned = new Set(files.map((file) => file.id));
+    const discard = () => {
+      for (const file of files) void removeAttachmentStage(file.id);
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (!current) return;
+      updateChat(sessionId, {
+        attachments: current.attachments?.filter((file) => !owned.has(file.id)),
+        attachmentStages: current.attachmentStages?.filter(
+          (stage) => !owned.has(stage.clientAttachmentId),
+        ),
+      });
+    };
+    signal.addEventListener('abort', discard, { once: true });
+    try {
+      const staged = await stageFiles(files);
+      if (signal.aborted) return false;
+      const current = activeChatsStore.getSnapshot()[sessionId];
+      if (
+        !current ||
+        current.input ||
+        current.skillExperienceDraft ||
+        current.pendingApprovals?.length ||
+        isTurnInFlight(current) ||
+        conversationOpenPhase(current) !== 'writable' ||
+        chatDraftsStore.getQuotes(sessionId).length ||
+        current.attachments?.some((file) => !owned.has(file.id)) ||
+        current.attachmentStages?.some(
+          (stage) => !owned.has(stage.clientAttachmentId),
+        )
+      ) {
+        discard();
+        throw new StationUiError(
+          'Chat changed. Check the composer before trying again.',
+        );
+      }
+      return staged;
+    } finally {
+      signal.removeEventListener('abort', discard);
+    }
+  };
 
-  const intakeOwner = useRef({ apiBase, sessionId, isChatVisible });
-  intakeOwner.current = { apiBase, sessionId, isChatVisible };
+  const intakeOwner = useRef({
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  });
+  intakeOwner.current = {
+    apiBase,
+    sessionId,
+    isChatVisible,
+    attachmentCapabilities,
+  };
   const intake = useRef(selectFilesWithResult);
   intake.current = selectFilesWithResult;
   const intakePhase = activeChatState
@@ -944,33 +1044,14 @@ export function useChatInput({
     let closed = false;
     let unregister: (() => void) | undefined;
     void import('../lib/conversation-file-intake').then(
-      ({ registerConversationFileReceiver }) => {
+      ({ registerChatFileReceiver }) => {
         if (closed) return;
-        unregister = registerConversationFileReceiver({
+        unregister = registerChatFileReceiver(
           apiBase,
           sessionId,
-          receive: async (files, operation) => {
-            const target = activeChatsStore.getSnapshot()[sessionId];
-            if (
-              !target ||
-              conversationOpenPhase(target) !== 'writable' ||
-              !operation.requestScope.isCurrent()
-            )
-              throw new Error('This chat cannot currently accept attachments.');
-            return intake.current(files, {
-              ...operation,
-              isCurrent: () =>
-                operation.requestScope.isCurrent() &&
-                intakeOwner.current.apiBase === apiBase &&
-                intakeOwner.current.sessionId === sessionId &&
-                intakeOwner.current.isChatVisible &&
-                Boolean(activeChatsStore.getSnapshot()[sessionId]) &&
-                conversationOpenPhase(
-                  activeChatsStore.getSnapshot()[sessionId]!,
-                ) === 'writable',
-            });
-          },
-        });
+          intakeOwner,
+          (files, operation) => intake.current(files, operation),
+        );
       },
     );
     return () => {
@@ -1008,7 +1089,7 @@ export function useChatInput({
   }, [sessionId, attachmentStages, updateChat, cancelAttachmentStage]);
 
   const handleModelSelect = useCallback(
-    (model: SelectableModel) => {
+    (model: SelectableModel, keepPickerOpen = false) => {
       if (!sessionId) return;
       const agentModelId =
         typeof agentDefaultModel === 'string' ? agentDefaultModel : undefined;
@@ -1039,10 +1120,11 @@ export function useChatInput({
       if (!isAlreadyActive) {
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
         });
       }
-      closeModel();
+      if (!keepPickerOpen) closeModel();
     },
     [
       sessionId,
@@ -1088,13 +1170,15 @@ export function useChatInput({
     (key: string, value: string | number | boolean | null | undefined) => {
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
-      const providerOptions = updateModelRuntimeOption(
-        current?.requestedProviderOptions ?? current?.providerOptions ?? {},
-        key,
-        value,
-      );
+      // Until the engine confirms a model reset, only new picks apply.
+      // After confirmation, start from the new model's reported options.
+      const options =
+        current?.requestedProviderOptions ??
+        (current?.requestedModel === null
+          ? {}
+          : (current?.providerOptions ?? {}));
       updateChat(sessionId, {
-        requestedProviderOptions: providerOptions,
+        requestedProviderOptions: updateModelRuntimeOption(options, key, value),
       });
     },
     [sessionId, updateChat],
@@ -1115,6 +1199,7 @@ export function useChatInput({
       const notePickSet = () =>
         addEphemeralMessage(sessionId, {
           role: 'system',
+          endsWhen: 'next-send',
           content: `Approval mode set to **${approvalModeLabel(mode)}**; it applies from the next turn.`,
         });
       const threadId = current?.orchestrationSessionStarted
@@ -1143,6 +1228,7 @@ export function useChatInput({
           else {
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'next-send',
               content: supersededPickNote(result.approvalMode),
             });
           }
@@ -1155,6 +1241,7 @@ export function useChatInput({
               updateChat(sessionId, { queuedApprovalMode: undefined });
             addEphemeralMessage(sessionId, {
               role: 'system',
+              endsWhen: 'dismissed',
               content: FULL_ACCESS_REFUSAL_SUMMARY,
               fullAccessRefusal: fullAccessRefusalNotice(
                 error,
@@ -1177,15 +1264,9 @@ export function useChatInput({
       const current = activeChatsStore.getSnapshot()[sessionId];
       const requested = current?.requestedProviderOptions;
       if ((requested?.mode ?? current?.currentModeId) === modeId) return;
-      updateChat(sessionId, {
-        requestedProviderOptions: updateModelRuntimeOption(
-          requested ?? current?.providerOptions ?? {},
-          'mode',
-          modeId,
-        ),
-      });
+      handleModelRuntimeOptionChange('mode', modeId);
     },
-    [sessionId, updateChat],
+    [sessionId, handleModelRuntimeOptionChange],
   );
 
   const handleModelReset = useCallback(() => {
@@ -1242,6 +1323,7 @@ export function useChatInput({
     // running <Y>, printing the falsehood into the transcript (archive#3149).
     addEphemeralMessage(sessionId, {
       role: 'system',
+      endsWhen: 'next-send',
       content:
         'Model override cleared. This session keeps the model the engine already has; the next new chat starts on the default.',
     });
@@ -1322,12 +1404,15 @@ export function useChatInput({
       // Refs
       textareaRef,
       // State
+      canSendLiveImages: isChatVisible && attachmentCapabilities.images,
       quotes,
       quotedDraftText,
       removeQuote,
       input,
       attachments,
       attachmentError,
+      refusedAttachments,
+      dismissRefusedAttachment,
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
@@ -1340,7 +1425,9 @@ export function useChatInput({
       modelQuery,
       commandQuery,
       slashCommands:
-        connection && connection.routeKind !== 'host' ? [] : slashCommands,
+        connection && connection.routeKind !== 'host'
+          ? [usageSlashCommand]
+          : slashCommands,
       // Handlers
       handleInputChange,
       handleSend,
@@ -1374,12 +1461,16 @@ export function useChatInput({
     }),
     [
       connection,
+      isChatVisible,
+      attachmentCapabilities.images,
       input,
       quotes,
       quotedDraftText,
       removeQuote,
       attachments,
       attachmentError,
+      refusedAttachments,
+      dismissRefusedAttachment,
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,

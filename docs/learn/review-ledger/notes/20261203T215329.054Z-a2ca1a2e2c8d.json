@@ -1,0 +1,7 @@
+{
+  "revision": "13078264e592b8249fa5cfced127df3f65746b41",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"connection-service.ts changed the native engine save order; searched this page for engine connection saves: its register wording is about smoke cleanup obligations and setup, unrelated.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/connections/connection-service.ts"]}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "revision": "31e9708b12153e0f22629824cf4833b34988af02",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the registered Open chat handler and dispatcher. The composer exception is scoped to the chat-workspace preview, after the modal and reserved editing gates. Other dock commands, plugin shortcut ownership, and the Developer group retain their existing dispatch rules.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the registered Open chat handler and dispatcher. The composer exception is scoped to the chat-workspace preview, after the modal and reserved editing gates. Other dock commands, plugin shortcut ownership, and the Developer group retain their existing dispatch rules.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the registered Open chat handler and dispatcher. The composer exception is scoped to the chat-workspace preview, after the modal and reserved editing gates. Other dock commands, plugin shortcut ownership, and the Developer group retain their existing dispatch rules.","inputs":["src-ui/src/contexts/KeyboardShortcutsContext.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the shortcut guard cases for the preview-on composer, preview-off composer, unrelated field, modal and editing chord. The shortcut guide describes the preview chord and keeps editing commands with the field.","inputs":["src-ui/src/__tests__/KeyboardShortcutsContext.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the keyboard journey and the shared session fixture. The preview-on case starts in the composer, the legacy case starts on Chat settings, and only palette journeys opt into named session rows. This source review does not qualify the pending macOS browser rerun or change the send-recovery matrix.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed project-row ownership after sharing the ProjectIcon markup across expanded and collapsed rows. Each row still uses the existing 22px or 28px icon, and the live-work badges, focusable disclosure, and collapsed-rail popover retain the same owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed project-row ownership after sharing the ProjectIcon markup across expanded and collapsed rows. Each row still uses the existing 22px or 28px icon, and the live-work badges, focusable disclosure, and collapsed-rail popover retain the same owners.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]}
+  ]
+}

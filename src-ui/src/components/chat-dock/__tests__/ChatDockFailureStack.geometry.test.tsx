@@ -20,6 +20,7 @@
 
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import { chromium } from '@playwright/test';
 import { render } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -32,9 +33,11 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { minimumMeasuredSize } from '../../../../../tests/helpers/touch-target';
 import { QueuedMessages } from '../../chat/QueuedMessages';
 import { SessionFailureAlert } from '../../session-failure/SessionFailureAlert';
 import { ErrorState } from '../../state';
+import { DEFAULT_DOCK_SNAP, dockSnapPixels } from '../dockSnap';
 
 // Geometry uses the real queue markup; its mutation ports are not invoked.
 vi.mock('../../../contexts/ActiveChatsContext', () => ({
@@ -146,6 +149,31 @@ function pendingFailureMarkup(): string {
   return markup;
 }
 
+function shortDockFailureMarkup(viewportHeight: number): string {
+  const dockHeight = dockSnapPixels(DEFAULT_DOCK_SNAP, { viewportHeight });
+  const { container, unmount } = render(
+    <section
+      className="chat-dock"
+      style={{ height: dockHeight, position: 'relative' }}
+    >
+      <header className="chat-dock__header">Chat</header>
+      <div className="chat-dock__body">
+        <SessionFailureAlert
+          failureText={`Station agent did not accept the task turn: ${AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE}`}
+          className="chat-dock__session-failure"
+        />
+        <div className="chat-messages">Previous messages</div>
+        <div className="chat-input" style={{ height: 160, flexShrink: 0 }}>
+          <textarea aria-label="Message" />
+        </div>
+      </div>
+    </section>,
+  );
+  const markup = container.innerHTML;
+  unmount();
+  return markup;
+}
+
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 // Same WSL2 host-class quarantine as the sibling Chromium files
 // (station#4177): the cases skip there and the sentinel below names why.
@@ -165,6 +193,35 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
     });
 
     for (const [name, order] of Object.entries(ORDERS)) {
+      test(`Details is hit-testable at the default 1440×600 dock height, ${name}`, async () => {
+        const height = 600;
+        const page = await browser.newPage({
+          viewport: { width: 1440, height },
+        });
+        try {
+          await page.setContent(
+            fixtureHtml(order, shortDockFailureMarkup(height)),
+          );
+          const hit = await page.locator('summary').evaluate((summary) => {
+            const box = summary.getBoundingClientRect();
+            return summary.contains(
+              document.elementFromPoint(
+                box.x + box.width / 2,
+                box.y + box.height / 2,
+              ),
+            );
+          });
+          expect(hit).toBe(true);
+          await page.locator('summary').click({ timeout: 2000 });
+          expect(
+            await page
+              .locator('details')
+              .evaluate((details) => details.hasAttribute('open')),
+          ).toBe(true);
+        } finally {
+          await page.close();
+        }
+      });
       for (const width of [390, 1280]) {
         test(`keeps Pending messages clickable beside a failed read at ${width}px, ${name}`, async () => {
           const page = await browser.newPage({
@@ -183,7 +240,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               ),
             ).toBe(true);
             expect((await toggle.boundingBox())?.height).toBeGreaterThanOrEqual(
-              24,
+              minimumMeasuredSize(24),
             );
           } finally {
             await page.close();

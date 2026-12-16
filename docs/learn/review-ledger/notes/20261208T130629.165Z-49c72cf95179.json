@@ -1,0 +1,89 @@
+{
+  "revision": "5b7855b403f54f738f926dee99be5567ead8f378",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Checked the canonical-store and derived-index decision against the workspace anchor and preview changes. Recall and briefing still read the canonical owner-private store.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the foreground dispatch references against the live-send callback. The Private Memory wrapper runs only for a person-authored send through the existing dispatcher. Queuing, replay, delegation, request shape, and engine selection keep their documented paths.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked stream delivery, environment, and configuration references. The additional Station tool check is scoped to the correlated session and ends with the stream. Stream completion, denial framing, and teardown use the existing paths.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked stream delivery, environment, and configuration references. The additional Station tool check is scoped to the correlated session and ends with the stream. Stream completion, denial framing, and teardown use the existing paths.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked stream delivery, environment, and configuration references. The additional Station tool check is scoped to the correlated session and ends with the stream. Stream completion, denial framing, and teardown use the existing paths.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked stream delivery, environment, and configuration references. The additional Station tool check is scoped to the correlated session and ends with the stream. Stream completion, denial framing, and teardown use the existing paths.","inputs":["src-server/routes/chat/chat-primary-stream.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked chat preparation against the API reference. The confirmed brief receives an already-captured Project workspace coordinate. The request fields and result shape follow the existing API.","inputs":["src-server/routes/chat/chat-request-preparation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the chat entry point and composer and configuration references. The optional preview callback is derived from the existing authenticated session binding and passed to the stream without changing the documented request, replay keys, or configuration surface.","inputs":["src-server/routes/chat/chat.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the tool delivery ordering against the staged evaluator. The existing policy decision runs first. The optional memory note can pause an eligible Station-engine call once, while hard refusals and native approval delivery retain their existing ordering.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the tool delivery ordering against the staged evaluator. The existing policy decision runs first. The optional memory note can pause an eligible Station-engine call once, while hard refusals and native approval delivery retain their existing ordering.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the tool delivery ordering against the staged evaluator. The existing policy decision runs first. The optional memory note can pause an eligible Station-engine call once, while hard refusals and native approval delivery retain their existing ordering.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the tool delivery ordering against the staged evaluator. The existing policy decision runs first. The optional memory note can pause an eligible Station-engine call once, while hard refusals and native approval delivery retain their existing ordering.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the tool delivery ordering against the staged evaluator. The existing policy decision runs first. The optional memory note can pause an eligible Station-engine call once, while hard refusals and native approval delivery retain their existing ordering.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the tool delivery ordering against the staged evaluator. The existing policy decision runs first. The optional memory note can pause an eligible Station-engine call once, while hard refusals and native approval delivery retain their existing ordering.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the tool delivery ordering against the staged evaluator. The existing policy decision runs first. The optional memory note can pause an eligible Station-engine call once, while hard refusals and native approval delivery retain their existing ordering.","inputs":["src-server/runtime/agents/pre-tool-policy.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the conformance evidence for session scoping and hard refusals. The staged evaluator test passed and covers matching session advice, silence in another session, and the earlier security refusal.","inputs":["src-server/runtime/agents/__tests__/pre-tool-policy.test.ts"]}
+  ]
+}

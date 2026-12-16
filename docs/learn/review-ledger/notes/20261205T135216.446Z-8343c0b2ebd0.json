@@ -1,0 +1,7 @@
+{
+  "revision": "4375dcf3c111ba6684501b398ffbe31263364e0f",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked against the portability test change: the packaged-runtime fixture's expected identity gains devicePresentation.stationName, matching the identity route Phase 2 already serves; the desktop build and staging steps this page describes are unchanged.","inputs":["docs/guides/desktop-build.md","scripts/__tests__/server-build-portability.test.ts"]}
+  ]
+}

@@ -271,8 +271,11 @@ export class SupervisorShellHost implements ShellHost {
     const env: Record<string, string> = {};
     for (const [key, value] of Object.entries(
       command
-        ? commandEnvironment(input.launch?.env)
-        : terminalShellEnvironment(input.launch?.env),
+        ? commandEnvironment(input.launch?.env, input.launch?.environment)
+        : terminalShellEnvironment(
+            input.launch?.env,
+            input.launch?.environment,
+          ),
     ))
       if (value !== undefined) env[key] = value;
     await input.authorize?.();

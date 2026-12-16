@@ -45,11 +45,28 @@ function resolveHostName(): string {
   return name === '' ? 'the host' : name;
 }
 
+/**
+ * `stationName` is the name the operator saved (`stationName` in app
+ * config), else the computer's name, so a Station that was never renamed
+ * already shows one name on every device.
+ */
 export function resolveDevicePresentation(
   request: Request,
+  savedStationName?: string,
 ): DevicePresentation {
   return {
     deviceClass: isBoundRuntimeLocalOperator(request) ? 'host' : 'paired',
     hostName: resolveHostName(),
+    stationName: resolveStationName(savedStationName),
   };
+}
+
+/**
+ * The name this Station goes by, with no request in hand: the one
+ * {@link resolveDevicePresentation} serves, so a device told it right after it
+ * connects and a device that reads status later never see two names.
+ */
+export function resolveStationName(savedStationName?: string): string {
+  const saved = savedStationName?.trim();
+  return saved ? saved : resolveHostName();
 }

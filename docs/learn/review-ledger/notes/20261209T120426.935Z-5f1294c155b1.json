@@ -1,0 +1,7 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"api.md and contracts.md changes are limited to the pairing endpoint-check paragraph and a new station-routes helper; integration routing claims are unaffected.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]}
+  ]
+}

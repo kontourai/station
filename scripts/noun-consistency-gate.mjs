@@ -62,11 +62,21 @@ import {
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 /**
- * The scope this gate reports on. ONE shared constant, imported from the
- * scope lib alongside the ratchet (gate-scope.test.ts pins that neither gate
- * declares its own) — widening or narrowing is a decision made once, there.
+ * The Connect package's React copy owners. Its pairing, access and Station
+ * dialogs render words the shell shows (the Station menu's vocabulary is the
+ * same vocabulary), but sit outside the shared UI tree, so a retired phrase
+ * written there read clean ("cannot pair this device"). Only this gate adds
+ * it: the ratchets that share `UI_SCAN_ROOTS` count other things.
  */
-export const SCAN_ROOTS = UI_SCAN_ROOTS;
+export const CONNECT_COPY_ROOT = 'packages/connect/src/react';
+
+/**
+ * The scope this gate reports on: the shared UI tree, imported from the scope
+ * lib alongside the ratchet (gate-scope.test.ts pins that the shared part is
+ * the same array), plus the Connect package's copy owners. Widening or
+ * narrowing is a decision made once, here, with the pinned inventory below.
+ */
+export const SCAN_ROOTS = [...UI_SCAN_ROOTS, CONNECT_COPY_ROOT];
 export const SCAN_EXTENSIONS = UI_SCAN_EXTENSIONS;
 
 /**
@@ -153,6 +163,9 @@ export const PINNED_SCOPE_INVENTORY = [
   // outside the gate's only root — the pin keeps a future root-narrowing from
   // re-hiding it.
   'packages/sdk/src/components/LayoutHeader.tsx',
+  // The Connect package's pairing dialog rendered "cannot pair this device"
+  // from outside the shared tree; the pin keeps its root from narrowing away.
+  'packages/connect/src/react/DevicePairingPanel.tsx',
 ];
 
 /**
@@ -237,6 +250,36 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\bcredential entr(?:y|ies)\b/i,
     pending: true,
   },
+  // First run is Home (first-release-first-run.md): the tour, the setup card and
+  // the numbered Home cards are gone, and no copy may bring them back.
+  {
+    term: 'Take the tour',
+    use: 'nothing: Home has no tour',
+    pattern: /\btake the tour\b/i,
+  },
+  {
+    term: 'Set up Station',
+    use: 'what Station found, on Home',
+    pattern: /\bset up station\b/i,
+  },
+  {
+    term: 'Choose your AI',
+    use: 'what Station found, on Home',
+    pattern: /\bchoose your ai\b/i,
+  },
+  // Knowledge is one status page (first-release-customize.md, customize-14):
+  // Customize calls it Knowledge and Settings calls the person's own part Your
+  // knowledge, so neither place may send a reader to the old names.
+  {
+    term: 'Knowledge infrastructure',
+    use: 'Knowledge',
+    pattern: /\bknowledge infrastructure\b/i,
+  },
+  {
+    term: 'My knowledge store',
+    use: 'Your knowledge',
+    pattern: /\bmy knowledge store\b/i,
+  },
   // Retired by the first-release design (docs/design/first-release.md, "Words
   // that change"; epic #5386). Each stays pending until the slice that
   // removes its last uses lands and deletes the flag. Only distinctive
@@ -250,7 +293,6 @@ export const RETIRED_USER_TERMS = Object.freeze([
     term: 'model connection',
     use: 'provider',
     pattern: /\bmodel connections?\b/i,
-    pending: true,
   },
   // Also matches the network sense ("connect through a proxy"); the slice
   // that enables it decides each such use.
@@ -260,11 +302,39 @@ export const RETIRED_USER_TERMS = Object.freeze([
     pattern: /\bconnect through\b/i,
     pending: true,
   },
+  // The label for connecting a device is "Connect a device", on every entry
+  // point and on the dialog it opens. This also retires the two spellings the
+  // Station menu and the paired-devices list used to carry.
   {
     term: 'Pair a device',
     use: 'Connect a device',
-    pattern: /\bpair (?:a |this |another |your )?(?:device|phone)s?\b/i,
-    pending: true,
+    pattern:
+      /\b(?:pair (?:a |this |another |your )?(?:device|phone)s?|connect another device|approve another device)\b/i,
+  },
+  // One word per pairing action (#6048, `PAIRING_LABELS` in
+  // packages/contracts/src/pairing-copy.ts): the dialog title and the two
+  // ways a phone uses a code. "Paired devices", the list's old name, is not
+  // listed: "paired devices" stays ordinary prose for devices that were
+  // paired, which this case-insensitive mechanism cannot tell apart.
+  {
+    term: 'Connect a phone or computer',
+    use: 'Connect a device',
+    pattern: /\bconnect a phone or computer\b/i,
+  },
+  {
+    term: 'Scan pairing QR code',
+    use: 'Scan a QR code',
+    pattern: /\bscan (?:pairing qr )?code\b/i,
+  },
+  {
+    term: 'Enter manually',
+    use: 'Enter a pairing code',
+    pattern: /\benter manually\b/i,
+  },
+  {
+    term: 'square code',
+    use: 'QR code',
+    pattern: /\bsquare codes?\b/i,
   },
   // Projects area (first-release-projects.md).
   {
@@ -431,6 +501,89 @@ export const RETIRED_USER_TERMS = Object.freeze([
 export const ACTIVE_RETIRED_USER_TERMS = Object.freeze(
   RETIRED_USER_TERMS.filter((entry) => !entry.pending),
 );
+
+/**
+ * Registry, Plugins and Connections are no longer destinations
+ * (first-release-navigation.md, "Feature calls"; slices 1.2 and 1.4): the
+ * quiet sidebar and the Customize page are the only shell, and installable
+ * things are Apps. The phrases above catch copy that sends a reader to one of
+ * them. This catches the other way back in: a destination, row, tab or button
+ * in the shell NAMED by the bare word. The bare word cannot be banned
+ * everywhere (the phone header's Station menu row is still labelled
+ * Connections, and the developer word "plugin" has a legitimate sense), so the
+ * check is scoped to the shell: the destination registry, every file of the
+ * sidebar and every file of the Customize page. It reads capitalised names only, in a naming position (`label`,
+ * `title`, `name`, `aria-label`, a JSX text node), so an id such as
+ * `'registry'` or a route does not trip it.
+ */
+export const RETIRED_DESTINATION_NAMES = Object.freeze([
+  'Connections',
+  'Registry',
+  'Plugins',
+]);
+
+const DESTINATION_NAME_GROUP = RETIRED_DESTINATION_NAMES.join('|');
+const DESTINATION_NAME_PATTERNS = Object.freeze([
+  // `label: () => 'Plugins'`, `title: "Registry"`, `aria-label="Connections"`,
+  // `accessibleLabel={'Plugins'}`.
+  new RegExp(
+    `\\b(?:label|title|name|aria-label|accessibleLabel)\\s*[:=]\\s*\\{?\\s*(?:\\(\\)\\s*=>\\s*)?(['"\`])(?:${DESTINATION_NAME_GROUP})\\1`,
+    'g',
+  ),
+  // `<span>Plugins</span>`.
+  new RegExp(`>\\s*(?:${DESTINATION_NAME_GROUP})\\s*<`, 'g'),
+]);
+
+/**
+ * The shell's own files: the destination registry, the Customize page's frame,
+ * and every non-test source file of the sidebar and of the Customize page.
+ * Listed once, here, and read by `main` and the tests.
+ */
+export const SHELL_DESTINATION_ROOTS = [
+  'src-ui/src/components/project-sidebar',
+  'src-ui/src/views/customize',
+];
+export const SHELL_DESTINATION_REGISTRY_FILE =
+  'src-ui/src/app-shell/destination-registry.ts';
+const SHELL_DESTINATION_FRAME_FILES = [
+  SHELL_DESTINATION_REGISTRY_FILE,
+  'src-ui/src/app-shell/CustomizeShell.tsx',
+];
+
+/**
+ * Files the shell scope must contain, literal and pinned like
+ * `PINNED_SCOPE_INVENTORY`: an enumeration that lost one would report clean
+ * over less than it names.
+ */
+export const PINNED_SHELL_FILES = [
+  ...SHELL_DESTINATION_FRAME_FILES,
+  'src-ui/src/components/project-sidebar/QuietSidebar.tsx',
+  'src-ui/src/views/customize/CustomizeLanding.tsx',
+];
+
+export function listShellDestinationFiles() {
+  return [
+    ...SHELL_DESTINATION_FRAME_FILES,
+    ...SHELL_DESTINATION_ROOTS.flatMap((root) =>
+      listTrackedFilesUnder(root, ['.ts', '.tsx']),
+    ).filter((file) => !isTestSource(file)),
+  ];
+}
+
+/** Each place a shell file names something with a retired destination word. */
+export function scanShellDestinationNames(file, rawContent) {
+  const content = stripComments(rawContent);
+  const findings = [];
+  for (const pattern of DESTINATION_NAME_PATTERNS) {
+    for (const match of content.matchAll(pattern))
+      findings.push({
+        file,
+        line: lineNumberAt(content, match.index),
+        snippet: normalizeSnippet(match[0]),
+      });
+  }
+  return findings;
+}
 
 /**
  * Every stale-noun pattern, global, for one scan: the fixed families above
@@ -1191,9 +1344,12 @@ export function runGate({
   allowlist,
   copySourceFiles = [],
   literalCopyFiles = [],
+  shellFiles = /** @type {string[]} */ ([]),
   retiredTerms = ACTIVE_RETIRED_USER_TERMS,
 }) {
   const scanned = [];
+  for (const file of shellFiles)
+    scanned.push(...scanShellDestinationNames(file, readFile(file)));
   for (const file of files) {
     const content = readFile(file);
     scanned.push(...scanFileContent(file, content, retiredTerms));
@@ -1241,6 +1397,7 @@ function main() {
   const allowlist = JSON.parse(readFileSync(allowlistPath, 'utf8'));
 
   const files = listTrackedTsxFiles();
+  const shellFiles = listShellDestinationFiles();
 
   // Fail closed BEFORE scanning: a gate that under-enumerates its scope and
   // then reports clean is worse than a gate that does not run (station#1559).
@@ -1251,6 +1408,13 @@ function main() {
     pinned: PINNED_SCOPE_INVENTORY,
     files: [...files, ...COPY_SOURCE_FILES, ...LITERAL_COPY_FILES],
   });
+  // The shell's files are a scope of their own: an enumeration that found the
+  // registry or no sidebar file would report clean over nothing.
+  for (const file of PINNED_SHELL_FILES)
+    if (!shellFiles.includes(file))
+      throw new Error(
+        `noun-consistency gate: the shell scope lost ${file}; update listShellDestinationFiles.`,
+      );
   // A listed literal source that no longer exists is a scope that shrank.
   for (const file of LITERAL_COPY_FILES)
     if (!existsSync(file))
@@ -1264,6 +1428,7 @@ function main() {
     allowlist,
     copySourceFiles: COPY_SOURCE_FILES,
     literalCopyFiles: LITERAL_COPY_FILES,
+    shellFiles,
   });
 
   console.log(
@@ -1299,6 +1464,9 @@ function main() {
     for (const { term, use } of ACTIVE_RETIRED_USER_TERMS)
       console.error(`  "${term}" is retired; say "${use}".`);
     console.error(
+      `  ${RETIRED_DESTINATION_NAMES.join(', ')} are no longer destinations; the shell names Customize, one of its items, or Apps.`,
+    );
+    console.error(
       '\nUse the current vocabulary (Skill, Command, Model, Engine) instead, or add a' +
         '\nreasoned scripts/noun-consistency-allowlist.json entry if this is a' +
         '\ngenuinely different concept (see scripts/noun-consistency-gate.mjs header).',
@@ -1329,6 +1497,7 @@ function main() {
       files,
       extraFiles: [...COPY_SOURCE_FILES, ...LITERAL_COPY_FILES],
     });
+    const shellNote = `${shellFiles.length} shell files checked for ${RETIRED_DESTINATION_NAMES.join(', ')} as destination names`;
     const allowlistNote =
       allowlist.length === 0
         ? 'no allowlist entries'
@@ -1336,7 +1505,7 @@ function main() {
     console.log(
       `OK: no un-allowlisted stale-noun matches. Scanned ${scope} — ` +
         `${files.length + COPY_SOURCE_FILES.length + LITERAL_COPY_FILES.length} files total, ` +
-        `${allowlistNote}.`,
+        `${shellNote}, ${allowlistNote}.`,
     );
     process.exit(0);
   }

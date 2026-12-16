@@ -19,7 +19,7 @@
 }
 
 .browser-pane__page-dialog-title {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   font-weight: 600;
   margin: 0;
   overflow-wrap: anywhere;
@@ -62,7 +62,7 @@
 }
 
 .browser-pane__page-dialog .browser-pane__notice {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -93,7 +93,7 @@
 
 .browser-pane__page-dialog--compact .browser-pane__page-dialog-title,
 .browser-pane__page-dialog--compact .browser-pane__page-dialog-message {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
 }
 
 .browser-pane__page-dialog.browser-pane__page-dialog--compact
@@ -121,7 +121,7 @@
 .browser-pane__page-dialog--compact[data-pointer="fine"] .browser-pane__control,
 .browser-pane__page-dialog--compact[data-pointer="fine"]
   .browser-pane__page-dialog-input {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   min-height: 26px;
   min-width: 0;
   padding: 0 8px;

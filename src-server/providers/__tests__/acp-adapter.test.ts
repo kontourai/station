@@ -468,6 +468,44 @@ describe('KAS permission requests', () => {
     }
   });
 
+  test('an explicit Kiro approval declares one call and a later call asks again', async () => {
+    const { ask, adapter, events, threadId } = await start({});
+    try {
+      const explicit = ask('fs_write', 'fs_write', 'first.txt', {
+        consent: { askType: 'explicit' },
+      });
+      const opened = await nextEvent(events, 'request.opened');
+      expect(opened).toMatchObject({
+        payload: {
+          approvalDecisionEngine: 'kiro',
+          singleCallApproval: true,
+          requiresUserInteraction: true,
+        },
+      });
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'acceptForSession',
+      );
+      await expect(explicit).resolves.toEqual(allowOnce);
+      await nextEvent(events, 'request.resolved');
+
+      const ordinary = ask('fs_write', 'fs_write', 'second.txt');
+      const later = await nextEvent(events, 'request.opened');
+      expect(later).toMatchObject({ payload: { sessionGrantAll: true } });
+      await adapter.respondToRequest(
+        threadId,
+        String(later.requestId),
+        'decline',
+      );
+      await expect(ordinary).resolves.toMatchObject({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
   test('askBeforeUse reaches the interactive approval card despite the auto-approve pattern', async () => {
     const cwd = makeWorkspace('station-kas-permission-');
     writeFileSync(join(cwd, 'note.txt'), 'hello');
@@ -2309,7 +2347,7 @@ describe('AcpAdapter', () => {
         'acceptForSession',
       );
       await expect(granted).resolves.toEqual({
-        outcome: { outcome: 'selected', optionId: 'allow-always' },
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
       });
       await nextEvent(iterator, 'request.resolved');
       await expect(
@@ -4717,7 +4755,7 @@ describe('AcpAdapter', () => {
       },
       {
         decision: 'acceptForSession',
-        outcome: { outcome: 'selected', optionId: 'allow-always' },
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
         status: 'approved',
       },
       {
@@ -4921,12 +4959,11 @@ describe('AcpAdapter', () => {
       'acceptForSession',
     );
     await expect(first).resolves.toEqual({
-      outcome: { outcome: 'selected', optionId: 'allow-always' },
+      outcome: { outcome: 'selected', optionId: 'allow-once' },
     });
     await nextEvent(iterator, 'request.resolved');
 
-    // Same tool, different call: no request.opened, and the auto-allow maps
-    // through the offered options (`accept` prefers `allow_once`).
+    // Station remembers the grant and sends a one-call answer for each use.
     const second = requestPermission(proc.client, 'tool-second', 'my-tool');
     await expect(second).resolves.toEqual({
       outcome: { outcome: 'selected', optionId: 'allow-once' },
@@ -5000,6 +5037,17 @@ describe('AcpAdapter', () => {
         options: [PERMISSION_OPTIONS[1]!, PERMISSION_OPTIONS[2]!],
       } as RequestPermissionRequest);
       const alwaysOpened = await nextEvent(iterator, 'request.opened');
+      expect(alwaysOpened).toMatchObject({
+        payload: { approvalOnceUnavailable: true },
+      });
+      await expect(
+        adapter.respondToRequest(
+          threadId,
+          String(alwaysOpened.requestId),
+          'accept',
+        ),
+      ).rejects.toThrow('This ACP request does not offer Allow once.');
+
       await adapter.respondToRequest(
         threadId,
         String(alwaysOpened.requestId),

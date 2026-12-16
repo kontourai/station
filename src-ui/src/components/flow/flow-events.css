@@ -195,25 +195,3 @@
 .flow-run-attached__freshness {
   color: var(--k-text-muted);
 }
-
-.flow-gated-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-1);
-  padding: 0 var(--k-space-2);
-  border-radius: var(--k-radius-sm);
-  border: 1px solid var(--k-active);
-  color: var(--k-active);
-  font-size: var(--k-text-sm);
-  line-height: 1.6;
-  white-space: nowrap;
-}
-
-/* A run whose step declares no gate is attached, not gated — and one whose
-   evaluation state was never reported is simply unknown. Both read as a gap
-   (muted, not the active accent) rather than as enforcement in progress. */
-.flow-gated-chip--ungated,
-.flow-gated-chip--unknown {
-  border-color: var(--k-line-strong);
-  color: var(--k-text-muted);
-}

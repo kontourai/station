@@ -1,0 +1,9 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Added the autopilot-mode Feature Preview row to docs/user/settings.md; feature-preview lifecycle rules and agent efficiency guidance are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Added the autopilot-mode Feature Preview row to docs/user/settings.md; feature-preview lifecycle rules and agent efficiency guidance are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

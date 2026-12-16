@@ -1,0 +1,7 @@
+{
+  "revision": "609cd593f822524aed8da2ff7f658a76d69a2186",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the #6250 merge in the Agent switch journey. Run settings opens the Agent choice, Agent & model names the picker, and the stage-off dialog lets you select the destination model before confirming.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

@@ -51,6 +51,10 @@ import {
   test,
   vi,
 } from 'vitest';
+import {
+  readStartChatSelection,
+  type StartChatArguments,
+} from '../components/chat-start/startChatSelection';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import {
@@ -140,6 +144,36 @@ const selectionModelState = {
   refreshSetup: undefined as (() => Promise<void>) | undefined,
 };
 
+// What the engine's accounts read answers when a start held for a sign-in
+// checks the account at the last moment.
+const accountRead = vi.hoisted(() => ({
+  activeProfileRef: null as string | null,
+  authState: 'authenticated',
+  namespace: 'ns-1' as string | undefined,
+  fails: false,
+}));
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  fetchEngineAccounts: async () => {
+    if (accountRead.fails) throw new Error('unavailable');
+    return {
+      engine: 'codex',
+      activeProfileRef: accountRead.activeProfileRef,
+      accounts: [
+        {
+          ref: null,
+          label: 'Default account',
+          authState: accountRead.authState,
+          login: 'device-code',
+          ...(accountRead.namespace !== undefined
+            ? { namespace: accountRead.namespace }
+            : {}),
+        },
+      ],
+    };
+  },
+}));
+
 // Undefined except where a test needs the task launcher's authority scope.
 const hostScope = vi.hoisted(() => ({
   current: undefined as
@@ -210,20 +244,29 @@ vi.mock('../contexts/AuthorityPersistenceContext', () => ({
     status: 'verified',
   }),
 }));
-vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({ data: featurePreviews.current }),
-  useAgentsQuery: () => ({ data: selectionModelState.agents }),
-  useConfigQuery: () => ({ data: {}, dataUpdatedAt: 1, refetch: vi.fn() }),
-  useSkillExperienceInventoryQuery: (config?: { enabled?: boolean }) => {
-    experienceInventory.queried = config?.enabled;
-    return {
-      data: experienceInventory.current,
-      refetch: vi.fn(),
-    };
-  },
-  useMaterializeEngineAgentMutation: () => ({ mutateAsync: materializeMock }),
-  useConnectAndMaterializeEngineMutation: () => ({ mutateAsync: connectMock }),
-}));
+vi.mock('@kontourai/station-sdk', async (original) => {
+  const sdk = await original<typeof import('@kontourai/station-sdk')>();
+  return {
+    createPrivateMemoryClient: sdk.createPrivateMemoryClient,
+    PrivateMemoryRequestError: sdk.PrivateMemoryRequestError,
+    useApiQuery: sdk.useApiQuery,
+    useApiMutation: sdk.useApiMutation,
+    useFeaturePreviewsQuery: () => ({ data: featurePreviews.current }),
+    useAgentsQuery: () => ({ data: selectionModelState.agents }),
+    useConfigQuery: () => ({ data: {}, dataUpdatedAt: 1, refetch: vi.fn() }),
+    useSkillExperienceInventoryQuery: (config?: { enabled?: boolean }) => {
+      experienceInventory.queried = config?.enabled;
+      return {
+        data: experienceInventory.current,
+        refetch: vi.fn(),
+      };
+    },
+    useMaterializeEngineAgentMutation: () => ({ mutateAsync: materializeMock }),
+    useConnectAndMaterializeEngineMutation: () => ({
+      mutateAsync: connectMock,
+    }),
+  };
+});
 
 // The Station list is the SDK's environment and peer reads, which this file
 // stands in for wholesale: this Station and one paired peer, so the Station
@@ -692,7 +735,7 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('alert').textContent).toMatch(
-        /could not enable codex.*Try again in a moment\./i,
+        /Station couldn't turn on Codex\. Open it in Customize › Engines to see what it needs\./,
       );
     });
     expect(screen.queryByText(/registry write refused/i)).toBeNull();
@@ -1118,20 +1161,20 @@ describe('intent-first preparation', () => {
 });
 
 describe('visual skill selection through the New Chat picker', () => {
-  function installedExperience(): InstalledSkillExperienceV1 {
+  function installedExperience(
+    source = new NodeURL(
+      '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
+      import.meta.url,
+    ),
+    pluginId = 'example',
+  ): InstalledSkillExperienceV1 {
     const definition: SkillExperienceDefinitionV1 = JSON.parse(
-      readFileSync(
-        new NodeURL(
-          '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
+      readFileSync(source, 'utf8'),
     );
     return {
       definition,
       identity: {
-        pluginId: 'example',
+        pluginId,
         pluginVersion: '1.0.0',
         experienceId: definition.id,
         incarnation: 'installation-1',
@@ -1146,6 +1189,51 @@ describe('visual skill selection through the New Chat picker', () => {
     authorityKey: 'authority-1',
     isCurrent: () => true,
   };
+  test('the installed workshop supplies the focus picker and keeps the original idea for explicit Start', async () => {
+    const { definition, identity } = installedExperience(
+      new NodeURL(
+        '../../../examples/product-workshop/io.kontourai.station/experiences/product-workshop.json',
+        import.meta.url,
+      ),
+      'product-workshop',
+    );
+    experienceInventory.current = {
+      executionContract: '1.0',
+      experiences: [{ definition, identity }],
+      diagnostics: [],
+    };
+    const onSelect = vi.fn();
+    render(
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        startSurface
+        initialPrompt="Appointment calendar"
+        agents={[AGENT]}
+        projects={[]}
+        onSelect={onSelect}
+        onClose={vi.fn()}
+        requestAuthority={authority}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More start options' }));
+    fireEvent.click(await screen.findByText('Use a visual skill'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Product workshop/ }),
+    );
+    const focus = screen.getByRole('combobox', { name: /Focus/ });
+    expect(
+      screen.getByRole('option', { name: 'Prototype an interaction' }),
+    ).toHaveProperty('value', 'prototype');
+    fireEvent.change(focus, { target: { value: 'prototype' } });
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+    expect(onSelect.mock.calls[0][3]).toBe('Appointment calendar');
+    expect(onSelect.mock.calls[0].at(-1)).toMatchObject({
+      start: { identity, inputs: { focus: 'prototype' } },
+    });
+  });
+
   test('prepares edited source-bound intent without dispatching until an Agent is chosen', () => {
     const experience = installedExperience();
     experienceInventory.current = {
@@ -1189,73 +1277,6 @@ describe('visual skill selection through the New Chat picker', () => {
         inputs: { idea: 'My edited proposal' },
       },
     });
-  });
-  test('with the visual-skills preview off, an installed visual skill is neither fetched nor offered', () => {
-    const experience = installedExperience();
-    experienceInventory.current = {
-      executionContract: '1.0',
-      experiences: [experience],
-      diagnostics: [],
-    } as SkillExperienceInventoryV1;
-    featurePreviews.current = [{ id: 'visual-skills', enabled: false }];
-    render(
-      <NewChatModal
-        projectIconBySlug={new Map()}
-        agents={[AGENT]}
-        projects={[]}
-        onSelect={vi.fn()}
-        onClose={vi.fn()}
-        requestAuthority={authority}
-      />,
-    );
-    expect(experienceInventory.queried).toBe(false);
-    expect(screen.queryByRole('region', { name: 'Visual skills' })).toBeNull();
-    expect(
-      screen.queryByRole('button', {
-        name: new RegExp(experience.definition.title),
-      }),
-    ).toBeNull();
-  });
-  test('turning the visual-skills preview off after choosing a skill starts without it', () => {
-    const experience = installedExperience();
-    experienceInventory.current = {
-      executionContract: '1.0',
-      experiences: [experience],
-      diagnostics: [],
-    } as SkillExperienceInventoryV1;
-    const onSelect = vi.fn();
-    // A fresh element each time, so React re-renders with the new flags.
-    const modal = () => (
-      <NewChatModal
-        projectIconBySlug={new Map()}
-        agents={[AGENT]}
-        projects={[]}
-        onSelect={onSelect}
-        onClose={vi.fn()}
-        requestAuthority={authority}
-      />
-    );
-    const view = render(modal());
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: new RegExp(experience.definition.title),
-      }),
-    );
-    featurePreviews.current = [{ id: 'visual-skills', enabled: false }];
-    view.rerender(modal());
-    fireEvent.click(
-      document.querySelector(
-        'button[data-agent-slug="assistant"]',
-      ) as HTMLButtonElement,
-    );
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    const carriesSkill = onSelect.mock.calls[0].some(
-      (argument: unknown) =>
-        typeof argument === 'object' &&
-        argument !== null &&
-        'start' in argument,
-    );
-    expect(carriesSkill).toBe(false);
   });
   test('inventory-only hosts retain the inputs and visibly refuse preparing a start', () => {
     const experience = installedExperience();
@@ -1773,6 +1794,181 @@ describe('the start composer in the dock', () => {
     });
   });
 
+  describe('a start held for a sign-in is bound to what the person signed in to', () => {
+    const SCOPE = {
+      apiBase: 'http://station.test',
+      authorityKey: 'authority-a',
+      isCurrent: () => true,
+    };
+    const BINDING = {
+      stationKey: JSON.stringify([SCOPE.apiBase, SCOPE.authorityKey]),
+      station: 'current',
+      connectionId: 'codex',
+      agentSlug: 'codex-agent',
+      account: 'default' as const,
+      namespace: 'ns-1',
+    };
+    beforeEach(() => {
+      Object.assign(accountRead, {
+        activeProfileRef: null,
+        authState: 'authenticated',
+        namespace: 'ns-1',
+        fails: false,
+      });
+    });
+    const bound = (
+      binding: Partial<typeof BINDING> | undefined = {},
+      extra: Partial<ComponentProps<typeof NewChatModal>> = {},
+    ) => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      selectionModelState.recommendedAgent = AGENT;
+      hostScope.current = SCOPE;
+      const onBoundStart = vi.fn();
+      const onSelect = start(vi.fn(), {
+        startWithDefault: true,
+        initialPrompt: 'From Home',
+        startSelection: { context: '__global__', agentSlug: 'codex-agent' },
+        startBinding: { ...BINDING, ...binding },
+        onBoundStart,
+        ...extra,
+      });
+      return { onSelect, onBoundStart };
+    };
+
+    test('a binding that still holds starts the chat once and leaves the verdict to its first send', async () => {
+      const { onSelect, onBoundStart } = bound();
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      expect(onSelect.mock.calls[0][0].slug).toBe('codex-agent');
+      // The chat is open, but Station has not admitted its first send: the
+      // dock reports the start accepted only once it has.
+      expect(onBoundStart).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      [
+        'the Agent now runs on another connection',
+        { connectionId: 'another-connection' },
+        /runs on a different connection/,
+      ],
+      [
+        'the page is connected to another Station',
+        {
+          stationKey: JSON.stringify([SCOPE.apiBase, 'authority-b']),
+        },
+        /different Station than the one you signed in on/,
+      ],
+      [
+        'the message would run on another Station',
+        { station: 'env-elsewhere' },
+        /would now run on a different Station/,
+      ],
+      [
+        'the start names another Agent',
+        { agentSlug: 'assistant' },
+        /not the one this would start/,
+      ],
+    ])(
+      'nothing starts and the message is kept when %s after Home handed off',
+      async (_what, change, sentence) => {
+        const { onSelect, onBoundStart } = bound(change);
+        expect(await screen.findByText(sentence)).toBeTruthy();
+        expect(screen.getByText(/Your message was not sent/)).toBeTruthy();
+        expect(message().value).toBe('From Home');
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused');
+      },
+    );
+
+    test.each([
+      [
+        'a saved profile became the one chats run on after Home read the account',
+        () => {
+          accountRead.activeProfileRef = 'work';
+        },
+        /run on a saved account/,
+      ],
+      [
+        'the engine now keeps its sign-in in another credential namespace',
+        () => {
+          accountRead.namespace = 'ns-2';
+        },
+        /keeps its sign-in somewhere other than where you signed in/,
+      ],
+      [
+        'the default account is no longer signed in',
+        () => {
+          accountRead.authState = 'unauthenticated';
+        },
+        /could not confirm the sign-in/,
+      ],
+      [
+        'the read cannot say',
+        () => {
+          accountRead.fails = true;
+        },
+        /could not confirm the sign-in/,
+      ],
+    ])(
+      'the account is read at the final start: %s, so nothing is sent and the message is kept',
+      async (_what, change, sentence) => {
+        change();
+        const { onSelect, onBoundStart } = bound();
+        expect(await screen.findByText(sentence)).toBeTruthy();
+        expect(message().value).toBe('From Home');
+        expect(onSelect).not.toHaveBeenCalled();
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused');
+      },
+    );
+
+    test('a start the dock does not accept is not reported as verified', async () => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      selectionModelState.recommendedAgent = AGENT;
+      hostScope.current = SCOPE;
+      const onBoundStart = vi.fn();
+      const onSelect = start(
+        vi.fn(async () => {
+          throw new Error('the chat could not open');
+        }),
+        {
+          startWithDefault: true,
+          initialPrompt: 'From Home',
+          startSelection: { context: '__global__', agentSlug: 'codex-agent' },
+          startBinding: BINDING,
+          onBoundStart,
+        },
+      );
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(onBoundStart).toHaveBeenCalledExactlyOnceWith('refused'),
+      );
+    });
+
+    test('a binding that did not parse starts nothing and keeps the message', async () => {
+      const { onSelect } = bound(undefined, {
+        startBinding: undefined,
+        startBindingInvalid: true,
+      });
+      expect(await screen.findByText(/Your message was not sent/)).toBeTruthy();
+      expect(message().value).toBe('From Home');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    test('a start the dock already refused when it took the request shows the message and says why', async () => {
+      selectionModelState.agents = [AGENT, AUTHORED_CODEX];
+      const onSelect = start(vi.fn(), {
+        initialPrompt: 'From Home',
+        startRefusal: 'this page is connected to a different Station',
+      });
+      expect(
+        await screen.findByText(
+          /this page is connected to a different Station/,
+        ),
+      ).toBeTruthy();
+      expect(message().value).toBe('From Home');
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+  });
+
   // #3350 item 1: the dock names a project the list has not loaded. The
   // start waits instead of running global with the global Model.
   test('a bound project whose list is still loading holds the chips and the start', async () => {
@@ -1926,6 +2122,72 @@ describe('the start composer in the dock', () => {
     expect(getContextAgent('authority-1', '__global__')).toBeUndefined();
   });
 
+  test.each(['dock', 'home'] as const)(
+    'the %s memory picker scopes a restricted start without saving before the first message',
+    async (surface) => {
+      const authority = {
+        apiBase: 'http://station.test',
+        authorityKey: 'owner',
+        isCurrent: () => true,
+      };
+      hostScope.current = authority;
+      featurePreviews.current = [{ id: 'private-memory', enabled: true }];
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+        Response.json({
+          success: true,
+          data: { modes: ['normal', 'read-only', 'temporary'] },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      setClientCredentialResolver(() => ({
+        origin: authority.apiBase,
+        requestAuthority: authority,
+      }));
+      const onSelect = start(vi.fn(), {
+        initialPrompt: 'Keep this request',
+        requestAuthority: authority,
+        ...(surface === 'home' ? { handoff: { kind: 'memory' as const } } : {}),
+      });
+      if (surface === 'dock') {
+        expect(fetch).not.toHaveBeenCalled();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'More start options' }),
+        );
+        fireEvent.click(
+          await screen.findByRole('menuitem', { name: 'Private memory' }),
+        );
+      }
+      fireEvent.click(
+        await screen.findByRole(
+          'radio',
+          { name: 'Temporary' },
+          { timeout: 10000 },
+        ),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use for this chat' }),
+      );
+      const reset = await screen.findByRole('button', {
+        name: 'Reset private memory to Normal',
+      });
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        'http://station.test/api/knowledge/memory/chat-modes',
+      ]);
+      expect(onSelect).not.toHaveBeenCalled();
+      if (surface === 'dock') fireEvent.click(reset);
+      fireEvent.click(startButton());
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      expect(onSelect.mock.calls[0][3]).toBe('Keep this request');
+      const selection = readStartChatSelection(
+        onSelect.mock.calls[0] as StartChatArguments,
+      );
+      expect(selection.workspaceMode).toBeUndefined();
+      expect(selection.permissions?.initialChatMemoryMode).toBe(
+        surface === 'home' ? 'temporary' : undefined,
+      );
+    },
+  );
+
   // Review FI-2: a skills hand-off from Home opens the skills picker here.
   test("a skills hand-off opens the visual skills list with Home's message", () => {
     start(vi.fn(), {
@@ -1936,20 +2198,6 @@ describe('the start composer in the dock', () => {
     expect(
       screen.getByRole('button', { name: 'More start options' }),
     ).toBeTruthy();
-    expect(message().value).toBe('From Home');
-  });
-
-  test('with the visual-skills preview off, the composer offers no visual skills, even on a skills hand-off', () => {
-    featurePreviews.current = [];
-    start(vi.fn(), {
-      initialPrompt: 'From Home',
-      handoff: { kind: 'skills' },
-    });
-    expect(screen.queryByRole('region', { name: 'Visual skills' })).toBeNull();
-    // "Use a visual skill" is the menu's only action, so no menu at all.
-    expect(
-      screen.queryByRole('button', { name: 'More start options' }),
-    ).toBeNull();
     expect(message().value).toBe('From Home');
   });
 
@@ -2126,4 +2374,41 @@ test('New Task start surface retains its label and Escape closes it', () => {
     key: 'Escape',
   });
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+// The draft reports what it holds: its text, and whether it has attachments, so
+// the pane that owns it can tell an empty draft from one that is only files.
+describe('the draft reports its text and its attachments', () => {
+  const renderWith = (extra: Partial<ComponentProps<typeof NewChatModal>>) => {
+    const onDraftChange = vi.fn();
+    render(
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        agents={selectionModelState.agents}
+        projects={[]}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+        onDraftChange={onDraftChange}
+        {...extra}
+      />,
+    );
+    return onDraftChange;
+  };
+
+  test('files alone: no text, one attachment', () => {
+    const onDraftChange = renderWith({
+      initialFiles: [new File(['x'], 'notes.txt')],
+    });
+    expect(onDraftChange).toHaveBeenLastCalledWith('', true);
+  });
+
+  test('text alone: no attachment', () => {
+    const onDraftChange = renderWith({ initialPrompt: 'Some words' });
+    expect(onDraftChange).toHaveBeenLastCalledWith('Some words', false);
+  });
+
+  test('nothing: empty and no attachment', () => {
+    const onDraftChange = renderWith({});
+    expect(onDraftChange).toHaveBeenLastCalledWith('', false);
+  });
 });

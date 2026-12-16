@@ -1,5 +1,6 @@
 import { parseEngineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { validateChatInputFileParts } from '@kontourai/station-contracts/chat-attachment';
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import {
   isSafeToolServerCredentialKey,
   isSafeToolServerId,
@@ -70,6 +71,16 @@ export const acpConnectionSchema = z.object({
       message: 'provideToolServers must not contain duplicate ids',
     })
     .optional(),
+});
+
+/**
+ * An edit of one ACP connection: any of its own fields, and the settings it
+ * keeps beside them. Only `config.defaultModel` is a setting of an ACP
+ * connection; any other key in `config` is dropped, not saved.
+ */
+export const acpConnectionUpdateSchema = acpConnectionSchema.partial().extend({
+  argsClearRequested: z.boolean().optional(),
+  config: z.object({ defaultModel: z.string().max(512).optional() }).optional(),
 });
 
 const acpProviderIdSchema = z.string().min(1).max(128);
@@ -393,13 +404,23 @@ function isAuthorizationServerIssuer(value: string): boolean {
   }
 }
 
-export const integrationEnabledSchema = z.object({ enabled: z.boolean() });
+export const integrationEnabledSchema = z.object({
+  enabled: z.boolean(),
+  executionReview: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+});
 export const integrationToolsApplySchema = z.object({
   disabledTools: z.array(z.string()),
 });
 
 // Agent tools
-export const addToolSchema = z.object({ toolId: z.string().min(1) });
+export const addToolSchema = z.object({
+  toolId: z.string().min(1),
+  /** Set only when the Agent has no loading preference yet. */
+  mcpLoading: z.enum(['on-demand', 'always']).optional(),
+});
 export const updateAllowedSchema = z.object({ allowed: z.array(z.string()) });
 // Unattended exact-tool grants (archive#2037). The HTTP boundary rejects blank
 // values early; the store repeats the same validation for direct callers.
@@ -438,6 +459,21 @@ export const invokeStreamSchema = z.object({
 export const toolApprovalSchema = z.object({ approved: z.boolean() });
 
 export const globalInvokeSchema = z.object({
+  visual: z
+    .object({
+      mode: z.enum(['ask', 'guide']),
+      frames: z
+        .array(
+          z
+            .string()
+            .max(700_000)
+            .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/),
+        )
+        .min(1)
+        .max(4),
+    })
+    .strict()
+    .optional(),
   prompt: z.string().max(CHAT_INPUT_MAX_CHARS),
   schema: z.any().optional(),
   tools: z.array(z.string()).optional(),
@@ -559,9 +595,9 @@ function refuseMissingOpenAICompatAddress(
   data: ConnectionAddressInput,
   ctx: z.RefinementCtx,
 ) {
-  if (data.type !== 'openai-compat') return;
-  const baseUrl = data.config?.baseUrl;
-  if (typeof baseUrl === 'string' && baseUrl.trim().length > 0) return;
+  // The same judgement the lookups use to skip a record, so what a save
+  // refuses and what a lookup passes over cannot drift apart.
+  if (data.type !== 'openai-compat' || isConnectionUsable(data)) return;
   ctx.addIssue({
     code: z.ZodIssueCode.custom,
     path: ['config', 'baseUrl'],
@@ -696,13 +732,40 @@ function refuseIncompleteBedrockAuth(
   }
 }
 
+const API_FORMAT_CHOICES = ['detect', 'openai', 'anthropic'] as const;
+
+/**
+ * The API format of an OpenAI-compatible address is one of three choices: left
+ * to a check to detect, or named by the person. Nothing else is stored under
+ * the name.
+ */
+function refuseUnknownApiFormat(
+  data: z.infer<typeof connectionFields>,
+  ctx: z.RefinementCtx,
+) {
+  if (data.type !== 'openai-compat') return;
+  const choice = data.config?.apiFormat;
+  if (
+    choice !== undefined &&
+    !API_FORMAT_CHOICES.includes(choice as (typeof API_FORMAT_CHOICES)[number])
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['config', 'apiFormat'],
+      message: `The API format must be one of: ${API_FORMAT_CHOICES.join(', ')}.`,
+    });
+  }
+}
+
 export const connectionSchema = connectionFields
   .superRefine(refuseMissingOpenAICompatAddress)
-  .superRefine(refuseIncompleteBedrockAuth);
+  .superRefine(refuseIncompleteBedrockAuth)
+  .superRefine(refuseUnknownApiFormat);
 
 export const connectionUpdateSchema = connectionFields
   .superRefine(refuseMissingAddressUnlessTurnedOff)
-  .superRefine(refuseIncompleteBedrockAuth);
+  .superRefine(refuseIncompleteBedrockAuth)
+  .superRefine(refuseUnknownApiFormat);
 
 // Conversation context
 export const contextActionSchema = z.object({

@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Edited for slice 1.10b: station acp setup no longer names a Feature Preview; the command, its output and the older-host 404 note are unchanged.","inputs":["docs/reference/cli.md"]}
+  ]
+}

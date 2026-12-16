@@ -1,0 +1,21 @@
+{
+  "revision": "2448bc9bc4f502bdf69bd7c9c777cc0981b40b6f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the source size scan against both source roots, the checked-in ceilings, the TypeScript AST and the pre-push static gate registry. The CLI accepts the real checkout and rejects the seeded 1,001-line file and 701-line function. The process test has the same manifest classification as the architecture ratchet.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs","scripts/source-size-ratchet.mjs","scripts/source-size-baseline.json","scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the new testing guide section against the pre-push static gate. It still describes local diagnostic, hosted qualification and promotion lanes accurately.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the hook and the updated testing guide. The static gate uses its existing path selectors and runs one additional source size check. The table's existing timing is qualified as a historical measurement.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the static gate registry change. The Agent Plugins validator and identity checks remain registered with the same scope and behavior.","inputs":["docs/reference/agent-plugins.md","scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the new process test against the resource classification instructions and the testing guide. The gate and tests use the existing tracked source, bounded process and focused verification conventions.","inputs":["scripts/AGENTS.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the testing guide's target-mutation and diagnostic-profiling routes. The source size thresholds add a static check without changing either route.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the testing guide's test-effectiveness section. The new source size check leaves the journey profiling, mutation and rendered UI evidence guidance accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the testing guide links for fixture, profile and mutation evidence. The source size scan's fixture exclusions leave those test obligations intact.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

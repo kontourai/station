@@ -1,0 +1,219 @@
+{
+  "revision": "0afb3be93300248362d9dc6c00ebeb01cfb8f15f",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced session selection through request authority, bounded history, link snapshot reads, partial responses and palette deduplication. Reviewed production route and provider tests. A live forge was outside this check.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/search/linked-pull-request-search.ts","src-server/services/search/runtime-search.ts","src-server/services/pull-requests/linked-pull-request-snapshots.ts","src-server/runtime/routes/runtime-pull-request-feedback.ts","src-ui/src/components/search/WorkspaceSearchPalette.tsx","src-ui/src/components/search/GlobalFind.tsx","src-server/services/search/__tests__/runtime-search.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared matcher, which link leads multi-link rows, and how loaded chats combine with history matches. Focused controller and palette tests passed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/useInboxGroups.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/views/home/work-facts.ts","packages/contracts/src/conversation-pull-request-links.ts","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Confirmed the existing links subpath exports query parsing, matching and status descriptions and both host and UI use those definitions.","inputs":["docs/reference/contracts.md","packages/contracts/src/conversation-pull-request-links.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked explicit session filtering and the conversation ID intent against the request, provider, palette and conversation-open caller. The default search kinds and existing client types still apply.","inputs":["docs/reference/sdk.md","src-server/routes/search.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/search/runtime-search.ts","src-ui/src/components/search/WorkspaceSearchPalette.tsx","src-server/services/search/linked-pull-request-search.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the scope of loaded Chats, Search and Search Project plus match ordering against the inbox and palette callers. No change to launch shortcuts.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/MobileInboxPanel.tsx","src-ui/src/components/chat-dock/useInboxGroups.ts","src-ui/src/components/chat-dock/useInboxPanelController.ts","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified device and Station preview requirements, recognized references, observed-title matching, history limits and terminal states against the implementation and focused tests.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","packages/contracts/src/conversation-pull-request-links.ts","src-server/services/search/linked-pull-request-search.ts","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the route delta. Only search receives the optional linked conversation snapshot source. Authentication, tenancy, preview configuration, transport, device and other route mounts cited by the remaining guides are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The links subpath gained shared helpers. No package entrypoint, definition of a conversation, or adapter integration step changed.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The links subpath gained shared helpers. No package entrypoint, definition of a conversation, or adapter integration step changed.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The links subpath gained shared helpers. No package entrypoint, definition of a conversation, or adapter integration step changed.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The added search guidance describes the existing preview pair. Preview lifecycle, opt-in defaults and efficiency settings remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The added search guidance describes the existing preview pair. Preview lifecycle, opt-in defaults and efficiency settings remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Session results use the existing unified search client and conversation resolver. No installation or adapter authoring requirement changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Session results use the existing unified search client and conversation resolver. No installation or adapter authoring requirement changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked number and qualified URL parsing, observed title words, and terminal status priority against the links contract and focused matcher tests.","inputs":["packages/contracts/src/conversation-pull-request-links.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked number and qualified URL parsing, observed title words, and terminal status priority against the links contract and focused matcher tests.","inputs":["packages/contracts/src/conversation-pull-request-links.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked number and qualified URL parsing, observed title words, and terminal status priority against the links contract and focused matcher tests.","inputs":["packages/contracts/src/conversation-pull-request-links.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The existing POST route now forwards request-bound provider options. Its body and response contracts remain unified search v1.","inputs":["src-server/routes/search.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The existing POST route now forwards request-bound provider options. Its body and response contracts remain unified search v1.","inputs":["src-server/routes/search.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified default Task and message selection and the explicit session branch under captured request authority.","inputs":["src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified default Task and message selection and the explicit session branch under captured request authority.","inputs":["src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified default Task and message selection and the explicit session branch under captured request authority.","inputs":["src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The history provider reuses UTF-8 truncation. Existing Task and message provider ownership is unchanged.","inputs":["src-server/services/search/station-search-providers.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped unified search topic from the SDK guide. The documentation tool and catalog interface are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the debounce, optional session kind, Project filter, and chat resolution on selection. Existing keyboard shortcuts and Commands behavior remain in place.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified the debounce, optional session kind, Project filter, and chat resolution on selection. Existing keyboard shortcuts and Commands behavior remain in place.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified the debounce, optional session kind, Project filter, and chat resolution on selection. Existing keyboard shortcuts and Commands behavior remain in place.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the debounce, optional session kind, Project filter, and chat resolution on selection. Existing keyboard shortcuts and Commands behavior remain in place.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the debounce, optional session kind, Project filter, and chat resolution on selection. Existing keyboard shortcuts and Commands behavior remain in place.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The palette merges history and loaded results by conversation. No keyboard mapping or invocation shortcut changed.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The palette merges history and loaded results by conversation. No keyboard mapping or invocation shortcut changed.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The palette merges history and loaded results by conversation. No keyboard mapping or invocation shortcut changed.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional matched link is display context for filtered rows. Work identity, project ownership, responsive layout and agent configuration are unchanged.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The optional matched link is display context for filtered rows. Work identity, project ownership, responsive layout and agent configuration are unchanged.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The optional matched link is display context for filtered rows. Work identity, project ownership, responsive layout and agent configuration are unchanged.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The optional matched link is display context for filtered rows. Work identity, project ownership, responsive layout and agent configuration are unchanged.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The optional matched link is display context for filtered rows. Work identity, project ownership, responsive layout and agent configuration are unchanged.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The optional matched link is display context for filtered rows. Work identity, project ownership, responsive layout and agent configuration are unchanged.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The row consumes the shared status helper. Its corner positions and responsive rules are unchanged. Inspected the phone and desktop geometry fixtures.","inputs":["src-ui/src/components/inbox-row/ChatRowCorners.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the filtered row facts through the desktop and mobile inbox callers. The matching link leads while other links remain selectable. Placement, Station selection and dismissal authority are unchanged.","inputs":["src-ui/src/components/chat-dock/useInboxGroups.ts"]}
+  ]
+}

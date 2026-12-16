@@ -86,6 +86,11 @@ function isolatedHost(): Host {
   const stationHome = join(root, 'station-home');
   mkdirSync(stationHome, { recursive: true });
   vi.stubEnv('HOME', home);
+  const museAuthDir = join(home, '.config', 'muse');
+  mkdirSync(museAuthDir, { recursive: true });
+  writeFileSync(join(museAuthDir, 'auth.json'), '{}');
+  vi.stubEnv('XDG_CONFIG_HOME', join(home, '.config'));
+  vi.stubEnv('META_API_KEY', undefined);
   // A SHELL that does not exist: the capture fails and degrades to ''.
   vi.stubEnv('SHELL', join(root, 'no-such-shell'));
   vi.stubEnv('PATH', '/usr/bin:/bin');
@@ -179,6 +184,7 @@ posixOnly(
       const { summary, registry, fresh } = await adoptInto(host);
 
       expect(summary.outcomes.muse).toBe('adopted');
+      expect(existsSync(host.marker)).toBe(false);
       expect(
         registry.engineConnections.find((c) => c.id === 'muse'),
       ).toMatchObject({ id: 'muse' });
@@ -195,11 +201,10 @@ posixOnly(
       try {
         await adapter.startSession({ provider: 'muse', threadId: 'path-2663' });
         await adapter.sendTurn({ threadId: 'path-2663', input: 'probe' });
-        await vi.waitFor(() => expect(existsSync(host.marker)).toBe(true), {
-          timeout: 15_000,
-          interval: 25,
-        });
-        expect(readFileSync(host.marker, 'utf-8')).toBe(binary);
+        await vi.waitFor(
+          () => expect(readFileSync(host.marker, 'utf-8')).toBe(binary),
+          { timeout: 15_000, interval: 25 },
+        );
       } finally {
         await adapter.stopAll();
       }

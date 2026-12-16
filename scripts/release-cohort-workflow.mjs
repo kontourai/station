@@ -60,13 +60,13 @@ function planInput([destination, sourceSha, workflowRunId, date, build]) {
       requiredReceipt: 'provider-backed',
       externalEvidenceAuthority: 'github-artifact-attestation',
     },
-    requiredPlatforms: ['android', 'macos', 'windows'],
+    requiredPlatforms: ['android', 'linux', 'macos', 'windows'],
   });
 }
 
 function stageInput([destination, planPath, platform, ...entries]) {
   const plan = json(planPath);
-  if (!['android', 'macos', 'windows'].includes(platform))
+  if (!['android', 'linux', 'macos', 'windows'].includes(platform))
     fail('platform is invalid');
   const artifacts = entries.map((entry) => {
     const divider = entry.indexOf('=');
@@ -364,7 +364,8 @@ function platformDisclosure(platform, jobResults, statePath) {
     const receipt = receipts.find((entry) => entry.platform === platform);
     const names = receipts.map((entry) => entry.platform).sort();
     const sharedDesktop =
-      canonicalJson(names) === canonicalJson(['macos', 'windows']);
+      canonicalJson(names) === canonicalJson(['macos', 'windows']) ||
+      canonicalJson(names) === canonicalJson(['linux', 'macos', 'windows']);
     if (
       states.some(
         (entry) =>
@@ -382,7 +383,7 @@ function platformDisclosure(platform, jobResults, statePath) {
     claim = receipt.outcome;
   }
   const jobResult =
-    jobResults[`promote-${platform === 'windows' ? 'macos' : platform}`] ??
+    jobResults[`promote-${platform === 'android' ? 'android' : 'macos'}`] ??
     'not-run';
   return {
     jobResult,
@@ -418,6 +419,7 @@ function recoveryReceipt([
   androidStatePath,
   macosStatePath,
   windowsStatePath,
+  linuxStatePath,
 ]) {
   if (!/^[0-9a-f]{40}$/.test(sourceSha ?? ''))
     fail('recovery source sha is invalid');
@@ -471,9 +473,11 @@ function recoveryReceipt([
   )
     fail('every cohort chain job succeeded; there is nothing to disclose');
   const platforms = Object.fromEntries(
-    (windowsStatePath
-      ? [...COHORT_PLATFORMS, 'windows']
-      : COHORT_PLATFORMS
+    (linuxStatePath
+      ? ['android', 'linux', 'macos', 'windows']
+      : windowsStatePath
+        ? [...COHORT_PLATFORMS, 'windows']
+        : COHORT_PLATFORMS
     ).map((platform) => [
       platform,
       platformDisclosure(
@@ -481,9 +485,11 @@ function recoveryReceipt([
         jobResults,
         platform === 'android'
           ? androidStatePath
-          : platform === 'macos'
-            ? macosStatePath
-            : windowsStatePath,
+          : platform === 'linux'
+            ? linuxStatePath
+            : platform === 'macos'
+              ? macosStatePath
+              : windowsStatePath,
       ),
     ]),
   );
@@ -581,6 +587,7 @@ function assertRecoveryTagObject([tagPath, sourceSha]) {
 
 const PLATFORM_PROVIDER = Object.freeze({
   android: 'google-play',
+  linux: 'github-releases',
   macos: 'github-releases',
   windows: 'github-releases',
 });
@@ -612,9 +619,11 @@ function finalReceipt(receiptPath, sourceSha) {
     Array.isArray(platforms) ||
     canonicalJson(Object.keys(platforms).sort()) !==
       canonicalJson(
-        Object.hasOwn(platforms, 'windows')
-          ? [...COHORT_PLATFORMS, 'windows']
-          : COHORT_PLATFORMS,
+        Object.hasOwn(platforms, 'linux')
+          ? ['android', 'linux', 'macos', 'windows']
+          : Object.hasOwn(platforms, 'windows')
+            ? [...COHORT_PLATFORMS, 'windows']
+            : COHORT_PLATFORMS,
       ) ||
     !Array.isArray(receipt.providers)
   ) {
@@ -703,7 +712,7 @@ try {
   else if (command === 'unknown-claim' && args.length === 4) unknownClaim(args);
   else if (command === 'not-attempted-claim' && args.length === 4)
     notAttemptedClaim(args);
-  else if (command === 'recovery-receipt' && [11, 12].includes(args.length))
+  else if (command === 'recovery-receipt' && [11, 12, 13].includes(args.length))
     recoveryReceipt(args);
   else if (command === 'canonical-recovery-message' && args.length === 1)
     canonicalRecoveryMessage(args);

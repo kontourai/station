@@ -1,16 +1,18 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
-import { Badge } from '@kontourai/ui/react';
+import { QueryClientContext } from '@tanstack/react-query';
 import type { ReactNode, RefObject } from 'react';
-import { useState } from 'react';
+import { useContext, useId, useState } from 'react';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
+import { navigationStore } from '../../contexts/navigation-store';
 import { interactiveApprovalEngine } from '../../lib/account-preference-values';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
   APPROVAL_MODE_OPTIONS,
   type ApprovalMode,
-  approvalModeDescription,
 } from '../../utils/approvalMode';
+import { approvalModeDescription } from '../../utils/approvalModeDescription';
+import { DraftAutopilotSection } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import {
@@ -23,6 +25,8 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { StatusChipFrame } from '../StatusChipFrame';
+import { Tag } from '../Tag';
 
 /**
  * One glyph per approval posture, so the list is scannable before it is read.
@@ -53,6 +57,7 @@ interface ComposerModeSheetProps {
   /** The selected mode is this chat's own pick, not an inherited default. */
   chatOverride?: boolean;
   isNewSession?: boolean;
+  draftAutopilot?: { seconds?: number; onPick: (seconds?: number) => void };
   /**
    * `dialog` when the trigger sits in a dialog (the dock's New chat), so the
    * picker opens above it, as that dialog's other menus do.
@@ -98,13 +103,23 @@ function ComposerModeSheetContent({
   activeMode,
   chatOverride,
   isNewSession,
+  draftAutopilot,
   layer = 'popover',
 }: ComposerModeSheetProps) {
   // #4390: the engine's product name, never its raw id.
   const engineProduct = engineConnectionId
     ? engineDisplayLabel(engineConnectionId)
     : null;
+  const engineCaveat = APPROVAL_MODE_OPTIONS.find(
+    ({ value }) => value === effectiveMode,
+  );
+  const activeCaveat =
+    engineConnectionId &&
+    engineCaveat &&
+    approvalModeDescription(effectiveMode, engineConnectionId) !==
+      engineCaveat.description;
   const account = useAccountPreferences();
+  const queryClient = useContext(QueryClientContext);
   const target = useOptionalConversationConnection();
   const personalDefaults =
     !target?.station ||
@@ -126,6 +141,8 @@ function ComposerModeSheetContent({
     onClose();
   };
   const [pendingEscalation, setPendingEscalation] = useState(false);
+  const escalationTitleId = useId();
+  const escalationDescriptionId = useId();
 
   const choose = (mode: ApprovalMode) => {
     if (aboveCeiling(mode)) return;
@@ -143,8 +160,12 @@ function ComposerModeSheetContent({
   return (
     <ResponsiveDialogSurface
       layer={layer}
+      role={pendingEscalation ? 'alertdialog' : 'dialog'}
       preserveComposerFocus
-      ariaLabel="Approval mode"
+      sheetGesture
+      ariaLabel={pendingEscalation ? undefined : 'Approval mode'}
+      ariaLabelledBy={pendingEscalation ? escalationTitleId : undefined}
+      ariaDescribedBy={pendingEscalation ? escalationDescriptionId : undefined}
       onClose={onClose}
       historyMode="entry"
       returnFocusTarget={triggerRef.current}
@@ -154,7 +175,7 @@ function ComposerModeSheetContent({
     >
       <ResponsiveDialogHeader
         title="Approval mode"
-        subtitle="How much this agent decides on its own"
+        subtitle="Mode · what the agent may do without asking"
         closeLabel="Close mode picker"
         onClose={onClose}
       />
@@ -202,11 +223,17 @@ function ComposerModeSheetContent({
       </div>
 
       {pendingEscalation ? (
-        <div className="composer-mode-sheet__confirm" role="alertdialog">
-          <p className="composer-mode-sheet__confirm-title">
+        <div className="composer-mode-sheet__confirm">
+          <p
+            id={escalationTitleId}
+            className="composer-mode-sheet__confirm-title"
+          >
             Turn on full access?
           </p>
-          <p className="composer-mode-sheet__confirm-body">
+          <p
+            id={escalationDescriptionId}
+            className="composer-mode-sheet__confirm-body"
+          >
             {approvalModeDescription('never', engineConnectionId)}
           </p>
           <div className="composer-mode-sheet__confirm-actions">
@@ -276,12 +303,21 @@ function ComposerModeSheetContent({
                     {managed ? (
                       <>
                         {' '}
-                        <Badge value="Managed" tone="neutral" />
+                        <Tag>Managed</Tag>
                       </>
                     ) : null}
-                  </strong>
+                    {option.value === 'never' && (
+                      <>
+                        {' '}
+                        <StatusChipFrame tone="caution">
+                          Caution
+                        </StatusChipFrame>
+                      </>
+                    )}
+                  </strong>{' '}
                   <small>
-                    {approvalModeDescription(option.value, engineConnectionId)}
+                    {option.description}
+                    {option.value === 'never' && ' Stays until you change it.'}
                   </small>
                 </span>
                 <span
@@ -292,6 +328,52 @@ function ComposerModeSheetContent({
             );
           })}
         </div>
+      )}
+      {!pendingEscalation && (
+        <>
+          {isNewSession &&
+            queryClient &&
+            (!target?.station || target.station.routeKind === 'host') && (
+              <DraftAutopilotSection
+                selection={draftAutopilot}
+                blocked={aboveCeiling('never')}
+              />
+            )}
+          {engineConnectionId && (
+            <details
+              className="composer-mode-sheet__notes"
+              open={Boolean(activeCaveat)}
+            >
+              <summary>{engineProduct} permissions and safety limits</summary>
+              {APPROVAL_MODE_OPTIONS.map(({ value, label, description }) => {
+                const detail = approvalModeDescription(
+                  value,
+                  engineConnectionId,
+                );
+                return detail === description ? null : (
+                  <p key={value}>
+                    <strong>{label}.</strong> {detail}
+                  </p>
+                );
+              })}
+            </details>
+          )}
+          {(!target?.station || target.station.routeKind === 'host') && (
+            <div className="composer-mode-sheet__notes">
+              <span>New chats start from</span>
+              <Button
+                variant="ghost"
+                tone="link"
+                onClick={() => {
+                  navigationStore.navigate('/settings?view=permissions');
+                  onClose();
+                }}
+              >
+                Settings › Permissions and safety
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </ResponsiveDialogSurface>
   );

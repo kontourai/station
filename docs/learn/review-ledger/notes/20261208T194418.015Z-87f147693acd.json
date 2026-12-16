@@ -1,0 +1,7 @@
+{
+  "revision": "d9a69cc993931dfdc884b524b060fb79ca94745b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"usePluginInstallMutation: added agentEngines and usePluginAgentEnginesCapability; checked against plugin-mutations.ts and plugin-queries.ts.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","packages/sdk/src/query-domains/plugin-mutations.ts","packages/sdk/src/query-domains/plugin-queries.ts","src-server/routes/plugins/plugin-install-routes.ts","src-server/routes/schemas/schema-definitions/system.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/plugins/plugin-install-transaction.ts"]}
+  ]
+}

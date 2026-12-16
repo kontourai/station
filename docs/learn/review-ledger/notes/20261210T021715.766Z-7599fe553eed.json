@@ -1,0 +1,9 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the deterministic Home, mobile active work and responsive coverage descriptions against the current Chat actions surface, restoration route and real focus return.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the deterministic Home, mobile active work and responsive coverage descriptions against the current Chat actions surface, restoration route and real focus return.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

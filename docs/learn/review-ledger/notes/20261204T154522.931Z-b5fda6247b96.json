@@ -1,0 +1,7 @@
+{
+  "revision": "594c20a45f3b0bdf1c6bc57c1ecad6888715ecc8",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked this page against the new access-request paragraph in the connect reference (the 202 response carries the accepted deviceName). The glossary defines no term for an access request's response fields or its waiting screen, and its device entries do not state a naming rule this changes, so no text changes.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}

@@ -112,7 +112,7 @@
 }
 
 .notifications-page__date-input[aria-invalid="true"] {
-  border-color: var(--k-negative);
+  border-color: var(--st-danger);
 }
 
 .notifications-page__chip-row {
@@ -156,8 +156,8 @@
 }
 
 .notifications-page__category-chip[aria-pressed="true"] {
-  border-color: var(--k-action);
-  background: color-mix(in oklab, var(--k-action) 14%, transparent);
+  border-color: var(--st-accent);
+  background: color-mix(in oklab, var(--st-accent) 14%, transparent);
   color: var(--k-text);
 }
 
@@ -376,6 +376,11 @@
   color: var(--k-caution);
 }
 
+.notification-inbox .notifications-page__category-chips,
+.notification-inbox .notifications-page__chip-row {
+  flex-wrap: wrap;
+}
+
 /* ── Phones and touch: 44px targets ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .notifications-page {
@@ -385,6 +390,16 @@
        header height, so an open dock covered the last card). This is the
        page's own bottom gutter. */
     padding-bottom: 1.5rem;
+  }
+
+  .notification-inbox
+    :is(
+      .notifications-page__category-chip,
+      .notifications-page__date-input,
+      .notifications-page__reset-filters
+    ) {
+    min-height: var(--st-touch);
+    font-size: max(var(--st-field-floor), var(--st-body));
   }
 
   .notifications-page__date-filter {

@@ -1,0 +1,7 @@
+{
+  "revision": "6c000e7bbc8ce16a1dba2f1ea0f92027c8a7b902",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added the background-probe admission and sign-in-panel autoCheck rules to the ConnectionInspector paragraph; checked against runtime-background-tasks, acp-manager, runtime-routes reload and the engine page code.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

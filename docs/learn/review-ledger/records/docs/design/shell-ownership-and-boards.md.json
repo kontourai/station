@@ -28,8 +28,6 @@
 
     "src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarFooter.tsx",
-
     "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
 
     "src-ui/src/components/project-sidebar/useProjectSidebarState.ts",

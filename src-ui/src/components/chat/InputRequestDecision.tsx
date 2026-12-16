@@ -95,7 +95,7 @@ export function DecisionActionRow({
       secondary={
         deny ? (
           <Button
-            variant="danger-outline"
+            variant="danger"
             disabled={busy}
             pending={inFlight && chosen === 'deny'}
             pendingLabel="Denying…"

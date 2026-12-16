@@ -1,0 +1,7 @@
+{
+  "revision": "5a24ba090df796ed386980230690a00de3f97c76",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Updated the condensed-activity sentence: running calls (at most two, then +N more) and grant-waiting calls stay visible below the line, matching ToolCallBatchBoundary's CondensedRun and the batch summary.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

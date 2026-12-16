@@ -1,0 +1,130 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * Escape goes to the innermost open surface. A menu opened inside a dialog
+ * closes first and the dialog stays, whichever parent it is (the shell's
+ * `ResponsiveDialogSurface` or the SDK's `PackageDialog`), and whichever
+ * of the two listens first: the shell parent listens on React's tree, the SDK
+ * parent on `document`, the menu on `document`.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { type ReactNode, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { PackageDialog } from '../../../packages/sdk/src/components/PackageDialog';
+import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
+import { useMenuFocus } from '../hooks/useMenuFocus';
+
+afterEach(cleanup);
+
+function PortalMenu({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useMenuFocus(true, onClose, ref);
+  return createPortal(
+    <div ref={ref} tabIndex={-1} role="menu" aria-label="Row menu">
+      <button type="button" role="menuitem">
+        Rename
+      </button>
+    </div>,
+    document.body,
+  );
+}
+
+function ShellParent({
+  onClose,
+  initialMenu = false,
+}: {
+  onClose: () => void;
+  initialMenu?: boolean;
+}) {
+  const [menu, setMenu] = useState(initialMenu);
+  return (
+    <ResponsiveDialogSurface
+      layer="dialog"
+      onClose={onClose}
+      ariaLabel="Parent"
+    >
+      <button type="button" onClick={() => setMenu(true)}>
+        Open menu
+      </button>
+      {menu ? <PortalMenu onClose={() => setMenu(false)} /> : null}
+    </ResponsiveDialogSurface>
+  );
+}
+
+function SdkParent({
+  onClose,
+  initialMenu = false,
+}: {
+  onClose: () => void;
+  initialMenu?: boolean;
+}) {
+  const [menu, setMenu] = useState(initialMenu);
+  return (
+    <PackageDialog title="Parent" className="test-dialog" onClose={onClose}>
+      <button type="button" onClick={() => setMenu(true)}>
+        Open menu
+      </button>
+      {menu ? <PortalMenu onClose={() => setMenu(false)} /> : null}
+    </PackageDialog>
+  );
+}
+
+const parents: Array<
+  [string, (props: { onClose: () => void; initialMenu?: boolean }) => ReactNode]
+> = [
+  ['shell ResponsiveDialogSurface', (props) => <ShellParent {...props} />],
+  ['SDK PackageDialog', (props) => <SdkParent {...props} />],
+];
+
+describe.each(parents)(
+  'Escape with a menu open inside the %s',
+  (_name, make) => {
+    test('the first Escape closes the menu and keeps the dialog, the second closes the dialog', () => {
+      const onClose = vi.fn();
+      render(make({ onClose }));
+      fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+      const item = screen.getByRole('menuitem', { name: 'Rename' });
+      expect(document.activeElement).toBe(item);
+
+      fireEvent.keyDown(item, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'Escape',
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    test('with no menu open, one Escape closes the dialog once', () => {
+      const onClose = vi.fn();
+      render(make({ onClose }));
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Open menu' }), {
+        key: 'Escape',
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  },
+);
+
+describe.each(parents)(
+  'Escape with a menu that mounts open in the same commit as the %s',
+  (_name, make) => {
+    test('the first Escape closes the menu and keeps the dialog', () => {
+      const onClose = vi.fn();
+      render(make({ onClose, initialMenu: true }));
+      const item = screen.getByRole('menuitem', { name: 'Rename' });
+      expect(document.activeElement).toBe(item);
+
+      fireEvent.keyDown(item, { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'Escape',
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  },
+);

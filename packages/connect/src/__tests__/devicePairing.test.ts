@@ -3,7 +3,14 @@ import {
   type DevicePairingOffer,
   pairingScopePresetString,
 } from '@kontourai/station-contracts';
+import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import { describe, expect, test, vi } from 'vitest';
+import { pairingHandshake } from './fixtures/pairing-handshake';
+
+function isHandshake(url: URL | string): boolean {
+  return new URL(url).pathname === PUBLIC_STATION_HANDSHAKE_PATH;
+}
+
 import {
   clearPendingExchange,
   decodeDevicePairingPayload,
@@ -176,13 +183,17 @@ describe('pairing client-instance identity', () => {
     const requestBodies: Record<string, unknown>[] = [];
     const fetchSpy = vi.fn(async (url: URL | string, init?: RequestInit) => {
       expect(init?.redirect).toBe('error');
+      if (isHandshake(url)) return pairingHandshake();
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       requestBodies.push(body);
       expect(body.clientInstanceId).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
       );
       if (!String(url).endsWith('/pairing/exchange')) {
-        return new Response(JSON.stringify({}), { status: 202 });
+        return Response.json(
+          { status: 'pending', matchNumber: '007120' },
+          { status: 202 },
+        );
       }
       return new Response(
         JSON.stringify({
@@ -244,9 +255,13 @@ describe('pairing client-instance identity', () => {
     });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: URL | string, init?: RequestInit) => {
+      vi.fn(async (url: URL | string, init?: RequestInit) => {
+        if (isHandshake(url)) return pairingHandshake();
         bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-        return new Response(JSON.stringify({}), { status: 202 });
+        return Response.json(
+          { status: 'pending', matchNumber: '007120' },
+          { status: 202 },
+        );
       }),
     );
     try {
@@ -264,6 +279,7 @@ describe('pairing client-instance identity', () => {
         clientInstanceId: freshId,
         deviceName: 'Guest browser',
         requireAccountBinding: true,
+        showsMatchNumber: true,
       },
     ]);
     expect(JSON.stringify(bodies)).not.toContain(oldId);
@@ -336,7 +352,12 @@ describe('describePairingRequestFailure (station#3158)', () => {
    * than a hand-shaped stand-in for it.
    */
   async function refusal(respond: () => Promise<Response>): Promise<string> {
-    vi.stubGlobal('fetch', vi.fn(respond));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL | string) =>
+        isHandshake(url) ? pairingHandshake() : respond(),
+      ),
+    );
     try {
       const error = await requestDevicePairing({
         endpoint: 'https://station.example.test',
@@ -413,12 +434,16 @@ describe('describePairingRequestFailure (station#3158)', () => {
         ),
     );
     expect(outdated).toBe(
-      'This Station no longer supports this version of the app. Install the latest Station app on this device, then pair again.',
+      'This Station no longer supports this version of the app. Install the latest Station app on this device, then connect again.',
     );
   });
 
   test('declares the client protocol on a pairing request', async () => {
-    const fetchSpy = vi.fn(async () => Response.json({}));
+    const fetchSpy = vi.fn(async (url: URL | string) =>
+      isHandshake(url)
+        ? pairingHandshake()
+        : Response.json({ status: 'confirmed' }),
+    );
     vi.stubGlobal('fetch', fetchSpy);
     try {
       await requestDevicePairing({
@@ -427,7 +452,7 @@ describe('describePairingRequestFailure (station#3158)', () => {
         proof: 'proof',
         deviceName: 'This device',
       });
-      const init = (fetchSpy.mock.calls[0] as unknown[])[1] as RequestInit;
+      const init = (fetchSpy.mock.calls[1] as unknown[])[1] as RequestInit;
       expect(new Headers(init.headers).get('X-Station-Client-Protocol')).toBe(
         '4',
       );
@@ -829,4 +854,76 @@ describe('pending pairing exchange persistence', () => {
       loadPendingExchange('https://station.example.test', 'code', storage),
     ).toEqual(code);
   });
+});
+
+test.each([true, false])(
+  'client checks matching-number capability before either request route (%s)',
+  async (supported) => {
+    const fetchSpy = vi.fn(async (url: URL | string, init?: RequestInit) => {
+      if (isHandshake(url)) return pairingHandshake(supported);
+      expect(JSON.parse(String(init?.body)).showsMatchNumber).toBe(true);
+      return Response.json(
+        { status: 'pending', matchNumber: '007120' },
+        { status: 202 },
+      );
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const input = {
+      endpoint: 'https://station.example.test',
+      deviceName: 'Phone',
+    };
+    try {
+      for (const request of [
+        () => requestCurrentStationAccess(input),
+        () =>
+          requestDevicePairing({
+            ...input,
+            offerId: 'offer-id',
+            proof: 'proof',
+          }),
+      ]) {
+        if (supported)
+          await expect(request()).resolves.toMatchObject({
+            matchNumber: '007120',
+          });
+        else
+          await expect(request()).rejects.toMatchObject({
+            code: 'match_number_upgrade_required',
+          });
+      }
+      expect(
+        fetchSpy.mock.calls.filter(([, init]) => init?.method === 'POST'),
+      ).toHaveLength(supported ? 2 : 0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+
+test('a flagged Station’s pending receipt without a valid number is refused', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: URL | string) =>
+      isHandshake(url)
+        ? pairingHandshake()
+        : Response.json({ status: 'pending' }, { status: 202 }),
+    ),
+  );
+  const input = {
+    endpoint: 'https://station.example.test',
+    deviceName: 'Phone',
+  };
+  try {
+    await expect(requestCurrentStationAccess(input)).rejects.toMatchObject({
+      code: 'match_number_missing',
+    });
+    await expect(
+      requestDevicePairing({ ...input, offerId: 'offer-id', proof: 'proof' }),
+    ).rejects.toMatchObject({ code: 'match_number_missing' });
+    expect(
+      observePendingPairingApproval(input.endpoint, Date.now()),
+    ).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -3,22 +3,28 @@
  * Routes call these; the ledger owns the transaction.
  */
 
-import type {
-  AutomationConfiguration,
-  AutomationTaskProjection,
-  AutomationEpisodeRecord as PublicEpisodeRecord,
+import {
+  AUTOMATION_EXECUTION_LIMITS,
+  type AutomationActionIntent,
+  type AutomationConfiguration,
+  type AutomationTaskProjection,
+  type AutomationTaskStepsProjection,
+  type AutomationEpisodeRecord as PublicEpisodeRecord,
 } from '@kontourai/station-contracts/automation';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { sourceGrantsRuleAction } from './automation-config-validation.js';
 import {
   automationAuthorityFingerprint,
   automationPolicyFingerprint,
+  automationStepChoice,
+  automationSteps,
 } from './automation-intent.js';
 import type {
   AutomationEpisodeRecord,
   AutomationLedger,
   RetryEpisodeOutcome,
 } from './automation-ledger.js';
+import { sameGitHubRepository } from './github-workflow-run.js';
 
 /**
  * `retry-episode`: one more attempt for an exhausted episode, under the
@@ -54,7 +60,10 @@ export function retryAutomationEpisode(input: {
         rule.mode !== 'live' ||
         rule.sourceId !== latest.sourceId ||
         rule.action.kind !== latest.action.kind ||
-        source.repository !== latest.event.fields.repository ||
+        !sameGitHubRepository(
+          latest.event.fields.repository,
+          source.repository,
+        ) ||
         !sourceGrantsRuleAction(source, rule)
       )
         return undefined;
@@ -168,6 +177,66 @@ export function readAutomationTaskProjection(
     ...(intent.revocation ? { revocation: intent.revocation } : {}),
     ...(intent.personTakeoverAt
       ? { personTakeoverAt: intent.personTakeoverAt }
+      : {}),
+    ...(() => {
+      const steps = stepsProjection(intent);
+      return steps ? { steps } : {};
+    })(),
+  };
+}
+
+/**
+ * #5869: where a stepped run stands. The open question and its choices are
+ * the rule's own text as captured at start; `waitId` names the question in
+ * an answer; `expiresAt` is when the wait ends the run if nobody answers.
+ * `answers` is every choice the ledger holds, a settled run's last one
+ * included, each with its label from the same captured text.
+ */
+function stepsProjection(
+  intent: AutomationActionIntent,
+): AutomationTaskStepsProjection | undefined {
+  const steps = automationSteps(intent);
+  if (!steps) return undefined;
+  const wait = intent.state === 'waiting' ? intent.wait : undefined;
+  const ask = wait && steps[wait.stepIndex]?.ask;
+  const answers = (intent.stepAnswers ?? []).flatMap((answer) => {
+    const choice = automationStepChoice(
+      intent,
+      answer.stepIndex,
+      answer.choiceId,
+    );
+    return choice
+      ? [
+          {
+            stepIndex: answer.stepIndex,
+            choiceId: answer.choiceId,
+            label: choice.label,
+            next: choice.next,
+            principalId: answer.principalId,
+            at: answer.at,
+          },
+        ]
+      : [];
+  });
+  return {
+    runId: intent.intentId,
+    stepIndex: intent.stepIndex ?? 0,
+    stepCount: steps.length,
+    ...(answers.length > 0 ? { answers } : {}),
+    ...(wait && ask
+      ? {
+          question: {
+            waitId: wait.id,
+            text: ask.question,
+            choices: ask.choices,
+            openedAt: wait.openedAt,
+            expiresAt: new Date(
+              Date.parse(wait.openedAt) +
+                AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs,
+            ).toISOString(),
+            ...(wait.answer ? { answeredChoiceId: wait.answer.choiceId } : {}),
+          },
+        }
       : {}),
   };
 }

@@ -9,6 +9,7 @@ import {
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 for (const width of [360, 390, 1440]) {
+  const closeLabel = width <= 768 ? 'Done' : 'Close model picker';
   for (const theme of ['light', 'dark'] as const) {
     test(`keeps Home geometry and draft focus through an Arial font swap at ${width}px in ${theme}`, async ({
       page,
@@ -91,7 +92,7 @@ for (const width of [360, 390, 1440]) {
           }),
         ).toBeEnabled();
         await fallbackPicker
-          .getByRole('button', { name: 'Close model picker' })
+          .getByRole('button', { name: closeLabel, exact: true })
           .click();
         await expect(fallbackPicker).toHaveCount(0);
         await closeRunSetup(page);
@@ -139,7 +140,7 @@ for (const width of [360, 390, 1440]) {
           }),
         ).toBeEnabled();
         await picker
-          .getByRole('button', { name: 'Close model picker' })
+          .getByRole('button', { name: closeLabel, exact: true })
           .click();
         await expect(picker).toHaveCount(0);
         await closeRunSetup(page);

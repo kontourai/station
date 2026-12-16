@@ -7,6 +7,7 @@ import type {
   ReviewPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -16,6 +17,7 @@ import {
   within,
 } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { restoreApprovalDecisions } from '../../../src-server/services/orchestration/approval-choices';
 
 /**
  * Phase 1 of answering a paired-Station task from here: an APPROVAL the
@@ -113,6 +115,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 
 import { SessionDetailAttention } from '../components/session-detail/SessionDetailAttention';
@@ -140,6 +143,7 @@ function peerApproval(
       taskId: 'task-peer',
       requestId: 'req-peer-1',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions(),
     },
     viewerCanRespond: true,
     ...overrides,
@@ -173,7 +177,7 @@ beforeEach(() => {
 describe('Notifications inbox: a paired-Station approval', () => {
   test('Allow posts the paired request id and environment to the respond route', async () => {
     renderPage();
-    fireEvent.click(within(card()).getByRole('button', { name: 'Allow' }));
+    fireEvent.click(within(card()).getByRole('button', { name: 'Allow once' }));
     await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
     expect(respond).toHaveBeenCalledWith(
       'http://station.test',
@@ -212,11 +216,48 @@ describe('Notifications inbox: a paired-Station approval', () => {
       }),
     );
     renderPage();
-    fireEvent.click(within(card()).getByRole('button', { name: 'Allow' }));
+    fireEvent.click(within(card()).getByRole('button', { name: 'Allow once' }));
     expect((await within(card()).findByRole('alert')).textContent).toContain(
       "Station didn't accept this message.",
     );
   });
+
+  test.each([
+    { origin: 'legacy paired observation', known: false, expected: [] },
+    { origin: 'restored Codex URL request', known: true, expected: ['Deny'] },
+  ])(
+    '$origin renders only the forwarded choices or Open',
+    ({ known, expected }) => {
+      const opening = restoreApprovalDecisions({
+        method: 'request.opened',
+        provider: 'codex',
+        threadId: 'paired-thread',
+        eventId: 'evt-paired-url',
+        requestId: 'req-peer-1',
+        requestType: 'approval',
+        title: 'Open MCP site',
+        createdAt: now,
+        payload: { mode: 'url', serverName: 'fixture' },
+      });
+      if (opening.method !== 'request.opened')
+        throw new Error('Missing opening');
+      const item = peerApproval();
+      if (!item.peerRequestReference) throw new Error('Missing peer reference');
+      item.peerRequestReference.allowedDecisions = known
+        ? opening.allowedDecisions
+        : undefined;
+      attention = { items: [item], pendingCount: 1 };
+      renderPage();
+      const row = within(card());
+      expect(
+        row
+          .queryAllByRole('button', { name: /^(Allow|Deny)/ })
+          .map((button) => button.textContent),
+      ).toEqual(expected);
+      expect(row.getByRole('link', { name: 'Open in Activity' })).toBeTruthy();
+      expect(respond).not.toHaveBeenCalled();
+    },
+  );
 
   test('without the grant: no decision, the note says why', () => {
     attention = {
@@ -224,7 +265,9 @@ describe('Notifications inbox: a paired-Station approval', () => {
       pendingCount: 1,
     };
     renderPage();
-    expect(within(card()).queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(
+      within(card()).queryByRole('button', { name: 'Allow once' }),
+    ).toBeNull();
     expect(
       within(card()).getByTestId('attention-peer-elsewhere').textContent,
     ).toBe(
@@ -237,7 +280,9 @@ describe('Notifications inbox: a paired-Station approval', () => {
     delete item.viewerCanRespond;
     attention = { items: [item], pendingCount: 1 };
     renderPage();
-    expect(within(card()).queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(
+      within(card()).queryByRole('button', { name: 'Allow once' }),
+    ).toBeNull();
   });
 
   test('an older paired Station (no request data) keeps the note', () => {
@@ -245,7 +290,9 @@ describe('Notifications inbox: a paired-Station approval', () => {
     delete item.peerRequestReference;
     attention = { items: [item], pendingCount: 1 };
     renderPage();
-    expect(within(card()).queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(
+      within(card()).queryByRole('button', { name: 'Allow once' }),
+    ).toBeNull();
     expect(
       within(card()).getByTestId('attention-peer-elsewhere').textContent,
     ).toBe('Answer this on Station B, the paired Station that runs the task.');
@@ -266,7 +313,9 @@ describe('Notifications inbox: a paired-Station approval', () => {
       pendingCount: 1,
     };
     renderPage();
-    expect(within(card()).queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(
+      within(card()).queryByRole('button', { name: 'Allow once' }),
+    ).toBeNull();
     expect(within(card()).queryByRole('textbox')).toBeNull();
   });
 });
@@ -284,7 +333,7 @@ describe('Activity detail: the same decision on a paired record', () => {
         />
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
     await waitFor(() =>
       expect(respond).toHaveBeenCalledWith(
         'http://station.test',
@@ -331,6 +380,30 @@ function questionCard(): HTMLElement {
 }
 
 describe('Notifications inbox: a paired-Station input question (bound answers)', () => {
+  test('switching inbox views asks before discarding a paired answer', () => {
+    snoozePreviews.push({ id: 'notification-inbox', enabled: true });
+    try {
+      attention = { items: [peerQuestion()], pendingCount: 1 };
+      renderPage();
+      const answer = screen.getByLabelText('Answer on the paired Station');
+      fireEvent.change(answer, { target: { value: 'Use staging' } });
+      const activity = screen.getByRole('tab', { name: 'Activity' });
+      fireEvent.click(activity);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(
+        screen.getByLabelText('Answer on the paired Station'),
+      ).toHaveProperty('value', 'Use staging');
+      fireEvent.click(activity);
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(
+        screen.queryByLabelText('Answer on the paired Station'),
+      ).toBeNull();
+      expect(continueTask).not.toHaveBeenCalled();
+    } finally {
+      snoozePreviews.length = 0;
+    }
+  });
+
   test('the answer posts to continue bound to exactly that request', async () => {
     attention = { items: [peerQuestion()], pendingCount: 1 };
     renderPage();
@@ -445,6 +518,8 @@ describe('Notifications inbox: a paired-Station input question (bound answers)',
       pendingCount: 1,
     };
     renderPage();
-    expect(within(card()).queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(
+      within(card()).queryByRole('button', { name: 'Allow once' }),
+    ).toBeNull();
   });
 });

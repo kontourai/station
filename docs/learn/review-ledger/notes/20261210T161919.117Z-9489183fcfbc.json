@@ -1,0 +1,37 @@
+{
+  "revision": "2b9edc7cec5261da7dfc436f4464802f59af25d2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced desktop and phone Inbox row selection into the saved-conversation controller. The selected row supplies the display title for recovery when inventory has no entry. Request ownership, execution read, caller access, Station selection, placement and side-chat parent handling follow their existing owners. No wire shape or configuration changed.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the shared desktop and phone Inbox activation carries the selected title with the existing currency and focus callbacks. The title supplies only recovery text. The Station authority and selected conversation still govern the actual read and focus.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the shared desktop and phone Inbox activation carries the selected title with the existing currency and focus callbacks. The title supplies only recovery text. The Station authority and selected conversation still govern the actual read and focus.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that the shared desktop and phone Inbox activation carries the selected title with the existing currency and focus callbacks. The title supplies only recovery text. The Station authority and selected conversation still govern the actual read and focus.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that the shared desktop and phone Inbox activation carries the selected title with the existing currency and focus callbacks. The title supplies only recovery text. The Station authority and selected conversation still govern the actual read and focus.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that the shared desktop and phone Inbox activation carries the selected title with the existing currency and focus callbacks. The title supplies only recovery text. The Station authority and selected conversation still govern the actual read and focus.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed mounted evidence for quiet supersession, missing-session recovery from a selected Inbox row without a separate inventory entry, and the existing phone fragment navigation and animation assertions. The missing-session fixture includes the SDK-required recovery actions and the fragment fixture begins on a clean URL.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed mounted evidence for quiet supersession, missing-session recovery from a selected Inbox row without a separate inventory entry, and the existing phone fragment navigation and animation assertions. The missing-session fixture includes the SDK-required recovery actions and the fragment fixture begins on a clean URL.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

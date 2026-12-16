@@ -8,9 +8,8 @@ import type { ReactNode } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { CLIENT_DOCUMENT_SESSION_ID } from '../../hooks/clientDocumentSession';
-import { Button } from '../Button';
 import { roomShortTime } from '../room/groupRows';
-import { ErrorState } from '../state';
+import { ErrorState, readFailureRetryable } from '../state';
 import './PersonMentionsSection.css';
 
 /** What a person mention record is stored under (#4799). */
@@ -22,6 +21,33 @@ function targetPath(notification: Notification) {
   return target?.kind === 'path' && target.path.startsWith('/projects/')
     ? target.path
     : undefined;
+}
+
+export function usePersonMentions() {
+  const base = useHostRequestAuthorityScope();
+  // A host scope is always current while this page shows it.
+  const scope = base ?? {
+    apiBase: '',
+    authorityKey: '',
+    isCurrent: () => false,
+  };
+  const feed = usePersonNotificationsQuery(scope);
+  const markRead = useMarkPersonNotificationReadMutation(scope);
+  const mentions = (base && !feed.isError ? (feed.data ?? []) : []).filter(
+    (item) =>
+      item.category === ROOM_MENTION_CATEGORY &&
+      item.status === 'delivered' &&
+      !!targetPath(item),
+  );
+  const open = (item: Notification) => {
+    const path = targetPath(item);
+    if (!path || !base?.isCurrent()) return;
+    void markRead
+      .mutateAsync({ id: item.id, clientSessionId: CLIENT_DOCUMENT_SESSION_ID })
+      .catch(() => {});
+    navigationStore.navigate(path);
+  };
+  return { available: Boolean(base), feed, mentions, open };
 }
 
 /**
@@ -42,17 +68,8 @@ export function PersonMentionsSection({
   /** Shown while the feed has not answered yet, in place of `empty`. */
   loading?: ReactNode;
 } = {}) {
-  const base = useHostRequestAuthorityScope();
-  // A host scope is always current while this page shows it.
-  const scope = base ?? {
-    apiBase: '',
-    authorityKey: '',
-    isCurrent: () => false,
-  };
-  const feed = usePersonNotificationsQuery(scope);
-  const markRead = useMarkPersonNotificationReadMutation(scope);
-  // Without a host scope there is no feed to read: claim nothing.
-  if (!base) return null;
+  const { available, feed, mentions, open } = usePersonMentions();
+  if (!available) return null;
   if (feed.isError)
     return (
       <section className="person-mentions" aria-labelledby="person-mentions">
@@ -61,27 +78,18 @@ export function PersonMentionsSection({
         </h2>
         <ErrorState
           variant="compact"
-          title="Your mentions could not be loaded."
-          action={<Button onClick={() => void feed.refetch()}>Retry</Button>}
+          title="Couldn't load mentions"
+          onRetry={
+            readFailureRetryable(feed.error)
+              ? () => void feed.refetch()
+              : undefined
+          }
+          retrying={feed.isFetching}
         />
       </section>
     );
-  const mentions = (feed.data ?? []).filter(
-    (item) =>
-      item.category === ROOM_MENTION_CATEGORY &&
-      item.status === 'delivered' &&
-      !!targetPath(item),
-  );
   if (!mentions.length)
     return feed.isSuccess ? (empty ?? null) : (loading ?? null);
-  const open = (item: Notification) => {
-    const path = targetPath(item);
-    if (!path) return;
-    void markRead
-      .mutateAsync({ id: item.id, clientSessionId: CLIENT_DOCUMENT_SESSION_ID })
-      .catch(() => {});
-    navigationStore.navigate(path);
-  };
   return (
     <section className="person-mentions" aria-labelledby="person-mentions">
       <h2 id="person-mentions" className="person-mentions__title">

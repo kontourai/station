@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { FIRST_PAINT_APPROVAL_LABEL } from './lib/ui-first-paint-approval.mjs';
 import { NEEDS_MAINTAINER, NEEDS_REPORTER } from './lifecycle-labels.mjs';
 
 export const MANIFEST_PATH = '.github/labels.json';
@@ -26,9 +27,11 @@ export const EXPECTED_LABEL_NAMES = Object.freeze([
   'duplicate',
   'enhancement',
   'epic',
+  FIRST_PAINT_APPROVAL_LABEL,
   'flaky',
   'full-checks',
   'github_actions',
+  'go',
   'good first issue',
   'help wanted',
   'invalid',
@@ -48,6 +51,7 @@ export const EXPECTED_LABEL_NAMES = Object.freeze([
   'stage:source',
   'stage:stable',
   'station-autoland',
+  'ui-refresh',
   'wontfix',
 ]);
 export const RETIRED_LABELS = Object.freeze([

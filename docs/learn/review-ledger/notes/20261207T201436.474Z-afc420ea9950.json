@@ -1,0 +1,47 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Registered the five /config/autopilot-grants operator routes alongside /config/delegation-grants; existing pairing route scopes and leaf classifications are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

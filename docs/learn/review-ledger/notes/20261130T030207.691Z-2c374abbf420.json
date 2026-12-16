@@ -1,0 +1,15 @@
+{
+  "revision": "1b2dd046f01bfd9832dcdc9a135b2d3ba918907d",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Changed source: app-home.ts only extracted the shared first half of the account-login status and cancel handlers into one resolver; behaviour is unchanged (route tests 96 passed). The section 4.1 paragraphs I wrote this round describe the same behaviour and still match.","inputs":["docs/design/connections-onboarding.md","src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Changed source: app-home.ts only extracted the shared first half of the account-login status and cancel handlers into one resolver; behaviour is unchanged (route tests 96 passed). The relayed-login paragraphs I edited this round still match the routes.","inputs":["docs/guides/connections.md","src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Changed source: app-home.ts only extracted the shared first half of the account-login status and cancel handlers into one resolver; behaviour is unchanged (route tests 96 passed). The page makes no claim about login routes.","inputs":["docs/guides/agent-configuration.md","src-server/routes/connections/app-home.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Changed source: app-home.ts only extracted the shared first half of the account-login status and cancel handlers into one resolver; behaviour is unchanged (route tests 96 passed). The page makes no claim about login routes.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/connections/app-home.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Changed source: app-home.ts only extracted the shared first half of the account-login status and cancel handlers into one resolver; behaviour is unchanged (route tests 96 passed). The README makes no claim about login routes.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/connections/app-home.ts"]}
+  ]
+}

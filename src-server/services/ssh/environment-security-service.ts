@@ -735,8 +735,21 @@ export class EnvironmentSecurityService {
           isDeviceAccessManagementLeaf(request) ||
           (request.method.toUpperCase() === 'GET' &&
             request.path === '/api/pairing/endpoint-suggestions') ||
+          // #6048: the reachability read, and publishing or removing this
+          // Station on the tailnet. The handlers admit a change only from
+          // a device signed in on this computer; an owner device elsewhere
+          // reads the diagnosis and is refused the change.
+          (request.method.toUpperCase() === 'GET' &&
+            request.path === '/api/pairing/reachability') ||
+          (request.method.toUpperCase() === 'POST' &&
+            (request.path === '/api/pairing/reachability/tailnet' ||
+              request.path === '/api/pairing/reachability/tailnet/remove')) ||
           (request.method.toUpperCase() === 'POST' &&
             request.path === '/api/pairing/offers') ||
+          // #6048: checking the address a new code will carry, for whoever
+          // may create that code.
+          (request.method.toUpperCase() === 'POST' &&
+            request.path === '/api/pairing/endpoint-check') ||
           (request.method.toUpperCase() === 'DELETE' &&
             /^\/api\/pairing\/offers\/[^/]+$/.test(request.path)))
       ) {
@@ -805,6 +818,17 @@ export class EnvironmentSecurityService {
     return (
       this.#devicePairingService?.credentialMayApprovePairing(candidate) ??
       false
+    );
+  }
+
+  /**
+   * The host-issued browser or an owner device: it manages device access but is
+   * held to device grants only. The pairing service owns the rule; this is its
+   * credential-level answer for readers that hold only this service.
+   */
+  credentialMayManagePairing(candidate: string): boolean {
+    return (
+      this.#devicePairingService?.credentialMayManagePairing(candidate) ?? false
     );
   }
 

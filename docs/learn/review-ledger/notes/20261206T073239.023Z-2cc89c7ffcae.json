@@ -1,0 +1,9 @@
+{
+  "revision": "5a52e126ebf249a2ec1fe25d71d447d922db3018",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Reviewed group create, inspect, run and cancel against the current CLI argument parsing and selected Station SDK calls, with personal preview capability gating. The focused CLI, SDK and server runtime suite passed.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Session-group client exports, preview capability checks and scoped lifecycle methods against current main. Preserved the existing integration and external-history citations. The focused CLI, SDK and server runtime suite passed.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

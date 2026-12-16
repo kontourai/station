@@ -1,0 +1,13 @@
+{
+  "revision": "882c3bf327425ff16db22cd3a662c5ba7d70fde1",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Reviewed the verification policy entry point, bounded Git capture, fixture coverage, and the affected testing, governance and developer claims. The new check limits legacy local credential references within the existing verification-policy gate. It leaves lane selection, hook ordering, UI and package APIs, supervisor behavior and evidence authority unchanged.","inputs":["scripts/verification-policy-gate.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the verification policy entry point, bounded Git capture, fixture coverage, and the affected testing, governance and developer claims. The new check limits legacy local credential references within the existing verification-policy gate. It leaves lane selection, hook ordering, UI and package APIs, supervisor behavior and evidence authority unchanged.","inputs":["scripts/verification-policy-gate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the verification policy entry point, bounded Git capture, fixture coverage, and the affected testing, governance and developer claims. The new check limits legacy local credential references within the existing verification-policy gate. It leaves lane selection, hook ordering, UI and package APIs, supervisor behavior and evidence authority unchanged.","inputs":["scripts/verification-policy-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the verification policy entry point, bounded Git capture, fixture coverage, and the affected testing, governance and developer claims. The new check limits legacy local credential references within the existing verification-policy gate. It leaves lane selection, hook ordering, UI and package APIs, supervisor behavior and evidence authority unchanged.","inputs":["scripts/verification-policy-gate.mjs"]}
+  ]
+}

@@ -69,7 +69,11 @@ import {
 } from './DeviceSettingsContext';
 import { mainPageOf, stampMainPage } from './main-page-history';
 import { useNavigation } from './NavigationContext';
-import { navigationEntryIndex, navigationStore } from './navigation-store';
+import {
+  isTranscriptChatLinkEntry,
+  navigationEntryIndex,
+  navigationStore,
+} from './navigation-store';
 import {
   clearSurfaceDeepLinkParams,
   parseSurfaceDeepLink,
@@ -1896,7 +1900,8 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
           : undefined,
       );
     }
-    updateParams(clearSurfaceDeepLinkParams());
+    if (!isTranscriptChatLinkEntry())
+      updateParams(clearSurfaceDeepLinkParams());
   }, [intentKey]);
 
   // Never offered off a fold, even for the render before the effect above

@@ -1,0 +1,11 @@
+{
+  "revision": "37f4ff142020ca11cbfcee74deb35097b412703d",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Compared the query parser and matcher against the rejected merge tree. Their source is unchanged. The conversation-pull-request-links entry still exports both functions and the reference type, and still owns observation and check-state handling.","inputs":["docs/reference/contracts.md","packages/contracts/src/conversation-pull-request-links.ts","packages/contracts/src/linked-pull-request-search.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the filtered Inbox and Search to the same contract matcher. The move keeps numeric and qualified references, GitHub and GitLab URLs and observed-title matching intact. Rows still lead with the matched link and retain the other links.","inputs":["docs/design/chat-composer.md","packages/contracts/src/conversation-pull-request-links.ts","src-ui/src/components/search/GlobalFind.tsx","packages/contracts/src/linked-pull-request-search.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Linked pull requests preview against the device hook, local filter and Station search provider. Moving the query code preserves the preview controls, current-title requirement, history limit and eight-chat result limit.","inputs":["docs/user/settings.md","packages/contracts/src/conversation-pull-request-links.ts","packages/contracts/src/linked-pull-request-search.ts"]}
+  ]
+}

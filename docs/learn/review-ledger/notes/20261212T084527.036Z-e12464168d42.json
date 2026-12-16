@@ -1,0 +1,53 @@
+{
+  "revision": "3c46de3bd824211f7cdfbfe7e18b984506360f1f",
+
+  "notes": [
+    {"path":"README.md","note":"Compared the invitation story with Project roles, Room read access and the separate Device requirement for replies. The guest view still cannot execute shared Agent turns.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Compared the action in Station Devices with the connection panel. The first submits Save access and the second uses Apply. Approval and the account-bound CLI path remain separate.","inputs":["docs/guides/operator-passkeys.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced the role summary, Task destination, published list and current members through the access panel. Confirmed the recheck before submission, offline refusal, cancellation on dismissal and Project-wide scope after creation. A snapshot cannot guarantee the destination at acceptance.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/projectRoles.ts","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestTaskReply.tsx","src-ui/src/views/station/StationDevices.tsx","src-ui/src/components/people/InvitationAccess.tsx","src-ui/src/components/people/InvitationScope.tsx","src-ui/src/views/project-settings/AccessPanelView.tsx","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked two published Tasks and one unpublished Task in the same Project, keyboard role switching, the sign-in preview, guest list after withdrawal and separate membership revocation. Identified the API-created second publication.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css","tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Reviewed the Device scope comparison and replacement warning. The editor sends the original observed grant with the exact read and operate pair. Verified terminal and additional grant removal in the caller tests.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the Device scope comparison and replacement warning. The editor sends the original observed grant with the exact read and operate pair. Verified terminal and additional grant removal in the caller tests.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the compact sharing menu layout and button sizing against Task workspace ownership, navigation, Starter Work, collaboration acceptance and the historical document capture. The change is confined to the sharing popover. Document editing, tab navigation and saved revision evidence are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the compact sharing menu layout and button sizing against Task workspace ownership, navigation, Starter Work, collaboration acceptance and the historical document capture. The change is confined to the sharing popover. Document editing, tab navigation and saved revision evidence are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the compact sharing menu layout and button sizing against Task workspace ownership, navigation, Starter Work, collaboration acceptance and the historical document capture. The change is confined to the sharing popover. Document editing, tab navigation and saved revision evidence are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the compact sharing menu layout and button sizing against Task workspace ownership, navigation, Starter Work, collaboration acceptance and the historical document capture. The change is confined to the sharing popover. Document editing, tab navigation and saved revision evidence are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the compact sharing menu layout and button sizing against Task workspace ownership, navigation, Starter Work, collaboration acceptance and the historical document capture. The change is confined to the sharing popover. Document editing, tab navigation and saved revision evidence are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the compact sharing menu layout and button sizing against Task workspace ownership, navigation, Starter Work, collaboration acceptance and the historical document capture. The change is confined to the sharing popover. Document editing, tab navigation and saved revision evidence are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The four invitation images compare historical Project settings layouts. The current Task dialog uses a role grid and a publication list. Inspected new phone and desktop captures separately. The historical screenshots do not evidence the new controls.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The four invitation images compare historical Project settings layouts. The current Task dialog uses a role grid and a publication list. Inspected new phone and desktop captures separately. The historical screenshots do not evidence the new controls.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The four invitation images compare historical Project settings layouts. The current Task dialog uses a role grid and a publication list. Inspected new phone and desktop captures separately. The historical screenshots do not evidence the new controls.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The four invitation images compare historical Project settings layouts. The current Task dialog uses a role grid and a publication list. Inspected new phone and desktop captures separately. The historical screenshots do not evidence the new controls.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The four invitation images compare historical Project settings layouts. The current Task dialog uses a role grid and a publication list. Inspected new phone and desktop captures separately. The historical screenshots do not evidence the new controls.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the pre-sign-in role summary to the Project invitation preview contract, machine relationships, local lab and remote-access boundaries. The preview reveals neither Task titles nor a member list and leaves the acceptance and browser approval flows separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the pre-sign-in role summary to the Project invitation preview contract, machine relationships, local lab and remote-access boundaries. The preview reveals neither Task titles nor a member list and leaves the acceptance and browser approval flows separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the pre-sign-in role summary to the Project invitation preview contract, machine relationships, local lab and remote-access boundaries. The preview reveals neither Task titles nor a member list and leaves the acceptance and browser approval flows separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the pre-sign-in role summary to the Project invitation preview contract, machine relationships, local lab and remote-access boundaries. The preview reveals neither Task titles nor a member list and leaves the acceptance and browser approval flows separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"README.md","note":"Compared the README, integration prerequisites and getting-started link with the updated invitation guidance. The operator can review published Tasks before sending. No change to hosting, provider contracts or personal pairing.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the README, integration prerequisites and getting-started link with the updated invitation guidance. The operator can review published Tasks before sending. No change to hosting, provider contracts or personal pairing.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the README, integration prerequisites and getting-started link with the updated invitation guidance. The operator can review published Tasks before sending. No change to hosting, provider contracts or personal pairing.","inputs":["docs/guides/deployment-authentication.md"]}
+  ]
+}

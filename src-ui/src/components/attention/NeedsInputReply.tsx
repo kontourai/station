@@ -33,6 +33,7 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { useAttentionDraft } from './useAttentionDraft';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 export function NeedsInputReply({
@@ -198,6 +199,10 @@ export function NeedsInputReply({
     setAttempt(input);
     mutation.mutate(input);
   };
+  useAttentionDraft(
+    Boolean(text || attachments.length || stages.length || attempt),
+    mutation.isPending,
+  );
   const locked = Boolean(attempt) || mutation.isPending || sent || !context;
   const remove = (id: string) => {
     if (locked) return;
@@ -265,6 +270,8 @@ export function NeedsInputReply({
           onClearInput={() => setText('')}
           selectAttachmentFiles={composer.selectFiles}
           attachmentError={composer.error}
+          refusedAttachments={composer.refusedAttachments}
+          onDismissRefusedAttachment={composer.dismissRefusedAttachment}
           onAttachUnavailable={composer.setError}
           attachmentStages={stages}
           sendBlockedReason={composer.sendBlockedReason}

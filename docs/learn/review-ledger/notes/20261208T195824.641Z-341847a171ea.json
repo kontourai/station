@@ -1,0 +1,13 @@
+{
+  "revision": "c87bc8b42a0e1d0c67453aae9be9591d163bf019",
+
+  "notes": [
+    {"path":"docs/reference/shared.md","note":"Checked the default and injected clock tests at two dates, Project recency and held Session states. The dedicated Gallery automation maps the same first-run schedule into a labelled, paused row. The learn atlas and static demo have an import path for their adapters.","inputs":["docs/reference/shared.md","packages/shared/src/sample-workspace/index.ts","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the screenshot harness change against the reduced-motion scenes named here. The sample automation is a separate scene; Schedule loading and modal motion fixtures still receive the same jobs responses and retain their assertions.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked that the named sample automation is registered with the existing targeted screenshot runner and source map. The schedule fixture helper keeps its original default and the existing capture, comparison and receipt paths still apply.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the existing usage-sharing, outbox and feedback gallery fixtures against the added sample automation scene. The new scheduler data and endpoint route are scoped to that scene and supply no usage-telemetry evidence.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

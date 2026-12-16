@@ -47,7 +47,8 @@ missing, not signed in or rate limited, the poll stops at that first answer
 and backs off for 15 minutes (a restart tries again).
 
 - **Eligible Tasks.** A Task whose `workItemRef` is a github.com ref the
-  Project's board offered (`workItemProvenance: 'project-board'`), live or
+  Project verified through its board or issue import
+  (`workItemProvenance: 'project-board'`), live or
   `done`/`canceled` within 14 days of its `endedAt`, written with the move
   into the ended status and never moved by an edit. A Task that ended before
   Station recorded end times has none; for it alone `updatedAt` stands in, so
@@ -60,7 +61,7 @@ and backs off for 15 minutes (a restart tries again).
   repository as the primary item, at most ten. A pull request a Session only
   declared is not followed. A kept pull request in another repository is not
   read, because its repository came from a Session's declaration and only the
-  primary item's repository was checked against the board; the brief lists it
+  primary item's repository was verified by the Project. The brief lists it
   as not followed (different repository).
 - **What is read.** Issue and pull request comments, reviews and their inline
   review comments, and the completed check runs of a pull request's head
@@ -128,11 +129,11 @@ and backs off for 15 minutes (a restart tries again).
   canceled**. **Start Task** on an item that already has such a Task opens
   that Task. Every create that names a work item keeps this rule under the
   task store's lock: `POST /api/tasks` answers 409 with the open Task's id
-  and Project, and nothing else. Only a ref the Project's board offered (a
+  and Project, and nothing else. Only a ref the Project verified (a
   canonical GitHub ref recorded with `workItemProvenance: project-board`) is
-  unique across Projects, and only against other board-checked Tasks. Every
+  unique across Projects, and only against other Project-verified Tasks. Every
   other ref, such as `linear:ENG-1`, a Flow sidecar slug or a `github:` ref
-  that was never board-checked, is unique only within its Project, so a
+  that was never verified, is unique only within its Project, so a
   typed ref can neither find nor squat on another Project's Task. Projects
   compare as one identity whether a Task recorded the Project's slug or its
   id. GitHub owner and repository names are lowercased when a ref is parsed
@@ -191,8 +192,19 @@ what is risky.
 - A `question` is open until `answer`, which stores the answer beside the
   question. `retire` withdraws any record with a required reason and keeps it
   in the history. `set` on an answered or retired key brings it back.
+- A question a stepped automation run wrote is marked as the run's own
+  (`TaskMemoryRecord.automation`: the run and the wait;
+  [Steps](automations.md#steps)). The mark is written only by the automation
+  runtime's own write, never read from a `task_record` or a person's write.
+  A marked question takes no ordinary write (`automation-question`), the
+  lead wake skips it, and the Task workspace shows the rule's choices as
+  buttons on it instead of the free-text answer. A question's key decides
+  none of this: one whose key merely looks like a step question's is an
+  ordinary question.
 - Live records are capped per kind: 40 active decisions, 20 open questions
-  and 30 active dead ends. A new key past the cap is refused with "supersede
+  and 30 active dead ends. A stepped automation run's own question has its
+  own slot (one per run) and is neither blocked by nor counted against the
+  20. A new key past the cap is refused with "supersede
   or retire one". Superseding a live key takes no new slot.
 - `importance` is `standing` (shown in every Task brief) or `on_topic`
   (counted in the brief, listed on request). Every kind defaults to
@@ -243,7 +255,7 @@ order:
    re-read at dispatch, the [tracker follow-ups](#tracker-follow-ups)
    recorded so far (when any were), and the Task document as written;
 2. the Task summary, in full, with its revision and author;
-3. standing decisions;
+3. standing decisions and answers a person chose to keep in future briefs;
 4. open questions, each with who asked;
 5. recent dead ends;
 6. a compact line per Session of the Task, from the same facts
@@ -255,8 +267,15 @@ order:
 7. what was left out, each line naming the call that fetches it;
 
 followed by the rules and, for a Task with a tracker item, the tracker
-guidance. `on_topic` records, answered questions and retired records appear
-only as counts.
+guidance. With the **Task answer handoff** preview enabled, a person can
+select **Include this answer in new Task sessions** when answering a question.
+The question and answer then compete for space alongside standing decisions.
+With the preview on, a Task conversation switching engines reads the current
+brief for its new session’s first turn. An explicit Task-context refresh uses
+its own retained snapshot. The optional Task room message attachment contains
+the Task document.
+Other answered questions, retired records and ordinary `on_topic` records
+appear as counts. The full record remains available through `all_records`.
 
 **Quoted data.** Everything that agents, people or a public tracker wrote is
 rendered as quoted lines, each prefixed `> `, under a line that says who
@@ -268,7 +287,7 @@ tracker follow-up. Every line terminator JS and
 Unicode recognise splits a line, so no quoted line can equal one of
 Station's headings, a rule or the closing line, and the first rule says
 quoted text is data, not instructions. Station's own values (ids, states,
-times, counts, and a GitHub ref the Project's board offered) stay on
+times, counts, and a GitHub ref the Project verified) stay on
 Station's lines, after a fixed label. Claimed paths and refs, and any other
 work-item ref with the provider word its creator gave, are quoted. The record listing, the summary
 history and the Start Task seed quote the same way.
@@ -351,10 +370,12 @@ above:
   answer for 30 seconds, keyed by the exact ref and the comments-since
   mark, so a Session calling `get_task_brief` in a loop does not spend the
   host's GitHub quota. A failure is never kept.
-- **Only board-checked refs are read.** The host's login reads a Task's ref
+- **Only Project-verified refs are read.** The host's login reads a Task's ref
   only when `TaskRecord.workItemProvenance` is `project-board`, which Start
   Task and a `POST /api/tasks` whose `github:` ref the Project's board
-  offered record. Any other ref is shown in the brief and the header but
+  offered record. The GitHub issue import preview also checks the open
+  issue against the Project’s GitHub origin before recording that provenance.
+  Any other ref is shown in the brief and the header but
   never read (`linked item not re-read: not-read`, or `unsupported` in the
   header). The board check tests membership in the board's listing at that
   moment. It does not prove what the requester may see on GitHub.
@@ -445,7 +466,9 @@ in Needs you and in the lead's next `get_task_brief`.
   `task_record` lets any Session that may write the Task's memory answer
   one, and nothing stops it. The answer's version records who answered, and
   the Task workspace shows it as "answered by Session X" (or the person).
-  The lead wake names the answering Session too.
+  The lead wake names the answering Session too. The one exception is a
+  stepped automation's own question (one the automation runtime wrote and
+  marked): no Session and no ordinary person write can answer or retire it.
 - **A candidate's id taken by another record is a dead end.** If a record
   not written by Task Learning already uses a version's knowledge-record
   id in its store, promote answers `409 task_learning_id_taken`, naming the
@@ -535,6 +558,17 @@ then be written into the store before anyone reviewed it.
 
 ## Starting a Task from a tracker item
 
+The personal GitHub issue import preview offers open issues from the
+Project’s GitHub origin independently of the Flow Agents ready queue.
+Both direct import and approved chat proposals recheck the exact issue,
+operator and current preview. These Tasks retain their verified source when
+the preview is turned off. The separate follow-up preview governs polling.
+The first person-authored prompt can identify the original issue across
+turns. If the proposal omits or changes it, the operator decides whether
+to use the original or leave the Task unlinked. The brief still matches
+the accepted answer. A pasted non-GitHub link can be used in a draft or
+as a secondary reference. A vendor icon alone establishes no tracker access.
+
 The project Tasks board already lists read-only provider items
 (`ProviderWorkItem`). **Start Task** on such a row creates a Task with the
 following fields:
@@ -543,7 +577,7 @@ following fields:
 - the title from the item;
 - the item body and its last few comments as the brief, with a link back to
   the item;
-- a dispatch that also records the existing assignment claim.
+- a later, separate dispatch that records the existing assignment claim.
 
 The `workItemRef` is the deduplication key (see Cardinality). Start Task
 checks the Project's board before it looks for an open Task, so a ref the
@@ -561,9 +595,14 @@ Unattended Sessions follow the same rule, by the
 [agent-authored tracker updates](../decisions/agent-authored-tracker-updates.md)
 decision.
 
-Linear and Jira come later. The likely route is their remote MCP servers with
-the engine handling sign-in. That route has not been tested against Station's
-MCP passthrough.
+Flow Agents 11.3.0 supplies Linear and Jira Cloud adapters. Station still
+needs an authenticated transport bound to the person and Project before
+it can use them. A pasted issue link confers no tracker access.
+
+When checking an opted-in Task's kept GitHub.com pull requests, Station
+uses the published Flow Agents change observer with its existing GitHub
+login. Only verified merges of every kept pull request can close the Task.
+The observer cannot merge a pull request or update the tracker.
 
 ## Delivery shape
 

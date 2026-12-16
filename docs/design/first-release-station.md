@@ -56,7 +56,7 @@ On a phone: The same menu as a sheet.
 On a phone: Push navigation: a section list grouped by scope, then each section as its own screen with a back link.
 
 1. **The Station name, its state and how it is reached, with a "Rename" link.** Rename needs a Station name stored on the server. Today renaming edits only this browser's saved entry. Without that work the link is omitted. _(server work; slice 2.1)_
-2. **A pending approval at the top, with Deny and Approve.** This is the existing pairing approval. _(layout; slice 2.2)_
+2. **A pending request at the top, with Deny and Review.** Whoever approves types the number the device shows. _(layout, matching number; slices 2.2 and 2.7)_
 3. **A "This Station" heading with "Kept on Studio Mac · same for everyone".** Today's Computers tab merges per-browser rows with per-Station rows in one list. _(copy; slice 2.1)_
 4. **The Devices with access table.** It uses existing paired-device data, shown outside the manager for the first time. _(layout; slice 2.1)_
 5. **People and Other Stations summaries.** _(layout; slice 2.1)_
@@ -93,16 +93,16 @@ On a phone: A full-height sheet.
 
 On a phone: A sticky "Request access" button.
 
-1. **The Stations this browser can open: switch, edit, make CLI default, forget, retry.** All are existing actions from the manager. _(layout; slice 2.1)_
+1. **The Stations this browser can open: switch, edit, make CLI default, forget, retry.** All are existing actions from the manager. Amended while building: the page uses the same saved-Station rows as the connect dialog, in one list, with Switch or Retry on each row and the other actions in its menu; the render's columns are not used. _(layout; slice 2.1)_
 2. **"Forgetting one removes it from this device; the Station itself is not changed."** This is today's copy, made prominent. _(copy; slice 2.1)_
 3. **"Find nearby".** This is the existing Nearby Stations, now a page action. _(layout; slice 2.1)_
-4. **"Open another Station" inline: address, name and two checkboxes, plus "Enter a code" and "Scan a QR code" steps.** The checkboxes are "Use X from this device" and "Let X send work to Y". It uses the existing two-checkbox dialog. _(layout; slice 2.1)_
+4. **"Open another Station" inline: address, name and two checkboxes, plus "Enter a code" and "Scan a QR code" steps.** The checkboxes are "Use X from this device" and "Let X send work to Y". It uses the existing two-checkbox dialog. Built as an inline form: the second consent hands off to the Connect a Station dialog at its consent step, which owns operator checks and the approval wait. _(layout; slice 2.1)_
 
 ### `station-21` Station menu on a phone
 
 On a phone: This screen is phone only.
 
-1. **On a phone that is itself a device, the menu says "This phone has Standard access", lists Stations on this phone and Manage Station.** There is no "Connect a device" entry. Today it appears only when the Station is local to the profile. _(layout; slice 2.3)_
+1. **On a phone that is itself a device, the menu's state line reads "This phone’s access: {level}", as Devices with access names the level (for example "This phone’s access: Standard"). When the Station can't be reached, the state leads: "Can't connect · This phone’s access: Standard". The menu lists the Stations on this device and Manage Station.** It adds "Connect a device" only after the Station answers that this browser may invite devices: the browser holds the operator credential, or the Station's pairing authority accepts it, such as the browser the launcher signed in on the Station's own computer. _(layout; slice 2.3)_
 
 ## Feature calls
 

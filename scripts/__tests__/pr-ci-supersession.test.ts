@@ -736,21 +736,72 @@ describe('merged optional-tail retirement through the real GitHub HTTP boundary'
     producer.name = 'Pinned actionlint artifact (copy)';
     expect((await exerciseMerged(world)).cancelled).toEqual([]);
   });
-  it.each(['skipped', 'success', 'failure', 'cancelled'])(
-    'a legacy corpus row with %s authorizes retirement only when skipped',
-    async (conclusion) => {
-      const world = mergedWorld();
-      world.jobs.push({
-        ...world.jobs[0],
-        id: 1000,
-        name: 'merge-integration-full-regression',
-        conclusion,
-      });
-      expect((await exerciseMerged(world)).cancelled).toEqual(
-        conclusion === 'skipped' ? [holder.id] : [],
+  describe.each(['merge-integration-full-regression', 'Cold Home first paint'])(
+    '%s',
+    (name) => {
+      it.each(['skipped', 'success', 'failure', 'cancelled'])(
+        'a queue-only row with %s authorizes retirement only when skipped',
+        async (conclusion) => {
+          const world = mergedWorld();
+          world.jobs.push({
+            ...world.jobs[0],
+            id: 1000,
+            name,
+            conclusion,
+          });
+          expect((await exerciseMerged(world)).cancelled).toEqual(
+            conclusion === 'skipped' ? [holder.id] : [],
+          );
+        },
       );
     },
   );
+  // #5829: a plan above 1,600 files runs up to sixteen legs, so the retirement
+  // inventory must recognise GitHub's expanded names for every one of them.
+  const withShards = (legs: number[], status = 'completed') => {
+    const world = mergedWorld();
+    const template = world.jobs[0];
+    for (const leg of legs)
+      if (!world.jobs.some((job) => job.name === `fast-checks shard ${leg}`))
+        world.jobs.push({
+          ...template,
+          id: 2000 + leg,
+          name: `fast-checks shard ${leg}`,
+          status,
+          conclusion: status === 'completed' ? 'success' : null,
+        });
+    return world;
+  };
+  it.each([
+    ['shards 1-5', [1, 2, 3, 4, 5]],
+    ['shards 1-16', Array.from({ length: 16 }, (_, i) => i + 1)],
+  ])('retires optional delivery after successful %s', async (_label, legs) => {
+    const world = withShards(legs);
+    expect(world.jobs.some((job) => job.name === 'fast-checks shard 5')).toBe(
+      true,
+    );
+    expect((await exerciseMerged(world)).cancelled).toEqual([holder.id]);
+  });
+  it('does not retire while shard 9 of a large plan is still running', async () => {
+    const world = withShards([3, 4, 5, 6, 7, 8, 10]);
+    world.jobs.push({
+      ...world.jobs[0],
+      id: 2009,
+      name: 'fast-checks shard 9',
+      status: 'in_progress',
+      conclusion: null,
+    });
+    expect((await exerciseMerged(world)).cancelled).toEqual([]);
+  });
+  it.each([
+    'fast-checks shard 17',
+    'fast-checks shard 0',
+    'fast-checks shard 100',
+  ])('does not treat %s as a source shard', async (name) => {
+    const world = withShards([3, 4, 5]);
+    world.jobs.push({ ...world.jobs[0], id: 2999, name });
+    expect((await exerciseMerged(world)).cancelled).toEqual([]);
+  });
   it('can retire a known optional callee waiting before any child rows materialize', async () => {
     const world = mergedWorld();
     world.jobs = world.jobs.filter(

@@ -5,13 +5,13 @@ import {
 } from '@kontourai/station-contracts/http';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
 import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Locator } from '@playwright/test';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { openCodingView } from './helpers/coding-stack';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  dismissSetupLauncher,
   emitMockOrchestrationEvent,
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
@@ -21,7 +21,10 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
-import { openChooserFromToggle } from './helpers/region-placement';
+import {
+  FIRST_RENDER_TIMEOUT_MS,
+  openChooserFromToggle,
+} from './helpers/region-placement';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const answerBasisProjection = {
@@ -157,14 +160,15 @@ test.describe('Orchestration Chat Flow', () => {
         }),
     );
     await page.goto('/projects/dev/layouts/code');
-    await dismissSetupLauncher(page);
     await expect
-      .poll(() =>
-        page.evaluate(() =>
-          Object.keys(window.localStorage).find((key) =>
-            key.includes('workspace-pane-host:v2:project:p1:l1'),
+      .poll(
+        () =>
+          page.evaluate(() =>
+            Object.keys(window.localStorage).find((key) =>
+              key.includes('workspace-pane-host:v2:project:p1:l1'),
+            ),
           ),
-        ),
+        { timeout: FIRST_RENDER_TIMEOUT_MS },
       )
       .not.toBeUndefined();
     const persistedKey = await page.evaluate(() =>
@@ -331,7 +335,6 @@ test.describe('Orchestration Chat Flow', () => {
       );
     });
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
@@ -420,6 +423,7 @@ test.describe('Orchestration Chat Flow', () => {
         method: 'request.opened',
         requestId: 'req-1',
         requestType: 'permission',
+        allowedDecisions: approvalDecisions({ singleCallApproval: true }),
         title: 'Approve permissions',
         description: 'Needs network access',
         payload: {
@@ -433,7 +437,8 @@ test.describe('Orchestration Chat Flow', () => {
     // approval" trigger over the pane. This request is bound to no transcript
     // row, so the pill has no card to reveal and opens the queue instead.
     const approvalQueue = page.getByRole('button', {
-      name: /^Needs approval/,
+      name: 'Needs you — show the request',
+      exact: true,
     });
     await expect(approvalQueue).toBeVisible();
     await expect(
@@ -570,7 +575,6 @@ test.describe('Orchestration Chat Flow', () => {
     // Reload the completed mock event window before expanding the history
     // row. The live row can be replaced while catch-up is still in progress.
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await expect(
       page
@@ -728,6 +732,9 @@ test.describe('Orchestration Chat Flow', () => {
           eventId: requestEventId,
           requestId,
           requestType: 'permission',
+          allowedDecisions: approvalDecisions({
+            sessionGrantLabel: 'Allow for this session',
+          }),
           title: 'Approve command',
           payload: {
             toolName: 'shell_exec',
@@ -762,7 +769,6 @@ test.describe('Orchestration Chat Flow', () => {
       );
     });
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
@@ -985,6 +991,9 @@ test.describe('Orchestration Chat Flow', () => {
           eventId: requestEventId,
           requestId,
           requestType: 'permission',
+          allowedDecisions: approvalDecisions({
+            sessionGrantLabel: 'Allow for this session',
+          }),
           title: 'Approve command',
           payload: {
             toolName: 'shell_exec',
@@ -1169,6 +1178,7 @@ test.describe('Orchestration Chat Flow', () => {
           eventId: 'evt-req-rtl',
           requestId: 'req-rtl',
           requestType: 'approval',
+          allowedDecisions: approvalDecisions({ singleCallApproval: true }),
           title: 'Approve command',
           payload: {
             toolName: 'Bash',
@@ -1221,7 +1231,6 @@ test.describe('Orchestration Chat Flow', () => {
       );
     });
     await page.reload();
-    await dismissSetupLauncher(page);
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();

@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"ConnectionListPanel renders the same Scan a QR code / Enter a pairing code text from PAIRING_LABELS; the audit's historical findings stand.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]}
+  ]
+}

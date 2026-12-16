@@ -159,7 +159,7 @@ test('an unreported start and unreported usage render absent, not as zero', () =
   // The model's absence is said once; the kind follows. No usage clause.
   expect(meta).toBe('Model not reported · Subagent');
   // The status column carries the status alone: no start, so no elapsed.
-  expect(statusColumn(container)?.textContent).toBe('Running');
+  expect(statusColumn(container)?.textContent).toBe('Working');
   expect(statusColumn(container)?.querySelector('small')).toBeNull();
   expect(container.textContent).not.toMatch(/0 tokens|0s|tool use/);
 });
@@ -200,7 +200,7 @@ test('reported values print — including a reported zero', () => {
     'Model not reported · Explore',
   );
   // The elapsed time is the status column's, measured from the reported start.
-  expect(statusColumn(container)?.textContent).toBe('Running1m 0s');
+  expect(statusColumn(container)?.textContent).toBe('Working1m 0s');
   expect(statusColumn(container)?.querySelector('small')?.textContent).toBe(
     '1m 0s',
   );
@@ -286,7 +286,7 @@ test('a transcript-file handle gets no button; a session handle opens that sessi
     }),
   );
   // The whole row opens the session; it is not also a disclosure.
-  const open = screen.getByRole('button', { name: 'Open Survey the repo' });
+  const open = screen.getByRole('button', { name: /^Open Survey the repo/ });
   expect(open.hasAttribute('aria-expanded')).toBe(false);
   expect(screen.queryByRole('button', { name: 'Open chat' })).toBeNull();
   fireEvent.click(open);
@@ -391,7 +391,7 @@ test('a collapsed delegate polls one bounded turn, shows its own tool, and clear
   const model = row({
     producer: 'station-delegate',
     childId: 'delegate-live',
-    progress: 'Working',
+    progress: 'Checking the source',
   });
   const view = render(
     <QueryClientProvider client={client}>
@@ -491,7 +491,7 @@ test('a collapsed delegate polls one bounded turn, shows its own tool, and clear
     screen.queryByText('Write', { selector: '.child-work-activity__name' }),
   ).toBeNull();
   expect(screen.queryByText('OlderTool')).toBeNull();
-  expect(screen.getByText('Working')).toBeTruthy();
+  expect(screen.getByText('Checking the source')).toBeTruthy();
   expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
   expect(fetcher).toHaveBeenCalledTimes(5);
   for (const [url] of fetcher.mock.calls) {
@@ -634,7 +634,7 @@ test('a running delegate opens its own session before any result names it', () =
       { stop: 'delegate-interrupt' },
     ),
   );
-  const open = screen.getByRole('button', { name: 'Open Survey the repo' });
+  const open = screen.getByRole('button', { name: /^Open Survey the repo/ });
   expect(open.hasAttribute('aria-expanded')).toBe(false);
   fireEvent.click(open);
   expect(onOpenSession).toHaveBeenCalledWith('d-1');
@@ -678,7 +678,9 @@ test('a delegate with its own session opens it, and reads no usage on the way', 
     }),
   );
   expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Open Survey the repo' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Open Survey the repo/ }),
+  );
   expect(onOpenSession).toHaveBeenCalledWith('d-2');
   expect(details(container)).toBeNull();
   expect(useOrchestrationSessionQuery).not.toHaveBeenCalled();
@@ -718,7 +720,7 @@ test('on a peer Station the row neither opens nor stops, and says where to', () 
     conversationConnection('relay'),
   );
   expect(
-    screen.queryByRole('button', { name: 'Open Survey the repo' }),
+    screen.queryByRole('button', { name: /^Open Survey the repo/ }),
   ).toBeNull();
   const stop = screen.getByRole('button', {
     name: 'Open on Receiver to stop this work',
@@ -765,7 +767,9 @@ test('on a peer Station the row neither opens nor stops, and says where to', () 
       />
     </ul>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open Survey the repo' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Open Survey the repo/ }),
+  );
   expect(onOpenChild).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button', { name: 'Stop Survey the repo' }));
   expect(stopMutate).toHaveBeenCalledWith({
@@ -845,7 +849,9 @@ test('an engine transcript opens in Chat without mounting an inline reader', () 
       />
     </ul>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open Survey the repo' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: /^Open Survey the repo/ }),
+  );
   expect(onOpenChild).toHaveBeenCalledWith(model.item, model.title);
   expect(onOpenSession).not.toHaveBeenCalled();
   expect(useChildWorkTranscriptQuery).not.toHaveBeenCalled();

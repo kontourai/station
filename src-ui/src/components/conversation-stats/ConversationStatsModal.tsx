@@ -9,11 +9,15 @@ import {
   conversationStatsMeasurementView,
   describeUnreportedMeasurements,
   enginesReportingTokensSeparately,
-  formatMeasuredCostUsd,
   formatMeasuredTokens,
   UNREPORTED_MEASUREMENT_TEXT,
 } from '@kontourai/station-shared/usage-measurement';
 import type { ChatEngineMcpServer } from '../../contexts/active-chats-state';
+import {
+  conversationCostSource,
+  formatMeasuredCostUsd,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -21,6 +25,7 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
+import { ContextCacheInspector } from './ContextCacheInspector';
 import { ContextCompactionControl } from './ContextCompactionControl';
 import {
   type EngineMcpReconnect,
@@ -40,6 +45,7 @@ import {
 interface ConversationStatsModalProps {
   context?: { apiBase: string; conversationId: string };
   stats: ConversationStatsSnapshot | null;
+  showContextCache?: boolean;
   isVisible: boolean;
   isLoading: boolean;
   /**
@@ -162,10 +168,7 @@ function TokenRows({
         />
       )}
       {promptSideTotal !== undefined && (
-        <StatRow
-          label="Prompt total"
-          value={promptSideTotal.toLocaleString()}
-        />
+        <StatRow label="Input total" value={promptSideTotal.toLocaleString()} />
       )}
       <StatRow label="Out" value={formatMeasuredTokens(figures.outputTokens)} />
       {/* When the declared inclusivity backs it, the total includes
@@ -182,6 +185,7 @@ function TokenRows({
 export function ConversationStatsModal({
   context,
   stats,
+  showContextCache,
   isVisible,
   isLoading,
   error,
@@ -197,6 +201,7 @@ export function ConversationStatsModal({
   mcpReconnectNotice,
 }: ConversationStatsModalProps) {
   const target = useOptionalConversationConnection();
+  const showEstimates = useShowEstimatedCosts();
   if (!isVisible) return null;
 
   const unreportedNote = stats
@@ -256,9 +261,10 @@ export function ConversationStatsModal({
           stats.inputTokens,
         ].some((value) => value !== undefined))
     : false;
-  const costReported = stats
-    ? !engineEventsView || stats.estimatedCost !== undefined
-    : false;
+  const costSource = conversationCostSource(stats?.measurement);
+  const costVisible = costSource === 'reported' || showEstimates;
+  const showCost =
+    costVisible && (!engineEventsView || stats?.estimatedCost !== undefined);
 
   return (
     <ResponsiveDialogSurface
@@ -278,7 +284,7 @@ export function ConversationStatsModal({
         border: '1px solid var(--border-primary)',
         borderRadius: '12px',
         padding: '24px',
-        fontSize: '13px',
+        fontSize: 'var(--st-body)',
         color: 'var(--text-primary)',
         minWidth: 'min(320px, 90vw)',
         maxHeight: '90dvh',
@@ -296,7 +302,7 @@ export function ConversationStatsModal({
       >
         <h3
           id="conversation-statistics-title"
-          style={{ margin: 0, fontSize: '16px' }}
+          style={{ margin: 0, fontSize: 'var(--st-heading)' }}
         >
           Conversation Statistics
         </h3>
@@ -310,7 +316,7 @@ export function ConversationStatsModal({
       ) : error ? (
         <ErrorState
           variant="compact"
-          title="Unable to load conversation statistics"
+          title="Couldn't load conversation statistics"
           description={describeReadFailure(error)}
           action={
             onRetry ? (
@@ -516,13 +522,23 @@ export function ConversationStatsModal({
               <div style={{ marginBottom: '4px' }}>Turns: {stats.turns}</div>
               <div>Tool Calls: {stats.toolCalls}</div>
             </SectionCard>
-            {costReported && (
+            {showCost && (
               <SectionCard title="Cost" subtitle="Total and per-turn cost">
                 <div style={{ marginBottom: '4px' }}>
-                  Total: {formatMeasuredCostUsd(stats.estimatedCost)}
+                  Total:{' '}
+                  {formatMeasuredCostUsd(
+                    stats.estimatedCost,
+                    costSource,
+                    showEstimates,
+                  )}
                 </div>
                 <div>
-                  Per Turn: {formatMeasuredCostUsd(perTurnCostUsd(stats))}
+                  Per Turn:{' '}
+                  {formatMeasuredCostUsd(
+                    perTurnCostUsd(stats),
+                    costSource,
+                    showEstimates,
+                  )}
                 </div>
               </SectionCard>
             )}
@@ -587,7 +603,7 @@ export function ConversationStatsModal({
                         padding: '8px',
                         background: 'var(--bg-primary)',
                         borderRadius: '6px',
-                        fontSize: '12px',
+                        fontSize: 'var(--st-meta)',
                       }}
                     >
                       <div
@@ -639,10 +655,16 @@ export function ConversationStatsModal({
                           </div>
                           <div>Turns: {modelStat.turns}</div>
                           <div>Tool Calls: {modelStat.toolCalls}</div>
-                          <div style={{ marginTop: '4px' }}>
-                            Cost:{' '}
-                            {formatMeasuredCostUsd(modelStat.estimatedCost)}
-                          </div>
+                          {costVisible && (
+                            <div style={{ marginTop: '4px' }}>
+                              Cost:{' '}
+                              {formatMeasuredCostUsd(
+                                modelStat.estimatedCost,
+                                costSource,
+                                showEstimates,
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -655,7 +677,10 @@ export function ConversationStatsModal({
         <div>No stats available</div>
       )}
       {context && (!target?.station || target.station.routeKind === 'host') && (
-        <ContextCompactionControl {...context} />
+        <>
+          {showContextCache && <ContextCacheInspector {...context} />}
+          <ContextCompactionControl {...context} />
+        </>
       )}
     </ResponsiveDialogSurface>
   );

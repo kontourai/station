@@ -1,0 +1,17 @@
+{
+  "revision": "c76c83cb40c7164520a1048b836feefd44b8261a",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Verified that the reviewed credential owner now serves Claude and Codex through one bounded macOS Keychain read. Only sign-in state leaves the credential reader.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Verified that the reviewed credential owner now serves Claude and Codex through one bounded macOS Keychain read. Only sign-in state leaves the credential reader.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified that the reviewed credential owner now serves Claude and Codex through one bounded macOS Keychain read. Only sign-in state leaves the credential reader.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified that the reviewed credential owner now serves Claude and Codex through one bounded macOS Keychain read. Only sign-in state leaves the credential reader.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Verified that the reviewed credential owner now serves Claude and Codex through one bounded macOS Keychain read. Only sign-in state leaves the credential reader.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the Codex call to the shared secure-store reader. It retains the canonical home account, configured store selection, and local sign-in behavior.","inputs":["src-server/providers/auth/codex-auth.ts"]}
+  ]
+}

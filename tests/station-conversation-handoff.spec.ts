@@ -1,7 +1,8 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PeerConversationHandoffReceiptV1 } from '@kontourai/station-contracts/peer-chat';
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import { stationRootForLiveHome } from './helpers/live-station-task';
 import {
   startConnectionChat,
   stationJson,
@@ -10,7 +11,7 @@ import {
 import { runSetupControl } from './helpers/run-setup';
 
 // The source Station needs its own model to hold the conversation first.
-test.use({ hostModel: true });
+test.use({ hostModel: true, hostCheckpoints: true });
 test.setTimeout(600_000);
 
 /** Reviewed by hand: the handoff picker and the continued chat, both themes, two widths. */
@@ -24,7 +25,10 @@ async function shoot(page: Page, testInfo: TestInfo, name: string) {
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       const file = `${name}-${width}-${scheme}.png`;
-      await page.screenshot({ path: testInfo.outputPath(file) });
+      await page.screenshot({
+        path: testInfo.outputPath(file),
+        animations: 'disabled',
+      });
       // A passing run's output is removed; this keeps the reviewed images.
       const keep = process.env.MACHINE_HANDOFF_SHOT_DIR;
       if (keep) {
@@ -43,9 +47,15 @@ test('a conversation continues on a paired Station with its history, and a retry
 }, testInfo) => {
   const { source, receiverId, streams } = stations;
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
-  await startConnectionChat(
+  const handoffPath = `/api/environments/peers/${receiverId}/conversation-handoffs`;
+  const initialChat = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      new URL(response.url()).pathname === '/api/orchestration/chat',
+  );
+  const sourceChat = await startConnectionChat(
     page,
-    'host',
+    'host-project',
     'Plan the receiver migration in two steps.',
   );
   await expect.poll(() => streams.length).toBe(1);
@@ -53,7 +63,64 @@ test('a conversation continues on a paired Station with its history, and a retry
   streams[0]!.stream.text(
     'Step one: copy the schema. Step two: switch traffic.',
   );
+  // Another tab can ask while this provider is still streaming.
+  await expect(transcript).toContainText('Step two: switch traffic.');
+  const start = (await initialChat).request();
+  const headers = Object.fromEntries(
+    Object.entries(await start.allHeaders()).filter(
+      ([name]) => name === 'content-type' || name.startsWith('x-'),
+    ),
+  );
+  const postHandoff = (body: string) =>
+    page.evaluate(
+      async ({ url, body, headers }) => {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body,
+          credentials: 'include',
+        });
+        return { status: response.status, body: await response.json() };
+      },
+      { url: new URL(handoffPath, start.url()).href, body, headers },
+    );
+  const busy = await postHandoff(
+    JSON.stringify({
+      idempotencyKey: 'while-streaming',
+      conversationId: sourceChat.conversationId,
+      targetAgent: start.postDataJSON().target.agent,
+    }),
+  );
+  expect(busy.status).toBe(409);
+  expect(busy.body.code).toBe('conversation_handoff_predecessor_busy');
+  expect(streams).toHaveLength(1);
+  const latestCheckpoint = async () => {
+    const result = await stationJson<{
+      data: Array<{
+        baseline?: { objectStatus?: string };
+        settle?: { objectStatus?: string };
+      }>;
+    }>(
+      source,
+      `/api/orchestration/sessions/${encodeURIComponent(sourceChat.sessionId)}/checkpoints`,
+    );
+    return result.data.at(-1);
+  };
+  await expect
+    .poll(async () => (await latestCheckpoint())?.baseline?.objectStatus, {
+      timeout: 30_000,
+    })
+    .toBe('ok');
+  writeFileSync(
+    join(stationRootForLiveHome(source.home), 'source-work', 'README.md'),
+    'Carry this uncommitted line.\n',
+  );
   streams[0]!.stream.finish();
+  await expect
+    .poll(async () => (await latestCheckpoint())?.settle?.objectStatus, {
+      timeout: 30_000,
+    })
+    .toBe('ok');
   await expect(transcript).toContainText('Step two: switch traffic.');
   await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
 
@@ -81,8 +148,21 @@ test('a conversation continues on a paired Station with its history, and a retry
   await dialog.getByRole('button', { name: 'Details' }).click();
   await expect(dialog).toContainText('Files · Tool output · Attachments');
   await shoot(page, testInfo, 'picker');
+  await dialog.getByRole('button', { name: 'Details' }).click();
+  await dialog
+    .getByRole('button', { name: 'Review last turn’s patch' })
+    .click();
+  await expect(dialog.getByLabel('Last turn patch')).toHaveValue(
+    /\+Carry this uncommitted line\./,
+  );
+  const include = dialog.getByRole('checkbox', {
+    name: 'Include patch as context on Receiver',
+  });
+  await expect(include).not.toBeChecked();
+  await include.check();
+  await shoot(page, testInfo, 'checkpoint');
+  expect(streams).toHaveLength(1);
 
-  const handoffPath = `/api/environments/peers/${receiverId}/conversation-handoffs`;
   const handoff = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
@@ -105,6 +185,7 @@ test('a conversation continues on a paired Station with its history, and a retry
   expect(receipt).toMatchObject({
     environmentId: receiverId,
     carriedMessages: 2,
+    checkpointDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
     omittedMessages: 0,
     idempotent: false,
   });
@@ -125,6 +206,7 @@ test('a conversation continues on a paired Station with its history, and a retry
   const seen = JSON.stringify(streams[1]!.request);
   expect(seen).toContain('Plan the receiver migration in two steps.');
   expect(seen).toContain('Step two: switch traffic.');
+  expect(seen).toContain('> +Carry this uncommitted line.');
   streams[1]!.stream.text('Receiver here: starting with step one.');
   streams[1]!.stream.finish();
   await expect(transcript).toContainText(
@@ -155,26 +237,7 @@ test('a conversation continues on a paired Station with its history, and a retry
   expect(sourceSessions.data).toHaveLength(1);
 
   // A retry of the same request (a lost answer) creates nothing new.
-  const replay = await page.evaluate(
-    async ({ url, body, headers }) => {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers,
-        body,
-        credentials: 'include',
-      });
-      return { status: response.status, body: await response.json() };
-    },
-    {
-      url: handoffResponse.url(),
-      body: handoffResponse.request().postData() ?? '',
-      headers: Object.fromEntries(
-        Object.entries(await handoffResponse.request().allHeaders()).filter(
-          ([name]) => name === 'content-type' || name.startsWith('x-'),
-        ),
-      ),
-    },
-  );
+  const replay = await postHandoff(handoffResponse.request().postData() ?? '');
   expect(replay.status).toBe(200);
   expect(replay.body.data).toMatchObject({
     conversationId: receipt.conversationId,

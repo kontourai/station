@@ -128,6 +128,7 @@ describe('typing a command skill', () => {
     await expect(run('/release-check')).resolves.toBe(true);
     expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
+      endsWhen: 'next-send',
       content: '/release-check needs a value for {{ticket}} — nothing was sent',
     });
     expect(mocks.runSkill).not.toHaveBeenCalled();
@@ -196,6 +197,7 @@ describe('typing a command skill', () => {
     expect(mocks.readSkillDetail).not.toHaveBeenCalled();
     expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
+      endsWhen: 'next-send',
       content:
         'Could not read /release-check "unclosed: unterminated double quote (") — it never closes',
     });
@@ -218,6 +220,7 @@ describe('typing a command skill', () => {
     await expect(run('/release-check a b')).resolves.toBe(true);
     expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
+      endsWhen: 'next-send',
       content:
         "/release-check: no variable left for 'b' — this command takes 1 value — nothing was sent",
     });
@@ -279,6 +282,7 @@ describe('typing a command skill', () => {
     await expect(run('/release-check')).resolves.toBe(true);
     expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
       role: 'system',
+      endsWhen: 'next-send',
       content: 'Could not read /release-check: Try again in a moment.',
     });
     expect(mocks.runSkill).not.toHaveBeenCalled();

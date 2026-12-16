@@ -45,8 +45,7 @@ describe('onboardingGateUtils', () => {
     expect(configuredLlmProviders(status)).toEqual([]);
     expect(buildSetupBannerContent(status)).toEqual({
       title: 'Choose what powers Station',
-      description:
-        'Add a model connection or engine for chat, agents, or both.',
+      description: 'Add a provider or engine for chat, agents, or both.',
       actionLabel: 'Open Providers',
       badges: [],
       actionTarget: 'providers',
@@ -138,6 +137,35 @@ describe('onboardingGateUtils', () => {
     });
   });
 
+  test('leaves an unadded engine to discovery and names an added engine that needs sign-in', () => {
+    const discovered = {
+      engineId: engineId('claude'),
+      name: 'Claude Code',
+      detected: true,
+      ready: false,
+      source: null,
+      reason: 'not_connected',
+    } as const;
+    expect(
+      setupBannerVariant(createStatus({ externalEngines: [discovered] })),
+    ).toBe('unconfigured');
+    const needsSignIn = {
+      ...discovered,
+      engineId: engineId('codex'),
+      engineConnectionId: engineConnectionId('codex'),
+      name: 'Codex',
+      reason: 'sign_in_required',
+    } as const;
+    expect(
+      buildSetupBannerContent(
+        createStatus({ externalEngines: [discovered, needsSignIn] }),
+      ),
+    ).toMatchObject({
+      title: 'Codex needs attention',
+      actionLabel: 'Sign in to Codex',
+    });
+  });
+
   test('keeps an unverifiable engine distinct from a sign-in requirement', () => {
     const status = createStatus({
       externalEngines: [
@@ -196,7 +224,7 @@ describe('onboardingGateUtils', () => {
         actionLabel: 'Add Ollama connection',
         title: 'Ollama is available',
         detail:
-          'Create a model connection for the detected local Ollama server to make first-run chat explicit.',
+          'Create a provider for the detected local Ollama server to make first-run chat explicit.',
         detectedProviderType: 'ollama',
         detectedProviderLabel: 'Ollama',
       },
@@ -208,7 +236,7 @@ describe('onboardingGateUtils', () => {
     expect(buildSetupBannerContent(status)).toEqual({
       title: 'Ollama is available',
       description:
-        'Create a model connection for the detected local Ollama server to make first-run chat explicit.',
+        'Create a provider for the detected local Ollama server to make first-run chat explicit.',
       actionLabel: 'Review Providers',
       badges: ['Detected: Ollama'],
       actionTarget: 'providers',
@@ -246,8 +274,7 @@ describe('onboardingGateUtils', () => {
     expect(setupBannerVariant(status)).toBe('unconfigured');
     expect(buildSetupBannerContent(status)).toEqual({
       title: 'Choose what powers Station',
-      description:
-        'Add a model connection or engine for chat, agents, or both.',
+      description: 'Add a provider or engine for chat, agents, or both.',
       actionLabel: 'Open Providers',
       badges: [],
       actionTarget: 'providers',
@@ -277,7 +304,7 @@ describe('onboardingGateUtils', () => {
         actionLabel: 'Add Ollama connection',
         title: 'Ollama is available',
         detail:
-          'Create a model connection for the detected local Ollama server to make first-run chat explicit.',
+          'Create a provider for the detected local Ollama server to make first-run chat explicit.',
         detectedProviderType: 'ollama',
         detectedProviderLabel: 'Ollama',
       },
@@ -307,8 +334,8 @@ describe('onboardingGateUtils', () => {
       recommendation: {
         code: 'configured-chat-ready',
         type: 'providers',
-        actionLabel: 'Review model connections',
-        title: 'A chat-capable model connection is already configured',
+        actionLabel: 'Review providers',
+        title: 'A chat-capable provider is already configured',
         detail:
           'Station can already route chat through ollama. Review connections if you want to change the default.',
       },
@@ -353,19 +380,19 @@ describe('onboardingGateUtils', () => {
       recommendation: {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Manage model connections',
+        actionLabel: 'Manage providers',
         title: 'No chat-capable connection is enabled',
         detail:
-          'Model connections are configured, but none can run chat yet. Enable or repair a model connection in Customize → Providers.',
+          'Providers are configured, but none can run chat yet. Enable or repair a provider in Customize → Providers.',
       },
     });
 
     expect(configuredLlmProviders(status)).toEqual([]);
     expect(setupBannerVariant(status)).toBe('configured-no-chat');
     expect(buildSetupBannerContent(status)).toEqual({
-      title: 'No model connection is ready for chat',
+      title: 'No provider is ready for chat',
       description:
-        'Enable or repair a model connection in Providers before starting a chat.',
+        'Enable or repair a provider in Providers before starting a chat.',
       actionLabel: 'Manage connections',
       badges: ['Disabled: Amazon Bedrock'],
       actionTarget: 'providers',
@@ -395,10 +422,10 @@ describe('onboardingGateUtils', () => {
       recommendation: {
         code: 'configured-no-chat',
         type: 'providers',
-        actionLabel: 'Manage model connections',
+        actionLabel: 'Manage providers',
         title: 'No chat-capable connection is enabled',
         detail:
-          'Model connections are configured, but none can run chat yet. Enable or repair a model connection in Customize → Providers.',
+          'Providers are configured, but none can run chat yet. Enable or repair a provider in Customize → Providers.',
       },
     });
 
@@ -411,9 +438,9 @@ describe('onboardingGateUtils', () => {
     // "default" the none-enabled state does not have.
     expect(buildSetupBannerContent(status)).toEqual(
       expect.objectContaining({
-        title: 'No model connection is ready for chat',
+        title: 'No provider is ready for chat',
         description:
-          'Enable or repair a model connection in Providers before starting a chat.',
+          'Enable or repair a provider in Providers before starting a chat.',
       }),
     );
   });
@@ -426,7 +453,7 @@ describe('onboardingGateUtils', () => {
         actionLabel: 'Review engines',
         title: 'An engine is available before chat is configured',
         detail:
-          'Connected engines are detectable, but there is still no explicit chat-capable model connection configured.',
+          'Connected engines are detectable, but there is still no explicit chat-capable provider configured.',
       },
       clis: {
         codex: true,
@@ -454,7 +481,7 @@ describe('onboardingGateUtils', () => {
   // model connection alone, and the negative case (CLI present but not
   // authenticated) staying NOT hidden.
   describe('engine-agnostic chat readiness (station#1193)', () => {
-    test('hides the banner when an ACP engine is connected, with no model connection', () => {
+    test('hides the banner when an ACP engine is connected, with no provider', () => {
       const status = createStatus({
         acp: {
           connected: true,
@@ -466,7 +493,7 @@ describe('onboardingGateUtils', () => {
           actionLabel: 'Review engines',
           title: 'An engine is available',
           detail:
-            'Station detected a ready engine. Ready engines can start a chat without a separate model connection.',
+            'Station detected a ready engine. Ready engines can start a chat without a separate provider.',
         },
         ready: true,
       });
@@ -484,7 +511,7 @@ describe('onboardingGateUtils', () => {
           actionLabel: 'Review engines',
           title: 'An engine is available',
           detail:
-            'Station detected a ready engine. Ready engines can start a chat without a separate model connection.',
+            'Station detected a ready engine. Ready engines can start a chat without a separate provider.',
         },
         ready: true,
       });
@@ -502,7 +529,7 @@ describe('onboardingGateUtils', () => {
           actionLabel: 'Review engines',
           title: 'An engine is available',
           detail:
-            'Station detected a ready engine. Ready engines can start a chat without a separate model connection.',
+            'Station detected a ready engine. Ready engines can start a chat without a separate provider.',
         },
         ready: true,
       });
@@ -511,7 +538,7 @@ describe('onboardingGateUtils', () => {
       expect(shouldShowSetupBanner(status)).toBe(false);
     });
 
-    test('a Station model connection alone hides setup too, symmetric with an external engine', () => {
+    test('a Station provider alone hides setup too, symmetric with an external engine', () => {
       const status = createStatus({
         providers: {
           configuredChatReady: true,
@@ -528,8 +555,8 @@ describe('onboardingGateUtils', () => {
         recommendation: {
           code: 'configured-chat-ready',
           type: 'providers',
-          actionLabel: 'Review model connections',
-          title: 'A chat-capable model connection is already configured',
+          actionLabel: 'Review providers',
+          title: 'A chat-capable provider is already configured',
           detail:
             'Station can already route chat through bedrock. Review connections if you want to change the default.',
         },
@@ -599,7 +626,7 @@ describe('onboardingGateUtils', () => {
           actionLabel: 'Review engines',
           title: 'An engine is available',
           detail:
-            'Station detected a ready engine. Ready engines can start a chat without a separate model connection.',
+            'Station detected a ready engine. Ready engines can start a chat without a separate provider.',
         },
         ready: true,
       });

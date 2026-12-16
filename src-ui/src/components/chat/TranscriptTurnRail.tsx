@@ -217,6 +217,7 @@ interface TranscriptTurnRailProps {
    */
   readonly touchStepsShown?: boolean;
   readonly touchNextStepShown?: boolean;
+  readonly showStepButtons?: boolean;
 }
 
 /**
@@ -267,6 +268,7 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
   touchControls,
   touchStepsShown = true,
   touchNextStepShown = true,
+  showStepButtons = true,
 }: TranscriptTurnRailProps) {
   const hostRef = useRef<HTMLFieldSetElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -426,6 +428,7 @@ export const TranscriptTurnRail = memo(function TranscriptTurnRail({
       ref={hostRef}
       data-touch-controls={touchControls || undefined}
       data-touch-steps-hidden={(touchControls && !touchStepsShown) || undefined}
+      data-steps-hidden={!showStepButtons || undefined}
       aria-label="Turn navigation"
     >
       <button

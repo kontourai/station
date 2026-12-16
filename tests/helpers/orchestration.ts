@@ -460,6 +460,7 @@ type StoredChat = {
   sessionId: string;
   /** Absent for a client-only draft chat that has not been sent to. */
   conversationId?: string;
+  currentSessionId?: string;
   agentSlug: string;
   title?: string;
   model?: string;
@@ -831,16 +832,6 @@ export async function openHeaderSettings(page: Page): Promise<void> {
   await page
     .getByRole('menuitem', { name: 'Open settings' })
     .click({ timeout: 10_000 });
-}
-
-export async function dismissSetupLauncher(page: Page): Promise<void> {
-  const launcher = page.getByTestId('setup-launcher');
-  if (await launcher.isVisible()) {
-    await launcher
-      .getByRole('button', { name: 'Dismiss setup reminder', exact: true })
-      .click();
-    await expect(launcher).toBeHidden();
-  }
 }
 
 export async function seedOrchestrationRoutes(

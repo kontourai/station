@@ -46,6 +46,12 @@ import {
 import { clientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import {
+  PR_WAIT_EVENTS,
+  PR_WAIT_GOALS,
+  type PullRequestWaitOptions,
+  type PullRequestWaitResult,
+} from '@kontourai/station-contracts/pull-request-watch';
+import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
@@ -77,6 +83,7 @@ import {
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
+import { clipSerialized } from '../../utils/serialized-clip.js';
 import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { refuseOutOfScopeDispatch } from './dispatch-scope.js';
 import {
@@ -115,6 +122,11 @@ const sendToSessionBodySchema = z
 
 const watchPullRequestBodySchema = z
   .object({
+    until: z.enum(PR_WAIT_GOALS).optional(),
+    notifyOn: z
+      .array(z.enum(PR_WAIT_EVENTS))
+      .max(PR_WAIT_EVENTS.length)
+      .optional(),
     sessionId: sessionIdSchema,
     ref: z
       .string()
@@ -212,9 +224,8 @@ export interface SessionAgentControlDeps {
       Parameters<DelegationResultDelivery['watchPullRequest']>[0],
       'taskId' | 'childConversationId'
     >,
-  ) =>
-    | { id: string; status: 'armed' | 'already-armed' | 'capacity' }
-    | undefined;
+    options?: PullRequestWaitOptions,
+  ) => Promise<PullRequestWaitResult | undefined> | undefined;
   orchestrationService: Pick<
     OrchestrationService,
     | 'canUserReadSession'
@@ -233,6 +244,7 @@ export interface SessionAgentControlDeps {
     | 'sessionAgentPresentation'
     | 'sessionControlRequestKeys'
   > &
+    Partial<Pick<EventStore, 'listUnresolvedRequestEvents'>> &
     Partial<
       Pick<
         EventStore,
@@ -861,7 +873,7 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
     validate(watchPullRequestBodySchema, {
       maxBodyBytes: SMALL_BODY_MAX_BYTES,
     }),
-    (c) => {
+    async (c) => {
       const caller = callerOf(c);
       if (caller instanceof Response) return caller;
       const body = getBody(c) as z.infer<typeof watchPullRequestBodySchema>;
@@ -884,7 +896,7 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
         return notFound(c);
       const actor = resolveDispatchActor(deps, c);
       if (!actor.ownerAttribution) return notFound(c);
-      const watch = deps.watchPullRequest?.(
+      const watch = await deps.watchPullRequest?.(
         target.conversationId,
         scope.id,
         body.ref,
@@ -896,7 +908,14 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
             ...(actor.principal ? { principal: actor.principal } : {}),
           },
         },
+        { until: body.until, notifyOn: body.notifyOn },
       );
+      const latest = actingSession(body.sessionId);
+      if (
+        latest.conversationId !== target.conversationId ||
+        authorizeTarget(c, latest)
+      )
+        return notFound(c);
       return watch ? c.json({ success: true, data: watch }) : notFound(c);
     },
   );
@@ -1038,6 +1057,59 @@ function currentSessionOf(
  * Session to the owner's read, wait, and answer. `reportInterrupted` adds the
  * turn a restart cut off (the person's leaf only).
  */
+const WAITING_REQUESTS_SHOWN = 3;
+const WAITING_REQUEST_TITLE_MAX_BYTES = 160;
+
+/**
+ * #6292: what a running Session is blocked on, when it is a person: its
+ * unresolved approval or input requests, newest first. A waiter otherwise
+ * reads only \`running\` and cannot tell a turn at work from one that will
+ * not move until someone answers. Titles are the engine's recorded text, so
+ * each is bounded like any other relayed field.
+ */
+function waitingOnPersonOf(
+  eventStore: SessionAgentControlDeps['eventStore'],
+  sessionId: string,
+):
+  | {
+      count: number;
+      requests: Array<{ requestId: string; type?: string; title?: string }>;
+    }
+  | undefined {
+  const open = eventStore.listUnresolvedRequestEvents?.(sessionId) ?? [];
+  if (open.length === 0) return undefined;
+  return {
+    count: open.length,
+    requests: open
+      .slice(-WAITING_REQUESTS_SHOWN)
+      .reverse()
+      .map(({ payload }) => {
+        const request = payload as {
+          requestId?: unknown;
+          requestType?: unknown;
+          title?: unknown;
+        };
+        return {
+          requestId: String(request.requestId),
+          ...(typeof request.requestType === 'string'
+            ? { type: request.requestType }
+            : {}),
+          ...(typeof request.title === 'string'
+            ? {
+                title: clipSerialized(
+                  request.title
+                    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+                    .replace(/\s+/gu, ' ')
+                    .trim(),
+                  WAITING_REQUEST_TITLE_MAX_BYTES,
+                ),
+              }
+            : {}),
+        };
+      }),
+  };
+}
+
 async function answerWait(
   c: Context,
   input: {
@@ -1113,6 +1185,10 @@ async function answerWait(
   // The wait watched exactly the Session named. When a successor now serves
   // the conversation, say so: the named Session will not see its turns.
   const current = currentSessionOf(input, sessionId);
+  const waitingOnPerson =
+    state.state === 'running'
+      ? waitingOnPersonOf(input.eventStore, sessionId)
+      : undefined;
   return c.json({
     success: true,
     data: {
@@ -1123,6 +1199,7 @@ async function answerWait(
         ? { superseded: true, currentSessionId: current }
         : {}),
       ...state,
+      ...(waitingOnPerson ? { waitingOnPerson } : {}),
       // Its turn id and the sequence that closed it; the event id stays in.
       ...(interruptedTurn
         ? {

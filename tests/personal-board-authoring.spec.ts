@@ -7,7 +7,6 @@ import {
 } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { test as fixtureTest } from './helpers/fixture-audit';
-import { dismissSetupLauncher } from './helpers/orchestration';
 
 const test = mergeTests(authenticatedTest, fixtureTest);
 const API = resolveE2EApiBase();
@@ -56,7 +55,6 @@ for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 844 });
         await page.emulateMedia({ colorScheme });
         await page.goto(`/boards/${slug}`);
-        await dismissSetupLauncher(page);
         const workspace = page.locator('.personal-board-workspace');
         await expect(workspace).toBeVisible({ timeout: 30_000 });
         await expect(
@@ -557,7 +555,6 @@ for (const width of [1280, 390]) {
 
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/boards/${slug}`);
-      await dismissSetupLauncher(page);
       await expect(
         page.getByRole('dialog', { name: 'Starting Station', exact: true }),
       ).toBeHidden();
@@ -750,7 +747,6 @@ test('legacy Board tabs retain their active fallback when entering authoring and
   try {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/boards/${first}`);
-    await dismissSetupLauncher(page);
     await expect(
       page.getByRole('dialog', { name: 'Starting Station', exact: true }),
     ).toBeHidden();
@@ -802,7 +798,7 @@ for (const width of [390, 1440]) {
             .getByRole('button', { name: 'Toggle menu', exact: true })
             .click();
         await page
-          .getByRole('button', { name: 'Browse apps', exact: true })
+          .getByRole('button', { name: 'Your apps', exact: true })
           .click();
         await expect(
           page.getByRole('dialog', { name: 'Apps', exact: true }),
@@ -822,7 +818,6 @@ for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme });
         await page.goto('/');
-        await dismissSetupLauncher(page);
         await openLibrary();
         const library = page.getByRole('dialog', { name: 'Apps', exact: true });
         await expect(
@@ -840,7 +835,7 @@ for (const width of [390, 1440]) {
         await page.keyboard.press('Escape');
         await expect(library).toBeHidden();
         const launcher = page.getByRole('button', {
-          name: 'Browse apps',
+          name: 'Your apps',
           exact: true,
         });
         await expect(launcher).toBeFocused();
@@ -905,7 +900,15 @@ for (const width of [390, 1440]) {
           animations: 'disabled',
         });
         await openLibrary();
-        await library.getByLabel('Search apps').fill(name);
+        const search = library.getByLabel('Search apps');
+        if (width === 390) {
+          expect(
+            await search.evaluate((el) =>
+              parseFloat(getComputedStyle(el).fontSize),
+            ),
+          ).toBeGreaterThanOrEqual(16);
+        }
+        await search.fill(name);
         let launch = library.getByRole('button', {
           name: `${name} Personal Board Release decisions and useful links.`,
           exact: true,
@@ -959,7 +962,7 @@ for (const width of [390, 1440]) {
           .getByLabel('Board name', { exact: true })
           .fill('Unsaved release desk');
         await openLibrary();
-        await library.getByLabel('Search apps').fill(name);
+        await search.fill(name);
         await expect(
           library.getByRole('button', {
             name: `${name} Personal Board Release watch, ready to open.`,

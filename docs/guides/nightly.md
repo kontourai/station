@@ -1,6 +1,6 @@
 # Station Nightly
 
-Station Nightly is the main-edge dogfood channel. Its macOS, Windows, Android
+Station Nightly is the main-edge dogfood channel. Its macOS, Windows, Linux, Android
 and iOS builds consume one SHA from the shared Nightly test gate and use separate
 platform delivery authorities while sharing one channel identifier:
 
@@ -8,6 +8,7 @@ platform delivery authorities while sharing one channel identifier:
 | --- | --- | --- | --- | --- |
 | macOS | notarized app, DMG, updater archive | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-macos` | rolling GitHub prerelease and shared signed Tauri feed |
 | Windows | NSIS installer and Tauri updater signature | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-windows` | shared rolling GitHub prerelease and signed Tauri feed |
+| Linux x64 | Ubuntu/Debian DEB, RPM, AppImage | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-linux` | shared rolling GitHub prerelease and signed AppImage updater |
 | Android | signed arm64 AAB/APK | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-android` | Play internal testing track |
 | iOS | signed App Store IPA | `io.kontourai.station.nightly` | reusable TestFlight delivery in build mode | TestFlight delivery in upload mode |
 
@@ -316,35 +317,37 @@ keeps two independent mechanisms and separately labelled actions:
 A machine's [managed policy](managed-policy.md#update-control) can turn both
 checks off, make the nightly channel unavailable, or send them to a mirror.
 
-The update proposal shows **What’s new** for the offered version. The connected
-server section also shows the installed server version’s changelog. Release notes
+In Updates, **Release notes** is the one fold for changelogs. Its **Version**
+picker starts at the offered version, then the installed one, then earlier
+releases, with **App** and **Server** tabs when both update separately. Nothing
+loads until it opens. Release notes
 come from the exact version’s GitHub Release, with the native updater’s notes
 available as a fallback for desktop downloads. GitHub prose is informational;
 it never determines whether an update is available or safe to install. Missing
 archives remain an explicit, retryable state; notes from another version are
-never substituted. Installed server notes remain available without an offered
-update; an app’s installed notes stay folded until opened. The
+never substituted. Installed notes remain available without an offered
+update. The
 sidebar icon shows a circular download indicator using the updater’s byte
 counts, or an indeterminate arc when the total size is unknown. An observed
 server download can also drive the ring while the panel stays closed.
 
 Desktop and server summaries share their badge, version, and last-check
-layout in Updates and System settings. Their channels publish independently;
+layout in Updates and System settings; Updates uses a one-row form with the
+version as a date and the check as a relative time. Their channels publish independently;
 a newer app version alone does not mean a server update is available. The
 sidebar indicator signals an available update or an update in progress,
 not informational version differences or a failed background check.
 
-Controlled component examples: [phone status summary](../learn/media/updates-after-390-dark.png),
-[desktop status summary](../learn/media/updates-after-1440-light.png), and
-[release history](../learn/media/updates-history-after-390-dark.png). These
-illustrate the UI with fixture data; they do not qualify an installed app or
-a provider delivery. The status summaries show the Nightly date/build label
-and keep the raw version in the code element title;
+Controlled component examples: [phone server card](../learn/media/updates-after-390-dark.png),
+[desktop server card](../learn/media/updates-after-1440-light.png), and
+[release picker](../learn/media/updates-history-after-390-dark.png). These
+illustrate the web panel with fixture data; they do not show the desktop app
+row and do not qualify an installed app or a provider delivery. The summaries
+show a Nightly by its date and keep the exact version in the title;
 [the release UI review](https://github.com/kontourai/station/blob/main/docs/reviews/release-candidates-20261115/README.md)
 contains inspected before/after layouts at 390/1440 pixels in both themes.
 
-**Previous versions and changelogs** opens a release picker in the same panel.
-It lists versioned releases from GitHub’s most recent 100 releases; **All
+Earlier releases in that picker list versioned releases from GitHub’s most recent 100 releases; **All
 releases on GitHub** reaches older entries. Rolling release pointers are not
 presented as a particular historical version. Missing notes, network errors,
 and retry actions remain separate from the update controls.
@@ -426,8 +429,12 @@ recheck its outcome. The section shows the running version once in its
 header, with one status badge and one primary action; address, channel,
 install facts, finished-update history and the method explanation fold into a
 collapsed **Details**, while errors, warnings and the restart confirmation stay
-visible. Manual host instructions remain in the server section, the source
-disclosure inside its **Details**, and **Update policies and details** opens
+visible. In the Updates dialog that card is compact: address, instance and
+install facts move to **Copy diagnostics** instead of a **Details** fold, and a
+built-in server shows no card, only one line under the app. Manual host
+instructions remain in the server section. **Source installation details**
+appears only with Developer tools on, and for a built-in server a missing
+source record is expected rather than a warning. **Update settings** opens
 System settings.
 
 ### When the server is older than the app
@@ -609,9 +616,12 @@ Node. See [packaged runtime](desktop-build.md#packaged-runtime) for staging and
 macOS signing requirements.
 
 `nightly-native-stage.yml` builds Windows from the same source SHA and reserved
-version as macOS and Android. `scripts/build-windows-nightly.ps1` uses
+version as Linux, macOS and Android. `scripts/build-windows-nightly.ps1` uses
 `npm run build:desktop`, including the Windows resource staging adapter, and
-extracts the installer with 7-Zip to verify packaged build provenance.
+extracts the installer with 7-Zip to verify packaged build provenance and
+the dependency digest. In-app updates still download the full installer.
+When the previous runtime digest matches, the new private Node verifies
+the files so the installer can reuse an unchanged dependency tree.
 The pre-release desktop workflow also builds an unsigned NSIS package.
 
 For local packaging in a clean Windows worktree with Node 24 and 7-Zip:
@@ -653,15 +663,15 @@ Tauri updater are verified with the updater key. Publisher signing is
 [#3591](https://github.com/kontourai/station/issues/3591). Existing macOS
 signing remains required.
 
-One publisher owns `nightly-desktop/latest.json`. It waits for both desktop
-builds, verifies their updater signatures, and creates a manifest containing
-only that cohort; each signature must name the cohort version (#3851). It uploads the five version-specific desktop downloads and
-checks their GitHub sizes and digests. Then it replaces three more assets:
-the two installers again under fixed names,
-`station-nightly-macos-aarch64.dmg` and
-`station-nightly-windows-x86_64-setup.exe` (so
-`releases/download/nightly-desktop/<name>` normally serves the newest build), and
-`SHA256SUMS`, which lists this build's seven downloads under both names. It
+One publisher owns `nightly-desktop/latest.json`. It waits for all three
+desktop builds, verifies each updater signature and its cohort version,
+and publishes nine versioned assets. These include the Linux x86_64
+AppImage, its updater signature and the DEB and RPM packages. After
+checking sizes and digests on GitHub, it replaces the fixed download names
+`station-nightly-macos-aarch64.dmg`, `station-nightly-windows-x86_64-setup.exe`
+and `station-nightly-linux-x86_64` with the `.deb`, `.rpm` and `.AppImage`
+extensions. `SHA256SUMS` covers the fourteen versioned and fixed names.
+Install a newer package to update DEB or RPM installations. The publisher
 replaces `latest.json` last and reads every asset back. It refuses version
 regression. Previous versioned downloads are not overwritten, so an upload
 failure before the manifest write leaves the previous feed usable, although
@@ -674,7 +684,7 @@ come from builds before versioned names, and are not updated. Nothing current
 reads them: `latest.json` names the versioned downloads.
 
 GitHub refuses uploads to a release that holds 1,000 assets, and each cohort
-adds five. After the publication is read back and the provider claims are
+adds nine. After the publication is read back and the provider claims are
 recorded, a retention step in the same job
 ([`scripts/retain-nightly-desktop-assets.mjs`](../../scripts/retain-nightly-desktop-assets.mjs),
 planning in [`scripts/lib/publish-nightly-desktop.mjs`](../../scripts/lib/publish-nightly-desktop.mjs))
@@ -683,17 +693,17 @@ Nightly version. Thirty cohorts is a floor, not a time span: about two weeks
 at two cohorts a day, but every publishing run, including a manual dispatch
 or a re-run, can remove up to 25 more assets. It always keeps the cohort just
 published, every cohort the live `latest.json` names as its version or in a
-download URL, and every asset whose name is not exactly one of the five
+download URL, and every asset whose name is not exactly one of the nine
 versioned shapes with a canonical version: the fixed names, `SHA256SUMS`,
 `latest.json` and the legacy assets. A cohort with any upload that is not
 complete is kept whole, indefinitely, because it may be an upload in
 progress; this includes two stale `starter` uploads from 2026-09-17
 (`0.1.11-nightly.2451.1` and `.2451.2`), which GitHub's asset listing shows
 but the release object hides. Older cohorts are removed whole, oldest first,
-at most 25 assets (five cohorts) per run; a larger backlog is worked off over
+at most 25 assets per run; a larger backlog is worked off over
 later runs. It plans nothing from a listing that is truncated, duplicated,
 longer than 1,000 assets or changed between its reads; when the live
-`latest.json` names a version older than this cohort or this cohort's five
+`latest.json` names a version older than this cohort or this cohort's nine
 downloads are not all uploaded; or when a `latest.json` download URL is not
 exactly one versioned asset of this release (a query, fragment, encoded or
 dot segment, or other name refuses the plan). Each asset is re-read by ID
@@ -717,7 +727,7 @@ installer above, stop being downloadable; the citations remain as records.
 A failure is a `::warning` and does not change the job's outcome or the
 published cohort; a cohort left partly deleted is finished by the next run.
 
-The final receipt records separate macOS and Windows claims for this shared
+The final receipt records separate macOS, Windows and Linux claims for this shared
 publication. Android retains its separate provider outcome. A build or release
 receipt does not prove installation. Use
 `scripts/verify-windows-installer-upgrade.ps1` on a host without an existing

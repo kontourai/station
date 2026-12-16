@@ -5,21 +5,18 @@ import {
   useDeleteProjectLayoutMutation,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
-import {
-  ResponsiveDialogCloseButton,
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../../components/ResponsiveDialogSurface';
 import { ProjectLayoutCatalog } from '../../components/registry/ProjectLayoutCatalog';
 import { Empty, ErrorState, Skeleton } from '../../components/state';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 export function LayoutsSection({ slug }: { slug: string }) {
   const [showAdd, setShowAdd] = useState(false);
+  const addLayoutButton = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<unknown>(null);
   const [pendingRemoval, setPendingRemoval] = useState<LayoutMetadata | null>(
@@ -77,13 +74,14 @@ export function LayoutsSection({ slug }: { slug: string }) {
       description="Add focused views for the work this project needs."
       actions={
         <Button
+          ref={addLayoutButton}
           size="sm"
           onClick={() => {
             setApplyError(null);
             setShowAdd(true);
           }}
         >
-          Add Layout
+          Add layout
         </Button>
       }
     >
@@ -92,7 +90,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
       ) : layoutsQuery.isError ? (
         <ErrorState
           variant="compact"
-          title="Could not load layouts"
+          title="Couldn't load layouts"
           action={
             <Button onClick={() => void layoutsQuery.refetch()}>Retry</Button>
           }
@@ -101,11 +99,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
         <div className="knowledge-section__doc-list">
           {projectLayouts.map((layout) => (
             <div key={layout.id} className="knowledge-section__doc">
-              <span className="knowledge-section__doc-name">
-                {layout.icon && `${layout.icon} `}
-                {layout.name}
-              </span>
-              <span className="knowledge-section__badge">{layout.type}</span>
+              <span className="knowledge-section__doc-name">{layout.name}</span>
               <Button
                 variant="ghost"
                 size="sm"
@@ -135,29 +129,15 @@ export function LayoutsSection({ slug }: { slug: string }) {
       )}
 
       {showAdd && (
-        <ResponsiveDialogSurface
-          layer="dialog"
+        <Dialog
+          title="Add layout"
+          subtitle="Pick a view to add to this project."
+          closeLabel="Close layout picker"
+          returnFocusTarget={addLayoutButton.current}
           onClose={() => setShowAdd(false)}
-          ariaLabelledBy="project-settings-add-layout-title"
-          overlayClassName="project-dashboard__modal-overlay"
-          panelClassName="project-dashboard__modal"
         >
-          <div className="project-settings__modal-header">
-            <h3
-              id="project-settings-add-layout-title"
-              className="knowledge-section__title"
-            >
-              Add Layout
-            </h3>
-            <ResponsiveDialogCloseButton
-              label="Close layout picker"
-              onClick={() => setShowAdd(false)}
-            />
-          </div>
-          <p className="project-settings__modal-description">
-            Choose an installed, enabled workspace view from this distribution.
-          </p>
           <ProjectLayoutCatalog
+            projectSlug={slug}
             available={availableLayouts}
             appliedLayouts={projectLayouts}
             adding={adding}
@@ -167,12 +147,7 @@ export function LayoutsSection({ slug }: { slug: string }) {
             onRetry={() => void layoutCatalog.refetch()}
             onSelect={addLayout}
           />
-          <ResponsiveSurfaceActions className="project-settings__actions">
-            <Button size="sm" onClick={() => setShowAdd(false)}>
-              Cancel
-            </Button>
-          </ResponsiveSurfaceActions>
-        </ResponsiveDialogSurface>
+        </Dialog>
       )}
 
       {/* Removal is destructive and was a bare `×` with no confirmation,

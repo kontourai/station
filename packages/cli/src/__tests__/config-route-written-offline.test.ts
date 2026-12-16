@@ -95,6 +95,37 @@ describe('station config set --offline and route-written settings', () => {
     expect(home.stored()).toBe(home.before);
   });
 
+  test('an engine proxy route cannot be written offline: the real command refuses, names the live command, and the file is unchanged', () => {
+    const home = fixture();
+    const result = home.run(
+      'config',
+      'set',
+      'agentConnections',
+      '{"claude":{"enabled":true,"config":{"proxyConnectionId":"proxy-1"}}}',
+      '--offline',
+    );
+    expect(result.status, result.output).not.toBe(0);
+    expect(result.output).toContain(
+      'station config set agentConnections <json> without --offline',
+    );
+    expect(home.stored()).toBe(home.before);
+  });
+
+  test('an agentConnections object is stored as an object offline, never as a string', () => {
+    const home = fixture();
+    const result = home.run(
+      'config',
+      'set',
+      'agentConnections',
+      '{"claude":{"enabled":false,"config":{}}}',
+      '--offline',
+    );
+    expect(result.status, result.output).toBe(0);
+    expect(JSON.parse(home.stored()).agentConnections).toEqual({
+      claude: { enabled: false, config: {} },
+    });
+  });
+
   test('control: an ordinary setting is still written offline', () => {
     const home = fixture();
     const result = home.run(

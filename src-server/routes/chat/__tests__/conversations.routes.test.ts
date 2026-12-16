@@ -1142,6 +1142,115 @@ describe('Conversation Routes', () => {
     expect(reader.listConversationHistoryPage).not.toHaveBeenCalled();
   });
 
+  test('GET /:slug/conversations pages personal runtime history on request', async () => {
+    const adapter = new FileMemoryAdapter({
+      projectHomeDir: makeForkDir('station-runtime-history-'),
+    });
+    await adapter.createConversation({
+      id: 'file-only',
+      userId: 'agent:default',
+      resourceId: 'default',
+      title: 'File-only conversation',
+      metadata: {},
+    });
+    const reader = emptyHistoryReader();
+    const continuation = 'runtime-second-page';
+    reader.listConversationHistoryPage
+      .mockResolvedValueOnce({
+        items: [{ id: 'recent-runtime', updatedAt: '2026-12-02T00:00:00Z' }],
+        hasMore: true,
+        nextCursor: continuation,
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 'older-runtime', updatedAt: '2026-12-01T00:00:00Z' }],
+        hasMore: false,
+      });
+    const app = createConversationRoutes(
+      new Map([['default', adapter]]),
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      reader,
+    );
+
+    const first = await json(
+      await app.request('/station/conversations?source=runtime&limit=1'),
+    );
+    expect(first.data).toEqual({
+      items: [expect.objectContaining({ id: 'recent-runtime' })],
+      hasMore: true,
+      nextCursor: continuation,
+    });
+    const second = await json(
+      await app.request(
+        `/station/conversations?source=runtime&limit=1&cursor=${first.data.nextCursor}`,
+      ),
+    );
+    expect(second.data).toEqual({
+      items: [expect.objectContaining({ id: 'older-runtime' })],
+      hasMore: false,
+    });
+    expect(reader.listConversationHistoryPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mode: 'personal' }),
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'station',
+        limit: 1,
+        cursor: continuation,
+      },
+    );
+  });
+
+  test('GET /:slug/conversations continues personal file history after a newer record arrives', async () => {
+    const adapter = new FileMemoryAdapter({
+      projectHomeDir: makeForkDir('station-file-history-'),
+    });
+    const add = (id: string, userId = 'agent:default') =>
+      adapter.createConversation({
+        id,
+        userId,
+        resourceId: 'default',
+        title: id,
+        metadata: {},
+      });
+    await add('old-file');
+    await add('recent-file');
+    await add('other-owner', 'another-person');
+    const reader = emptyHistoryReader();
+    const app = createConversationRoutes(
+      new Map([['default', adapter]]),
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      reader,
+      () => 'agent:default',
+    );
+
+    const path = '/station/conversations?source=store&limit=1';
+    const first = await json(await app.request(path));
+    expect(first.data).toEqual({
+      items: [expect.objectContaining({ id: 'recent-file', source: 'store' })],
+      hasMore: true,
+      nextCursor: expect.any(String),
+    });
+    await add('z-new-file');
+    const second = await json(
+      await app.request(`${path}&cursor=${first.data.nextCursor}`),
+    );
+    expect(second.data).toEqual({
+      items: [expect.objectContaining({ id: 'old-file', source: 'store' })],
+      hasMore: false,
+    });
+  });
+
   test('rejects the retired default Agent identity at the conversation boundary', async () => {
     const adapters = new Map([['default', createMockAdapter()]]);
     const app = createConversationRoutes(adapters as any, mockLogger);
@@ -1210,7 +1319,12 @@ describe('Conversation Routes', () => {
     const body = await json(await app.request('/claude/conversations'));
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-      { agentSlug: 'claude', cursor: undefined, limit: 100 },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'claude',
+        cursor: undefined,
+        limit: 100,
+      },
     );
     expect(reader.listSessionConversations).not.toHaveBeenCalled();
     expect(body.data.items).toEqual([
@@ -1288,11 +1402,21 @@ describe('Conversation Routes', () => {
     expect(messages.data).toEqual([
       expect.objectContaining({ role: 'assistant' }),
     ]);
+    const fileHistory = await app.request(
+      '/station/conversations?source=store',
+    );
+    expect(fileHistory.status).toBe(404);
+    expect(adapter.queryConversations).not.toHaveBeenCalled();
     expect(adapter.getConversations).not.toHaveBeenCalled();
     expect(adapter.getMessages).not.toHaveBeenCalled();
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       alphaAuthority(),
-      { agentSlug: 'station', cursor: undefined, limit: 100 },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'station',
+        cursor: undefined,
+        limit: 100,
+      },
     );
     expect(reader.readSessionMessages).toHaveBeenCalledWith(
       'alpha-thread',
@@ -3193,8 +3317,11 @@ describe('Global Conversation Routes', () => {
     const invalid = await json(await app.request('/?limit=101'));
     expect(invalid).toMatchObject({ success: false });
 
+    const controller = new AbortController();
     const response = await json(
-      await app.request('/?limit=2&cursor=opaque-current-cursor'),
+      await app.request('/?limit=2&cursor=opaque-current-cursor', {
+        signal: controller.signal,
+      }),
     );
     expect(response).toEqual({
       success: true,
@@ -3206,7 +3333,18 @@ describe('Global Conversation Routes', () => {
     });
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'alpha-user', mode: 'hosted' }),
-      { limit: 2, cursor: 'opaque-current-cursor' },
+      {
+        signal: expect.objectContaining({ aborted: false }),
+        limit: 2,
+        cursor: 'opaque-current-cursor',
+      },
+    );
+    controller.abort();
+    expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'alpha-user', mode: 'hosted' }),
+      expect.objectContaining({
+        signal: expect.objectContaining({ aborted: true }),
+      }),
     );
   });
 
@@ -3249,7 +3387,7 @@ describe('Global Conversation Routes', () => {
     expect(adapter.getConversation).not.toHaveBeenCalled();
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       alphaAuthority(),
-      { limit: 100, cursor: undefined },
+      { signal: expect.any(AbortSignal), limit: 100, cursor: undefined },
     );
     expect(reader.readSessionConversation).toHaveBeenCalledWith(
       'alpha-thread',
@@ -3429,7 +3567,7 @@ describe('Global Conversation Routes', () => {
     // session leg, which is where the ACL check (`canReadSession`) lives.
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-      { limit: 100, cursor: undefined },
+      { signal: expect.any(AbortSignal), limit: 100, cursor: undefined },
     );
     expect(adapter.queryConversations).toHaveBeenCalledWith({
       userId: 'bound-user',

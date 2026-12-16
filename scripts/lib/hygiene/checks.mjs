@@ -10,6 +10,11 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import {
+  MODULE_MAP_INDEX,
+  moduleOwnership,
+  readModuleMap,
+} from '../module-map.mjs';
 import { GithubUnavailableError } from './github.mjs';
 import {
   isFixturePath,
@@ -468,7 +473,7 @@ function issueReferences(text) {
  * as they were written; they are history, not maintained prose.
  */
 const RELEASE_RECORD =
-  /(^|\/)CHANGELOG\.md$|^docs\/reference\/deploy-ledger\.md$/;
+  /(^|\/)CHANGELOG\.md$|^docs\/reference\/deploy-ledger\.md$|^docs\/user\/whats-new\.md$/;
 const ISSUE_NUMBER_MAP = 'docs/migration/issue-number-map.json';
 
 /** Archive issue number to re-filed number, from the cutover record. */
@@ -586,51 +591,28 @@ function checkPlanLabels(context) {
 // 4. Module ownership
 // ---------------------------------------------------------------------------
 
-const MODULE_MAP = 'docs/architecture/module-map.md';
 const OWNED_PARENTS = ['src-server/services/', 'packages/'];
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 /** @param {CheckContext} context @returns {CheckResult} */
 function checkModuleOwnership(context) {
   const files = filesOf(context);
-  const directories = new Set();
-  for (const path of files)
-    for (const parent of OWNED_PARENTS) {
-      if (!path.startsWith(parent)) continue;
-      const rest = path.slice(parent.length).split('/');
-      if (rest.length > 1) directories.add(`${parent}${rest[0]}`);
-    }
-  const mapPath = join(context.root, MODULE_MAP);
+  const mapPath = join(context.root, MODULE_MAP_INDEX);
   if (!existsSync(mapPath))
     return result(
       'module-ownership',
       'Module ownership',
       [],
-      `${MODULE_MAP} does not exist`,
-      `${directories.size} directories`,
+      `${MODULE_MAP_INDEX} does not exist`,
+      'Module map unavailable',
     );
-  const moduleMap = readFileSync(mapPath, 'utf8');
-  const tracked = new Set(files);
-  const findings = [];
-  for (const directory of [...directories].sort()) {
-    if (tracked.has(`${directory}/README.md`)) continue;
-    const named = new RegExp(`${escapeRegExp(directory)}(?![\\w.-])`);
-    if (named.test(moduleMap)) continue;
-    findings.push({
-      kind: 'unowned-module',
-      path: directory,
-      detail: `named neither in ${MODULE_MAP} nor by its own README.md`,
-    });
-  }
+  const { sources } = readModuleMap(context.root);
+  const { findings, scanned } = moduleOwnership(files, sources, OWNED_PARENTS);
   return result(
     'module-ownership',
     'Module ownership',
     findings,
     null,
-    `${directories.size} directories`,
+    `${scanned} directories`,
   );
 }
 

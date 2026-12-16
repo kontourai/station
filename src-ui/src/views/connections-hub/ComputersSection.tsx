@@ -258,7 +258,7 @@ export function ComputersSection() {
           <Empty
             variant="compact"
             label="No other computers yet"
-            description="Add a computer to pair a device, reach another Station, or run work over SSH."
+            description="Add a computer to connect a device, reach another Station, or run work over SSH."
           />
         ) : (
           rows.map((row) => {

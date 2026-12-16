@@ -47,7 +47,9 @@ async function writePlan(page: Page, desired: string) {
     exact: true,
   });
   await expect(input).toBeEditable();
+  await input.click();
   await input.fill(desired);
+  await expect(input).toHaveValue(desired);
   await editor.getByRole('button', { name: 'View brief', exact: true }).click();
   await expect(
     editor.getByRole('status').filter({ hasText: /^Saved$/ }),
@@ -358,7 +360,22 @@ async function timelineShots(page: Page, testInfo: TestInfo, empty = false) {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await expect(timeline).toBeVisible();
-      if (!empty) await expect(timeline.locator('img')).toHaveCount(4);
+      if (!empty) {
+        // Screens load near the viewport and unload again as they scroll away.
+        const captures = timeline.locator('.task-timeline__capture');
+        for (const capture of await captures.all()) {
+          await capture.scrollIntoViewIfNeeded();
+          const image = capture.locator('img');
+          await expect(image).toBeVisible();
+          await expect
+            .poll(() =>
+              image.evaluate((img: HTMLImageElement) => img.naturalWidth),
+            )
+            .toBeGreaterThan(0);
+        }
+        await captures.first().scrollIntoViewIfNeeded();
+        await expect(captures.first().locator('img')).toBeVisible();
+      }
       const name = empty
         ? `timeline-empty-${theme}-${width}.png`
         : `timeline-${theme}-${width}.png`;
@@ -401,7 +418,7 @@ os.userInfo = (...args) => ({ ...original(...args), username: 'reviewer' });
 syncBuiltinESMExports();
 `,
       );
-      await startStation(live, true, {
+      await startStation(live, false, {
         environment: {
           ...process.env,
           NODE_OPTIONS: [
@@ -485,10 +502,11 @@ syncBuiltinESMExports();
         name: 'Plan content',
         exact: true,
       });
-      // A normal paragraph click selects its source block; C opens the composer.
-      await content
-        .getByText('Keep the review loop easy to use.', { exact: true })
-        .click();
+      const anchor = content.getByText('Keep the review loop easy to use.', {
+        exact: true,
+      });
+      await expect(anchor).toHaveCount(1);
+      await anchor.click();
       await content.press('c');
       const composer = page.getByRole('dialog', { name: 'New review comment' });
       await composer
@@ -805,15 +823,19 @@ syncBuiltinESMExports();
         `${live.ui}/tasks/${taskId}?taskView=review&reviewKind=capture`,
       );
       await page.getByRole('button', { name: 'Capture', exact: true }).click();
-      await expect(
-        page.getByRole('combobox', { name: 'Browser session' }),
-      ).toBeVisible();
-      await expect(
-        page
-          .getByRole('combobox', { name: 'Browser session' })
-          .getByRole('option'),
-      ).toHaveText(`127.0.0.1:${address.port}`);
-      await page
+      const capture = page.getByRole('dialog', {
+        name: 'Capture a Screen',
+        exact: true,
+      });
+      const session = capture.getByRole('combobox', {
+        name: 'Session',
+        exact: true,
+      });
+      await expect(session).toBeVisible();
+      await expect(session.getByRole('option')).toHaveText(
+        `127.0.0.1:${address.port}`,
+      );
+      await capture
         .getByRole('button', { name: 'Capture Screen', exact: true })
         .click();
       const image = page
@@ -869,7 +891,7 @@ syncBuiltinESMExports();
           await page
             .getByRole('button', { name: 'Capture', exact: true })
             .click();
-          await page
+          await capture
             .getByRole('button', { name: 'Capture Screen', exact: true })
             .click();
         }

@@ -7,6 +7,8 @@ import { describeReadFailure, ErrorState } from '../../components/state';
 
 interface ProjectKnowledgeScanModalProps {
   projectWorkingDirectory?: string;
+  /** Whether a search model is on, so the copy says only what the scan will do. */
+  searchOn: boolean;
   scanInclude: string;
   scanExclude: string;
   scanning: boolean;
@@ -19,6 +21,7 @@ interface ProjectKnowledgeScanModalProps {
 
 export function ProjectKnowledgeScanModal({
   projectWorkingDirectory,
+  searchOn,
   scanInclude,
   scanExclude,
   scanning,
@@ -43,9 +46,14 @@ export function ProjectKnowledgeScanModal({
         Index Working Directory
       </h3>
       <div className="project-page__scan-warning">
-        <WarningGlyph /> This will scan and index files from your working
-        directory into the project&apos;s vector database. Files are chunked and
-        embedded for semantic search.
+        <WarningGlyph /> Station reads the files in your working directory and
+        adds them to this project&apos;s knowledge. It leaves out hidden files
+        and folders, build folders, what your .gitignore names and any folder
+        whose .gitignore it can&apos;t use, and reads a file again only when it
+        has changed since it was indexed.{' '}
+        {searchOn
+          ? 'Agents can then search what it adds.'
+          : 'Search is off, so agents cannot search these files until you turn it on in Customize.'}
       </div>
       <div className="project-page__scan-path">
         <FolderGlyph /> {projectWorkingDirectory}
@@ -67,14 +75,15 @@ export function ProjectKnowledgeScanModal({
         <label className="project-page__scan-label">
           Exclude patterns
           <span className="project-page__scan-hint">
-            comma-separated globs, e.g. **/*.test.ts, dist/**
+            comma-separated globs, e.g. **/*.test.ts. Hidden files, build
+            folders and what .gitignore names are already left out.
           </span>
           <input
             className="project-page__scan-input"
             type="text"
             value={scanExclude}
             onChange={(event) => onScanExcludeChange(event.target.value)}
-            placeholder="node_modules, .git, dist already excluded"
+            placeholder="Leave empty to add no more"
           />
         </label>
       </div>

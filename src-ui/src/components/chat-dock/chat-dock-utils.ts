@@ -248,10 +248,11 @@ export function resolveNewChatModalDefaultProjectSlug(input: {
   forkProjectSlug: string | undefined;
   hasImmutableProjectScope: boolean;
   immutableProjectSlug: string | undefined;
+  scopedProjectSlug?: string | null;
   dockChromeProjectSlug: string | null;
   routeActiveProjectSlug: string | null;
 }): string | undefined {
   if (input.forkProjectSlug) return input.forkProjectSlug;
   if (input.hasImmutableProjectScope) return input.immutableProjectSlug;
-  return input.dockChromeProjectSlug ?? undefined;
+  return input.scopedProjectSlug ?? input.dockChromeProjectSlug ?? undefined;
 }

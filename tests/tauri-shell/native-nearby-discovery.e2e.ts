@@ -106,7 +106,7 @@ async function clickButton(driver: DirectWebDriver, text: string) {
             (button) =>
               button.textContent?.trim() === label ||
               button
-                .querySelector('.add-machine-modal__option-title')
+                .querySelector('.machine-goal-picker__option-title')
                 ?.textContent?.trim() === label,
           );
           if (!button) return null;
@@ -131,6 +131,14 @@ async function clickButton(driver: DirectWebDriver, text: string) {
   );
   assert.ok(elementId);
   await driver.clickElement(elementId);
+}
+
+async function buttonLabels(driver: DirectWebDriver) {
+  return driver.execute(() =>
+    Array.from(document.querySelectorAll('button')).map(
+      (button) => button.textContent?.trim() ?? '',
+    ),
+  );
 }
 
 function custodyAccount(reference: string) {
@@ -321,9 +329,7 @@ async function main() {
         );
         if (!configured) return false;
         if (!navigated) {
-          if (
-            !(await driver.findElement('button[aria-label^="Choose Station"]'))
-          )
+          if (!(await driver.findElement('button[aria-label$="Station menu"]')))
             return false;
           console.log(
             `NEARBY_NATIVE_LOCAL_CONNECTED ${JSON.stringify({ elapsedMs: performance.now() - bootstrapStarted })}`,
@@ -371,6 +377,16 @@ async function main() {
       { status: 'unavailable', candidates: [] },
       'Direct IPC must not bypass the default-off preview',
     );
+    // The dialog asked the selected Station when it opened; with the preview
+    // off it offers no Nearby entry point at all.
+    await driver.waitUntil(
+      async () => (await buttonLabels(driver)).includes('Station address'),
+      { timeout: 30_000, timeoutMsg: 'Connect a Station did not open' },
+    );
+    assert.ok(
+      !(await buttonLabels(driver)).includes('Nearby Stations'),
+      'A refused desktop-nearby admission must hide Nearby Stations',
+    );
     const local = original.profiles.find((profile) => profile.name === 'local');
     assert.ok(local);
     const preview = await fetch(
@@ -390,6 +406,15 @@ async function main() {
       (await ipc(driver, 'plugin:station-discovery|prepare')).status,
       'ready',
     );
+    // Visibility is asked when the surface opens: reopen it to see the
+    // newly admitted preview.
+    const closeBeforeNearby = await driver.findElement(
+      'button[aria-label="Close Station setup"]',
+    );
+    assert.ok(closeBeforeNearby);
+    await driver.clickElement(closeBeforeNearby);
+    await clickButton(driver, 'Add computer');
+    await clickButton(driver, 'Connect a Station');
     await clickButton(driver, 'Nearby Stations');
     await driver.waitUntil(
       async () =>
@@ -452,9 +477,13 @@ async function main() {
     await clickButton(driver, 'Request access');
     await driver.waitUntil(
       async () =>
-        (await driver.execute(() => document.body.textContent ?? '')).includes(
-          'Waiting for approval on',
-        ),
+        driver.execute(() => {
+          const number = document.querySelector('.match-number__value');
+          return (
+            Boolean(number?.getClientRects().length) &&
+            /^[0-9]{3} [0-9]{3}$/.test(number?.textContent ?? '')
+          );
+        }),
       {
         timeout: 30_000,
         timeoutMsg:
@@ -465,8 +494,10 @@ async function main() {
       remoteTraffic().every((entry) => !entry.authenticated),
       'No credential may reach the hinted origin before host approval',
     );
+    const requesterCapture = join(output, 'nearby-pending-access.png');
+    writeFileSync(requesterCapture, await driver.screenshot());
     console.log(
-      'NEARBY_NATIVE_APPROVAL_REQUIRED approve the one request on the owned remote host',
+      `NEARBY_NATIVE_APPROVAL_REQUIRED read the number in ${requesterCapture} and provide it to the owned remote fixture`,
     );
     await driver.waitUntil(
       async () =>
@@ -524,12 +555,15 @@ async function main() {
     );
     const chooseStation = await driver.findElement('button.app-toolbar__conn');
     assert.ok(chooseStation);
-    await driver.clickElement(chooseStation);
-    const manageStations = await waitForElement(
-      driver,
-      'button[aria-label="Manage Stations"]',
-    );
-    await driver.clickElement(manageStations);
+    // The chip's menu opens the Station page; the Stations dialog is reached
+    // by the app event the connection banners use.
+    await driver.execute(() => {
+      window.dispatchEvent(
+        new CustomEvent('station:open-connections-modal', {
+          detail: { mode: 'list' },
+        }),
+      );
+    });
     const savedDetails = await waitForElement(
       driver,
       `button[aria-label="View details for ${paired.name}"]`,

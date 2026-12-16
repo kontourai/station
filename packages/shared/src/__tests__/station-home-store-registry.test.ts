@@ -51,6 +51,8 @@ const NOT_STATION_HOME_ROOTS: Readonly<Record<string, string>> = {
     "the user's global git config the untrusted-content check reads to find core.hooksPath when git cannot answer (OS user home)",
   '.local':
     'XDG data folder the bubblewrap sandbox hides keyrings in (OS user home)',
+  '.npmrc':
+    "the user's own npm configuration, read only and bounded to find the npm prefix engines install under (an external OS user home read, outside Station's backup and import inventory)",
   '.Xauthority': 'X11 cookie the bubblewrap sandbox hides (OS user home)',
   'outside-grants':
     "the bubblewrap probe's write target in the throwaway Station home it builds under /var/tmp",
@@ -150,6 +152,7 @@ describe('Station home store registry (#2675 D)', () => {
 
   it('keeps the schema marker as state, downloads external and service-owned roots live', () => {
     expect(classifyStationHomeRoot('.station-home-schema.json')).toBe('state');
+    expect(classifyStationHomeRoot('work-follow-up.json')).toBe('state');
     expect(classifyStationHomeRoot('media-tools')).toBe('external');
     for (const live of [
       'instances.json',

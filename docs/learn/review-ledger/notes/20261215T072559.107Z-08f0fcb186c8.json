@@ -1,0 +1,27 @@
+{
+  "revision": "18c66f8f0243af42d3eaf64f0ae6e66d95473c7d",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked the Linux Nightly version assignment against the staging and release claims. The same reserved desktop version reaches both Tauri builds. A failed lookup now stops staging before either build. Mobile jobs, assets, channels and publication remain unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]}
+  ]
+}

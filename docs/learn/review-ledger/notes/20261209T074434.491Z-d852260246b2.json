@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the Nearby section against desktop.rs (shared Windows/macOS browser and its ignored live test, executed on macOS against a dns-sd -R advertisement), desktop_discovery.rs and the unchanged Windows shell journey. No macOS packaged-shell journey exists; the text claims only the ignored live unit test.","inputs":["docs/guides/native-shell-verification.md","src-desktop/plugins/station-discovery/src/lib.rs","src-desktop/src/lib.rs"]}
+  ]
+}

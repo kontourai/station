@@ -1,0 +1,21 @@
+{
+  "revision": "c114ec35968aec60db9408b252e5f2885f1e09e4",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Only change: updatesDiagnostics is no longer exported (used only inside UpdatesPanel). No rendered output, copy, or behavior changed; cited claims and captured media remain accurate.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]}
+  ]
+}

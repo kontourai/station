@@ -60,9 +60,6 @@ vi.mock('../views/connections-hub/AddMachineModal', () => ({
 vi.mock('../views/connections-hub/OutsideClientsSection', () => ({
   OutsideClientsSection: () => <section aria-label="Outside clients" />,
 }));
-vi.mock('../views/connections-hub/IntegrationStatusSection', () => ({
-  IntegrationStatusSection: () => <div data-testid="integration-status-slot" />,
-}));
 vi.mock('../views/connections-hub/ComputersSection', () => ({
   ComputersSection: () => <div data-testid="computers-body" />,
 }));
@@ -90,7 +87,6 @@ describe('CustomizeSectionFrame', () => {
     );
     expect(header.last?.title).toBe('Providers');
     expect(screen.getByTestId('body')).toBeTruthy();
-    expect(screen.getByTestId('integration-status-slot')).toBeTruthy();
     // The Customize list replaces the old section rail.
     expect(screen.queryByRole('tablist')).toBeNull();
     unmount();
@@ -105,7 +101,24 @@ describe('CustomizeSectionFrame', () => {
         <div />
       </CustomizeSectionFrame>,
     );
-    expect(header.last?.title).toBe('Add engine');
+    expect(header.last?.title).toBe('Add an engine');
+    renderEyebrow();
+    fireEvent.click(screen.getByRole('button', { name: 'Engines' }));
+    expect(navigate).toHaveBeenCalledWith('/customize/engines');
+  });
+
+  test('an engine page under the list names the list in its eyebrow and links back to it', () => {
+    render(
+      <CustomizeSectionFrame sectionId="engines" detail>
+        <div data-testid="body" />
+      </CustomizeSectionFrame>,
+    );
+    expect(header.last?.title).toBe('Engines');
+    expect(screen.getByTestId('body')).toBeTruthy();
+    // No second add action on a page under the list.
+    expect(screen.queryByTestId('frame-actions')).toBeNull();
+    // The eyebrow is the one way back: no second link sits above the content.
+    expect(screen.queryByRole('link', { name: /Engines/ })).toBeNull();
     renderEyebrow();
     fireEvent.click(screen.getByRole('button', { name: 'Engines' }));
     expect(navigate).toHaveBeenCalledWith('/customize/engines');
@@ -116,7 +129,6 @@ describe('CustomizeSectionFrame', () => {
       ['providers', '/customize/providers/new'],
       ['engines', '/customize/engines/new'],
       ['tools', '/customize/tools/new'],
-      ['knowledge', '/settings?view=knowledge'],
     ] as const) {
       navigate.mockReset();
       const { unmount } = render(
@@ -134,6 +146,41 @@ describe('CustomizeSectionFrame', () => {
       unmount();
     }
   });
+});
+
+describe('Knowledge in the frame', () => {
+  beforeEach(() => {
+    navigate.mockReset();
+    viewport.mobile = false;
+  });
+
+  // Knowledge is a status page (customize-14): there is nothing to add, so the
+  // frame draws no add action, on a desktop or on a phone.
+  test.each([false, true])(
+    'draws no add action for Knowledge (phone: %s), while the other items keep theirs',
+    (mobile) => {
+      viewport.mobile = mobile;
+      const { unmount } = render(
+        <CustomizeSectionFrame sectionId="knowledge">
+          <div data-testid="body" />
+        </CustomizeSectionFrame>,
+      );
+      expect(screen.getByTestId('body')).toBeTruthy();
+      expect(screen.queryByTestId('frame-actions')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Add\b/ })).toBeNull();
+      expect(header.last?.title).toBe('Knowledge');
+      unmount();
+
+      render(
+        <CustomizeSectionFrame sectionId="providers">
+          <div />
+        </CustomizeSectionFrame>,
+      );
+      expect(
+        screen.getByRole('button', { name: /^Add provider/ }),
+      ).toBeTruthy();
+    },
+  );
 });
 
 describe('ComputersPage', () => {

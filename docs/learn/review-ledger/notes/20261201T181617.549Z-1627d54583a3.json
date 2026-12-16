@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"The capture stays bound to its recorded revision (re-reviewing source does not recapture an image). The only shared stylesheet change this round adds rules for classes no existing markup used before (page-row--linked, page-row__link, page-row__facts, page-row__chevron, page-row__label--rich), checked by searching src-ui for them: only the Providers rows and the new PageRow link render them. So this capture, which shows none of those, is unaffected; its historical-evidence wording in the manifest stands.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/ProviderSettingsView.tsx","src-ui/src/views/page-layout.css"]}
+  ]
+}

@@ -159,11 +159,9 @@ describe('applyOrchestrationSnapshot reconnect-fallback refetch (station#1225)',
       },
       { apiBase: 'http://api' },
     );
-    expect(showToast).toHaveBeenCalledWith(
-      'Approval waiting for request req-1',
-      'thread-1',
-      0,
-    );
+    expect(showToast).toHaveBeenCalledWith('Approval waiting', 'thread-1', 0);
+    // No raw request id in the words the person reads.
+    expect(showToast.mock.calls.flat().join(' ')).not.toContain('req-1');
     await vi.waitFor(() =>
       expect(hydrateOpenApprovalToasts).toHaveBeenCalled(),
     );
@@ -236,6 +234,27 @@ describe('applyOrchestrationSnapshot reconnect-fallback refetch (station#1225)',
     );
     expect(chats['thread-1'].pendingApprovals).toEqual([]);
     expect(chats['thread-1'].orchestrationStatus).toBe('idle');
+  });
+
+  test('an idle snapshot after a late reconnect clears the previous error', () => {
+    chats['thread-1'].error = 'Reconnecting... 1/5';
+    applyOrchestrationSnapshot(
+      {
+        sessions: [
+          {
+            provider: 'codex',
+            threadId: 'thread-1',
+            status: 'ready',
+            hasActiveTurn: false,
+            lifecycleState: 'idle',
+            lastEventMethod: 'runtime.error',
+          },
+        ],
+      },
+      { apiBase: 'http://api', isReconnectFallback: true },
+    );
+    expect(chats['thread-1'].orchestrationStatus).toBe('idle');
+    expect(chats['thread-1'].error).toBeUndefined();
   });
 
   test('a terminal runtime error replaces a stale idle status', () => {

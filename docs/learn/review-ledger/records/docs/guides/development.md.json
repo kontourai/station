@@ -90,6 +90,8 @@
 
     "scripts/verification-policy-gate.mjs",
 
+    "src-desktop/src/custom_frontend.rs",
+
     "src-server/__test-utils__/read-json.ts",
 
     "src-server/__test-utils__/route-test-app.ts",
@@ -180,7 +182,23 @@
 
     "packages/cli/src/commands/lifecycle.ts",
 
-    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts"
+    "packages/cli/src/__tests__/supervised-lifecycle.real.test.ts",
+
+    ".github/workflows/landing-automation.yml",
+
+    "scripts/merge-queue-dequeue.mjs",
+
+    "scripts/__tests__/merge-queue-dequeue.test.ts",
+
+    "scripts/lib/ui-first-paint-measurement.mts",
+
+    "scripts/ui-first-paint.mts",
+
+    "scripts/__tests__/ui-first-paint.test.ts",
+
+    "scripts/lib/ui-first-paint-approval.mjs",
+
+    "scripts/ui-bundle-delta-report.mjs"
   ],
 
   "checks": [

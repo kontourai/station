@@ -1,0 +1,7 @@
+{
+  "revision": "9667323e90366498585e9649ebb7cd6bb4c1427c",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The test now expects the Deny action in the danger variant, which the branch's Button already renders (danger-outline was retired into danger). The page's deny-rule claims are about engine policy, not the toast's button variant.","inputs":["src-ui/src/hooks/orchestration/__tests__/approvalHandlers.test.ts"]}
+  ]
+}

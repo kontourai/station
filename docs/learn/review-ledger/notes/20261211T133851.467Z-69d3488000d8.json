@@ -1,0 +1,15 @@
+{
+  "revision": "3cfd628c19824ec14b572ebcca0e2f224d7ecc58",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the dispatch-scope fixture after it began using the real preview registry and SQLite attempt store. The existing caller, Project and posture assertions are unchanged, and all 35 dispatch-scope tests pass. The fixture changes no public behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the dispatch-scope fixture after it began using the real preview registry and SQLite attempt store. The existing caller, Project and posture assertions are unchanged, and all 35 dispatch-scope tests pass. The fixture changes no public behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the dispatch-scope fixture after it began using the real preview registry and SQLite attempt store. The existing caller, Project and posture assertions are unchanged, and all 35 dispatch-scope tests pass. The fixture changes no public behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the dispatch-scope fixture after it began using the real preview registry and SQLite attempt store. The existing caller, Project and posture assertions are unchanged, and all 35 dispatch-scope tests pass. The fixture changes no public behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the dispatch-scope fixture after it began using the real preview registry and SQLite attempt store. The existing caller, Project and posture assertions are unchanged, and all 35 dispatch-scope tests pass. The fixture changes no public behavior.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]}
+  ]
+}

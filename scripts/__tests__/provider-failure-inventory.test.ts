@@ -6,6 +6,10 @@ import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-fa
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'src-server/routes/connections/engine-setup-actions.ts:OPERATOR_ONLY_CODE': [
+    'operator_only',
+    'Authorization refusal: the engine installer routes answer anyone but the Station operator with this code, so a client shows nothing; no turn, start or engine failure.',
+  ],
   'packages/contracts/src/provider.ts:ACP_SESSION_REWOUND_CODE': [
     'acp.session-rewound',
     'Runtime warning marking a completed in-place rewind in the transcript; the rewind succeeded, so no turn, start or engine failure.',
@@ -222,6 +226,11 @@ const exclusions = {
     ['UNKNOWN_ENGINE_IDENTITY', 'Agent engine configuration validation.'],
   'src-server/services/agents/agent-service.ts:StationEngineIsAppSettingError.code':
     ['STATION_ENGINE_IS_APP_SETTING', 'Agent engine configuration validation.'],
+  'src-server/services/connections/connection-service.ts:EngineRouteRequiredError.code':
+    [
+      'use_engine_route',
+      'Connection settings route refusal; a save sent to the wrong route, nothing written.',
+    ],
   'src-server/services/automation/automation-store.ts:AutomationPolicyUnavailableError.code':
     ['policy_unavailable', 'Automation policy or definition validation.'],
   'src-server/services/automation/automation-store.ts:AutomationValidationError.code':

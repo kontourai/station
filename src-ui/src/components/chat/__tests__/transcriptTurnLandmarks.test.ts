@@ -3,10 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { compactTurnText } from '../../../hooks/orchestration/replay/timeline';
 import type { ChatMessage } from '../../../types';
 import { turnStepTarget } from '../TranscriptTurnRail';
-import {
-  projectTranscriptChildRows,
-  type TranscriptChild,
-} from '../transcript-child-work';
+import type { TranscriptChild } from '../transcript-child-work';
+import { projectTranscriptChildRows } from '../transcriptChildProjection';
 import { projectTranscriptMessages } from '../transcriptProjection';
 import {
   transcriptTurnLandmarks,
@@ -51,6 +49,33 @@ describe('transcriptTurnLandmarks', () => {
     expect(landmarks.map((landmark) => model[landmark.rowIndex]?.id)).toEqual(
       landmarks.map((landmark) => landmark.rowId),
     );
+  });
+
+  test('removing a prompt lets the preceding turn inherit a failure in the changed suffix', () => {
+    const before = rows(turns(3));
+    const previous = {
+      rows: before,
+      landmarks: transcriptTurnLandmarks(before),
+    };
+    const failed = rows([
+      {
+        role: 'assistant',
+        content: 'Interrupted',
+        contentParts: [
+          { type: 'text', content: 'Interrupted', runtimeError: true },
+        ],
+      },
+    ]);
+    const next = transcriptTurnLandmarks(
+      [...before.slice(0, 4), ...failed],
+      previous,
+    );
+    expect(next).toHaveLength(2);
+    expect(next[1]).toMatchObject({
+      prompt: 'Question 1',
+      endRowIndex: 5,
+      marker: 'failed',
+    });
   });
 
   test('rows before the first user turn belong to no landmark', () => {

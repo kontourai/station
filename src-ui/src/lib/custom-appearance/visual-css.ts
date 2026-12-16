@@ -9,7 +9,8 @@ export function customAppearanceVisualCss(
 ): string {
   const parsed = parseCustomAppearance(appearance);
   if (!parsed.ok || !parsed.value.visual) return '';
-  const { radius, fontSize, background, panelOpacity } = parsed.value.visual;
+  const { radius, fontSize, background, landscape, panelOpacity } =
+    parsed.value.visual;
   const rules: string[] = [];
   if (radius !== undefined) {
     const size = `${radius}px !important`;
@@ -26,18 +27,47 @@ export function customAppearanceVisualCss(
     );
   }
   if (fontSize !== undefined) {
-    const size = `${fontSize}px !important`;
+    // The person's own body size, still scaled by the device's Text size.
+    const size = `calc(${fontSize}px * var(--st-font-scale, 1)) !important`;
     rules.push(`
-      :root { --text-base: ${size}; --text-md: ${size}; --k-text-md: ${size}; }
+      :root { --st-body: ${size}; --k-text-md: ${size}; }
       [data-surface="transcript"] { font-size: ${size}; }
     `);
+  }
+  if (landscape || background) {
+    // Only inline columns share the image. Sheets and dialogs stay opaque.
+    // Keep an opaque base under the dock even with reduced panel opacity.
+    const tint = landscape ? 30 : 65;
+    rules.push(
+      '.chat-dock__workspace { background-color: var(--k-bg) !important; }',
+      '.chat-dock__workspace > :is(.chat-dock-inbox, .mobile-inbox,',
+      '.session-context-card, .chat-inspector:not(.chat-inspector--overlay)) {',
+      'background-color: var(--st-decoration-surface,',
+      `color-mix(in srgb, var(--k-panel) ${tint}%, transparent)) !important; }`,
+      '.chat-dock__workspace .session-context-card__footer {',
+      'background-color: color-mix(in srgb, var(--k-panel) 75%, transparent); }',
+      '.chat-dock__workspace .chat-inspector__details.session-context-card,',
+      '.chat-dock__workspace .chat-dock__content-area,',
+      '.chat-dock__workspace [data-surface="transcript"],',
+      '.chat-dock__workspace .new-chat-modal, .chat-dock__workspace .start-composer--draft {',
+      'background-color: var(--st-decoration-surface, transparent) !important; }',
+    );
+  }
+  if (landscape) {
+    rules.push(
+      `.workspace-landscape { display: var(--st-decoration-display, block); opacity: ${landscape}; }`,
+      '.main-content, .app-toolbar {',
+      'background-color: var(--st-decoration-surface, transparent) !important; }',
+      ':where(.app) > [data-surface="sidebar"]:not(.sidebar--expanded) {',
+      'background-color: var(--st-decoration-surface,',
+      'color-mix(in srgb, var(--k-panel) 55%, transparent)) !important; }',
+    );
   }
   if (background) {
     const { size, position, dim, dataUrl } = background;
     const overlay = `color-mix(in srgb, var(--k-bg) ${dim * 100}%, transparent)`;
     rules.push(
-      `.main-content, [data-region] .chat-dock__content-area,`,
-      `[data-region] [data-surface="transcript"] {`,
+      '.main-content, .chat-dock__workspace {',
       `background-image: linear-gradient(${overlay}, ${overlay}), url("${dataUrl}") !important;`,
       `background-size: ${size === 'tile' ? 'auto' : size} !important;`,
       `background-position: ${position} !important;`,

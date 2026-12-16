@@ -4,6 +4,7 @@ import { basename, join, relative, resolve } from 'node:path';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { type Context, Hono, type Next } from 'hono';
 import { z } from 'zod';
+import type { AccountMemberCaller } from '../../runtime/bootstrap/account-member-caller.js';
 import {
   isOperatorInPersonNotAgent,
   mayRunCommandsOnHost,
@@ -35,6 +36,7 @@ import {
   type ProjectRepositoryReadOptions,
   type ReadRepository,
   readProjectRepository,
+  resolveProjectRepositoryForRead,
 } from '../../services/projects/git-read-repository.js';
 import { listVerifiedWorktrees } from '../../services/projects/verified-worktrees.js';
 import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
@@ -102,7 +104,7 @@ function codingExecNotGranted(request: Request) {
   return {
     success: false as const,
     code: 'coding-exec-not-granted' as const,
-    error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: ${command}; or in the Station desktop app on its host, select the Station name (top right) → Paired devices → this device → Change access → Run commands → Apply.`,
+    error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: ${command}; or in the Station desktop app on its host, open Station › Devices with access → this device → Change access → Run commands → Apply.`,
   };
 }
 
@@ -512,6 +514,9 @@ export function createCodingRoutes(
      * and both routes refuse.
      */
     resolveProjectFolder?: (slug: string) => string | undefined;
+    /** Classifies requests subject to account membership. Members and requests
+     * that cannot be classified get the same 404 to conceal Project existence. */
+    memberCaller?: (request: Request) => Promise<AccountMemberCaller>;
     /** The request's principal, for the operator check on commit and push.
      * Absent means both routes refuse (`operatorOnly`'s contract). */
     visibility?: PluginPrincipalResolution;
@@ -590,6 +595,18 @@ export function createCodingRoutes(
         },
         400,
       );
+    }
+    const projectNotFound = () =>
+      c.json({ success: false, error: 'Project not found' }, 404);
+    try {
+      if (
+        !deps.memberCaller ||
+        (await deps.memberCaller(c.req.raw)) !== undefined
+      ) {
+        return projectNotFound();
+      }
+    } catch {
+      return projectNotFound();
     }
     const configured = deps.resolveProjectFolder?.(slug)?.trim();
     if (!configured) {
@@ -888,6 +905,7 @@ export function createCodingRoutes(
         c.req.query('path'),
       );
       if (location instanceof Response) return location;
+      const compareProjectBase = c.req.query('compareProjectBase') === '1';
 
       return await gitRead(
         c,
@@ -965,6 +983,49 @@ export function createCodingRoutes(
             behind = parseInt(trackParts[1], 10) || 0;
           }
 
+          const projectBase = compareProjectBase
+            ? await (async () => {
+                const project = await resolveProjectRepositoryForRead(
+                  location.projectRoot,
+                  location.projectRoot,
+                  { timeoutMs: GIT_QUICK_TIMEOUT_MS },
+                );
+                if (!project.ok || project.commonDir !== repository.commonDir)
+                  return null;
+                try {
+                  const symbolic = await git([
+                    'symbolic-ref',
+                    '--quiet',
+                    'refs/remotes/origin/HEAD',
+                  ]);
+                  const ref = symbolic.stdout.trim();
+                  if (!ref.startsWith('refs/remotes/origin/')) return null;
+                  const tip = await git([
+                    'rev-parse',
+                    '--verify',
+                    '--end-of-options',
+                    `${ref}^{commit}`,
+                  ]);
+                  const commit = tip.stdout.trim();
+                  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit))
+                    return null;
+                  const distance = await git([
+                    'rev-list',
+                    '--left-right',
+                    '--count',
+                    `HEAD...${commit}`,
+                    '--',
+                  ]);
+                  const match = /^(\d+)\s+(\d+)$/.exec(distance.stdout.trim());
+                  return match
+                    ? { ref, ahead: Number(match[1]), behind: Number(match[2]) }
+                    : null;
+                } catch {
+                  return null;
+                }
+              })()
+            : undefined;
+
           return {
             isRepo: true,
             // The repo that actually contains the folder: for a path inside
@@ -980,6 +1041,7 @@ export function createCodingRoutes(
             lastCommit,
             ahead,
             behind,
+            ...(projectBase === undefined ? {} : { projectBase }),
             // Three states, never two: `unknown` is a read that could not
             // answer, and a surface that treated it as `absent` would take
             // Push away on no evidence (#1536 G5).

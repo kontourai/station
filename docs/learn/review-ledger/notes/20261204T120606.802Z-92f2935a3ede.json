@@ -1,0 +1,19 @@
+{
+  "revision": "af02a0d18f3a8954fdf4b44f993acfcf5c78ff04",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the Gallery container paragraph against both workflows that pin the Playwright image (nightly-gallery.yml and gallery-pr-check.yml) and the contract test. Both now name v1.65.1-noble by digest, matching lock-resolved @playwright/test and playwright-core 1.65.1. The enforcement paragraph now says the test reads every workflow's Playwright image reference rather than the nightly one alone, and names the launch error a stale image produces. The digest paragraph is unchanged and still accurate.","inputs":["docs/guides/testing.md",".github/workflows/gallery-pr-check.yml",".github/workflows/nightly-gallery.yml","scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked for any claim about the Gallery container image, its pin or its enforcement. The change to docs/guides/testing.md is confined to the Playwright image enforcement paragraph, and this page makes no claim about it. No edit needed.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked for any claim about the Gallery container image, its pin or its enforcement. The change to docs/guides/testing.md is confined to the Playwright image enforcement paragraph, and this page makes no claim about it. No edit needed.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked for any claim about the Gallery container image, its pin or its enforcement. The change to docs/guides/testing.md is confined to the Playwright image enforcement paragraph; this page only routes to the testing guide for verification policy. No edit needed.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked for any claim about the Gallery container image, its pin or its enforcement. The change to docs/guides/testing.md is confined to the Playwright image enforcement paragraph, and this page makes no claim about it. No edit needed.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked for any claim about the Gallery container image, its pin or its enforcement. The change to docs/guides/testing.md is confined to the Playwright image enforcement paragraph, and this page makes no claim about it. No edit needed.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked for any claim about the Gallery container image, its pin or its enforcement. The change to docs/guides/testing.md is confined to the Playwright image enforcement paragraph, and this page makes no claim about it. No edit needed.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

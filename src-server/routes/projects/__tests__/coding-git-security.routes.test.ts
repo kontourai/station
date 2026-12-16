@@ -103,6 +103,7 @@ function bareHead(branch = 'main'): string {
 
 function makeApp() {
   return createCodingRoutes({} as unknown as FileTreeService, {
+    memberCaller: async () => undefined,
     resolveProjectFolder: (slug) => (slug === 'acme' ? project : undefined),
     visibility: {
       resolvePrincipal: (c) =>

@@ -8,10 +8,6 @@
   overflow: clip;
 }
 
-.project-tasks-section--list .list-refresh__status {
-  margin-block-start: auto;
-}
-
 .project-tasks-section .project-tasks-section__list-layout {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -69,4 +65,9 @@
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.project-tasks-section__view-toggle > button {
+  min-width: var(--st-touch);
+  min-height: var(--st-touch);
 }

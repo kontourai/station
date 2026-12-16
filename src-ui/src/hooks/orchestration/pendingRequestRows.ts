@@ -15,19 +15,13 @@ import {
   approvalRetiredBy,
   isSubagentApprovalRequest,
 } from '@kontourai/station-shared/runtime-event-projection';
-import {
-  toolRequestAllGrantFromPayload,
-  toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
-} from '@kontourai/station-shared/tool-request-preview';
+import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import type { ChatMessage } from '../../types';
 
 /** One card for the pending-approvals strip: the transcript's own part shape. */
 export type PendingApprovalRequest = NonNullable<
   ChatMessage['contentParts']
->[number];
+>[number] & { inputTurnId?: string };
 
 type RequestOpened = Extract<
   CanonicalRuntimeEvent,
@@ -161,6 +155,13 @@ export function unansweredApprovalRequests(
     const { toolName, toolInput } = toolRequestFromPayload(request.payload);
     const inputRequest = inputRequestFromRequestEvent(request);
     const inputRequestUrl = inputRequestUrlFromRequestEvent(request);
+    // Some engines carry the turn only in the request parameters. This
+    // hint selects a presentation, never a response target.
+    const inputTurnId =
+      request.turnId ??
+      (typeof request.payload?.turnId === 'string'
+        ? request.payload.turnId
+        : undefined);
     // docs/design/event-content-spill.md: a request that names its call
     // only by id (a Codex file change) is approved over that call's
     // arguments, which may be stored out of line; the card shows and loads
@@ -194,6 +195,11 @@ export function unansweredApprovalRequests(
       approvalId: request.requestId,
       requestKind: isInputRequestEvent(request) ? 'input' : 'approval',
       ...(inputRequest ? { inputRequest } : {}),
+      ...(inputRequest &&
+      inputTurnId &&
+      !isSubagentApprovalRequest(request.payload)
+        ? { inputTurnId }
+        : {}),
       ...(inputRequestUrl ? { inputRequestUrl } : {}),
       approvalThreadId: request.threadId,
       approvalEventId: request.eventId,
@@ -201,11 +207,8 @@ export function unansweredApprovalRequests(
       ...(request.spilledContent || hasRuntimeEventContentRefs(args)
         ? { approvalContentEvent: request }
         : {}),
-      approvalSessionGrant: toolRequestSessionGrantFromPayload(request.payload),
-      approvalServerGrant: toolRequestServerGrantFromPayload(request.payload),
-      approvalRuleGrant: toolRequestRuleGrantFromPayload(request.payload),
-      ...(toolRequestAllGrantFromPayload(request.payload)
-        ? { approvalAllGrant: true as const }
+      ...(request.allowedDecisions
+        ? { allowedDecisions: request.allowedDecisions }
         : {}),
     };
   });

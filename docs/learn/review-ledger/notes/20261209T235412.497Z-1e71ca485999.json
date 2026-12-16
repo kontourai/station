@@ -1,0 +1,27 @@
+{
+  "revision": "61b96cb216e6aeb90ebd15115489c2694123cbac",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"The Agent grouping section describes a read from retained usage, with the same observation window and coverage. The linked review of Scheduler and telemetry measurements concerns their separate observation paths.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The indexed query now ends the prior assignment at an unassigned Session start. This remains a windowed Usage read in EventStore, with no new persistence owner or change to orchestration module relationships.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked the Usage query change against EventStore's ledger composition. The changed code reads existing events and adds no durable command, ledger, table, or migration.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The change is limited to the Usage receipt read. It does not touch application hosting, MCP UI attachment, sandboxing, or delivery.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The read uses the recorded Agent of the local Session, with no changes to placement, dispatch, or peer routing.","inputs":["docs/design/placement.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The Usage read joins indexed Session and turn events. The room-worker transactions, authority checks, and history projections are unaffected.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"The indexed Usage query neither writes nor re-identifies retained events. Revision receipt identity, persistence, and capacity are unaffected.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the turn-start lookup, the observation fallback, the unassigned Session boundary, and the fold's cumulative receipt behavior against the Usage guide. A paired isolated Station returned two named Agents and Unattributed with both costs and preserved the deleted Agent's key and usage. The live HTTP check used seeded events.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The EventStore edits affect only the optional windowed attribution query and do not change chat attachment bindings or configuration.","inputs":["docs/reference/config.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"EventStore still owns the retained events used for Usage. The new read behavior has no effect on Monument's state or ownership boundaries.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the EventStore SQL delta against the kernel integration. The Usage read does not change the storage ports, transactions, or kernel commands documented here.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

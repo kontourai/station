@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ConsentChannelService } from '../../consent/consent-channel.js';
+import { APP_ORIGIN_INDETERMINATE } from '../lan-discovery.js';
 import { RoutePublications } from '../route-publications.js';
 
 const HOST = 'station.example.ts.net';
@@ -56,6 +57,105 @@ describe('live route publications', () => {
       appOrigins: [],
     });
     expect(cli).not.toHaveBeenCalled();
+  });
+
+  test('names a Nearby app address only for exactly one owned HTTPS app origin', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    const { state, publications } = setup();
+    expect(await publications.nearbyAppOrigin()).toBe(APP);
+    // Serve points the address at another program: not this Station's.
+    state.serve.Web[`${HOST}:8448`] = {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:9999' } },
+    };
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+    // Two owned addresses: none is chosen.
+    state.serve.Web[`${HOST}:8448`] = {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:5284' } },
+    };
+    (state.serve.Web as Record<string, unknown>)[`${HOST}:8450`] = {
+      Handlers: { '/': { Proxy: 'http://127.0.0.1:3282' } },
+    };
+    (state.serve.TCP as Record<string, unknown>)['8450'] = { HTTPS: true };
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+    // Funnel makes the address public, so it is no longer owned.
+    delete (state.serve.Web as Record<string, unknown>)[`${HOST}:8450`];
+    state.serve.AllowFunnel[`${HOST}:8448`] = true;
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+    state.serve.AllowFunnel[`${HOST}:8448`] = false;
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(await publications.nearbyAppOrigin()).toBe(APP);
+    state.enabled = false;
+    expect(await publications.nearbyAppOrigin()).toBeUndefined();
+  });
+
+  test('tells a lookup that could not answer apart from an answered "no Nearby address"', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    let mode:
+      | 'ok'
+      | 'failed'
+      | 'offline'
+      | 'hung'
+      | 'funnel'
+      | 'absent'
+      | 'no-magicdns' = 'ok';
+    const publications = new RoutePublications({
+      appPorts: [5284],
+      consentPort: 3285,
+      enabled: () => true,
+      configuredOrigin: () => undefined,
+      legacyOrigin: null,
+      cli: (args) => {
+        if (mode === 'hung') return new Promise(() => {});
+        if (mode === 'absent')
+          return Promise.resolve({
+            stdout: '',
+            exitCode: null,
+            unavailable: true,
+          });
+        if (mode === 'failed')
+          return Promise.resolve({ stdout: '', exitCode: 1 });
+        const status =
+          mode === 'offline'
+            ? { Self: { DNSName: `${HOST}.`, Online: false } }
+            : mode === 'no-magicdns'
+              ? { Self: { DNSName: 'station.example.internal.', Online: true } }
+              : { Self: { DNSName: `${HOST}.`, Online: true } };
+        const serve = {
+          TCP: { '8448': { HTTPS: true } },
+          Web: {
+            [`${HOST}:8448`]: {
+              Handlers: { '/': { Proxy: 'http://127.0.0.1:5284' } },
+            },
+          },
+          AllowFunnel: mode === 'funnel' ? { [`${HOST}:8448`]: true } : {},
+        };
+        return Promise.resolve({
+          exitCode: 0,
+          stdout: JSON.stringify(args[0] === 'status' ? status : serve),
+        });
+      },
+    });
+    const observe = async (next: typeof mode) => {
+      mode = next;
+      await vi.advanceTimersByTimeAsync(1001);
+      const observed = publications.nearbyAppOrigin();
+      // A hung CLI is cut off by the three-second admission deadline.
+      await vi.advanceTimersByTimeAsync(3001);
+      return observed;
+    };
+    expect(await observe('ok')).toBe(APP);
+    // Couldn't tell: the caller keeps what it advertised.
+    expect(await observe('failed')).toBe(APP_ORIGIN_INDETERMINATE);
+    expect(await observe('offline')).toBe(APP_ORIGIN_INDETERMINATE);
+    expect(await observe('hung')).toBe(APP_ORIGIN_INDETERMINATE);
+    // Answered: the address is public, or there is nothing to map.
+    expect(await observe('funnel')).toBeUndefined();
+    expect(await observe('absent')).toBeUndefined();
+    expect(await observe('no-magicdns')).toBeUndefined();
+    expect(await observe('ok')).toBe(APP);
   });
 
   test('resolves app and approval roles from one owned Serve snapshot', async () => {

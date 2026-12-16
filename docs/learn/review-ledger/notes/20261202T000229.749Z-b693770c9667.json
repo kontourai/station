@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Edited for slice 1.10b: removed the preview condition on list_engine_setup and open_engine_setup; the tools and the owner-only read are unchanged. Checked against the Station Control tool list and the orchestration text.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts","src-server/routes/system/system-status-routes.ts"]}
+  ]
+}

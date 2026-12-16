@@ -1,0 +1,7 @@
+{
+  "revision": "95e1689f38719f9ceb2646da3d4af06a6ade6f30",
+
+  "notes": [
+    {"path":"docs/learn/media/connections-models.png","note":"Historical capture of the Models page; slice 1.10b changes the engine pages for Claude Code and Codex only, and the media record already states this capture is historical.","inputs":["docs/learn/media/connections-models.png"]}
+  ]
+}

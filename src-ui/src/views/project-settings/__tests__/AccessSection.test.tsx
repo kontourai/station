@@ -6,8 +6,13 @@ import {
   type ProjectAccessAdministrationView,
 } from '@kontourai/station-contracts/project-membership';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -108,14 +113,19 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
-function mount() {
+function mount(invitationShareId?: string, onSharingEnabled?: () => void) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <AccessSection slug="example" projectId="local-one" />
+      <AccessSection
+        slug="example"
+        projectId="local-one"
+        invitationShareId={invitationShareId}
+        onSharingEnabled={onSharingEnabled}
+      />
     </QueryClientProvider>,
   );
 }
@@ -220,9 +230,7 @@ describe('Project access administration UI through SDK queries and mutations', (
       return reply(view());
     });
     mount();
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Create invitation' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Create link' }));
     expect(
       await screen.findByText(/This browser is signed in to a Station account/),
     ).toBeTruthy();
@@ -244,9 +252,7 @@ describe('Project access administration UI through SDK queries and mutations', (
     expect(
       await screen.findByRole('button', { name: 'Sign out of account' }),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Enable Project sharing' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
   });
 
   test('sharing off for a caller who can enable it is a neutral state with the Enable action (#4302)', async () => {
@@ -274,7 +280,7 @@ describe('Project access administration UI through SDK queries and mutations', (
     expect(screen.queryByText('Project access is unavailable')).toBeNull();
     expect(document.body.textContent).not.toContain('project_access');
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Enable Project sharing' }),
+      await screen.findByRole('button', { name: 'Enable sharing' }),
     );
     // The server refused anyway (authority changed): say so in words.
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -305,9 +311,7 @@ describe('Project access administration UI through SDK queries and mutations', (
         'A Project Owner or Admin manages access. Only the Station operator can turn sharing on.',
       ),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Enable Project sharing' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
     expect(screen.queryByText('Project access is unavailable')).toBeNull();
     expect(document.body.textContent).not.toContain('project_access');
   });
@@ -323,7 +327,7 @@ describe('Project access administration UI through SDK queries and mutations', (
     );
     mount();
     const create = await screen.findByRole('button', {
-      name: 'Create invitation',
+      name: 'Create link',
     });
     await waitFor(() =>
       expect((create as HTMLButtonElement).disabled).toBe(false),
@@ -343,7 +347,7 @@ describe('Project access administration UI through SDK queries and mutations', (
     expect(
       (
         (await screen.findByRole('button', {
-          name: 'Create invitation',
+          name: 'Create link',
         })) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
@@ -361,6 +365,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     enablement: Response | (() => Response),
     statuses: string[],
     enableResponse?: Response,
+    discloseOff = false,
   ) {
     let shared = false;
     const calls: string[] = [];
@@ -376,7 +381,12 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
         return shared
           ? reply(view())
           : Response.json(
-              { error: { code: 'project_access_forbidden' } },
+              {
+                error: { code: 'project_access_forbidden' },
+                ...(discloseOff
+                  ? { details: { sharing: 'off', canEnable: true } }
+                  : {}),
+              },
               { status: 403 },
             );
       if (url.pathname === '/api/projects/example/access/enable')
@@ -411,7 +421,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     vi.stubGlobal('open', open);
     mount();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Enable Project sharing' }),
+      await screen.findByRole('button', { name: 'Enable sharing' }),
     );
     expect(open).toHaveBeenCalledWith('about:blank', '_blank');
     await waitFor(() => expect(replace).toHaveBeenCalledWith(REVIEW));
@@ -423,6 +433,33 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
       await screen.findByText('Collaborator', {}, { timeout: 5000 }),
     ).toBeTruthy();
     expect(calls).toContain('GET /api/pairing/device-access-transactions/tx-1');
+  }, 10_000);
+
+  test('Task setup returns to publication review only after passkey approval', async () => {
+    const calls = route(
+      reply({ enable: 'operator-passkey' }),
+      ['pending', 'approved'],
+      undefined,
+      true,
+    );
+    const onSharingEnabled = vi.fn();
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => ({ location: { replace: vi.fn() }, close: vi.fn() })),
+    );
+    mount(undefined, onSharingEnabled);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Enable sharing' }),
+    );
+    await screen.findByRole('link', { name: 'Review sharing change' });
+    expect(onSharingEnabled).not.toHaveBeenCalled();
+    await waitFor(() => expect(onSharingEnabled).toHaveBeenCalledOnce(), {
+      timeout: 5000,
+    });
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([
+      'POST /api/projects/example/access/enable',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
   }, 10_000);
 
   test('identity conflict closes the pre-opened review and offers account recovery', async () => {
@@ -442,7 +479,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     );
     mount();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Enable Project sharing' }),
+      await screen.findByRole('button', { name: 'Enable sharing' }),
     );
     expect(
       await screen.findByRole('button', { name: 'Sign out of account' }),
@@ -459,7 +496,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     );
     mount();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Enable Project sharing' }),
+      await screen.findByRole('button', { name: 'Enable sharing' }),
     );
     expect(
       await screen.findByText('Cancelled. Nothing was applied.'),
@@ -481,9 +518,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
       'href',
       'https://station.example.test:8443/operator/sign-in',
     );
-    expect(
-      screen.queryByRole('button', { name: 'Enable Project sharing' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
   });
 
   test('a caller without any enable path sees no Enable action', async () => {
@@ -493,9 +528,7 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
       expect(calls).toContain('GET /api/projects/example/access/enablement'),
     );
     await screen.findByRole('button', { name: 'Refresh access' });
-    expect(
-      screen.queryByRole('button', { name: 'Enable Project sharing' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
   });
 
   test('a host without the enablement read keeps offering Enable', async () => {
@@ -505,32 +538,46 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
     );
     mount();
     expect(
-      await screen.findByRole('button', { name: 'Enable Project sharing' }),
+      await screen.findByRole('button', { name: 'Enable sharing' }),
     ).toBeTruthy();
     expect(calls).toContain('GET /api/projects/example/access/enablement');
   });
 });
 
-test('routes sharing setup and browser review through the canonical navigation owner', async () => {
-  vi.mocked(fetch).mockResolvedValue(reply(view()));
-  mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Sharing setup' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/settings', {
-    view: 'system',
-  });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Review browser requests' }),
-  );
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
-  fireEvent.click(screen.getByRole('button', { name: 'Feature previews' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/settings', {
-    view: 'feature-previews',
-    highlight: 'feature-previews',
-  });
-});
+test.each([true, false])(
+  'shows only the next setup step and browser requests (preview enabled=%s)',
+  async (enabled) => {
+    vi.mocked(fetch).mockImplementation(async (url) =>
+      String(url).endsWith('/api/feature-previews')
+        ? reply([{ id: 'project-sharing-setting', enabled }])
+        : reply(view()),
+    );
+    mount();
+    const action = await screen.findByRole('button', {
+      name: enabled ? 'Sharing setup' : 'Feature previews',
+    });
+    await waitFor(() =>
+      expect((action as HTMLButtonElement).disabled).toBe(false),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: enabled ? 'Feature previews' : 'Sharing setup',
+      }),
+    ).toBeNull();
+    fireEvent.click(action);
+    expect(navigation.navigate).toHaveBeenLastCalledWith(
+      '/settings',
+      enabled
+        ? { view: 'system' }
+        : { view: 'feature-previews', highlight: 'feature-previews' },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
+  },
+);
 
-test('a Station without sharing offers setup and a refresh instead of an unusable invitation form', async () => {
-  vi.mocked(fetch).mockResolvedValue(
+test('unconfigured sharing keeps System and refresh reachable if previews cannot load', async () => {
+  vi.mocked(fetch).mockImplementation(async () =>
     Response.json(
       { error: { code: 'project_sharing_disabled' } },
       { status: 501 },
@@ -538,12 +585,203 @@ test('a Station without sharing offers setup and a refresh instead of an unusabl
   );
   mount();
   await screen.findByText('Set up this Station for invitations');
-  expect(
-    screen.queryByRole('button', { name: 'Create invitation' }),
-  ).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Sharing setup' }));
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Browser requests' })).toBeNull();
+  const setup = screen.getByRole('button', { name: 'Sharing setup' });
+  await waitFor(() =>
+    expect((setup as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(setup);
   expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
     view: 'system',
   });
-  expect(screen.getByRole('button', { name: 'Refresh access' })).toBeTruthy();
+  vi.mocked(fetch).mockImplementation(async () => reply(view()));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh access' }));
+  expect(
+    await screen.findByRole('button', { name: 'Create link' }),
+  ).toBeTruthy();
+});
+
+const share = '9bacc885-381d-4d4d-9432-527405ec7317';
+function publication(
+  project = view().scope,
+  shareId = share,
+  title = 'Release notes',
+) {
+  return {
+    version: 'station.shared-project-task/v1',
+    project,
+    task: {
+      id: 'task-a',
+      title,
+      status: 'ready',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+    shareId,
+    sharedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+test.each([true, false])(
+  'local invitation names the limitation and links to the right settings when the sharing preview is enabled=%s',
+  async (enabled) => {
+    const paths: string[] = [];
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const path = new URL(String(url)).pathname;
+      paths.push(`${init?.method ?? 'GET'} ${path}`);
+      if (path.endsWith('/access'))
+        return reply({ ...view(), invitationOrigin: 'http://localhost:45678' });
+      if (path.endsWith('/shared-work')) return reply([publication()]);
+      if (path === '/api/feature-previews')
+        return reply([{ id: 'project-sharing-setting', enabled }]);
+      throw new Error(`Unexpected request to ${path}`);
+    });
+    mount(share);
+    await screen.findByText('This computer only');
+    const action = await screen.findByRole('button', {
+      name: enabled ? 'Sign-in address' : 'Feature previews',
+    });
+    fireEvent.click(action);
+    expect(navigation.navigate).toHaveBeenCalledWith(
+      '/settings',
+      enabled
+        ? { view: 'system' }
+        : { view: 'feature-previews', highlight: 'feature-previews' },
+    );
+    expect(paths).toContain('GET /api/feature-previews');
+    expect(paths.every((path) => path.startsWith('GET '))).toBe(true);
+  },
+);
+
+test('closing an invitation during the final publication check cancels submission', async () => {
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  let reads = 0;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/access')) return reply(view());
+    if (path.endsWith('/shared-work'))
+      return ++reads === 1 ? reply([publication()]) : pending;
+    throw new Error(`Unexpected request to ${path}`);
+  });
+  const dialog = mount(share);
+  fireEvent.click(await screen.findByRole('button', { name: 'Create link' }));
+  await waitFor(() => expect(reads).toBe(2));
+  dialog.unmount();
+  await act(async () => {
+    finish(reply([publication()]));
+  });
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+  ).toBe(false);
+});
+
+test('offline submission fails visibly and does not queue a grant on reconnect', async () => {
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/access')) return reply(view());
+    if (path.endsWith('/shared-work')) {
+      if (!onlineManager.isOnline()) throw new TypeError('Offline');
+      return reply([publication()]);
+    }
+    throw new Error(`Unexpected request to ${path}`);
+  });
+  mount(share);
+  const create = await screen.findByRole('button', {
+    name: 'Create link',
+  });
+  fireEvent.click(screen.getByLabelText('Require a verified email address'));
+  fireEvent.change(screen.getByLabelText('Email address'), {
+    target: { value: 'one@example.test' },
+  });
+  try {
+    onlineManager.setOnline(false);
+    fireEvent.click(create);
+    expect(
+      await screen.findByRole('button', { name: 'Check again' }),
+    ).toBeTruthy();
+    expect(create).toHaveProperty('disabled', true);
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
+  expect(screen.getByLabelText('Email address')).toHaveProperty(
+    'value',
+    'one@example.test',
+  );
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+  ).toBe(false);
+});
+
+test('a Task invitation requires the original publication and shows only current members', async () => {
+  const current = view();
+  current.members[1]!.status = 'revoked';
+  const original = share;
+  let shareId = '10745471-d0cc-498a-a44a-ae68346644ba';
+  let scope = current.scope;
+  let title = 'Release notes';
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith('/access')) return reply(current);
+    if (path.endsWith('/shared-work'))
+      return reply([publication(scope, shareId, title)]);
+    throw new Error(`Unexpected request to ${path}`);
+  });
+  mount(original);
+  const retry = await screen.findByRole('button', { name: 'Check again' });
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  shareId = original;
+  scope = { ...current.scope, portableProjectId: 'different' };
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([url]) => String(url).endsWith('/shared-work')),
+    ).toHaveLength(2),
+  );
+  await waitFor(() => expect(retry).toHaveProperty('disabled', false));
+  expect(screen.queryByText('Release notes')).toBeNull();
+  scope = current.scope;
+  fireEvent.click(retry);
+  fireEvent.click(await screen.findByText('1 current member'));
+  expect(screen.getByText('Owner', { selector: 'bdi' })).toBeTruthy();
+  expect(screen.queryByText('Collaborator')).toBeNull();
+  fireEvent.click(screen.getByText('1 published Task'));
+  expect(screen.getByText('Release notes')).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Commenter' })).toHaveProperty(
+    'checked',
+    true,
+  );
+  const replyCondition = 'The operator enables replies per browser';
+  expect(screen.getByText(replyCondition)).toBeTruthy();
+  fireEvent.click(screen.getByRole('radio', { name: 'Viewer' }));
+  expect(screen.getByText('Read-only')).toBeTruthy();
+  expect(screen.getByText(/messages and files in Project rooms/)).toBeTruthy();
+  expect(screen.queryByText(replyCondition)).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Project admin' }));
+  expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
+  const create = screen.getByRole('button', { name: 'Create link' });
+  title = 'Revised release notes';
+  fireEvent.click(create);
+  expect(await screen.findByText(/Published Tasks changed/)).toBeTruthy();
+  expect(screen.getByText(title)).toBeTruthy();
+  shareId = '10745471-d0cc-498a-a44a-ae68346644ba';
+  fireEvent.click(create);
+  expect(
+    await screen.findByRole('button', { name: 'Check again' }),
+  ).toBeTruthy();
+  expect(create).toHaveProperty('disabled', true);
+  expect(
+    vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+  ).toBe(false);
+  shareId = original;
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  await waitFor(() => expect(create).toHaveProperty('disabled', false));
+  expect(screen.getByRole('radio', { name: 'Project admin' })).toHaveProperty(
+    'checked',
+    true,
+  );
 });

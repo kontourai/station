@@ -20,6 +20,7 @@ import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
   notificationSessionHref,
+  publishedNotificationApprovalDecisions,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
@@ -349,6 +350,21 @@ export class AttentionProjectionService {
        */
       mayDecidePairingRequests?: boolean;
       /**
+       * Which of Approve and Deny the caller could do for ONE pending request,
+       * with the approve and deny routes' own caller and kind rules (a
+       * delegation is not a host-issued browser's to decide). Absent reads as
+       * the coarse answer above for both.
+       */
+      pairingDecisionFor?: (request: {
+        kind: 'device' | 'delegation';
+        scope: string;
+        requireAccountBinding?: boolean;
+      }) => {
+        approve: boolean;
+        deny: boolean;
+        numberEntry?: 'here' | 'passkey-page';
+      };
+      /**
        * #2323 S5 review M6: whether the caller is the Station operator.
        * Plugin lifecycle proposals are addressed to the operator alone;
        * absent means unknown, which projects none.
@@ -454,18 +470,17 @@ export class AttentionProjectionService {
     const lifecycleCandidates = sessions.filter(
       (session) => !suppressedSessions.has(session.threadId),
     );
-    const lifecycle = (
-      await Promise.all(
-        lifecycleCandidates.map((session) =>
-          this.projectLifecycle(session, readAuthority, viewer),
-        ),
-      )
-    ).filter((item): item is AttentionItem => item !== null);
+    const lifecycle = await Promise.all(
+      lifecycleCandidates.map((session) =>
+        this.projectLifecycle(session, readAuthority, viewer),
+      ),
+    );
 
     const pairingItems = this.projectDevicePairingItems(
       readAuthority,
       activeNotifications,
       viewer?.mayDecidePairingRequests ?? false,
+      viewer?.pairingDecisionFor,
     );
 
     const setupItems = await this.projectSetupRequirement(readAuthority);
@@ -484,7 +499,7 @@ export class AttentionProjectionService {
 
     const undecorated = [
       ...approvals,
-      ...lifecycle,
+      ...foldSupersededFailures(lifecycle, sessionsById),
       ...gateItems,
       ...proposedChangeItems,
       ...pluginProposalItems,
@@ -1013,6 +1028,12 @@ export class AttentionProjectionService {
             ...(typeof peerRequest.callerCanRespond === 'boolean'
               ? { callerCanRespond: peerRequest.callerCanRespond }
               : {}),
+            ...(peerRequest.allowedDecisions
+              ? { allowedDecisions: peerRequest.allowedDecisions }
+              : {}),
+            ...(peerRequest.approvalOnceUnavailable === true
+              ? { approvalOnceUnavailable: true as const }
+              : {}),
           }
         : undefined;
     const viewerCanRespond =
@@ -1147,6 +1168,7 @@ export class AttentionProjectionService {
         notificationSource: notification.source,
       },
       actions: notification.actions ?? [],
+      allowedDecisions: publishedNotificationApprovalDecisions(notification),
       ...(requestReference ? { requestReference } : {}),
     };
   }
@@ -1394,7 +1416,6 @@ export class AttentionProjectionService {
     if (this.gateReviewCache && this.gateReviewCache.expiresAt > now) {
       return this.gateReviewCache.aggregate;
     }
-    // biome-ignore lint/style/noNonNullAssertion: guarded by the caller.
     const aggregate = await this.listGateReviews!();
     this.gateReviewCache = {
       aggregate,
@@ -1407,6 +1428,15 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
     activeNotifications: Notification[],
     viewerCanDecide: boolean,
+    decisionFor?: (request: {
+      kind: 'device' | 'delegation';
+      scope: string;
+      requireAccountBinding?: boolean;
+    }) => {
+      approve: boolean;
+      deny: boolean;
+      numberEntry?: 'here' | 'passkey-page';
+    },
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -1428,31 +1458,71 @@ export class AttentionProjectionService {
               notification.source === DEVICE_PAIRING_NOTIFICATION_SOURCE &&
               notification.metadata?.requestId === request.requestId,
           )?.id;
+          // What a device calls itself, and what it asks for, is for the
+          // people who can decide it. Every other reader of this inbox still
+          // learns that a request is waiting (and gets the remedy), but not
+          // whose or what: the audience is decided here, not by hiding it in
+          // the page.
+          // Per request and per action, never one answer for the whole list:
+          // the same viewer may decide an ordinary request and neither
+          // direction of a delegation.
+          const decision = viewerCanDecide
+            ? (decisionFor?.({
+                kind: request.kind ?? 'device',
+                scope: request.scope,
+                ...(request.requireAccountBinding
+                  ? { requireAccountBinding: true }
+                  : {}),
+              }) ?? { approve: true, deny: true })
+            : { approve: false, deny: false };
+          // Decidable when either action is open: a viewer who can do neither
+          // is told one is waiting, not whose or what.
+          const decidable = decision.approve || decision.deny;
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
             title: request.requireAccountBinding
               ? 'A browser is asking for access'
-              : 'A device is asking to pair',
+              : 'A device is asking to connect',
             body: request.requireAccountBinding
               ? 'A browser is waiting for approval on this Station.'
-              : `${request.deviceName} is waiting for approval on this Station.`,
+              : decidable
+                ? `${request.deviceName} is waiting for approval on this Station.`
+                : 'A device is waiting for approval on this Station.',
             createdAt: timestamp,
             updatedAt: timestamp,
-            deviceName: request.deviceName,
+            deviceName: decidable ? request.deviceName : 'A device',
             ...(request.requireAccountBinding
               ? { requiresAccountBinding: true as const }
               : {}),
-            // Only a request the approver may trim: an ordinary device
-            // request. A delegation or account-bound grant is approved as asked.
-            ...(request.kind !== 'delegation' && !request.requireAccountBinding
-              ? { requestedScope: request.scope }
+            // What it asks for, to a viewer who can decide it. Only an
+            // ordinary device request may be trimmed, so only it carries
+            // `requestedScope` (a client that reads that field offers the
+            // approver boxes to untick, and the route refuses a scope override
+            // for a delegation). A delegation is approved as asked: it is
+            // marked as one and its scope goes in a field no older client
+            // edits. An account-bound grant is reviewed in the connect dialog.
+            ...(decidable && !request.requireAccountBinding
+              ? {
+                  ...(request.kind === 'delegation'
+                    ? { delegationScope: request.scope }
+                    : { requestedScope: request.scope }),
+                  requestKind: request.kind ?? 'device',
+                }
               : {}),
-            // Derived at the HTTP seam from the boundary's own predicate —
-            // see `list()`'s `viewer` option. The card renders Approve/Deny
-            // only when true; a session tier that cannot pass the pairing
-            // family's authorization gets the remedy instead of dead buttons.
-            viewerCanDecide,
+            // Derived at the HTTP seam from the boundary's own predicate and
+            // the approve and deny routes' kind rules — see `list()`'s
+            // `viewer` option. The card renders each action only when its own
+            // flag is true; a viewer who can do neither gets the remedy
+            // instead of dead buttons.
+            viewerCanDecide: decidable,
+            viewerCanApprove: decision.approve,
+            ...(decision.approve &&
+            'numberEntry' in decision &&
+            decision.numberEntry
+              ? { numberEntry: decision.numberEntry }
+              : {}),
+            viewerCanDeny: decision.deny,
             openHref: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
             source: {
               requestId: request.requestId,
@@ -1653,6 +1723,9 @@ function peerOpenRequestForPresentation(
     requestId: request.id,
     requestType: request.type,
     title: request.title ?? '',
+    ...(request.allowedDecisions
+      ? { allowedDecisions: request.allowedDecisions }
+      : {}),
   };
 }
 
@@ -1809,7 +1882,49 @@ export function buildSessionFailedItem(
     source: { threadId: session.threadId },
     engine: session.provider,
     ...(agent ? { agent } : {}),
+    ...(session.blockedReason && session.terminalFailure
+      ? { failure: session.terminalFailure }
+      : {}),
   };
+}
+
+/**
+ * Only a readable current Session can supersede a failure. If it recovered,
+ * the old failure leaves attention. If it failed too, its row also represents
+ * the earlier threads' stored notifications. Keep the current id and version
+ * for acknowledgement and snooze.
+ */
+function foldSupersededFailures(
+  items: readonly (AttentionItem | null)[],
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): AttentionItem[] {
+  const earlier = new Map<string, string[]>();
+  const visible: AttentionItem[] = [];
+  for (const item of items) {
+    if (!item) continue;
+    if (item.kind === 'session-failed') {
+      const { threadId } = item.source;
+      const current = sessionsById.get(threadId)?.currentSessionId;
+      if (current && current !== threadId && sessionsById.has(current)) {
+        const previous = earlier.get(current) ?? [];
+        previous.push(threadId);
+        earlier.set(current, previous);
+        continue;
+      }
+    }
+    visible.push(item);
+  }
+  return visible.map((item) => {
+    if (item.kind !== 'session-failed') return item;
+    const ids = earlier.get(item.source.threadId);
+    return ids
+      ? {
+          ...item,
+          earlierFailureCount: ids.length,
+          earlierFailureThreadIds: ids,
+        }
+      : item;
+  });
 }
 
 /**

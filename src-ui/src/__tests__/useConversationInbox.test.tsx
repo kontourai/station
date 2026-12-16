@@ -221,7 +221,7 @@ test('shows display notes, discloses a lost read and recovers without counting n
   fetcher.mockRejectedValue(new Error('offline'));
   await act(() => client.refetchQueries({ queryKey: ['conversation-inbox'] }));
   expect(
-    await screen.findByText('Couldn’t load inbox entries.', undefined, {
+    await screen.findByText("Couldn't load inbox entries.", undefined, {
       timeout: 3_000,
     }),
   ).toBeTruthy();
@@ -342,7 +342,7 @@ test('a failed refresh makes a previously available count unavailable, never zer
   await screen.findByText('1 pending');
   failed = true;
   await act(() => client.refetchQueries({ queryKey: ['conversation-inbox'] }));
-  await screen.findByText('Couldn’t load inbox entries.', undefined, {
+  await screen.findByText("Couldn't load inbox entries.", undefined, {
     timeout: 3_000,
   });
   expect(screen.queryByText(/0 pending/)).toBeNull();
@@ -369,7 +369,7 @@ test('one missed read keeps the pending rows instead of flickering to unavailabl
   failures = 1;
   const seen: string[] = [];
   const observer = new MutationObserver(() => {
-    if (screen.queryByText('Couldn’t load inbox entries.')) seen.push('lost');
+    if (screen.queryByText("Couldn't load inbox entries.")) seen.push('lost');
     if (!screen.queryByText('1 pending')) seen.push('gone');
   });
   observer.observe(document.body, { subtree: true, childList: true });
@@ -397,7 +397,7 @@ test('an authority refusal is final and is not retried', async () => {
   refused = true;
   const before = fetcher.mock.calls.length;
   await act(() => client.refetchQueries({ queryKey: ['conversation-inbox'] }));
-  await screen.findByText('Couldn’t load inbox entries.');
+  await screen.findByText("Couldn't load inbox entries.");
   await new Promise((resolve) => setTimeout(resolve, 1_000));
   expect(fetcher.mock.calls.length).toBe(before + 1);
 });
@@ -1059,4 +1059,39 @@ test("a snapshot reader shows the list's entries only while the list is mounted"
   await waitFor(() =>
     expect(screen.getByTestId('snapshot').textContent).toBe('held'),
   );
+});
+
+test('creating and discarding a pending inbox read does not redraw its parent dock', () => {
+  const client = new QueryClient();
+  clients.push(client);
+  let renders = 0;
+  function Dock() {
+    renders++;
+    const entries = useConversationInboxSnapshot('conversation');
+    return <output data-testid="held-count">{entries.length}</output>;
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <Dock />
+    </QueryClientProvider>,
+  );
+  const before = renders;
+  const queryKey = inboxQueryKey(authority.current, 'conversation');
+  const cache = client.getQueryCache();
+  // A lazy list can start rendering, suspend, then lose its unobserved
+  // query before it commits. A redraw of the parent restarts that cycle.
+  act(() => {
+    cache.build(client, { queryKey, gcTime: 0 });
+  });
+  expect(client.getQueryState(queryKey)?.status).toBe('pending');
+  act(() => client.removeQueries({ queryKey, exact: true }));
+  expect(client.getQueryState(queryKey)).toBeUndefined();
+  expect(renders).toBe(before);
+
+  act(() => {
+    client.setQueryData(queryKey, [entry('queued', 'held')]);
+  });
+  expect(screen.getByTestId('held-count').textContent).toBe('1');
+  act(() => client.removeQueries({ queryKey, exact: true }));
+  expect(screen.getByTestId('held-count').textContent).toBe('0');
 });

@@ -429,8 +429,7 @@ interface ProjectRouteDeps {
   chatDefaults?: (
     c: Context,
     project: ProjectConfig,
-    /** The caller's own full-access proof, decided by this route. */
-    options: { mayGrantFullAccess: boolean },
+    options: { mayGrantFullAccess: boolean; includeWorktreeBase: boolean },
   ) => ProjectChatDefaultsView | Promise<ProjectChatDefaultsView>;
   /**
    * How far the Project's checkout is behind its upstream, behind the
@@ -1456,11 +1455,9 @@ export function createProjectRoutes(
     }
   });
 
-  // What a new chat here starts with, for the caller. A shared member reads
-  // it too: the session start applies the same Project layer to a member's
-  // chat, so the member's composer must show what will apply. The view holds
-  // only the Project's new-chat selections and the caller's own last-used
-  // values, never another person's.
+  // A shared member can read the Project's selections and their own
+  // last-used values. The Agent audience gate refuses direct member starts,
+  // so their defaults omit the host checkout check.
   app.get('/:slug/chat-defaults', async (c) => {
     try {
       const slug = param(c, 'slug');
@@ -1480,6 +1477,7 @@ export function createProjectRoutes(
         success: true,
         data: await deps.chatDefaults(c, project, {
           mayGrantFullAccess: mayRaiseFullAccessDefault(c),
+          includeWorktreeBase: !memberAdmission,
         }),
       });
     } catch (error: unknown) {

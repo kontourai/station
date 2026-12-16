@@ -16,6 +16,7 @@ import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
 import {
   LITE_TELEMETRY_INVENTORY_REVISION,
   liteTelemetryNoticeText,
+  liteTelemetryTerminalLines,
   mapRuntimeChannelToTelemetryChannel,
   mapRuntimeVersionToTelemetryVersion,
   parseStationDailyPing,
@@ -27,6 +28,7 @@ import {
 } from '@kontourai/station-shared/usage-fold';
 import type { ResolvedTelemetryConfiguration } from '../domain/telemetry-configuration.js';
 import { writeUserNotice } from '../utils/logger.js';
+import { InstallationAnalytics } from './installation-analytics.js';
 import {
   type TelemetryDailyState,
   TelemetryLocalState,
@@ -39,6 +41,7 @@ interface ConfirmationWrite {
   publishers: readonly string[];
 }
 interface PublisherOptions {
+  installationPreview?: import('./feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   homeDir: string;
   build: ProductTelemetryBuild;
   channel?: string;
@@ -85,6 +88,7 @@ function bucket(count: number): '0' | '1' | '2-3' | '4+' {
 /** Identifier-free daily sender. Full operator batching retains its existing receipt protocol. */
 export class TelemetryPublisherService {
   readonly local: TelemetryLocalState;
+  readonly installations?: InstallationAnalytics;
   private readonly epochs: Record<Publisher, number> = {
     kontour: 0,
     operator: 0,
@@ -94,6 +98,38 @@ export class TelemetryPublisherService {
   private readonly announced = new Set<Publisher>();
   constructor(private readonly options: PublisherOptions) {
     this.local = new TelemetryLocalState(options.homeDir);
+    if (options.installationPreview) {
+      this.installations = new InstallationAnalytics({
+        homeDir: options.homeDir,
+        preview: options.installationPreview,
+        reserveDay: async (day) => {
+          await this.local.daily((state) => {
+            if (!state) throw new Error('Telemetry daily state is unavailable');
+            if ((state.reported.kontour ?? '') < day)
+              state.reported.kontour = day;
+            return state;
+          });
+        },
+        version: options.build.version,
+        channel: options.channel,
+        fetch: options.fetch,
+        receipt: () => {
+          const config = options.configuration();
+          if (
+            this.local.pendingConsent() ||
+            config.authorEndpoint !==
+              'https://telemetry.kontourai.io/v1/lite/station' ||
+            config.publishers.kontour.tier !== 'lite' ||
+            config.publishers.kontour.confirmationTier !== 'lite'
+          )
+            return;
+          const receipt = this.local.confirmations().kontour;
+          return this.confirmed('kontour', receipt)
+            ? receipt?.confirmedAt
+            : undefined;
+        },
+      });
+    }
   }
   private endpoint(publisher: Publisher) {
     return publisher === 'kontour'
@@ -101,12 +137,15 @@ export class TelemetryPublisherService {
       : this.options.operatorEndpoint();
   }
   reconfigure(publisher?: Publisher): void {
+    if (!publisher || publisher === 'kontour')
+      this.installations?.cancelDelivery();
     for (const name of PUBLISHERS)
       if (!publisher || publisher === name) this.epochs[name]++;
     // Already dispatched bodies cannot be withdrawn; retain their bounded delivery result.
   }
   stop(): void {
     this.stopped = true;
+    this.installations?.stop();
     this.reconfigure();
     for (const request of this.requests.keys()) request.abort();
   }
@@ -136,6 +175,8 @@ export class TelemetryPublisherService {
       TelemetryPublisherService['applyConfirmations']
     >[1],
   ): Promise<void> {
+    if (this.options.configuration().publishers.kontour.tier !== 'lite')
+      await this.installations?.stopSharing();
     await this.local.daily((prior) => {
       const state = prior ?? this.seed(new Date());
       this.applyConfirmations(state, confirmation);
@@ -266,6 +307,13 @@ export class TelemetryPublisherService {
     await this.update((ping) => {
       if (facts) Object.assign(ping, facts);
     });
+    // A headless start records its own printed notice. That is a consent
+    // write like any other: it runs under the per-home lock, never inside a
+    // choice that is being applied.
+    await this.local.withConsentLock(() => this.writeStartupNotice(headless));
+  }
+  private async writeStartupNotice(headless: boolean): Promise<void> {
+    const resolved = this.options.configuration().publishers;
     await this.refreshConfirmations();
     if (!headless) return;
     const outstanding = PUBLISHERS.filter(
@@ -275,13 +323,16 @@ export class TelemetryPublisherService {
         !resolved[publisher].confirmationTier,
     );
     if (outstanding.length) {
-      writeUserNotice(liteTelemetryNoticeText());
+      writeUserNotice(
+        [liteTelemetryNoticeText(), ...liteTelemetryTerminalLines()].join('\n'),
+      );
       for (const publisher of outstanding) this.announced.add(publisher);
     }
   }
   async recordNotice(
     publisher: Publisher,
     inventoryRevision: string,
+    shownAt = new Date().toISOString(),
   ): Promise<void> {
     if (inventoryRevision !== LITE_TELEMETRY_INVENTORY_REVISION)
       throw new Error('Telemetry notice changed');
@@ -291,7 +342,7 @@ export class TelemetryPublisherService {
       state.notices[publisher] = {
         publisher,
         inventoryRevision,
-        shownAt: new Date().toISOString(),
+        shownAt,
       };
       return state;
     });
@@ -363,14 +414,28 @@ export class TelemetryPublisherService {
       });
     }
   }
+  /**
+   * Re-derives the confirmation receipts from the saved choice, after a
+   * choice's records were put back, so what this service believes is what is
+   * on disk. A send needs a confirmation for the choice in force, never a
+   * recorded notice.
+   */
+  async resyncNotices(): Promise<void> {
+    await this.refreshConfirmations();
+  }
   async flushDaily(): Promise<void> {
-    if (this.stopped) return;
+    // A usage-sharing choice that has not finished is not consent: nothing is
+    // admitted while its journal stands. Re-checked below, at the moment a day
+    // is reserved and again at transport, because a choice can begin while
+    // this run is already in flight.
+    if (this.stopped || this.local.pendingConsent()) return;
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
     const facts = await this.options.facts?.();
     const yesterday = new Date(now.getTime() - 86_400_000)
       .toISOString()
       .slice(0, 10);
+    const installationMode = await this.installations?.flush();
     const stateBeforeFlush = this.local.dailySnapshot();
     const snapshotDay =
       stateBeforeFlush?.day === today
@@ -414,6 +479,11 @@ export class TelemetryPublisherService {
       )
         return state;
       for (const publisher of PUBLISHERS) {
+        if (
+          publisher === 'kontour' &&
+          (installationMode || this.installations?.hasPendingDay(yesterday))
+        )
+          continue;
         const confirmation = state.confirmations?.[publisher];
         if (
           !confirmation ||
@@ -431,6 +501,9 @@ export class TelemetryPublisherService {
           state.reported[publisher] === snapshot.day
         )
           continue;
+        // A choice that began after this run did leaves its receipts staged:
+        // reserve nothing on them.
+        if (this.local.pendingConsent()) continue;
         // Reserve before I/O: concurrent processes cannot duplicate an attempt.
         state.attempted[publisher] = today;
         state.reported[publisher] = snapshot.day;
@@ -603,6 +676,14 @@ export class TelemetryPublisherService {
     const epoch = this.epochs[publisher];
     // A tier-lowered reason may follow a user's own "off"; Do Not Track
     // and a managed policy's `limits.telemetry: false` (#4521) forbid it too.
+    // The last look before transport, for a daily count: a choice that began
+    // since the day was reserved has not committed, so its receipts are not
+    // consent yet. This holds the sends that rest on the receipts and tier a
+    // Home choice changes (the daily count, and Full product usage in the
+    // service). Feedback and plugin telemetry do not rest on those receipts;
+    // each is governed by its own consent, so the journal does not gate them.
+    const unfinishedChoice =
+      !('action' in payload) && this.local.pendingConsent();
     let reason: TelemetryOutboxEntry['reason'] =
       resolution.tier === 'off' &&
       (!('action' in payload) || telemetrySendingForbidden(resolution))
@@ -611,7 +692,7 @@ export class TelemetryPublisherService {
           : 'off'
         : !endpoint
           ? 'unconfigured'
-          : !notice
+          : !notice || unfinishedChoice
             ? 'notice'
             : 'transport';
     let outcome: TelemetryOutboxEntry['outcome'] = 'dropped';

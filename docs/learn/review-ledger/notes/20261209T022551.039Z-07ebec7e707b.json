@@ -1,0 +1,213 @@
+{
+  "revision": "f0a8493946c9384089311a779a38ca4d9baae1bd",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Verified the worktree chat-defaults response, read scope and the restored approval display explanation against their implementation and route tests.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified worktree-mode presence and all three statuses against the type and runtime route tests, including a branch with no commit when other refs exist.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-ui/src/utils/chatErrorTranslation.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the separate-folder wording and automatic recovery against the mounted component tests and the isolated browser.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the actual Project route admission and response against the updated reference. Approval still resolves at send time. The worktree status now describes orphan branches, unavailable reads, and the mounted composer's recheck.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the actual Project route admission and response against the updated reference. Approval still resolves at send time. The worktree status now describes orphan branches, unavailable reads, and the mounted composer's recheck.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the worktree-base field and existing contract exports. Shares omit the field, HEAD without a commit covers orphan branches, and unavailable or incomplete reads answer unchecked.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the worktree-base field and existing contract exports. Shares omit the field, HEAD without a commit covers orphan branches, and unavailable or incomplete reads answer unchecked.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the worktree-base field and existing contract exports. Shares omit the field, HEAD without a commit covers orphan branches, and unavailable or incomplete reads answer unchecked.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed the runtime route fixture against its documented boundary. It uses real Git repositories for the symlink and orphan branch, and holds the HEAD probe to check deadline and read sharing. The worktree settlement cases remain separate.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the Project chat-defaults composition against its cited routes. It resolves Project isolation through the shared resolver and delegates the bounded repository read. Caller-specific history and grants remain in the existing view. The other mounts and browser captures retain their meaning.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the chat-defaults admission against the pairing references. The same read scope serves the caller's own history and the selected Project's repository status. No route grant changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Checked the read snapshot boundary against remote preparation and Changes. Existing callers retain the normal index and path checks. The HEAD-only caller opts out of copying the index, uses the common timeout rule, and stops retrying after the deadline.","inputs":["src-server/services/projects/git-read-repository.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the mounted Home and dock tests against the captured start journey. A real Project query refreshes on window focus or the poll, and a disabled Start retains the prompt, its accessible reason, and setup controls.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the mounted Home and dock tests against the captured start journey. A real Project query refreshes on window focus or the poll, and a disabled Start retains the prompt, its accessible reason, and setup controls.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the layout against the disabled worktree start in compact and desktop dock viewports. The reason sits above the action row and aligns with Start. The existing engine prompt keeps its row styling.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the layout against the disabled worktree start in compact and desktop dock viewports. The reason sits above the action row and aligns with Start. The existing engine prompt keeps its row styling.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the layout against the disabled worktree start in compact and desktop dock viewports. The reason sits above the action row and aligns with Start. The existing engine prompt keeps its row styling.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared composer against its captured first-run and regular toolbar examples. The worktree status uses the Start description and keeps the setup chips visible. The existing engine prompt, tools and location controls retain their roles.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared composer against its captured first-run and regular toolbar examples. The worktree status uses the Start description and keeps the setup chips visible. The existing engine prompt, tools and location controls retain their roles.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the shared composer against its captured first-run and regular toolbar examples. The worktree status uses the Start description and keeps the setup chips visible. The existing engine prompt, tools and location controls retain their roles.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the shared composer against its captured first-run and regular toolbar examples. The worktree status uses the Start description and keeps the setup chips visible. The existing engine prompt, tools and location controls retain their roles.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the shared composer against its captured first-run and regular toolbar examples. The worktree status uses the Start description and keeps the setup chips visible. The existing engine prompt, tools and location controls retain their roles.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the shared composer against its captured first-run and regular toolbar examples. The worktree status uses the Start description and keeps the setup chips visible. The existing engine prompt, tools and location controls retain their roles.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared composer against its captured first-run and regular toolbar examples. The worktree status uses the Start description and keeps the setup chips visible. The existing engine prompt, tools and location controls retain their roles.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Home's normal and resumed send callers. The latest repository status can hold a signed-in draft and is reflected in the Start description. Historical Home captures depict other branches of this same composer.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked Home's normal and resumed send callers. The latest repository status can hold a signed-in draft and is reflected in the Start description. Historical Home captures depict other branches of this same composer.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked Home's normal and resumed send callers. The latest repository status can hold a signed-in draft and is reflected in the Start description. Historical Home captures depict other branches of this same composer.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Home's normal and resumed send callers. The latest repository status can hold a signed-in draft and is reflected in the Start description. Historical Home captures depict other branches of this same composer.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked automatic and manual dock starts against the composer path. The shared Start guard keeps a held message in its draft, preserves agent and model selection, and supports mounted recovery after the commit.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked automatic and manual dock starts against the composer path. The shared Start guard keeps a held message in its draft, preserves agent and model selection, and supports mounted recovery after the commit.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked automatic and manual dock starts against the composer path. The shared Start guard keeps a held message in its draft, preserves agent and model selection, and supports mounted recovery after the commit.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked automatic and manual dock starts against the composer path. The shared Start guard keeps a held message in its draft, preserves agent and model selection, and supports mounted recovery after the commit.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked automatic and manual dock starts against the composer path. The shared Start guard keeps a held message in its draft, preserves agent and model selection, and supports mounted recovery after the commit.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked automatic and manual dock starts against the composer path. The shared Start guard keeps a held message in its draft, preserves agent and model selection, and supports mounted recovery after the commit.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked which Project query feeds both surfaces. The mounted composer refreshes an observed no-commits answer while visible and on focus until that status changes. The model and approval defaults still use the same scoped query.","inputs":["src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked which Project query feeds both surfaces. The mounted composer refreshes an observed no-commits answer while visible and on focus until that status changes. The model and approval defaults still use the same scoped query.","inputs":["src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the exact typed worktree refusal words. The mapping keeps the separate-folder sentence, adds a first-commit hint and suppresses Retry. Other refusal mappings retain their meaning.","inputs":["src-ui/src/utils/chatErrorTranslation.ts"]}
+  ]
+}

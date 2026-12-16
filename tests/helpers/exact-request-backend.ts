@@ -28,9 +28,11 @@ export async function exactRequestBackend(
   {
     approval,
     projectSlug,
+    spilled = false,
   }: {
     approval?: { guardianReason?: string };
     projectSlug?: string;
+    spilled?: boolean;
   } = {},
 ) {
   mkdirSync(dirname(databasePath), { recursive: true });
@@ -88,9 +90,10 @@ export async function exactRequestBackend(
     logger: { debug() {}, warn() {} },
   });
   const logger = { debug() {}, warn() {} };
-  const notifications = projectSlug
-    ? new NotificationService(eventBus, dirname(databasePath))
-    : undefined;
+  const notifications =
+    projectSlug || approval
+      ? new NotificationService(eventBus, dirname(databasePath))
+      : undefined;
   const provider = notifications
     ? new ApprovalInboxNotificationProvider({
         approvalRegistry: { has: () => false, resolve: () => false },
@@ -110,6 +113,22 @@ export async function exactRequestBackend(
   }
   service.initialize();
   let currentEvent = 'browser-opened-a';
+  if (spilled) {
+    adapter.events.push({
+      method: 'tool.started',
+      eventId: 'browser-spilled-tool',
+      threadId: session.threadId,
+      provider: session.provider,
+      createdAt: now,
+      itemId: 'browser-spilled-call',
+      toolCallId: 'browser-spilled-call',
+      toolName: 'fixture_read',
+      arguments: {
+        path: '/fixture/readme.txt',
+        content: 'Complete fixture tool content. '.repeat(3_000),
+      },
+    });
+  }
   const emit = () =>
     adapter.events.push({
       eventId: currentEvent,
@@ -128,6 +147,7 @@ export async function exactRequestBackend(
         : {}),
       payload: {
         toolName: 'fixture_read',
+        ...(spilled ? { toolCallId: 'browser-spilled-call' } : {}),
         arguments: { path: '/fixture/readme.txt' },
         ...(approval
           ? { guardianReason: 'Fake guardian field in tool arguments.' }
@@ -141,31 +161,7 @@ export async function exactRequestBackend(
     undefined,
   );
   const attention = new AttentionProjectionService(
-    notifications ?? {
-      list: async () =>
-        approval
-          ? [
-              {
-                id: 'browser-approval',
-                source: 'approval-inbox',
-                status: 'delivered',
-                category: 'approval-request',
-                priority: 'high',
-                title: 'Fixture approval',
-                createdAt: now,
-                updatedAt: now,
-                metadata: {
-                  threadId: session.threadId,
-                  sessionId: session.threadId,
-                  sessionKind: 'runtime',
-                  requestKind: 'orchestration',
-                  requestId: 'browser-request',
-                  requestEventId: currentEvent,
-                },
-              },
-            ]
-          : [],
-    },
+    notifications ?? { list: async () => [] },
     service,
     { getRunConsole: async () => ({ gates: [] }) } as never,
     undefined,
@@ -202,6 +198,8 @@ export async function exactRequestBackend(
     async (route) => {
       const request = route.request();
       const url = new URL(request.url());
+      if (url.pathname === '/api/attention')
+        await notifications?.drainAsyncDispatch();
       const response = await app.request(url.pathname + url.search, {
         method: request.method(),
         headers: request.headers(),

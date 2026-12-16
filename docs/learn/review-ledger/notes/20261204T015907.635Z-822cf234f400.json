@@ -1,0 +1,7 @@
+{
+  "revision": "5db186c7b952df64cc1aa05e96b39d3753e9d5bb",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Searched for the recheck route, its replies, Check again and Path reading: this page makes no claim about them. The api reference edit about one configuration read, failed versus timed_out and blank Paths does not touch it.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

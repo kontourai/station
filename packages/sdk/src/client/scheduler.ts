@@ -373,6 +373,16 @@ export async function createJob(
   body: AddJobOpts,
   opts?: ClientRequestOptions,
 ): Promise<SchedulerCreateResponse> {
+  if (body.enabled === false) {
+    const providers = await listSchedulerProviders(apiBase, opts);
+    const provider = providers.find(
+      ({ id }) => id === (body.provider || 'built-in'),
+    );
+    if (!provider?.capabilities.includes('create-paused'))
+      throw new Error(
+        'This Station cannot create a paused automation with the selected scheduler. Update Station or choose a supported scheduler.',
+      );
+  }
   const response = await mutateJson(
     `${apiBase}/scheduler/jobs`,
     'POST',
@@ -388,10 +398,12 @@ export async function updateJob(
   target: string,
   body: UpdateJobOpts,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<SchedulerMutationResponse> {
+  const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
   return unwrapSchedulerResponse<SchedulerMutationResponse>(
     await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}`,
+      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}${query}`,
       'PUT',
       opts,
       body,
@@ -404,10 +416,12 @@ async function mutateJobAction(
   target: string,
   action: 'enable' | 'disable',
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<unknown> {
+  const query = jobId === undefined ? '' : `?${new URLSearchParams({ jobId })}`;
   return unwrapSchedulerResponse<unknown>(
     await mutateJson(
-      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/${action}`,
+      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/${action}${query}`,
       'PUT',
       opts,
     ),
@@ -418,16 +432,18 @@ export function enableJob(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<unknown> {
-  return mutateJobAction(apiBase, target, 'enable', opts);
+  return mutateJobAction(apiBase, target, 'enable', opts, jobId);
 }
 
 export function disableJob(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  jobId?: string,
 ): Promise<unknown> {
-  return mutateJobAction(apiBase, target, 'disable', opts);
+  return mutateJobAction(apiBase, target, 'disable', opts, jobId);
 }
 
 /** Explicitly clears a terminal monitor state; generic save/enable never does. */
@@ -479,16 +495,28 @@ export async function deleteJob(
   );
 }
 
-/** `POST /scheduler/jobs/:target/run` — run a job immediately. */
+/**
+ * `POST /scheduler/jobs/:target/run` — run a job immediately. With a
+ * `requestKey` (the fourth argument, after the request options), a Station
+ * that replays keys answers a second request under the same key with the
+ * first run, and starts no other. `jobId`, the job's immutable id, makes the
+ * Station refuse the key (409 `request_key_job_mismatch`, `persisted: false`)
+ * when the name now belongs to another job.
+ */
 export async function runJob(
   apiBase: string,
   target: string,
   opts?: ClientRequestOptions,
+  requestKey?: string,
+  jobId?: string,
 ): Promise<unknown> {
   const response = await mutateJson(
     `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/run`,
     'POST',
     opts,
+    requestKey === undefined
+      ? undefined
+      : { requestKey, ...(jobId === undefined ? {} : { jobId }) },
   );
   return unwrapSchedulerResponse<unknown>(response);
 }

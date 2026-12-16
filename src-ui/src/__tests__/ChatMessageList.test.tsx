@@ -80,9 +80,15 @@ vi.mock('../components/icons/UserIcon', () => ({
   UserIcon: () => <span aria-hidden="true">U</span>,
 }));
 
+const previewFlags = vi.hoisted(() => new Set<string>());
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previewFlags,
+}));
+
 import { BrowserActivityContext } from '../components/chat/BrowserActivityContext';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { CHAT_READER_RESTORE_EVENT } from '../components/chat/chatScrollAnchor';
+import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 
@@ -759,13 +765,26 @@ describe('ChatMessageList', () => {
   });
 
   test('consumes a routed message anchor and reveals its transcript row', () => {
-    const previousHash = window.location.hash;
+    const previousUrl = window.location.href;
+    const previousScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    const layout = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute('role') === 'log' ? 400 : 0;
+      });
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       value: scrollIntoView,
     });
-    window.location.hash = 'station-message=returned-anchor';
+    window.history.replaceState(
+      window.history.state,
+      '',
+      '#station-message=returned-anchor',
+    );
     try {
       render(
         <ChatMessageList
@@ -788,8 +807,23 @@ describe('ChatMessageList', () => {
         />,
       );
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView.mock.contexts).toEqual([
+        screen
+          .getByText('the search destination')
+          .closest('[data-chat-message-key]'),
+      ]);
     } finally {
-      window.location.hash = previousHash;
+      window.history.replaceState(window.history.state, '', previousUrl);
+      layout.mockRestore();
+      if (previousScrollIntoView) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          'scrollIntoView',
+          previousScrollIntoView,
+        );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
     }
   });
 
@@ -1032,6 +1066,86 @@ describe('ChatMessageList', () => {
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
     );
   }
+
+  test('only attributed personal Project answers on the current host offer profiles', async () => {
+    const scope = {
+      apiBase: 'http://localhost:3242',
+      authorityKey: 'local',
+      isCurrent: () => true,
+    };
+    const view = (record = false) => (
+      <ConversationConnectionProvider
+        value={{
+          apiBase: scope.apiBase,
+          requestScope: scope,
+          ...(record ? { record: { readOnly: true } } : {}),
+        }}
+      >
+        <ChatMessageList
+          activeSession={{
+            id: 'after-switch',
+            conversationId: 'conversation',
+            agentSlug: agentId('builder'),
+            agentName: 'Builder',
+            projectSlug: 'store',
+            title: 'Store',
+            input: '',
+            attachments: [],
+            queuedMessages: [],
+            inputHistory: [],
+            status: 'idle',
+            createdAt: 1,
+            updatedAt: 2,
+            source: 'manual',
+            messages: [
+              {
+                role: 'assistant',
+                content: 'First answer',
+                timestamp: 1,
+                agentSlug: agentId('investigator'),
+                agentDisplayName: 'Investigator',
+                sessionId: 'before-switch',
+              },
+              { role: 'assistant', content: 'No attribution', timestamp: 2 },
+            ],
+          }}
+          fontSize={14}
+          showReasoning
+          showToolDetails
+        />
+      </ConversationConnectionProvider>
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const tree = (record = false) => (
+      <QueryClientProvider client={client}>{view(record)}</QueryClientProvider>
+    );
+    const mounted = render(tree());
+    expect(await screen.findByText('First answer')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
+    previewFlags.add('task-collaboration');
+    try {
+      mounted.rerender(tree());
+      const triggers = await screen.findAllByRole('button', {
+        name: /View profile/,
+      });
+      expect(triggers).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'View profile for Investigator' }),
+      );
+      expect(
+        await screen.findByRole('dialog', { name: 'Agent profile' }),
+      ).toBeTruthy();
+      mounted.rerender(tree(true));
+      expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
+      expect(
+        screen.queryByRole('dialog', { name: 'Agent profile' }),
+      ).toBeNull();
+    } finally {
+      previewFlags.clear();
+    }
+  });
 
   test('station#1424 review fix (M2a): a real assistant row wires the owner prop through to the rendered "Managed by …" chip — removing the owner prop, or the MessageAttribution block that renders it, fails this test', () => {
     renderWithQueryClient(

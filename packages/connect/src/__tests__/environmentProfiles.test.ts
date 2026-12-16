@@ -178,7 +178,7 @@ describe('environment endpoint profiles', () => {
     // The likely cause is offered as a possibility ("may have..."), not a
     // certainty, and still tells the reader what to do next.
     expect(copy.action).toMatch(/may have.*reset or reinstalled/i);
-    expect(copy.action).toMatch(/pair again/i);
+    expect(copy.action).toMatch(/connect again/i);
   });
 
   /**

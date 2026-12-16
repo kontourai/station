@@ -2,6 +2,7 @@ import type { EnvironmentRef } from '@kontourai/station-contracts/execution-targ
 import type { ProjectStartIntent } from '@kontourai/station-contracts/project';
 import {
   applyProjectLayout,
+  StationHttpError,
   useCreateProjectMutation,
   useFileSystemBrowseQuery,
 } from '@kontourai/station-sdk';
@@ -48,10 +49,17 @@ interface RejectedDirectory {
   verdict: boolean;
 }
 
-/** A slug a REFRESHED project list said was taken, and the sentence for it. */
+/**
+ * A name a REFRESHED project list said is taken, and the free name to offer in
+ * its place. Names only: the slug the name derives is not the person's to see.
+ */
+export interface ProjectNameConflict {
+  suggestedName: string;
+}
+
 interface RejectedSlug {
   slug: string;
-  message: string;
+  conflict: ProjectNameConflict;
 }
 
 interface CreatedProject {
@@ -74,19 +82,38 @@ interface UseNewProjectSubmitOptions {
   derivedSlug: string;
   normalizedDirectory: string;
   /**
-   * Re-reads the project list from the SERVER and returns the sentence to show
-   * if the slug is still taken, or `null` to proceed. Anything it cannot
+   * Re-reads the project list from the SERVER and returns the name conflict if
+   * the slug is still taken, or `null` to proceed. Anything it cannot
    * establish must be `null`: the POST is the authority
    */
   verifySlugAvailability?: (candidate: {
     name: string;
     slug: string;
-  }) => Promise<string | null>;
+  }) => Promise<ProjectNameConflict | null>;
   onComplete: (
     slug: string,
     layoutSlug?: string,
     startIntent?: ProjectStartIntent,
   ) => void | Promise<void>;
+}
+
+function wasCreating(creating: boolean, error: unknown): boolean {
+  return creating && error instanceof StationHttpError && error.status === 409;
+}
+
+/**
+ * The server's typed refusal for a taken name: its 409 carries the contract's
+ * one sentence for this draft's name. Any other 409 (a retained operation that
+ * conflicts, a lost storage race) is not a statement about the name.
+ */
+function isTakenNameRefusal(error: unknown): boolean {
+  // The creation route answers a taken name with the slug it found taken as
+  // data. The words of the refusal are never read.
+  const data =
+    error instanceof StationHttpError && error.status === 409
+      ? (error.data as { takenSlug?: unknown } | undefined)
+      : undefined;
+  return typeof data?.takenSlug === 'string' && data.takenSlug.length > 0;
 }
 
 /**
@@ -227,6 +254,11 @@ export function useNewProjectSubmit({
   ) {
     event.preventDefault();
     setError(null);
+    // True only while the creation POST itself is in flight: a 409 from there
+    // is a possible name collision, a 409 from a later step is not.
+    let creating = false;
+    // The saved request this attempt created, if the Station keeps one.
+    let attemptedRequestId: string | undefined;
     try {
       if (createdProject && createdProject.recoveryKey !== recoveryKey)
         throw new Error(
@@ -263,11 +295,11 @@ export function useNewProjectSubmit({
 
         if (!retained && verifySlugAvailability) {
           setCheckingSlug(true);
-          const slugProblem = await verifySlugAvailability(draft).finally(() =>
+          const nameConflict = await verifySlugAvailability(draft).finally(() =>
             setCheckingSlug(false),
           );
-          if (slugProblem) {
-            setRejectedSlug({ slug: draft.slug, message: slugProblem });
+          if (nameConflict) {
+            setRejectedSlug({ slug: draft.slug, conflict: nameConflict });
             return;
           }
           setRejectedSlug(null);
@@ -287,6 +319,8 @@ export function useNewProjectSubmit({
           startIntent,
           formContinuationId,
         );
+        attemptedRequestId = pending?.requestId;
+        creating = true;
         const created = await createProjectMutation.mutateAsync(
           pending
             ? {
@@ -296,6 +330,7 @@ export function useNewProjectSubmit({
               }
             : selectedDraft,
         );
+        creating = false;
         // Retained with the created identity so a retry applies the SAME
         // starter this attempt chose, even if the picker moves underneath.
         project = {
@@ -368,6 +403,36 @@ export function useNewProjectSubmit({
         setFinishing(false);
       }
     } catch (err: unknown) {
+      // The creation POST is the authority on a taken name. When it refuses
+      // with a 409, ask the server's list again and show the same Name taken
+      // chip and suggestion the pre-check shows. A setup that was saved for
+      // THIS attempt (no earlier one was retained) is settled first when the
+      // refusal is the taken-name sentence and the fresh list agrees: nothing
+      // was created, so the saved request must not keep the form disabled
+      // under the suggestion. Ambiguous failures keep their saved setup.
+      if (wasCreating(creating, err) && !recovery.pending) {
+        const nameConflict =
+          verifySlugAvailability && (await verifySlugAvailability(draft));
+        if (nameConflict) {
+          if (attemptedRequestId && isTakenNameRefusal(err)) {
+            try {
+              recovery.clear(attemptedRequestId);
+            } catch (settleError) {
+              setError(userFacingErrorMessage(settleError));
+              return;
+            }
+          }
+          setRejectedSlug({ slug: draft.slug, conflict: nameConflict });
+          return;
+        }
+        // A refusal the list does not explain (a lost storage race). Without a
+        // saved setup nothing can have been kept; with one, the saved request
+        // is what answers whether it was created, so say no more than before.
+        if (!attemptedRequestId) {
+          setError('Not created.');
+          return;
+        }
+      }
       setError(userFacingErrorMessage(err));
     }
   }
@@ -418,9 +483,9 @@ export function useNewProjectSubmit({
      * scoped to the slug it was made about — editing the name makes it stale,
      * and a stale refusal must not keep Create disabled.
      */
-    slugError:
+    nameConflict:
       rejectedSlug && rejectedSlug.slug === derivedSlug
-        ? rejectedSlug.message
+        ? rejectedSlug.conflict
         : null,
     submit,
     submitting:

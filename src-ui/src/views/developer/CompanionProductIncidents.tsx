@@ -270,7 +270,7 @@ function IncidentIssueLinks({
                     {link.issue.workItemRef}
                   </a>{' '}
                   <Button
-                    variant="danger-outline"
+                    variant="danger"
                     disabled={mutation.isPending}
                     onClick={() => void unlink(link.id)}
                   >

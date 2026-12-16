@@ -1,0 +1,7 @@
+{
+  "revision": "694b9de0942fe255d840f88ac3ab19e344488d48",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"Cites docs/reference/sdk.md; the edit there is the recheck result paragraph (half-read Windows Path reads as failed; waiting too long reads as timed_out with an empty entries list). This file has no claim about the recheck, its detection or its entries, so none of its rules change.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

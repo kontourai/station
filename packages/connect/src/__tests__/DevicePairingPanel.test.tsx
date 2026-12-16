@@ -2,25 +2,38 @@
 import { setImmediate as nextTask } from 'node:timers/promises';
 import { pairingScopePresetString } from '@kontourai/station-contracts';
 import {
+  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
+  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+} from '@kontourai/station-contracts/environment-security';
+import {
   act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   encodeDevicePairingPayload,
   loadPendingExchange,
+  observePendingPairingApproval,
   type PendingPairingExchange,
   savePendingExchange,
   setNativePairingExchangeTransport,
 } from '../core/devicePairing';
 import {
+  claimPendingPairingExchange,
+  restoreHeldPairingExchanges,
+  settlePendingPairingExchange,
+} from '../core/pendingPairingExchangeJournal';
+import {
   HostDevicePairingPanel,
   JoinDevicePairingPanel,
 } from '../react/DevicePairingPanel';
+import { pairingHandshake } from './fixtures/pairing-handshake';
 
 vi.mock('../react/QRDisplay', () => ({
   QRDisplay: ({ url }: { url: string }) => (
@@ -28,14 +41,76 @@ vi.mock('../react/QRDisplay', () => ({
   ),
 }));
 
+// The address check and the rule that a web page asks for access only from the
+// Station's own address have their own tests (`DevicePairingPanel.addressCheck`
+// and `DevicePairingPanel.ownAddress`). The cases here drive the rest of the
+// panel against a Station that predates the check, which is never refused, from
+// a device that may ask for access anywhere, as the packaged app can.
+vi.mock('../core/devicePairing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../core/devicePairing')>()),
+  accessRequestNeedsOwnAddress: () => false,
+}));
+vi.mock('../core/pairingAddressCheck', () => ({
+  checkPairingAddress: async () => ({ state: 'unchecked' as const }),
+}));
+
 beforeEach(() => {
   vi.stubGlobal('indexedDB', new IDBFactory());
 });
+
+/**
+ * Connect waits for the Station's answer about this page's address, so a typed
+ * code is sent only once it is in. These cases use a Station that predates
+ * the check, which answers with nothing to refuse.
+ */
+async function connectWhenReady() {
+  const button = screen.getByRole('button', { name: 'Connect' });
+  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(button);
+}
 
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+const MATCH_NUMBER = '482913';
+
+function mockRequesterFetch() {
+  const calls = vi.fn<typeof fetch>();
+  vi.stubGlobal(
+    'fetch',
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      if (path === PUBLIC_STATION_HANDSHAKE_PATH) return pairingHandshake();
+      const reply = await calls(input, init);
+      if (
+        !reply.ok ||
+        (path !== PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH &&
+          path !== PUBLIC_DEVICE_PAIRING_REQUEST_PATH)
+      )
+        return reply;
+      const receipt = await reply.json();
+      if (
+        path === PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH ||
+        receipt.status === 'pending'
+      ) {
+        return response(
+          { matchNumber: MATCH_NUMBER, ...receipt },
+          reply.status,
+        );
+      }
+      return response(receipt, reply.status);
+    },
+  );
+  return calls;
+}
+
+function enterMatchNumber() {
+  fireEvent.change(screen.getByRole('textbox', { name: /Number shown on/ }), {
+    target: { value: MATCH_NUMBER },
   });
 }
 
@@ -299,7 +374,7 @@ describe('device pairing panels', () => {
       scope: 'orchestration:read',
       expiresAt: Date.now() + 60_000,
     });
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    const fetchMock = mockRequesterFetch().mockResolvedValue(
       response({
         requestId: 'request-link',
         offerId: 'offer-link',
@@ -383,11 +458,11 @@ describe('device pairing panels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose method' }));
 
     expect(onReviewDismissed).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
   });
 
   test('keeps a same-origin access request pending until explicit authority approves it', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    mockRequesterFetch().mockResolvedValueOnce(
       response(
         {
           environmentId: 'environment-loopback',
@@ -421,53 +496,115 @@ describe('device pairing panels', () => {
       }),
     );
     expect(onPaired).not.toHaveBeenCalled();
+    expect(screen.getByText('482 913')).toBeTruthy();
+    expect(screen.getByText(/In Notifications on/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Approve using a terminal'));
+    expect(
+      screen.getByText('station environment access approve pending-request'),
+    ).toBeTruthy();
     expect(document.body.textContent).not.toContain('pending-proof');
   });
 
-  test('hands a submitted request to persistent connection chrome without exposing a credential', async () => {
-    const onApprovalPending = vi.fn();
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      response(
-        {
-          environmentId: 'environment-direct',
-          offerId: 'offer-direct',
-          proof: 'proof-direct',
-          requestId: 'request-direct',
-          expiresAt: Date.now() + 60_000,
-        },
-        202,
-      ),
-    );
+  test.each([
+    { replacement: false, outcome: 'clears the waiting number' },
+    { replacement: true, outcome: 'keeps a newer waiting number' },
+  ])(
+    'Stop waiting $outcome and preserves the in-flight exchange for review',
+    async ({ replacement }) => {
+      const endpoint = window.location.origin;
+      const approval = () =>
+        observePendingPairingApproval(endpoint, Date.now());
+      const onApprovalPending = vi.fn(
+        (pending: PendingPairingExchange) => pending,
+      );
+      mockRequesterFetch().mockResolvedValueOnce(
+        response(
+          {
+            environmentId: 'environment-direct',
+            offerId: 'offer-direct',
+            proof: 'proof-direct',
+            requestId: 'request-direct',
+            expiresAt: Date.now() + 60_000,
+          },
+          202,
+        ),
+      );
 
-    render(
-      <JoinDevicePairingPanel
-        initialMode="direct"
-        onPaired={vi.fn()}
-        onCancel={vi.fn()}
-        onApprovalPending={onApprovalPending}
-      />,
-    );
+      render(
+        <JoinDevicePairingPanel
+          initialMode="direct"
+          onPaired={vi.fn()}
+          onCancel={vi.fn()}
+          onApprovalPending={onApprovalPending}
+        />,
+      );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
 
-    await waitFor(() =>
-      expect(onApprovalPending).toHaveBeenCalledWith(
-        expect.objectContaining({
-          endpoint: window.location.origin,
-          requestId: 'request-direct',
-          requestKind: 'direct',
-        }),
-      ),
-    );
-    expect(document.body.textContent).not.toContain('proof-direct');
-  });
+      await waitFor(() =>
+        expect(onApprovalPending).toHaveBeenCalledWith(
+          expect.objectContaining({
+            endpoint: window.location.origin,
+            requestId: 'request-direct',
+            requestKind: 'direct',
+          }),
+        ),
+      );
+      expect(document.body.textContent).not.toContain('proof-direct');
+      expect(approval()?.matchNumber).toBe(MATCH_NUMBER);
+
+      const [pending] = onApprovalPending.mock.calls[0];
+      await act(async () => {
+        expect(await claimPendingPairingExchange(pending)).toBe('claimed');
+      });
+      if (replacement) {
+        // A second tab submitted a new request before the first panel closed.
+        savePendingExchange({
+          ...pending,
+          requestId: 'replacement',
+          offerId: 'replacement-offer',
+          proof: 'replacement-proof',
+          matchNumber: '123456',
+        });
+      }
+      fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }));
+
+      if (replacement) {
+        expect(approval()).toMatchObject({
+          requestId: 'replacement',
+          matchNumber: '123456',
+        });
+      } else {
+        expect(approval()).toBeNull();
+      }
+      expect(loadPendingExchange(endpoint, 'direct')).toMatchObject({
+        requestId: pending.requestId,
+        exchangeAttempt: true,
+      });
+      expect(await restoreHeldPairingExchanges()).toEqual({
+        status: 'available',
+        held: [{ ...pending, exchangeAttempt: true }],
+      });
+
+      // A late poll must not revive a cancelled request or hide its replacement.
+      expect(await settlePendingPairingExchange(pending, 'unconsumed')).toBe(
+        true,
+      );
+      expect(approval()?.requestId).toBe(
+        replacement ? 'replacement' : undefined,
+      );
+      expect(loadPendingExchange(endpoint, 'direct')?.requestId).toBe(
+        replacement ? 'replacement' : undefined,
+      );
+    },
+  );
 
   test('exposes the selected pairing method to assistive technology', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    const scan = screen.getByRole('button', { name: 'Scan code' });
-    const manual = screen.getByRole('button', { name: 'Enter manually' });
+    const scan = screen.getByRole('button', { name: 'Scan a QR code' });
+    const manual = screen.getByRole('button', { name: 'Enter a pairing code' });
     expect(scan.getAttribute('aria-pressed')).toBe('true');
     expect(manual.getAttribute('aria-pressed')).toBe('false');
 
@@ -485,7 +622,7 @@ describe('device pairing panels', () => {
           signal?.addEventListener('abort', () => reject(new Error('aborted')));
         }),
     );
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    mockRequesterFetch().mockResolvedValueOnce(
       response(
         {
           environmentId: 'environment-direct',
@@ -515,6 +652,36 @@ describe('device pairing panels', () => {
     expect(exchangeSignal?.aborted).toBe(true);
   });
 
+  test('names the Station generically while a seeded connection waits for approval', async () => {
+    mockRequesterFetch().mockResolvedValueOnce(
+      response(
+        {
+          environmentId: 'environment-direct',
+          offerId: 'offer-direct',
+          proof: 'proof-direct',
+          requestId: 'request-direct',
+          expiresAt: Date.now() + 60_000,
+        },
+        202,
+      ),
+    );
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        directLabel="Default"
+        onApprovalPending={(request) => request}
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    expect(
+      await screen.findByText('In Notifications on the Station'),
+    ).toBeTruthy();
+    expect(screen.getByText('482 913')).toBeTruthy();
+  });
+
   /**
    * station#1711 — the release blocker. Root cause: the pending exchange was
    * component-local `useState`, discarded on every unmount. Approval is
@@ -533,7 +700,7 @@ describe('device pairing panels', () => {
    */
   test('an approved request survives an unmount and still registers a device on remount (station#1711)', async () => {
     let confirmedByTheHost = false;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    mockRequesterFetch().mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;
       if (path === '/.well-known/station/v1/pairing/access-request') {
         return response(
@@ -671,7 +838,7 @@ describe('device pairing panels', () => {
    */
   test('still restores its own record via the origin fallback (station#1711 origin path)', async () => {
     let confirmedByTheHost = false;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    mockRequesterFetch().mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;
       if (path === '/.well-known/station/v1/pairing/exchange') {
         if (!confirmedByTheHost) {
@@ -697,6 +864,7 @@ describe('device pairing panels', () => {
       offerId: 'offer-origin-restore',
       proof: 'proof-origin-restore',
       requestId: 'request-origin-restore',
+      matchNumber: MATCH_NUMBER,
       expiresAt: Date.now() + 5 * 60_000,
       expectedEnvironmentId: 'environment-origin-restore',
       browserSession: true,
@@ -727,7 +895,7 @@ describe('device pairing panels', () => {
   });
 
   test('asks for full device access, and shows the approve command this Station names', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    const fetchSpy = mockRequesterFetch().mockResolvedValueOnce(
       response(
         {
           environmentId: 'environment-direct',
@@ -784,7 +952,7 @@ describe('device pairing panels', () => {
   });
 
   test('a command this Station names that is not a known Station CLI is not shown', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    mockRequesterFetch()
       .mockResolvedValueOnce(
         response(
           {
@@ -819,8 +987,7 @@ describe('device pairing panels', () => {
   });
 
   test('requests same-origin access without a code or reusable browser credential', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
+    const fetchSpy = mockRequesterFetch()
       .mockResolvedValueOnce(
         response(
           {
@@ -873,9 +1040,7 @@ describe('device pairing panels', () => {
     // this screen entirely.
     expect(screen.queryByText(/STATION_HOME/)).toBeNull();
     expect(screen.queryByText(/For a custom instance/)).toBeNull();
-    expect(
-      screen.getByText(/Run this on the Station or over SSH/),
-    ).toBeTruthy();
+    expect(screen.getByText('It asks for the number.')).toBeTruthy();
     // The CLI fallback is closed by default — it is the fallback, not the
     // instruction.
     const disclosure = screen
@@ -891,7 +1056,7 @@ describe('device pairing panels', () => {
       '/.well-known/station/v1/pairing/access-request',
     );
     expect(JSON.parse(String(requestCall?.[1]?.body))).toMatchObject({
-      deviceName: 'This browser',
+      deviceName: 'This device',
       clientInstanceId: expect.any(String),
     });
     expect(requestCall?.[1]).toMatchObject({ credentials: 'same-origin' });
@@ -904,6 +1069,93 @@ describe('device pairing panels', () => {
     );
   });
 
+  test('the waiting instruction names the device under the name the Station accepted it as', async () => {
+    // The Station already holds `Station local UI`, so it accepts this request
+    // as `Station local UI (2)`: the name its approver is shown.
+    const fetchSpy = mockRequesterFetch()
+      .mockResolvedValueOnce(
+        response(
+          {
+            environmentId: 'environment-taken',
+            offerId: 'offer-taken',
+            proof: 'proof-taken',
+            requestId: 'request-taken',
+            deviceName: 'Station local UI (2)',
+            expiresAt: Date.now() + 60_000,
+          },
+          202,
+        ),
+      )
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(await screen.findByLabelText('Name this device'), {
+      target: { value: 'Station local UI' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+
+    await screen.findByText('Waiting for approval on this Station…');
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toMatchObject(
+      { deviceName: 'Station local UI' },
+    );
+    const instruction = document.querySelector(
+      '.pairing-wait__instruction',
+    )?.textContent;
+    expect(instruction).toContain('“Station local UI (2)”');
+    expect(instruction).not.toContain('“Station local UI”');
+  });
+
+  test('a code request waits under the name the Station accepted it as', async () => {
+    mockRequesterFetch()
+      .mockResolvedValueOnce(
+        response(
+          {
+            requestId: 'request-code-taken',
+            offerId: 'offer-code-taken',
+            deviceName: 'Phone (2)',
+            scope: 'station:interactive',
+            createdAt: Date.now(),
+            expiresAt: Date.now() + 60_000,
+            source: 'pairing-code',
+            status: 'pending',
+          },
+          202,
+        ),
+      )
+      .mockImplementation(() => new Promise(() => {}));
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    // The name is asked once the address has been checked.
+    fireEvent.change(screen.getByLabelText('Station server address'), {
+      target: { value: 'https://remote.example.test' },
+    });
+    fireEvent.change(await screen.findByLabelText('Name this device'), {
+      target: { value: 'Phone' },
+    });
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
+    await connectWhenReady();
+
+    await waitFor(() =>
+      expect(
+        document.querySelector('.pairing-wait__instruction')?.textContent,
+      ).toContain('“Phone (2)”'),
+    );
+  });
+
   /**
    * station#1711 — the approve command gets a real Copy affordance instead
    * of relying on the user selecting wrapped monospace text on a phone.
@@ -912,7 +1164,7 @@ describe('device pairing panels', () => {
     setNativePairingExchangeTransport(
       () => new Promise(() => {}), // never resolves — stay in `pending`
     );
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    mockRequesterFetch().mockResolvedValueOnce(
       response(
         {
           environmentId: 'environment-direct',
@@ -951,7 +1203,7 @@ describe('device pairing panels', () => {
 
   test('falls back to a selected, un-truncated textarea when no Clipboard API is available, never document.execCommand', async () => {
     setNativePairingExchangeTransport(() => new Promise(() => {}));
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    mockRequesterFetch().mockResolvedValueOnce(
       response(
         {
           environmentId: 'environment-direct',
@@ -993,7 +1245,7 @@ describe('device pairing panels', () => {
   });
 
   test('the native waiting screen asks to connect this device, not a browser', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    mockRequesterFetch()
       .mockResolvedValueOnce(
         response(
           {
@@ -1031,8 +1283,7 @@ describe('device pairing panels', () => {
   });
 
   test('native request-access collects a host address first and targets the entered host', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
+    const fetchSpy = mockRequesterFetch()
       .mockResolvedValueOnce(
         response(
           {
@@ -1086,7 +1337,7 @@ describe('device pairing panels', () => {
       '/.well-known/station/v1/pairing/access-request',
     );
     expect(JSON.parse(String(requestCall?.[1]?.body))).toMatchObject({
-      deviceName: 'This browser',
+      deviceName: 'This device',
       clientInstanceId: expect.any(String),
     });
     expect(onPaired).toHaveBeenCalledWith(
@@ -1099,7 +1350,7 @@ describe('device pairing panels', () => {
   });
 
   test('waits for async local persistence before completing pairing', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    mockRequesterFetch()
       .mockResolvedValueOnce(
         response(
           {
@@ -1159,7 +1410,7 @@ describe('device pairing panels', () => {
   });
 
   test('reports async local persistence failure instead of waiting forever', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    mockRequesterFetch()
       .mockResolvedValueOnce(
         response(
           {
@@ -1215,9 +1466,9 @@ describe('device pairing panels', () => {
     'direct HTTP requests to %s require consent and do not duplicate an in-flight request',
     async (endpoint) => {
       const pendingRequest = deferred<Response>();
-      const fetchSpy = vi
-        .spyOn(globalThis, 'fetch')
-        .mockReturnValueOnce(pendingRequest.promise);
+      const fetchSpy = mockRequesterFetch().mockReturnValueOnce(
+        pendingRequest.promise,
+      );
       render(
         <JoinDevicePairingPanel
           initialMode="direct"
@@ -1237,7 +1488,7 @@ describe('device pairing panels', () => {
       );
       fireEvent.click(button);
       fireEvent.click(button);
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
       expect(
         screen
           .getByRole('button', { name: 'Sending request…' })
@@ -1261,7 +1512,7 @@ describe('device pairing panels', () => {
   test.each([
     [
       'constructor',
-      'This Station does not allow access requests from this app address.',
+      'The Station takes access requests only from its own address, so nothing was sent. Open remote.example.test and ask there, or use a code from the Station.',
     ],
     [
       'insufficient_scope',
@@ -1269,14 +1520,14 @@ describe('device pairing panels', () => {
     ],
     [
       'identity_credential_quota_reached',
-      'This Station has already granted you as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
+      'This Station has already granted you as many devices as it allows. Remove one under Station › Devices with access, then try again.',
     ],
   ])(
     'direct access explains %s without blaming the app address',
     async (code, message) => {
-      const request = vi
-        .spyOn(globalThis, 'fetch')
-        .mockResolvedValue(response({ error: { code } }, 403));
+      const request = mockRequesterFetch().mockResolvedValue(
+        response({ error: { code } }, 403),
+      );
       const onPending = vi.fn();
       const onPaired = vi.fn();
       render(
@@ -1297,7 +1548,7 @@ describe('device pairing panels', () => {
   );
 
   test('native request-access explains an unreachable host and offers retry', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(
+    mockRequesterFetch().mockRejectedValueOnce(
       new TypeError('network unavailable'),
     );
     render(
@@ -1352,7 +1603,7 @@ describe('device pairing panels', () => {
       );
 
       const input = (await screen.findByLabelText(
-        'Device name',
+        'Name this device',
       )) as HTMLInputElement;
       await waitFor(() => expect(input.value).toBe('Mac · Chrome'));
 
@@ -1388,7 +1639,7 @@ describe('device pairing panels', () => {
       );
 
       const input = (await screen.findByLabelText(
-        'Device name',
+        'Name this device',
       )) as HTMLInputElement;
       fireEvent.change(input, { target: { value: 'Typed before detection' } });
 
@@ -1433,7 +1684,7 @@ describe('device pairing panels', () => {
       );
 
       const input = (await screen.findByLabelText(
-        'Device name',
+        'Name this device',
       )) as HTMLInputElement;
       fireEvent.focus(input);
 
@@ -1447,7 +1698,7 @@ describe('device pairing panels', () => {
         await Promise.resolve();
       });
 
-      expect(input.value).toBe('This browser');
+      expect(input.value).toBe('This device');
       fireEvent.change(input, { target: { value: 'Phone E2E' } });
       expect(input.value).toBe('Phone E2E');
     } finally {
@@ -1455,41 +1706,50 @@ describe('device pairing panels', () => {
     }
   });
 
-  test('stops polling and explains when the Station denies direct access', async () => {
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        response(
-          {
-            environmentId: 'environment-denied',
-            offerId: 'offer-denied',
-            proof: 'proof-denied',
-            requestId: 'request-denied',
-            expiresAt: Date.now() + 60_000,
-          },
-          202,
-        ),
-      )
-      .mockResolvedValueOnce(response({ error: 'request_denied' }, 403));
-    const onPaired = vi.fn();
-    render(
-      <JoinDevicePairingPanel
-        initialMode="direct"
-        onPaired={onPaired}
-        onCancel={vi.fn()}
-      />,
-    );
+  test.each([
+    { reason: undefined, text: 'The Station declined this access request.' },
+    { reason: 'match_mismatch', text: 'Number didn’t match' },
+  ])(
+    'stops polling after direct access is denied ($reason)',
+    async ({ reason, text }) => {
+      const fetchMock = mockRequesterFetch()
+        .mockResolvedValueOnce(
+          response(
+            {
+              environmentId: 'environment-denied',
+              offerId: 'offer-denied',
+              proof: 'proof-denied',
+              requestId: 'request-denied',
+              expiresAt: Date.now() + 60_000,
+            },
+            202,
+          ),
+        )
+        .mockResolvedValueOnce(
+          response({ error: 'request_denied', reason }, 403),
+        );
+      const onPaired = vi.fn();
+      render(
+        <JoinDevicePairingPanel
+          initialMode="direct"
+          onPaired={onPaired}
+          onCancel={vi.fn()}
+        />,
+      );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
 
-    expect(
-      await screen.findByText('The Station declined this access request.'),
-    ).toBeTruthy();
-    expect(onPaired).not.toHaveBeenCalled();
-    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
-  });
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(screen.queryByText('482 913')).toBeNull();
+      if (reason)
+        expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
+      expect(onPaired).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
 
   test('explains a server-expired direct request without generic pairing advice', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    mockRequesterFetch()
       .mockResolvedValueOnce(
         response(
           {
@@ -1646,7 +1906,7 @@ describe('device pairing panels', () => {
       />,
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Revoke Pixel 9' }),
+      await screen.findByRole('button', { name: 'Remove Pixel 9' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     fireEvent.click(
@@ -1715,11 +1975,15 @@ describe('device pairing panels', () => {
     expect(skipPrompts.checked).toBe(true);
     fireEvent.click(skipPrompts);
     expect(screen.getByText('Read, Operate, Terminal')).toBeTruthy();
+    enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
     await waitFor(() =>
       expect(confirms).toEqual([
-        { scope: 'orchestration:read orchestration:operate terminal:operate' },
+        {
+          scope: 'orchestration:read orchestration:operate terminal:operate',
+          matchNumber: MATCH_NUMBER,
+        },
       ]),
     );
   });
@@ -1760,10 +2024,11 @@ describe('device pairing panels', () => {
       />,
     );
     expect(await screen.findByText(/Casey phone asks for/)).toBeTruthy();
+    enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
-        "Only this Station's operator can grant Skip approval prompts. Use Limit access to leave it out of “Casey phone”'s access, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept --force",
+        "Only this Station's operator can grant Skip approval prompts. Use Limit access to leave it out of “Casey phone”'s access, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept. It asks for the number the device shows.",
       ),
     ).toBeTruthy();
   });
@@ -1771,6 +2036,7 @@ describe('device pairing panels', () => {
   test('a passkey approval remains pending and offers the review link', async () => {
     const pending = {
       requestId: 'request-review',
+      numberEntry: 'passkey-page',
       offerId: 'offer-review',
       deviceName: 'New browser',
       scope: 'orchestration:read coding:exec',
@@ -1807,7 +2073,7 @@ describe('device pairing panels', () => {
       />,
     );
     await screen.findByText(/New browser asks for/);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(
       await screen.findByText('Approval is pending passkey confirmation.'),
     ).toBeTruthy();
@@ -1870,6 +2136,7 @@ describe('device pairing panels', () => {
     );
 
     expect(await screen.findByText('Second browser')).toBeTruthy();
+    enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
     // `--force` matches the CLI's own guidance: without it a non-interactive
@@ -1877,7 +2144,7 @@ describe('device pairing panels', () => {
     // command is the one this Station's refusal names (a nightly here).
     expect(
       await screen.findByText(
-        /Run this on the Station: npx @kontourai\/station-cli@nightly environment access approve request-refused --force/,
+        /Run this on the Station: npx @kontourai\/station-cli@nightly environment access approve request-refused/,
       ),
     ).toBeTruthy();
     // The request must stay in the inbox — the refusal is not a removal.
@@ -1922,10 +2189,11 @@ describe('device pairing panels', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: /Recognize this device as/ }),
     );
+    enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
-        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --force --bind-person',
+        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --bind-person. It asks for the number the device shows.',
       ),
     ).toBeTruthy();
   });
@@ -1975,25 +2243,23 @@ describe('device pairing panels', () => {
     ) => Response | Promise<Response>,
   ) {
     let attempt = 0;
-    return vi
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (input, init) => {
-        const path = new URL(String(input)).pathname;
-        if (!path.endsWith('/exchange')) {
-          return response(
-            {
-              environmentId: 'environment-direct',
-              offerId: 'offer-direct',
-              proof: 'proof-direct',
-              requestId: 'request-direct',
-              expiresAt: Date.now() + 300_000,
-            },
-            202,
-          );
-        }
-        attempt += 1;
-        return onExchange(attempt, init?.signal);
-      });
+    return mockRequesterFetch().mockImplementation(async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      if (!path.endsWith('/exchange')) {
+        return response(
+          {
+            environmentId: 'environment-direct',
+            offerId: 'offer-direct',
+            proof: 'proof-direct',
+            requestId: 'request-direct',
+            expiresAt: Date.now() + 300_000,
+          },
+          202,
+        );
+      }
+      attempt += 1;
+      return onExchange(attempt, init?.signal);
+    });
   }
 
   const PAIRED_RESPONSE = () =>
@@ -2060,7 +2326,7 @@ describe('device pairing panels', () => {
     await tick(600);
     await tick(600);
     expect(
-      screen.queryByText('Pairing failed. Check the code and try again.'),
+      screen.queryByText('Couldn’t connect. Check the code and try again.'),
     ).toBeNull();
     expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
 
@@ -2125,7 +2391,7 @@ describe('device pairing panels', () => {
     await tick(600);
     await tick(600);
     expect(
-      screen.queryByText('Pairing failed. Check the code and try again.'),
+      screen.queryByText('Couldn’t connect. Check the code and try again.'),
     ).toBeNull();
 
     await tick(11_000);
@@ -2349,7 +2615,7 @@ describe('device pairing panels', () => {
     view.unmount();
   });
 
-  test('Pair again recovers an unsaved approval with a fresh request, without revoking on the computer', async () => {
+  test('Connect again recovers an unsaved approval with a fresh request, without removing it on the computer', async () => {
     vi.useFakeTimers({
       toFake: [
         'Date',
@@ -2363,22 +2629,20 @@ describe('device pairing panels', () => {
     let requests = 0;
     // A real Station issues a new request id per request; reusing one would
     // (correctly) read as the already-spent request.
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (input) => {
-        if (String(input).endsWith('/exchange')) return PAIRED_RESPONSE();
-        requests += 1;
-        return response(
-          {
-            environmentId: 'environment-direct',
-            offerId: `offer-${requests}`,
-            proof: `proof-${requests}`,
-            requestId: `request-${requests}`,
-            expiresAt: Date.now() + 300_000,
-          },
-          202,
-        );
-      });
+    const fetchSpy = mockRequesterFetch().mockImplementation(async (input) => {
+      if (String(input).endsWith('/exchange')) return PAIRED_RESPONSE();
+      requests += 1;
+      return response(
+        {
+          environmentId: 'environment-direct',
+          offerId: `offer-${requests}`,
+          proof: `proof-${requests}`,
+          requestId: `request-${requests}`,
+          expiresAt: Date.now() + 300_000,
+        },
+        202,
+      );
+    });
     const onPaired = vi.fn(() => {
       saves += 1;
       if (saves === 1) throw new Error('storage unavailable');
@@ -2392,7 +2656,7 @@ describe('device pairing panels', () => {
       ([input]) => !String(input).endsWith('/exchange'),
     ).length;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pair again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     await tick(600);
     await tick(600);
 
@@ -2589,7 +2853,7 @@ describe('device pairing panels', () => {
 
   test('manual device flow exchanges only after a request and never renders the credential', async () => {
     const credential = 'issued-device-credential-that-must-not-render';
-    vi.spyOn(globalThis, 'fetch')
+    mockRequesterFetch()
       .mockResolvedValueOnce(
         response({
           requestId: 'request-1',
@@ -2617,14 +2881,16 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'https://station.example.test' },
     });
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     expect(
       // station#3849: the shared map distinguishes the code wait from the
@@ -2645,8 +2911,50 @@ describe('device pairing panels', () => {
     expect(document.body.textContent).not.toContain(credential);
   });
 
+  test('a code request with a wrong matching number requires a fresh pairing code', async () => {
+    const fetchMock = mockRequesterFetch()
+      .mockResolvedValueOnce(
+        response({
+          requestId: 'request-code',
+          offerId: 'offer-code',
+          deviceName: 'This browser',
+          scope: 'station:interactive',
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 60_000,
+          status: 'pending',
+        }),
+      )
+      .mockResolvedValueOnce(
+        response({ error: 'request_denied', reason: 'match_mismatch' }, 403),
+      );
+    const onPaired = vi.fn();
+    render(
+      <JoinDevicePairingPanel
+        initialMode="manual"
+        initialManualEndpoint="https://station.example.test"
+        onPaired={onPaired}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Pairing code'), {
+      target: { value: 'PAIRME2345' },
+    });
+    await connectWhenReady();
+
+    expect(await screen.findByText('Number didn’t match')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Enter a new code' }));
+
+    expect(screen.getByLabelText('Pairing code')).toHaveProperty('value', '');
+    expect(screen.getByLabelText('Station server address')).toHaveProperty(
+      'value',
+      'https://station.example.test',
+    );
+    expect(onPaired).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   test('a bare host address is paired over an https endpoint', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    const fetchMock = mockRequesterFetch()
       .mockResolvedValueOnce(
         response({
           requestId: 'request-bare',
@@ -2674,14 +2982,16 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'station.bare.test' },
     });
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     await waitFor(() => expect(onPaired).toHaveBeenCalledOnce(), {
       timeout: 2_000,
@@ -2689,7 +2999,7 @@ describe('device pairing panels', () => {
     expect(onPaired).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: 'https://station.bare.test' }),
     );
-    const requestUrl = String(vi.mocked(globalThis.fetch).mock.calls[0]?.[0]);
+    const requestUrl = String(fetchMock.mock.calls[0]?.[0]);
     expect(requestUrl.startsWith('https://station.bare.test/')).toBe(true);
   });
 
@@ -2698,9 +3008,7 @@ describe('device pairing panels', () => {
   // "server address or manual code is not valid"), so the two commonest
   // refusals — which have opposite remedies — read identically on the screen.
   async function scanAndRequest(status: number, code: string) {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      response({ error: code }, status),
-    );
+    mockRequesterFetch().mockResolvedValue(response({ error: code }, status));
     render(
       <JoinDevicePairingPanel
         initialPairingPayload={encodeDevicePairingPayload({
@@ -2739,20 +3047,22 @@ describe('device pairing panels', () => {
   });
 
   test('manual entry reports the Station’s own refusal instead of blaming the address', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    mockRequesterFetch().mockResolvedValue(
       response({ error: 'offer_expired' }, 410),
     );
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'https://station.example.test' },
     });
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     const message = (await screen.findByRole('alert')).textContent ?? '';
     expect(message).toContain('expired');
@@ -2770,14 +3080,16 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: 'not a url at all' },
     });
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Enter a Station address, like https://station.example.ts.net.',
@@ -2789,7 +3101,9 @@ describe('device pairing panels', () => {
   test('manual HTTP entry requires an explicit exception for the exact origin', async () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     const address = screen.getByLabelText('Station server address');
     const hint = /Messages sent this way are not encrypted/i;
     // Connect stays disabled until both fields are filled.
@@ -2806,11 +3120,11 @@ describe('device pairing panels', () => {
         name: 'Allow an unencrypted connection',
       }),
     );
-    expect(request.hasAttribute('disabled')).toBe(false);
+    await waitFor(() => expect(request.hasAttribute('disabled')).toBe(false));
     fireEvent.change(address, { target: { value: 'http://192.168.1.9:3142' } });
     expect(request.hasAttribute('disabled')).toBe(true);
     fireEvent.change(address, { target: { value: 'http://192.168.1.9:3141' } });
-    expect(request.hasAttribute('disabled')).toBe(false);
+    await waitFor(() => expect(request.hasAttribute('disabled')).toBe(false));
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: 'Allow an unencrypted connection',
@@ -2825,7 +3139,7 @@ describe('device pairing panels', () => {
   });
 
   test('same-origin device flow asks the server for an HttpOnly browser session', async () => {
-    vi.spyOn(globalThis, 'fetch')
+    const fetchMock = mockRequesterFetch()
       .mockResolvedValueOnce(
         response({
           requestId: 'request-cookie',
@@ -2853,14 +3167,16 @@ describe('device pairing panels', () => {
     installCamera();
     render(<JoinDevicePairingPanel onPaired={onPaired} onCancel={vi.fn()} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enter a pairing code' }),
+    );
     fireEvent.change(screen.getByLabelText('Station server address'), {
       target: { value: window.location.origin },
     });
     fireEvent.change(screen.getByLabelText('Pairing code'), {
       target: { value: 'PAIRME2345' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     await waitFor(() => expect(onPaired).toHaveBeenCalledOnce(), {
       timeout: 2_000,
@@ -2872,7 +3188,7 @@ describe('device pairing panels', () => {
         endpoint: window.location.origin,
       }),
     );
-    const exchange = vi.mocked(globalThis.fetch).mock.calls[1];
+    const exchange = fetchMock.mock.calls[1];
     expect(JSON.parse(String(exchange?.[1]?.body))).toMatchObject({
       delivery: 'browser-cookie',
     });
@@ -2943,7 +3259,7 @@ describe('device pairing panels', () => {
       endpoint: 'https://station.public.test',
       // Standard is the default preset (station#1098 R3).
       scope: pairingScopePresetString('standard'),
-      approval: 'on-create',
+      approval: 'on-request',
     });
     expect(
       (screen.getByLabelText('Pairing client channel') as HTMLSelectElement)
@@ -3050,7 +3366,7 @@ describe('device pairing panels', () => {
       expect(JSON.parse(String(offerCall?.[1]?.body))).toEqual({
         endpoint: 'https://station.public.test',
         scope,
-        approval: 'on-create',
+        approval: 'on-request',
       });
     },
   );
@@ -3078,7 +3394,7 @@ describe('device pairing panels', () => {
       403,
       { error: { code: 'origin_forbidden' } },
       {},
-      'This Station does not allow pairing from the current app address. Update its trusted app address, then try again.',
+      'This page’s address isn’t on this Station’s allowed addresses. Add it under Station › Devices with access › Allowed addresses, then try again.',
     ],
     [
       429,
@@ -3150,8 +3466,9 @@ describe('device pairing panels', () => {
           }),
         ).toBeTruthy();
       }
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
       expect(
-        screen.getByText(/anyone with it can pair until it expires/i),
+        screen.getByRole('button', { name: 'Create pairing code' }),
       ).toBeTruthy();
     },
   );
@@ -3441,6 +3758,7 @@ test('pending approval counts down from its saved expiry without announcing ever
   vi.setSystemTime(new Date('2026-09-08T20:00:00Z'));
   vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}));
   savePendingExchange({
+    matchNumber: MATCH_NUMBER,
     endpoint: window.location.origin,
     offerId: 'timer-offer',
     proof: 'timer-proof',
@@ -3563,6 +3881,7 @@ describe('explicit verified-person pairing consent', () => {
       });
       expect((consent as HTMLInputElement).checked).toBe(false);
       if (bindPerson) fireEvent.click(consent);
+      enterMatchNumber();
       fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
       await waitFor(() => expect(approved).toBe(true));
       if (bindPerson && !acknowledged)
@@ -3575,10 +3894,158 @@ describe('explicit verified-person pairing consent', () => {
       expect(call).toBeDefined();
       expect(call![1]?.method).toBe('POST');
       expect(call![1]?.body).toBe(
-        bindPerson ? JSON.stringify({ bindVerifiedIdentity: true }) : undefined,
+        JSON.stringify({
+          ...(bindPerson ? { bindVerifiedIdentity: true } : {}),
+          matchNumber: MATCH_NUMBER,
+        }),
       );
     },
   );
+
+  test('names number fields and Approve buttons by device when several requests are listed', async () => {
+    const target = {
+      requestId: 'phone-request',
+      offerId: 'phone-offer',
+      deviceName: 'Phone',
+      status: 'pending',
+      scope: 'orchestration:read',
+      expiresAt: Date.now() + 60_000,
+    };
+    const other = {
+      ...target,
+      requestId: 'laptop-request',
+      offerId: 'laptop-offer',
+      deviceName: 'Laptop',
+    };
+    const request = vi.fn<typeof fetch>(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/pairing/requests')
+        return response({ requests: [target, other] });
+      if (path === '/api/pairing/devices') return response({ devices: [] });
+      if (path === '/api/pairing/requests/laptop-request/confirm')
+        return response({ ...other, status: 'confirmed' });
+      return response({ error: 'unexpected' }, 500);
+    });
+    render(
+      <HostDevicePairingPanel
+        apiBase="https://station.example.test"
+        publicEndpoint="https://station.example.test"
+        getCredential={() => 'operator-credential'}
+        request={request}
+        onCancel={vi.fn()}
+      />,
+    );
+    const laptop = await screen.findByRole('textbox', {
+      name: 'Number shown on the device for Laptop',
+    });
+    const phone = screen.getByRole('textbox', {
+      name: 'Number shown on the device for Phone',
+    });
+    for (const input of [laptop, phone]) {
+      expect((input as HTMLInputElement).labels?.[0]?.textContent).toBe(
+        'Number shown on the device',
+      );
+    }
+    fireEvent.change(laptop, { target: { value: MATCH_NUMBER } });
+    expect((phone as HTMLInputElement).value).toBe('');
+    expect(
+      screen.getByRole('button', { name: 'Approve Phone' }).textContent,
+    ).toBe('Approve');
+    const approveLaptop = screen.getByRole('button', {
+      name: 'Approve Laptop',
+    });
+    expect(approveLaptop.textContent).toBe('Approve');
+    fireEvent.click(approveLaptop);
+    await waitFor(() =>
+      expect(
+        request.mock.calls
+          .filter(([, init]) => init?.method === 'POST')
+          .map(([url, init]) => [new URL(String(url)).pathname, init?.body]),
+      ).toEqual([
+        [
+          '/api/pairing/requests/laptop-request/confirm',
+          JSON.stringify({ matchNumber: MATCH_NUMBER }),
+        ],
+      ]),
+    );
+  });
+
+  test('focused account review offers only the requested browser and posts its exact request', async () => {
+    const base = 'https://station.example.test';
+    const target = {
+      requestId: 'selected',
+      offerId: 'selected-offer',
+      deviceName: 'Selected browser',
+      status: 'pending',
+      source: 'same-origin',
+      scope: 'orchestration:read',
+      requireAccountBinding: true,
+      numberEntry: 'passkey-page',
+      accountCandidate: {
+        issuer: 'https://accounts.example.test',
+        subject: 'account-123',
+        displayName: 'Fixture account',
+      },
+      expiresAt: Date.now() + 60_000,
+    };
+    const other = {
+      ...target,
+      requestId: 'other',
+      offerId: 'other-offer',
+      deviceName: 'Another browser',
+    };
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const reviewPath = '/api/pairing/requests/selected/account-consent';
+    const request = vi.fn<typeof fetch>(async (input) => {
+      switch (new URL(String(input)).pathname) {
+        case '/api/pairing/requests':
+          return response({ requests: [other, target] });
+        case '/api/pairing/devices':
+          return response({ devices: [] });
+        case reviewPath:
+          return response(
+            {
+              status: 'step_up_required',
+              transaction: {
+                id: 'review',
+                reviewUrl: 'https://station.example.test:8443/consent/review',
+                expiresAt: Date.now() + 60_000,
+              },
+            },
+            202,
+          );
+        default:
+          return response({ error: 'unexpected' }, 500);
+      }
+    });
+    render(
+      <HostDevicePairingPanel
+        apiBase={base}
+        publicEndpoint={base}
+        getCredential={() => undefined}
+        request={request}
+        onCancel={vi.fn()}
+        focusRequestId={target.requestId}
+      />,
+    );
+    await screen.findByText(target.deviceName, { exact: true });
+    expect(screen.queryByText(other.deviceName, { exact: true })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Create pairing code' }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('radio', {
+        name: /Use Fixture account’s Project access/,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('link', { name: 'Review access change' });
+    const decisions = request.mock.calls.filter(
+      ([, init]) => init?.method === 'POST',
+    );
+    expect(decisions).toHaveLength(1);
+    expect(new URL(String(decisions[0]?.[0])).pathname).toBe(reviewPath);
+  });
 
   test('account binding opens the passkey consent review after an explicit choice', async () => {
     const request = {
@@ -3650,8 +4117,12 @@ describe('explicit verified-person pairing consent', () => {
       screen.getByText(/Account provider: https:\/\/accounts\.example\.test/),
     ).toBeTruthy();
     expect(screen.getByText(/Account ID: account-123/)).toBeTruthy();
-    expect((approve as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(approve);
+    const proceed = screen.getByRole('button', { name: 'Continue' });
+    expect((proceed as HTMLButtonElement).disabled).toBe(false);
+    expect(
+      screen.queryByRole('textbox', { name: /Number shown on/ }),
+    ).toBeNull();
+    fireEvent.click(proceed);
     await waitFor(() => expect(requested).toBe(true));
     const call = fetchSpy.mock.calls.find(([input]) =>
       new URL(String(input)).pathname.endsWith(
@@ -3705,8 +4176,11 @@ describe('explicit verified-person pairing consent', () => {
       }),
     );
     expect((approve as HTMLButtonElement).disabled).toBe(false);
+    enterMatchNumber();
     fireEvent.click(approve);
-    await waitFor(() => expect(body).toBeUndefined());
+    await waitFor(() =>
+      expect(body).toBe(JSON.stringify({ matchNumber: MATCH_NUMBER })),
+    );
   });
 
   test('account-binding refusal does not retry as ordinary device approval', async () => {
@@ -3747,7 +4221,7 @@ describe('explicit verified-person pairing consent', () => {
         name: /Use Stale Account’s Project access/,
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(
       await screen.findByText(/Identity binding is no longer available/),
     ).toBeTruthy();
@@ -3796,7 +4270,7 @@ describe('explicit verified-person pairing consent', () => {
       await screen.findByRole('radio', { name: /Use Member’s Project access/ }),
     );
     expect(screen.queryByText('Limit access')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText(/needs an owner passkey/)).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'enroll an owner passkey' }),
@@ -3847,13 +4321,13 @@ describe('explicit verified-person pairing consent', () => {
     fireEvent.click(
       await screen.findByRole('radio', { name: /Use Member’s Project access/ }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(
       await screen.findByText('STATION_TRUSTED_CONSENT_ORIGIN'),
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'station environment access approve member-no-origin --force --bind-account',
+        'station environment access approve member-no-origin --bind-account',
       ),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Passkey setup' })).toBeTruthy();
@@ -3961,6 +4435,53 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     return { request, created, deleted };
   }
 
+  test.each([
+    ['stable', 'Station', /^station-stable:\/\/pair\?/],
+    ['nightly', 'Station Nightly', /^station-nightly:\/\/pair\?/],
+  ] as const)(
+    'says under the QR code which app it opens, %s, and Change reaches the choice (#6048)',
+    async (channel, appName, link) => {
+      const { request } = quickPairRequest();
+      render(
+        <HostDevicePairingPanel
+          quickPair
+          apiBase="http://127.0.0.1:3774"
+          publicEndpoint="http://127.0.0.1:3774"
+          getCredential={() => 'device'}
+          request={request}
+          onCancel={vi.fn()}
+          initialClientChannel={channel}
+        />,
+      );
+      const qr = await screen.findByTestId('pairing-qr');
+      // The line names the app the link in the QR code opens.
+      expect(qr.getAttribute('data-payload')).toMatch(link);
+      const opens = screen.getByTestId('pairing-qr-opens');
+      expect(opens.textContent).toBe(
+        `Scan it with your phone’s Camera app. Opens ${appName}. Change`,
+      );
+      const more = screen.getByText('More options').closest('details')!;
+      expect(more.open).toBe(false);
+      fireEvent.click(
+        within(opens).getByRole('button', {
+          name: 'Change which app the QR code opens',
+        }),
+      );
+      expect(more.open).toBe(true);
+      const select = screen.getByLabelText(
+        'Pairing client channel',
+      ) as HTMLSelectElement;
+      expect(document.activeElement).toBe(select);
+      // Choosing the other app changes the line and the link together.
+      fireEvent.change(select, {
+        target: { value: channel === 'stable' ? 'nightly' : 'stable' },
+      });
+      expect(screen.getByTestId('pairing-qr-opens').textContent).toContain(
+        channel === 'stable' ? 'Opens Station Nightly.' : 'Opens Station.',
+      );
+    },
+  );
+
   test('opens straight to a pairing code on the best reachable route', async () => {
     const { request, created } = quickPairRequest();
     render(
@@ -3976,7 +4497,7 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     expect(await screen.findByTestId('pairing-qr')).toBeTruthy();
     // The first HTTPS route opens; cleartext LAN and loopback are not offered.
     expect(created).toEqual([
-      { endpoint: 'https://kontour.example.ts.net', approval: 'on-create' },
+      { endpoint: 'https://kontour.example.ts.net', approval: 'on-request' },
     ]);
     expect(screen.getByText('CODE1')).toBeTruthy();
     expect(
@@ -4005,9 +4526,12 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     await screen.findByText('CODE1');
     fireEvent.click(screen.getByRole('radio', { name: /:8443/ }));
     expect(await screen.findByText('CODE2')).toBeTruthy();
-    expect(created.map((offer) => offer.endpoint)).toEqual([
-      'https://kontour.example.ts.net',
-      'https://kontour.example.ts.net:8443',
+    expect(created).toEqual([
+      { endpoint: 'https://kontour.example.ts.net', approval: 'on-request' },
+      {
+        endpoint: 'https://kontour.example.ts.net:8443',
+        approval: 'on-request',
+      },
     ]);
     await waitFor(() => expect(deleted).toEqual(['offer-1']));
   });
@@ -4033,15 +4557,52 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
   });
 });
 
+test('Stop waiting preserves a newer request before polling starts', async () => {
+  const endpoint = 'https://station.example.test';
+  mockRequesterFetch().mockResolvedValueOnce(
+    response(
+      {
+        environmentId: 'environment-direct',
+        offerId: 'offer-direct',
+        proof: 'proof-direct',
+        requestId: 'request-direct',
+        expiresAt: Date.now() + 60_000,
+      },
+      202,
+    ),
+  );
+  render(
+    <JoinDevicePairingPanel
+      initialMode="direct"
+      directEndpoint={endpoint}
+      directLabel="Kontour"
+      onApprovalPending={(request) => request}
+      onPaired={vi.fn()}
+      onCancel={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+  const stop = await screen.findByRole('button', { name: 'Stop waiting' });
+  const pending = loadPendingExchange(endpoint, 'direct');
+  if (!pending) throw new Error('Expected the direct request to be stored');
+  const approval = () => observePendingPairingApproval(endpoint, Date.now());
+  expect(approval()?.requestId).toBe(pending.requestId);
+
+  savePendingExchange({ ...pending, requestId: 'replacement' });
+  fireEvent.click(stop);
+  expect(approval()?.requestId).toBe('replacement');
+});
+
 test('a pairing code connects, and an approval wait stays in place while the caller owns completion', async () => {
   const now = Date.now();
-  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+  const fetchMock = mockRequesterFetch().mockResolvedValueOnce(
     response({
       requestId: 'request-owned',
       offerId: 'offer-owned',
       deviceName: 'Pixel',
       scope: 'station:interactive',
       createdAt: now,
+      expiresAt: now + 300_000,
       status: 'pending',
     }),
   );
@@ -4077,7 +4638,7 @@ test('a pairing code connects, and an approval wait stays in place while the cal
     });
     // A code is the invitation; only an address-only request asks for access.
     expect(screen.queryByRole('button', { name: 'Request access' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await connectWhenReady();
 
     // In place, naming the Station the caller resolved, with its countdown.
     expect(
@@ -4109,7 +4670,7 @@ test('a pairing code connects, and an approval wait stays in place while the cal
       loadPendingExchange('https://station.example.test', 'code'),
     ).toBeNull();
   } finally {
-    fetchMock.mockRestore();
+    vi.unstubAllGlobals();
     globalThis.localStorage.clear();
   }
 });
@@ -4194,7 +4755,7 @@ describe('pairing by code without a camera', () => {
     const address = screen.getByLabelText('Station server address');
     expect(document.activeElement).toBe(address);
     expect(screen.getByLabelText('Pairing code')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
     expect(screen.queryByText(/Camera error/)).toBeNull();
     // Say why scanning is missing, as a note rather than an error.
     const reason = screen.getByText(
@@ -4211,7 +4772,7 @@ describe('pairing by code without a camera', () => {
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
     expect(screen.getByLabelText('Pairing code')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
     expect(screen.queryByText(/Camera scanning requires/)).toBeNull();
   });
 
@@ -4236,13 +4797,13 @@ describe('pairing by code without a camera', () => {
     await waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
     expect(
       screen
-        .getByRole('button', { name: 'Scan code' })
+        .getByRole('button', { name: 'Scan a QR code' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(document.querySelector('video')).toBeTruthy();
   });
 
-  test('falls back to code entry, silently, when capture finds no camera (NotFoundError, as Chrome and Firefox report it)', async () => {
+  test('falls back to code entry, with focus on the code and a polite status, when capture finds no camera (NotFoundError, as Chrome and Firefox report it)', async () => {
     installCamera({
       getUserMedia: vi.fn(async () => {
         throw Object.assign(new Error('Requested device not found'), {
@@ -4252,11 +4813,16 @@ describe('pairing by code without a camera', () => {
     });
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    const address = await screen.findByLabelText('Station server address');
+    const code = await screen.findByLabelText('Pairing code');
     // The field renders one commit before the effect that focuses it.
-    await waitFor(() => expect(document.activeElement).toBe(address));
+    await waitFor(() => expect(document.activeElement).toBe(code));
+    expect(
+      screen.getByRole('status', {
+        name: '',
+      }).textContent,
+    ).toBe('No camera here. Type the code instead.');
     expect(screen.queryByText(/not found|Camera error/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
     // The camera API exists, so no secure-connection reason is given.
     expect(screen.queryByText(/Camera scanning requires/)).toBeNull();
   });
@@ -4272,11 +4838,11 @@ describe('pairing by code without a camera', () => {
     });
     render(<JoinDevicePairingPanel onPaired={vi.fn()} onCancel={vi.fn()} />);
 
-    const address = await screen.findByLabelText('Station server address');
+    const code = await screen.findByLabelText('Pairing code');
     // The field renders one commit before the effect that focuses it.
-    await waitFor(() => expect(document.activeElement).toBe(address));
+    await waitFor(() => expect(document.activeElement).toBe(code));
     expect(screen.queryByText(/Not supported/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Scan code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
   });
 
   test('a code-entry panel keeps offering the scanner when the device list is empty', async () => {
@@ -4293,7 +4859,7 @@ describe('pairing by code without a camera', () => {
     await Promise.resolve();
 
     expect(enumerateDevices).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByLabelText('Station server address'),
@@ -4307,7 +4873,7 @@ describe('pairing by code without a camera', () => {
 
     expect(
       screen
-        .getByRole('button', { name: 'Scan code' })
+        .getByRole('button', { name: 'Scan a QR code' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     await waitFor(() => expect(getUserMedia).toHaveBeenCalledOnce());
@@ -4336,7 +4902,7 @@ describe('pairing by code without a camera', () => {
       ),
     );
     // The camera exists, so scanning stays on offer and needs no reason.
-    expect(screen.getByRole('button', { name: 'Scan code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
     expect(
       screen.queryByText(/Camera scanning requires HTTPS or localhost\.$/),
     ).toBeNull();

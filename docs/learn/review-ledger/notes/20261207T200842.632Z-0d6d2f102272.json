@@ -1,0 +1,15 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Added ./autopilot subpath export for bounded Autopilot grants; existing exported contract subpaths are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Added ./autopilot subpath export for bounded Autopilot grants; existing exported contract subpaths are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added ./autopilot subpath export for bounded Autopilot grants; existing exported contract subpaths are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Added ./autopilot subpath export for bounded Autopilot grants; existing exported contract subpaths are unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Added ./autopilot subpath export for bounded Autopilot grants; existing exported contract subpaths are unchanged.","inputs":["packages/contracts/package.json#/exports"]}
+  ]
+}

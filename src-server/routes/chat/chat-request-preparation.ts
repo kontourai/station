@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { TurnProvenanceContextInjection } from '@kontourai/station-contracts/turn-provenance-context';
+import type { MemoryBrief } from '../../knowledge-store/memory-brief-provider.js';
 import { currentNativeMemoryHistory } from '../../runtime/conversation/authorized-turn-correlation.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import {
@@ -61,6 +62,12 @@ interface PrepareChatRequestContext {
   capturedWorkspaceRoot?: string;
   /** Test seam; defaults to the shared service. */
   agentPolicyService?: AgentPolicyService;
+  /**
+   * The Agent's own `execution.modelConnectionId`, read by the route from the
+   * spec the runtime agent was built with — never from the request body, so a
+   * caller cannot name a connection the Agent is not bound to.
+   */
+  agentModelConnectionId?: string;
 }
 
 export async function prepareChatRequest(
@@ -78,15 +85,15 @@ export async function prepareChatRequest(
    */
   contextInjection: TurnProvenanceContextInjection;
   /**
-   * Set when a memory brief was added. The caller must report how the turn ended:
+   * Reserved until the stream can recheck the brief before delivery. The caller must report how the turn ended:
    * `delivered` once the agent is invoked with it, `abandoned` otherwise.
    */
-  memoryBriefDelivery?: { delivered(): void; abandoned(): void };
+  memoryBriefDelivery?: MemoryBrief;
 }> {
   const options = { ...context.options };
   let resolvedProviderConn: ProviderConnectionConfig | null = null;
   const contextInjection: TurnProvenanceContextInjection = {};
-  let memoryBriefDelivery: { delivered(): void; abandoned(): void } | undefined;
+  let memoryBriefDelivery: MemoryBrief | undefined;
 
   // Resolve provider-managed bindings even for an already-active Station
   // agent. The route passes the resolved connection and model into
@@ -115,6 +122,7 @@ export async function prepareChatRequest(
         // the no-override path below would pick, instead of the pairing
         // guard's "must be supplied together" rejection.
         allowModelOnlyFallback: true,
+        agentModelConnectionId: context.agentModelConnectionId,
       });
       if (resolved.model) {
         options.model = resolved.model;
@@ -264,16 +272,17 @@ export async function prepareChatRequest(
     try {
       const brief = await context.ctx.memoryBrief(
         context.request,
-        context.memoryBriefSession,
+        context.capturedWorkspaceRoot && context.capturedProject
+          ? {
+              ...context.memoryBriefSession,
+              workspace: {
+                projectSlug: context.capturedProject.slug,
+                cwd: context.capturedWorkspaceRoot,
+              },
+            }
+          : context.memoryBriefSession,
       );
-      if (brief?.text) {
-        ragContext = ragContext ? `${ragContext}\n\n${brief.text}` : brief.text;
-        contextInjection.memoryBrief = {
-          entries: brief.entries,
-          approxTokens: approxInjectedTokens(brief.text),
-        };
-        memoryBriefDelivery = brief;
-      }
+      if (brief?.text) memoryBriefDelivery = brief;
     } catch (err: unknown) {
       context.ctx.logger.debug('Memory brief skipped', {
         error: errorMessage(err),

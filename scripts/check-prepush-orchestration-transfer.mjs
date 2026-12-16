@@ -1,6 +1,8 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { describeMatches } from './lib/change-scope.mjs';
 import { resolveRef } from './lib/git-ref.mjs';
+import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const BASE_REF = process.env.STATION_BASE_REF ?? 'origin/main';
@@ -60,7 +62,7 @@ export function decideOrchestrationTransferScope({ baseSha, changedPaths }) {
 }
 
 /** Includes both sides of a rename: deleting a measured input is still scope. */
-export function changedTransferPathsSince(base, run = execFileSync) {
+export function changedTransferPathsSince(base, run = execFileSyncBounded) {
   const fields = run('git', ['diff', '--name-status', '-z', `${base}...HEAD`], {
     encoding: 'utf8',
     windowsHide: true,
@@ -80,29 +82,36 @@ export function changedTransferPathsSince(base, run = execFileSync) {
 export function runOrchestrationTransferGate(spawn = spawnSync) {
   const result = spawn(
     process.execPath,
-    ['scripts/orchestration-transfer-gate.mjs'],
+    ['scripts/orchestration-transfer-gate.mjs', '--pre-push-verdict'],
     {
       stdio: 'inherit',
       windowsHide: true,
     },
   );
   if (result.error) throw result.error;
-  return result.status ?? 1;
+  if (result.status === null)
+    throw new Error(
+      `Orchestration transfer did not complete: ${result.signal ?? 'missing exit status'}`,
+    );
+  return result.status;
 }
 
-function main() {
+async function main() {
   const baseSha = resolveRef(BASE_REF);
   const decision = decideOrchestrationTransferScope({
     baseSha,
-    changedPaths: baseSha ? changedTransferPathsSince(BASE_REF) : [],
+    changedPaths: baseSha ? changedTransferPathsSince(baseSha) : [],
   });
   if (!decision.run) {
     console.log(`Orchestration transfer: skipped — ${decision.reason}.`);
     return;
   }
   console.log(`Orchestration transfer: required — ${decision.reason}.`);
-  const status = runOrchestrationTransferGate();
-  if (status !== 0) process.exitCode = status;
+  if (!(await holdHeavyCheckSlotForProcess('pre-push:transfer-budgets'))) {
+    process.exitCode = 1;
+    return;
+  }
+  process.exitCode = runOrchestrationTransferGate();
 }
 
-if (invokedDirectly(import.meta.url)) main();
+if (invokedDirectly(import.meta.url)) await main();

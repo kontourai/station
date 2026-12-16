@@ -1,0 +1,7 @@
+{
+  "revision": "3a276e19e85d6d2309114a59a09e672f1f7b86a6",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Searched the citing pages for claims about how a turned-off engine reads on its page (models, accounts, sign-in profiles, the sign-in panel, the optional sign-in row, the catalogue reason) and for Refresh models; none contradicts the change: a turned-off engine says it is off instead of reading as unanswered, and the connections guide states the words.","inputs":["src-server/providers/auth/cli-auth.ts"]}
+  ]
+}

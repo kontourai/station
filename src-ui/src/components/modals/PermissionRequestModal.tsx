@@ -79,7 +79,7 @@ export function PermissionRequestModal({
       <p
         style={{
           margin: '0 0 1rem',
-          fontSize: '13px',
+          fontSize: 'var(--st-body)',
           color: 'var(--text-secondary)',
         }}
       >
@@ -116,7 +116,7 @@ export function PermissionRequestModal({
             >
               <span
                 style={{
-                  fontSize: '10px',
+                  fontSize: 'var(--st-label)',
                   fontWeight: 600,
                   padding: '2px 6px',
                   borderRadius: 4,
@@ -130,10 +130,15 @@ export function PermissionRequestModal({
                 {style.label}
               </span>
               <div>
-                <div style={{ fontSize: '13px', fontWeight: 500 }}>
+                <div style={{ fontSize: 'var(--st-body)', fontWeight: 500 }}>
                   {p.permission}
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                <div
+                  style={{
+                    fontSize: 'var(--st-label)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
                   {describePermission(p.permission)}
                 </div>
               </div>
@@ -150,7 +155,7 @@ export function PermissionRequestModal({
             borderRadius: 8,
             background: 'var(--error-bg)',
             border: '1px solid var(--error-border)',
-            fontSize: '12px',
+            fontSize: 'var(--st-meta)',
             color: 'var(--error-text)',
           }}
         >

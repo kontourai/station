@@ -1,0 +1,13 @@
+{
+  "revision": "3b8edc141c3b1ef3c603c06459a91c6b3cbcac0a",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Checked the shortened gate summary against ui-css-slop and component-style hygiene. The CSS command caps the four kinds. The component command still reports literal-style advice and rejects alert rows with buttons. The verification policy command passed the instruction byte budget.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the instruction-budget edit against the CSS gate, the tracked baseline and the duplicate-free authoring guidance. The shortened rule keeps the same commands and behavior, and the contributor plan gives the detailed spacing scope and Compact type threshold.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the instruction-budget edit against the CSS gate, the tracked baseline and the duplicate-free authoring guidance. The shortened rule keeps the same commands and behavior, and the contributor plan gives the detailed spacing scope and Compact type threshold.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked the instruction-budget edit against the CSS gate, the tracked baseline and the duplicate-free authoring guidance. The shortened rule keeps the same commands and behavior, and the contributor plan gives the detailed spacing scope and Compact type threshold.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

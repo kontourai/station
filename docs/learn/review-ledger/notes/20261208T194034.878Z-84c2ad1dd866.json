@@ -1,0 +1,11 @@
+{
+  "revision": "8c376f1b83c160b09d3f0d7aa18cd0063b642ca2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the required Chat pane and cold-link fixture. The new test helper tracks browser history positions while the app still owns the route and open behavior. Focused baseline, injected wrong entry, and restored traversal prove the same pane and navigation contracts.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Rechecked the required Chat pane and cold-link fixture. The new test helper tracks browser history positions while the app still owns the route and open behavior. Focused baseline, injected wrong entry, and restored traversal prove the same pane and navigation contracts.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Rechecked the required Chat pane and cold-link fixture. The new test helper tracks browser history positions while the app still owns the route and open behavior. Focused baseline, injected wrong entry, and restored traversal prove the same pane and navigation contracts.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

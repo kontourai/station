@@ -36,6 +36,12 @@ import {
 import { deploymentAccountPrincipal } from '../../services/identity/deployment-authentication-service.js';
 import { PrincipalUnresolvedError } from '../../services/identity/principal-resolver.js';
 
+const admittedAccountBoundRequests = new WeakSet<Request>();
+
+export function isAdmittedAccountBoundRequest(request: Request): boolean {
+  return admittedAccountBoundRequests.has(request);
+}
+
 export function accountBoundProjectRouteMayPass(
   method: string,
   path: string,
@@ -112,6 +118,26 @@ export function isTaskRoomHttpLeaf(method: string, path: string): boolean {
   return (
     method === 'POST' &&
     /^\/api\/tasks\/[^/]+\/room\/(?:messages|live|edit-plan)$/.test(path)
+  );
+}
+
+// Unlike discussion, shared compute always requires the direct account
+// session. Do not include these paths in the Device-only observation exception.
+function sharedTaskAgentLeaf(method: string, path: string): boolean {
+  if (
+    (method === 'GET' || method === 'POST') &&
+    /^\/api\/tasks\/[^/]+\/room\/agent-decisions\/shared$/.test(path)
+  )
+    return true;
+  if (method === 'GET')
+    return /^\/api\/tasks\/[^/]+\/room\/(?:agent-requests\/shared(?:-capabilities)?|agent-results\/(?:shared|[^/]+\/[^/]+))$/.test(
+      path,
+    );
+  if (method === 'POST')
+    return /^\/api\/tasks\/[^/]+\/room\/agent-requests\/shared$/.test(path);
+  return (
+    method === 'DELETE' &&
+    /^\/api\/tasks\/[^/]+\/room\/agent-requests\/shared\/[^/]+$/.test(path)
   );
 }
 
@@ -531,6 +557,10 @@ export function installAccountBoundDeviceGate(
         (getRuntimeNativeDeviceProofPrincipal(c.req.raw) &&
           isRelayManagementHttpLeaf({ method, path })) ||
         path === '/api/projects' ||
+        (method === 'GET' &&
+          /^\/api\/projects\/[^/]+\/learning\/published\/lessons$/.test(
+            path,
+          )) ||
         /^\/api\/projects\/[^/]+$/.test(path) ||
         /^\/api\/projects\/[^/]+\/shared-work(?:\/[^/]+\/(?:history|document|publication))?$/.test(
           path,
@@ -540,6 +570,7 @@ export function installAccountBoundDeviceGate(
         isAccountBoundLayoutLeaf(path, method) ||
         isTaskRelationshipHttpLeaf(method, path) ||
         isTaskRoomHttpLeaf(method, path) ||
+        sharedTaskAgentLeaf(method, path) ||
         isAccountBoundOwnTokenLeaf(path, method) ||
         isAccountBoundPersonNotificationLeaf(path, method) ||
         (path === '/api/me/preferences' &&
@@ -570,6 +601,7 @@ export function installAccountBoundDeviceGate(
           403,
         );
       }
+      admittedAccountBoundRequests.add(c.req.raw);
     }
     await next();
   });

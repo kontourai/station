@@ -52,6 +52,41 @@ test('a completion outside loaded history uses the shared subagent disclosure wi
   expect(screen.getByText('Via Build Station')).toBeTruthy();
 });
 
+test.each([
+  ['failed', 'Task failed', 'failed'],
+  ['completed', 'Task finished', 'done'],
+  ['interrupted', 'Task interrupted', 'attention'],
+] as const)(
+  'renders the %s outcome and mark on a legacy background notice',
+  async (status, label, kind) => {
+    render(
+      <EphemeralMessage
+        msg={{
+          content: label,
+          backgroundTaskNotice: {
+            status,
+            title: 'Check the build',
+            summary: 'Read the build log.',
+          },
+        }}
+        idx={0}
+        fontSize={14}
+        isRemoving={false}
+        onDismiss={vi.fn()}
+      />,
+    );
+    const card = await screen.findByTestId('background-task-notice');
+    expect(card.textContent).toContain(label);
+    expect(
+      card
+        .querySelector('.task-notice__glyph [data-kind]')
+        ?.getAttribute('data-kind'),
+    ).toBe(kind);
+    expect(card.textContent).toContain('Check the build');
+    expect(card.textContent).toContain('Read the build log.');
+  },
+);
+
 // The HTML branch renders through a code-split sanitizer so DOMPurify stays out
 // of the first-paint bundle. These pin what the split must preserve: the markup
 // still arrives, and it still arrives sanitized.
@@ -215,7 +250,7 @@ describe('EphemeralMessage full-access refusal', () => {
             scope: 'approval:full-access',
             uiSteps: [
               "Open the Station desktop app on the Station's host.",
-              'Select the Station name (top right), then Paired devices.',
+              'Open Station › Devices with access.',
               'Select the device by its name, then Change access.',
               'Turn on Skip approval prompts, then Apply.',
             ],
@@ -259,7 +294,7 @@ describe('EphemeralMessage full-access refusal', () => {
       [...card.querySelectorAll('ol li')].map((item) => item.textContent),
     ).toEqual([
       "Open the Station desktop app on the Station's host.",
-      'Select the Station name (top right), then Paired devices.',
+      'Open Station › Devices with access.',
       'Select the device by its name, then Change access.',
       'Turn on Skip approval prompts, then Apply.',
     ]);

@@ -5,6 +5,8 @@ import type { EngineConnectionId, EngineId } from './agent-identity.js';
 export interface HostResourceSnapshot {
   sampledAt: number;
   memory: { totalBytes: number; freeBytes: number };
+  /** Station home volume, available to the process. Omitted when unknown. */
+  storage?: { totalBytes: number; availableBytes: number };
   process: {
     pid: number;
     uptimeSeconds: number;
@@ -37,8 +39,11 @@ export interface ExternalEngineReadinessProjection {
     /** A catalogue Engine whose command was not found on the host. */
     | 'not_installed';
   /**
-   * How to install it on the host's platform. Present only on a
-   * `not_installed` row whose catalogue entry carries a recipe.
+   * How to install it on the host's platform. Present on a `not_installed`
+   * catalogue row whose entry carries a recipe, and on a Claude Code or Codex
+   * row (reason `missing_prerequisites`) whose program a completed lookup found
+   * missing (not one that failed to look, is turned off, that is there but did
+   * not pass its version check, or that the managed policy does not allow).
    */
   install?: ACPEngineInstallRecipe;
 }
@@ -71,6 +76,12 @@ export interface DevicePresentation {
   deviceClass: DeviceClass;
   /** What the host machine calls itself. Never guessed from the request. */
   hostName: string;
+  /**
+   * What this Station is called: the name its operator saved, else
+   * `hostName`. One name for every device. Absent from an older server, which
+   * has only `hostName`.
+   */
+  stationName?: string;
 }
 
 /** Last measured CLI presence, separate from permission to launch an engine. */
@@ -332,7 +343,11 @@ export interface ServerUpdateRunningTurns {
 
 /** Disclosure from this home, not a certificate of transferred execution authority. */
 export type HomeRecoveryDisclosure =
-  | { kind: 'not-restored' | 'unavailable' }
+  | { kind: 'not-restored' }
+  | {
+      kind: 'unavailable';
+      reason?: 'unsafe-record' | 'invalid-record' | 'read-failed';
+    }
   | {
       kind: 'recovered-from-copy';
       recoveryId: string;

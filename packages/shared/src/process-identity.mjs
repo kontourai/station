@@ -976,6 +976,7 @@ export function resolveOwnProcessIdentity(pid, dependencies = {}) {
     if (remainingMs <= 0) break;
     const step = schedule.attempts[attempt];
     const scheduledTimeoutMs = dependencies.timeoutMs ?? step.timeoutMs;
+    dependencies.onAttempt?.(attempt + 1);
     const probe = probeExactProcessIdentityOnce(pid, {
       ...dependencies,
       windowsShell: step.windowsShell,

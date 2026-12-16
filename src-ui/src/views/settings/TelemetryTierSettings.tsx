@@ -22,6 +22,7 @@ import {
 } from '../../components/UsageSharingChoices';
 import { telemetryPublisherLabel } from '../../hooks/useTelemetryStatus';
 import type { AppConfig } from '../../types';
+import { InstallationAnalytics } from './InstallationAnalytics';
 import { SettingsPageRow } from './SettingsPageRow';
 import { settingsRow } from './settings-catalog';
 import { TelemetryOutbox } from './TelemetryOutbox';
@@ -89,6 +90,9 @@ export function TelemetryTierSettings({
             {managedDenial}
           </PageCallout>
         </section>
+        {publishers?.kontour?.installationManagement && (
+          <InstallationAnalytics />
+        )}
         {advancedContent && (
           <details className="telemetry-advanced">
             <summary>Advanced</summary>
@@ -146,6 +150,12 @@ export function TelemetryTierSettings({
       className="telemetry-sharing"
     >
       <section aria-label="Usage sharing choices">
+        {publishers?.kontour?.installationManagement === 'active' && (
+          <p>
+            Linked installation reports are on for Kontour. Manage them in
+            Advanced.
+          </p>
+        )}
         <UsageSharingChoices
           value={primaryChoice}
           confirmPreselectedLite={!choices?.kontour || !choices?.operator}
@@ -205,7 +215,7 @@ export function TelemetryTierSettings({
             role="alert"
             ariaLabel="Sharing status error"
           >
-            Sharing status could not be loaded. Detailed sharing is unavailable
+            Couldn't load the sharing status. Detailed sharing is unavailable
             until it loads.
           </PageCallout>
         )}
@@ -213,6 +223,9 @@ export function TelemetryTierSettings({
       <details className="telemetry-advanced">
         <summary>Advanced</summary>
         <section aria-label="Advanced sharing controls">
+          {publishers?.kontour?.installationManagement && (
+            <InstallationAnalytics />
+          )}
           {(
             [
               ...new Set([

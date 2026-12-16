@@ -1,0 +1,11 @@
+{
+  "revision": "f550a504c726a5ce32220e925f5cc772e434b226",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked: the only change to tests/screenshots.spec.ts is the mobile-home screen's above-the-dock assertion (it drags the route scroller to its end instead of scrollIntoView on the Next steps row). The page makes no claim about that screen, its dock check or scrolling; it is unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked: the only change to tests/screenshots.spec.ts is the mobile-home screen's above-the-dock assertion. The guide's claims about targeted capture, volatile-chrome hiding, mocked endpoints and the screenshot project are unaffected; it says nothing about this assertion.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked: the only change to tests/screenshots.spec.ts is the mobile-home screen's above-the-dock assertion. The page's claim about the gallery's usage-sharing scenes (desktop and 390px, DNT, endpoint and light variants) is about other screens and is unaffected.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

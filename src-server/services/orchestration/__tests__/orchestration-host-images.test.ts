@@ -37,6 +37,11 @@ import { EventStore } from '../event-store.js';
 import { hostImageAgentInstruction } from '../host-image-turn-capture.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:os')>();
+  return { ...actual, homedir: vi.fn(actual.homedir) };
+});
+
 /**
  * chat-host-images through the real service and store: a settled reply's
  * host image becomes a blob bound to its own thread, the attachment route
@@ -146,6 +151,10 @@ describe('chat-host-images through OrchestrationService', () => {
 
   beforeEach(() => {
     base = realpathSync(makeTempDir('orchestration-host-images-'));
+    // A checkout can be under a hidden directory in the real user's home.
+    const userHome = join(base, 'user-home');
+    mkdirSync(userHome);
+    vi.mocked(homedir).mockReturnValue(userHome);
     workspace = join(base, 'workspace');
     mkdirSync(workspace);
     writeFileSync(join(workspace, 'comparison.png'), FIXTURE);
@@ -172,6 +181,7 @@ describe('chat-host-images through OrchestrationService', () => {
   });
 
   afterEach(async () => {
+    vi.mocked(homedir).mockReset();
     await service.shutdown();
     store.close();
     receiptBus.resetForTest();
@@ -308,9 +318,13 @@ describe('chat-host-images through OrchestrationService', () => {
         writeFileSync(saved, FIXTURE);
         return `![shot](${saved})`;
       });
-      expect(adapter.turns[0].ambientContext).toContain(
-        hostImageAgentInstruction({ workingFolder: true, tmpdir: true }),
-      );
+      const line = adapter.turns[0].ambientContext
+        ?.split('\n')
+        .find((text) => text.includes('Station chat images'));
+      expect(line).toContain('![alt](/absolute/path)');
+      expect(line).toContain('PNG/JPEG/GIF/WebP');
+      expect(line).toContain('512 KiB');
+      expect(line).toContain('only in the working directory or $TMPDIR');
       const stored = store.latestEventByMethod(
         'thread-tmp',
         'content.host-images',
@@ -483,15 +497,15 @@ describe('chat-host-images through OrchestrationService', () => {
     const capture = service['hostImages'] as unknown as {
       deps: { hooks?: unknown };
     };
-    capture.deps.hooks = {
-      beforeOpen: async () => {
-        await previews.setEnabled(CHAT_HOST_IMAGES_PREVIEW_ID, false);
-      },
-    };
+    const beforeOpen = vi.fn(async () => {
+      await previews.setEnabled(CHAT_HOST_IMAGES_PREVIEW_ID, false);
+    });
+    capture.deps.hooks = { beforeOpen };
     await replyTurn(
       'thread-toggle',
       `![sizing](${join(workspace, 'comparison.png')})`,
     );
+    expect(beforeOpen).toHaveBeenCalledOnce();
     expect(
       store.latestEventByMethod('thread-toggle', 'content.host-images'),
     ).toBeUndefined();

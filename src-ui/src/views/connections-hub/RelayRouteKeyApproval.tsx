@@ -389,273 +389,289 @@ export function RelayRouteKeyApproval({
           </span>
         )}
       </div>
-      {canPrepareSurface && !candidate && !surfaceMatchesRoute && (
-        <div className="relay-route-key-approval__prepare">
-          <p className="connections-computers__note">
-            Send setup info to the owner for approval.
-          </p>
-          <Button
-            variant="primary"
-            disabled={busy}
-            pending={prepare.isPending}
-            pendingLabel="Preparing…"
-            onClick={() => void prepare.mutateAsync().catch(() => undefined)}
-          >
-            Share setup info
-          </Button>
-          {status === 'approved' && rotationReview && (
-            <Button
-              variant="danger-outline"
-              disabled={cancel.isPending}
-              onClick={cancelKeyReview}
+      {/* One step at a time: with a candidate to confirm, Confirm Station is
+          the view's one primary; before that, Share setup info is. */}
+      {candidate ? (
+        <>
+          {candidate && candidateMatchesRoute && (
+            <section
+              className="relay-route-key-approval__candidate"
+              aria-label="Candidate from native verification"
             >
-              Cancel key review
-            </Button>
-          )}
-        </div>
-      )}
-      {canPrepareSurface && !candidate && surfaceMatchesRoute && surface && (
-        <section
-          className="relay-route-key-approval__surface"
-          aria-label="Public install proof metadata"
-        >
-          <p>
-            {linkedInvitation
-              ? 'Confirm this Station with its owner.'
-              : 'Send setup info to the owner for approval.'}
-          </p>
-          <details>
-            <summary>Setup info</summary>
-            <dl>
-              <div>
-                <dt>App</dt>
-                <dd>{surface.appIdentifier}</dd>
-              </div>
-              <div>
-                <dt>Channel</dt>
-                <dd>{surface.channel}</dd>
-              </div>
-              <div>
-                <dt>Client instance</dt>
-                <dd>{surface.clientInstanceId}</dd>
-              </div>
-              <div>
-                <dt>Key thumbprint</dt>
-                <dd>
-                  <code>{surface.keyThumbprint}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Public key</dt>
-                <dd>
-                  <code className="relay-route-trust-approval__key-id">
-                    {JSON.stringify(surface.publicKey)}
-                  </code>
-                </dd>
-              </div>
-            </dl>
-          </details>
-          {!linkedInvitation && (
-            <Button
-              variant="primary"
-              onClick={() => void copySurfaceMetadata()}
-            >
-              Copy setup info
-            </Button>
-          )}
-          {!linkedInvitation && (
-            <details>
-              <summary>Advanced: paste a setup invitation</summary>
-              <label className="editor-field" htmlFor={`${id}-invitation`}>
-                <span className="editor-label">
-                  One-time Station invitation
-                </span>
+              <p>Get the code and key ID from the owner outside this app.</p>
+              {candidate.expiresAt <= Date.now() && (
+                <p role="status">
+                  This check expired. Open a new invitation from the owner.
+                </p>
+              )}
+
+              <label className="editor-field" htmlFor={`${id}-code`}>
+                <span className="editor-label">Owner’s code</span>
                 <input
-                  id={`${id}-invitation`}
+                  id={`${id}-code`}
                   className="editor-input"
-                  type="password"
-                  value={invitation}
-                  autoComplete="off"
+                  value={confirmationCode}
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={(event) => setConfirmationCode(event.target.value)}
+                />
+              </label>
+              <label className="editor-field" htmlFor={`${id}-key-id`}>
+                <span className="editor-label">Owner’s key ID</span>
+                <input
+                  id={`${id}-key-id`}
+                  className="editor-input"
+                  value={approvalKeyId}
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="Paste the one-time v2 invitation JSON"
-                  onChange={(event) => setInvitation(event.target.value)}
-                  onPaste={(event) => {
-                    const text =
-                      event.clipboardData.getData('text/plain') ||
-                      event.clipboardData.getData('text');
-                    if (!text) return;
-                    event.preventDefault();
-                    setInvitation(text.replace(/\r\n?|\n/gu, ''));
-                  }}
+                  onChange={(event) => setApprovalKeyId(event.target.value)}
                 />
               </label>
-            </details>
+              <label className="relay-route-key-approval__attestation">
+                <input
+                  type="checkbox"
+                  checked={separateChannelConfirmed}
+                  onChange={(event) =>
+                    setSeparateChannelConfirmed(event.target.checked)
+                  }
+                />
+                <span>I checked both values with the owner.</span>
+              </label>
+              <Button
+                variant="primary"
+                disabled={!canApprove || busy}
+                pending={approve.isPending}
+                pendingLabel="Approving…"
+                onClick={() => {
+                  const normalizedCode =
+                    normalizeConfirmationCode(confirmationCode);
+                  if (!candidate || !normalizedCode) return;
+                  void approve
+                    .mutateAsync({
+                      candidate,
+                      normalizedCode,
+                      fullKeyId: approvalKeyId.trim(),
+                    })
+                    .catch(() => undefined);
+                }}
+              >
+                Confirm Station
+              </Button>
+              <Button
+                variant="danger-outline"
+                disabled={busy}
+                onClick={() => void cancel.mutateAsync().catch(() => undefined)}
+              >
+                Cancel confirmation
+              </Button>
+              <details>
+                <summary>Station identity details</summary>
+                <div className="native-relay-setup__code">
+                  {groupedConfirmationCode(
+                    normalizeConfirmationCode(candidate.confirmationCode) ??
+                      candidate.confirmationCode,
+                  )}
+                </div>
+                <div className="native-relay-setup__comparison-key">
+                  <span>Station key ID</span>
+                  <code>{candidate.keyId}</code>
+                </div>
+                <dl>
+                  <div>
+                    <dt>Saved route</dt>
+                    <dd>
+                      {candidate.profileName} · {candidate.brokerOrigin}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Station ID</dt>
+                    <dd>{candidate.stationId}</dd>
+                  </div>
+                  <div>
+                    <dt>Enrollment ID</dt>
+                    <dd>{candidate.enrollmentId}</dd>
+                  </div>
+                  <div>
+                    <dt>Generation</dt>
+                    <dd>{candidate.generation}</dd>
+                  </div>
+                  <div>
+                    <dt>Expires</dt>
+                    <dd>{formatDateTime(candidate.expiresAt)}</dd>
+                  </div>
+                </dl>
+              </details>
+            </section>
           )}
-          <Button
-            disabled={
-              (!linkedInvitation && !invitation.trim()) ||
-              busy ||
-              Boolean(
-                linkedInvitation && linkedInvitation.expiresAt <= Date.now(),
-              )
-            }
-            pending={begin.isPending}
-            onClick={() => {
-              const attemptId = ++activeAttemptId.current;
-              const oneTimeInvitation = invitation;
-              setInvitation('');
-              invitationAttempt.current = {
-                id: attemptId,
-                json: oneTimeInvitation,
-              };
-              hasPendingSession.current = true;
-              void begin.mutateAsync(attemptId).catch(() => undefined);
-            }}
-          >
-            Check this Station
-          </Button>
-          {begin.isPending && (
-            <Button
-              variant="danger-outline"
-              onClick={() => {
-                if (rotationReview) cancelKeyReview();
-                else void cancel.mutateAsync().catch(() => undefined);
-              }}
-            >
-              Cancel key discovery
-            </Button>
-          )}
-          {status === 'approved' && rotationReview && !begin.isPending && (
-            <Button
-              variant="danger-outline"
-              disabled={cancel.isPending}
-              onClick={cancelKeyReview}
-            >
-              Cancel key review
-            </Button>
-          )}
-        </section>
-      )}
-
-      {candidate && candidateMatchesRoute && (
-        <section
-          className="relay-route-key-approval__candidate"
-          aria-label="Candidate from native verification"
-        >
-          <p>Get the code and key ID from the owner outside this app.</p>
-          {candidate.expiresAt <= Date.now() && (
-            <p role="status">
-              This check expired. Open a new invitation from the owner.
+          {candidate && !candidateMatchesRoute && (
+            <p className="connections-computers__alert" role="alert">
+              This confirmation belongs to another Station. Ask the owner for a
+              matching link.
             </p>
           )}
-
-          <label className="editor-field" htmlFor={`${id}-code`}>
-            <span className="editor-label">Owner’s code</span>
-            <input
-              id={`${id}-code`}
-              className="editor-input"
-              value={confirmationCode}
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              onChange={(event) => setConfirmationCode(event.target.value)}
-            />
-          </label>
-          <label className="editor-field" htmlFor={`${id}-key-id`}>
-            <span className="editor-label">Owner’s key ID</span>
-            <input
-              id={`${id}-key-id`}
-              className="editor-input"
-              value={approvalKeyId}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              onChange={(event) => setApprovalKeyId(event.target.value)}
-            />
-          </label>
-          <label className="relay-route-key-approval__attestation">
-            <input
-              type="checkbox"
-              checked={separateChannelConfirmed}
-              onChange={(event) =>
-                setSeparateChannelConfirmed(event.target.checked)
-              }
-            />
-            <span>I checked both values with the owner.</span>
-          </label>
-          <Button
-            variant="primary"
-            disabled={!canApprove || busy}
-            pending={approve.isPending}
-            pendingLabel="Approving…"
-            onClick={() => {
-              const normalizedCode =
-                normalizeConfirmationCode(confirmationCode);
-              if (!candidate || !normalizedCode) return;
-              void approve
-                .mutateAsync({
-                  candidate,
-                  normalizedCode,
-                  fullKeyId: approvalKeyId.trim(),
-                })
-                .catch(() => undefined);
-            }}
-          >
-            Confirm Station
-          </Button>
-          <Button
-            variant="danger-outline"
-            disabled={busy}
-            onClick={() => void cancel.mutateAsync().catch(() => undefined)}
-          >
-            Cancel confirmation
-          </Button>
-          <details>
-            <summary>Station identity details</summary>
-            <div className="native-relay-setup__code">
-              {groupedConfirmationCode(
-                normalizeConfirmationCode(candidate.confirmationCode) ??
-                  candidate.confirmationCode,
+        </>
+      ) : (
+        <>
+          {canPrepareSurface && !candidate && !surfaceMatchesRoute && (
+            <div className="relay-route-key-approval__prepare">
+              <p className="connections-computers__note">
+                Send setup info to the owner for approval.
+              </p>
+              <Button
+                variant="primary"
+                disabled={busy}
+                pending={prepare.isPending}
+                pendingLabel="Preparing…"
+                onClick={() =>
+                  void prepare.mutateAsync().catch(() => undefined)
+                }
+              >
+                Share setup info
+              </Button>
+              {status === 'approved' && rotationReview && (
+                <Button
+                  variant="danger-outline"
+                  disabled={cancel.isPending}
+                  onClick={cancelKeyReview}
+                >
+                  Cancel key review
+                </Button>
               )}
             </div>
-            <div className="native-relay-setup__comparison-key">
-              <span>Station key ID</span>
-              <code>{candidate.keyId}</code>
-            </div>
-            <dl>
-              <div>
-                <dt>Saved route</dt>
-                <dd>
-                  {candidate.profileName} · {candidate.brokerOrigin}
-                </dd>
-              </div>
-              <div>
-                <dt>Station ID</dt>
-                <dd>{candidate.stationId}</dd>
-              </div>
-              <div>
-                <dt>Enrollment ID</dt>
-                <dd>{candidate.enrollmentId}</dd>
-              </div>
-              <div>
-                <dt>Generation</dt>
-                <dd>{candidate.generation}</dd>
-              </div>
-              <div>
-                <dt>Expires</dt>
-                <dd>{formatDateTime(candidate.expiresAt)}</dd>
-              </div>
-            </dl>
-          </details>
-        </section>
-      )}
-      {candidate && !candidateMatchesRoute && (
-        <p className="connections-computers__alert" role="alert">
-          This confirmation belongs to another Station. Ask the owner for a
-          matching link.
-        </p>
+          )}
+          {canPrepareSurface &&
+            !candidate &&
+            surfaceMatchesRoute &&
+            surface && (
+              <section
+                className="relay-route-key-approval__surface"
+                aria-label="Public install proof metadata"
+              >
+                <p>
+                  {linkedInvitation
+                    ? 'Confirm this Station with its owner.'
+                    : 'Send setup info to the owner for approval.'}
+                </p>
+                <details>
+                  <summary>Setup info</summary>
+                  <dl>
+                    <div>
+                      <dt>App</dt>
+                      <dd>{surface.appIdentifier}</dd>
+                    </div>
+                    <div>
+                      <dt>Channel</dt>
+                      <dd>{surface.channel}</dd>
+                    </div>
+                    <div>
+                      <dt>Client instance</dt>
+                      <dd>{surface.clientInstanceId}</dd>
+                    </div>
+                    <div>
+                      <dt>Key thumbprint</dt>
+                      <dd>
+                        <code>{surface.keyThumbprint}</code>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Public key</dt>
+                      <dd>
+                        <code className="relay-route-trust-approval__key-id">
+                          {JSON.stringify(surface.publicKey)}
+                        </code>
+                      </dd>
+                    </div>
+                  </dl>
+                </details>
+                {!linkedInvitation && (
+                  <Button onClick={() => void copySurfaceMetadata()}>
+                    Copy setup info
+                  </Button>
+                )}
+                {!linkedInvitation && (
+                  <details>
+                    <summary>Advanced: paste a setup invitation</summary>
+                    <label
+                      className="editor-field"
+                      htmlFor={`${id}-invitation`}
+                    >
+                      <span className="editor-label">
+                        One-time Station invitation
+                      </span>
+                      <input
+                        id={`${id}-invitation`}
+                        className="editor-input"
+                        type="password"
+                        value={invitation}
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        placeholder="Paste the one-time v2 invitation JSON"
+                        onChange={(event) => setInvitation(event.target.value)}
+                        onPaste={(event) => {
+                          const text =
+                            event.clipboardData.getData('text/plain') ||
+                            event.clipboardData.getData('text');
+                          if (!text) return;
+                          event.preventDefault();
+                          setInvitation(text.replace(/\r\n?|\n/gu, ''));
+                        }}
+                      />
+                    </label>
+                  </details>
+                )}
+                <Button
+                  disabled={
+                    (!linkedInvitation && !invitation.trim()) ||
+                    busy ||
+                    Boolean(
+                      linkedInvitation &&
+                        linkedInvitation.expiresAt <= Date.now(),
+                    )
+                  }
+                  pending={begin.isPending}
+                  onClick={() => {
+                    const attemptId = ++activeAttemptId.current;
+                    const oneTimeInvitation = invitation;
+                    setInvitation('');
+                    invitationAttempt.current = {
+                      id: attemptId,
+                      json: oneTimeInvitation,
+                    };
+                    hasPendingSession.current = true;
+                    void begin.mutateAsync(attemptId).catch(() => undefined);
+                  }}
+                >
+                  Check this Station
+                </Button>
+                {begin.isPending && (
+                  <Button
+                    variant="danger-outline"
+                    onClick={() => {
+                      if (rotationReview) cancelKeyReview();
+                      else void cancel.mutateAsync().catch(() => undefined);
+                    }}
+                  >
+                    Cancel key discovery
+                  </Button>
+                )}
+                {status === 'approved' &&
+                  rotationReview &&
+                  !begin.isPending && (
+                    <Button
+                      variant="danger-outline"
+                      disabled={cancel.isPending}
+                      onClick={cancelKeyReview}
+                    >
+                      Cancel key review
+                    </Button>
+                  )}
+              </section>
+            )}
+        </>
       )}
       {trustStatusCurrent &&
       statusQuery.data?.status !== 'untrusted' &&

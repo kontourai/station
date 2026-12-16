@@ -208,7 +208,11 @@ it('the real builder publishes immutable media bytes and its strict entry detect
   write(localCapture.path, image);
   write(
     'docs/architecture/module-map.md',
-    '# Modules\n\n## Owner\nA module.\n',
+    '# Modules\n\n- [Fixture](modules/fixture.md)\n',
+  );
+  write(
+    'docs/architecture/modules/fixture.md',
+    '# Fixture\n\n## Owner\nA module.\n',
   );
   write(
     'docs/learn/atlas.json',
@@ -389,7 +393,11 @@ it('checks the actual capture manifest and recorded source bytes in the required
     if (policy.mode !== 'scoped') {
       phase = 'read-review-state-with-history';
       mark('enter');
-      state = withReviewHistory(process.cwd(), state);
+      // This check compiles media. Only capture histories feed its manifest.
+      state = withReviewHistory(process.cwd(), {
+        ledger: { ...state.ledger, records: [] },
+        media: state.media,
+      });
       mark('exit');
     }
     phase = 'read-review-state';

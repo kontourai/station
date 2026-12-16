@@ -1,0 +1,7 @@
+{
+  "revision": "7bc72de85bbb4263c3e1c0d27e0138f43bca438e",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Edited the Device entry: people read Connect a device and Remove for pairing and revoking; a device is named by its browser and system and its operator can rename it. Checked the entry against the rename route, the default name and the Devices with access table.","inputs":["docs/glossary.md","docs/reference/connect.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/app-shell/destination-registry.ts"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "1ecc2c1d42dcafb706d6c8ac007be2602d013cd8",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed the dialog classification change. The shared responsive dialog module owns modal and inline role markup. Its exact path is excluded from bespoke-dialog findings. Caller files and other component-style rules retain their existing classification. The owner and non-owner fixtures and the repository component-style scan passed.","inputs":["scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the dialog classification change. The shared responsive dialog module owns modal and inline role markup. Its exact path is excluded from bespoke-dialog findings. Caller files and other component-style rules retain their existing classification. The owner and non-owner fixtures and the repository component-style scan passed.","inputs":["scripts/component-style-hygiene.mjs"]}
+  ]
+}

@@ -160,7 +160,7 @@ describe('Monitoring historical read failure (station#3658)', () => {
     render(<MonitoringViewWithBoundary />);
 
     await waitFor(() =>
-      expect(screen.getByText('Unable to load event history')).toBeTruthy(),
+      expect(screen.getByText("Couldn't load event history")).toBeTruthy(),
     );
     // The server's own sentence, not a shrug — `describeReadFailure`.
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
@@ -172,7 +172,7 @@ describe('Monitoring historical read failure (station#3658)', () => {
       screen
         .getAllByRole('alert')
         .some((node) =>
-          node.textContent?.includes('Unable to load event history'),
+          node.textContent?.includes("Couldn't load event history"),
         ),
     ).toBe(true);
   });
@@ -190,7 +190,7 @@ describe('Monitoring historical read failure (station#3658)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
     await waitFor(() => expect(screen.getByText('AGENT-START')).toBeTruthy());
-    expect(screen.queryByText('Unable to load event history')).toBeNull();
+    expect(screen.queryByText("Couldn't load event history")).toBeNull();
     expect(screen.queryByText('monitoring store unreachable')).toBeNull();
   });
 
@@ -200,6 +200,6 @@ describe('Monitoring historical read failure (station#3658)', () => {
     render(<MonitoringViewWithBoundary />);
 
     await waitFor(() => expect(screen.getByText('No events yet')).toBeTruthy());
-    expect(screen.queryByText('Unable to load event history')).toBeNull();
+    expect(screen.queryByText("Couldn't load event history")).toBeNull();
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "b6f23a7e7cf4ed8ae637084fff3b0f74abe5540e",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Searched the citing pages for claims about the periodic ACP probe and the ACP switch; none contradicts the change: the running sweep reads the saved ACP switch each round and starts nothing while it is off. The module map states the rule.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

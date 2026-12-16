@@ -13,12 +13,14 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdkMocks = vi.hoisted(() => ({
   available: [] as unknown[],
+  boardAvailability: undefined as undefined | { hasBuilderRun: boolean },
   projectLayouts: [] as unknown[],
   mutateAsync: vi.fn(),
   removeMutate: vi.fn(),
@@ -69,6 +71,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       refetch: sdkMocks.refetch,
     };
   },
+  useBoardAvailabilityQuery: () => ({ data: sdkMocks.boardAvailability }),
   useDeleteProjectLayoutMutation: (
     _slug: string,
     options?: typeof sdkMocks.removeOptions,
@@ -212,6 +215,7 @@ beforeEach(() => {
     }),
   });
   sdkMocks.available = [eligibleLayout];
+  sdkMocks.boardAvailability = undefined;
   sdkMocks.projectLayouts = [];
   sdkMocks.mutateAsync.mockReset();
   sdkMocks.mutateAsync.mockResolvedValue(undefined);
@@ -273,6 +277,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[]}
         adding={null}
         loading
@@ -283,7 +288,7 @@ describe('ProjectAddLayoutModal', () => {
       />,
     );
 
-    expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Coding/ })).toBeNull();
     expect(
       screen.getByRole('status', { name: 'Loading more layouts' }),
@@ -296,6 +301,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[]}
         adding={null}
         loading={false}
@@ -327,6 +333,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[eligibleLayout]}
         adding={null}
         loading={false}
@@ -352,6 +359,7 @@ describe('ProjectAddLayoutModal', () => {
     render(
       <ProjectAddLayoutModal
         show
+        slug="demo"
         available={[]}
         adding={null}
         loading={false}
@@ -362,7 +370,7 @@ describe('ProjectAddLayoutModal', () => {
       />,
     );
 
-    expect(screen.getByText('Install a layout to continue')).toBeTruthy();
+    expect(screen.getByText('Nothing to add yet')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(
       screen.queryByRole('status', { name: 'Loading more layouts' }),
@@ -474,9 +482,19 @@ describe('ProjectAddLayoutModal', () => {
     expect(review.className).toContain(
       'project-layout-catalog__item--selected',
     );
-    expect(review.textContent).toContain('Plugin: acme-layouts');
-    expect(review.textContent).toContain('review');
+    // A kind, a tab count and the name: never the plugin's or the type's id.
+    expect(review.textContent).toContain('Plugin');
+    expect(review.textContent).not.toContain('acme-layouts');
+    expect(within(review).queryByText('review')).toBeNull();
     expect(review.textContent).toContain('3 tabs');
+    // A built-in row carries no source tag at all (N4): "Built in" is the
+    // default and said nothing, and "Built in coding" showed an id. Its mark is
+    // a drawn icon, not the emoji its definition carries.
+    const coding = screen.getByRole('button', { name: /Coding/ });
+    expect(coding.textContent).not.toMatch(/built in/i);
+    expect(
+      coding.querySelector('.project-layout-catalog__icon svg'),
+    ).not.toBeNull();
     expect(
       screen
         .getByRole('button', { name: /Coding/ })
@@ -543,12 +561,14 @@ describe('ProjectAddLayoutModal', () => {
     );
 
     const codingButtons = screen.getAllByRole('button', { name: /Coding/ });
-    expect(codingButtons[0].textContent).toContain('Built in');
+    expect(codingButtons[0].textContent).not.toContain('Built in');
+    expect(codingButtons[0].textContent).not.toContain('Plugin');
     expect(codingButtons[0].textContent).not.toContain('Added');
     const starter = screen.getByRole('button', {
       name: /Coding Starter/,
     });
-    expect(starter.textContent).toContain('Plugin: coding-starter');
+    expect(starter.textContent).toContain('Plugin');
+    expect(starter.textContent).not.toContain('coding-starter');
     expect(starter.textContent).toContain('2 tabs');
     expect(starter.textContent).toContain('Added');
   });
@@ -707,7 +727,7 @@ describe('catalog application', () => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
       // Nothing keeps a most-recent list of applied layouts any more.
       expect(localStorage.getItem('recentLayouts')).toBeNull();
-      expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
     });
   });
 
@@ -721,7 +741,7 @@ describe('catalog application', () => {
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
       expect(
         screen
           .getByRole('button', { name: /Coding/ })
@@ -729,10 +749,67 @@ describe('catalog application', () => {
       ).not.toBe('true');
     });
   });
+  const sessionBoardLayout = {
+    ...eligibleLayout,
+    id: 'builtin:session-board',
+    name: 'Session Board',
+    slug: 'session-board',
+    type: 'session-board',
+  };
+
+  test.each([
+    ['no Builder run', { hasBuilderRun: false }],
+    ['availability not yet known', undefined],
+  ])(
+    'the Settings picker does not offer the Session Board with %s',
+    (_name, availability) => {
+      sdkMocks.available = [eligibleLayout, sessionBoardLayout];
+      sdkMocks.boardAvailability = availability;
+      render(<LayoutsSection slug="demo" />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
+
+      expect(screen.getByRole('button', { name: /Coding/ })).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /Session Board/ }),
+      ).toBeNull();
+    },
+  );
+
+  test('the Settings picker offers the Session Board once the project has a Builder run', () => {
+    sdkMocks.available = [eligibleLayout, sessionBoardLayout];
+    sdkMocks.boardAvailability = { hasBuilderRun: true };
+    render(<LayoutsSection slug="demo" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
+
+    expect(screen.getByRole('button', { name: /Session Board/ })).toBeTruthy();
+  });
+
+  test('the Project Page picker does not offer the Session Board without a Builder run', () => {
+    sdkMocks.boardAvailability = { hasBuilderRun: false };
+    render(
+      <ProjectAddLayoutModal
+        show
+        slug="demo"
+        available={[eligibleLayout, sessionBoardLayout]}
+        adding={null}
+        loading={false}
+        catalogError={false}
+        onClose={vi.fn()}
+        onRetry={vi.fn()}
+        onAddLayout={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /Coding/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Session Board/ })).toBeNull();
+  });
+
   test('applies the canonical catalog ID and closes the Settings picker', async () => {
     render(<LayoutsSection slug="demo" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
     expect(sdkMocks.queryConfig).toEqual({ enabled: true });
     fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
 
@@ -740,7 +817,7 @@ describe('catalog application', () => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
       // Nothing keeps a most-recent list of applied layouts any more.
       expect(localStorage.getItem('recentLayouts')).toBeNull();
-      expect(screen.queryByRole('dialog', { name: 'Add Layout' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Add layout' })).toBeNull();
     });
   });
 
@@ -748,12 +825,12 @@ describe('catalog application', () => {
     sdkMocks.mutateAsync.mockRejectedValueOnce(new Error('apply failed'));
     render(<LayoutsSection slug="demo" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
     fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
 
     await waitFor(() => {
       expect(sdkMocks.mutateAsync).toHaveBeenCalledWith('builtin:coding');
-      expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+      expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
       expect(
         screen
           .getByRole('button', { name: /Coding/ })
@@ -834,7 +911,7 @@ describe('ProjectLayoutsSection loading window (#801)', () => {
     );
 
     expect(screen.queryByText('Nothing here yet')).toBeNull();
-    expect(screen.getByText('Could not load layouts')).toBeTruthy();
+    expect(screen.getByText("Couldn't load layouts")).toBeTruthy();
 
     fireEvent.click(screen.getByText('Retry'));
     expect(onRetry).toHaveBeenCalledTimes(1);
@@ -860,7 +937,7 @@ describe('ProjectLayoutsSection loading window (#801)', () => {
     );
 
     expect(screen.getByText('Coding')).toBeTruthy();
-    expect(screen.queryByText('Could not load layouts')).toBeNull();
+    expect(screen.queryByText("Couldn't load layouts")).toBeNull();
   });
 });
 
@@ -884,14 +961,14 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
     );
     render(<LayoutsSection slug="demo" />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Layout' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add layout' }));
     fireEvent.click(screen.getByRole('button', { name: /Coding/ }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain("Couldn't add that layout");
     expect(alert.textContent).toContain('Try again in a moment.');
     expect(alert.textContent).not.toContain('Layout storage is unavailable');
-    expect(screen.getByRole('dialog', { name: 'Add Layout' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add layout' })).toBeTruthy();
   });
 
   test('the Project Page picker states why an apply was refused', async () => {
@@ -956,5 +1033,37 @@ describe('layout apply and removal failures (4-HOME-014)', () => {
     expect(alert.textContent).toContain("Couldn't remove that layout");
     expect(alert.textContent).toContain('Try again in a moment.');
     expect(alert.textContent).not.toContain('Project storage is unavailable');
+  });
+});
+
+describe('layout picker marks', () => {
+  test('a Tasks layout is drawn as a checklist, not a tick that reads as selected', () => {
+    const tasks = {
+      ...eligibleLayout,
+      id: 'builtin:tasks',
+      name: 'Tasks',
+      slug: 'tasks',
+      type: 'tasks',
+      description: 'Project tasks',
+    };
+    render(
+      <ProjectLayoutCatalog
+        available={[eligibleLayout, tasks]}
+        adding={null}
+        loading={false}
+        catalogError={false}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+      />,
+    );
+    const mark = (name: RegExp) =>
+      screen
+        .getByRole('button', { name })
+        .querySelector('.project-layout-catalog__icon svg path')
+        ?.getAttribute('d');
+    expect(mark(/Tasks/)).toBeTruthy();
+    // CheckGlyph's path is the tick that means "done" and "selected".
+    expect(mark(/Tasks/)).not.toBe('m3 8 3.2 3.2L13 4.5');
+    expect(mark(/Tasks/)).not.toBe(mark(/Coding/));
   });
 });

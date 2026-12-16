@@ -180,9 +180,14 @@ async function harness(
       deviceName: name,
       requesterPosition: 'off-box',
     });
-    pairing.confirmRequest(request.requestId, {
-      kind: 'presented-credential',
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     return pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -515,10 +520,16 @@ describe.each(['browser', 'native'] as const)(
         expect((await authentication.authenticate(request)).kind).toBe(
           'authenticated',
         );
+        expect(
+          authentication.captureSharedTaskSession(request),
+        ).toBeUndefined();
         const current = authentication.captureCurrentSession(request);
         expect(current()).toBe(true);
         const replacement = new Request(request);
         authentication.transferRequest(request, replacement);
+        expect(
+          authentication.captureSharedTaskSession(replacement),
+        ).toBeUndefined();
         const transferred = authentication.captureCurrentSession(replacement);
         expect(transferred()).toBe(true);
         // A copied Request without the owner's transfer has no admitted proof.
@@ -2032,6 +2043,7 @@ describe('Device-bound continuation persistence and negative admission', () => {
       pending.requestId,
       { kind: 'presented-credential' },
       { principalId: 'human:local:operator', kind: 'account' },
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const bound = h.pairing.exchange({
       offerId: offer.offerId,

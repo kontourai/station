@@ -114,10 +114,10 @@ test('the named Retry recovers Chat actions without retrying a failing sibling',
       page.locator('[data-lazy-surface="mobile-inbox"]'),
     );
     expect(await actions.textContent({ timeout: 3000 })).toContain(
-      'Unable to load Chat actions.',
+      "Couldn't load Chat actions.",
     );
     expect(await inbox.textContent({ timeout: 3000 })).toContain(
-      'Unable to load Inbox.',
+      "Couldn't load Inbox.",
     );
     await page.getByRole('button', { name: 'Restore action chunk' }).click();
     expect(await actions.isVisible()).toBe(true);

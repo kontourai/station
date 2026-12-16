@@ -8,9 +8,13 @@ import {
   useMintAnswerShareMutation,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { errorText } from '../../utils/errorText';
+import { formatDateTime } from '../../utils/relativeTime';
 import { deriveShareUiOrigin } from '../../utils/shareUiOrigin';
+import { Button } from '../Button';
+import { CopyGlyph, LinkGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import './ShareAnswerButton.css';
 
@@ -23,38 +27,6 @@ const loadShareAnswerPairingPrompt = () =>
   import('./ShareAnswerPairingPrompt').then((module) => ({
     default: module.ShareAnswerPairingPrompt,
   }));
-
-/**
- * "Share answer" (archive#1423) — the operator's mint affordance, sitting
- * beside the turn's provenance card because a share IS the answer plus its
- * receipts.
- *
- * Deliberately not a dialog. A modal would need `ResponsiveDialogSurface`
- * and an inventory entry, and it would put a form between the operator and a
- * one-click act; the whole interaction is "make a link, put it on my
- * clipboard, tell me when it dies." Options (a label, a custom lifetime) live
- * on the API for a caller that wants them and are not invented as UI here.
- *
- * Two honest-state rules this button holds:
- *
- *  - It reads the session and turn ids from the ENVELOPE, never from the
- *    surrounding row's props. The envelope's ids are the exact correlation
- * archive#1410 establishes; a positional or prop-derived id could mint a
- *    permalink to a different answer than the one the operator clicked.
- *  - **The permalink is composed HERE, from `window.location.origin`**, and
- *    the server never sends one. It cannot: the browser talks to the UI port,
- *    whose proxy rewrites `Host` to the backend before forwarding, and the
- *    backend serves neither the SPA nor the `/share` route — so a
- *    server-composed link is dead on arrival. `window.location.origin` is the
- *    address the operator is demonstrably reaching Station on, which is the
- *    only origin that can be true.
- *  - The result is reported inline and STAYS on screen, not in a toast. The
- *    token exists exactly once — the server keeps only its digest — so a
- *    notification that dismisses itself could take the only copy of a
- *    capability with it. For the same reason a failed clipboard write is
- *    never reported as a copy: the link is shown either way, and the
- *    sentence says which happened.
- */
 
 export interface ShareAnswerButtonProps {
   /** The same value the sibling provenance card receives. */
@@ -77,22 +49,36 @@ export function ShareAnswerButton({
   uiOrigin = window.location.origin,
   menuItem = false,
 }: ShareAnswerButtonProps) {
-  const mint = useMintAnswerShareMutation();
-  const [minted, setMinted] = useState<{
-    permalink: string;
-    copied: boolean;
-  } | null>(null);
-  // archive#2652 redesign: the unshareable-origin explanation is USEFUL, but
-  // printing it under every answer forever made the share affordance the
-  // loudest thing in the turn. It now appears when the user actually reaches
-  // for the control — the moment the sentence answers a question they have.
-  const [showUnavailable, setShowUnavailable] = useState(false);
   const ids = idsFrom(provenance);
-  const origin = deriveShareUiOrigin(uiOrigin);
-
-  // An envelope this build cannot read cannot be correlated to a turn, and a
-  // share of an uncorrelated turn is a link to nothing. No button.
   if (!ids) return null;
+  // A different answer or Station must never inherit an earlier link.
+  return (
+    <ShareAction
+      key={JSON.stringify([uiOrigin, ids.sessionId, ids.turnId])}
+      ids={ids}
+      uiOrigin={uiOrigin}
+      menuItem={menuItem}
+    />
+  );
+}
+
+type LinkReceipt = { id: string; permalink: string; expiresAt: string };
+
+function ShareAction({
+  ids,
+  uiOrigin,
+  menuItem,
+}: {
+  ids: NonNullable<ReturnType<typeof idsFrom>>;
+  uiOrigin: string;
+  menuItem: boolean;
+}) {
+  const mint = useMintAnswerShareMutation();
+  const [minted, setMinted] = useState<
+    (LinkReceipt & { copied: boolean | null }) | null
+  >(null);
+  const [showUnavailable, setShowUnavailable] = useState(false);
+  const origin = deriveShareUiOrigin(uiOrigin);
   if (menuItem && !origin.verified) {
     return (
       <span className="turn-footer__unavailable-note">
@@ -101,52 +87,65 @@ export function ShareAnswerButton({
     );
   }
 
-  const share = () => {
+  // The server keeps only a digest. Preserve this link even when clipboard
+  // permission is pending or refused, and never mint again to retry a copy.
+  async function copy(link: LinkReceipt) {
+    setMinted({ ...link, copied: null });
+    const copied = await copyToClipboard(link.permalink);
+    setMinted({ ...link, copied });
+  }
+
+  const busy = mint.isPending || minted?.copied === null;
+  function share() {
+    if (busy) return;
     if (!origin.verified) {
       setShowUnavailable(true);
       return;
     }
-    setMinted(null);
+    if (minted) {
+      void copy(minted);
+      return;
+    }
     mint.mutate(ids, {
-      onSuccess: async (result) => {
-        const permalink = answerSharePermalink(origin.origin, result.token);
-        // Reported as "not copied", never swallowed into a claim that it
-        // was: a browser can refuse the clipboard outright.
-        const copied = await copyToClipboard(permalink);
-        setMinted({ permalink, copied });
+      onSuccess: (result) => {
+        // The backend may sit behind a UI proxy. Only the browser knows
+        // which origin serves the reader page.
+        void copy({
+          id: result.share.id,
+          permalink: answerSharePermalink(origin.origin, result.token),
+          expiresAt: result.share.expiresAt,
+        });
       },
     });
-  };
+  }
 
+  const label = minted ? 'Copy link' : 'Share answer';
   return (
     <span className="share-answer">
-      {/* An unverified origin keeps the control focusable (`aria-disabled`,
-          not `disabled`) so activating it can EXPLAIN itself — a disabled
-          button can neither be reached by keyboard nor say why it does
-          nothing. The explanation is NOT an always-visible alert beside every
-          answer: in the native shell it is true of every one of them, so a
-          persistent per-turn `role="alert"` read as technical noise firing
-          before any share intent existed (chat-surface honesty pass, #3689).
-          It appears on activation instead — discoverable on the control, not
-          shouted beside it. */}
-      <button
-        type="button"
-        className="share-answer__button"
-        role={menuItem ? 'menuitem' : undefined}
-        aria-busy={mint.isPending || undefined}
-        aria-disabled={!origin.verified || undefined}
-        onClick={() => {
-          if (!mint.isPending) share();
-        }}
-        title={origin.verified ? undefined : origin.explanation}
-        aria-label={
-          origin.verified
-            ? `Share this answer (turn ${ids.turnId})`
-            : `Share this answer (turn ${ids.turnId}) — ${origin.explanation}`
-        }
-      >
-        {mint.isPending ? 'Creating share…' : 'Share answer'}
-      </button>
+      <span className="share-answer__row">
+        <span className="share-answer__status">
+          {origin.verified && 'Anyone with the link can read this answer.'}
+          {origin.verified &&
+            isLoopbackOrigin(origin.origin) &&
+            ' This address points to the reader’s own computer.'}
+        </span>
+        <Button
+          variant="secondary"
+          role={menuItem ? 'menuitem' : undefined}
+          aria-busy={busy || undefined}
+          aria-disabled={busy || !origin.verified || undefined}
+          onClick={share}
+          title={origin.verified ? undefined : origin.explanation}
+          aria-label={
+            origin.verified
+              ? `${label} (turn ${ids.turnId})`
+              : `${label} (turn ${ids.turnId}) — ${origin.explanation}`
+          }
+        >
+          {minted ? <CopyGlyph /> : <LinkGlyph />}
+          {label}
+        </Button>
+      </span>
       {!origin.verified && showUnavailable && (
         <span className="share-answer__status" role="alert">
           {origin.explanation}
@@ -173,14 +172,19 @@ export function ShareAnswerButton({
       {minted && (
         <>
           <span className="share-answer__status" role="status">
-            {minted.copied
-              ? 'Share link copied. It expires in 7 days, and you can revoke it in Settings.'
-              : "Copy this link now. It won't be shown again."}
+            {minted.copied === null
+              ? 'Copying…'
+              : minted.copied
+                ? 'Share link copied.'
+                : 'Copy this link now.'}{' '}
+            Link {minted.id.slice(-8)} expires{' '}
+            {formatDateTime(minted.expiresAt, 'in 7 days')}. Revoke it in
+            Settings.
           </span>
           {/* Shown once and never re-fetchable: the server stores only a
               digest of the token, so this element is the only place the link
               exists after the response is gone. */}
-          <output className="share-answer__permalink">
+          <output aria-label="Answer link" className="share-answer__permalink">
             {minted.permalink}
           </output>
         </>

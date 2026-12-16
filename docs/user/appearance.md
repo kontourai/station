@@ -2,8 +2,35 @@
 
 Station's **Appearance** page (`/appearance`, opened from the command palette
 and from **Open Appearance** in Settings) sets the mode, a color theme, the
-accent, density and motion. Its **Custom** section adds your own look on top: a
+accent, density, motion, text size and fonts. Its **Custom** section adds your own look on top: a
 palette and CSS that belong to you on this Station. Other people on the same Station never get yours.
+
+In **Settings → Appearance**, **Choose accent** takes you straight to the
+swatches. Search Settings for “text size” to change it right there. From
+the command palette, choose **Settings: Text size** to focus the current
+size. Use the arrow keys to change it or **Reset** to return to 100%.
+
+## Text size and fonts
+
+**Text size** (90%, 100%, 110% or 125%), **Interface font** and **Code font**
+sit under **Text**. They are saved on this device only, never on your account or
+this Station, because a font installed here may not be installed elsewhere.
+
+- **Text size** scales text across Station, in either density, and also the
+  chat text size you set. Spacing does not change. On a phone, text fields stay
+  at 16px or larger at every size, so the browser does not zoom the page when
+  you tap one. At 90% the smallest labels are about 10px: that is the size you
+  chose.
+- **Interface font** is Station's own, **System**, **Humanist**, **Serif**, or
+  **Custom…**. **Code font** is Station's own, **System**, **Courier**, or
+  **Custom…**.
+- **Custom…** takes the name of a font installed on this device, such as
+  `Fira Code`. Use letters, numbers, spaces and `. _ + -`, up to 64
+  characters. A name that is not installed shows in a system font. A name with
+  other characters is not applied.
+- **Reset** on a row returns it to the default.
+
+Terminal views keep their own font.
 
 ## Ask an agent
 
@@ -29,7 +56,7 @@ bar says why. Discard it or let it revert.
 
 When you preview a proposal, Station tells the agent what it saw: which parts
 of the page its CSS matched, any colors that became hard to read, and any CSS
-Station removed. The agent cannot see your screen otherwise.
+Station removed. The report does not include a screenshot.
 
 ## Edit it yourself
 
@@ -65,12 +92,21 @@ visual controls, a saved theme library and portable theme files. It is off by
 default. Turning it off hides these new actions; your accepted appearance
 keeps rendering, and you can still turn custom appearance off.
 
-In Appearance → Custom, choose **Create** or **Edit**. Visual controls set a
-background image, Fill/Fit/Tile, its position and dimming, panel opacity,
-corner rounding and text size. The Advanced CSS disclosure keeps the existing
-CSS editor available. Preview uses the same 20-second Keep/Discard bar.
+In **Appearance → Custom**, choose **New theme**. To change your current
+theme, open **More theme library actions → Edit current theme**. Under
+**Background**, choose **River valley** and adjust **Landscape strength**.
+The sky and hills take their colors from your theme. Switch to light mode
+for a sunrise or dark mode for stars. Choose **Plain** to clear the background
+while keeping your other changes.
 
-Choose or drop a PNG, JPEG or WebP background. The browser opens it, scales it
+Choose **Preview** to try it across Station, then **Keep** within 20 seconds
+to apply it. **Discard** or Escape restores your previous appearance. The
+background extends across the chat list, conversation and inline details.
+Menus and sheets keep their own surface. Station hides the landscape in
+forced colors and higher contrast modes. You can also
+adjust panel opacity, corner rounding and text size, or expand **Advanced CSS**.
+
+To replace the valley, choose or drop a PNG, JPEG or WebP image. The browser opens it, scales it
 to at most 1,920 pixels on its longest side, and encodes a bounded image inside
 the theme. No remote image link is needed. Accepted background files have at
 most 1 MiB of raster bytes after base64 decoding, at most 4,096 pixels per

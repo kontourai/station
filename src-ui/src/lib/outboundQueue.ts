@@ -1,4 +1,5 @@
 import { describeStationFailure } from '../utils/stationFailure';
+
 /**
  * Durable offline message dispatch.
  *
@@ -18,6 +19,10 @@ import { describeStationFailure } from '../utils/stationFailure';
  * names the open turn exactly (`completeAcceptedTurnsNotOpen`).
  */
 
+import type {
+  ExpectedCredentialSelection,
+  ResolvedExecutionEngine,
+} from '@kontourai/station-contracts/execution-target';
 import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type TurnDeliveryInspection,
@@ -48,6 +53,19 @@ export interface QueuedOutboundTurn {
   executionAgentId?: string;
   executionOnCurrentStation?: boolean;
   expectedDefinitionFingerprint?: string;
+  /**
+   * What a chat's first send was shown, kept with its row so a replay of the
+   * same text states it again unchanged: the engine the composer's snapshot
+   * showed the Agent on, and the account the person signed in to. Preconditions
+   * only: the server refuses a replay whose selection is no longer this one
+   * (`execution_engine_changed`, `execution_credential_changed`), and nothing
+   * here ever chooses an engine or an account. Absent on every follow-up.
+   */
+  expectedEngine?: ResolvedExecutionEngine;
+  expectedCredential?: ExpectedCredentialSelection;
+  /** A restricted first message may only leave via an explicit foreground retry. */
+  initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
+  memoryRetryRequested?: true;
   conversationId?: string;
   /**
    * The Project the chat was sending in, so a chat restored from this row
@@ -128,7 +146,7 @@ export {
  */
 export type OutboundDispatchTurn = Omit<
   QueuedOutboundTurn,
-  'dispatchBootId' | 'claimedAt'
+  'dispatchBootId' | 'claimedAt' | 'memoryRetryRequested'
 > & {
   /**
    * A live send this renderer is still waiting on. Its message is already on
@@ -173,6 +191,7 @@ export interface OutboundDispatchIntent
     | 'createdAt'
     | 'lastError'
     | 'lastAttemptAt'
+    | 'memoryRetryRequested'
     | 'deferredAt'
     | 'dispatchBootId'
     | 'claimedAt'
@@ -182,6 +201,8 @@ export interface OutboundDispatchIntent
 }
 
 export interface OutboundDispatchClaim {
+  /** One explicit retry, consumed when the queue claims the turn. */
+  readonly manualMemoryRetry?: true;
   /** The Adapter knows an invocation may have started. This never replays. */
   indeterminate(reason: string): Promise<OutboundSettlement>;
 }
@@ -1066,6 +1087,10 @@ function isStoredTurn(value: unknown): value is QueuedOutboundTurn {
     typeof turn.content === 'string' &&
     typeof turn.createdAt === 'number' &&
     typeof turn.attempts === 'number' &&
+    (turn.initialChatMemoryMode === undefined ||
+      ((turn.initialChatMemoryMode === 'temporary' ||
+        turn.initialChatMemoryMode === 'read-only') &&
+        turn.inboxSteerHead === undefined)) &&
     (turn.inboxSteerHead === undefined ||
       (typeof turn.inboxSteerHead === 'string' &&
         turn.inboxSteerHead.length > 0 &&
@@ -1088,18 +1113,18 @@ function isTerminalEvidence(value: unknown): value is TerminalEvidence {
   );
 }
 
-function normalizeEntry(entry: QueuedOutboundTurn): QueuedOutboundTurn {
-  // One-way read migration for the short-lived earlier queue vocabulary.
-  const legacy = entry as unknown as {
+// Earlier queue rows used different names for sends that may have reached the engine.
+function normalizeEntry(
+  entry: Omit<QueuedOutboundTurn, 'status'> & {
     status?: OutboundDispatchStatus | 'dispatching' | 'indeterminate';
-    indeterminateClaim?: boolean;
-  };
+  },
+): QueuedOutboundTurn {
   const status =
-    legacy.status === 'dispatching'
+    entry.status === 'dispatching'
       ? 'invoking'
-      : legacy.status === 'indeterminate'
+      : entry.status === 'indeterminate'
         ? 'may-have-started'
-        : (legacy.status ?? 'pending');
+        : (entry.status ?? 'pending');
   if (
     status === 'accepted' &&
     (typeof entry.providerTurnId !== 'string' ||
@@ -1205,6 +1230,7 @@ function publicTurn(
   const {
     dispatchBootId: _dispatchBootId,
     claimedAt: _claimedAt,
+    memoryRetryRequested: _memoryRetryRequested,
     ...turn
   } = entry;
   return Object.freeze({
@@ -1817,6 +1843,9 @@ function claimCapability(claimed: QueuedOutboundTurn): InternalClaim {
   };
   return {
     public: {
+      ...(claimed.initialChatMemoryMode && claimed.memoryRetryRequested === true
+        ? { manualMemoryRetry: true as const }
+        : {}),
       indeterminate: transition,
     },
     settled: () => latched !== undefined,
@@ -1872,7 +1901,9 @@ async function claimNext(
         lastAttemptAt: claimedAt,
       };
       const next = [...entries];
-      next[index] = claimed;
+      next[index] = candidate.memoryRetryRequested
+        ? { ...claimed, memoryRetryRequested: undefined }
+        : claimed;
       // In flight here before the claim's write is announced, so a projection
       // that change prompts already reads it as this renderer's send under way.
       if (marked !== outboundTurnKey(candidate)) {
@@ -1897,10 +1928,12 @@ async function enqueue(
   // evidence is produced only by an accepted transport result, never trusted
   // from an enqueue intent; nor is a deferral, which only a release records.
   const {
+    memoryRetryRequested: _ignoredRetry,
     providerTurnId: _ignoredProviderTurnId,
     deferredAt: _ignoredDeferredAt,
     ...safeIntent
   } = intent as OutboundDispatchIntent & {
+    memoryRetryRequested?: unknown;
     providerTurnId?: unknown;
     deferredAt?: unknown;
   };
@@ -2199,6 +2232,16 @@ async function merge(
     if (nextTurn.status !== 'pending')
       throw mutationRefusal(nextTurn, 'merged');
     if (current.heldBy || nextTurn.heldBy) throw heldCopyRefusal('merged');
+    // A first send carries what it was shown; a merge keeps the earlier row's
+    // and would silently drop the later one's, so it is refused instead.
+    if (current.initialChatMemoryMode || nextTurn.initialChatMemoryMode)
+      throw new Error(
+        'Send a message with a private memory choice separately.',
+      );
+    if (nextTurn.expectedEngine || nextTurn.expectedCredential)
+      throw new Error(
+        'A message held for the engine or account it was shown cannot be merged under another.',
+      );
     if (
       current.sessionId !== nextTurn.sessionId ||
       !sameOwner(current, nextTurn)
@@ -2264,6 +2307,9 @@ async function retry(
     next[index] = {
       ...next[index]!,
       attempts: 0,
+      ...(next[index]!.initialChatMemoryMode
+        ? { memoryRetryRequested: true as const }
+        : {}),
       status: 'pending',
       lastError: undefined,
       lastAttemptAt: undefined,
@@ -2296,7 +2342,12 @@ async function flush(
     const capability = claimCapability(claimed);
     // claimNext marked it in flight before announcing the claim.
     try {
-      const result = await transport(publicTurn(claimed), capability.public);
+      // Every restricted send needs an explicit click. Consume Retry even if
+      // delivery fails again or another process later takes over the lookup.
+      const result =
+        claimed.initialChatMemoryMode && claimed.memoryRetryRequested !== true
+          ? { kind: 'refused' as const, reason: NOT_RECEIVED_STOPPED }
+          : await transport(publicTurn(claimed), capability.public);
       if (!capability.settled()) {
         if (result.kind === 'accepted') {
           const accepted = await settle(
@@ -2343,6 +2394,17 @@ async function flush(
         } else if (result.kind === 'unanswered') {
           const released = await releaseUnanswered(claimed);
           unavailable ||= released === 'unavailable';
+          blockedSessions.add(claimed.sessionId);
+        } else if (
+          claimed.initialChatMemoryMode &&
+          (result.kind === 'deferred' || result.kind === 'not-invoked')
+        ) {
+          const refused = await settle(
+            claimed,
+            'failed',
+            result.reason ?? NOT_RECEIVED_STOPPED,
+          );
+          unavailable ||= refused === 'unavailable';
           blockedSessions.add(claimed.sessionId);
         } else if (result.kind === 'deferred') {
           const released = await releaseDeferred(claimed);
@@ -2616,10 +2678,12 @@ async function beginLive(
   intent: OutboundDispatchIntent,
 ): Promise<LiveOutboundDispatch> {
   const {
+    memoryRetryRequested: _ignoredRetry,
     providerTurnId: _ignoredProviderTurnId,
     deferredAt: _ignoredDeferredAt,
     ...safeIntent
   } = intent as OutboundDispatchIntent & {
+    memoryRetryRequested?: unknown;
     providerTurnId?: unknown;
     deferredAt?: unknown;
   };
@@ -2871,7 +2935,7 @@ async function applyDeliveryAnswer(
         break;
       case 'not-received':
         next =
-          notReceived === 'resend'
+          notReceived === 'resend' && !entry.initialChatMemoryMode
             ? { ...released, status: 'pending', lastError: NOT_RECEIVED_RESEND }
             : {
                 ...released,

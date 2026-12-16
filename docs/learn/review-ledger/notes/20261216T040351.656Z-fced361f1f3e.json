@@ -1,0 +1,87 @@
+{
+  "revision": "9e53d7c8ebd1eab0c47766c4e5f0fd276718311a",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Verified both preview gates and the choice of live guidance or a reviewed snapshot. Browser input still uses the existing lease and Agent handoff, without changes to capture, shortcuts or replay.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts","src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Verified the full Device view shares the live conversation controls with Browser. Projected regions remain excluded and immersive mode hides the entry. Input, remote access, recording and reservations retain their existing owners.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.css","src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Verified explicit sharing, four recent pictures, follow-up history, WebSpeech auto-send consent, pause, voice ownership, existing chat targeting and snapshot fallback. Controlled speech, vision and streams exercised the UI. Real providers and a physical device remain unverified.","inputs":["docs/guides/visual-assistance.md","config/feature-previews/visual-assistance.json","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/visual-assistance/visual-request.ts","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","src-ui/src/components/visual-assistance/LiveConversation.tsx","src-ui/src/components/visual-assistance/LiveConversation.css","src-ui/src/components/visual-assistance/live-frames.ts","src-ui/src/components/visual-assistance/LiveChatPort.tsx","src-ui/src/components/visual-assistance/useLiveVoice.ts","src-ui/src/components/visual-assistance/__tests__/LiveChatPort.test.tsx","src-ui/src/components/visual-assistance/__tests__/live-frames.test.ts","src-ui/src/components/visual-assistance/__tests__/LiveConversation.test.tsx","src-ui/src/providers/voice/voicePlayback.ts","src-ui/src/hooks/useSTT.ts","src-ui/src/hooks/useTTS.ts","src-ui/src/hooks/useChatInput.ts","tests/helpers/live-conversation.ts","tests/device-pane.spec.ts","tests/browser-pane-standalone.spec.ts","src-ui/src/__tests__/useChatInput.sendAgainStaging.test.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The same optional preview covers live and reviewed pictures. Promotion now calls for control handoff and provider checks. The switch still defaults off.","inputs":["config/feature-previews/visual-assistance.json"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Verified both preview gates and the choice of live guidance or a reviewed snapshot. Browser input still uses the existing lease and Agent handoff, without changes to capture, shortcuts or replay.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Verified both preview gates and the choice of live guidance or a reviewed snapshot. Browser input still uses the existing lease and Agent handoff, without changes to capture, shortcuts or replay.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Verified the full Device view shares the live conversation controls with Browser. Projected regions remain excluded and immersive mode hides the entry. Input, remote access, recording and reservations retain their existing owners.","inputs":["docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The dock loads its conversation body only for an active chat. The existing recovery and history branches still precede the live composer. Verified host rendering, access withdrawal and reader fallback.","inputs":["src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A mounted writable host composer exposes the normal send path for a matching live view. Controller, authority, transcript, approvals, HTML replies and read-only remote sessions keep their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A mounted writable host composer exposes the normal send path for a matching live view. Controller, authority, transcript, approvals, HTML replies and read-only remote sessions keep their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"A mounted writable host composer exposes the normal send path for a matching live view. Controller, authority, transcript, approvals, HTML replies and read-only remote sessions keep their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"A mounted writable host composer exposes the normal send path for a matching live view. Controller, authority, transcript, approvals, HTML replies and read-only remote sessions keep their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"A mounted writable host composer exposes the normal send path for a matching live view. Controller, authority, transcript, approvals, HTML replies and read-only remote sessions keep their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"A mounted writable host composer exposes the normal send path for a matching live view. Controller, authority, transcript, approvals, HTML replies and read-only remote sessions keep their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"A mounted writable host composer exposes the normal send path for a matching live view. Controller, authority, transcript, approvals, HTML replies and read-only remote sessions keep their existing owners.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The explicit guide result type exposes the optional pointer to live callers. Checked that the bounded visual invoke request, host authority and abort signal are unchanged.","inputs":["src-ui/src/components/visual-assistance/visual-request.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the normal attachment queue stages live pictures and discards only its own files on interruption or intervening edits. No new SDK action, skill invocation, quote expansion or startup send path.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the normal attachment queue stages live pictures and discards only its own files on interruption or intervening edits. No new SDK action, skill invocation, quote expansion or startup send path.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified the normal attachment queue stages live pictures and discards only its own files on interruption or intervening edits. No new SDK action, skill invocation, quote expansion or startup send path.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Verified the normal attachment queue stages live pictures and discards only its own files on interruption or intervening edits. No new SDK action, skill invocation, quote expansion or startup send path.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the normal attachment queue stages live pictures and discards only its own files on interruption or intervening edits. No new SDK action, skill invocation, quote expansion or startup send path.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Verified the normal attachment queue stages live pictures and discards only its own files on interruption or intervening edits. No new SDK action, skill invocation, quote expansion or startup send path.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the normal attachment queue stages live pictures and discards only its own files on interruption or intervening edits. No new SDK action, skill invocation, quote expansion or startup send path.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked shared audio ownership and cancellation. The SDK provider contract and meeting example stay intact. Station local uses manual completion, and single-utterance WebSpeech can opt into hands-free turns.","inputs":["src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked shared audio ownership and cancellation. The SDK provider contract and meeting example stay intact. Station local uses manual completion, and single-utterance WebSpeech can opt into hands-free turns.","inputs":["src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked shared audio ownership and cancellation. The SDK provider contract and meeting example stay intact. Station local uses manual completion, and single-utterance WebSpeech can opt into hands-free turns.","inputs":["src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked shared audio ownership and cancellation. The SDK provider contract and meeting example stay intact. Station local uses manual completion, and single-utterance WebSpeech can opt into hands-free turns.","inputs":["src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The new marker is a child of the pointer-transparent overlay, aligned to the painted frame. The Device fit, zoom, keyboard target and host layout remain unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The new marker is a child of the pointer-transparent overlay, aligned to the painted frame. The Device fit, zoom, keyboard target and host layout remain unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/README.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The optional conversation subscribes to painted frames and ends on a stall. The marker uses the existing contained frame bounds and passes clicks through. The Browser host, lease, input, keyboard shortcuts, preview host and binary transport decisions are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]}
+  ]
+}

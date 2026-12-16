@@ -1,0 +1,73 @@
+/* A subscription's page. Its columns are the shared `.page-columns`. */
+.subscription-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  min-width: 0;
+}
+
+.subscription-page__footnote {
+  margin: var(--k-space-3) 0 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.subscription-page__failure {
+  margin: var(--k-space-3) 0 0;
+  color: var(--k-negative);
+  font-size: var(--k-text-sm);
+}
+.subscription-accounts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.subscription-account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  padding-block: var(--k-space-4);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+}
+.subscription-account:first-child {
+  padding-block-start: 0;
+}
+.subscription-account:last-child {
+  padding-block-end: 0;
+  border-bottom: 0;
+}
+.subscription-account__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2) var(--k-space-4);
+}
+.subscription-account__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-2);
+  min-width: 0;
+}
+.subscription-account__name {
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+  font-weight: var(--st-w-medium);
+  overflow-wrap: anywhere;
+}
+.subscription-account__plan,
+.subscription-account__note {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.subscription-account__plan {
+  flex-basis: 100%;
+}
+.subscription-account__note {
+  margin: 0;
+}
+.subscription-account__skeleton {
+  max-inline-size: 12rem;
+}

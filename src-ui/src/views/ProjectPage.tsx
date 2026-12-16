@@ -27,8 +27,10 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import { useGitLog, useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { requestTaskShaping } from '../lib/task-shaping';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
@@ -65,6 +67,7 @@ import {
   ProjectSourcesSection,
 } from './project-settings/ProjectSourcesSection';
 import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
 
@@ -129,7 +132,7 @@ export function ProjectPage({ slug }: { slug: string }) {
       <div className="project-page">
         <div className="project-page__inner">
           <ErrorState
-            title="Could not load project"
+            title="Couldn't load project"
             description={
               projectQuery.error instanceof StationHttpError &&
               [401, 403, 404].includes(projectQuery.error.status)
@@ -185,6 +188,7 @@ export function ProjectPage({ slug }: { slug: string }) {
       <MemberProjectPage
         project={projectQuery.data as MemberProjectView}
         requestScope={requestScope}
+        supportsPublishedLessons={!selectedNativeRelay}
       />
     );
   }
@@ -243,6 +247,7 @@ function ProjectOperatorPage({
   // is its own full screen; one breakpoint, `MOBILE_MEDIA_QUERY`.
   const phone = useIsMobile();
   const projectCoordination = useProjectCoordinationPreview();
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const roomScreen = phone && destination === 'room';
   const pageRef = useRef<HTMLDivElement>(null);
   const { openFromList } = useListScrollMemory(
@@ -269,7 +274,7 @@ function ProjectOperatorPage({
   const layoutOpenNotice = layoutsPending
     ? 'Layouts are still loading.'
     : layoutsError
-      ? 'Could not load layouts. Close this picker and retry.'
+      ? "Couldn't load layouts. Close this picker and retry."
       : undefined;
   const { data: gitStatus } = useGitStatus(slug, project?.workingDirectory);
   const { data: gitLog = [] } = useGitLog(slug, project?.workingDirectory, 5);
@@ -469,6 +474,9 @@ function ProjectOperatorPage({
                   />
                 </>
               )}
+              {workMap && destination === 'overview' && (
+                <LazyWorkMap slug={slug} />
+              )}
               <ProjectOverviewSection
                 slug={slug}
                 projectId={project.id}
@@ -633,6 +641,7 @@ function ProjectOperatorPage({
                 slug={slug}
                 active={destination === 'tasks'}
                 projectId={project.id}
+                projectName={project.name}
                 projectWorkingDirectory={project.workingDirectory}
                 gitStatus={gitStatus}
                 agents={project.agents}
@@ -655,7 +664,7 @@ function ProjectOperatorPage({
               />
               {namespacesQuery.isError && (
                 <ErrorState
-                  title="Could not load document categories"
+                  title="Couldn't load document categories"
                   description={errorText(namespacesQuery.error)}
                   action={
                     <Button onClick={() => void namespacesQuery.refetch()}>
@@ -666,7 +675,7 @@ function ProjectOperatorPage({
               )}
               {knowledgeStatusQuery.isError && (
                 <ErrorState
-                  title="Could not load indexing status"
+                  title="Couldn't load indexing status"
                   description={errorText(knowledgeStatusQuery.error)}
                   action={
                     <Button onClick={() => void knowledgeStatusQuery.refetch()}>
@@ -695,6 +704,7 @@ function ProjectOperatorPage({
         </div>
         <ProjectAddLayoutModal
           show={showAddLayout}
+          slug={slug}
           available={available}
           appliedLayouts={layouts}
           adding={adding}
@@ -712,6 +722,14 @@ function ProjectOperatorPage({
           entries={paneCatalog.entries}
           loading={paneCatalog.isLoading}
           error={paneCatalog.isError}
+          projectSlug={slug}
+          projectName={project.name}
+          retainedAt={paneCatalog.dataUpdatedAt}
+          failure={
+            paneCatalog.error
+              ? describeStationFailure(paneCatalog.error).title
+              : undefined
+          }
           hasData={paneCatalog.data !== undefined}
           retrying={paneCatalog.isFetching}
           onRetry={() => void paneCatalog.refetch()}

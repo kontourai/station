@@ -1,3 +1,4 @@
+import { PUBLISH_ACTIVE_LOCAL_ENV } from '@kontourai/station-shared/active-local-station';
 import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
 import { SUPERVISOR_ENV } from '@kontourai/station-supervisor/protocol';
 import { INTERNAL_API_TOKEN_ENV } from './internal-api-token.js';
@@ -42,6 +43,9 @@ const SUPERVISOR_CHANNEL_ENV_KEYS = [
   SUPERVISOR_ENV.generation,
   'STATION_SERVICE_MANAGED',
   SERVICE_LAUNCHER_ENV,
+  // The desktop's request that its sidecar publish its own discovery record.
+  // A Station started from a terminal there must not claim the record too.
+  PUBLISH_ACTIVE_LOCAL_ENV,
 ] as const;
 
 /** Removes the boot-internal secrets and, despite the name, the
@@ -49,13 +53,23 @@ const SUPERVISOR_CHANNEL_ENV_KEYS = [
  * must not leak the other. */
 export function scrubBootInternalSecrets(
   env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
 ): NodeJS.ProcessEnv {
   const next: NodeJS.ProcessEnv = { ...env };
-  for (const key of [
+  const scrubbed = [
     ...BOOT_INTERNAL_SECRET_ENV_KEYS,
     ...SUPERVISOR_CHANNEL_ENV_KEYS,
-  ]) {
+  ];
+  for (const key of scrubbed) {
     delete next[key];
+  }
+  // On Windows a variable's name is case-insensitive, and a copied
+  // `process.env` keeps whatever case it was set with: `Station_UI_Bootstrap_Token`
+  // is the same variable to the child, so every case-variant goes too.
+  if (platform === 'win32') {
+    const upper = new Set(scrubbed.map((key) => key.toUpperCase()));
+    for (const name of Object.keys(next))
+      if (upper.has(name.toUpperCase())) delete next[name];
   }
   return next;
 }
@@ -68,7 +82,7 @@ export function scrubBootInternalSecrets(
  * `base`. Without that, an inherited `HTTPS_PROXY` would beat an
  * `https_proxy` a managed policy locked (#4515).
  */
-function layerEnvironment(
+export function layerEnvironment(
   base: NodeJS.ProcessEnv,
   extra: NodeJS.ProcessEnv | undefined,
   platform: NodeJS.Platform = process.platform,

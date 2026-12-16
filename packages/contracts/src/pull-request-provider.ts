@@ -235,8 +235,17 @@ export interface PullRequestResult<T> {
   effectiveMergeMethods: PullRequestMergeMethod[];
   mergeMethodsSource: PullRequestMergeMethodsSource;
 }
+export const PULL_REQUEST_REVIEW_PARTS = [
+  'checks',
+  'conversation',
+  'files',
+] as const;
+export type PullRequestReviewPart = (typeof PULL_REQUEST_REVIEW_PARTS)[number];
 /** A bounded provider observation, not a local checkout diff or gate verdict. */
 export interface PullRequestReviewSnapshot {
+  /** Absent on a complete legacy read. Only the requested section is populated. */
+  part?: PullRequestReviewPart;
+  landing?: LinkedPullRequestSnapshot['landing'];
   pullRequest: PullRequest;
   headSha: string;
   baseSha: string;
@@ -273,11 +282,32 @@ export type PullRequestCheckState =
   | 'skipped'
   | 'cancelled';
 export interface PullRequestCheck {
+  /** Available for an Actions check whose job the server can verify. */
+  jobId?: string;
+  required?: boolean;
+  approvalRequired?: boolean;
+  excerpt?: string;
+  /** Direct job dependencies explicitly reported by the provider. */
+  blockedBy?: string[];
+  superseded?: boolean;
   name: string;
   state: PullRequestCheckState;
   /** The provider's own label for the run (workflow, pipeline). */
   group?: string;
   url?: string;
+}
+export interface PullRequestCheckQuery {
+  jobId: string;
+  headSha: string;
+  /** Zero starts at the end of the log. */
+  page: number;
+}
+export interface PullRequestCheckDetails extends PullRequestCheckQuery {
+  log?: string;
+  earlier: boolean;
+  failedSteps: string[];
+  /** Static, direct dependencies from the workflow definition at the run revision. */
+  needs?: string[];
 }
 export type PullRequestChecksObservation =
   | { state: 'available'; checks: PullRequestCheck[]; partial: boolean }
@@ -323,9 +353,15 @@ export interface PullRequestWriteAdmission {
 export interface IPullRequestProvider {
   readonly id: string;
   readonly displayName: string;
+  getCheckDetails?(
+    context: PullRequestRepositoryContext,
+    ref: string,
+    query: PullRequestCheckQuery,
+  ): Promise<PullRequestResult<PullRequestCheckDetails>>;
   getReviewSnapshot?(
     context: PullRequestRepositoryContext,
     ref: string,
+    part?: PullRequestReviewPart,
   ): Promise<PullRequestResult<PullRequestReviewSnapshot>>;
   submitReview?(
     context: PullRequestRepositoryContext,
@@ -356,6 +392,23 @@ export interface IPullRequestProvider {
   listOpenPullRequestMergeability?(
     context: PullRequestRepositoryContext,
   ): Promise<PullRequestResult<PullRequestBranchMergeability[]>>;
+  /**
+   * Exact, read-only observation for an opted-in Task. Only an unsupported
+   * host can fall back to a detail read. An unavailable answer is final.
+   */
+  observeMergeByIdentity?(
+    context: PullRequestRepositoryIdentityContext,
+    ref: string,
+  ): Promise<
+    | {
+        state: 'merged';
+        identity: Pick<
+          PullRequest,
+          'provider' | 'host' | 'repository' | 'ref' | 'nativeId'
+        >;
+      }
+    | { state: 'open' | 'closed-without-merge' | 'unavailable' | 'unsupported' }
+  >;
   /** Exact owner read for declared outputs; avoids branch/base derivation. */
   getPullRequestByIdentity?(
     context: PullRequestRepositoryIdentityContext,

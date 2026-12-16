@@ -700,8 +700,12 @@ test('opening the real card transcript keeps the provider prompt once and retain
       </ChildChatContext.Provider>
     </ConversationConnectionProvider>,
   );
+  expect(
+    screen.queryByRole('status', { name: 'Loading instructions' }),
+  ).toBeNull();
+  expect(screen.queryByText('Check the report')).toBeNull();
   fireEvent.click(screen.getByTestId('subagent-card').querySelector('button')!);
-  expect(screen.getByText('Check the report')).toBeTruthy();
+  expect(await screen.findByText('Check the report')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(open).toHaveBeenCalledWith(
     expect.objectContaining({ threadId: 'parent', childId: 'child' }),
@@ -790,7 +794,7 @@ test('a child reader keeps a failed instruction read and its Retry beside the co
   const region = await screen.findByRole('region', {
     name: 'Subagent instructions',
   });
-  expect(within(region).getByText('Could not load instructions')).toBeTruthy();
+  expect(within(region).getByText("Couldn't load instructions")).toBeTruthy();
   mocks.history.refetch.mockClear();
   fireEvent.click(within(region).getByRole('button', { name: 'Retry' }));
   expect(mocks.history.refetch).toHaveBeenCalledOnce();

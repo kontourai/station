@@ -1,0 +1,7 @@
+{
+  "revision": "cf356b868f19958bede6aade85ac8dc6119cd6f7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added one sentence naming POST /api/me/layouts/from-plugin-pane under the personal routes; checked against personal-layouts.ts (pane-apps preview, plugin visibility, idempotent create of the caller's own Board). Rest of the personal Board section unchanged.","inputs":["docs/architecture/module-map.md"]}
+  ]
+}

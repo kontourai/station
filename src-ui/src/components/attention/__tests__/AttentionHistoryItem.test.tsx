@@ -15,6 +15,7 @@ import type {
   ProposedChangeAttentionItem,
   SessionFailedAttentionItem,
 } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -62,7 +63,8 @@ function baseApproval(
     createdAt: now,
     updatedAt: now,
     source: { notificationId: 'notif-1', notificationSource: 'approval-inbox' },
-    actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
+    actions: [],
+    allowedDecisions: approvalDecisions(),
     ...overrides,
   };
 }
@@ -71,6 +73,7 @@ describe('AttentionHistoryItem — approval kind', () => {
   test('links the approval title to its session', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -89,6 +92,7 @@ describe('AttentionHistoryItem — approval kind', () => {
   test('leaves the title as text when the item has no target', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval()}
         isPending={false}
         isDismissPending={false}
@@ -125,6 +129,7 @@ function renderRow(
 ) {
   return render(
     <AttentionHistoryItem
+      onMarkDone={vi.fn()}
       item={item}
       isPending={false}
       isDismissPending={false}
@@ -140,22 +145,29 @@ describe('AttentionHistoryItem — session-failed kind', () => {
   // archive#1914: the popover's own Dismiss for a derived kind, wired
   // independently of the notification-delete `onDismiss` prop — there is no
   // notification id for a session-failed item to route through it.
-  test('Mark done acknowledges the item by its own id, not via onDismiss', () => {
+  test('Mark done hands the failed Session to the host, not to onDismiss', () => {
     const onDismiss = vi.fn();
+    const onMarkDone = vi.fn();
+    const item = baseFailure();
     render(
       <AttentionHistoryItem
-        item={baseFailure()}
+        item={item}
         isPending={false}
         isDismissPending={false}
         onAction={vi.fn()}
         onClose={vi.fn()}
         onDismiss={onDismiss}
+        onMarkDone={onMarkDone}
       />,
     );
 
-    screen.getByRole('button', { name: 'Mark done' }).click();
+    // Housekeeping, so it lives in the row menu rather than the footer.
+    expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
+    chooseRowAction('Mark done');
 
-    expect(acknowledge).toHaveBeenCalledWith('session-failed:thread-boom');
+    // The write is the host's to hold behind an Undo; the row sends nothing.
+    expect(onMarkDone).toHaveBeenCalledWith(item);
+    expect(acknowledge).not.toHaveBeenCalled();
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
@@ -192,6 +204,31 @@ describe('AttentionHistoryItem — session-failed kind', () => {
     // `formatNotificationTime` renders a fresh stamp as "now" — the
     // point is that a <time> exists at all, which it did not before.
     expect(screen.getByText('now')).toBeTruthy();
+  });
+
+  test('a chat that failed in earlier Sessions says how many times, beside its cause', () => {
+    renderRow(
+      baseFailure({
+        body: 'Usage limit reached for 5 hour.',
+        failure: {
+          kind: 'quota_exhausted',
+          retryAfter: '2099-01-01T10:00:00Z',
+        },
+        earlierFailureCount: 1,
+      }),
+    );
+
+    expect(screen.getByTestId('attention-cause').textContent).toBe(
+      'Usage limit reached for 5 hour.',
+    );
+    expect(screen.getByText(/^Resets /)).toBeTruthy();
+    expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+  });
+
+  test('an unclassified failure shows no extra facts', () => {
+    renderRow(baseFailure({ body: 'Engine exited with code 1' }));
+
+    expect(screen.queryByTestId('attention-failure-fact')).toBeNull();
   });
 
   test('an unrecorded cause says so rather than rendering nothing', () => {
@@ -232,7 +269,7 @@ describe('AttentionHistoryItem — session-failed kind', () => {
     const onClose = vi.fn();
     renderRow(baseFailure(), { onClose });
 
-    screen.getByRole('link', { name: 'Fix the login redirect' }).click();
+    screen.getByRole('link', { name: 'Open session' }).click();
 
     expect(onClose).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(
@@ -264,6 +301,7 @@ describe('AttentionHistoryItem — dismiss affordance', () => {
     const onDismiss = vi.fn();
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -281,6 +319,7 @@ describe('AttentionHistoryItem — dismiss affordance', () => {
   test('disables the dismiss item while a dismiss mutation is pending', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval()}
         isPending={false}
         isDismissPending={true}
@@ -307,6 +346,7 @@ describe('AttentionHistoryItem — decision kinds', () => {
   test('an acknowledged proposed change opens in Review, not in a session', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={
           {
             id: 'proposed-change:change-1',
@@ -343,6 +383,7 @@ describe('AttentionHistoryItem — decision kinds', () => {
   test('an acknowledged gate review opens the review', () => {
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={
           {
             id: 'gate-review:review-session-1',
@@ -416,6 +457,7 @@ describe('AttentionHistoryItem Flow gate rows', () => {
   const renderRow = (item: (typeof rows)[number]['item']) =>
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={item}
         isPending={false}
         isDismissPending={false}
@@ -463,6 +505,7 @@ describe('AttentionHistoryItem Flow gate rows', () => {
     deviceSettingsStore.set('experimentalFlowEnabled', false);
     render(
       <AttentionHistoryItem
+        onMarkDone={vi.fn()}
         item={baseApproval({ openHref: '/?surface=activity&session=thread-1' })}
         isPending={false}
         isDismissPending={false}
@@ -497,7 +540,7 @@ describe.each(AMBIGUITY_CASES)(
       renderRow(baseFailure({ body: RAW }));
 
       expect(screen.getByTestId('attention-cause').textContent).toBe(
-        'Couldn’t start: more than one model connection is turned on and Station can’t tell which one to use.',
+        'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = screen.getByTestId('attention-raw');
       // Closed until asked for.
@@ -507,9 +550,9 @@ describe.each(AMBIGUITY_CASES)(
       outside.querySelector('[data-testid="attention-raw"]')?.remove();
       expect(outside.textContent).not.toContain(message);
 
-      fireEvent.click(
-        screen.getByRole('link', { name: 'Open model connections' }),
-      );
+      // The recovery is the row's one next step, in place of Open session.
+      expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
+      fireEvent.click(screen.getByRole('link', { name: 'Open providers' }));
       expect(navigate).toHaveBeenCalledWith('/customize/providers');
       expect(acknowledgeAsync).not.toHaveBeenCalled();
     });

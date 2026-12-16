@@ -1,17 +1,52 @@
 # Daily-driver qualification
 
-> **Unwired machinery.** No CI lane, hook or release gate runs these commands.
-> They are kept for the open epic
-> [#419](https://github.com/kontourai/station/issues/419) (one durable
-> conversation across turns, models, Agents and engines). Its acceptance asks
-> for automated qualification that fails when a build accepts turn 1 and then
-> refuses turn 2. A deterministic report from these commands never claims
-> promotion: see [What it proves](#what-it-proves).
+[Daily-driver baseline](../../.github/workflows/daily-driver.yml) runs weekly
+on Tuesdays at 05:17 UTC. Run it manually in Actions to check one revision.
+The workflow retains the three qualification reports, first-run measurement
+and completed review screenshots for 30 days. It also checks the
+[combined-preview journey](../guides/testing.md#combined-preview-journey),
+mobile navigation, skill import, monitoring, automation saves, plugin recovery,
+connection setup, browser pairing, access decisions, history, held messages,
+Task restart and review. The capture step requires walkthrough player and
+Timeline images at both widths in both themes. It runs independently of
+release promotion. Missing observations or failed scenarios need investigation.
+The browser scenarios exercise the second turn required by
+[#419](https://github.com/kontourai/station/issues/419) with engine fixtures.
+
+The [UI journeys](../guides/testing.md#combined-preview-journey) run in
+separate Chromium and WebKit jobs. The workflow keeps each
+browser's revision and test outcomes for 30 days. It checks Settings with
+defaults and all offered previews, the registered phone routes, keyboard
+and touch controls, pairing through revocation, and streamed replies
+across two clients after a disconnect. Both engines also sign in from a
+fresh desktop context and follow Settings shortcuts to their controls.
+Dictation uses controlled permission and Web Speech events and checks
+that a live Web Audio track stops before recognition. The chat fixture
+serves the local model protocol over HTTP.
+
+The macOS speech job downloads pinned tools into a disposable home and transcribes
+short and ten-minute recordings made by macOS speech synthesis. It requires
+the download and both transcription records, so a skipped test fails the job.
+A separate [packaged WebView check](../guides/native-shell-verification.md#what-can-run-today)
+also verifies that an install key survives restart and is removed afterward.
+
+For a billable OpenAI Realtime check, configure `STATION_REALTIME_SMOKE_KEY`
+and select `live_voice` when running the workflow on main. Only that step
+receives the key. It requires text, speech, interruption and stop to complete.
+Scheduled runs use no paid provider. A missing key cannot qualify a live run.
 
 The daily-driver qualification asks whether one person could use Station all
 day with each supported engine profile. It answers as a matrix of
 profile × scenario × surface rows. Each row is `PASS`, `FAIL`, `NOT_VERIFIED`
 with a reason code, or `unavailable`.
+
+For a serving-worker comparison on a populated home, use the
+[busy server scenario](../guides/testing.md) (#6305). Compare the per-purpose
+read counters around idle, overlapping HTTP reads and the same reads during
+controlled text writes. Check the public handshake p99 and the observed stall
+count with the duration of each phase. Keep failed setup receipts alongside
+successful runs. This sample cannot qualify a live engine, an installed client
+or a browser journey.
 
 ## What it measures
 
@@ -37,6 +72,41 @@ Timing budgets are versioned as `daily-driver-v1`
 
 The report carries the sampled aggregates, never a figure for a measure it
 did not sample.
+
+## First reply on a fresh Station
+
+Run `npm run test:e2e:first-run -- --spec=tests/first-run-live.spec.ts`.
+The phone-width test prints `[first-run-journey]` with the source revision,
+working-tree state and `firstReplyMs`. The interval starts just before the
+first Home navigation. It includes creating a Project from a folder, setting
+up a local provider and sending the request. It ends when the expected
+streamed reply becomes visible. The test checks the request, model and
+conversation before emitting the sample. Keep only successful runs on clean
+revisions. Installation time, human reading time and real provider latency
+remain unmeasured.
+
+## Browser action timings
+
+On a clean revision, record `git rev-parse HEAD` with the Playwright report
+from this focused run (#6305).
+
+```sh
+PW_REPORTER=list PLAYWRIGHT_LIST_PRINT_STEPS=1 npm run test:e2e:product -- \
+  --spec=tests/cross-runtime-chat-switching.spec.ts \
+  --spec=tests/connect-reconnect-banner.spec.ts \
+  --grep='switches managed|keeps deterministic Claude|deduplicates probes'
+```
+
+Save the console output with the revision. Read the durations beside the
+`Daily ·` steps. The runner removes its temporary JSON report after successful
+cleanup. Require all three tests and
+five steps to pass. Keep failed or missing observations with the run.
+Opening includes navigation through the visible chat. Project choice ends
+when the draft shows its new Project. Send ends at the verified dispatch
+for each engine fixture. Reconnection requires the new boot ID and the
+original document. These durations include Playwright actions and assertion
+polling. Scripted responses do not measure a live engine or a populated
+server. Keep the corresponding reports separate.
 
 ## How to run it
 

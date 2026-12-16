@@ -1,0 +1,9 @@
+{
+  "revision": "3df3edfbccda13e1a3dfce78c01330f8fcc21db0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked station-connection.md against the added real-dock tests for the fill-only-if-empty request: they exercise the ambient dock's own draft and do not change any Station connection claim.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked station-connection.md against the added real-dock tests for the fill-only-if-empty request: they exercise the ambient dock's own draft and do not change any Station connection claim.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

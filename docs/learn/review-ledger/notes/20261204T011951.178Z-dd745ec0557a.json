@@ -1,0 +1,17 @@
+{
+  "revision": "f85f0290530a93fcbe842aa73fe630f45f57a7cd",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Re-read the changed sentence against useProviderCheck.ts, provider-check-words.ts and ProviderSettingsView.tsx: a found row counts as added only when kind, type, name, switch, capabilities and every non-secret submitted setting match with their own types (the proxy flag included), a nested or top-level secret-shaped entry is skipped, anything the Station added is ignored and doubt stays could not confirm; a delete that did not remove the provider is worded on the provider page with the two sentences quoted.","inputs":["docs/guides/connections.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cites connections.md; the changed sentence covers how a found provider counts as added and where a delete result is worded, which this page does not describe. No claim changed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Cites ProviderSettingsView.tsx; walkthrough steps and screens are unchanged. Only where a delete that did not remove the provider says so changed (the provider page, not Advanced).","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Cites ProviderSettingsView; smoke admission, matching and durable results are unchanged. Only the placement and wording of a failed delete's message changed.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the capture against ProviderSettingsView.tsx: the change moves a failed delete's message onto the provider page; the capture shows no failed delete, so no layout, control or state in it changed.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/ProviderSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the capture against ProviderSettingsView.tsx: the change moves a failed delete's message onto the provider page; the tour shows no failed delete, so nothing it shows changed.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/ProviderSettingsView.tsx"]}
+  ]
+}

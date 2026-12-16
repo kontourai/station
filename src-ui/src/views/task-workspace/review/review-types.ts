@@ -1,7 +1,9 @@
 import type {
+  TaskReviewArtifactKind,
   TaskReviewArtifactRef,
   TaskReviewAuthor,
   TaskReviewEvidence,
+  TaskReviewThreadSummary,
   TaskReviewThreadView,
 } from '@kontourai/station-contracts/task-review';
 
@@ -53,4 +55,17 @@ export function sameReviewArtifact(
       ? a.sessionId === b.sessionId && a.turnId === b.turnId
       : 'id' in a && 'id' in b && a.id === b.id)
   );
+}
+
+export interface InboxReviewTarget {
+  reviewKind: TaskReviewArtifactKind;
+  reviewItem: string;
+  inboxReview: string;
+}
+
+export function inboxReviewVersion(
+  createdAt: string,
+  thread: TaskReviewThreadSummary,
+) {
+  return JSON.stringify([createdAt, thread.threadId, thread.eventCount]);
 }

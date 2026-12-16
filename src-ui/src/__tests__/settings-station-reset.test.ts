@@ -144,6 +144,9 @@ describe('buildStationResetPlan', () => {
     // file can see. The ordered literal fixes the SET too, and the set is
     // what a reset depends on.
     expect([...RESETTABLE_STATION_SETTING_KEYS]).toEqual([
+      // System. The Station name: clearing it (`null`) puts back the
+      // computer's name, which is what every device shows when none is saved.
+      'stationName',
       // System. #3851: the Automatic server download select SystemSection
       // renders; clearing it (`null`) restores `after-24h`.
       'serverUpdateDownloadPolicy',
@@ -176,8 +179,8 @@ describe('buildStationResetPlan', () => {
       'otelTelemetryEndpoint',
       'otelTelemetryKeyRef',
       // Permissions
-      'approvalGuardian',
       'defaultApprovalMode',
+      'approvalGuardian',
       // Agent runs
       'region',
       'systemPrompt',
@@ -202,7 +205,7 @@ describe('buildStationResetPlan', () => {
       // Pairing: restore the Station's default-off LAN publication choice.
       'lanDiscoveryEnabled',
       'trustedConsentOrigin',
-      // My knowledge store: past conversations in Knowledge. Clearing it
+      // Your knowledge: past conversations in Knowledge. Clearing it
       // stops the next startup registering root:conversations; it does not
       // remove a root that already exists.
       'knowledgeStores',

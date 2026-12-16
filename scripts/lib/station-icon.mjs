@@ -394,8 +394,8 @@ const svg = (viewBox, inner) =>
  *            inset or shadow: the .ico and the Linux/Windows PNGs, drawn at
  *            16-32px where the grid's padding would shrink the face.
  *   framed - the tile and base layer on the channel backdrop in a rounded
- *            body, enlarged about its centre: the tray (icon.png, embedded
- *            by tray.rs) and the web install icon keep this composition.
+ *            body, enlarged about its centre. The standalone icon.png and
+ *            web install icon keep this composition.
  *   square - the uncropped opaque composition for the web maskable icon.
  *   ios    - an opaque crop to the map face, filling a platform mask: the
  *            iOS sets, the Live Activity and the Windows Square/Store tiles.

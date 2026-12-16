@@ -311,7 +311,13 @@ describe('Connection Manager — profile selection failures', () => {
     rejectPreparation = false;
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    await screen.findByRole('button', { name: 'Request access' });
+    expect(
+      (
+        await screen.findByRole('link', {
+          name: 'Open next.station.example.test',
+        })
+      ).getAttribute('href'),
+    ).toBe(next);
     expect(store.getActive()?.url).toBe(next);
     // Adding also starts the new Station's health check. Wait for its terminal
     // store write: this is the last test in the file, and a check that is

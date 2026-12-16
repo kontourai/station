@@ -1,0 +1,17 @@
+{
+  "revision": "e6b397c79a59198d7ecbf701543f587808c4849f",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the saved Station row. Expanding the current Station now loads extension access on demand. Consent checks, approval handling, pairing channel choice, the broker route entry and telemetry consent remain unchanged. Existing simulator evidence covers only its recorded build.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the saved Station row. Expanding the current Station now loads extension access on demand. Consent checks, approval handling, pairing channel choice, the broker route entry and telemetry consent remain unchanged. Existing simulator evidence covers only its recorded build.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the saved Station row. Expanding the current Station now loads extension access on demand. Consent checks, approval handling, pairing channel choice, the broker route entry and telemetry consent remain unchanged. Existing simulator evidence covers only its recorded build.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the saved Station row. Expanding the current Station now loads extension access on demand. Consent checks, approval handling, pairing channel choice, the broker route entry and telemetry consent remain unchanged. Existing simulator evidence covers only its recorded build.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the saved Station row. Expanding the current Station now loads extension access on demand. Consent checks, approval handling, pairing channel choice, the broker route entry and telemetry consent remain unchanged. Existing simulator evidence covers only its recorded build.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The onboarding test still excludes other saved Stations and now opens the permission review after the current row loads. It verifies the Station name using a simulated native profile. It grants no access and makes no device qualification claim.","inputs":["src-ui/src/__tests__/OnboardingGate.test.tsx"]}
+  ]
+}

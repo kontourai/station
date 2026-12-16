@@ -3,6 +3,7 @@ import {
   PROVIDER_FAILURE_KINDS,
   PROVIDER_FAILURE_RETRYABLE,
   type ProviderFailureKind,
+  sessionFailureClassification,
 } from '../provider-failure.js';
 
 // Independent wire expectations: changing a mapping or its retry semantics is
@@ -12,6 +13,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['async_event_queue_consumer_conflict', 'conflict', false],
     ['foreground_invocation_unavailable', 'conflict', false],
     ['delegation_attempt_capacity', 'busy', true],
+    ['delegation_attempt_indeterminate', 'indeterminate', false],
     ['create_request_capacity', 'busy', true],
     ['create_request_conflict', 'conflict', false],
     ['create_request_indeterminate', 'indeterminate', false],
@@ -53,6 +55,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['peer_conversation_handoff_pairing_required', 'permission_denied', false],
     ['paired_station_required', 'permission_denied', false],
     ['conversation_import_deleted', 'session_gone', false],
+    ['conversation_checkpoint_missing', 'conflict', false],
     ['acp-approval-takeover-failed', 'warning', false],
     ['acp-transport-closed', 'unavailable', true],
     ['acp_approval_governance_refused', 'permission_denied', false],
@@ -67,9 +70,12 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['client_turn_input_conflict', 'conflict', false],
     ['inbox_key_conflict', 'conflict', false],
     ['client_turn_input_unsupported', 'input_unsupported', false],
+    ['invalid_client_observation', 'input_unsupported', false],
+    ['person-authored-turn-required', 'permission_denied', false],
     ['client_turn_settled', 'conflict', false],
     ['confined_full_access_unavailable', 'permission_denied', false],
     ['confined_network_denied', 'permission_denied', false],
+    ['agent_station_tools_unavailable', 'warning', false],
     ['confinement_mechanism_unavailable', 'permission_denied', false],
     ['confinement_not_observed', 'permission_denied', false],
     ['confinement_workspace_incompatible', 'permission_denied', false],
@@ -108,7 +114,9 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['engine-memory-exhausted', 'engine_crashed', true],
     ['engine-session-binding-dead', 'session_gone', false],
     ['engine-turn-failed', 'provider_error', false],
+    ['engine_proxy_unavailable', 'provider_error', false],
     ['engine-sign-in-required', 'auth', false],
+    ['execution_credential_changed', 'conflict', false],
     ['execution_engine_changed', 'conflict', false],
     ['foreground_message_indeterminate', 'indeterminate', false],
     ['managed-policy-capability-disabled', 'permission_denied', false],
@@ -148,6 +156,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['provider-plan-quota-exhausted', 'quota_exhausted', false],
     ['provider_model_unavailable', 'model_unavailable', false],
     ['sandbox_unavailable', 'permission_denied', false],
+    ['step_engine_unsupported', 'input_unsupported', false],
     ['provider_session_start_failed', 'unavailable', true],
     ['provider_session_starting', 'busy', true],
     ['provider_turn_in_progress', 'busy', true],
@@ -188,5 +197,31 @@ describe('provider failure wire contract', () => {
     expect(Object.keys(PROVIDER_FAILURE_KINDS).sort()).toEqual(
       expected.map(([code]) => code).sort(),
     );
+  });
+});
+
+describe('sessionFailureClassification', () => {
+  it('keeps only the known kind and absolute retry instant', () => {
+    const retryAfter = '2026-12-08T00:33:59+02:00';
+    expect(
+      sessionFailureClassification({
+        kind: 'rate_limited',
+        retryAfter,
+        failurePhase: 'failed',
+        retryable: true,
+      }),
+    ).toEqual({ kind: 'rate_limited', retryAfter });
+  });
+
+  it.each([
+    '17',
+    'Jan 1 2027',
+    '2026-12-08T00:33:59',
+    '2026-14-07T00:00:00Z',
+    '2026-02-30T00:00:00Z',
+  ])('omits ambiguous or invalid time %s', (retryAfter) => {
+    expect(
+      sessionFailureClassification({ kind: 'rate_limited', retryAfter }),
+    ).toEqual({ kind: 'rate_limited' });
   });
 });

@@ -1,26 +1,32 @@
 import {
-  CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE,
-  DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
   DEVICE_PAIRING_PROTOCOL_VERSION,
   type DeviceAccountBindingCandidate,
-  type DevicePairingAccessRequestResponse,
-  type DevicePairingExchangeResponse,
   type DevicePairingOffer,
-  type DevicePairingRequest,
-  type PairedDevice,
-  PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
-  PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
-  PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+  MATCH_NUMBER_PATTERN,
   parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
-import type { StationProfileCredentialRef } from '@kontourai/station-contracts/station-profile';
 import { encodeBase64Url } from '@kontourai/station-shared/base64url';
-import { clientProtocolHeaders } from '@kontourai/station-shared/client-protocol';
-import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import { STATION_NATIVE_SHELL_ORIGINS } from '@kontourai/station-shared/native-shell-origin';
+import {
+  CLIENT_INSTANCE_ID_PATTERN,
+  type PairingStorage,
+} from './pairingClient';
 import {
   heldPendingPairingExchange,
   settlePendingPairingExchange,
 } from './pendingPairingExchangeJournal';
+
+export {
+  type NativePairingExchangeTransport,
+  pairingClientInstanceIdForOrigin,
+  setNativePairingExchangeTransport,
+} from './pairingClient';
+export {
+  exchangeDevicePairing,
+  isTransportFailure,
+  requestCurrentStationAccess,
+  requestDevicePairing,
+} from './pairingRequests';
 
 const PAYLOAD_PREFIX = 'station-pairing:v1:';
 const CANONICAL_SCANNED_PAIRING_OFFER_FIELDS = new Set([
@@ -33,12 +39,7 @@ const CANONICAL_SCANNED_PAIRING_OFFER_FIELDS = new Set([
   'scope',
   'expiresAt',
 ]);
-const PAIRING_CLIENT_INSTANCE_STORAGE_PREFIX =
-  'station-pairing-client-instance:v1:';
 const PENDING_EXCHANGE_STORAGE_PREFIX = 'station-pairing-pending-exchange:v1:';
-const CLIENT_INSTANCE_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const volatilePairingClientInstanceIds = new Map<string, string>();
 
 /**
  * station#4512 review (M2) — a same-tab re-arm signal for
@@ -59,16 +60,8 @@ const volatilePairingClientInstanceIds = new Map<string, string>();
 export const PENDING_EXCHANGE_CHANGE_EVENT =
   'station-connect:pending-exchange-change';
 
-/**
- * Value-level only, never type-level: `window`/`Event` are DOM lib types,
- * and this module type-checks under a Node `lib` too (`pairingFetch`'s
- * `credentials` parameter above documents the same constraint — the
- * Station CLI imports this module via the `./device-pairing` subpath and
- * compiles it without DOM types). `globalThis` itself is ES-standard and
- * needs no DOM lib; only a browser's `globalThis` actually carries a
- * `dispatchEvent` function and an `Event` constructor on it, so the guard
- * below is the type-checking stand-in for `typeof window === 'undefined'`.
- */
+// The CLI also imports this module without DOM types. Browser writers signal
+// observers in this tab when a pending record changes.
 interface DomEventGlobal {
   dispatchEvent?: (event: unknown) => void;
   Event?: new (type: string) => unknown;
@@ -85,45 +78,6 @@ function notifyPendingExchangeChanged(): void {
     // No DOM `Event` constructor (SSR, a bare Node test) — the caller simply
     // gets no same-tab re-arm signal; nothing here depends on this succeeding.
   }
-}
-
-interface PairingStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  /**
-   * Optional so every existing `PairingStorage` fixture (the client-instance
-   * identity record never needed deletion) keeps satisfying this interface
-   * unchanged. Required in practice by the pending-exchange functions below,
-   * which must be able to delete a spent or expired record.
-   */
-  removeItem?(key: string): void;
-}
-
-export type NativePairingExchangeTransport = (input: {
-  endpoint: string;
-  offerId: string;
-  proof: string;
-  requestId: string;
-  clientInstanceId: string;
-  /** Unique for one exchange attempt; used by the host cancellation registry. */
-  operationId: string;
-  browserSession?: boolean;
-  signal?: AbortSignal;
-}) => Promise<{
-  environmentId: string;
-  device: PairedDevice;
-  credentialHandle: string;
-  credentialRef: StationProfileCredentialRef;
-}>;
-
-// Optional and origin-specific at its registration point: only the desktop
-// host installs it. Browser and mobile preserve the public wire response.
-let nativePairingExchangeTransport: NativePairingExchangeTransport | undefined;
-
-export function setNativePairingExchangeTransport(
-  transport?: NativePairingExchangeTransport,
-): void {
-  nativePairingExchangeTransport = transport;
 }
 
 export interface ScannedPairingOffer {
@@ -166,7 +120,11 @@ export function encodeDevicePairingPayload(
 
 export function decodeDevicePairingPayload(
   value: string,
-  options: { requireCanonicalOfferFields?: boolean } = {},
+  options: {
+    requireCanonicalOfferFields?: boolean;
+    /** The time to judge expiry against; defaults to now. */
+    now?: number;
+  } = {},
 ): ScannedPairingOffer | null {
   if (!value.startsWith(PAYLOAD_PREFIX)) return null;
   try {
@@ -193,7 +151,7 @@ export function decodeDevicePairingPayload(
       typeof payload.challenge !== 'string' ||
       typeof payload.endpoint !== 'string' ||
       typeof payload.expiresAt !== 'number' ||
-      payload.expiresAt <= Date.now()
+      payload.expiresAt <= (options.now ?? Date.now())
     ) {
       return null;
     }
@@ -214,208 +172,43 @@ export function decodeDevicePairingPayload(
   }
 }
 
-/** Long enough for a slow tailnet hop, short enough to retry within the offer. */
-const PAIRING_REQUEST_TIMEOUT_MS = 20_000;
-
 /**
- * True only for a request that never reached the Station. Anything else thrown
- * without an HTTP status — a malformed success body, a fault in our own
- * handling — is a real failure and must not be retried silently.
+ * The origin of the page this code runs in, or undefined outside a browser
+ * page. Read through `globalThis` because this module also type-checks under
+ * a Node `lib`, where `window` is not a name.
  */
-export function isTransportFailure(error: unknown): boolean {
-  return (error as { transport?: boolean } | null)?.transport === true;
+export function pageOrigin(): string | undefined {
+  const origin = (globalThis as { location?: { origin?: unknown } }).location
+    ?.origin;
+  return typeof origin === 'string' ? origin : undefined;
 }
 
-async function pairingFetch<T>(
+export {
+  describeAccessRequestFailure,
+  describePairingRequestFailure,
+  stationAddressForDisplay,
+} from './pairingFailureCopy';
+
+/**
+ * A Station takes an access request only from a page on its own address, or
+ * from the packaged app. A browser page anywhere else is refused, and the
+ * device says so before it sends anything rather than after.
+ */
+export function accessRequestNeedsOwnAddress(
   endpoint: string,
-  path: string,
-  body: unknown,
-  // Typed as a string union rather than the DOM-only `RequestCredentials` so
-  // this module type-checks under a Node `lib` too (the Station CLI imports it
-  // via the `./device-pairing` subpath and compiles it without DOM types).
-  credentials?: 'same-origin' | 'include' | 'omit',
-  extraHeaders?: Record<string, string>,
-  signal?: AbortSignal,
-): Promise<T> {
-  let response: Response;
-  // A connection that is dropped rather than refused — a device losing its
-  // network, or a webview resumed onto a dead socket — leaves fetch pending
-  // with nothing to reject it. Without this, a polling caller waits forever on
-  // a request that will never answer.
-  const abort = new AbortController();
-  const abortTimer = setTimeout(
-    () => abort.abort(new Error('pairing_request_timeout')),
-    PAIRING_REQUEST_TIMEOUT_MS,
-  );
-  const abortFromCaller = () => abort.abort(signal?.reason);
-  if (signal?.aborted) abortFromCaller();
-  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  packagedApp = false,
+): boolean {
+  const page = pageOrigin();
+  if (packagedApp || page === undefined) return false;
   try {
-    const url = new URL(path, endpoint);
-    response = await fetch(url, {
-      redirect: 'error',
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(extraHeaders ?? {}),
-        // After the caller's headers: this build's protocol is not theirs to
-        // restate (#2962).
-        ...clientProtocolHeaders(url),
-      },
-      body: JSON.stringify(body),
-      signal: abort.signal,
-      credentials: credentials ?? 'omit',
-    });
-  } catch (cause) {
-    // No usable response was received. A redirect refusal or lost response
-    // may follow a POST the Station already received; this is transport
-    // uncertainty, not proof that a one-time request was never consumed.
-    throw Object.assign(new Error('network_unreachable'), {
-      code: 'network_unreachable',
-      transport: true,
-      cause,
-    });
-  } finally {
-    clearTimeout(abortTimer);
-    signal?.removeEventListener('abort', abortFromCaller);
+    const target = new URL(endpoint).origin;
+    return (
+      target !== page &&
+      !(STATION_NATIVE_SHELL_ORIGINS as readonly string[]).includes(page)
+    );
+  } catch {
+    return false;
   }
-  if (!response.ok) {
-    const body = (await response
-      .json()
-      .catch(() => ({ error: 'request_failed' }))) as {
-      error?: string | { code?: unknown };
-    };
-    // Pairing handlers answer `{ error: '<code>' }`; the runtime boundary in
-    // front of them (client protocol, origin) answers `{ error: { code } }`.
-    const code =
-      typeof body.error === 'string'
-        ? body.error
-        : typeof body.error?.code === 'string'
-          ? body.error.code
-          : undefined;
-    throw Object.assign(new Error(code ?? 'request_failed'), {
-      code,
-      status: response.status,
-    });
-  }
-  return response.json() as Promise<T>;
-}
-
-/**
- * What the host said went wrong, if it said anything a client can key on.
- *
- * `pairingFetch` copies the host's own `error` field onto the thrown error as
- * `code` (see the `!response.ok` branch above); a transport failure carries
- * `network_unreachable` from the branch before it. The pattern bound is not a
- * validity check on our own vocabulary — an unrecognized code is still worth
- * showing — but a bound on what a *remote* host can put on this device's
- * screen, since the joiner is by definition talking to a Station it has not
- * yet established any trust in.
- */
-function pairingFailureCode(error: unknown): string | undefined {
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(code)
-    ? code
-    : undefined;
-}
-
-/**
- * The remedy for a refused pairing request, named from the host's own reason.
- *
- * The host computes a precise cause for every refusal — an offer that ran out
- * of time, an offer another device already claimed, an operator who said no,
- * a rate limit — and the joining device threw all of it away to print "The
- * pairing offer is invalid, expired, or already used." Those are three
- * conditions with three different next actions (scan a fresh code / have the
- * host make a new one for this device / stop, someone refused you), and the
- * person holding the phone could not tell which had happened.
- *
- * Codes that cannot arise from a join request are deliberately absent:
- * `device_active`, `device_revoked`, and `device_not_found` belong to the
- * host's own Paired Devices actions, and inventing joiner-facing copy for
- * them would be describing a screen this one can never reach.
- */
-const PAIRING_REQUEST_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
-  network_unreachable:
-    'Could not reach the Station at that address. Check that it is running and that this device can reach it.',
-  rate_limited:
-    'This Station is refusing further pairing attempts for now. Wait a minute, then try again.',
-  invalid_offer:
-    'This Station has no open pairing offer matching that code. Create a new code on the Station.',
-  offer_expired:
-    'That pairing code has expired. Create a new code on the Station and use it before it runs out.',
-  offer_unavailable:
-    'That pairing code has already been claimed by another device. Create a new code on the Station for this one.',
-  offer_capacity_reached:
-    'This Station already has as many pairing codes open as it allows. Finish or cancel one on the Station, then try again.',
-  insufficient_scope:
-    'This Station refused this access request. Ask its operator to review permissions.',
-  origin_forbidden:
-    'This Station does not allow access requests from this app address.',
-  invalid_request:
-    'This Station rejected these pairing details. Check the code and the device name, then try again.',
-  request_denied:
-    'Someone on the Station denied this request. Ask them to approve the next one before trying again.',
-  request_not_found:
-    'This Station has no record of this request — it was already finished or cleared. Start pairing again.',
-  request_not_confirmed:
-    'Nobody has approved this request yet. Approve it on the Station, then try again.',
-  approval_requires_operator:
-    'This request has to be approved on the Station itself: in the Station desktop app under Paired devices, or with its CLI’s “environment access approve”.',
-  identity_credential_quota_reached:
-    'This Station has already granted you as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
-  unattributed_credential_quota_reached:
-    'This Station has already granted as many devices as it allows. Revoke one under Paired Devices on the Station, then try again.',
-  // #4519: the Station's managed policy allows no remote clients.
-  'managed-policy-remote-clients':
-    'This Station’s organization allows only its own computer to connect. Ask its administrator for help.',
-  [CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE]:
-    'This Station no longer supports this version of the app. Install the latest Station app on this device, then pair again.',
-};
-
-/**
- * Turns a failure from {@link requestDevicePairing} into one sentence naming
- * the condition and its remedy. See
- * {@link PAIRING_REQUEST_FAILURE_MESSAGES} for why this exists.
- *
- * An unrecognized code still gets shown verbatim rather than dressed as one of
- * the known cases — the same shape as `deviceRevokeError`'s `(HTTP ${status})`
- * fallback, and for the same reason: a specific wrong answer is worse than an
- * honest one carrying the detail someone can search for.
- */
-export function describePairingRequestFailure(error: unknown): string {
-  const code = pairingFailureCode(error);
-  const known = code ? PAIRING_REQUEST_FAILURE_MESSAGES[code] : undefined;
-  if (typeof known === 'string') return known;
-  return code
-    ? `This Station refused the pairing request (${code}). Create a new code on the Station and try again.`
-    : 'This Station refused the pairing request. Create a new code on the Station and try again.';
-}
-
-export function describeAccessRequestFailure(error: unknown): string {
-  const code = pairingFailureCode(error);
-  const known = code ? PAIRING_REQUEST_FAILURE_MESSAGES[code] : undefined;
-  if (code !== 'rate_limited' && typeof known === 'string') return known;
-  const status = (error as { status?: number } | null)?.status;
-  if (status === 403)
-    return 'This Station does not allow access requests from this app address.';
-  if (status === 429)
-    return 'Too many access requests. Wait a moment, then try again.';
-  return 'Could not send your request. Check the connection and try again.';
-}
-
-export function requestDevicePairing(input: {
-  endpoint: string;
-  offerId: string;
-  proof: string;
-  deviceName: string;
-}): Promise<DevicePairingRequest> {
-  return pairingFetch(input.endpoint, PUBLIC_DEVICE_PAIRING_REQUEST_PATH, {
-    clientInstanceId: pairingClientInstanceIdForOrigin(input.endpoint),
-    deviceName: input.deviceName,
-    offerId: input.offerId,
-    proof: input.proof,
-  });
 }
 
 /**
@@ -429,88 +222,6 @@ export function knownOperatorCli(value: unknown): string | undefined {
     /^(?:station|npx @kontourai\/station-cli@(?:latest|nightly))$/.test(value)
     ? value
     : undefined;
-}
-
-export function requestCurrentStationAccess(input: {
-  endpoint: string;
-  deviceName: string;
-  /** Fresh correlation selected by a caller that must not supersede an old Device. */
-  clientInstanceId?: string;
-  /** Server-enforced intent: confirmation may create only an account-bound Device. */
-  requireAccountBinding?: true;
-  /**
-   * The grant to ask for, one of `REQUESTABLE_DEVICE_ACCESS_SCOPES`. Omitted,
-   * the Station issues its default grant, which carries `access:manage`; the
-   * device-pairing panel asks for `standard` so a phone or browser never
-   * inherits it. A Station that predates the field ignores it.
-   */
-  scope?: string;
-  /**
-   * Explicit `Origin` header value. Browser callers omit this — the browser
-   * sets `Origin` itself and forbids scripts from overriding it. Non-browser
-   * requesters (the Station CLI) must pass the host origin here so the
-   * host's `same-origin` pairing-origin gate accepts the request; without it
-   * Node's `fetch` sends no `Origin` header and the host answers
-   * `origin_forbidden`.
-   */
-  origin?: string;
-}): Promise<DevicePairingAccessRequestResponse> {
-  return pairingFetch(
-    input.endpoint,
-    PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
-    {
-      clientInstanceId:
-        input.clientInstanceId ??
-        pairingClientInstanceIdForOrigin(input.endpoint),
-      deviceName: input.deviceName,
-      requireAccountBinding: input.requireAccountBinding,
-      scope: input.scope,
-    },
-    'same-origin',
-    input.origin ? { Origin: input.origin } : undefined,
-  );
-}
-
-/**
- * Returns one opaque identifier for a Station endpoint origin. This is
- * correlation only: the offer proof and an operator approval remain the
- * pairing authority. Keeping it in client-local storage lets an approved
- * re-pair replace this app instance's old grant without inferring identity
- * from the user-visible device name.
- */
-export function pairingClientInstanceIdForOrigin(
-  endpoint: string,
-  storage?: PairingStorage,
-): string {
-  const key = `${PAIRING_CLIENT_INSTANCE_STORAGE_PREFIX}${
-    new URL(endpoint).origin
-  }`;
-  try {
-    // Reading the localStorage property itself can throw SecurityError for an
-    // opaque or policy-restricted origin, so even resolving the default lives
-    // inside this boundary.
-    const selectedStorage = storage ?? globalThis.localStorage;
-    const existing = selectedStorage?.getItem(key);
-    if (existing && CLIENT_INSTANCE_ID_PATTERN.test(existing)) return existing;
-    const volatile = volatilePairingClientInstanceIds.get(key);
-    if (volatile) {
-      selectedStorage?.setItem(key, volatile);
-      return volatile;
-    }
-    const instanceId = randomCorrelationId();
-    selectedStorage?.setItem(key, instanceId);
-    volatilePairingClientInstanceIds.set(key, instanceId);
-    return instanceId;
-  } catch {
-    // Storage can be unavailable in private/restricted browser contexts. A
-    // process-local opaque id still keeps request and exchange correlated;
-    // only replacement semantics across launches are unavailable.
-    const existing = volatilePairingClientInstanceIds.get(key);
-    if (existing) return existing;
-    const instanceId = randomCorrelationId();
-    volatilePairingClientInstanceIds.set(key, instanceId);
-    return instanceId;
-  }
 }
 
 /**
@@ -541,6 +252,8 @@ export function pairingClientInstanceIdForOrigin(
  */
 export interface PendingPairingExchange {
   endpoint: string;
+  /** The number issued for this request, absent on an older saved record. */
+  matchNumber?: string;
   offerId: string;
   proof: string;
   requestId: string;
@@ -548,6 +261,12 @@ export interface PendingPairingExchange {
   expectedEnvironmentId?: string;
   browserSession: boolean;
   requestKind: 'code' | 'direct';
+  /**
+   * The name the Station accepted the request under, which the approver sees.
+   * It differs from the name this device asked for when that was taken.
+   * Absent from a record an earlier build saved or a Station that predates it.
+   */
+  deviceName?: string;
   /** Write-ahead hold for a one-shot exchange. Only a proven unconsumed response clears it. */
   exchangeAttempt?: true;
   /** Exact correlation sent in the request; never identity or authority. */
@@ -590,6 +309,8 @@ export interface PendingPairingExchange {
  */
 export interface PendingPairingApproval {
   requestKind: PendingPairingExchange['requestKind'];
+  requestId: string;
+  matchNumber?: string;
   expiresAt: number;
   /** Milliseconds until the request expires; never negative. */
   remainingMs: number;
@@ -658,6 +379,20 @@ export function savePendingExchange(
   }
 }
 
+// The polling owner and the read-only toolbar must agree on the target.
+function validPendingTarget(parsed: Partial<PendingPairingExchange>): boolean {
+  return (
+    (parsed.targetConnectionId === undefined ||
+      typeof parsed.targetConnectionId === 'string') &&
+    (parsed.preserveSelectedStation === undefined ||
+      typeof parsed.preserveSelectedStation === 'boolean') &&
+    (parsed.activateConnection === undefined ||
+      typeof parsed.activateConnection === 'boolean') &&
+    (parsed.targetConnectionLabel === undefined ||
+      typeof parsed.targetConnectionLabel === 'string')
+  );
+}
+
 /**
  * Reads back a pending exchange for this endpoint origin and `requestKind`,
  * or `null` when there is none, it fails to parse, it is missing a required
@@ -710,14 +445,9 @@ export function loadPendingExchange(
       (parsed.requestKind !== 'code' && parsed.requestKind !== 'direct') ||
       (parsed.expectedEnvironmentId !== undefined &&
         typeof parsed.expectedEnvironmentId !== 'string') ||
-      (parsed.targetConnectionId !== undefined &&
-        typeof parsed.targetConnectionId !== 'string') ||
-      (parsed.preserveSelectedStation !== undefined &&
-        typeof parsed.preserveSelectedStation !== 'boolean') ||
-      (parsed.activateConnection !== undefined &&
-        typeof parsed.activateConnection !== 'boolean') ||
-      (parsed.targetConnectionLabel !== undefined &&
-        typeof parsed.targetConnectionLabel !== 'string') ||
+      !validPendingTarget(parsed) ||
+      (parsed.deviceName !== undefined &&
+        typeof parsed.deviceName !== 'string') ||
       (parsed.operatorCli !== undefined &&
         knownOperatorCli(parsed.operatorCli) === undefined)
     ) {
@@ -779,6 +509,11 @@ export function observePendingPairingApproval(
         : undefined;
     const candidate: PendingPairingApproval = {
       requestKind,
+      requestId: record.requestId,
+      ...(typeof record.matchNumber === 'string' &&
+      MATCH_NUMBER_PATTERN.test(record.matchNumber)
+        ? { matchNumber: record.matchNumber }
+        : {}),
       expiresAt: record.expiresAt,
       remainingMs: Math.max(0, record.expiresAt - now),
       ...(span !== undefined && span > 0
@@ -810,17 +545,12 @@ function readPendingExchangeWithoutExpiry(
     const parsed = JSON.parse(raw) as Partial<PendingPairingExchange>;
     if (
       typeof parsed.endpoint !== 'string' ||
+      new URL(parsed.endpoint).origin !== new URL(endpoint).origin ||
       typeof parsed.requestId !== 'string' ||
       typeof parsed.expiresAt !== 'number' ||
+      !Number.isFinite(parsed.expiresAt) ||
       parsed.requestKind !== requestKind ||
-      (parsed.targetConnectionId !== undefined &&
-        typeof parsed.targetConnectionId !== 'string') ||
-      (parsed.preserveSelectedStation !== undefined &&
-        typeof parsed.preserveSelectedStation !== 'boolean') ||
-      (parsed.activateConnection !== undefined &&
-        typeof parsed.activateConnection !== 'boolean') ||
-      (parsed.targetConnectionLabel !== undefined &&
-        typeof parsed.targetConnectionLabel !== 'string')
+      !validPendingTarget(parsed)
     ) {
       return null;
     }
@@ -837,20 +567,19 @@ export function clearPendingExchange(
   expectedRequestId?: string,
 ): void {
   try {
-    if (heldPendingPairingExchange(endpoint, requestKind, storage)) return;
+    // Stop waiting may race a poll. Remove only its matching approval
+    // notice, leaving the separate journal hold intact for recovery.
+    const held = heldPendingPairingExchange(endpoint, requestKind, storage);
+    if (held && held.requestId !== expectedRequestId) return;
     const selectedStorage = storage ?? globalThis.localStorage;
-    const current = selectedStorage?.getItem(
-      pendingExchangeStorageKey(endpoint, requestKind),
-    );
-    if (
-      expectedRequestId &&
-      current &&
-      JSON.parse(current).requestId !== expectedRequestId
-    )
-      return;
-    selectedStorage?.removeItem?.(
-      pendingExchangeStorageKey(endpoint, requestKind),
-    );
+    const key = pendingExchangeStorageKey(endpoint, requestKind);
+    const current = selectedStorage?.getItem(key);
+    if (expectedRequestId && current) {
+      const record = JSON.parse(current) as PendingPairingExchange;
+      if (record.requestId !== expectedRequestId) return;
+      if (held && record.exchangeAttempt) return;
+    }
+    selectedStorage?.removeItem?.(key);
     notifyPendingExchangeChanged();
   } catch {
     // Best-effort, matching the read/write paths above.
@@ -868,73 +597,4 @@ export async function retirePendingExchangeAfterReview(
     pending.requestId,
   );
   return true;
-}
-
-export function exchangeDevicePairing(input: {
-  endpoint: string;
-  offerId: string;
-  proof: string;
-  requestId: string;
-  /** Explicit injection is useful to non-browser clients and focused tests. */
-  clientInstanceId?: string;
-  browserSession?: boolean;
-  /** Cancels only this exchange attempt; browser callers retain the 20s cap. */
-  signal?: AbortSignal;
-  /** Explicit injection is useful to native transport tests. */
-  operationId?: string;
-}): Promise<{
-  environmentId: string;
-  clientInstanceId: string;
-  device: PairedDevice;
-  credential?: string;
-  credentialHandle?: string;
-  credentialRef?: StationProfileCredentialRef;
-  browserSession: boolean;
-}> {
-  const exchangeInput = {
-    ...input,
-    clientInstanceId:
-      input.clientInstanceId ??
-      pairingClientInstanceIdForOrigin(input.endpoint),
-    operationId: input.operationId ?? randomCorrelationId(),
-  };
-  const exchange = nativePairingExchangeTransport
-    ? nativePairingExchangeTransport(exchangeInput)
-    : pairingFetch<DevicePairingExchangeResponse>(
-        input.endpoint,
-        PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
-        {
-          ...(input.browserSession
-            ? { delivery: DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY }
-            : {}),
-          clientInstanceId: exchangeInput.clientInstanceId,
-          offerId: input.offerId,
-          proof: input.proof,
-          requestId: input.requestId,
-        },
-        input.browserSession ? 'same-origin' : undefined,
-        undefined,
-        input.signal,
-      );
-  return exchange.then((result) => ({
-    environmentId: result.environmentId,
-    // This is the exact UUID sent to the host and bound into its device grant.
-    // Carry it through completion so native persistence never reconstructs or
-    // guesses the server's supersession subject.
-    clientInstanceId: exchangeInput.clientInstanceId,
-    device: result.device,
-    credential: 'credential' in result ? result.credential : undefined,
-    credentialHandle:
-      'credentialHandle' in result &&
-      typeof result.credentialHandle === 'string'
-        ? result.credentialHandle
-        : undefined,
-    credentialRef:
-      'credentialRef' in result && result.credentialRef
-        ? result.credentialRef
-        : undefined,
-    browserSession:
-      'delivery' in result &&
-      result.delivery === DEVICE_PAIRING_BROWSER_COOKIE_DELIVERY,
-  }));
 }

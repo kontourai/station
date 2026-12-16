@@ -108,6 +108,7 @@ function harness(
     enabled?: boolean;
     env?: NodeJS.ProcessEnv;
     clientFactory?: (launch: CopilotSdkLaunch) => Promise<CopilotSdkClientPort>;
+    binaryPath?: string;
   } = {},
 ) {
   const preview = previewSwitch(options.enabled ?? true);
@@ -123,6 +124,7 @@ function harness(
         return client;
       }),
     resolveCliPath: () => '/opt/copilot/bin/copilot',
+    getConnectionLaunch: async () => ({ binaryPath: options.binaryPath }),
     env: options.env ?? {
       COPILOT_HOME,
       PATH: '/usr/bin',
@@ -344,6 +346,12 @@ describe('Copilot SDK adapter: Feature Preview gate', () => {
 });
 
 describe('Copilot SDK adapter: session create and resume', () => {
+  test('passes the connection program to the Copilot SDK', async () => {
+    const h = harness({ binaryPath: process.execPath });
+    await start(h);
+    expect(h.launches[0]?.cliPath).toBe(process.execPath);
+  });
+
   test('creates a manual-permission, file-tracking session on the given CLI', async () => {
     const h = harness();
     const session = await h.adapter.startSession({

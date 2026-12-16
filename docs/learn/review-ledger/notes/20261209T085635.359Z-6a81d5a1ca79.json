@@ -1,0 +1,7 @@
+{
+  "revision": "a26c4b3c6ba151f5b084babfb2728a0184bb43b1",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Checked the remedy sentence against ConnectionCandidateProviderError.remedy, the 200-character trim in discoverConnectionCandidates and the panel copy; and the visibility paragraph against the page focus/visibility re-ask in ConnectionManagerModalContent.","inputs":["docs/reference/connect.md","packages/connect/src/core/connectionCandidates.ts","packages/connect/src/react/ConnectionManagerModalContent.tsx","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/platform/native/connectionDiscovery.ts","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]}
+  ]
+}

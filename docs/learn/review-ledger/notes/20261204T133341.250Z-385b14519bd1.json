@@ -1,0 +1,7 @@
+{
+  "revision": "32f518e2e32384e1ab8600ba9455133090bd1f1c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Re-reviewed after a formatting-only change to ci-workflow-contract.test.ts: the node:fs import names were sorted for Biome. The Playwright image guard, its assertions and the enforcement paragraph in this guide are unchanged and still match each other.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

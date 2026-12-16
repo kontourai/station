@@ -1,10 +1,17 @@
-import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type ConversationPullRequestLinkObservation,
+  linkedPullRequestChecks,
+  linkedPullRequestDescription,
+  linkedPullRequestVisualState,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useEffect, useState } from 'react';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
-import { RowMenu } from '../notifications/RowMenu';
+import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
+import { AnchoredMenuActions } from '../AnchoredMenuActions';
+import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 
 const checks = {
   passing: 'Passing',
@@ -16,9 +23,11 @@ const checks = {
 export function InboxLinkedPullRequest({
   links,
   projectSlug,
+  forceVisual = false,
 }: {
   links: ConversationPullRequestLinkObservation[];
   projectSlug?: string;
+  forceVisual?: boolean;
 }) {
   const { projects } = useProjects();
   const projectId = projects.find(
@@ -26,6 +35,8 @@ export function InboxLinkedPullRequest({
   )?.id;
   const openPullRequest = useOpenPullRequestInRegion();
   const model = useRegionModelOptional();
+  const preview = useLinkedPullRequestsPreview();
+  const visual = forceVisual || preview;
   const [opened, setOpened] = useState<{
     surfaceId: string;
     returnFocus: HTMLButtonElement;
@@ -70,41 +81,59 @@ export function InboxLinkedPullRequest({
 
   const primary = links[0];
   if (!primary) return null;
-  const status =
-    primary.status.state === 'current' ? primary.status : undefined;
-  const state = status?.checks
-    ? checks[status.checks]
-    : status?.pullRequestState === 'MERGED'
+  const currentChecks = linkedPullRequestChecks(primary);
+  const visualState = linkedPullRequestVisualState(primary);
+  const state = currentChecks
+    ? checks[currentChecks]
+    : visualState === 'merged'
       ? 'Merged'
-      : status?.pullRequestState === 'CLOSED'
+      : visualState === 'closed'
         ? 'Closed'
-        : status?.isDraft
+        : visualState === 'draft'
           ? 'Draft'
           : undefined;
   const content =
     links.length > 1
       ? `${links.length} PRs`
       : [`#${primary.ref}`, state].filter(Boolean).join(' · ');
+  // Linked pull requests preview: a state glyph and the number, `+N` for
+  // more; the words move to the tooltip and the accessible name.
+  const description = linkedPullRequestDescription(primary);
+  const triggerContent = visual ? (
+    <LinkedPullRequestMark link={primary} extra={links.length - 1} />
+  ) : (
+    content
+  );
   return (
-    <span className="inbox-row__pull-request" data-checks={status?.checks}>
+    <span
+      className="inbox-row__pull-request"
+      data-checks={currentChecks}
+      data-visual={visual ? '' : undefined}
+    >
       {links.length === 1 ? (
         <button
           className="inbox-row__chip"
           type="button"
-          aria-label={`Open pull request ${content}`}
+          title={visual ? description : undefined}
+          aria-label={`Open pull request ${visual ? description : content}`}
           onClick={(event) => open(primary, event.currentTarget)}
         >
-          {content}
+          {triggerContent}
         </button>
       ) : (
-        <RowMenu
-          label={`Open one of ${links.length} linked pull requests`}
+        <AnchoredMenuActions
+          label={
+            visual
+              ? `Open one of ${links.length} linked pull requests, first ${description}`
+              : `Open one of ${links.length} linked pull requests`
+          }
           triggerClassName="inbox-row__chip"
-          triggerContent={content}
+          triggerContent={triggerContent}
           items={links.map((link) => ({
             id: `${link.provider}:${link.host}/${link.repository.owner}/${link.repository.name}#${link.ref}`,
-            label:
-              link.status.state === 'current'
+            label: visual
+              ? linkedPullRequestDescription(link)
+              : link.status.state === 'current'
                 ? `#${link.ref} ${link.status.title}`
                 : `${link.repository.name} #${link.ref}`,
             onSelect: (button) => open(link, button),

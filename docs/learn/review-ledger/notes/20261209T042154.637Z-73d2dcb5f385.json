@@ -1,0 +1,17 @@
+{
+  "revision": "fa4a0b0f7b283a719c79004f6570951550265ae8",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked popstate ownership after the history allocation cleanup. The layer still prepares one write and the navigation store still advances its index afterwards. The URL and Back and Forward remain the navigation authority.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced a phone transcript link through the reused history state. The new fragment still has the linked entry's marker and flag. Back restores the same conversations and reader positions, and the dock and its Inbox action have no change.","inputs":["docs/design/chat-composer.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked ordinary fragment stamping, indexed reader fragment adoption, and dialog collapse after removing intermediate state objects. Both adopters still defer bookkeeping until replaceState succeeds, the linked reader still uses its own index, and the documented traversal limits still apply.","inputs":["docs/design/placement.md","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the dialog registration, layer marker and cleanup path after the state-copy change. The host still owns the history entry when historyMode requests one. The responsive, focus and geometry paths do not participate in this change.","inputs":["docs/guides/responsive-ui.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the phone chat Inbox, transcript navigation and the visible Back sequence against the mounted reader and dock. Reusing the temporary history state keeps the same visible journey and does not extend device evidence.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the single navigation guard contract. The history write still happens before the store publishes the new index, so the Back delta and single guard owner stay the same after the state-copy cleanup.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

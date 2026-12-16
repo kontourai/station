@@ -1,0 +1,15 @@
+{
+  "revision": "0cae6434021c7b4bc3c14ad3e97ad301ffb8da9f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the delta since the last note: one dependency (apiBase) added to the slash handler's hook list in useChatInput.ts, so the Station a side chat is asked of is the one the line was submitted under after a Station change. Nothing the document states about the composer, drafts or sends changes; the claims about side chats were re-read against the hook at this commit and hold.","inputs":["docs/architecture/module-map.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the delta since the last note: one dependency (apiBase) added to the slash handler's hook list in useChatInput.ts, so the Station a side chat is asked of is the one the line was submitted under after a Station change. Nothing the document states about the composer, drafts or sends changes; the claims about side chats were re-read against the hook at this commit and hold.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the delta since the last note: one dependency (apiBase) added to the slash handler's hook list in useChatInput.ts, so the Station a side chat is asked of is the one the line was submitted under after a Station change. Nothing the document states about the composer, drafts or sends changes; the claims about side chats were re-read against the hook at this commit and hold.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Read the delta since the last note: one dependency (apiBase) added to the slash handler's hook list in useChatInput.ts, so the Station a side chat is asked of is the one the line was submitted under after a Station change. Nothing the document states about the composer, drafts or sends changes; the claims about side chats were re-read against the hook at this commit and hold.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the delta since the last note: one dependency (apiBase) added to the slash handler's hook list in useChatInput.ts, so the Station a side chat is asked of is the one the line was submitted under after a Station change. Nothing the document states about the composer, drafts or sends changes; the claims about side chats were re-read against the hook at this commit and hold.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

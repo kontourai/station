@@ -687,23 +687,29 @@ describe('ConversationTurnActivityProjection (#2309)', () => {
     });
   });
 
-  test('closes on a deferred-retriable runtime.error and on an interrupt abort, as hasActiveTurn does', () => {
+  test('keeps a reconnecting Codex turn open through reload until interrupted', () => {
     expect(projection.readForThread(ROOT)?.openTurn).toBeUndefined();
-    append(ROOT, { method: 'turn.started', turnId: 'turn-r' });
     append(ROOT, {
+      provider: 'codex',
+      method: 'turn.started',
+      turnId: 'turn-r',
+    });
+    append(ROOT, {
+      provider: 'codex',
       method: 'runtime.error',
       severity: 'error',
-      message: 'retrying',
+      message: 'Reconnecting... 1/5',
       turnId: 'turn-r',
       retriable: true,
     });
-    expect(projection.readForThread(ROOT)?.openTurn).toBeUndefined();
-
-    append(ROOT, { method: 'turn.started', turnId: 'turn-s' });
-    expect(projection.readForThread(ROOT)?.openTurn?.turnId).toBe('turn-s');
+    expect(projection.readForThread(ROOT)?.openTurn?.turnId).toBe('turn-r');
+    expect(freshProjection().readForThread(ROOT)?.openTurn?.turnId).toBe(
+      'turn-r',
+    );
     append(ROOT, {
+      provider: 'codex',
       method: 'turn.aborted',
-      turnId: 'turn-s',
+      turnId: 'turn-r',
       reason: 'interrupted',
     });
     expect(projection.readForThread(ROOT)?.openTurn).toBeUndefined();

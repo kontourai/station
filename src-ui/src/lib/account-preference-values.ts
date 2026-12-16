@@ -1,6 +1,7 @@
 import {
   type AccountPreferences,
   type AccountPreferencesPatch,
+  applyCustomizePinOp,
   type ChatSendMode,
   INTERACTIVE_APPROVAL_ENGINES,
   type InteractiveApprovalEngine,
@@ -33,7 +34,14 @@ export function applyAccountPreferencePatch(
   const values = { ...current };
   for (const key of Object.keys(patch) as (keyof AccountPreferencesPatch)[]) {
     if (onlyMissing && Object.hasOwn(current, key)) continue;
-    if (
+    if (key === 'customizePinOp') {
+      // The same change the server makes to the list it holds. Where the list
+      // is absent the Station stores no pins, and nothing is projected.
+      if (patch.customizePinOp && values.customizePins)
+        values.customizePins =
+          applyCustomizePinOp(values.customizePins, patch.customizePinOp) ??
+          values.customizePins;
+    } else if (
       patch[key] === null ||
       (key === 'chatDefaultSendMode' && patch[key] === DEFAULT_CHAT_SEND_MODE)
     )

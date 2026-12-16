@@ -68,18 +68,9 @@ vi.mock('../../contexts/ConfigContext', () => ({
     recordFirstRunDecision: vi.fn().mockResolvedValue(undefined),
   }),
 }));
-vi.mock('../../contexts/onboarding-setup-store', () => ({
-  useOnboardingSetupState: () => ({ launcherWouldShow: false }),
-  firstRunChapterPresence: { set: vi.fn() },
-}));
 vi.mock('../../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ isFetching: false }),
 }));
-vi.mock('../first-run/EnginesStep', () => ({
-  useFirstRunEngineOptions: () => ({ options: [], settled: true }),
-  FirstRunEnginesChapter: () => null,
-}));
-vi.mock('../first-run/AboutYouStep', () => ({ AboutYouStep: () => null }));
 vi.mock('../../../../src-server/telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
   usageTelemetryOutcomes: { add: vi.fn() },
@@ -1201,13 +1192,10 @@ test.each(['close', 'escape', 'backdrop'] as const)(
     });
     const view = render(
       <QueryClientProvider client={client}>
-        <UsageTelemetryDisclosure firstRun offerOnHome />
+        <UsageTelemetryDisclosure firstRun />
       </QueryClientProvider>,
     );
     try {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Review choices' }),
-      );
       const dialog = await screen.findByRole('dialog');
       const anonymous = await screen.findByRole('radio', {
         name: /Anonymous usage counts/,
@@ -1223,9 +1211,6 @@ test.each(['close', 'escape', 'backdrop'] as const)(
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect((await service.telemetryStatus()).liteConfirmations).toEqual({});
       expect((await loader.loadAppConfig()).telemetryTier).toEqual({});
-      expect(
-        screen.getByRole('button', { name: 'Review choices' }),
-      ).toBeTruthy();
       expect(
         calls('/config/app').filter(([, init]) => init?.method === 'PUT'),
       ).toHaveLength(0);

@@ -1,0 +1,9 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"The plugin now compiles the shared desktop browser (desktop.rs, formerly windows.rs) for Windows and macOS; mobile registration is unchanged. Checked citing pages describe the plugin per platform consistently with that cfg.","inputs":["src-desktop/plugins/station-discovery/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The plugin now compiles the shared desktop browser (desktop.rs, formerly windows.rs) for Windows and macOS; mobile registration is unchanged. Checked citing pages describe the plugin per platform consistently with that cfg.","inputs":["src-desktop/plugins/station-discovery/src/lib.rs"]}
+  ]
+}

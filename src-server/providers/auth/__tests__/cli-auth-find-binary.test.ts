@@ -1,14 +1,21 @@
+import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const platformMock = vi.hoisted(() => vi.fn(() => 'darwin'));
+const homeMock = vi.hoisted(() => ({ value: undefined as string | undefined }));
 const existsSyncMock = vi.hoisted(() =>
   vi.fn((_path: string): boolean => false),
 );
 
-vi.mock('node:os', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('node:os')>()),
-  platform: platformMock,
-}));
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:os')>();
+  return {
+    ...actual,
+    platform: platformMock,
+    // A test names the home it means; every other case keeps the real one.
+    homedir: () => homeMock.value ?? actual.homedir(),
+  };
+});
 vi.mock('node:fs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:fs')>()),
   existsSync: existsSyncMock,
@@ -23,6 +30,18 @@ vi.mock('node:fs', async (importOriginal) => ({
       throw Object.assign(new Error(`ENOENT: ${path}`), { code: 'ENOENT' });
   },
 }));
+// The cases for folders an installer writes to turn the login-shell capture
+// on, because those folders are searched only with it on. No real shell runs:
+// the capture fails at once, which leaves the well-known folders as the only
+// addition to PATH.
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
+  execFile: (...args: unknown[]) => {
+    const callback = args.at(-1) as (error: Error) => void;
+    callback(new Error('no login shell in this test'));
+    return { kill() {} };
+  },
+}));
 // archive#977: keep this file hermetic -- cli-auth.ts's module-load-time
 // login-shell resolve would otherwise spawn a real shell subprocess during
 // this file's import. These tests only care about process.env.PATH
@@ -30,11 +49,13 @@ vi.mock('node:fs', async (importOriginal) => ({
 vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '1');
 
 const { findCliBinary } = await import('../cli-auth.js');
+const { npmPrefixBinDirectory } = await import('../npm-prefix.js');
 
 describe('findCliBinary', () => {
   beforeEach(() => {
     existsSyncMock.mockReset().mockImplementation(() => false);
     platformMock.mockReturnValue('darwin');
+    homeMock.value = undefined;
   });
 
   test('splits PATH on ":" on POSIX and returns the first hit', () => {
@@ -116,5 +137,82 @@ describe('findCliBinary', () => {
 
     expect(findCliBinary('~/bin/agent')).toBe('/Users/tester/bin/agent');
     vi.unstubAllEnvs();
+  });
+
+  // A native Claude Code installs into ~/.local/bin on Linux and macOS and
+  // into %USERPROFILE%\.local\bin on Windows, and neither installer adds that
+  // folder to PATH (real installs in disposable containers confirmed it on
+  // Linux). Station finds it through its well-known folders, so these cases
+  // give PATH nothing that names the folder.
+  describe('a program an installer put where PATH does not look', () => {
+    test('a claude in ~/.local/bin is found on POSIX though PATH does not name it', () => {
+      homeMock.value = '/home/tester';
+      vi.stubEnv('PATH', '/usr/bin:/bin');
+      vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+      expect(process.env.PATH).not.toContain('.local');
+      existsSyncMock.mockImplementation(
+        (candidate) =>
+          candidate === '/home/tester/.local/bin' ||
+          candidate === '/home/tester/.local/bin/claude',
+      );
+      expect(findCliBinary('claude')).toBe('/home/tester/.local/bin/claude');
+      vi.unstubAllEnvs();
+    });
+
+    test('with no claude in ~/.local/bin, nothing is found', () => {
+      homeMock.value = '/home/tester';
+      vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+      vi.stubEnv('PATH', '/usr/bin:/bin');
+      existsSyncMock.mockImplementation(
+        (candidate) => candidate === '/home/tester/.local/bin',
+      );
+      expect(findCliBinary('claude')).toBeNull();
+      vi.unstubAllEnvs();
+    });
+
+    test('a claude in %USERPROFILE%\\.local\\bin is found on Windows though Path does not name it', () => {
+      platformMock.mockReturnValue('win32');
+      const profile = 'C:\\Users\\tester';
+      const folder = join(profile, '.local', 'bin');
+      vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+      vi.stubEnv('USERPROFILE', profile);
+      vi.stubEnv('PATH', 'C:\\Windows\\System32');
+      existsSyncMock.mockImplementation(
+        (candidate) =>
+          candidate === folder || candidate === `${folder}/claude.exe`,
+      );
+      expect(findCliBinary('claude')).toBe(`${folder}/claude.exe`);
+      vi.unstubAllEnvs();
+    });
+
+    test('a program in the npm prefix’s launcher folder is found on POSIX though PATH does not name it', () => {
+      homeMock.value = '/home/tester';
+      const prefix = resolve('/opt/npm-global');
+      const folder = npmPrefixBinDirectory(prefix, process.platform);
+      vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+      vi.stubEnv('PATH', '/usr/bin:/bin');
+      vi.stubEnv('npm_config_prefix', prefix);
+      existsSyncMock.mockImplementation(
+        (candidate) => candidate === folder || candidate === `${folder}/codex`,
+      );
+      expect(findCliBinary('codex')).toBe(`${folder}/codex`);
+      vi.unstubAllEnvs();
+    });
+
+    test('a program in the npm prefix’s folder is found on Windows though Path does not name it', () => {
+      platformMock.mockReturnValue('win32');
+      const prefix = resolve('/opt/npm-global');
+      const folder = npmPrefixBinDirectory(prefix, process.platform);
+      vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
+      vi.stubEnv('USERPROFILE', 'C:\\Users\\tester');
+      vi.stubEnv('PATH', 'C:\\Windows\\System32');
+      vi.stubEnv('npm_config_prefix', prefix);
+      existsSyncMock.mockImplementation(
+        (candidate) =>
+          candidate === folder || candidate === `${folder}/codex.cmd`,
+      );
+      expect(findCliBinary('codex')).toBe(`${folder}/codex.cmd`);
+      vi.unstubAllEnvs();
+    });
   });
 });

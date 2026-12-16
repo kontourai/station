@@ -959,6 +959,9 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Runs the server build's transform over src-server so a character the build
+  // refuses fails here, not in `build:server`.
+  'scripts/__tests__/server-source-ascii.test.ts',
   'packages/basis-pane/src/__tests__/package-boundary.test.ts',
   'packages/board-pane/src/__tests__/package-boundary.test.ts',
   // Walks examples/*/src for the SDK values the station dev mock must provide.
@@ -1043,9 +1046,15 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-ui/src/__tests__/board-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/connection-host-copy.test.ts',
   'src-ui/src/__tests__/copy-affordance-cascade.test.ts',
+  // Walks src-ui/src for a dialog that is given an eyebrow; a new dialog has no
+  // import edge to this suite.
+  'src-ui/src/__tests__/dialog-eyebrow-ratchet.test.ts',
   'src-ui/src/__tests__/dock-bottom-clearance.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
+  // Walks src-ui/src for every dialog `panelClassName` and checks its computed
+  // overlay surface in Chromium; a new skin has no import edge to this suite.
+  'src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx',
   // Walks src-ui/src for font sizes under the 12px floor (#4403).
   'src-ui/src/__tests__/minimum-text-size.test.ts',
   'src-ui/src/__tests__/package-css-fork.test.ts',

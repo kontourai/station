@@ -4,6 +4,7 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import type { ReviewDecision, ReviewSessionEvent } from '@kontourai/survey';
 import { JsonFileStore } from '../services/infra/json-store.js';
 import { assertExistingPathInside } from '../utils/path-containment.js';
+import type { MemoryFileAnchor } from './memory-file-anchors.js';
 
 /**
  * The person's own review records for their private memory: Survey
@@ -27,6 +28,9 @@ export interface MemoryReviewState {
   version: 1;
   decisions: ReviewDecision[];
   events: ReviewSessionEvent[];
+  fileAnchors?: Record<string, MemoryFileAnchor[]>;
+  /** Project identity observed by the host when the owner confirmed an item. */
+  projectIds?: Record<string, string>;
 }
 
 const EMPTY: MemoryReviewState = { version: 1, decisions: [], events: [] };
@@ -89,6 +93,22 @@ export class MemoryReviewStore {
     return this.json.read(decode);
   }
 
+  /** Serialize draft selection and submission with decisions, without rewriting the review file. */
+  async withLock<T>(
+    assertCurrent: () => void,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    this.ensureDirectory();
+    assertCurrent();
+    const release = await acquireFileMutationLockAsync(`${this.file}.lock`);
+    try {
+      assertCurrent();
+      return await run();
+    } finally {
+      await release();
+    }
+  }
+
   /** Runs `change` on the current state under the lock and writes the state it returns. `change` may read other stores: the lock is held across it. */
   async mutate<T>(
     assertCurrent: () => void,
@@ -98,11 +118,7 @@ export class MemoryReviewStore {
       | { state: MemoryReviewState; result: T }
       | Promise<{ state: MemoryReviewState; result: T }>,
   ): Promise<T> {
-    this.ensureDirectory();
-    assertCurrent();
-    const release = await acquireFileMutationLockAsync(`${this.file}.lock`);
-    try {
-      assertCurrent();
+    return this.withLock(assertCurrent, async () => {
       const { state, result } = await change(this.read());
       if (
         state.decisions.length > MAX_RECORDS ||
@@ -112,8 +128,6 @@ export class MemoryReviewStore {
       assertCurrent();
       this.json.write(state);
       return result;
-    } finally {
-      await release();
-    }
+    });
   }
 }

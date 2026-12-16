@@ -1,9 +1,5 @@
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
-import {
-  ResponsiveDialogCloseButton,
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../../components/ResponsiveDialogSurface';
+import { Dialog } from '../../components/Dialog';
 import { ProjectLayoutCatalog } from '../../components/registry/ProjectLayoutCatalog';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import type { AvailableLayout } from './types';
@@ -43,7 +39,7 @@ export function ProjectLayoutsSection({
         <SkeletonList count={2} />
       ) : error && layouts.length === 0 ? (
         <ErrorState
-          title="Could not load layouts"
+          title="Couldn't load layouts"
           description="Station could not read this project's layouts."
           action={
             onRetry ? (
@@ -90,6 +86,7 @@ export function ProjectLayoutsSection({
 
 export function ProjectAddLayoutModal({
   show,
+  slug,
   available,
   appliedLayouts = [],
   adding,
@@ -101,6 +98,7 @@ export function ProjectAddLayoutModal({
   onAddLayout,
 }: {
   show: boolean;
+  slug: string;
   available: AvailableLayout[];
   appliedLayouts?: LayoutMetadata[];
   adding: string | null;
@@ -117,26 +115,14 @@ export function ProjectAddLayoutModal({
   }
 
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
+    <Dialog
+      title="Add layout"
+      subtitle="Pick a view to add to this project."
+      closeLabel="Close layout picker"
       onClose={onClose}
-      ariaLabelledBy="project-add-layout-title"
-      overlayClassName="project-page__modal-overlay"
-      panelClassName="project-page__modal"
     >
-      <div className="project-page__modal-header">
-        <h3 id="project-add-layout-title" className="project-page__modal-title">
-          Add Layout
-        </h3>
-        <ResponsiveDialogCloseButton
-          label="Close layout picker"
-          onClick={onClose}
-        />
-      </div>
-      <p className="project-page__modal-description">
-        Choose an installed, enabled workspace view from this distribution.
-      </p>
       <ProjectLayoutCatalog
+        projectSlug={slug}
         available={available}
         appliedLayouts={appliedLayouts}
         adding={adding}
@@ -146,15 +132,6 @@ export function ProjectAddLayoutModal({
         onRetry={onRetry}
         onSelect={onAddLayout}
       />
-      <ResponsiveSurfaceActions className="project-page__modal-cancel">
-        <button
-          type="button"
-          className="project-page__add-btn"
-          onClick={onClose}
-        >
-          Cancel
-        </button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

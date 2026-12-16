@@ -1,16 +1,34 @@
+import { formatUsdBreakdown } from '../../lib/cost-formatting';
 import { modelOptionLabel } from '../../utils/modelCapabilities';
-export function formatRecordedCost(stats: {
-  cost: number;
+
+export function formatRecordedCost(
+  stats: {
+    cost?: number;
+    reportedCostUsd?: number;
+    estimatedCostUsd?: number;
+  },
+  showEstimates: boolean,
+  fractionDigits?: number,
+): string {
+  return (
+    formatUsdBreakdown(
+      stats.reportedCostUsd,
+      stats.estimatedCostUsd ?? legacyCostEstimate(stats),
+      showEstimates,
+      fractionDigits,
+    ) ?? 'Not reported'
+  );
+}
+
+export function legacyCostEstimate(stats: {
+  cost?: number;
   reportedCostUsd?: number;
   estimatedCostUsd?: number;
-}): string {
-  if (
-    stats.reportedCostUsd === undefined &&
-    stats.estimatedCostUsd === undefined &&
-    stats.cost === 0
-  )
-    return 'Not reported';
-  return `$${stats.cost.toFixed(2)}`;
+}): number | undefined {
+  return stats.reportedCostUsd === undefined &&
+    stats.estimatedCostUsd === undefined
+    ? stats.cost || undefined
+    : undefined;
 }
 
 export function getTotalUsageConversations(lifetime: {
@@ -20,17 +38,28 @@ export function getTotalUsageConversations(lifetime: {
   return lifetime.totalConversations ?? lifetime.totalSessions ?? 0;
 }
 
-export function getTopUsageEntries<T extends Record<string, any>>(
-  items: T,
+export function getTopUsageEntries<T extends { messages: number }>(
+  items: Record<string, T>,
   limit = 5,
-): Array<[string, any]> {
+): Array<[string, T]> {
   return Object.entries(items)
-    .sort(([, a], [, b]) => (b as any).messages - (a as any).messages)
+    .sort(([, a], [, b]) => b.messages - a.messages)
     .slice(0, limit);
 }
 
+type UsageModel = Parameters<typeof modelOptionLabel>[0] & {
+  id: string;
+  originalId?: string;
+};
+type ModelUsage = {
+  messages: number;
+  cost?: number;
+  reportedCostUsd?: number;
+  estimatedCostUsd?: number;
+};
+
 export function getUsageModelDisplayName(
-  models: any[],
+  models: readonly UsageModel[],
   modelId: string,
 ): string {
   const modelInfo = models.find(
@@ -43,15 +72,15 @@ export function getAgentModelBreakdown({
   agentStats,
   models,
 }: {
-  agentStats: any;
-  models: any[];
+  agentStats: { models?: Record<string, ModelUsage> };
+  models: readonly UsageModel[];
 }) {
   if (!agentStats.models) {
     return [];
   }
 
   return Object.entries(agentStats.models)
-    .map(([modelId, stats]: [string, any]) => ({
+    .map(([modelId, stats]) => ({
       modelId,
       displayName: getUsageModelDisplayName(models, modelId),
       messages: stats.messages,

@@ -46,7 +46,8 @@
   gap: var(--space-2, 8px);
 }
 
-.browser-pane__control {
+.browser-pane__control,
+.browser-pane .empty__action .browser-pane__control {
   min-height: 44px;
   min-width: 44px;
 }
@@ -127,7 +128,7 @@
 
 .browser-pane__notice,
 .browser-pane__warning {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -167,13 +168,13 @@
 
 .browser-pane__panel h3,
 .browser-pane__panel h4 {
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   margin: 0 0 var(--space-2, 8px);
 }
 
 .browser-pane__hint {
   color: var(--text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -212,13 +213,13 @@
 .browser-pane__badge {
   border: 1px solid var(--border-primary);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   margin-left: var(--space-1, 4px);
   padding: 0 var(--space-1, 4px);
 }
 
 .browser-pane__history {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   /* Each entry starts with its own time; a clipped ordinal marker added
      nothing but "0." and "I1." at two digits. */
   list-style: none;
@@ -572,7 +573,7 @@
 
 .browser-pane__console-list {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   list-style: none;
   margin: 0;
   /* Its own scroll, a sensible default, and the reader can drag it taller. */
@@ -776,7 +777,7 @@
 }
 
 .browser-pane__start-title {
-  font-size: 0.9375rem;
+  font-size: var(--st-heading);
   font-weight: 600;
   margin: 0;
 }

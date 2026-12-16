@@ -1,0 +1,19 @@
+{
+  "revision": "8e0611807a3bdf8fdfabf15fbf72b0317b3d80ac",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Checked the code request, account-bound read-only request and full Device request callers. Followed the handshake, number matching, browser cookie fallback and native credential handoff into the extracted client and request modules. The public Device pairing exports and grants stay the same.","inputs":["docs/reference/connect.md","packages/connect/src/core/devicePairing.ts","packages/connect/src/core/pairingClient.ts","packages/connect/src/core/pairingRequests.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Followed PendingPairingCompletion from the pairing panel and reconciler through the existing devicePairing exports. The shell retains the pending reader and desktop registration. Exchange handlers use the same client identity and read the current transport on each attempt. Journal ownership and limits on retry are unchanged.","inputs":["docs/architecture/module-map.md","packages/connect/src/core/devicePairing.ts","packages/connect/src/core/pairingClient.ts","packages/connect/src/core/pairingRequests.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked both role controls, the guest access summary and the sender’s published Task recheck after separating their styles. The operator still assigns a Project role. Browser approval remains separate and account-bound requests still start read-only.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/components/people/InvitationAccess.tsx","src-ui/src/components/people/InvitationScope.tsx","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/ProjectRolePicker.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Inspected this historical Project settings capture against the generic invitation form. It shows the Project role select. The role grid belongs to invitations from a Task. Moving sender controls and styles leaves the historical comparison intact.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Inspected this historical Project settings capture against the generic invitation form. It shows the Project role select. The role grid belongs to invitations from a Task. Moving sender controls and styles leaves the historical comparison intact.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Inspected this historical Project settings capture against the generic invitation form. It shows the Project role select. The role grid belongs to invitations from a Task. Moving sender controls and styles leaves the historical comparison intact.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Inspected this historical Project settings capture against the generic invitation form. It shows the Project role select. The role grid belongs to invitations from a Task. Moving sender controls and styles leaves the historical comparison intact.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/people.css"]}
+  ]
+}

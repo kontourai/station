@@ -12,7 +12,16 @@ import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { StatusChipFrame } from '../StatusChipFrame';
 import { Empty, ErrorState, SkeletonBlock, SkeletonList } from '../state';
+
+function KitStatus({ lifecycle }: { lifecycle: string }) {
+  return (
+    <StatusChipFrame tone={lifecycle === 'installed' ? 'positive' : 'neutral'}>
+      {lifecycleLabel(lifecycle)}
+    </StatusChipFrame>
+  );
+}
 
 function lifecycleLabel(lifecycle: string) {
   return lifecycle === 'installed'
@@ -183,13 +192,7 @@ export function KitCatalog() {
               Read-only host projection, incarnation {selected?.incarnation}.
             </div>
           </div>
-          {selected && (
-            <span
-              className={`page__tag${selected.lifecycle === 'installed' ? ' page__tag--accent' : ''}`}
-            >
-              {lifecycleLabel(selected.lifecycle)}
-            </span>
-          )}
+          {selected && <KitStatus lifecycle={selected.lifecycle} />}
         </div>
 
         {projectionLoading && (
@@ -197,7 +200,7 @@ export function KitCatalog() {
         )}
         {projectionError && (
           <div className="page__subtitle" role="alert">
-            Could not load this Kit’s view:{' '}
+            Couldn't load this Kit’s view:{' '}
             {describeStationFailure(projectionError).body}
           </div>
         )}
@@ -287,11 +290,7 @@ export function KitCatalog() {
                     {entry.experience.status} · incarnation {entry.incarnation}
                   </div>
                 </div>
-                <span
-                  className={`page__tag${entry.lifecycle === 'installed' ? ' page__tag--accent' : ''}`}
-                >
-                  {lifecycleLabel(entry.lifecycle)}
-                </span>
+                <KitStatus lifecycle={entry.lifecycle} />
               </div>
               <div className="page__card-footer">
                 <Button

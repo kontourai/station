@@ -25,6 +25,11 @@ export interface TelemetryStatus {
   liteNotices?: Partial<
     Record<TelemetryPublisherId, TelemetryLiteNoticeReceipt>
   >;
+  /**
+   * The host takes a choice and its receipts in one request. Absent on an
+   * older host, which would save the choice and drop the receipts.
+   */
+  bundledConsent?: boolean;
 }
 
 export function telemetryPublisherLabel(publisher: string): string {
@@ -52,8 +57,7 @@ export function useTelemetryStatus(enabled = true) {
         : await authenticatedFetch(`${targetBase}/api/usage-telemetry/status`, {
             signal,
           });
-      if (!response.ok)
-        throw new Error('Telemetry status could not be loaded.');
+      if (!response.ok) throw new Error("Couldn't load the telemetry status.");
       return (await response.json()).data;
     },
     staleTime: 0,

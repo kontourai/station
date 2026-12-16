@@ -52,7 +52,12 @@ export async function outsideConsentFixture(home: string) {
       source: 'pairing-code',
       requesterPosition: 'unproven',
     });
-    pairing.confirmRequest(pending.requestId, { kind: 'presented-credential' });
+    pairing.confirmRequest(
+      pending.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
+    );
     const exchanged = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,

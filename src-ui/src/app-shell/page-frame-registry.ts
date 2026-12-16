@@ -32,9 +32,14 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // question. Documented exception, not an omission.
   home: null,
 
-  agents: SPLIT_PANE,
-  'agent-new': SPLIT_PANE,
-  'agent-edit': SPLIT_PANE,
+  agents: {
+    width: 'full',
+    body: 'flow',
+    className: 'page-frame--mobile-inline-actions',
+  },
+  'agent-new': { width: 'full', body: 'flow' },
+  'agent-edit': { width: 'full', body: 'flow' },
+  'standing-agents': SPLIT_PANE,
 
   // archive#4463: a top-level nav page gets
   // NO eyebrow — the prior pattern of an eyebrow restating the title in caps
@@ -48,28 +53,38 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     title: 'Customize',
     subtitle: 'The agents you run, what they run on, and what they can reach.',
   },
-  'connections-models': SPLIT_PANE,
-  'connections-model-edit': SPLIT_PANE,
-  'connections-engines': SPLIT_PANE,
-  'connections-engine-edit': SPLIT_PANE,
+  // The Providers list and each provider's page are pages of their own.
+  'connections-models': { width: 'full', body: 'flow' },
+  'connections-model-edit': { width: 'full', body: 'flow' },
+  'connections-subscription': { width: 'full', body: 'flow' },
+  // Engines is a page of its own, grouped by what can run now; an engine's
+  // page sits under it with a way back. Neither keeps a list beside it.
+  'connections-engines': { width: 'full', body: 'flow' },
+  'connections-engine-edit': { width: 'full', body: 'flow' },
   'connections-engine-new': {
     width: 'narrow',
     body: 'flow',
     title: 'Add engine',
   },
-  'connections-tools': SPLIT_PANE,
-  'connections-tool-edit': SPLIT_PANE,
+  'connections-tools': { width: 'full', body: 'flow' },
+  'connections-tool-edit': { width: 'full', body: 'flow' },
   'connections-knowledge': {
     title: 'Knowledge',
     subtitle: 'What agents can look up',
     width: 'narrow',
   },
-  // Not a Customize item: devices and other Stations move to the Station
-  // page. Until then this keeps today's Computers screen at its address.
+  // Hidden for the first release: no door leads here, and the address keeps
+  // working for relay invites. Devices and Stations are on the Station page.
   'connections-computers': {
     width: 'full',
     body: 'flow',
     flush: true,
+  },
+  // The Station page: its own left list beside the section, so the frame
+  // takes the page's full width and each section lays itself out.
+  station: {
+    width: 'full',
+    body: 'flow',
   },
 
   apps: SPLIT_PANE,
@@ -90,7 +105,6 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   schedule: {
     title: 'Automations',
     subtitle: 'Work an agent does on a schedule',
-    firstRunAnchor: 'schedule',
   },
   // One automation's page. The view publishes the name (with its status),
   // the way back and the creation line; the actions travel to the frame's
@@ -118,9 +132,6 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
     // below are named for exactly these two halves.
     subtitle: 'Things that need you, and what happened',
     width: 'narrow',
-    // #2065: the first-run "Decisions are part of the record" step points
-    // here now that the global review queue is retired.
-    firstRunAnchor: 'notifications',
   },
 
   'project-session-board': { width: 'full', body: 'fill' },
@@ -149,6 +160,7 @@ const FRAMES: Record<NavigationView['type'], PageFrameSpec | null> = {
   // steal viewport from a renderer that was handed the whole area.
   project: null,
   layout: null,
+  chats: null,
   // #2062: a Board renders through the SAME layout renderer as a project
   // Layout, so it takes the same answer for the same reason — the renderer is
   // handed the whole area. A different answer here would mean the identical

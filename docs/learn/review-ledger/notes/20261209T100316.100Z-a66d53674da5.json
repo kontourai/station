@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"Glossary Device entry gained the pairing labels and the Revoke exceptions; CONTEXT.md names no pairing label and its pointers to the glossary remain accurate.","inputs":["CONTEXT.md","docs/glossary.md"]}
+  ]
+}

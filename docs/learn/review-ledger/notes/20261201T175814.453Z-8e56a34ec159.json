@@ -1,0 +1,7 @@
+{
+  "revision": "9f4b5e96bc02987bb6d4e8b4b6c168ea29893f75",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Read the first-run Home passage (Sign in, Add, allowance, Change default, the Default for new chats tag). The words are unchanged; the tag is the shared Tag and the Providers wording in the page was already updated.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/FoundEngines.tsx","src-ui/src/views/page-layout.css"]}
+  ]
+}

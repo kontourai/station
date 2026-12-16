@@ -20,7 +20,7 @@ applies it once. Add documents and connected tools after creation in **Files &
 connections**. Saved creation requests retain their
 original destination and starter, including earlier requests that open Sources
 or Tools. Creating a Project or choosing a layout does not dispatch a Task.
-All Starter launch routes require the home’s first-run status to be completed.
+A Starter launch checks only that its Agent is ready. There is no separate setup to finish first.
 
 The technical behavior below accompanies the shorter
 [user instructions](../user/getting-started.md#start-your-first-task).
@@ -32,6 +32,9 @@ See the [application walkthrough](../learn/walkthroughs.md#projects-and-tasks) f
 Open a Project to create a Task. General **New Task** entry points
 [shape an idea in chat](../reference/station-docs.md#tasks-and-the-task-workspace)
 and wait for proposal acceptance without dispatching implementation work.
+New Task expands the Chat dock, or shows Chat in the center of a Coding layout.
+While Chat is opening for a request, Station keeps that first request and
+asks you to retry a different Task request once Chat opens.
 Existing guided Starter links retain their focused title entry and saved launch
 identity; they do not create a second Task type.
 Submitting the guided Starter calls the Starter launch API with a saved operation identity. The server checks readiness,
@@ -120,6 +123,23 @@ actions do not populate this history.
 If the workspace is not ready, Station keeps the relevant Customize action
 visible. Run `station doctor` for a local diagnosis.
 
+### Invite a team
+
+Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
+Open **Conversation → Invite team** in a Task you can read and write. Select
+the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
+Choose up to 12 Agents. **Save team** keeps their IDs for other Tasks in this
+Project in the same tab. Clear the selection and choose **Remove saved team**
+to forget it. Each invitation has its own deliverable and proposed sign-off.
+
+Choose **Review invitation** to see the exact message. **Post invitation**
+shares it with everyone who can read this Task conversation, including future
+readers. It grants no access, approves no spending and starts no work. Station
+checks every selected Agent again. If a member becomes unavailable, wait or
+explicitly remove that member and review the remaining team.
+
+Use **Ask an agent** separately to request work. The invitation does not
+deliver the brief to an Agent, assign the Task or record acceptance.
 
 ## Continue an Attached Session
 
@@ -176,7 +196,7 @@ job someone already created.
 
 | Responsibility | Code | Focused evidence |
 | --- | --- | --- |
-| First-run choice and saving optional answers | [FirstRunHomeChapter](../../src-ui/src/components/first-run/FirstRunHomeChapter.tsx), [AboutYouStep](../../src-ui/src/components/first-run/AboutYouStep.tsx) | [First-run tests](../../src-ui/src/components/first-run/__tests__/FirstRunHomeChapter.test.tsx), [answer tests](../../src-ui/src/components/first-run/__tests__/AboutYouStep.test.tsx) |
+| What Station found on a new Home, and saving optional answers | [FoundEngines](../../src-ui/src/components/home/FoundEngines.tsx), [AboutYouSettings](../../src-ui/src/views/settings/AboutYouSettings.tsx), [its write owner, bound to one Station and session](../../src-ui/src/views/settings/about-you-writes.ts) | [Found-engine tests](../../src-ui/src/components/home/__tests__/FoundEngines.test.tsx), [answer tests](../../src-ui/src/views/settings/__tests__/AboutYouSettings.test.tsx), [persistence tests](../../src-ui/src/views/settings/__tests__/AboutYouSettings.persistence.test.tsx) |
 | Catalog, readiness, dispatch, and replay | [StarterRegistry](../../src-server/services/starter-work/starter-registry.ts) | [Registry tests](../../src-server/services/starter-work/__tests__/starter-registry.test.ts) |
 | Task form, saved retry identity, and exact Task navigation | [ProjectTasksSection](../../src-ui/src/views/project-page/ProjectTasksSection.tsx), [operation store](../../src-ui/src/lib/starter-work-operation-store.ts) | [Task-section tests](../../src-ui/src/__tests__/ProjectTasksSection.test.tsx) |
 | Durable one-time binding and operation state | [StarterWorkModule](../../src-server/services/starter-work/starter-work-module.ts) | [Module tests](../../src-server/services/starter-work/__tests__/starter-work-module.test.ts) |

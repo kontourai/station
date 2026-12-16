@@ -3,10 +3,8 @@
   gap: var(--k-space-4);
 }
 
-.appearance__scope {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+.appearance__section {
+  --page-section-header-inset: var(--page-section-inset);
 }
 
 /* Native radios carry the semantics and arrow-key behaviour; the label they
@@ -32,12 +30,9 @@
    Nightly channel sets `--k-focus` to that same accent, so the product-level
    focus color would make focus and selection identical here. `--k-text`
    rates at least 4.5:1 on every theme surface. */
-:is(
-  .appearance-mode__option,
-  .appearance-theme,
-  .appearance-choice,
-  .appearance-accent
-):has(.appearance__radio:focus-visible) {
+:is(.appearance-theme, .appearance-choice, .appearance-accent):has(
+  .appearance__radio:focus-visible
+) {
   outline: 2px solid var(--k-text);
   outline-offset: 3px;
 }
@@ -48,56 +43,6 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--k-space-1);
-}
-
-.appearance-mode__options {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-control);
-  background: var(--k-bg);
-}
-
-.appearance-mode__option {
-  position: relative;
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-width: 4.5rem;
-  min-height: 32px;
-  box-sizing: border-box;
-  padding: var(--k-space-1) var(--k-space-3);
-  border-radius: var(--k-radius-sm);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  text-align: center;
-  cursor: pointer;
-}
-
-/* 44px touch targets on every pointer without growing the drawn control:
-   the hit area extends past the visible edge (the shared Toggle does the
-   same). */
-.appearance-mode__option::before,
-.appearance-choice::before {
-  content: "";
-  position: absolute;
-  inset: -6px 0;
-}
-
-/* Measured from inside the 1px border, so one more pixel each way. */
-.appearance-choice::before {
-  inset: -7px -1px;
-}
-
-.appearance-mode__option:hover {
-  color: var(--k-text);
-}
-
-.appearance-mode__option.is-selected {
-  background: var(--accent-primary);
-  color: var(--text-on-accent);
-  font-weight: 600;
 }
 
 /* ── Theme gallery ── */
@@ -399,4 +344,16 @@
   padding-left: 1.25em;
   color: var(--k-negative);
   font-size: var(--k-text-sm);
+}
+
+/* ── Text: size and fonts ── */
+.appearance-font__custom {
+  display: grid;
+  gap: var(--k-space-1);
+  max-width: 24rem;
+  margin-top: var(--k-space-2);
+}
+
+.appearance-font__custom .appearance__hint {
+  margin: 0;
 }

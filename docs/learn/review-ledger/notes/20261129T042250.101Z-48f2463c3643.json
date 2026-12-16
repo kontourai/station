@@ -1,0 +1,13 @@
+{
+  "revision": "6caa188ec9c14046cc1672515d7626abe1ff6e6a",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Slice 1.7 round 2a: docs/user/settings.md gained an About you paragraph under the account preferences prose. This page links only to the Feature previews section of that guide (line 7); the section and its anchor are unchanged, and the page says nothing about account preferences or About you.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Slice 1.7 round 2a: docs/user/settings.md gained an About you paragraph above Project settings. This page links to the Feature previews section of that guide (lines 20 and 181) for the offered previews; the section, its anchor and the preview table are unchanged, and About you is not a Feature Preview.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Slice 1.7 round 2a: the source map row for what Station found on a new Home and saving optional answers (line 179) cites AboutYouSettings.tsx, which now serializes its writes, reverts to what is saved on a failure and clears by removing the field. The row now also lists the new persistence tests that prove those behaviours. Read the rest of the page for first-run prerequisites; Starter Work no longer requires a completed first run, and the page already says so.","inputs":["docs/guides/starter-work.md","src-ui/src/views/settings/AboutYouSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Slice 1.7 round 2a: the About you paragraph (line 808) cites AboutYouSettings.tsx. It now says each choice saves as it is made and that Clear answers removes the answers, matching the component (autosave, last choice wins, Clear removes the field). The found-engines paragraph above it is unchanged and still matches the Home.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","src-ui/src/views/settings/AboutYouSettings.tsx"]}
+  ]
+}

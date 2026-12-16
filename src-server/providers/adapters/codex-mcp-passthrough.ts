@@ -27,8 +27,7 @@ interface ResolveCodexMcpServersResult {
   configArgs: string[];
   /** Private thread configuration. Never append, log or include this in delivery receipts. */
   privateConfig: Record<string, unknown>;
-  /** Ids that produced at least one config-override arg above, in the same
-   * order `toolServers` was given (for the delivery-channel report). */
+  /** Ids carried by spawn or thread configuration, in authored order. */
   deliveredIds: string[];
   skipped: CodexToolServerSkip[];
 }
@@ -53,6 +52,7 @@ export function resolveCodexMcpServers(
   stationControlMcpUrl?: CodexStationMcpAuth,
   stationKnowledgeMcpUrl?: CodexStationMcpAuth,
   oauthProxyUrls: ReadonlyMap<string, string> = new Map(),
+  gateways?: import('../../services/plugins/plugin-tool-gateway.js').PluginGatewayAuth,
 ): ResolveCodexMcpServersResult {
   const configArgs: string[] = [];
   const privateConfig: Record<string, unknown> = {};
@@ -71,19 +71,29 @@ export function resolveCodexMcpServers(
 
     const toolDef = toPassthroughToolDef(server);
     const keyPrefix = `mcp_servers.${server.id}`;
-    const selectionArgs =
-      server.allowedTools === undefined
-        ? []
-        : [
-            '-c',
-            `${keyPrefix}.enabled_tools=${tomlStringArray(server.allowedTools)}`,
-          ];
-    if (server.disabledTools?.length)
-      selectionArgs.push(
-        '-c',
-        `${keyPrefix}.disabled_tools=${tomlStringArray(server.disabledTools)}`,
+    if (server.pluginGateway) {
+      const auth = gateways?.get(server.id);
+      if (!auth) {
+        skipped.push({ id: server.id, reason: 'delivery-failed' });
+        continue;
+      }
+      privateConfig[`${keyPrefix}.url`] = auth.url;
+      privateConfig[`${keyPrefix}.http_headers`] = {
+        Authorization: `Bearer ${auth.token}`,
+      };
+      // An unattended Codex turn cannot ask. Only the exact tools already
+      // approved for this gateway get a per-tool override. Station evaluates
+      // the live grant and policy again when the call arrives.
+      privateConfig[`${keyPrefix}.enabled_tools`] = server.allowedTools;
+      privateConfig[`${keyPrefix}.tools`] = Object.fromEntries(
+        (server.allowedTools ?? []).map((name) => [
+          name,
+          { approval_mode: 'approve' },
+        ]),
       );
-
+      deliveredIds.push(server.id);
+      continue;
+    }
     const builtin = builtinStationApiServerId(server.id, toolDef);
     if (builtin) {
       const url =
@@ -106,10 +116,25 @@ export function resolveCodexMcpServers(
           Authorization: `Bearer ${url.token}`,
         };
       }
-      configArgs.push(...selectionArgs);
+      // Codex validates every spawn override before thread/start. A selection
+      // alone creates a server without a transport. authoredMcpConfig applies
+      // the selection alongside the private URL on start, resume and fork.
       deliveredIds.push(server.id);
       continue;
     }
+
+    const selectionArgs =
+      server.allowedTools === undefined
+        ? []
+        : [
+            '-c',
+            `${keyPrefix}.enabled_tools=${tomlStringArray(server.allowedTools)}`,
+          ];
+    if (server.disabledTools?.length)
+      selectionArgs.push(
+        '-c',
+        `${keyPrefix}.disabled_tools=${tomlStringArray(server.disabledTools)}`,
+      );
 
     if (toolDef.transport === 'stdio') {
       if (!toolDef.command) {

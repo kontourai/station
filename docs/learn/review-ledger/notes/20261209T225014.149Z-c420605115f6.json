@@ -1,0 +1,17 @@
+{
+  "revision": "40a9682a5b10c3dc49b313f8bcc74bb3aaf04129",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the start composer and active chat state boundaries. The modal still owns draft selection and the dock owns sends. Comparison labels are local chat state and add no new persistence owner. The new shortcut uses the Station registry when the draft offers the action. Standalone and preview-off composers still work without that registry.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the fresh draft action and shortcut, model picker effort settings, and comparison labels against the mounted dock and isolated browser. The first admission releases the draft and each worktree receipt still gates the next start. The new shortcut uses the Station registry when the draft offers the action. Standalone and preview-off composers still work without that registry.","inputs":["docs/design/chat-composer.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the start selection and offer guards. The normal sign-in and setup path still owns a held start. The fresh draft action stays unavailable until the Agent can run. The new shortcut uses the Station registry when the draft offers the action. Standalone and preview-off composers still work without that registry.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked when the fresh draft opens, what a refusal keeps, and where effort and comparison model labels appear. Desktop uses the button and phone uses More start options. The new shortcut uses the Station registry when the draft offers the action. Standalone and preview-off composers still work without that registry.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the preview-off new-chat composer and its mounted request contract. The draft action and added models are opt-in, so the capture still illustrates the ordinary start. The new shortcut uses the Station registry when the draft offers the action. Standalone and preview-off composers still work without that registry.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the preview-off new-chat composer, the unchanged Start button, and the Model picker default. The optional draft and comparison actions remain hidden in the capture's configuration. The new shortcut uses the Station registry when the draft offers the action. Standalone and preview-off composers still work without that registry.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

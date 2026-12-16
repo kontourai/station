@@ -381,6 +381,33 @@ describe('ServerLogReader — unreadable files (station#1896 review round 2, HIG
 });
 
 describe('ServerLogReader — redaction on egress (station#1922)', () => {
+  it('keeps provider diagnostics local and excludes their text from redacted searches', async () => {
+    const directory = createTempDir();
+    const diagnostic =
+      'vault.internal.example /srv/private/cert.pem transport-only-123';
+    writeDay(directory, '2026-08-01', [
+      entry(
+        'debug',
+        '2026-08-01T00:00:01.000Z',
+        'A provider check before a save did not pass',
+        {
+          status: 'unreachable',
+          diagnostic,
+        },
+      ),
+    ]);
+    const reader = createServerLogReader({ directory });
+    expect((await reader.query()).entries).toMatchObject([
+      { status: 'unreachable', diagnostic: '[REDACTED]' },
+    ]);
+    expect((await reader.query({ q: 'transport-only-123' })).entries).toEqual(
+      [],
+    );
+    expect((await reader.query({ redact: false })).entries[0].diagnostic).toBe(
+      diagnostic,
+    );
+  });
+
   it('redacts a secret-named field nested inside the entry (redactDeep)', async () => {
     const directory = createTempDir();
     writeDay(directory, '2026-08-01', [

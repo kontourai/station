@@ -1,0 +1,47 @@
+{
+  "revision": "cfed548f9dba4c5b07a865641c858f8e6be1e33f",
+
+  "notes": [
+    {"path":"README.md","note":"Read the CLI mentions against the new connections update dispatch; no claim about how an ACP connection is saved, so nothing to change.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked its CLI references after the connections update change; it does not describe the ACP save route, so no edit is needed.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Edited the connection service entry: settings write before the ACP record, take-back on a failed record write, the legacy acp model read and its move on the next save, and registration only when the record changes. Compared with acp.ts, connection-inspector.ts and the new route tests.","inputs":["docs/architecture/module-map.md","src-server/routes/connections/acp.ts","src-server/services/connections/connection-inspector.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked its CLI action list against the connections update dispatch; the action name and arguments are unchanged, so no edit is needed.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Read the Default model sentence against the engine page: the page now reads the engine's own detail before it enables Save. The sentence stays true.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Searched this page for the connection save routes, the use_engine_route refusal, the default model and the CLI connections update action after the save-ownership, legacy-model and CLI changes; it makes no claim they contradict.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Added the sentence that Save is off until the engine page has read the engine, and checked the Default model paragraph against the page: it still saves with Save and reads back.","inputs":["docs/guides/connections.md","src-server/services/connections/connection-service-helpers.ts","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked its API, CLI and SDK references against the edited reference pages; it makes no claim about the ACP save routes.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked after the connections guide edit; the added sentence is about the engine page's Save and does not touch machine relationships.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked its engine walkthrough steps against the page: the steps are unchanged, since Save is off only while the engine detail is unread.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the data-fetching pattern against the SDK change: the save mutation now throws a StationHttpError that keeps status and code, which the pattern already describes for other mutations.","inputs":["docs/patterns/frontend.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the Save-changes-first sentence against the page; Save still precedes the check.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Rewrote the connection save passage: use_engine_route, the legacy acp model, the separate model-only and mixed-save registration guarantees, and the settings take-back when the acp.json write fails. Compared with the route and its tests.","inputs":["docs/reference/api.md","packages/cli/src/commands/surfaces.ts","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Added the connections update dispatch for an ACP connection and the refusal that names station acp connections update. Compared with surfaces.ts and its four CLI tests.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/surface-http.test.ts","packages/cli/src/commands/surfaces.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The provider failure inventory exclusion adds no contract shape; checked that this page lists no use_engine_route code, so no edit is needed.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added that a refused agent connection save throws StationHttpError with its status and code. Compared with the mutation and its two SDK tests.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/workspaceConnections.ts","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped docs bundle was regenerated with npm run docs:mcp:generate after the api, cli, module-map and sdk edits; the check validates 139 topics.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked its command list against the connections update dispatch; no change to arguments.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked its SDK conventions against the mutation: it keeps the failure's status and code like the detail read, as the guidance asks.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The capture shows the engines and models lists, not the engine page's Save or its read-gating; the changed page does not alter what it shows.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The tour does not press Save on an engine page; the change only disables it while the engine detail is unread, so the recording stays accurate.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx"]}
+  ]
+}

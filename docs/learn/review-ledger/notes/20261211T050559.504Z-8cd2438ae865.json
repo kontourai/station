@@ -1,0 +1,9 @@
+{
+  "revision": "ed5cbed3fe21855d3f53fd9a661b8a0f713d0eeb",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Rechecked the gated Markdown cold-render phase in the four-times CPU-throttled browser. The spec still requires rendered code, observed row resize, and the same two-pixel transcript position bounds. Its code-block readiness uses the existing cold-chunk deadline.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Rechecked the gated Markdown cold-render phase in the four-times CPU-throttled browser. The spec still requires rendered code, observed row resize, and the same two-pixel transcript position bounds. Its code-block readiness uses the existing cold-chunk deadline.","inputs":["tests/transcript-load-stability.spec.ts"]}
+  ]
+}

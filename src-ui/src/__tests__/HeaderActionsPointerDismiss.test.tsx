@@ -115,7 +115,6 @@ function Header() {
   const [showNotifications, setShowNotifications] = useState(false);
   return (
     <HeaderActions
-      helpPrompts={[]}
       showHelp={false}
       showNotifications={showNotifications}
       showOverflow={false}
@@ -123,8 +122,8 @@ function Header() {
       onCloseHelp={vi.fn()}
       onCloseNotifications={() => setShowNotifications(false)}
       onCloseOverflow={vi.fn()}
-      onHelpPrompt={vi.fn()}
       onOpenConnections={vi.fn()}
+      onOpenStation={() => {}}
       onOpenProfile={vi.fn()}
       onOpenHelp={vi.fn()}
       onOpenNotifications={() => setShowNotifications(true)}
@@ -186,7 +185,7 @@ describe('#2081 — the notification bell closes its own popover', () => {
     // always is for this control, so the helper satisfied the assertion
     // whatever the product did. Deleting `applyReturnFocus` from
     // `useMenuFocus` left it green while reddening four tests in
-    // `portalled-menu-focus.test.tsx` and `ProjectSidebarFooter.test.tsx`,
+    // `portalled-menu-focus.test.tsx` and `QuietSidebar.test.tsx`,
     // which is where that contract is actually pinned. A test that retires a
     // question it does not answer is worse than no test.
   });
@@ -206,14 +205,25 @@ describe('#2081 — the notification bell closes its own popover', () => {
     render(<Header />);
     const bell = screen.getByRole('button', { name: /^Notifications/ });
 
-    await openWithPointer(bell);
-
-    // Pressed, then dragged off and released elsewhere: the press dismisses
-    // the popover through `useClickOutside`, and no click ever arrives.
-    fireEvent.mouseDown(bell);
-    act(() => {
-      bell.focus();
+    // Press as soon as the lazy popover is in the DOM. The press can land
+    // before passive effects move focus into the panel.
+    let pressed = false;
+    const observer = new MutationObserver(() => {
+      if (!panel()) return;
+      observer.disconnect();
+      act(() => {
+        fireEvent.mouseDown(bell);
+        bell.focus();
+      });
+      pressed = true;
     });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      pointerClick(bell);
+      await waitFor(() => expect(pressed).toBe(true));
+    } finally {
+      observer.disconnect();
+    }
     expect(panel()).toBeNull();
 
     // Enter on a focused button: a click with no press behind it, which jsdom

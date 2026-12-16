@@ -84,6 +84,9 @@ type Run = Omit<typeof run, 'conclusion'> & {
 function fixture() {
   const state = {
     owners: structuredClone([owner]),
+    heavyMode: '',
+    triggerId: 10,
+    platforms: [] as Run[],
     runs: structuredClone([run]) as Run[],
     jobs: new Map<number, Job[]>([[10, structuredClone(jobs)]]),
     posts: [] as Array<{ state: string }>,
@@ -124,6 +127,22 @@ function fixture() {
       }
       if (state.error && path.includes(state.error))
         return new Response('', { status: 503 });
+      for (const [file, name, id] of [
+        ['build-ios.yml', 'PR: iOS build', 125],
+        ['windows-pr-verification.yml', 'PR: Windows', 124],
+      ] as const) {
+        if (path === `actions/workflows/${file}`)
+          return json({ id, name, path: `.github/workflows/${file}` });
+        if (path === `actions/workflows/${id}/runs`) {
+          const selected = state.platforms.filter(
+            (run) => run.workflow_id === id,
+          );
+          return json({
+            total_count: selected.length,
+            workflow_runs: selected,
+          });
+        }
+      }
       if (path === 'actions/workflows/ci.yml')
         return json({
           id: 123,
@@ -160,11 +179,17 @@ function fixture() {
         return json(state.comparisons.get(path) ?? state.comparison);
       const detail = /^actions\/runs\/(\d+)$/.exec(path);
       if (detail)
-        return json(state.runs.find((entry) => entry.id === Number(detail[1])));
+        return json(
+          [...state.runs, ...state.platforms].find(
+            (entry) => entry.id === Number(detail[1]),
+          ),
+        );
       const attemptRoute = /^actions\/runs\/(\d+)\/attempts\/(\d+)$/.exec(path);
       if (attemptRoute)
         return json(
-          state.runs.find((entry) => entry.id === Number(attemptRoute[1])),
+          [...state.runs, ...state.platforms].find(
+            (entry) => entry.id === Number(attemptRoute[1]),
+          ),
         );
       const jobRoute = /^actions\/runs\/(\d+)\/attempts\/(\d+)\/jobs$/.exec(
         path,
@@ -216,7 +241,11 @@ function fixture() {
         callerRunId: 10,
         dryRun,
         eventName,
-        event: { workflow_run: { id: 10, head_sha: head } },
+        heavyMode: state.heavyMode,
+        event: {
+          action: 'completed',
+          workflow_run: { id: state.triggerId, head_sha: head },
+        },
         token: 'fixture',
         apiUrl,
       }),
@@ -285,6 +314,129 @@ function fixture() {
 
 describe('source verification reconciler API boundary', () => {
   afterEach(() => vi.restoreAllMocks());
+  function platformFixture() {
+    const fixtureState = fixture();
+    const { state } = fixtureState;
+    state.heavyMode = 'when-armed';
+    for (const [id, file, job] of [
+      [124, 'windows-pr-verification.yml', 'Windows PR portable floor'],
+      [125, 'build-ios.yml', 'build-ios-verification'],
+    ] as const) {
+      state.platforms.push({
+        ...structuredClone(run),
+        id,
+        workflow_id: id,
+        path: `.github/workflows/${file}`,
+      });
+      const row = {
+        ...jobs[0],
+        id,
+        name: job,
+        run_id: id,
+        run_attempt: 1,
+        head_sha: head,
+      };
+      state.jobs.set(id, [row]);
+    }
+    return fixtureState;
+  }
+
+  test('armed admission waits for both current platforms and a platform completion can release it', async () => {
+    const { state, execute } = platformFixture();
+    state.triggerId = 125;
+    const ios = state.jobs.get(125)![0];
+    ios.conclusion = 'skipped';
+    expect((await execute('workflow_run')).state).toBe('pending');
+    const marker = {
+      name: 'Confirm no native iOS inputs',
+      status: 'completed',
+      conclusion: 'skipped',
+    };
+    state.jobs.get(125)!.push({
+      ...ios,
+      id: 126,
+      name: 'classify',
+      conclusion: 'success',
+      steps: [marker],
+    });
+    expect((await execute('workflow_run')).state).toBe('pending');
+    marker.conclusion = 'success';
+    expect((await execute('workflow_run')).state).toBe('success');
+    state.jobs.get(124)![0].conclusion = 'skipped';
+    expect((await execute('workflow_run')).state).toBe('pending');
+    state.jobs.get(124)![0].conclusion = 'failure';
+    expect((await execute('workflow_run')).state).toBe('failure');
+  });
+
+  test.each([
+    'missing',
+    'foreign',
+    'other branch',
+    'older attempt',
+    'in progress',
+    'diverged',
+    'wrong workflow',
+    'stale job',
+  ])('withholds armed admission for %s platform evidence', async (problem) => {
+    const { state, execute } = platformFixture();
+    const windows = state.platforms[0];
+    if (problem === 'missing') state.platforms.shift();
+    if (problem === 'foreign') windows.pull_requests[0].head.repo.id = 2;
+    if (problem === 'other branch')
+      windows.pull_requests[0].head.ref = 'foreign';
+    if (problem === 'older attempt') windows.run_attempt = 2;
+    if (problem === 'in progress') windows.status = 'in_progress';
+    if (problem === 'diverged') windows.pull_requests[0].base.sha = advanced;
+    if (problem === 'wrong workflow')
+      windows.path = '.github/workflows/other.yml';
+    if (problem === 'stale job')
+      Object.assign(state.jobs.get(124)![0], { head_sha: advanced });
+    expect((await execute()).state).toBe('pending');
+  });
+  test('preserves a pre-rollout proof until a new admission runs on the same head', async () => {
+    const { state, execute, newer } = platformFixture();
+    state.platforms = [];
+    const admission = {
+      ...jobs[0],
+      id: 100,
+      name: 'PR source admission',
+      steps: [
+        {
+          name: 'Check current PR mergeability',
+          status: 'completed',
+          conclusion: 'success',
+        },
+      ],
+    };
+    state.jobs.get(10)!.push(admission);
+    expect((await execute()).state).toBe('success');
+    newer('success');
+    state.jobs.get(11)!.push({
+      ...admission,
+      steps: [
+        {
+          ...admission.steps[0],
+          name: 'Check PR mergeability before platform verification',
+        },
+      ],
+    });
+    expect((await execute()).state).toBe('pending');
+  });
+
+  test('a platform completion cannot certify a missing source proof', async () => {
+    const { state, execute } = platformFixture();
+    state.triggerId = 124;
+    state.runs = [];
+    expect((await execute('workflow_run')).state).toBe('pending');
+  });
+  test('platform success and the every-push fallback each preserve source admission', async () => {
+    const { state, execute } = platformFixture();
+    expect((await execute()).state).toBe('success');
+    state.platforms = [];
+    state.heavyMode = 'every-push';
+    expect((await execute()).state).toBe('success');
+  });
+
   // STATION_PR_HEAVY_CHECKS: only a run that ran the heavy checks verifies.
   test.each([
     [
@@ -331,6 +483,23 @@ describe('source verification reconciler API boundary', () => {
       expect(await execute()).toMatchObject(expected);
     },
   );
+  test.each([HEAVY_RAN_STEP, HEAVY_DEFERRED_STEP])(
+    'skipped statics cannot qualify a head with %s',
+    async (name) => {
+      const { state, execute } = fixture();
+      const rows = state.jobs.get(10)!;
+      rows.find((job) => job.name === 'fast-checks statics')!.conclusion =
+        'skipped';
+      rows.find((job) => job.name === 'Fast checks execution')!.steps = [
+        { name, conclusion: 'success' },
+      ];
+      const verdict = await execute();
+      expect(verdict.state).toBe('pending');
+      if (name === HEAVY_DEFERRED_STEP)
+        expect(verdict.description).toBe(CHEAP_ONLY_DESCRIPTION);
+    },
+  );
+
   test('an aggregate without a step inventory never reads verified', async () => {
     const { state, execute } = fixture();
     const aggregate = state.jobs
@@ -540,10 +709,8 @@ describe('source verification reconciler API boundary', () => {
     state.runs[0].head_branch = 'feature';
     expect((await execute()).state).toBe('pending');
   });
-  // The in-run merge-group publisher: ci.yml's source-policy job calls the
-  // reusable workflow from inside the still-running merge-group run, so
-  // GitHub hands the script the caller's event name (merge_group) and run id,
-  // and the step passes the queue head as SOURCE_SHA.
+  // The queue aggregate runs the trusted base publisher in the merge group.
+  // GitHub supplies its event and run ID. The step passes the queue head as SOURCE_SHA.
   const mergeGroupRun = (state: ReturnType<typeof fixture>['state']) => {
     state.owners = [];
     Object.assign(state.runs[0], {
@@ -1016,7 +1183,7 @@ describe('source verification reconciler API boundary', () => {
       statuses: 'write',
     });
     expect(workflow.on.workflow_run).toEqual({
-      workflows: ['PR: CI'],
+      workflows: ['PR: CI', 'PR: Windows', 'PR: iOS build'],
       // `requested` publishes pending for a first attempt, `in_progress` for
       // a re-run attempt (GitHub sends no `requested` for re-runs), and
       // `completed` the verdict.
@@ -1120,6 +1287,7 @@ describe('publisher admission for PR: CI lifecycle events', () => {
     displayTitle = 'Source verification',
     event = 'pull_request_target',
     vars: Record<string, string> = {},
+    path = '.github/workflows/ci.yml',
   ) =>
     Boolean(
       evaluateGithubExpression(
@@ -1131,6 +1299,7 @@ describe('publisher admission for PR: CI lifecycle events', () => {
             action,
             workflow_run: {
               event,
+              path,
               run_attempt: runAttempt,
               display_title: displayTitle,
             },
@@ -1190,6 +1359,31 @@ describe('publisher admission for PR: CI lifecycle events', () => {
       expect(
         admits(action, attempt, 'PR armed', 'pull_request_target', vars),
       ).toBe(expected);
+    },
+  );
+
+  test.each(['build-ios.yml', 'windows-pr-verification.yml'])(
+    'only armed-mode PR completions wake the publisher from %s',
+    (file) => {
+      const platform = (
+        action: string,
+        event = 'pull_request_target',
+        mode = 'when-armed',
+      ) =>
+        admits(
+          action,
+          1,
+          'PR metadata',
+          event,
+          { STATION_PR_HEAVY_CHECKS: mode },
+          `.github/workflows/${file}`,
+        );
+      expect(platform('requested')).toBe(false);
+      expect(platform('completed')).toBe(true);
+      expect(platform('completed', 'merge_group')).toBe(false);
+      expect(platform('completed', 'pull_request_target', 'every-push')).toBe(
+        false,
+      );
     },
   );
 

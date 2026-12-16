@@ -3,7 +3,6 @@ import {
   type LearningReviewDetail,
   type LearningReviewIntentInput,
   type LearningReviewOwnerRef,
-  type LearningReviewProposalInput,
   type LearningReviewRevisionRef,
   type LearningReviewSourceSelection,
 } from '@kontourai/station-contracts/learning-review';
@@ -14,10 +13,8 @@ import {
   useProjectLearningEvidenceQuery,
   useProjectLearningIntentMutation,
   useProjectLearningQuery,
-  useProposeProjectLearningMutation,
 } from '@kontourai/station-sdk/learning-review-query';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Badge } from '@kontourai/ui/react';
 import {
   type SelectHTMLAttributes,
   useCallback,
@@ -29,12 +26,24 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ArrowDownGlyph } from '../../components/icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  ReadFailure,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../../components/state';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { useLocale } from '../../i18n/LocaleContext';
 import { errorText } from '../../utils/errorText';
+import {
+  LearningAudience,
+  LearningProposalReview,
+} from './LearningProposalReview';
 import './LearningReviewPanel.css';
+import { StatusChip } from '../../components/StatusChip';
 
 type Available = Extract<LearningReviewDetail, { state: 'available' }>;
 const refKey = (ref: LearningReviewRevisionRef) =>
@@ -52,11 +61,6 @@ export function LearningReviewPanel(props: {
   slug: string;
   projectId: string;
   authority: LearningReviewRequestScope;
-  proposalSource?: {
-    selection: LearningReviewSourceSelection;
-    title: string;
-    body: string;
-  };
   evidenceOptions?: { ref: LearningReviewRevisionRef; label: string }[];
 }) {
   const flags = useSurfaceVisibilityFlags();
@@ -69,7 +73,6 @@ function ProjectLearningReview({
   slug,
   projectId,
   authority,
-  proposalSource,
   evidenceOptions = [],
 }: Parameters<typeof LearningReviewPanel>[0]) {
   const index = useProjectLearningQuery(slug, projectId, authority);
@@ -99,7 +102,6 @@ function ProjectLearningReview({
     revision: number;
   }>();
   const [localError, setLocalError] = useState('');
-  const [showProposal, setShowProposal] = useState(false);
   const [showReceipts, setShowReceipts] = useState(false);
   const [accessLost, setAccessLost] = useState(false);
   const cachedOwner =
@@ -132,6 +134,11 @@ function ProjectLearningReview({
         item.projection.scope.id === projectId,
     ) ?? [];
   const candidate = details?.projection.candidate;
+  const publish =
+    candidate?.state === 'available' &&
+    candidate.value.deploymentTargets.some(
+      (target) => target.kind === 'project-lesson',
+    );
   const refs =
     candidate?.state === 'available'
       ? [
@@ -173,7 +180,6 @@ function ProjectLearningReview({
     setAccessLost(true);
     setSelected('');
     setCompareId(undefined);
-    setShowProposal(false);
     setShowReceipts(false);
     reset();
   }, [refused, reset]);
@@ -226,7 +232,11 @@ function ProjectLearningReview({
         break;
       }
       default:
-        intent = { ...base, action: 'activate' };
+        intent = {
+          ...base,
+          action: 'activate',
+          ...(publish ? { publishToProject: true as const } : {}),
+        };
     }
     try {
       await mutate.mutateAsync({ id: details.id, intent });
@@ -262,28 +272,8 @@ function ProjectLearningReview({
           <h3 id={`${id}-title`}>Learning review</h3>
           <p>Turn Task decisions into reusable instructions.</p>
         </div>
-        {proposalSource && (
-          <Button
-            size="sm"
-            disabled={showProposal}
-            onClick={() => setShowProposal(true)}
-          >
-            Review as learning
-          </Button>
-        )}
       </div>
-      {showProposal && proposalSource && (
-        <LearningReviewProposalForm
-          slug={slug}
-          projectId={projectId}
-          authority={authority}
-          source={proposalSource}
-          onComplete={() => setShowProposal(false)}
-        />
-      )}
-      {!proposalSource && (
-        <p>Start a proposal from a Task lesson or rated response.</p>
-      )}
+      <p>Start a proposal from a Task lesson or rated response.</p>
       {index.isLoading ? (
         <SkeletonBlock label="Loading owner learning records" />
       ) : index.error ? (
@@ -357,15 +347,15 @@ function ProjectLearningReview({
               <Empty label={gapLabel(read.data?.state ?? 'unavailable')} />
             ) : (
               <>
-                <Badge
-                  value={
-                    details.active
-                      ? 'Active learning'
-                      : details.supersededBy
-                        ? 'Superseded'
-                        : 'Not active'
-                  }
-                />
+                <StatusChip>
+                  {details.active
+                    ? publish
+                      ? 'Published to Project members'
+                      : 'Active learning'
+                    : details.supersededBy
+                      ? 'Superseded'
+                      : 'Not active'}
+                </StatusChip>
                 <p>
                   Activation registers context instructions; installation and
                   provider execution are separate.
@@ -453,13 +443,11 @@ function ProjectLearningReview({
                   {details.comparison?.state === 'available' && (
                     <div>
                       <h4>{details.comparison.title}</h4>
-                      <Badge
-                        value={
-                          details.comparison.active
-                            ? 'Active learning'
-                            : 'Not active'
-                        }
-                      />
+                      <StatusChip>
+                        {details.comparison.active
+                          ? 'Active learning'
+                          : 'Not active'}
+                      </StatusChip>
                       <pre>{details.comparison.body}</pre>
                     </div>
                   )}
@@ -617,6 +605,21 @@ function ProjectLearningReview({
                       ))}
                     </LearningSelect>
                   </label>
+                  {action === 'activate' && (
+                    <LearningAudience
+                      slug={slug}
+                      projectId={projectId}
+                      publish={publish}
+                    />
+                  )}
+                  {action === 'retire' && (
+                    <p>
+                      Retiring stops future use. Earlier Task briefs keep the
+                      instructions they received.{' '}
+                      {publish &&
+                        'Members lose access to the lesson. Copies already read or saved remain.'}
+                    </p>
+                  )}
                   {action === 'evaluate' && (
                     <label htmlFor={`${id}-evaluation`}>
                       Evaluation
@@ -746,7 +749,13 @@ function ProjectLearningReview({
                     type="submit"
                     disabled={mutate.isPending || !authority.isCurrent()}
                   >
-                    {mutate.isPending ? 'Waiting for owner' : 'Submit to owner'}
+                    {mutate.isPending
+                      ? 'Waiting for owner'
+                      : action === 'activate'
+                        ? publish
+                          ? 'Publish to Project members'
+                          : 'Activate for Task briefs'
+                        : 'Submit to owner'}
                   </Button>
                 </form>
               </>
@@ -773,7 +782,7 @@ export interface LearningReviewProposalContext {
   title: string;
   body: string;
   truncated?: boolean;
-  expectedSourceRef?: LearningReviewRevisionRef;
+  expectedSourceRef: LearningReviewRevisionRef;
 }
 
 export function LearningReviewProposalDialog({
@@ -788,6 +797,7 @@ export function LearningReviewProposalDialog({
 }) {
   const [dirty, setDirty] = useState(false);
   const [mode, setMode] = useState<'proposal' | 'effect'>('proposal');
+  const [sourceFailure, setSourceFailure] = useState('');
   const modeId = useId();
   const { guard, DiscardModal } = useUnsavedGuard(dirty);
   if (!props.authority.isCurrent()) return null;
@@ -799,193 +809,60 @@ export function LearningReviewProposalDialog({
         onClose={() => guard(onClose)}
         size="lg"
       >
-        <div className="learning-review">
-          <label htmlFor={modeId}>Learning action</label>
-          <LearningSelect
-            id={modeId}
-            value={mode}
-            onChange={(event) => {
-              const next = event.target.value as typeof mode;
-              guard(() => {
-                setMode(next);
-                setDirty(false);
-              });
-            }}
-          >
-            <option value="proposal">Propose learning</option>
-            <option value="effect">Observe effect</option>
-          </LearningSelect>
-        </div>
-        {mode === 'proposal' ? (
-          <LearningReviewProposalForm
-            {...props}
-            onDirty={setDirty}
-            onComplete={() => {
-              setDirty(false);
-              onClose();
-            }}
+        {sourceFailure ? (
+          <ErrorState
+            variant="compact"
+            title={sourceFailure}
+            description="Close this draft and review the current source."
+            action={<Button onClick={onClose}>Close</Button>}
           />
         ) : (
-          <LearningSourceEffectForm
-            {...props}
-            onDirty={setDirty}
-            onComplete={() => {
-              setDirty(false);
-              onClose();
-            }}
-          />
+          <>
+            <div className="learning-review">
+              <label htmlFor={modeId}>Learning action</label>
+              <LearningSelect
+                id={modeId}
+                value={mode}
+                onChange={(event) => {
+                  const next = event.target.value as typeof mode;
+                  guard(() => {
+                    setMode(next);
+                    setDirty(false);
+                  });
+                }}
+              >
+                <option value="proposal">Propose learning</option>
+                <option value="effect">Observe effect</option>
+              </LearningSelect>
+            </div>
+            {mode === 'proposal' ? (
+              <LearningProposalReview
+                {...props}
+                onSourceFailure={(message) => {
+                  setDirty(false);
+                  setSourceFailure(message);
+                }}
+                onDirty={setDirty}
+                onComplete={() => {
+                  setDirty(false);
+                  onClose();
+                }}
+              />
+            ) : (
+              <LearningSourceEffectForm
+                {...props}
+                onDirty={setDirty}
+                onComplete={() => {
+                  setDirty(false);
+                  onClose();
+                }}
+              />
+            )}
+          </>
         )}
       </Dialog>
       <DiscardModal />
     </>
-  );
-}
-
-export function LearningReviewProposalForm({
-  slug,
-  projectId,
-  authority,
-  source,
-  onDirty,
-  onComplete,
-}: {
-  slug: string;
-  projectId: string;
-  authority: LearningReviewRequestScope;
-  source: LearningReviewProposalContext;
-  onDirty?(dirty: boolean): void;
-  onComplete(): void;
-}) {
-  const [draft, setDraft] = useState(() => ({
-    title: source.title,
-    body: source.body,
-    expectedEffect: '',
-    intentId: randomCorrelationId(),
-    learningId: randomCorrelationId(),
-  }));
-  const [dirty, setDirty] = useState(false);
-  const mutation = useProposeProjectLearningMutation(
-    slug,
-    projectId,
-    authority,
-  );
-  const { DiscardModal } = useUnsavedGuard(!onDirty && dirty);
-  const [accessLost, setAccessLost] = useState(false);
-  const refused = isLearningAccessRefusal(mutation.error);
-  useEffect(() => {
-    if (!refused) return;
-    setAccessLost(true);
-    setDraft((current) => ({
-      ...current,
-      title: '',
-      body: '',
-      expectedEffect: '',
-    }));
-    setDirty(false);
-    onDirty?.(false);
-    mutation.reset();
-  }, [refused, mutation.reset, onDirty]);
-  const change = (key: 'title' | 'body' | 'expectedEffect', value: string) => {
-    setDirty(true);
-    onDirty?.(true);
-    setDraft((current) => ({
-      ...current,
-      [key]: value,
-      intentId: randomCorrelationId(),
-    }));
-  };
-  if (refused || accessLost)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Source access changed"
-        description="Check owner state before proposing again."
-        action={<Button onClick={onComplete}>Close</Button>}
-      />
-    );
-  return (
-    <form
-      className="learning-review learning-review__proposal"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const input: LearningReviewProposalInput = {
-          intentId: draft.intentId,
-          learningId: draft.learningId,
-          source: source.selection,
-          expectedSourceRef: source.expectedSourceRef,
-          kind: 'guideline',
-          title: draft.title,
-          body: draft.body,
-          expectedEffect: draft.expectedEffect,
-        };
-        void mutation
-          .mutateAsync(input)
-          .then(() => {
-            setDirty(false);
-            onDirty?.(false);
-            onComplete?.();
-          })
-          .catch(() => {});
-      }}
-    >
-      <h4>
-        {source.selection.kind === 'rated-feedback'
-          ? 'From rated response'
-          : source.selection.recordKind === 'dead-end'
-            ? 'From Task dead end'
-            : 'From Task standing decision'}
-      </h4>
-      <p>
-        Proposal only. Approval and activation are separate owner decisions.
-      </p>
-      {source.truncated && (
-        <p>
-          Source excerpt; review the full response before proposing a learning.
-        </p>
-      )}
-      <label>
-        Title
-        <input
-          required
-          maxLength={240}
-          value={draft.title}
-          onChange={(event) => change('title', event.target.value)}
-        />
-      </label>
-      <label>
-        Proposed instructions
-        <textarea
-          required
-          maxLength={16384}
-          value={draft.body}
-          onChange={(event) => change('body', event.target.value)}
-        />
-      </label>
-      <label>
-        Expected effect
-        <textarea
-          required
-          maxLength={2048}
-          value={draft.expectedEffect}
-          onChange={(event) => change('expectedEffect', event.target.value)}
-        />
-      </label>
-      {mutation.error && (
-        <ErrorState
-          variant="compact"
-          title="Proposal not confirmed"
-          description={errorText(mutation.error)}
-        />
-      )}
-      {mutation.isSuccess && <p>Owner proposal receipt recorded.</p>}
-      <Button
-        type="submit"
-        disabled={mutation.isPending || !authority.isCurrent()}
-      >
-        Propose to owner
-      </Button>
-      <DiscardModal />
-    </form>
   );
 }
 
@@ -1216,6 +1093,8 @@ function LearningEvidenceDialog({
     authority,
   );
   const data = authority.isCurrent() && !query.error ? query.data : undefined;
+  const { formatDate } = useLocale();
+  const failure = useRetainedReadFailure(query);
   return (
     <Dialog
       title="Learning source"
@@ -1225,14 +1104,11 @@ function LearningEvidenceDialog({
     >
       {query.isLoading ? (
         <SkeletonBlock label="Reading exact source revision" />
-      ) : query.error ? (
-        <ErrorState
-          variant="compact"
-          title="Source unavailable"
-          description={errorText(query.error)}
-          action={
-            <Button onClick={() => void query.refetch()}>Retry source</Button>
-          }
+      ) : failure ? (
+        <ReadFailure
+          thing="the source"
+          failure={failure}
+          onRetry={() => void query.refetch()}
         />
       ) : data?.state === 'available' ? (
         <div className="learning-review">
@@ -1242,7 +1118,12 @@ function LearningEvidenceDialog({
             {data.ref.revision}
           </p>
           {data.capturedAt && (
-            <time dateTime={data.capturedAt}>{data.capturedAt}</time>
+            <time dateTime={data.capturedAt} title={data.capturedAt}>
+              {formatDate(data.capturedAt, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              })}
+            </time>
           )}
           {data.truncated && (
             <p>Source excerpt; omitted content is not shown.</p>

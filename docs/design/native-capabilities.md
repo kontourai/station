@@ -47,8 +47,8 @@ remains separate from these availability states.
 | Clipboard images (`clipboard-image`) | unsupported (the room composer uses `navigator.clipboard.read()` on a touch browser) | enabled on mobile; unsupported on desktop | `station-media-intake` reads the system clipboard for the room composer’s **Paste image** action. Reply and start composers use Attach or textarea paste events. |
 | Pairing deep link | unsupported | enabled | Release schemes are `station-stable` and `station-nightly`; isolated development configuration uses a generated `station-dev-<suffix>` scheme. The pairing route accepts only `pair?linkVersion=1&clientChannel=<channel>&payload=station-pairing:v1:...`, opens Join for explicit confirmation, and never navigates or fetches a supplied URL. |
 | Native relay link delivery | unsupported | iOS source path; other targets unsupported | Separate `station-relay-<channel>` associations deliver public routing metadata and an opaque pending handle. Build enablement and compilation do not qualify installed cold/warm delivery. |
-| Nearby Station discovery | unsupported | iOS and Android 14+; Windows behind `desktop-nearby` Feature Preview | Fixed `_station._tcp.local.` DNS-SD browsing returns untrusted private host/port hints. Earlier Android versions and macOS/Linux desktop retain QR/manual entry. Bounded foreground scans require the existing access review; compilation and physical behavior require separate verification. |
-| Fold geometry | CSS Viewport Segments where the engine has them | iOS 27.1+ (`station-fold`); Android and desktop use the web path | Read-only hinge geometry and posture for foldable displays. Safari has no segments API, so on an iPhone only the native shell reports a crease. See [Fold geometry](#fold-geometry). |
+| Nearby Station discovery | unsupported | iOS and Android 14+; Windows and macOS desktop behind `desktop-nearby` Feature Preview | Fixed `_station._tcp.local.` DNS-SD browsing returns untrusted private host/port hints. Earlier Android versions and Linux desktop retain QR/manual entry. Bounded foreground scans require the existing access review; compilation and physical behavior require separate verification. |
+| Fold geometry | CSS Viewport Segments where the engine has them | iOS 27.1+ (`station-fold`); Android and desktop use the web path | Read-only hinge geometry and posture for foldable displays. Safari 27.1 gates viewport segments and posture behind experimental flags. The iOS shell reads the hinge directly. See [Fold geometry](#fold-geometry). |
 | Compile-target report | unsupported | enabled | Rust reports target and Station-enabled state. |
 | Haptics | unsupported | enabled on mobile compile targets; unsupported on desktop | Official `tauri-plugin-haptics` (#178). Selection/impact/notification kinds only; preference `hapticsEnabled` (default on). |
 | Remote push wakeup | unsupported | build-dependent | Enabled for Android builds carrying all four Firebase values or iOS builds carrying the Live Activity plugin. iOS also checks push signing before offering registration. User opt-in, server registration and provider delivery remain separate. |
@@ -64,14 +64,20 @@ semantics. OS window reveal, startup cover/dialog wiring and physical
 packaged-channel proof remain **NOT_VERIFIED**. Readiness does not depend on a window-state
 plugin; conditional desktop updater registration is a separate owner below.
 
+Only a native shell loads the [saved Station startup code](../../src-ui/src/platform/native/profileBootstrap.ts).
+It restores the device’s selection before the first connection probe. The
+browser skips this step.
+
 Native mobile startup uses a 30-second renderer deadline shared by the
 [platform bootstrap](../../src-ui/src/platform/PlatformProfileContext.tsx) and
 the [pairing controls](../../src-ui/src/components/NativeConnectionStartup.tsx).
-The bootstrap bounds the capability, app identity, and saved-Station waits.
-A stage that stalls shows a fixed explanation and **Reload Station**. A late
-response cannot mount the workspace from that attempt. Reload starts a fresh
-renderer attempt using the existing saved profiles and pairing data. A clean
-unpaired device reaches the welcome screen after the pairing controls load.
+The local app name is optional. If the lookup fails or takes more than one
+second, the shell uses **Station** for that launch. The capability report,
+saved Station list and authorization still share the original deadline.
+If a required stage stalls, Station explains the delay and offers **Reload
+Station**. A late response cannot open the workspace. Reload starts a fresh
+attempt with the existing saved profiles and pairing data. An unpaired device
+reaches the welcome screen after the pairing controls load.
 
 The current host does not emit inbound text share events
 (`station://share-received`) yet. That event name is a future-compatible
@@ -155,10 +161,12 @@ image intake; the web adapter reports `image-share-intake` unsupported, so
 ### Nearby Station discovery
 
 The [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
-registers only after the trusted platform profile establishes a mobile or Windows
-Tauri host. Windows independently checks the selected authorized controller's
-default-off `desktop-nearby` preview before preparing or browsing. Its
-[native browser](../../src-desktop/plugins/station-discovery/src/windows.rs)
+registers only after the trusted platform profile establishes a mobile, Windows
+or macOS Tauri host. Desktop independently checks the selected authorized controller's
+default-off `desktop-nearby` preview before preparing or browsing; the entry
+point is offered only after a visibility check (native `prepare`, which opens no
+sockets) admits it when the hosting surface opens or the selected Station changes. Its shared
+Windows/macOS [native browser](../../src-desktop/plugins/station-discovery/src/desktop.rs)
 uses `mdns-sd` with a five-second browse window, up to 1.5 seconds for shutdown
 confirmation, and at most 32 private/link-local IPv4 hints. Unconfirmed shutdown
 blocks another scan until restart. The [station-discovery plugin](../../src-desktop/plugins/station-discovery/src/lib.rs)
@@ -229,7 +237,11 @@ capability report) names iOS, so desktop and Android are never asked and no
 second report is requested; reads coalesce to one in flight plus one trailing
 read. The native reply then wins whenever the shell answers, and otherwise CSS
 Viewport Segments (with the Device Posture API's `continuous` read as flat)
-decide. The store publishes
+decide. The shell loads the reader at startup. A browser loads it when it
+reports two segments, including after resize, posture change or returning
+to the page. With [Safari 27.1](https://webkit.org/blog/18486/webkit-features-for-safari-27-1/)
+at its default settings, Station uses the window size and touch input.
+The store publishes
 `data-fold-posture` and `data-fold-axis` on `<html>` and the
 `--station-hinge-x|y|width|height` properties; [responsive UI](../guides/responsive-ui.md#foldable-displays)
 owns how layouts use them.
@@ -328,8 +340,11 @@ coverage, including plugin permission sets and generated packaging overlays,
 is tracked in #3864.
 Application commands registered by the Rust host remain outside
 the plugin permission surface. The manifest no longer grants `core:default`,
-`shell:allow-open`, or `shell:allow-execute`. The desktop tray opens its validated local Station UI or fixed `/ui` API-docs
-URL from Rust. A separate `open_external_link` command admits user-clicked HTTPS
+`shell:allow-open`, or `shell:allow-execute`. The Rust host opens the
+tray's validated local Station UI or the API docs launcher on the verified
+loopback server. The launcher redeems a single-use sign-in capability, then
+opens authenticated Swagger UI at `/ui` or the OpenAPI document at `/doc` in
+production. A separate `open_external_link` command admits user-clicked HTTPS
 URLs without embedded credentials through the OS opener. The renderer's menu-reveal request carries no URL. The
 plugin's default JavaScript link interception is disabled, and that Rust-owned
 behavior is not a reason to expose generic shell or opener commands to the

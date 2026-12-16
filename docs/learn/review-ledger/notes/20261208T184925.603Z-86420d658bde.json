@@ -1,0 +1,11 @@
+{
+  "revision": "fac67f2524085a71bae3156779804fa1f5cb4e60",
+
+  "notes": [
+    {"path":"README.md","note":"Rechecked only the plugin-guide routing (lines ~200 and ~209) against the plugins.md change, which adds a section on a plugin's own MCP server naming and error text. The routing still holds; no README claim depends on the new section.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked only the 'Add a workspace experience or tool' routing row against the plugins.md change (new section on a plugin's own MCP server naming and error text). The row's routing and evidence column still hold.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the guide's plugin references against the plugins.md change, which only adds a developer section on a plugin's own MCP server naming and error text. No getting-started claim depends on it.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

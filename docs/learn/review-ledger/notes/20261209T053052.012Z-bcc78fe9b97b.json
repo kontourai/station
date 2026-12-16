@@ -1,0 +1,263 @@
+{
+  "revision": "98cb0acceb500e7d16f2c58adcd061af26b5faa7",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Traced the kept-worktree read from the first Session, through Git registration and the settlement record. Checked the Project, review, Task and provisioned checkout exclusions. Checked both row groups in the isolated app.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts","src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts","src-server/services/projects/project-kept-worktrees.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the exact account-bound Device read leaf and Project membership guard. The account's chats appear under their existing Session read authority. Cleanup commands and the Discard control remain outside this Device's access.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the route, credential gates, per-row Discard availability, repository retry and cap, and the response fields against the shared contract.","inputs":["docs/reference/api.md","src-server/routes/projects/project-worktree-routes.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the corrected worktree read and inspection terms and the ProjectWorktreesRead contract fields.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the exported SDK read passes the scoped request to the Project endpoint and returns the expanded contract.","inputs":["docs/reference/sdk.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Project settings list and copyable command in the isolated desktop and phone browser view. Discard still uses the one confirmation shared with chat Details.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"README.md","note":"Reviewed the new opt-in read for an admitted member on an account-bound Device. It leaves the surrounding enrollment, account proof and management steps intact.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new opt-in read for an admitted member on an account-bound Device. It leaves the surrounding enrollment, account proof and management steps intact.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the new opt-in read for an admitted member on an account-bound Device. It leaves the surrounding enrollment, account proof and management steps intact.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the Project worktree route additions, its person and Session authority, and the scoped result fields. No other API route is documented differently.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Project worktree route additions, its person and Session authority, and the scoped result fields. No other API route is documented differently.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the worktree contract wording correction and the expanded Project worktree response. Other package contracts are untouched.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the worktree contract wording correction and the expanded Project worktree response. Other package contracts are untouched.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the worktree contract wording correction and the expanded Project worktree response. Other package contracts are untouched.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the kept-worktree client, export and response against the API. Other SDK clients are outside the change.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the kept-worktree client, export and response against the API. Other SDK clients are outside the change.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed the added folder state, Discard authority, command and repository flags. The settlement request and inspection contracts stay as their callers use them.","inputs":["packages/contracts/src/workspace-isolation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the added folder state, Discard authority, command and repository flags. The settlement request and inspection contracts stay as their callers use them.","inputs":["packages/contracts/src/workspace-isolation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the person-only route, current authority, account-bound read admission and operate-scope gate for Discard availability.","inputs":["src-server/routes/projects/project-worktree-routes.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked that the real chat fixture still covers Stop, pending and completed discard and now asserts the revised folder and repository fields.","inputs":["src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked that the new recorded admission is per request and comes after the existing Device and account checks. Only the new worktree read consumes the record. Existing sign-in, pairing, native and management gates retain their predicates.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the mounted test with paired members and separate owned chats. It checks per-chat visibility and that a collaborator gets no checkout commands or Discard authority.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed the real Git and settlement fixtures for excluded checkouts, literal command arguments, partial repository failure, concurrent reads and restricted callers.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the runtime diff against the cited route wiring. It expands the Project worktree read and shares the review workspace location with the existing review provisioning code. Other route mounts and the operator sign-in capture paths retain their existing wiring. This is source review; those captures were not repeated.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the exact Project worktree read leaf for approved account-bound Device sessions, the existing settlement operate rule, and the unchanged predicates on other routes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the bounded indexed start-record query and its use inside the worktree inventory. Existing event feeds, history, search, placement and other store consumers retain their queries.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the isolated delegated writer exclusion in the Project worktree reader. The other Project activity rows and their existing authority are unchanged.","inputs":["src-server/services/orchestration/session-activity-reader.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the shared repository snapshot, canonical exclusions, partial read states, cap and host-shell command against the caller and response contract.","inputs":["src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the shared repository snapshot, canonical exclusions, partial read states, cap and host-shell command against the caller and response contract.","inputs":["src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked that the existing generated-name digest length is shared with the worktree suggestion filter. The underlying checkout naming and provisioning behavior stay the same.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that the existing generated-name digest length is shared with the worktree suggestion filter. The underlying checkout naming and provisioning behavior stay the same.","inputs":["src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the worktree assertions for separate row controls, request keys, read-only access, caps and stale data. The unrelated settings tests retain their existing fixtures.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked freshness cues, named controls and the shared Discard dialog. The isolated desktop and phone views show both row groups.","inputs":["src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Ran the Chromium phone test at 390 pixels. It confirms that the chat link, named Discard and named Copy command fit and meet the shared 44 pixel target.","inputs":["tests/project-forms.spec.ts"]}
+  ]
+}

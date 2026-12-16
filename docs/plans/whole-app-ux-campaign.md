@@ -38,7 +38,7 @@ IDs below let results survive thread/context changes without copying live status
 
 | Lane | User journeys | Source and guide route |
 | --- | --- | --- |
-| UX-01 Entry | Access, fresh setup, import review/apply, tour, Home start/continue, sidebar, palette/search, deep links and guarded navigation | `src-ui/src/components/first-run/`, `components/setup/`, `views/home/`, `app-shell/destination-registry.ts`, `app-shell/routing.ts`; [getting started](../user/getting-started.md) |
+| UX-01 Entry | Access, fresh setup (Home's list of the engines Station found), import review/apply, Home start/continue, sidebar, palette/search, deep links and guarded navigation; the labelled sample walkthrough a phone shows before it is paired | `src-ui/src/components/home/` (found engines and the first-run composer), `components/first-run/` (the pre-pairing sample only), `components/setup/` (Codex prompt import), `views/home/`, `app-shell/destination-registry.ts`, `app-shell/routing.ts`; [getting started](../user/getting-started.md) |
 | UX-02 Chat | Compose/attachments/drafts, stream/Stop/steer/queue, retry/reconnect, history/import/lineage, approvals/goals, inventory/Basis and answer-share launch | `components/chat-dock/`, `chatDraftsStore`, queue drain and conversation recovery owners; [chat composer](../design/chat-composer.md) |
 | UX-03 Connections | Models/Engines/Tools/Knowledge/Computers, account/OAuth recovery, Agent create/edit/copy/readiness/defaults, authority and capability admission | `views/connections-hub/`, `ProviderSettingsView`, `AgentConnectionView`, Agent editor; [connections](../guides/connections.md), [Agent configuration](../guides/agent-configuration.md) |
 | UX-04 Projects | Project lifecycle and bindings, Task create/shape/accept/dispatch/status, list/board/collections, room documents/drafts/review/checkpoints, references and return | Project settings/page, `TaskWorkspaceView`, `TaskRoomPage`, Task room editor/conversation; [workspaces](../user/workspace-checkpoints.md) |
@@ -56,7 +56,7 @@ IDs below let results survive thread/context changes without copying live status
 ### Routes, panes and settings
 
 The [destination registry](../../src-ui/src/app-shell/destination-registry.ts) owns
-root destinations and advertisement. Include Home, Agents, Skills (`/guidance`),
+root destinations and advertisement. Include Home, Agents, Skills (`/skills`),
 Connections, Registry, Plugins, Notifications, Automations, Developer, Appearance,
 Settings and Profile. Activity is a region surface with a canonical deep link.
 The [domain parser](../../src-ui/src/app-shell/routing.ts) also owns Agent and
@@ -64,9 +64,9 @@ connection children, project creation/editing/layouts/panes, Task and Board URLs
 Include legacy redirects and browser Back/Forward; palette aliases are entry
 paths, not additional features.
 
-The catalogue's categories are Agents, Skills, Integrations, Plugins (Apps ›
-Discover), Layouts and Kits, each a page of its own; marketplace sources and installed-state queries are separate
-failure/retry owners. A catalog response is not proof of installation or use.
+Include Apps › Discover, the Skills Browse tab, the From the list tab in Add tool
+server, Layouts and Kits. Check marketplace-source and installed-state query
+failures and retries separately. A catalog response only establishes discovery.
 
 The [built-in renderer registry](../../src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx)
 and resolved pane catalog route Chat, Task editor/conversation, Coding/files/diff/
@@ -104,10 +104,11 @@ and retained cancellation/audit where applicable. Catalog membership is not acce
 | Knowledge | Local speech, walkthroughs, reviewed learning lifecycle and host-image consumers; host-image binding was enabled by default in the inventory revision |
 | Automation | GitHub observations/actions, isolated repairs, workload budget settings and Project supervision; general management UI remains designed where no caller exists |
 | Attention/Connections | Attention snooze, reviewed usage tariffs and fleet consumer probes |
-| Workspace/Preferences | Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
+| Workspace/Preferences | Global find across the header, command shortcut and Project Search; Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
 
 Knowledge coordinates source/asset trust consumers; Extensions owns
-`integration-content-trust` and `visual-skills`. Experimental read-only S3
+`integration-content-trust` and visual skills, which graduated from preview
+in #6294. Experimental read-only S3
 sources require their explicit environment opt-in and separate AWS acceptance;
 no provisioning is authorized by this campaign. Library and Meeting Notes are
 installable examples, not unconditional built-in pages. Meeting Notes compile

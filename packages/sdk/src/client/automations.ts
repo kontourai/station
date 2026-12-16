@@ -17,6 +17,7 @@ import type {
   AutomationRuleList,
   AutomationSourceList,
   AutomationSourceProjection,
+  AutomationStepAnswerResult,
 } from '@kontourai/station-contracts/automation';
 import { envelopeError } from './api-error-message';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
@@ -262,6 +263,28 @@ export async function retryAutomationEpisode(
       'POST',
       opts,
       {},
+    ),
+  );
+}
+
+/**
+ * `POST /automations/runs/:runId/answer` — a person's choice at a stepped
+ * run's open question (#5869). The server records it only for the operator
+ * in person; it is what lets the run's next step start. `waitId` names the
+ * question being answered (the Task's `automation.steps.question.waitId`):
+ * an answer for a question that is no longer the open one is refused.
+ */
+export async function answerAutomationStep(
+  apiBase: string,
+  answer: Readonly<{ runId: string; waitId: string; choiceId: string }>,
+  opts?: ClientRequestOptions,
+): Promise<AutomationStepAnswerResult> {
+  return unwrapAutomationResponse<AutomationStepAnswerResult>(
+    await mutateJson(
+      `${apiBase}/automations/runs/${segment(answer.runId)}/answer`,
+      'POST',
+      opts,
+      { waitId: answer.waitId, choiceId: answer.choiceId },
     ),
   );
 }

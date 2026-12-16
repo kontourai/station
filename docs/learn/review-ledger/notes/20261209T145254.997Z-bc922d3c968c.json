@@ -1,0 +1,7 @@
+{
+  "revision": "009f1ac2177a174bb6ee41df74698e199be73224",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the merged start and reply controls. The several-model offer, ordering, worktree receipt gate and outcome notices remain as described. The mounted dock tests cover starting with the preview on and off, then opening the Autopilot menu without arming it. In the isolated browser at phone width the reply controls wrap so Autopilot, Model and Run setup each retain a reachable target. The Chromium regression covers the busy reply state.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

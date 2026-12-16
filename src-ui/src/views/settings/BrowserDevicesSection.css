@@ -8,7 +8,7 @@
 
 .browser-settings__panel h3,
 .browser-settings__panel h4 {
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
   margin: 0;
 }
 
@@ -26,7 +26,7 @@
 
 .browser-settings__hint {
   color: var(--k-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -48,11 +48,11 @@
 
 .browser-settings__warning {
   color: var(--k-caution);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
 .browser-settings__details summary {
   cursor: pointer;
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
 }

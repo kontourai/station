@@ -1,0 +1,7 @@
+{
+  "revision": "d0869e145364903628c71da09fc53ec62b851b90",
+
+  "notes": [
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed line comments against the confined checkpoint-pair read, session authorization, feature previews, and removable chat draft context. A store-level smoke exercised the anchor, author, tenant isolation, and sent state. Browser behavior and the full hosted route and composer tests are pending.","inputs":["docs/user/workspace-checkpoints.md","packages/sdk/src/client/checkpoint-restore.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/checkpoints/checkpoint-restore.ts","src-server/services/checkpoints/turn-patch-comments.ts","src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx"]}
+  ]
+}

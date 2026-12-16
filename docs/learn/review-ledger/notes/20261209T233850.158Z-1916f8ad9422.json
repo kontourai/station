@@ -1,0 +1,9 @@
+{
+  "revision": "74bf3b6fb8715d6944c4350b1e3c67231a517964",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked the live direct and relay conversation route. The receiver uses Connect in Device access, and the browser resumes its exact Station conversation and carries the draft through Chats.","inputs":["tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the live direct and relay conversation route. The receiver uses Connect in Device access, and the browser resumes its exact Station conversation and carries the draft through Chats.","inputs":["tests/conversation-surfaces.spec.ts"]}
+  ]
+}
