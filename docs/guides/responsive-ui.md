@@ -60,6 +60,12 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
+Name the dialog with its title. Put identifying context such as the selected
+Agent and model in `subtitle` so the original spelling stays readable. Let
+long identifiers wrap. The uppercase `eyebrow` prop is for legacy callers
+only. The [dialog check](../../src-ui/src/__tests__/dialog-eyebrow-ratchet.test.ts)
+rejects new uses.
+
 On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
 panel. Pane-host text prompts use that sheet. File rename and independent review
 use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
