@@ -319,7 +319,9 @@ describe('custom appearance in Chromium', () => {
       await page.evaluate(() =>
         document.documentElement.classList.remove('light-photo'),
       );
-      await style.evaluate((el) => el.remove());
+      await style.evaluate((element) =>
+        element.parentNode?.removeChild(element),
+      );
     }
   });
 
