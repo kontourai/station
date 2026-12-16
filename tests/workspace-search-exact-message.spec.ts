@@ -239,6 +239,31 @@ test('global search opens a historical message from the header and restores its 
         });
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await expect(historical).toBeInViewport();
+        const filters = search.getByRole('group', { name: 'Result type' });
+        const targets = await filters
+          .getByRole('button')
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const { y, width, height } = button.getBoundingClientRect();
+              return { y, width, height };
+            }),
+          );
+        expect(targets).toHaveLength(5);
+        expect(new Set(targets.map(({ y }) => y)).size).toBe(1);
+        expect(
+          targets.every(({ width, height }) => width >= 44 && height >= 44),
+        ).toBe(true);
+        const current = search.getByRole('option', {
+          name: /Confirm the heliotrope release date.*Read matched message/,
+        });
+        await expect(current).toHaveAccessibleName(
+          /^Confirm the heliotrope release date/,
+        );
+        for (const match of [current, historical]) {
+          await expect(match.locator('mark').first()).toBeInViewport({
+            ratio: 1,
+          });
+        }
         await test.info().attach(`global-find-${width}-${theme}`, {
           contentType: 'image/png',
           body: await search.screenshot(),

@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { isOperatorAtHostNotAgent } from '../security/coding-authority.js';
 import {
   type CurrentRuntimeRequestPrincipalSecurity,
@@ -10,11 +9,9 @@ import {
 import { isCreateRequestHandle } from '../services/orchestration/create-request-claims.js';
 import type { EventStore } from '../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../services/orchestration/orchestration-service.js';
+import { chatMemoryIntent } from './chat-memory-intent.js';
 import type { ChatMemoryPolicy } from './chat-memory-policy.js';
-import {
-  isMemoryDraftText,
-  type MemoryReviewService,
-} from './memory-review.js';
+import type { MemoryReviewService } from './memory-review.js';
 import type { MemoryRootManager } from './memory-root.js';
 
 export interface ChatMemoryTurn {
@@ -27,7 +24,7 @@ interface CaptureDeps {
   enabled(): boolean;
   security: CurrentRuntimeRequestPrincipalSecurity;
   chatMemory: Pick<ChatMemoryPolicy, 'read'>;
-  manager: Pick<MemoryRootManager, 'ensureRoot'>;
+  manager: Pick<MemoryRootManager, 'ensureRoot' | 'findRoot'>;
   review: Pick<MemoryReviewService, 'proposeDraft' | 'queue'>;
   store:
     | Pick<
@@ -41,18 +38,6 @@ interface CaptureDeps {
   >;
   ownsConversation(owner: string, id: string): boolean;
   standingHome(owner: string, id: string): boolean;
-}
-
-function explicitDraft(text: string) {
-  const match = /^Remember: ([^=\r\n\u2028\u2029]{1,80}) = (.{1,2000})$/u.exec(
-    text,
-  );
-  if (!match || !isMemoryDraftText(text) || redactSecrets(text) !== text)
-    return;
-  const topic = match[1]!.trim();
-  const value = match[2]!.trim();
-  if (topic && value && topic.length <= 80 && value.length <= 2000)
-    return { topic, value };
 }
 
 /** Only the current composer's complete statement can be considered. No transcript reads. */
@@ -76,9 +61,10 @@ export function prepareChatMemoryCapture(
     isOperatorAtHostNotAgent(request) &&
     deps.chatMemory.read(owner, id).mode === 'normal';
   try {
-    if (!store || !turn.conversationId || !current(turn.conversationId)) return;
-    const draft = explicitDraft(turn.message);
-    if (!draft) return;
+    if (!store || !turn.conversationId || !deps.enabled()) return;
+    const intent = chatMemoryIntent(turn.message);
+    if (!intent || !current(turn.conversationId)) return;
+    const { kind, ...draft } = intent;
     const conversationId = turn.conversationId;
     const allowed = (id: string) => {
       if (
@@ -102,7 +88,9 @@ export function prepareChatMemoryCapture(
       // send can return an identical handle without starting another turn.
       sending(id: string, person: string, input: string) {
         try {
-          if (person === owner && input === turn.message && allowed(id))
+          // Execution trims the submitted message. Keep the original excerpt
+          // for review, but compare against exactly what dispatch accepted.
+          if (person === owner && input === turn.message.trim() && allowed(id))
             fresh = id;
         } catch {
           fresh = undefined;
@@ -126,13 +114,22 @@ export function prepareChatMemoryCapture(
           createHash('sha256')
             .update(JSON.stringify([owner, sessionId, result.providerTurnId]))
             .digest('hex');
-        const root = await deps.manager.ensureRoot(scope, assertCurrent);
+        const root =
+          kind === 'correction'
+            ? await deps.manager.findRoot(scope, assertCurrent)
+            : await deps.manager.ensureRoot(scope, assertCurrent);
+        if (!root) return;
         const proposalId = await deps.review.proposeDraft(
           scope,
           root,
           assertCurrent,
           { requestKey, draft },
-          { sessionId, turnId: result.providerTurnId, excerpt: turn.message },
+          {
+            kind,
+            sessionId,
+            turnId: result.providerTurnId,
+            excerpt: turn.message,
+          },
         );
         const queue = await deps.review.queue(scope, root, assertCurrent);
         assertCurrent();
