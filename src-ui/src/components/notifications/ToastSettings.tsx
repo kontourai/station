@@ -7,7 +7,7 @@ import {
   useFeatureSettings,
 } from '../../hooks/useFeatureSettings';
 import { Button } from '../Button';
-import { Checkbox } from '../Checkbox';
+import { InlineLink } from '../InlineLink';
 
 export function ToastSettings() {
   const id = useId();
@@ -38,14 +38,12 @@ export function ToastSettings() {
           Important alerts include failures and requests. Quiet keeps approvals
           and Undo.
         </p>
-        <Checkbox
-          checked={settings.toastAnimations ?? false}
-          onChange={(toastAnimations) => update({ toastAnimations })}
-        >
-          Animate alerts and celebrate successes
-        </Checkbox>
         <p className="settings__notification-sounds-help">
-          Reduced motion always takes priority.
+          Alerts follow{' '}
+          <InlineLink to="/appearance?section=motion">
+            Motion in Appearance
+          </InlineLink>
+          .
         </p>
         <Button
           size="sm"

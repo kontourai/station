@@ -586,7 +586,6 @@ function PreviewContainer({ openRequest }: { openRequest: number }) {
       openRequest={openRequest}
       preview={{
         mode: featureSettings.toastMode ?? 'all',
-        animations: featureSettings.toastAnimations ?? false,
         projects,
         perProject: preferences.data?.perProject ?? {},
         perAgent: preferences.data?.perAgent,
@@ -820,9 +819,7 @@ export function NotificationContainer({
           : undefined
       }
       className="notification-container"
-      data-toast-motion={
-        (preview?.animations && !prefersReducedMotion()) || undefined
-      }
+      data-toast-motion={(preview && !prefersReducedMotion()) || undefined}
       aria-live="polite"
     >
       {approvals.length > 0 && (

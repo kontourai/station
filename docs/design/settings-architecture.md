@@ -146,10 +146,14 @@ The shared device-setting key `chatAnswerWidth` supplies the legacy/default
 value and participates in account preferences.
 
 **Display** also offers Mode, Density (Comfortable by default or Compact
-for smaller text and tighter spacing) and Motion (System by default or
-Reduced). The device-setting keys `density` and `motion` are account
+for smaller text and tighter spacing) and Motion (System by default,
+Reduced or, with the Notification inbox preview, Expressive).
+The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+The API uses `motion: "expressive"`. The appearance file stores this choice as
+`expressiveMotion: true` and omits `motion` so older servers can still read the
+file. An explicit System or Reduced choice from an older server wins.
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
 and Code font. Settings → Appearance offers the same Text size control

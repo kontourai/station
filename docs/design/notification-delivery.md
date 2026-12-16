@@ -62,8 +62,16 @@ group settle moves those updates to **Recent app messages** for this Station.
 Live actions stay in memory only. Choosing a card opens its destination or
 details. Commands still require their labeled buttons. Minimizing Undo leaves
 its remaining time intact. Approvals stay in their separate queue.
-Device alert levels and optional animations are independent of sound settings
-and server delivery. Project overrides apply when a Project is identified.
+Alert levels apply per device. The account’s Appearance motion setting
+controls the entrance, updated counts and success feedback. System uses
+subtle movement by default. Expressive adds a spring and a fading ring.
+Station or device reduced motion suppresses both. Sound settings and server
+delivery are independent. Project overrides apply when a Project is identified.
+
+Station loads the envelope reader on delivery. If that reader is unavailable,
+the record stays in history without a toast or chime. After the reader clears
+the silence check, a failure to load the alert renderer falls back to plain
+text. A Station change cancels pending feedback for the previous Station.
 
 The bell groups **Needs attention** and **Activity** in equal-width tabs.
 Tap a notification to open its destination. A session failure leads with its

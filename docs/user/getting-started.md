@@ -2409,9 +2409,10 @@ together. Opening a mention in its room marks it read.
 
 With this preview, choose **Settings → Notifications → Show alerts** on each
 device. **Important only** keeps requests and failures. **Quiet** keeps
-approvals and Undo. Sound settings are separate. Turn on **Animate alerts and
-celebrate successes** and choose **Try an alert** to see the effect. Reduced
-motion in Station or on your device takes priority.
+approvals and Undo. Sound settings are separate. Choose **Try an alert** to
+see the default animation. Use **Motion in Appearance** to reduce motion
+throughout Station or choose **Expressive** for a more playful success
+checkmark. Your device’s reduced-motion setting always takes priority.
 
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe

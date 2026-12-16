@@ -9,7 +9,6 @@ import { selectToastStackItems } from './toast-stack-layout';
 export type Notice = ReturnType<typeof useNotificationHistory>[number];
 export interface ToastPreferences {
   mode: NonNullable<FeatureSettings['toastMode']>;
-  animations: boolean;
   projects: readonly { slug: string; id: string; name: string }[];
   perProject: Record<string, AgentNotificationLevel>;
   perAgent?: Record<string, AgentNotificationLevel>;

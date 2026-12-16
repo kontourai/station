@@ -10,7 +10,6 @@ import {
   applyServerUpdateStateEvent,
   serverUpdateStateQueryKey,
 } from '@kontourai/station-sdk';
-import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { classifyNotificationCategory } from '@kontourai/station-shared/notification-priority';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useRef } from 'react';
@@ -74,7 +73,30 @@ export function handleNotificationDeliveredToast(
 ): void {
   if (!isCurrent()) return;
   const metadata = data.metadata as Record<string, unknown> | undefined;
-  if (readNotificationEnvelope({ metadata })?.interrupt === 'silent') return;
+  if (!metadata?.envelope) {
+    presentDelivery(data, metadata, isCurrent);
+    return;
+  }
+  // Load the envelope reader only on delivery. Never interrupt when we
+  // cannot verify the envelope's silence policy.
+  void import('@kontourai/station-shared/notification-envelope').then(
+    ({ readNotificationEnvelope }) => {
+      if (
+        !isCurrent() ||
+        readNotificationEnvelope({ metadata })?.interrupt === 'silent'
+      )
+        return;
+      presentDelivery(data, metadata, isCurrent);
+    },
+    () => {},
+  );
+}
+
+function presentDelivery(
+  data: Record<string, unknown>,
+  metadata: Record<string, unknown> | undefined,
+  isCurrent: () => boolean,
+) {
   const category = data.category;
   if (typeof category === 'string') {
     void import('../lib/notification-sounds')

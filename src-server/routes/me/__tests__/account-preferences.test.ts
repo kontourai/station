@@ -710,6 +710,39 @@ describe('account preference HTTP persistence', () => {
     expect(reset.data.values).not.toHaveProperty('motion');
   });
 
+  test('Expressive survives restart and keeps appearance readable by older Stations', async () => {
+    const f = await fixture();
+    expect((await f.call({ motion: 'expressive' })).status).toBe(200);
+    expect((await f.call({ density: 'compact' })).status).toBe(200);
+    const restarted = new Hono().route('/api/me', f.build());
+    const read = async () => (await f.call(undefined, {}, restarted)).json();
+    expect(await read()).toMatchObject({
+      data: { values: { motion: 'expressive', density: 'compact' } },
+    });
+
+    const dir = join(f.home, 'config', 'account-preferences');
+    const file = (await readdir(dir)).find((name) =>
+      name.endsWith('.appearance.json'),
+    );
+    const path = join(dir, file!);
+    const legacy = z
+      .object({
+        schemaVersion: z.literal(1),
+        values: z
+          .object({ motion: z.enum(['system', 'reduce']).optional() })
+          .passthrough(),
+      })
+      .parse(JSON.parse(await readFile(path, 'utf8')));
+    legacy.values.motion = 'reduce';
+    await writeFile(path, JSON.stringify(legacy));
+    expect(await read()).toMatchObject({
+      data: { values: { motion: 'reduce' } },
+    });
+    expect((await f.call({ motion: 'expressive' })).status).toBe(200);
+    expect((await f.call({ motion: null })).status).toBe(200);
+    expect(await read()).not.toHaveProperty('data.values.motion');
+  });
+
   test('a key written by a newer server is kept on write and left out of the view', async () => {
     const f = await fixture();
     await f.call({ theme: 'dark' });

@@ -260,7 +260,6 @@ export function parsePriorValue<K extends keyof DeviceSettings>(
  */
 const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
   featureSettings: [
-    'toastAnimations',
     'ttsReadbackEnabled',
     'pushNotificationsEnabled',
     'voiceS2SEnabled',

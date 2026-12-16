@@ -124,7 +124,6 @@ test.each([true, false])(
         <NotificationContainer
           preview={{
             mode: 'quiet',
-            animations: false,
             projects: [],
             perProject: {},
           }}

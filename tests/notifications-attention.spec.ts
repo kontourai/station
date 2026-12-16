@@ -186,25 +186,17 @@ test.describe('Notifications: attention queue and activity log', () => {
       await expect(toggle).toBeChecked();
       await page.goto('/settings?view=notifications');
       const alerts = page.getByRole('combobox', { name: 'Show alerts' });
-      const animations = page.getByRole('checkbox', {
-        name: 'Animate alerts and celebrate successes',
-      });
       await expect(alerts).toHaveValue('all');
-      await expect(animations).not.toBeChecked();
-      await animations.check();
       await alerts.selectOption('important');
       await page.reload();
-      await expect(animations).toBeChecked();
       await expect(alerts).toHaveValue('important');
       await page.getByRole('button', { name: 'Try an alert' }).click();
       const toast = page
         .getByTestId('toast-card')
         .filter({ hasText: 'Your alerts are ready' });
       await expect(toast).toBeVisible();
-      await expect(page.locator('.notification-container')).toHaveAttribute(
-        'data-toast-motion',
-        'true',
-      );
+      const icon = toast.locator('.toast-card__icon');
+      await expect(icon).toHaveCSS('animation-name', 'toast-check');
       await capture('alert-settings.png');
       await toast
         .getByRole('button', { name: 'Open Your alerts are ready' })
@@ -218,7 +210,29 @@ test.describe('Notifications: attention queue and activity log', () => {
       ).toBeVisible();
       await page.goto('/settings?view=notifications');
       await alerts.selectOption('all');
-      await animations.uncheck();
+      await page.getByRole('link', { name: 'Motion in Appearance' }).click();
+      const motion = page.getByRole('radiogroup', { name: 'Motion' });
+      await expect(motion.getByRole('radio', { name: 'System' })).toBeFocused();
+      const savedMotion = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/me/preferences' &&
+          response.request().method() === 'PATCH' &&
+          response.request().postDataJSON()?.motion === 'expressive',
+      );
+      await motion.getByText('Expressive', { exact: true }).click();
+      expect(await (await savedMotion).json()).toMatchObject({
+        success: true,
+        data: { values: { motion: 'expressive' } },
+      });
+      await page.reload();
+      await expect(
+        motion.getByRole('radio', { name: 'Expressive' }),
+      ).toBeChecked();
+      await page.goto('/settings?view=notifications');
+      await page.getByRole('button', { name: 'Try an alert' }).click();
+      await expect(icon).toHaveCSS('animation-name', 'toast-pop');
+      await toast.getByRole('button', { name: 'Dismiss notification' }).click();
+      await expect(toast).toHaveCount(0);
       const details = page.getByRole('region', {
         name: 'Notification details',
       });
@@ -253,6 +267,31 @@ test.describe('Notifications: attention queue and activity log', () => {
             success: true,
             data: { values: { theme } },
           });
+        }
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({
+            width,
+            height: width === 390 ? 844 : 900,
+          });
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await expect(
+            motion.getByRole('radio', { name: 'Expressive' }),
+          ).toBeChecked();
+          await motion.scrollIntoViewIfNeeded();
+          expect(
+            await motion.evaluate((group) => {
+              const rect = group.getBoundingClientRect();
+              return (
+                rect.left >= 0 &&
+                rect.right <= innerWidth &&
+                group.scrollWidth <= group.clientWidth
+              );
+            }),
+          ).toBe(true);
+          await capture(`motion-${width}-${theme}.png`);
         }
         await bell(page).click();
         await page
@@ -335,7 +374,10 @@ test.describe('Notifications: attention queue and activity log', () => {
         { data: { enabled: false } },
       );
       const restored = await authenticatedRequest.patch(preferences, {
-        data: { theme: original.theme ?? null },
+        data: {
+          theme: original.theme ?? null,
+          motion: original.motion ?? null,
+        },
       });
       expect(off.ok()).toBe(true);
       expect(restored.ok()).toBe(true);

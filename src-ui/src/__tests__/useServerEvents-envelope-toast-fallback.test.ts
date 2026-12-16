@@ -49,7 +49,7 @@ vi.mock('../lib/notification-sounds', () => ({
 }));
 // Fail each delivery, including calls after the module has loaded.
 const failRender = vi.hoisted(() =>
-  vi.fn(() => {
+  vi.fn<() => void | Promise<void>>(() => {
     throw new Error('Envelope renderer unavailable');
   }),
 );
@@ -100,7 +100,28 @@ describe('enveloped delivery toast fallback (#2587 review L6)', () => {
   });
 });
 
-test('a failed deferred envelope render cannot show an A delivery after the SSE authority switches to B', async () => {
+test('a renderer failure after a Station switch cannot show the old fallback', async () => {
+  show.mockClear();
+  failRender.mockClear();
+  let fail!: (error: Error) => void;
+  failRender.mockReturnValueOnce(
+    new Promise<void>((_, reject) => {
+      fail = reject;
+    }),
+  );
+  let current = true;
+  handleNotificationDeliveredToast(
+    { title: 'Private result', metadata: { envelope: { v: 1 } } },
+    () => current,
+  );
+  await vi.waitFor(() => expect(failRender).toHaveBeenCalledTimes(1));
+  current = false;
+  fail(new Error('Renderer failed'));
+  await vi.dynamicImportSettled();
+  expect(show).not.toHaveBeenCalled();
+});
+
+test('a Station switch before envelope validation suppresses A and preserves B’s fallback', async () => {
   show.mockClear();
   playSound.mockClear();
   failRender.mockClear();
@@ -130,7 +151,7 @@ test('a failed deferred envelope render cannot show an A delivery after the SSE 
     hook.rerender();
     // Let A finish under B's authority before sending B's own delivery.
     await vi.dynamicImportSettled();
-    expect(failRender).toHaveBeenCalledTimes(1);
+    expect(failRender).not.toHaveBeenCalled();
     expect(show).not.toHaveBeenCalled();
     expect(playSound).not.toHaveBeenCalled();
     await act(async () => deliver(1, 'Current B result'));
@@ -144,7 +165,7 @@ test('a failed deferred envelope render cannot show an A delivery after the SSE 
         'error',
       ),
     );
-    expect(failRender).toHaveBeenCalledTimes(2);
+    expect(failRender).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(playSound).toHaveBeenCalledTimes(1));
     expect(show.mock.calls.map(([message]) => message)).toEqual([
       'Current B result',

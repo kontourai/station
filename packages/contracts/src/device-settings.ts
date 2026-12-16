@@ -17,7 +17,6 @@ import type { SettingValueDescriptor } from './settings-registry.js';
 
 export interface FeatureSettings {
   toastMode?: 'all' | 'important' | 'quiet';
-  toastAnimations?: boolean;
   /** Text-to-speech readback of the latest agent response via the active TTS provider. */
   ttsReadbackEnabled: boolean;
   /** Subscribe to Web Push notifications for high-priority alerts. */
@@ -369,15 +368,11 @@ export const FONT_CHOICE_PATTERN =
   '^(?:[a-z][a-z-]{1,23}|custom:[^\\r\\n]{1,64})$';
 
 /**
- * Interface motion (#4692). `system`, the default, follows the device's
- * `prefers-reduced-motion`; `reduce` reduces motion on this interface even
- * when the device does not ask for it.
+ * System and Expressive both respect the device's reduced-motion preference.
+ * Reduced also limits motion on devices that allow it.
  */
-export type MotionPreference = 'system' | 'reduce';
-export const MOTION_PREFERENCES = [
-  'system',
-  'reduce',
-] as const satisfies readonly MotionPreference[];
+export const MOTION_PREFERENCES = ['system', 'reduce', 'expressive'] as const;
+export type MotionPreference = (typeof MOTION_PREFERENCES)[number];
 
 export interface DeviceSettings {
   theme: ThemePreference;
@@ -402,7 +397,7 @@ export interface DeviceSettings {
   colorThemeAccent: string | null;
   /** Text size and spacing density; see {@link DensityPreference}. */
   density: DensityPreference;
-  /** Whether motion follows the device or is reduced; see {@link MotionPreference}. */
+  /** Interface motion preference; see {@link MotionPreference}. */
   motion: MotionPreference;
   /** Interface text size in percent of the type scale; see {@link TEXT_SIZE_DEFAULT}. */
   textSize: number;
@@ -890,8 +885,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'account',
     descriptor: { kind: 'enum', values: MOTION_PREFERENCES },
     label: 'Motion',
-    help: 'System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.',
-    description: 'Interface motion: follow the device, or always reduce.',
+    help: 'Reduced limits motion. Device limits always apply.',
+    description: 'Interface motion preference.',
     defaultValue: 'system',
   }),
   // Per device, not per account: a size and an installed font belong to the

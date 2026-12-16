@@ -68,7 +68,6 @@ test('opening a grouped remote task leaves review and shows its own session', ()
       <NotificationContainer
         preview={{
           mode: 'all',
-          animations: false,
           projects: [],
           perProject: {},
         }}

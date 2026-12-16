@@ -33,6 +33,12 @@ Needs you stays still in Home, Inbox and the chat pill. Working uses the same
 orbit mark across surfaces. The orbit moves in the live chat pill, Task board
 and Workflow plan. Rows and chips draw its resting frame.
 
+The Notification inbox preview uses the **Motion** choice in Appearance.
+System gives alerts a short entrance, a gentle count change and a checkmark
+on success. Expressive adds a spring on arrival and a single fading ring
+around the checkmark. Neither mode overrides reduced motion on the device.
+The gesture still follows the finger in all modes.
+
 ## When motion stays off
 
 Something a person triggers constantly does not animate. The command palette,

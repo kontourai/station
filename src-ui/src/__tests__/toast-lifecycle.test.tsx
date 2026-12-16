@@ -360,9 +360,7 @@ test.each(['hover', 'focus', 'details'] as const)(
 const preview = (mode: 'all' | 'important' | 'quiet' = 'all') =>
   render(
     <ToastProvider stationScope="station-a">
-      <NotificationContainer
-        preview={{ mode, animations: false, projects: [], perProject: {} }}
-      />
+      <NotificationContainer preview={{ mode, projects: [], perProject: {} }} />
     </ToastProvider>,
   );
 
@@ -454,7 +452,6 @@ test('Important only keeps failures and requests, while Project Off also quiets 
       <NotificationContainer
         preview={{
           mode: 'important',
-          animations: false,
           projects: [{ id: 'active', name: 'Ship it', slug: 'release' }],
           perProject: { muted: 'off' },
         }}
@@ -571,7 +568,6 @@ test('agent preferences override Project delivery and the Station default', () =
       <NotificationContainer
         preview={{
           mode: 'all',
-          animations: false,
           projects: [],
           agentNotifications: 'all',
           perProject: { a: 'off' },

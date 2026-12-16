@@ -8,7 +8,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 declare global {
   interface Window {
     toastFixture: {
-      mount: (animations?: boolean) => void;
+      mount: (preview?: boolean) => void;
       raise: (message: string, tone: string) => void;
       raiseAction: () => void;
       clearToasts: () => void;
@@ -25,8 +25,8 @@ const fixture = `
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
   let root;
   const api=window.toastFixture={};
-  api.mount = (animations) => {
-    const preview=animations===undefined?undefined:{mode:'all',animations,projects:[],perProject:{}};
+  api.mount = (enabled) => {
+    const preview=enabled?{mode:'all',projects:[],perProject:{}}:undefined;
     root?.unmount();
     document.body.dataset.theme = document.documentElement.dataset.theme;
     root = createRoot(document.getElementById('root'));
@@ -147,7 +147,7 @@ test('a touch swipe dismisses a toast, a short drag springs back, and the stack 
   }
 }, 60_000);
 
-test('preview motion needs consent, respects both reduced motion controls, and swiping never opens a destination', async () => {
+test('alerts follow Appearance and device motion preferences, and swiping never opens a destination', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(fixture, [], {
     hasTouch: true,
   });
@@ -160,35 +160,35 @@ test('preview motion needs consent, respects both reduced motion controls, and s
     const artifacts = resolve('.surface/toast-swipe');
     await mkdir(artifacts, { recursive: true });
     const card = page.getByTestId('toast-card');
-    for (const [motion, system, station] of [
-      [false, false, false],
-      [true, true, false],
-      [true, false, true],
-      [true, false, false],
+    for (const [motion, reduceDevice, expected] of [
+      ['system', false, ['toast-arrive', 'toast-check', 'none']],
+      ['system', true, ['none', 'none', 'none']],
+      ['reduce', false, ['none', 'none', 'none']],
+      ['expressive', true, ['none', 'none', 'none']],
+      ['expressive', false, ['toast-spring', 'toast-pop', 'toast-ripple']],
     ] as const) {
       await page.emulateMedia({
-        reducedMotion: system ? 'reduce' : 'no-preference',
+        reducedMotion: reduceDevice ? 'reduce' : 'no-preference',
       });
-      await page.evaluate(
-        ({ motion, station }) => {
-          document.documentElement.dataset.motion = station ? 'reduce' : 'full';
-          const w = window.toastFixture;
-          w.clearToasts();
-          w.mount(motion);
-          w.raiseAction();
-        },
-        { motion, station },
-      );
+      await page.evaluate((motion) => {
+        const root = document.documentElement;
+        if (motion === 'system') delete root.dataset.motion;
+        else root.dataset.motion = motion;
+        const w = window.toastFixture;
+        w.clearToasts();
+        w.mount(true);
+        w.raiseAction();
+      }, motion);
       await card.waitFor();
-      const animations = await card.evaluate((el) => [
-        getComputedStyle(el.parentElement!).animationName,
-        getComputedStyle(el.querySelector('.toast-card__icon')!).animationName,
-      ]);
-      expect(animations).toEqual(
-        motion && !system && !station
-          ? ['toast-arrive', 'toast-check']
-          : ['none', 'none'],
-      );
+      const animations = await card.evaluate((el) => {
+        const icon = el.querySelector('.toast-card__icon')!;
+        return [
+          getComputedStyle(el.parentElement!).animationName,
+          getComputedStyle(icon).animationName,
+          getComputedStyle(icon, '::after').animationName,
+        ];
+      });
+      expect(animations, motion).toEqual(expected);
     }
     const body = card.getByRole('button', { name: 'Open Build finished' });
     await body.focus();

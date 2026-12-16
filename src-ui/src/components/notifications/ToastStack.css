@@ -99,7 +99,7 @@
 :root:not([data-motion="reduce"])
   [data-toast-motion]
   :is(.toast-stack__item:not(.is-exiting), .toast-summary) {
-  animation: toast-arrive var(--motion-slow) var(--ease-out) both;
+  animation: toast-arrive var(--motion-base) var(--ease-out) both;
   transform-origin: top right;
 }
 :root:not([data-motion="reduce"])
@@ -113,9 +113,20 @@
   .toast-card__icon {
   position: relative;
   pointer-events: none;
-  animation: toast-check var(--motion-slow) var(--ease-out);
+  animation: toast-check var(--motion-base) var(--ease-out);
 }
-:root:not([data-motion="reduce"])
+:root[data-motion="expressive"]
+  [data-toast-motion]
+  :is(.toast-stack__item:not(.is-exiting), .toast-summary) {
+  animation: toast-spring var(--motion-slow) var(--ease-out) both;
+}
+:root[data-motion="expressive"]
+  [data-toast-motion]
+  .toast-card--success
+  .toast-card__icon {
+  animation: toast-pop var(--motion-slow) var(--ease-out);
+}
+:root[data-motion="expressive"]
   [data-toast-motion]
   .toast-card--success
   .toast-card__icon::after {
@@ -132,6 +143,18 @@
 @keyframes toast-arrive {
   from {
     opacity: 0;
+    transform: translateY(calc(-1 * var(--k-space-1)));
+  }
+}
+@keyframes toast-check {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes toast-spring {
+  from {
+    opacity: 0;
     transform: translateY(calc(-1 * var(--k-space-2))) scale(0.96);
   }
   68% {
@@ -145,10 +168,10 @@
 }
 @keyframes toast-count {
   45% {
-    transform: scale(1.14);
+    transform: scale(1.08);
   }
 }
-@keyframes toast-check {
+@keyframes toast-pop {
   from {
     transform: scale(0.4) rotate(-20deg);
   }

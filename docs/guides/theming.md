@@ -211,7 +211,10 @@ an older server never parses them.
   can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
   reports the preference to script-driven motion. Component stylesheets that
   key their own rules directly on the media query still follow only the device.
-  There is no choice that overrides a device asking for reduced motion.
+  With the Notification inbox preview, Expressive sets
+  `data-motion="expressive"` for extra feedback on alerts. The setting is
+  saved with the account and has no effect on the classic stack. No choice
+  overrides a device asking for reduced motion.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
 first paint, from the same envelope or account cache as the mode, and

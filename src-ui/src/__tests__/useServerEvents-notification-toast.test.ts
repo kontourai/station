@@ -243,7 +243,9 @@ describe('handleNotificationDeliveredToast for an enveloped delivery (#2587)', (
     expect(show.mock.calls.map(([title]) => title)).toEqual([
       'Other chat failed',
     ]);
-    expect(playDeliveredNotificationSound).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(playDeliveredNotificationSound).toHaveBeenCalledTimes(1),
+    );
   });
 
   test('adds the agent attribution and an Open action', async () => {
