@@ -1,0 +1,211 @@
+{
+  "revision": "5d0a9c9063fe36e14c277be7bb1a914b41d049b4",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/services/projects/project-room-mirror-journal.ts","src-ui/src/views/project-page/RoomFollow.test.tsx","src-ui/src/views/project-page/RoomFollow.tsx","src-ui/src/views/project-page/RoomStandbySetup.tsx","src-ui/src/views/project-page/RoomStandbySetup.css","src-ui/src/views/project-page/RoomStandbySetup.test.tsx","src-ui/src/views/project-page/RoomFollow.css","src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["docs/guides/home-transfer-controller.md","src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/project-room-copy.ts","src-server/services/projects/__tests__/project-room-copy.test.ts","src-server/runtime/routes/project-room-copy-runtime.ts","src-server/runtime/routes/project-room-setup.ts","src-server/runtime/routes/__tests__/project-room-setup.test.ts","src-server/runtime/routes/project-room-setup-transport.ts","src-server/runtime/routes/project-room-setup-storage.ts","src-server/runtime/routes/__tests__/project-room-setup-storage.test.ts","src-ui/src/views/project-page/RoomStandbySetup.tsx","src-ui/src/views/project-page/RoomStandbySetup.test.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared local operator setup, permitted actions, refusal codes and status to the mounted route. Checked the separate transfer-only exchange. These additions do not change terminal, browser or orchestration APIs.","inputs":["docs/reference/api.md","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-ui/src/views/project-page/ProjectRoom.tsx","src-server/runtime/routes/project-room-setup.ts","src-server/runtime/routes/__tests__/project-room-setup.test.ts","src-server/runtime/routes/project-room-copy-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Verified automatic mirroring remains an explicit environment deployment. The optional Fleet copy stores a separate private configuration and uses no new environment variable.","inputs":["docs/reference/env-vars.md","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-mirror-transport.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked scoped SDK reads, setup actions, explicit move tickets and optional manualMove hints against the server and query callers. Client sign-in never grants server pairing.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/project-rooms.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-ui/src/views/project-page/ProjectRoom.tsx","src-ui/src/views/project-page/RoomStandbySetup.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked operator and bound desktop grant admission, pairing scope separation, expiration and revocation, private enrollment files and distinct copy authentication. Automation credentials and browser bootstrap retain their existing authority.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/project-room-setup.ts","src-server/runtime/routes/project-room-setup-transport.ts","src-server/runtime/routes/project-room-setup-storage.ts","src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared local operator setup, permitted actions, refusal codes and status to the mounted route. Checked the separate transfer-only exchange. These additions do not change terminal, browser or orchestration APIs.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared local operator setup, permitted actions, refusal codes and status to the mounted route. Checked the separate transfer-only exchange. These additions do not change terminal, browser or orchestration APIs.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked scoped SDK reads, setup actions, explicit move tickets and optional manualMove hints against the server and query callers. Client sign-in never grants server pairing.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked scoped SDK reads, setup actions, explicit move tickets and optional manualMove hints against the server and query callers. Client sign-in never grants server pairing.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked operator and bound desktop grant admission, pairing scope separation, expiration and revocation, private enrollment files and distinct copy authentication. Automation credentials and browser bootstrap retain their existing authority.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked scoped SDK reads, setup actions, explicit move tickets and optional manualMove hints against the server and query callers. Client sign-in never grants server pairing.","inputs":["packages/sdk/src/client/project-rooms.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/project-room-mirror-transport.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/project-room-mirror-transport.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/runtime/routes/project-room-mirror-transport.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Verified the runtime composes either manual mirroring or the personal Fleet setup, routes authenticated operations and closes its timer. Browser previews, streams, accounts, controller operations and other runtime mounts keep their existing gates.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the operator route and transfer-only exchange against method and path tests. The new routes do not widen existing pairing defaults, native, broker, relay, terminal, OAuth or tool access.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the local write path while destination checks and copy sends stall. Compared receiver permits, private storage, last confirmed version, manual seal and lost activation retry. Kept the existing operator-configured failover protocol separate. Independent machines remain unqualified.","inputs":["src-server/services/projects/project-room-mirror-journal.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated affected MCP topics from the reviewed guides. Discovery, packaging and rendering behavior are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the unavailable-patch message in the paired handoff. Retry still uses the current review and the operator chooses inclusion explicitly.","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/ProjectRoom.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/RoomFollow.test.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the Project room setup and follow panels, empty-room reservation and active-room refresh. Following checks the saved sign-in, pending edits and destination history. Workspace routing and other panes are unchanged.","inputs":["src-ui/src/views/project-page/RoomFollow.tsx"]}
+  ]
+}

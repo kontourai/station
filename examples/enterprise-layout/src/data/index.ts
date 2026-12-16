@@ -387,7 +387,9 @@ export function useHasVault(projectSlug: string | undefined): boolean {
   const { data: projects } = useProjectsQuery();
   return (
     !!projectSlug &&
-    !!(projects as any[])?.find((p: any) => p.slug === projectSlug)
+    !!projects?.some(
+      (project: { slug: string }) => project.slug === projectSlug,
+    )
   );
 }
 

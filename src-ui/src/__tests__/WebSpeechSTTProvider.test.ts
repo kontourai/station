@@ -75,7 +75,8 @@ const SpeechRecognitionMock = vi.fn(function MockSpeechRecognition() {
 beforeEach(() => {
   vi.useFakeTimers();
   lastRec = null;
-  (globalThis as any).window = { SpeechRecognition: SpeechRecognitionMock };
+  vi.stubGlobal('window', { SpeechRecognition: SpeechRecognitionMock });
+  vi.stubGlobal('navigator', {});
   Object.defineProperty(globalThis.navigator, 'mediaDevices', {
     configurable: true,
     value: {
@@ -86,7 +87,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  delete (globalThis as any).window;
+  vi.unstubAllGlobals();
 });
 
 // Import AFTER setting up window so isSupported is computed correctly
@@ -267,6 +268,37 @@ describe('WebSpeechSTTProvider', () => {
     });
   });
 
+  it('releases a late permission grant without starting recognition after stop', async () => {
+    const stop = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop }] }),
+      },
+    });
+    const p = await getProvider();
+    p.startListening();
+    expect(p.state).toBe('listening');
+    p.stopListening();
+    expect(p.state).toBe('idle');
+    await Promise.resolve();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(lastRec).toBeNull();
+  });
+
+  it('ignores recognition events after another capture takes over', async () => {
+    const p = await getProvider();
+    await startProvider(p);
+    const previous = lastRec!;
+    previous._fireStart();
+    await startProvider(p);
+    lastRec!._fireStart();
+    previous._fireResult('discarded words');
+    previous._fireEnd();
+    expect(p.transcript).toBe('');
+    expect(p.state).toBe('listening');
+  });
+
   describe('stopListening', () => {
     it('calls stop on the recognition instance', async () => {
       const p = await getProvider();
@@ -274,7 +306,10 @@ describe('WebSpeechSTTProvider', () => {
       const rec = lastRec!;
       p.stopListening();
 
-      expect(rec.stop).toHaveBeenCalled();
+      expect(rec.stop).toHaveBeenCalledOnce();
+      rec._fireResult('final words');
+      rec._fireEnd();
+      expect(p.transcript).toBe('final words');
     });
 
     it('clears error timer when stopped', async () => {
@@ -285,9 +320,24 @@ describe('WebSpeechSTTProvider', () => {
 
       p.stopListening();
       vi.advanceTimersByTime(1500);
-      // Timer was cleared — state stays error (not reset to idle)
+      // Stopping after a failed capture keeps the error visible.
       expect(p.state).toBe('error');
     });
+  });
+
+  it('discards interim and late results when a composer cancels capture', async () => {
+    const p = await getProvider();
+    await startProvider(p);
+    const rec = lastRec!;
+    rec._fireStart();
+    rec._fireResult('partial words');
+    p.cancelListening();
+    expect(rec.abort).toHaveBeenCalledOnce();
+    expect(p.transcript).toBe('');
+    rec._fireResult('late words');
+    rec._fireError();
+    expect(p.transcript).toBe('');
+    expect(p.state).toBe('idle');
   });
 
   describe('destroy', () => {

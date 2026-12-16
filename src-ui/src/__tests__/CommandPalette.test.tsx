@@ -999,6 +999,61 @@ describe('CommandPalette', () => {
     unregister();
   });
 
+  test('uses the Station id for an unnamed remote message and hides a source missing its id', async () => {
+    const hit = {
+      conversationId: 'collision',
+      messageId: 'm',
+      agentSlug: 'claude',
+      role: 'assistant' as const,
+      excerpt: 'cobalt unnamed',
+    };
+    messageSearchMock = {
+      matches: [
+        { ...hit, sourceInstanceId: 'peer' },
+        { ...hit, excerpt: 'cobalt invalid', sourceInstanceName: 'remote' },
+        { ...hit, excerpt: 'cobalt invalid id', sourceInstanceId: 42 },
+        {
+          ...hit,
+          excerpt: 'cobalt malformed label',
+          sourceInstanceId: 'other-peer',
+          sourceInstanceName: {},
+        },
+      ],
+      instances: [],
+      deferredInstanceCount: 0,
+    };
+    const focus = vi.fn();
+    const focusRemote = vi.fn();
+    const unregister = openChatsStore.registerNavigation({
+      focus,
+      focusRemote,
+    });
+    try {
+      await renderCommandPalette();
+      open();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'co' },
+      });
+      expect(
+        screen.queryByRole('option', { name: /cobalt invalid/ }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('option', { name: /cobalt malformed label/ })
+          .textContent,
+      ).toContain('On other-peer');
+      fireEvent.click(screen.getByRole('option', { name: /cobalt unnamed/ }));
+      expect(focus).not.toHaveBeenCalled();
+      expect(focusRemote).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceInstanceId: 'peer',
+          sourceInstanceName: 'peer',
+        }),
+      );
+    } finally {
+      unregister();
+    }
+  });
+
   test('summarizes deferred Stations instead of rendering one status span per peer', async () => {
     messageSearchMock = {
       matches: [],

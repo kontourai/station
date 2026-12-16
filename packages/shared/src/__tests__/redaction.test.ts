@@ -14,6 +14,50 @@ const FAKE_AKIA = `${'AKIA'}ABCDEFGHIJKLMNOP`;
 const FAKE_ASIA = `${'ASIA'}ABCDEFGHIJKLMNOP`;
 
 describe('redactSecrets', () => {
+  test.each([',', '}', ']'])(
+    'redacts JSON cut off after %s inside a quoted secret',
+    (separator) => {
+      const input =
+        'prefix {"password":"first' + separator + 'last\\\nsafe=keep';
+      expect(redactSecrets(input)).toBe(
+        'prefix {"password":[REDACTED]\nsafe=keep',
+      );
+    },
+  );
+
+  test('scans the first key of nested JSON in otherwise plain text', () => {
+    expect(
+      redactSecrets(
+        'prefix {"context":{"password":"first last","safe":"keep"}} suffix',
+      ),
+    ).toBe('prefix {"context":{"password":"[REDACTED]","safe":"keep"}} suffix');
+  });
+  test('masks an entire credential container in a log fragment', () => {
+    const value = JSON.stringify({ user: 'first', nested: ['"}]', 'last'] });
+    const text = 'note { "credentials": ' + value + ', "safe":"keep" }';
+    const output = redactSecrets(text);
+    expect(output).toBe('note { "credentials": [REDACTED], "safe":"keep" }');
+    expect(redactSecrets(output)).toBe(output);
+  });
+
+  test('keeps truncated credential arrays private through the end of a capture', () => {
+    expect(
+      redactSecrets('note {"credentials":["first",\n{"value":"last"}'),
+    ).toBe('note {"credentials":[REDACTED]');
+  });
+
+  test('keeps adjacent JSON metadata after a scalar secret with leading whitespace', () => {
+    expect(redactSecrets('log { "password":"first", "safe":"keep"}')).toBe(
+      'log { "password":"[REDACTED]", "safe":"keep"}',
+    );
+  });
+
+  test('removes apostrophes within URL userinfo', () => {
+    expect(redactSecrets("https://user:pass'word@example.test")).toBe(
+      'https://[REDACTED]@example.test',
+    );
+  });
+
   test.each([
     [
       `bundle.js?port=43123&capability=${'C'.repeat(43)}:12:7`,

@@ -1,6 +1,10 @@
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { clearSnooze, readSnoozes } from './activity-snooze-store';
 import { isRecord } from './isRecord';
+import {
+  moveWorkItemEntries,
+  type WorkItemPromotions,
+} from './work-item-promotion';
 
 const STORAGE_KEY = 'station.inbox.pinned.v1';
 const MAX_PINS = 100;
@@ -110,19 +114,14 @@ export function toggleInboxPin(item: PinItem, namespace?: string | null) {
   else pinInboxItem(item, namespace);
 }
 
-export function migrateInboxPin(
-  oldId: string,
-  newId: string,
+export function migrateInboxPins(
+  pairs: WorkItemPromotions,
   namespace?: string | null,
 ) {
-  const pins = readInboxPins(namespace);
-  if (oldId === newId || !Object.hasOwn(pins, oldId)) return;
-  const pin = pins[oldId];
-  delete pins[oldId];
-  write(
-    Object.hasOwn(pins, newId) ? pins : { ...pins, [newId]: pin },
-    namespace,
-  );
+  if (!pairs.length) return;
+  const entries = readInboxPins(namespace);
+  if (moveWorkItemEntries(entries, pairs, 'existing'))
+    write(entries, namespace);
 }
 
 function remember(key: string, pins: InboxPins, pending: boolean) {

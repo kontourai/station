@@ -19,6 +19,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { useServerCapabilities } from '../hooks/useServerCapabilities';
+import { cancelDictation } from '../providers/voice/dictation';
 import { useLocalSpeechProvider } from '../providers/voice/useLocalSpeechProvider';
 import {
   useDeviceSettings,
@@ -111,12 +112,21 @@ export function VoiceProviderContext({
     [availableTTS, activeTTSId],
   );
 
-  React.useEffect(
-    () => () => {
-      if (activeTTS?.speaking) activeTTS.cancel();
-    },
-    [activeTTS],
-  );
+  // Plugins can start the selected microphone without mounting a composer.
+  React.useEffect(() => {
+    if (activeSTT) return () => cancelDictation(activeSTT);
+  }, [activeSTT]);
+
+  React.useEffect(() => {
+    if (!activeTTS) return;
+    return () => {
+      try {
+        activeTTS.cancel();
+      } catch {
+        console.warn('The previous speech provider could not stop playback.');
+      }
+    };
+  }, [activeTTS]);
 
   const value = useMemo(
     () => ({

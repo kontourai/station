@@ -1,0 +1,47 @@
+.room-standby {
+  flex: none;
+  max-height: 40dvh;
+  overflow: auto;
+  padding: var(--k-space-2) var(--k-space-4);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  background: var(--k-panel);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.room-standby .disclosure-toggle {
+  min-height: var(--touch-target-min, var(--k-space-6));
+}
+
+.room-standby__options {
+  padding-block: var(--k-space-3);
+  max-width: 34rem;
+}
+
+.room-standby .button {
+  justify-self: start;
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
+
+.room-standby .status-summary__identity {
+  flex-basis: 16em;
+}
+
+.room-standby__sync {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 400;
+}
+
+.room-standby__route {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  max-width: 100%;
+}
+
+.room-standby__route > [aria-hidden] {
+  color: var(--k-action);
+}

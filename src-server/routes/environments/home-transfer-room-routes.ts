@@ -11,6 +11,7 @@ import { createPersonalRuntimeRequestGuard } from '../../runtime/bootstrap/runti
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { currentHomeTransferDevice } from '../../security/home-transfer-request.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   REPLICA_BYTES,
@@ -231,7 +232,7 @@ export function createHomeTransferRoomRoutes(options: {
       return c.json({ kind: 'invalid-request' }, parsed.status);
     const input = parsed.value;
     if (
-      !['source', 'target', 'revoke'].includes(input.role) ||
+      !['source', 'target', 'activate', 'revoke'].includes(input.role) ||
       input.sourceHomeRef === input.targetHomeRef
     )
       return c.json({ kind: 'invalid-request' }, 400);
@@ -268,7 +269,14 @@ export function createHomeTransferRoomRoutes(options: {
     (action: ReplicaAction['action']): Handler =>
     async (c) => {
       c.header('Cache-Control', 'no-store');
-      if (!enabled()) return c.json({ kind: 'not-found' }, 404);
+      if (!enabled())
+        return c.json(
+          new FeaturePreviewDisabledError(
+            'station-fleet-dashboard',
+            'Station Fleet',
+          ).refusal,
+          404,
+        );
       const request = c.req.raw;
       const taskId = c.req.param('taskId')!;
       const device = currentHomeTransferDevice(request, security);
@@ -285,16 +293,22 @@ export function createHomeTransferRoomRoutes(options: {
         'nonce',
         ...(action === 'import'
           ? ['packet', 'digest']
-          : action === 'export'
+          : action === 'export' || action === 'reserve' || action === 'inspect'
             ? ['scopeDigest']
-            : []),
+            : action === 'activate'
+              ? ['packetDigest']
+              : []),
       ]);
       if (parsed.kind !== 'input')
         return c.json({ kind: 'invalid-request' }, parsed.status);
       const input = parsed.value;
       const expected = binding(
         input,
-        action === 'export' ? 'source' : 'target',
+        action === 'export' || action === 'inspect'
+          ? 'source'
+          : action === 'activate'
+            ? 'activate'
+            : 'target',
         device.id,
       );
       const approved = () =>
@@ -304,6 +318,8 @@ export function createHomeTransferRoomRoutes(options: {
         approval.binding === expected &&
         approval.expires > performance.now();
       if (!approved()) return c.json({ kind: 'denied' }, 403);
+      if (action === 'activate' && !/^[a-f0-9]{64}$/.test(input.packetDigest))
+        return c.json({ kind: 'invalid-request' }, 400);
       if (action === 'import' && replicaDigest(input.packet) !== input.digest)
         return c.json({ kind: 'conflict' }, 409);
       if (!roomRuntime?.transferRoomReplica)
@@ -313,13 +329,19 @@ export function createHomeTransferRoomRoutes(options: {
         const replica: ReplicaAction =
           action === 'import'
             ? { action, packet: input.packet }
-            : action === 'export'
+            : action === 'export' ||
+                action === 'reserve' ||
+                action === 'inspect'
               ? { action, scopeDigest: input.scopeDigest }
-              : { action };
+              : action === 'activate'
+                ? { action, packetDigest: input.packetDigest }
+                : { action };
         const result = await roomRuntime.transferRoomReplica({
           request,
           taskId,
           current: approved,
+          controllerDeviceId: device.id,
+          environmentId: environment.environmentId,
           replica,
           channelId: input.channelId,
           operationId: input.operationId,
@@ -344,14 +366,19 @@ export function createHomeTransferRoomRoutes(options: {
             ? { digest: replicaDigest(result.packet) }
             : result.kind === 'imported'
               ? { digest: input.digest }
-              : {}),
+              : result.kind === 'activated'
+                ? { digest: input.packetDigest }
+                : {}),
         });
       } catch {
         return c.json({ kind: 'unavailable' }, 503);
       }
     };
   app.post('/:taskId/replica-check', transfer('check'));
+  app.post('/:taskId/replica-inspect', transfer('inspect'));
+  app.post('/:taskId/replica-reserve', transfer('reserve'));
   app.post('/:taskId/replica-export', transfer('export'));
   app.post('/:taskId/replica-import', transfer('import'));
+  app.post('/:taskId/replica-activate', transfer('activate'));
   return app;
 }

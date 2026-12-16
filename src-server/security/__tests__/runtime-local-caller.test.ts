@@ -6,6 +6,7 @@ import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundLocalGrantMintedOperator,
   isBoundRuntimeLocalOperator,
+  isCurrentDesktopOperator,
   type RuntimeAuthenticatedRequestPrincipal,
   setRuntimeAuthenticatedRequestPrincipal,
 } from '../runtime-request-security.js';
@@ -118,6 +119,34 @@ describe('bound local operator — mint-time home-possession only', () => {
     const other = new Request('http://station.test/api/diagnostics/logs');
     bindRuntimeLocalOperator(other, operatorPrincipal);
     expect(isBoundRuntimeLocalOperator(other)).toBe(false);
+  });
+
+  it('rechecks desktop custody for the same authenticated credential until withdrawn', () => {
+    const request = new Request('http://station.test/api/consent/x');
+    const desktop = { ...homePossession, mintKind: 'local-grant' as const };
+    let kind: RuntimeAuthenticatedRequestPrincipal['mintKind'] =
+      desktop.mintKind;
+    const current = () =>
+      isCurrentDesktopOperator(request, { credentialMintKind: () => kind });
+    setRuntimeAuthenticatedRequestPrincipal(request, desktop);
+    expect(current()).toBe(false);
+    bindRuntimeLocalOperator(request, desktop);
+    expect(current()).toBe(true);
+    kind = 'ui-bootstrap';
+    expect(current()).toBe(false);
+    kind = undefined;
+    expect(current()).toBe(false);
+    kind = desktop.mintKind;
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      ...desktop,
+      credential: 'replacement',
+    });
+    expect(current()).toBe(false);
+    setRuntimeAuthenticatedRequestPrincipal(request, desktop);
+    expect(current()).toBe(true);
+    bindRuntimeLocalOperator(request, pairingPrincipal);
+    expect(current()).toBe(false);
+    expect(isBoundLocalGrantMintedOperator(request)).toBe(false);
   });
 
   it('the approve-capable flag requires the local-grant MINT, not just possession (station#3677 PR 3)', () => {

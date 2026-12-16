@@ -1,0 +1,11 @@
+{
+  "revision": "b4d546967ccb4c6a217b2e751e910de8090a85cb",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified that the shared action row wraps the sign-in repair and follow controls and that copy and follow use the shared touch target size. No permissions, confirmed move checks or workspace destinations change.","inputs":["src-ui/src/views/project-page/RoomFollow.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified that the shared action row wraps the sign-in repair and follow controls and that copy and follow use the shared touch target size. No permissions, confirmed move checks or workspace destinations change.","inputs":["src-ui/src/views/project-page/RoomFollow.css"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Verified that the shared action row wraps the sign-in repair and follow controls and that copy and follow use the shared touch target size. No permissions, confirmed move checks or workspace destinations change.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.css"]}
+  ]
+}

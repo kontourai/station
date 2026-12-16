@@ -15,7 +15,7 @@ import { snoozeChoices } from '../components/inbox-row/snooze-presets';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
-import { migrateSnoozeKey, writeSnooze } from '../utils/activity-snooze-store';
+import { writeSnooze } from '../utils/activity-snooze-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { buildOrchestrationItems } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
@@ -685,18 +685,36 @@ describe('ChatDockInboxPanel', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  // archive#1295 / archive#1311: snoozing keys on
-  // `item.id` (`conversationId || storeKey`), which changes the moment a
-  // brand-new chat's first send assigns a conversationId. The migration
-  // that keeps a pre-assignment snooze alive happens where both ids are
-  // known together — `ActiveChatsStore.assignConversationId`
-  // (`migrateSnoozeKey`) — not by having the inbox panel fall back to a
-  // second key on every read (archive#1311 found that fallback
-  // itself broke reopening an EXISTING Station-native/bedrock conversation,
-  // whose store key churns on every reopen while its conversationId stays
-  // put). This exercises the same migration call the store makes at the
-  // real promotion point, then confirms the panel reads the migrated entry
-  // under the row's new id.
+  it('reads each promotion store a bounded number of times as the Inbox grows', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem');
+    const reads = (size: number) => {
+      const rows = Array.from({ length: size }, (_, i) => ({
+        ...item('draft-' + i, 'Running', NOW),
+        id: 'conversation-' + i,
+        conversationId: 'conversation-' + i,
+      }));
+      getItem.mockClear();
+      const view = renderPanel({
+        items: rows,
+        openChatSessionIds: [],
+        activeChatSessionId: null,
+      });
+      const counts = [
+        'station.activity.snoozed',
+        'station.inbox.pinned.v1',
+        'station.inbox.dismissed.v1',
+      ].map(
+        (key) =>
+          getItem.mock.calls.filter(([name]) => name.includes(key)).length,
+      );
+      view.unmount();
+      return counts;
+    };
+    const single = reads(1);
+    expect(single.every((count) => count > 0)).toBe(true);
+    expect(reads(20)).toEqual(single);
+  });
+
   it('a snooze written before conversationId assignment still applies once the row is promoted to its conversationId', () => {
     const preAssignment = item('store-x', 'Running', NOW - 1000);
     const first = renderPanel({
@@ -709,14 +727,10 @@ describe('ChatDockInboxPanel', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /^In 1 hour,/ }));
     first.unmount();
 
-    // The real promotion moment: `ActiveChatsStore.assignConversationId`
-    // migrates the snooze from the old store-key id to the new
-    // conversationId before the panel ever re-renders with it.
-    migrateSnoozeKey('store-x', 'conv-x', NOW);
-
     const postAssignment: HomeWorkItem = {
       ...preAssignment,
       id: 'conv-x',
+      conversationId: 'conv-x',
     };
     renderPanel({
       items: [postAssignment],
