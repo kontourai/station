@@ -49,7 +49,7 @@
 </li>
 </ol>
 <p>If a preview hides or covers part of the page, <strong>Keep</strong> is turned off and the bar says why. Discard it or let it revert.</p>
-<p>When you preview a proposal, Station tells the agent what it saw: which parts of the page its CSS matched, any colors that became hard to read, and any CSS Station removed. The agent cannot see your screen otherwise.</p>
+<p>When you preview a proposal, Station tells the agent what it saw: which parts of the page its CSS matched, any colors that became hard to read, and any CSS Station removed. The report does not include a screenshot.</p>
 <h2 id="edit-it-yourself">Edit it yourself</h2>
 <p>Choose <strong>Create</strong> (or <strong>Edit</strong>) to set colors for dark and light mode and to write CSS. Leave a color empty to keep your theme's. <strong>Preview</strong> tries it the same way; <strong>Save</strong> uses it at once.</p>
 <p>Station refuses CSS that loads anything from elsewhere: <code>@import</code>, fonts, remote images and <code>url()</code> other than <code>data:</code> (and <code>#id</code> links in filters, masks, clip paths and markers). In a <code>data:</code> SVG inside <code>url()</code>, use single quotes, or write double quotes as <code>%22</code>. It also refuses text colors that are hard to read on their backgrounds. Use the hook selectors, such as <code>[data-surface=&quot;sidebar&quot;]</code> or <code>[data-slot=&quot;button&quot;]</code>; other class names change without notice. When your CSS sets a background, set its text color too: Station checks the palette's colors, not your CSS.</p>

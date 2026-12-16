@@ -165,7 +165,7 @@
   &quot;reviewer&quot;: { &quot;principalId&quot;: &quot;human:deployment:reviewer-id&quot;, &quot;revision&quot;: 2 }
 }
 </code></pre>
-<p>Have the operator save the full rule and inspect <strong>Team and steps</strong> under <strong>Settings → Automations</strong> before going live. Enable the matching GitHub source with a Task grant for that Project and Agent, then enable the rule. Each matching delivery can start paid model work. The limits cover the whole run, including later steps. Waiting costs no model turns. A retry can incur a new provider charge. Redelivery of the same GitHub event does not authorize another attempt.</p>
+<p>Have the operator save the full rule and inspect <strong>Team and steps</strong> under <strong>Settings → Advanced → GitHub automations</strong> before going live. Enable the matching GitHub source with a Task grant for that Project and Agent, then enable the rule. Each matching delivery can start paid model work. The limits cover the whole run, including later steps. Waiting costs no model turns. A retry can incur a new provider charge. Redelivery of the same GitHub event does not authorize another attempt.</p>
 <p>Open <strong>Details → Started by automation</strong> for the assignment and limits at launch, even after a transfer. Review the event, chat and answers together. The Agent has no tool account. Ask it to flag missing evidence. Have a person reproduce the issue, check related changes, obtain any needed permission and verify the exact revision separately. Record the revision, missing evidence and any disagreement on the Task before deciding whether to mark it <strong>Done</strong>. Continuing a step only authorizes another text response. Team rules cannot set <code>episode.completeOnRecovery</code> to true.</p>
 <p>To pause, disable the rule. To transfer future work, check both memberships again and replace the assignment with <code>station automation rule-update &lt;rule-id&gt; --file=rule.json</code>. Re-enable the rule after checking the new names and source grant. Changing either grant, including removing and reinstating a member, can stop current work. On its next check Station interrupts a running turn or closes the open question and blocks the Task. A new reviewer cannot resume an old run. Inspect the chat before deciding how to finish the work. If a start was interrupted and its outcome is unknown, Station will not replay it. Retry only an eligible episode after resolving the cause.</p>
 <h3 id="answer-a-step">Answer a step</h3>
@@ -191,7 +191,7 @@
 </li>
 <li>If the chat's Session ended or was replaced while it waited, the next step is not sent and the run stops. Station does not send a step to any other Session.
 </li>
-<li>One rule can have 5 runs in steps open at once, and the Station 20. A run past that does not start; <strong>Settings → Automations</strong> says so on its episode, and you can retry it after answering or ending one.
+<li>One rule can have 5 runs in steps open at once, and the Station 20. A run past that does not start; <strong>Settings → Advanced → GitHub automations</strong> says so on its episode, and you can retry it after answering or ending one.
 </li>
 <li>The Task keeps each answer: what was chosen, by whom and when.
 </li>
