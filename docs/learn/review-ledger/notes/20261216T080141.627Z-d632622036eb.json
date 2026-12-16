@@ -1,0 +1,7 @@
+{
+  "revision": "e8a5213749176fde5ea3547ad0b5206e55f1832c",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Checked the badge entry against the registry and settings table. Only the count description changed. The preview ID, lifecycle and default remain unchanged. Preview docs check passed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}
