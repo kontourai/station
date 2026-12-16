@@ -280,7 +280,7 @@ function RestartDialog({
     >
       <p className="station-dialog__message">
         {managed ? (
-          `Station will restart the local server to install ${version}. New turns are paused for up to 30 seconds. Close to keep working.`
+          `Restart the local server to install ${version}? New turns pause for up to 30 seconds or until you close this dialog.`
         ) : (
           <>
             {mode === 'checkout'
