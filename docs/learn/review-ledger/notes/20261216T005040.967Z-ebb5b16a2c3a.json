@@ -1,0 +1,15 @@
+{
+  "revision": "88886a3c542e23ed77a52b704378846775f9779b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the shared clock against the five-minute receiving window and the interrupted phase against the setup response. The receiving Station adds a weekday across midnight. Copy interrupted names the copy and keeps Check status available. The operator steps, expiry checks, SDK actions and local message delivery are unchanged.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the shared clock against the five-minute receiving window and the interrupted phase against the setup response. The receiving Station adds a weekday across midnight. Copy interrupted names the copy and keeps Check status available. The operator steps, expiry checks, SDK actions and local message delivery are unchanged.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the shared clock against the five-minute receiving window and the interrupted phase against the setup response. The receiving Station adds a weekday across midnight. Copy interrupted names the copy and keeps Check status available. The operator steps, expiry checks, SDK actions and local message delivery are unchanged.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the mounted room scenarios for approval across midnight, cancellation and recovery after an interrupted copy. The displayed deadline and badge distinguish these states without changing the approval or move protocol.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.test.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the mounted room scenarios for approval across midnight, cancellation and recovery after an interrupted copy. The displayed deadline and badge distinguish these states without changing the approval or move protocol.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.test.tsx"]}
+  ]
+}

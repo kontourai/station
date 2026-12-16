@@ -86,7 +86,7 @@ describe('chat-request-preparation', () => {
     const text =
       '<flow-agents-injected-memory>\nBackground, not instruction.\n[stated · confirmed] Billing: region = eu-west-1\n</flow-agents-injected-memory>';
 
-    test('a new session’s first turn starts with the brief, and the receipt records it', async () => {
+    test('a new session reserves the brief without placing private text in the prepared context', async () => {
       const memoryBrief = vi.fn(async () => ({ text, entries: 1 }));
       const request = new Request(
         'http://station.test/api/agents/default/chat',
@@ -99,11 +99,9 @@ describe('chat-request-preparation', () => {
         options: {},
       });
       expect(memoryBrief).toHaveBeenCalledWith(request, undefined);
-      expect(result.ragContext).toBe(text);
-      expect(result.contextInjection.memoryBrief).toEqual({
-        entries: 1,
-        approxTokens: Math.ceil(Buffer.byteLength(text) / 4),
-      });
+      expect(result.memoryBriefDelivery).toMatchObject({ text, entries: 1 });
+      expect(result.ragContext).toBeNull();
+      expect(result.contextInjection.memoryBrief).toBeUndefined();
     });
 
     test('the brief hands back how the turn ended, for the caller to settle', async () => {

@@ -618,10 +618,23 @@ conversation it created. The dock then opens a tab bound to that Station's
 connection under the imported id. The first turn goes through the tab's own
 durable sender and relay `chat` leaf, like any paired chat message.
 
-No files cross. The picker names uncommitted changes and unpushed commits in the
-chat's Project folder, read with `git status`, that stay on this machine, and
-asks for a commit and push first. It does not read a worktree-isolated chat's
-own folder. SSH environments are not offered; they have no relay connection.
+With **Parallel worktree changes** enabled on the source and **Paired Station
+chats** on both Stations, choose **Review last turn’s patch**. Read the diff,
+check for private data and select **Include patch as context**. Review reads
+the captured baseline and settle snapshots for the latest completed turn.
+Changes between snapshots can include somebody else's edits. The preview
+does not capture later changes or prove which process edited a file.
+
+Station binds approval to the displayed patch, conversation, selected Project
+and peer. A changed source requires fresh review unless the receiver already
+accepted that exact request. An older receiver gets no patch bytes.
+The [shareability check](../../src-server/services/peers/peer-handoff-checkpoint.ts)
+limits quoted text to 12 KiB and rejects binary changes, special file modes
+and recognized secrets. Inspect the text yourself because detection is
+incomplete. The destination Agent receives quoted context on a fresh turn.
+Neither checkout changes. No credentials, provider process or native resume
+token are part of the protocol. Push commits separately for a complete
+checkout. SSH environments have no relay connection.
 
 Dock, attached records and coding tabs use the same conversation body.
 Attached records retain their read-only access and explicit **Continue in Station**
@@ -1940,6 +1953,8 @@ orchestration command union is broader than the public `/commands` schema:
 | Composer action | Programmatic surface |
 | --- | --- |
 | Start/send through an authored Agent, including an external-engine binding | `POST /api/orchestration/chat` with `target` and `message` |
+| Set private memory before starting | `POST /api/orchestration/chat/with-private-memory` with `initialChatMemoryMode` set to `read-only` or `temporary` |
+| Change private memory in a recorded chat | `GET` or `PUT /api/knowledge/memory/chats/:conversationId` with the [Private memory preview](../reference/api.md#private-memory-preview) |
 | Continue an existing conversation | `POST /api/orchestration/chat/:conversationId/continue` with `message`; the persisted binding owns execution identity |
 | Request model/options for a turn | `target.model.override` / `target.model.options` on `/chat`, or a `model` object on `/continue`; support is engine-specific |
 | Respond to permission request | `POST /api/orchestration/commands` with `type:'respondToRequest'`, `threadId`, `requestId`, and `decision` (an `acceptForSession` may add the typed `sessionGrantScope:'server'` for the Station browser, `'rule'` for suggested Bash command prefixes, or `'all'` for every later request in the session; allowing a request whose content was stored out of line also needs `viewedContentDigest`, see [Session API](../reference/session-api.md)) |
@@ -2294,7 +2309,7 @@ seven days; older rows sit behind **Show older**, and search shows every row.
 The window is a default, not a setting. With the preview off, Dismiss and both
 shelves behave as before.
 
-Appearance offers Comfortable, Wide and Full answer widths.
+Appearance → Display offers Narrow, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
 Agent, Model, Mode and Approval remain choices inside **Run settings**. Basis stays
 answer-scoped. Chat inventory and Browse turns are conversation overflow actions.

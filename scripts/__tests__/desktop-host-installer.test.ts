@@ -10,9 +10,12 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { recordAcceptedRelease } from '../../packages/shared/src/prebuilt-archive.js';
+import {
+  readAcceptedRelease,
+  recordAcceptedRelease,
+} from '../../packages/shared/src/prebuilt-archive.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
-import { acquireHost } from '../desktop-host/installer.js';
+import { acquireHost, prepareHostUpdate } from '../desktop-host/installer.js';
 import { buildPrebuiltArchive } from './fixtures/prebuilt-archive.js';
 import {
   platformPayload,
@@ -44,7 +47,9 @@ function fixture(
   platform: string,
   overrides: Record<string, unknown> = {},
   extraFiles: Record<string, string> = files,
+  release = version,
 ) {
+  const version = release;
   const root = temp('station-managed-host-');
   const dir = temp('station-managed-release-');
   const windows = platform === 'win32';
@@ -70,6 +75,8 @@ function fixture(
     size: binary.size,
   };
   const payload = platformPayload({
+    version,
+    releaseTag: `v${version}`,
     sourceSha: 'a'.repeat(40),
     nodeVersion: process.versions.node,
     artifacts: [artifact],
@@ -247,5 +254,152 @@ describe('desktop managed host', () => {
     writeFileSync(path, JSON.stringify(receipt));
     await expect(acquireHost(options)).rejects.toThrow('signature');
     expect(calls).toHaveLength(3);
+  });
+});
+
+describe('desktop host updates', () => {
+  const next = '0.7.0-nightly.13';
+  async function installed(platform = 'win32') {
+    const live = fixture(platform);
+    await acquireHost(live.options);
+    const release = fixture(platform, {}, files, next);
+    const options = { ...release.options, root: live.root };
+    const unchanged = async () => {
+      expect(readAcceptedRelease(live.root, 'nightly')).toEqual({
+        state: 'recorded',
+        version,
+      });
+      expect(await acquireHost({ ...live.options, allowDownload: false })).toBe(
+        version,
+      );
+      expect(live.calls).toHaveLength(3);
+      expect(
+        readdirSync(live.root).some((name) => name.startsWith('.update-')),
+      ).toBe(false);
+    };
+    return { live, release, options, unchanged };
+  }
+
+  test.each([...new Set([process.platform, 'win32'])])(
+    'checks then stages %s without advancing the offline host',
+    async (platform) => {
+      const { options, release, unchanged } = await installed(platform);
+      const result = await prepareHostUpdate(options, { action: 'check' });
+      expect(result).toMatchObject({
+        state: 'available',
+        current: version,
+        version: next,
+      });
+      if (result.state !== 'available') throw new Error('Expected update');
+      expect(release.calls).toHaveLength(2);
+      const stage = { action: 'stage' as const, offer: result.offer };
+      const staged = await prepareHostUpdate(options, stage);
+      expect(staged).toEqual({ ...result, state: 'staged' });
+      expect(release.calls).toHaveLength(5);
+      await unchanged();
+      expect(await prepareHostUpdate(options, stage)).toEqual(staged);
+      const offline = {
+        ...options,
+        download: async () => {
+          throw new Error('offline');
+        },
+      };
+      expect(await prepareHostUpdate(offline, { action: 'check' })).toEqual(
+        staged,
+      );
+      await expect(
+        prepareHostUpdate(offline, { ...stage, offer: '0'.repeat(64) }),
+      ).rejects.toThrow('already staged');
+      expect(release.calls).toHaveLength(5);
+      const path = join(
+        options.root,
+        'staged/station/dist-server/command-station.js',
+      );
+      chmodSync(path, 0o600);
+      appendFileSync(path, 'tampered');
+      await expect(prepareHostUpdate(options, stage)).rejects.toThrow(
+        'has changed',
+      );
+      await unchanged();
+    },
+  );
+
+  test('a current host needs no archive, while a signed downgrade fails', async () => {
+    const { live } = await installed();
+    expect(await prepareHostUpdate(live.options, { action: 'check' })).toEqual({
+      state: 'current',
+      current: version,
+    });
+    expect(live.calls).toHaveLength(5);
+    const stale = fixture('win32', {}, files, '0.7.0-nightly.11');
+    await expect(
+      prepareHostUpdate(
+        { ...stale.options, root: live.root },
+        { action: 'check' },
+      ),
+    ).rejects.toThrow('newer');
+    expect(stale.calls).toHaveLength(2);
+    expect(readAcceptedRelease(live.root, 'nightly')).toEqual({
+      state: 'recorded',
+      version,
+    });
+    expect(existsSync(join(live.root, 'staged'))).toBe(false);
+  });
+
+  test('holds a signed candidate requiring a newer app without downloading the archive', async () => {
+    const { options, release, unchanged } = await installed();
+    release.pair.client = sign({ ...release.client, minClientProtocol: 9999 });
+    expect(await prepareHostUpdate(options, { action: 'check' })).toEqual({
+      state: 'held',
+      reason: 'app-first',
+      message: 'Update the Station app first.',
+      current: version,
+      version: next,
+    });
+    expect(release.calls).toHaveLength(2);
+    expect(existsSync(join(options.root, 'staged'))).toBe(false);
+    await unchanged();
+  });
+
+  test('binds stage to the checked client requirement even when the version is republished', async () => {
+    const { options, release, unchanged } = await installed();
+    const result = await prepareHostUpdate(options, { action: 'check' });
+    if (result.state !== 'available') throw new Error('Expected update');
+    release.pair.client = sign({ ...release.client, minClientProtocol: 9999 });
+    await expect(
+      prepareHostUpdate(options, { action: 'stage', offer: result.offer }),
+    ).rejects.toThrow('verified update changed');
+    expect(release.calls).toHaveLength(4);
+    expect(existsSync(join(options.root, 'staged'))).toBe(false);
+    await unchanged();
+  });
+
+  test('never downloads a replacement for an unverified pair or denied policy', async () => {
+    const { options, release, unchanged } = await installed();
+    await expect(
+      prepareHostUpdate(
+        { ...options, allowDownload: false },
+        { action: 'check' },
+      ),
+    ).rejects.toThrow('policy');
+    expect(release.calls).toHaveLength(0);
+    release.pair.client.signature = 'AAAA';
+    await expect(
+      prepareHostUpdate(options, { action: 'check' }),
+    ).rejects.toThrow('signature');
+    expect(release.calls).toHaveLength(2);
+    await unchanged();
+  });
+
+  test('a partial or corrupt download leaves the existing installation available', async () => {
+    const { options, release, unchanged } = await installed();
+    const result = await prepareHostUpdate(options, { action: 'check' });
+    if (result.state !== 'available') throw new Error('Expected update');
+    writeFileSync(release.binary.archive, 'truncated');
+    await expect(
+      prepareHostUpdate(options, { action: 'stage', offer: result.offer }),
+    ).rejects.toThrow('verification');
+    expect(existsSync(join(options.root, 'staged'))).toBe(false);
+    await unchanged();
   });
 });

@@ -1,0 +1,11 @@
+{
+  "revision": "85423dab09fd2a3de40050209b91ddb469fea87f",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced the preview gate through the scoped source query. An empty result offers one direct link to personal setup. Registered sources restore the picker, inline note action where writable and Settings link. The Customize view stays a single page. Chromium covered keyboard navigation, both themes and 320, 390 and 1440 px. Canonical store and index ownership are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/memory-sources.browser.test.tsx","src-ui/src/views/KnowledgeConnectionView.tsx","src-ui/src/views/KnowledgeSearchPanel.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Traced the preview gate through the scoped source query. An empty result offers one direct link to personal setup. Registered sources restore the picker, inline note action where writable and Settings link. The Customize view stays a single page. Chromium covered keyboard navigation, both themes and 320, 390 and 1440 px. Canonical store and index ownership are unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Traced the preview gate through the scoped source query. An empty result offers one direct link to personal setup. Registered sources restore the picker, inline note action where writable and Settings link. The Customize view stays a single page. Chromium covered keyboard navigation, both themes and 320, 390 and 1440 px. Canonical store and index ownership are unchanged.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]}
+  ]
+}

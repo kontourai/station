@@ -271,6 +271,63 @@ const CONSUMED_FLAGS: Record<
       fetch.mockRestore();
     }
   },
+  conversationStationCheckpoint: async ({ hosted }) => {
+    const peer = {
+      environmentId: 'receiver',
+      apiBase: 'https://receiver.test',
+      credential: 'peer-credential-for-test',
+      scope: 'orchestration:read orchestration:operate',
+      label: 'Receiver',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const peers = { get: () => peer };
+    const patch = 'diff --git a/file b/file\n@@ -1 +1 @@\n-before\n+after\n';
+    const app = createPeerChatRoutes({
+      peers,
+      remote: createRemoteStationForwarder({
+        peers,
+        ssh: { list: () => [], connect: vi.fn() },
+      }),
+      current: () => true,
+      owner: () => true,
+      preview: hosted
+        ? undefined
+        : { select: (branches) => branches.enabled() },
+      handoff: {
+        readSource: async () => ({
+          agentSlug: 'helper',
+          title: 'Plan',
+          isCurrent: () => true,
+          messages: [
+            { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+          ],
+          completedTurn: {
+            threadId: 's1',
+            turnId: 't1',
+            checkpoint: [{ sessionId: 's1', sequence: 2 }],
+          },
+        }),
+        patchPreview: { select: (branches) => branches.enabled() },
+        readPatch: async () => ({
+          patch,
+          revision: 'a'.repeat(64),
+          current: () => true,
+        }),
+      },
+    });
+    const reply = await app.request('/receiver/conversation-handoffs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reviewKey: 'inspect',
+        conversationId: 'one',
+        targetAgent: 'helper',
+      }),
+    });
+    const body = (await reply.json()) as { data?: { patch?: string } };
+    return reply.status === 200 && body.data?.patch === patch;
+  },
   delegationLocalConversationV1: async (deployment) => {
     let submitted = false;
     const app = orchestrationRoutes(
@@ -1581,6 +1638,7 @@ describe('consumed capability flags match what their routes serve', () => {
     delegationLocalConversationV1: { personal: true, hosted: false },
     delegationAttemptSettlement: { personal: true, hosted: false },
     conversationStationHandoff: { personal: true, hosted: false },
+    conversationStationCheckpoint: { personal: true, hosted: false },
     childWorkSteering: { personal: true, hosted: true },
     privateMemoryReview: { personal: true, hosted: false },
     privateOperationalOutcomes: { personal: true, hosted: true },

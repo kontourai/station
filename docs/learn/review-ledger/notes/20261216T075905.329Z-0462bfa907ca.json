@@ -1,0 +1,21 @@
+{
+  "revision": "7b5cbd288dab72b5e7573febff9745d19e2a1825",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the dock on first open with no transcript loaded. The reader layout now loads with the dock, keeping New chat, History, the Project picker and run settings visible and reachable. All 32 affected Gallery screens passed without changing composer placement, responsive behavior or connection ownership.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the dock on first open with no transcript loaded. The reader layout now loads with the dock, keeping New chat, History, the Project picker and run settings visible and reachable. All 32 affected Gallery screens passed without changing composer placement, responsive behavior or connection ownership.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the dock on first open with no transcript loaded. The reader layout now loads with the dock, keeping New chat, History, the Project picker and run settings visible and reachable. All 32 affected Gallery screens passed without changing composer placement, responsive behavior or connection ownership.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the dock on first open with no transcript loaded. The reader layout now loads with the dock, keeping New chat, History, the Project picker and run settings visible and reachable. All 32 affected Gallery screens passed without changing composer placement, responsive behavior or connection ownership.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the dock on first open with no transcript loaded. The reader layout now loads with the dock, keeping New chat, History, the Project picker and run settings visible and reachable. All 32 affected Gallery screens passed without changing composer placement, responsive behavior or connection ownership.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the dock on first open with no transcript loaded. The reader layout now loads with the dock, keeping New chat, History, the Project picker and run settings visible and reachable. All 32 affected Gallery screens passed without changing composer placement, responsive behavior or connection ownership.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The dock tests wait for the active chat to mount before exercising its composer. Verified the active chat accepts file drops while an empty pane and an imported conversation refuse them. The dock and connection responsibilities are unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The dock tests wait for the active chat to mount before exercising its composer. Verified the active chat accepts file drops while an empty pane and an imported conversation refuse them. The dock and connection responsibilities are unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

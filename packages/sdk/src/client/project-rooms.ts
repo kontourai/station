@@ -73,6 +73,16 @@ const note = z.strictObject({
 const presence = z
   .array(z.strictObject({ clientId: uuid, actor, expiresAt: z.iso.datetime() }))
   .max(100);
+const continuity = z.strictObject({
+  operationId: uuid,
+  sourceStationId: id,
+  targetStationId: id,
+  targetLocalProjectId: id,
+  targetSlug: id,
+  version: seq,
+  role: z.enum(['source', 'active']),
+  manualMove: z.literal(true).optional(),
+});
 const view = z.strictObject({
   scope,
   roomId: uuid,
@@ -103,6 +113,7 @@ export interface ProjectRoomPresence {
 export interface ProjectRoomBrowserView extends ProjectRoomView {
   actor: ProjectRoomActor;
   presence: ProjectRoomPresence[];
+  continuity?: z.infer<typeof continuity>;
 }
 export interface ProjectRoomGuards {
   expectedRoomId: string;
@@ -201,12 +212,15 @@ export async function discoverProjectRoom(
   projectId: string,
   signal?: AbortSignal,
   channelId?: string,
+  includeContinuity = false,
 ): Promise<ProjectRoomBrowserView> {
-  const value = parse(
-    view,
+  const value: ProjectRoomBrowserView = parse(
+    includeContinuity
+      ? view.extend({ continuity: continuity.optional() })
+      : view,
     await envelope(
       await getJson(
-        `${requestScope.apiBase}${path(slug, '', channelId)}`,
+        `${requestScope.apiBase}${path(slug, includeContinuity ? '?continuity=1' : '', channelId)}`,
         options(requestScope, signal),
       ),
     ),
@@ -730,4 +744,82 @@ export async function updateProjectRoomChannel(
       'Project room channel acknowledgement does not match the proposal.',
     );
   return value;
+}
+
+const candidate = z.strictObject({ id, name: id });
+const deadline = z.number().int().positive().safe();
+const setup = z.union([
+  z.strictObject({
+    phase: z.literal('choose'),
+    peers: z.array(candidate),
+    devices: z.array(candidate),
+  }),
+  z.strictObject({
+    phase: z.literal('allowing'),
+    name: id,
+    expiresAt: deadline,
+  }),
+  z.strictObject({
+    phase: z.literal('review'),
+    name: id,
+    ticket: uuid,
+    expiresAt: deadline,
+  }),
+  z.strictObject({
+    phase: z.enum([
+      'waiting',
+      'ready',
+      'active',
+      'interrupted',
+      'moving',
+      'moved',
+      'behind',
+    ]),
+    updatedAt: seq.nullable(),
+    moveTicket: uuid.optional(),
+    role: z.enum(['source', 'standby']),
+    name: id,
+    version: seq,
+  }),
+]);
+export type RoomStandbySetupView = z.infer<typeof setup>;
+export type RoomStandbySetupAction =
+  | { kind: 'allow'; deviceId: string }
+  | { kind: 'cancel' }
+  | { kind: 'check'; peerId: string }
+  | { kind: 'start'; ticket: string }
+  | { kind: 'move'; ticket: string };
+
+function setupUrl(scope: ApiRequestScope, slug: string, projectId: string) {
+  return `${scope.apiBase}/api/home-authority/project-rooms/setup/${encodeURIComponent(parse(id, slug))}/${encodeURIComponent(parse(id, projectId))}`;
+}
+
+/** Only an operator on a supporting personal Station can configure a standby. */
+export async function readRoomStandbySetup(
+  scope: ApiRequestScope,
+  slug: string,
+  projectId: string,
+  signal?: AbortSignal,
+) {
+  const response = await getJson(setupUrl(scope, slug, projectId), {
+    ...options(scope, signal),
+    redirect: 'error',
+  });
+  if (response.status === 403 || response.status === 404) return null;
+  return parse(setup, await envelope(response));
+}
+
+export async function changeRoomStandbySetup(
+  scope: ApiRequestScope,
+  slug: string,
+  projectId: string,
+  action: RoomStandbySetupAction,
+) {
+  const response = await mutateJson(
+    setupUrl(scope, slug, projectId),
+    'POST',
+    { ...options(scope), redirect: 'error' },
+    action,
+  );
+  return parse(setup, await envelope(response));
 }

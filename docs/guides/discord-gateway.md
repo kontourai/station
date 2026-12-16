@@ -108,6 +108,12 @@ Station itself keeps running.
 
 ## Bind a Standing Agent
 
+Choose a home chat whose history and agent notes are safe to share.
+Everyone who can read the Discord channel can see replies. While bound,
+the home chat and routines cannot use private memory or personal Knowledge
+sources. A Project home can still use its verified Project’s registered
+sources. Binding keeps the existing chat history and provider context.
+
 Configure the channel for the Standing Agent's home conversation using the same
 gateway configuration and identity link. In that agent's inspector, choose
 **Bind** under **Reach from**. Only the linked owner can send messages to

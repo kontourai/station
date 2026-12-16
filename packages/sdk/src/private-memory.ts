@@ -1,10 +1,14 @@
-import type {
-  MemoryBrief,
-  MemoryDecisionRequest,
-  MemoryDecisionResult,
-  MemoryMeasurement,
-  MemoryQueue,
-  MemoryRecall,
+import {
+  CHAT_MEMORY_MODES,
+  type ChatMemoryMode,
+  type ChatMemorySettings,
+  type MemoryBrief,
+  type MemoryDecisionRequest,
+  type MemoryDecisionResult,
+  type MemoryDraftRequest,
+  type MemoryMeasurement,
+  type MemoryQueue,
+  type MemoryRecall,
 } from '@kontourai/station-contracts/knowledge-memory';
 import { hasCapability } from './capability.js';
 import { getJson, mutateJson } from './client/http.js';
@@ -85,13 +89,68 @@ async function read<T>(response: Response): Promise<T> {
   );
 }
 
+async function readChatMode(
+  response: Response,
+  expected?: ChatMemoryMode,
+): Promise<ChatMemorySettings> {
+  const data = await read<ChatMemorySettings>(response);
+  if (
+    !CHAT_MEMORY_MODES.includes(data?.mode) ||
+    (expected && data.mode !== expected)
+  ) {
+    throw new PrivateMemoryRequestError(
+      'unavailable',
+      response.status,
+      'Station could not confirm the private memory setting.',
+    );
+  }
+  return { mode: data.mode };
+}
+
 export function createPrivateMemoryClient(options: ClientOptions) {
   const base = `${options.apiBase}/api/knowledge/memory`;
   const request = (signal?: AbortSignal) => ({
     ...(options.requestScope ? { requestScope: options.requestScope } : {}),
     ...(signal ? { signal } : {}),
   });
+  const chat = (conversationId: string) =>
+    `${base}/chats/${encodeURIComponent(conversationId)}`;
   return {
+    /** Stage an operator statement for review. Keep requestKey stable until the draft changes. */
+    propose: async (input: MemoryDraftRequest, signal?: AbortSignal) =>
+      read<{ id: string }>(
+        await mutateJson(`${base}/proposals`, 'POST', request(signal), input),
+      ),
+    /** Probe only on opening the picker. A partial or older host cannot honor every choice. */
+    chatModes: async (signal?: AbortSignal) => {
+      const data = await read<{ modes: ChatMemoryMode[] }>(
+        await getJson(`${base}/chat-modes`, request(signal)),
+      );
+      if (
+        !Array.isArray(data?.modes) ||
+        !CHAT_MEMORY_MODES.every((mode) => data.modes.includes(mode))
+      )
+        throw new PrivateMemoryRequestError(
+          'not-available',
+          404,
+          'Private memory choices are not supported here.',
+        );
+      return data.modes;
+    },
+    /** Private memory setting for this recorded chat, independent of chat history. */
+    chatMode: async (conversationId: string, signal?: AbortSignal) =>
+      readChatMode(await getJson(chat(conversationId), request(signal))),
+    setChatMode: async (
+      conversationId: string,
+      mode: ChatMemoryMode,
+      signal?: AbortSignal,
+    ) =>
+      readChatMode(
+        await mutateJson(chat(conversationId), 'PUT', request(signal), {
+          mode,
+        }),
+        mode,
+      ),
     /** Routed changes waiting for a person, and decided ones, with their evidence. */
     queue: async (signal?: AbortSignal) =>
       read<MemoryQueue>(await getJson(`${base}/queue`, request(signal))),

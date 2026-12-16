@@ -33,13 +33,13 @@ import {
   findModelConnectionById,
   getKnowledgeInventory,
 } from './connectionInventory';
-import { KnowledgeSearchPanel } from './KnowledgeSearchPanel';
+import {
+  KnowledgeSearchPanel,
+  useKnowledgeSources,
+  YOUR_KNOWLEDGE_PATH,
+} from './KnowledgeSearchPanel';
 import './KnowledgeConnectionView.css';
 import './editor-layout.css';
-
-/** Where a person's own notes and memories are managed. */
-const YOUR_KNOWLEDGE_PATH =
-  '/settings?view=knowledge&highlight=personal-knowledge-store';
 
 /** Project links shown until the person asks for all of them. */
 const MAX_PROJECT_LINKS = 12;
@@ -53,6 +53,7 @@ export function KnowledgeConnectionView() {
   const { navigate } = useNavigation();
 
   const authority = useScopedRecallAuthority();
+  const sources = useKnowledgeSources(authority);
   const connectionsQuery = useConnectionsQuery();
   const statusQuery = useGlobalKnowledgeStatusQuery();
   const projectsQuery = useScopedProjectsQuery();
@@ -151,10 +152,13 @@ export function KnowledgeConnectionView() {
         }
       >
         <div className="page-columns__main">
-          {authority && (
+          {sources && (
             <KnowledgeSearchPanel
-              key={JSON.stringify([authority.apiBase, authority.authorityKey])}
-              authority={authority}
+              key={JSON.stringify([
+                sources.authority.apiBase,
+                sources.authority.authorityKey,
+              ])}
+              sources={sources}
               indexReady={!failed && searchOn}
             />
           )}
@@ -308,12 +312,14 @@ export function KnowledgeConnectionView() {
                 title="Your knowledge"
                 description="Notes and memories that follow you across projects"
                 control={
-                  <InlineLink
-                    to={YOUR_KNOWLEDGE_PATH}
-                    className="knowledge-status__link"
-                  >
-                    Open in Settings
-                  </InlineLink>
+                  !sources?.needsSetup && (
+                    <InlineLink
+                      to={YOUR_KNOWLEDGE_PATH}
+                      className="knowledge-status__link"
+                    >
+                      Open in Settings
+                    </InlineLink>
+                  )
                 }
               />
             </PageGroupList>

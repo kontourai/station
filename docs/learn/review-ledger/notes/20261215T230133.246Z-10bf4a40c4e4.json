@@ -1,0 +1,47 @@
+{
+  "revision": "7f378f2825d23be9d547fcc18395a70d00a00c4b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified the account preview actions against PersonalPreferences and AccountWorkspace. Edit profile on this device updates the local name, avatar and usage time zone. Appearance opens the full page. Checked the new-issue triage example against automation config validation. It omits optional team responsibility, so the distinct owner and reviewer checks for team steps do not change this example.","inputs":["docs/user/settings.md","src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Compared the account and usage preview instructions with the current profile actions. The edit changes the local profile form and Appearance shortcut. The Station preview registry and permission requirements referenced by the agent and preview guides are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the account and usage preview instructions with the current profile actions. The edit changes the local profile form and Appearance shortcut. The Station preview registry and permission requirements referenced by the agent and preview guides are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The breadcrumb now uses My account for the preview profile route. Checked the shared toolbar on other routes. Their section names, project breadcrumbs, Home action and help actions are unchanged, so existing project, knowledge and connections captures still match this behavior.","inputs":["src-ui/src/components/header/useHeaderViewModel.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified that both profile titles target the same profile route. The Home and profile toggle tests still cover their separate navigation contracts.","inputs":["src-ui/src/__tests__/useHeaderViewModel.test.tsx"]}
+  ]
+}

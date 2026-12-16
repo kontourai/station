@@ -11,7 +11,7 @@ import {
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { copyToClipboard } from '../lib/clipboard';
 import { userFacingErrorMessage } from '../utils/errorText';
@@ -30,6 +30,14 @@ export function canSearchText(root: KnowledgeStoreRoot) {
       'kit-obsidian-store',
       MARKDOWN_FOLDER_ADAPTER_ID,
     ].includes(root.adapterId)
+  );
+}
+
+export function canAddPersonalNote(root: KnowledgeStoreRoot) {
+  return (
+    !root.readPolicy &&
+    root.scope.kind === 'personal' &&
+    root.adapterId === 'kit-default-store'
   );
 }
 
@@ -58,9 +66,7 @@ export function KnowledgeSourceSearch({ root }: { root: KnowledgeStoreRoot }) {
         authority.authorityKey,
         knowledgeRootIncarnationKey(root),
       ])}
-      canAddNote={
-        root.scope.kind === 'personal' && root.adapterId === 'kit-default-store'
-      }
+      canAddNote={canAddPersonalNote(root)}
       rootId={root.id}
       registrationId={root.registrationId}
       authority={authority}
@@ -68,30 +74,39 @@ export function KnowledgeSourceSearch({ root }: { root: KnowledgeStoreRoot }) {
   );
 }
 
+type SearchMode = 'local' | 'indexed';
+
 export function SourceSearch({
   mode: initialMode = 'local',
   allowIndex = false,
   canAddNote,
+  onEditingChange,
   rootId,
   registrationId,
   authority,
 }: {
-  mode?: 'local' | 'indexed';
+  mode?: SearchMode;
   allowIndex?: boolean;
   canAddNote: boolean;
+  onEditingChange?: (editing: boolean) => void;
   rootId: string;
   registrationId: string;
   authority: ApiRequestScope;
 }) {
   const [mode, setMode] = useState(initialMode);
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing || !onEditingChange) return;
+    onEditingChange(true);
+    return () => onEditingChange(false);
+  }, [editing, onEditingChange]);
   const [saved, setSaved] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const search = useMutation({
     retry: false,
     gcTime: 0,
-    mutationFn: async (text: string) => {
+    mutationFn: async ({ text, mode }: { text: string; mode: SearchMode }) => {
       const result = await searchKnowledgeIndexWithReport(
         authority.apiBase,
         {
@@ -113,6 +128,15 @@ export function SourceSearch({
       return result;
     },
   });
+  // Index availability can change while a person is writing a note.
+  // Retire the old results without remounting the editor.
+  const resetSearch = search.reset;
+  useEffect(() => {
+    if (!allowIndex && mode !== initialMode) {
+      setMode(initialMode);
+      resetSearch();
+    }
+  }, [allowIndex, initialMode, mode, resetSearch]);
   const text = query.trim();
   const result = search.data;
   const incomplete = result?.index?.emptyIndex
@@ -125,7 +149,7 @@ export function SourceSearch({
           ? 'Partial results. Search reached its record limit.'
           : null;
   const submit = () => {
-    if (text && !search.isPending) search.mutate(text);
+    if (text && !search.isPending) search.mutate({ text, mode });
   };
   return (
     <div className="knowledge-source-search content-stack">
@@ -139,29 +163,29 @@ export function SourceSearch({
             if (record) {
               setSaved(record.title);
               setQuery(record.id);
-              search.mutate(record.id);
+              // A new note can be read from the store before the next index build.
+              setMode('local');
+              search.mutate({ text: record.id, mode: 'local' });
             }
             requestAnimationFrame(() => searchInput.current?.select());
           }}
         />
       ) : (
         <>
+          {allowIndex && (
+            <Select
+              aria-label="Search method"
+              value={mode}
+              onChange={(event) => {
+                search.reset();
+                setMode(event.target.value === 'indexed' ? 'indexed' : 'local');
+              }}
+            >
+              <option value="local">Text</option>
+              <option value="indexed">Agent index</option>
+            </Select>
+          )}
           <search aria-label="Search this source" className="page__search-row">
-            {allowIndex && (
-              <Select
-                aria-label="Search method"
-                value={mode}
-                onChange={(event) => {
-                  search.reset();
-                  setMode(
-                    event.target.value === 'indexed' ? 'indexed' : 'local',
-                  );
-                }}
-              >
-                <option value="local">Text</option>
-                <option value="indexed">Agent index</option>
-              </Select>
-            )}
             <input
               ref={searchInput}
               type="search"
