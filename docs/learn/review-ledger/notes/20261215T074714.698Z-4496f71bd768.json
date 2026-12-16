@@ -1,0 +1,9 @@
+{
+  "revision": "91f8b47e09cbd06607982a84db178f02a628300d",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the native launch path after signed installation, setup preview defaults and UX verification scope. Canonicalizing the verified directory keeps the registry bridge executable through macOS path aliases. The active and station entries must still be real directories. Setup consent, channel policy and custody behavior remain unchanged.","inputs":["src-desktop/src/managed_host.rs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the native launch path after signed installation, setup preview defaults and UX verification scope. Canonicalizing the verified directory keeps the registry bridge executable through macOS path aliases. The active and station entries must still be real directories. Setup consent, channel policy and custody behavior remain unchanged.","inputs":["src-desktop/src/managed_host.rs"]}
+  ]
+}

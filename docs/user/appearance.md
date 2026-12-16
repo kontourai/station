@@ -91,12 +91,21 @@ visual controls, a saved theme library and portable theme files. It is off by
 default. Turning it off hides these new actions; your accepted appearance
 keeps rendering, and you can still turn custom appearance off.
 
-In Appearance → Custom, choose **Create** or **Edit**. Visual controls set a
-background image, Fill/Fit/Tile, its position and dimming, panel opacity,
-corner rounding and text size. The Advanced CSS disclosure keeps the existing
-CSS editor available. Preview uses the same 20-second Keep/Discard bar.
+In **Appearance → Custom**, choose **New theme**. To change your current
+theme, open **More theme library actions → Edit current theme**. Under
+**Background**, choose **River valley** and adjust **Landscape strength**.
+The sky and hills take their colors from your theme. Switch to light mode
+for a sunrise or dark mode for stars. Choose **Plain** to clear the background
+while keeping your other changes.
 
-Choose or drop a PNG, JPEG or WebP background. The browser opens it, scales it
+Choose **Preview** to try it across Station, then **Keep** within 20 seconds
+to apply it. **Discard** or Escape restores your previous appearance. The
+background extends across the chat list, conversation and inline details.
+Menus and sheets keep their own surface. Station hides the landscape in
+forced colors and higher contrast modes. You can also
+adjust panel opacity, corner rounding and text size, or expand **Advanced CSS**.
+
+To replace the valley, choose or drop a PNG, JPEG or WebP image. The browser opens it, scales it
 to at most 1,920 pixels on its longest side, and encodes a bounded image inside
 the theme. No remote image link is needed. Accepted background files have at
 most 1 MiB of raster bytes after base64 decoding, at most 4,096 pixels per

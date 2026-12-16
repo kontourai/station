@@ -103,7 +103,7 @@ fn distribution(root: &Path, origin: &str, pin: &Distribution, online: bool) -> 
         return Ok(bytes);
     }
     if !online {
-        return Err(POLICY);
+        return Err("Station could not find the verified runtime for this installation. Restore the local runtime before reopening Station.");
     }
     let agent = ureq::Agent::config_builder()
         .https_only(true)
@@ -213,6 +213,20 @@ fn extract(tmp: &Path, bytes: &[u8], pin: &Distribution) -> Result<PathBuf> {
     Ok(node)
 }
 
+// Node resolves the module URL through symlinked ancestors but keeps the
+// original script path in argv. Give the registry bridge one physical path
+// for both, including on macOS where /var aliases /private/var.
+fn verified_host_path(root: &Path) -> Result<PathBuf> {
+    let active = root.join("active");
+    let dir = active.join("station");
+    for path in [&active, &dir] {
+        if !path.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
+            return Err(INSTALL);
+        }
+    }
+    dunce::canonicalize(dir).map_err(|_| INSTALL)
+}
+
 fn install(root: &Path, tmp: &Path, channel: &str, online: bool) -> Result<PathBuf> {
     let (origin, pin) = pin()?;
     let node = extract(tmp, &distribution(root, &origin, &pin, online)?, &pin)?;
@@ -230,11 +244,7 @@ fn install(root: &Path, tmp: &Path, channel: &str, online: bool) -> Result<PathB
     )?;
     match status.code() {
         Some(0) if fs::read(&confirmation).as_deref().ok() == Some(b"verified") => {
-            let dir = root.join("active").join("station");
-            if !dir.symlink_metadata().is_ok_and(|meta| meta.is_dir()) {
-                return Err(INSTALL);
-            }
-            Ok(dir)
+            verified_host_path(root)
         }
         Some(10) => Err("Update the Station app before installing this host."),
         Some(11) => {
@@ -283,6 +293,109 @@ pub(super) fn acquire(root: &Path, channel: &str, online: bool) -> Result<PathBu
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn launch_resolves_ancestor_aliases_but_refuses_linked_install_entries() {
+        use std::os::unix::fs::symlink;
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("data/nightly");
+        let station = root.join("active/station");
+        fs::create_dir_all(&station).unwrap();
+        let alias = tmp.path().join("alias");
+        symlink(tmp.path().join("data"), &alias).unwrap();
+        let channel = alias.join("nightly");
+        assert_eq!(
+            verified_host_path(&channel).unwrap(),
+            station.canonicalize().unwrap()
+        );
+        fs::rename(&station, root.join("moved")).unwrap();
+        symlink(root.join("moved"), &station).unwrap();
+        assert_eq!(verified_host_path(&channel), Err(INSTALL));
+        fs::remove_file(&station).unwrap();
+        fs::rename(root.join("moved"), &station).unwrap();
+        fs::rename(root.join("active"), root.join("redirect")).unwrap();
+        symlink(root.join("redirect"), root.join("active")).unwrap();
+        assert_eq!(verified_host_path(&channel), Err(INSTALL));
+    }
+
+    fn setup(root: &Path, channel: &'static str) -> Setup {
+        Setup {
+            root: root.join(channel),
+            channel,
+            online: true,
+            operation: std::sync::Mutex::new(false),
+        }
+    }
+
+    fn preference(setup: &Setup, action: &str) -> Result<&'static str> {
+        setup.act(
+            action,
+            || panic!("unexpected prompt"),
+            || panic!("unexpected installation"),
+            || panic!("unexpected restart"),
+        )
+    }
+
+    #[test]
+    fn first_run_is_local_to_each_channel_and_skip_does_not_install() {
+        let temp = tempfile::tempdir().unwrap();
+        let stable = setup(temp.path(), "stable");
+        let nightly = setup(temp.path(), "nightly");
+        assert_eq!(preference(&stable, "status"), Ok("disabled"));
+        assert_eq!(preference(&stable, "install"), Err(UNAVAILABLE));
+        assert_eq!(preference(&nightly, "status"), Ok("welcome"));
+        assert!(!nightly.root.exists());
+        assert_eq!(preference(&nightly, "skip"), Ok("skipped"));
+        assert_eq!(
+            preference(&setup(temp.path(), "nightly"), "status"),
+            Ok("skipped")
+        );
+        assert!(!nightly.root.join("active").exists());
+        assert_eq!(preference(&stable, "enable"), Ok("welcome"));
+        assert_eq!(preference(&stable, "disable"), Ok("disabled"));
+        assert_eq!(
+            preference(&setup(temp.path(), "stable"), "status"),
+            Ok("disabled")
+        );
+    }
+
+    #[test]
+    fn setup_requires_consent_policy_and_verified_completion_before_restart() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut local = setup(temp.path(), "nightly");
+        local.online = false;
+        assert_eq!(preference(&local, "install"), Err(POLICY));
+        local.online = true;
+        assert_eq!(
+            local.act("install", || false, || panic!(), || panic!()),
+            Ok("welcome")
+        );
+        assert_eq!(
+            local.act("install", || true, || Err(INSTALL), || panic!()),
+            Err(INSTALL)
+        );
+        assert_eq!(preference(&local, "restart"), Err(UNAVAILABLE));
+        assert_eq!(preference(&local, "skip"), Ok("skipped"));
+        assert_eq!(
+            local.act(
+                "install",
+                || {
+                    assert_eq!(preference(&local, "install"), Err(BUSY));
+                    true
+                },
+                || Ok(local.root.join("active/station")),
+                || panic!()
+            ),
+            Ok("ready")
+        );
+        let mut restarted = false;
+        assert_eq!(
+            local.act("restart", || panic!(), || panic!(), || restarted = true),
+            Ok("ready")
+        );
+        assert!(restarted);
+    }
+
     #[test]
     fn development_downloads_obey_a_nightly_restriction() {
         use crate::managed_update_policy::{route, InstalledPolicy, UpdateRoute, UpdatesLimit};
@@ -346,8 +459,8 @@ mod tests {
     }
 }
 
-// The renderer can bootstrap while the user is still reading the download
-// prompt. Keep its first profile and status reads behind native setup.
+// The renderer can mount while a previously installed host is being checked.
+// Keep the first profile and status reads behind native setup.
 struct StartupGate(std::sync::Arc<tauri::async_runtime::Mutex<()>>);
 
 pub(super) async fn wait(app: &tauri::AppHandle) {
@@ -368,62 +481,166 @@ pub(super) fn start(
         + 'static,
 ) {
     use tauri::Manager;
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-    let gate = std::sync::Arc::new(tauri::async_runtime::Mutex::new(()));
-    let pending = gate.clone().try_lock_owned().expect("fresh startup gate");
-    app.manage(StartupGate(gate));
     let Ok(data) = app.path().app_local_data_dir() else {
         refuse(&app, STORAGE);
         return;
     };
     let root = dunce::simplified(&data).join("managed-host").join(channel);
-    let installed =
-        root.join("active").exists() && pin().is_ok_and(|(_, pin)| root.join(pin.file).exists());
-    let handle = app.clone();
-    let launch = move |approved: bool| {
-        if !approved {
-            handle.exit(0);
-            return;
+    let installed = match root.join("active").try_exists() {
+        Ok(found) => found,
+        Err(_) => return refuse(&app, STORAGE),
+    };
+    if !installed {
+        // Keep the shared profile store available without claiming a home,
+        // creating a service, contacting a release feed or requesting consent.
+        app.manage(Setup {
+            root,
+            channel,
+            online,
+            operation: std::sync::Mutex::new(false),
+        });
+        if let Err(error) = finish(&app, PathBuf::new()) {
+            log::error!("Station client startup failed: {error}");
+            refuse(&app, "Check the desktop logs and reopen Station.");
         }
-        tauri::async_runtime::spawn_blocking(move || {
-            let result = acquire(&root, channel, online);
-            let main = handle.clone();
-            if handle
-                .run_on_main_thread(move || {
-                    let _pending = pending;
-                    match result {
-                        Err(reason) => refuse(&main, reason),
-                        Ok(path) => {
-                            if let Err(error) = finish(&main, path) {
-                                log::error!("Local Station startup failed: {error}");
-                                refuse(&main, "Check the desktop logs and reopen Station.");
-                            }
+        return;
+    }
+    let gate = std::sync::Arc::new(tauri::async_runtime::Mutex::new(()));
+    let pending = gate.clone().try_lock_owned().expect("fresh startup gate");
+    app.manage(StartupGate(gate));
+    tauri::async_runtime::spawn_blocking(move || {
+        // An existing installation is never permission to download code.
+        let result = acquire(&root, channel, false);
+        let main = app.clone();
+        if app
+            .run_on_main_thread(move || {
+                let _pending = pending;
+                match result {
+                    Err(reason) => refuse(&main, reason),
+                    Ok(path) => {
+                        if let Err(error) = finish(&main, path) {
+                            log::error!("Local Station startup failed: {error}");
+                            refuse(&main, "Check the desktop logs and reopen Station.");
                         }
                     }
+                }
+            })
+            .is_err()
+        {
+            app.exit(1);
+        }
+    });
+}
+
+// Exists only for the client session that started without a local host.
+// The webview never chooses a path, release, policy or executable.
+pub(super) struct Setup {
+    root: PathBuf,
+    channel: &'static str,
+    online: bool,
+    // A completed installation can restart only this process. Concurrent
+    // actions cannot open a second prompt or change the preview mid-install.
+    operation: std::sync::Mutex<bool>,
+}
+
+const BUSY: &str = "Local setup is already in progress.";
+const UNAVAILABLE: &str = "Local setup is unavailable.";
+
+impl Setup {
+    fn choice(&self) -> Result<&'static str> {
+        let path = self.root.join("setup-choice");
+        match path.symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(if self.channel == "nightly" {
+                    "welcome"
+                } else {
+                    "disabled"
                 })
-                .is_err()
-            {
-                handle.exit(1);
             }
-        });
-    };
-    if installed || !online {
-        launch(true);
-    } else {
-        app.dialog()
-            .message(concat!(
-                "Download a verified Station host for this computer? ",
-                "Station will run only while the app is open. ",
-                "The first download can take a few minutes."
-            ))
-            .title("Set up a local Station")
-            .buttons(MessageDialogButtons::OkCancelCustom(
-                "Download and start".into(),
-                "Quit".into(),
-            ))
-            .show(launch);
+            Ok(meta) if meta.is_file() && meta.len() <= 16 => {}
+            _ => return Err(STORAGE),
+        }
+        match fs::read(&path).map_err(|_| STORAGE)?.as_slice() {
+            b"welcome" => Ok("welcome"),
+            b"skipped" => Ok("skipped"),
+            b"disabled" => Ok("disabled"),
+            _ => Err(STORAGE),
+        }
+    }
+
+    fn save(&self, choice: &'static str) -> Result<&'static str> {
+        if self.root.try_exists().map_err(|_| STORAGE)? {
+            validate_station_profile_store_root(&self.root).map_err(|_| STORAGE)?;
+        } else {
+            ensure_station_profile_store_root(&self.root).map_err(|_| STORAGE)?;
+        }
+        let temp = self.root.join(format!(".choice-{}", uuid::Uuid::new_v4()));
+        let mut file = File::create_new(&temp).map_err(|_| STORAGE)?;
+        let write = file
+            .write_all(choice.as_bytes())
+            .and_then(|_| file.sync_all());
+        drop(file);
+        if write
+            .and_then(|_| fs::rename(&temp, self.root.join("setup-choice")))
+            .is_err()
+        {
+            let _ = fs::remove_file(temp);
+            return Err(STORAGE);
+        }
+        Ok(choice)
+    }
+
+    fn act(
+        &self,
+        action: &str,
+        confirm: impl FnOnce() -> bool,
+        install: impl FnOnce() -> Result<PathBuf>,
+        restart: impl FnOnce(),
+    ) -> Result<&'static str> {
+        let mut ready = self.operation.try_lock().map_err(|_| BUSY)?;
+        if *ready {
+            if action == "restart" {
+                restart();
+            }
+            return Ok("ready");
+        }
+        let choice = self.choice()?;
+        match action {
+            "status" => Ok(choice),
+            "enable" => self.save("welcome"),
+            "disable" => self.save("disabled"),
+            "skip" if choice != "disabled" => self.save("skipped"),
+            "install" if choice != "disabled" => {
+                if !self.online {
+                    return Err(POLICY);
+                }
+                if !confirm() {
+                    return Ok(choice);
+                }
+                install()?;
+                *ready = true;
+                Ok("ready")
+            }
+            _ => Err(UNAVAILABLE),
+        }
     }
 }
+
+pub(super) async fn handle(app: tauri::AppHandle, action: String) -> Result<&'static str> {
+    use tauri::Manager;
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(setup) = app.try_state::<Setup>() else { return Ok("unavailable"); };
+        setup.act(&action, || app.dialog()
+            .message("Station will download a verified local host and run it only while the app is open. The first download may take a few minutes.")
+            .title("Set up Station on this computer?")
+            .buttons(MessageDialogButtons::OkCancelCustom("Download".into(), "Cancel".into()))
+            .blocking_show(),
+            || acquire(&setup.root, setup.channel, setup.online),
+            || app.request_restart())
+    }).await.map_err(|_| INSTALL)?
+}
+
 fn refuse(app: &tauri::AppHandle, reason: &str) {
     super::exit_desktop_home_preparation_failure(
         app,

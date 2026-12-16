@@ -22,6 +22,28 @@
 
     "src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx",
 
+    "src-ui/src/__tests__/appearance-studio.browser.test.ts",
+
+    "src-ui/src/components/CustomAppearanceBridge.tsx",
+
+    "src-ui/src/components/StationLandscape.tsx",
+
+    "src-ui/src/components/StationLandscape.css",
+
+    "src-ui/src/components/WorkspaceLandscape.tsx",
+
+    "src-ui/src/lib/custom-appearance/controller.ts",
+
+    "src-ui/src/lib/custom-appearance/presentation.ts",
+
+    "src-ui/src/lib/custom-appearance/visual-css.ts",
+
+    "packages/contracts/src/custom-appearance-parse.ts",
+
+    "src-ui/src/__tests__/SessionContextCard.dock.test.tsx",
+
+    "src-ui/src/__tests__/custom-appearance.browser.test.ts",
+
     "src-ui/src/pages/TextAppearanceRows.tsx",
 
     "src-ui/src/lib/font-preferences.ts",
@@ -32,12 +54,16 @@
 
     "src-server/routes/me/__tests__/custom-appearance.routes.test.ts",
 
-    "src-server/services/orchestration/__tests__/event-store-appearance-proposal.test.ts"
+    "src-server/services/orchestration/__tests__/event-store-appearance-proposal.test.ts",
+
+    "src-ui/src/tokens.css"
   ],
 
   "checks": [
     "Traced the settings page into the custom controls and ran the AppearancePage and CustomAppearanceSection suites.",
 
-    "Compared font preferences, rendering controls and the proposal report schema. Verified that the report carries selector and contrast observations without a screenshot. Ran settings, font, custom appearance route and proposal storage tests."
+    "Compared font preferences, rendering controls and the proposal report schema. Verified that the report carries selector and contrast observations without a screenshot. Ran settings, font, custom appearance route and proposal storage tests.",
+
+    "Checked the studio actions for new and current themes, River valley controls, workspace rendering and the forced colors and contrast rules."
   ]
 }

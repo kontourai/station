@@ -5,7 +5,6 @@
  */
 
 import {
-  attemptLocalSelfProvisionOnce,
   ConnectionManagerModal,
   clearPendingExchange,
   connectionFailureCopy,
@@ -13,15 +12,11 @@ import {
   PENDING_EXCHANGE_CHANGE_EVENT,
   type PendingPairingExchange,
   restoreHeldPairingExchanges,
-  retryLocalSelfProvisionAfterRejection,
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
 import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
-import {
-  authenticatedFetch,
-  useForceRefetchSystemStatus,
-} from '@kontourai/station-sdk';
+import { authenticatedFetch } from '@kontourai/station-sdk';
 import {
   type ReactNode,
   useCallback,
@@ -54,20 +49,18 @@ import {
   probeServerConnection,
 } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
+import type { DesktopSetupState } from '../platform/native/desktopSetup';
 import { triggerHaptic } from '../platform/native/haptics';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
 import { primeNativeNotifications } from '../platform/native/notify';
-import { invokeTauri } from '../platform/native/tauriInvoke';
 import {
   nativeProfileBootstrapRecoveryError,
-  nativeProfileRepository,
   usePlatformProfile,
 } from '../platform/PlatformProfileContext';
 import {
   restartBundledServer,
   useBundledServerStatus,
 } from '../platform/useBundledServerStatus';
-import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
 
@@ -85,36 +78,11 @@ const loadStationExtensionsAccess = () =>
     default: module.StationExtensionsAccess,
   }));
 
-const loadNativeRelayRouteProfiles = () =>
-  import('../views/connections-hub/RelayRouteProfiles').then((module) => ({
-    default: module.RelayRouteProfiles,
-  }));
+const loadNativeRelayRouteSetupFooter = () =>
+  import('./first-run/NativeRelayRouteSetupFooter');
 
-function NativeRelayRouteSetupFooter() {
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <>
-      <h3>Connect through a broker route</h3>
-      <p>
-        Save a Station and broker route when a direct address or pairing code is
-        not available.
-      </p>
-      <Button
-        aria-expanded={expanded}
-        onClick={() => setExpanded((current) => !current)}
-      >
-        {expanded ? 'Hide broker route setup' : 'Set up a broker route'}
-      </Button>
-      {expanded ? (
-        <LazyBoundary
-          load={loadNativeRelayRouteProfiles}
-          componentProps={{}}
-          pending={null}
-        />
-      ) : null}
-    </>
-  );
-}
+const loadDesktopConnectionStartup = () =>
+  import('./first-run/DesktopConnectionStartup');
 
 const loadConnectStationDialog = () =>
   import('../views/connections-hub/ConnectStationDialog').then((module) => ({
@@ -171,11 +139,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // with the client it targets (`AuthoritySwitchInvalidator`, inside the
   // authority tree): invalidating from here would mark the recovery cache
   // stale while the protected one kept serving the previous server.
-  const forceRefetch = useForceRefetchSystemStatus(apiBase);
   const profile = usePlatformProfile();
   const bundledStatus = useBundledServerStatus(profile.supervisesBundledServer);
   const { showToast, upsertToast, dismissToast } = useToast();
   const bootstrapRecoveryError = nativeProfileBootstrapRecoveryError();
+  const [setup, setSetup] = useState<DesktopSetupState | null>(null);
+  const [setupRequested, setSetupRequested] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [focusedPairing, setFocusedPairing] = useState<{
     requestId: string;
@@ -395,6 +364,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const showConnections = (detail?: OpenConnectionsModalDetail) => {
+      setSetupRequested(detail?.mode === 'desktop-setup');
+      if (detail?.mode === 'desktop-setup') {
+        setShowModal(false);
+        setStationSetupOpen(false);
+        return;
+      }
       if (detail?.mode === 'connect-station') {
         setShowModal(false);
         setStationSetup(detail);
@@ -692,60 +667,25 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     pairingFailureSubjectName,
   ]);
 
-  // Native code resolves local ownership and grant eligibility; the renderer
-  // cannot infer either from saved credential metadata (archive#1715/#1818).
-  // The module latch bounds boot attempts. After native success, refresh the
-  // saved profile and status so onboarding observes the new authorization.
-  useEffect(() => {
-    if (!profile.isDesktop) return;
-    let cancelled = false;
-    const pendingProfileName =
-      nativeProfileRepository().pendingLocalSelfProvisionProfileName();
-    if (!pendingProfileName) return;
-    void attemptLocalSelfProvisionOnce({
-      invoke: invokeTauri,
-      profileName: pendingProfileName,
-    }).then(async (provisioned) => {
-      if (!provisioned || cancelled) return;
-      await nativeProfileRepository().refresh();
-      if (!cancelled) void forceRefetch();
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [profile.isDesktop, forceRefetch]);
-
-  // A readable credential may be rejected after a server restart. Auth
-  // failure gets one additional native check, independent of the boot latch
-  // (archive#1866). Native eligibility still decides whether to replace it;
-  // the transport failure alone is not mint authority.
-  const observedAuthFailure =
-    activeConnection?.lastError?.reason === 'authentication-failed';
-  useEffect(() => {
-    if (!profile.isDesktop || !observedAuthFailure) return;
-    let cancelled = false;
-    const pendingProfileName =
-      nativeProfileRepository().pendingLocalSelfProvisionProfileName();
-    if (!pendingProfileName) return;
-    void retryLocalSelfProvisionAfterRejection({
-      invoke: invokeTauri,
-      profileName: pendingProfileName,
-    }).then(async (reprovisioned) => {
-      if (!reprovisioned || cancelled) return;
-      await nativeProfileRepository().refresh();
-      if (!cancelled) void forceRefetch();
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [profile.isDesktop, observedAuthFailure, forceRefetch]);
-
   // The shell is invariant across ready, loading, and local-service repair
   // states. Service lifecycle is disclosed in chrome, never by withholding
   // local, cached, settings, or connection-management affordances.
   return (
     <>
-      {profile.supervisesBundledServer && (
+      {profile.isDesktop && (
+        <LazyBoundary
+          load={loadDesktopConnectionStartup}
+          pending={null}
+          componentProps={{
+            requested: setupRequested,
+            covered:
+              showModal || stationSetupOpen || !!effectivePendingExchange,
+            onClose: () => setSetupRequested(false),
+            onStatus: setSetup,
+          }}
+        />
+      )}
+      {profile.supervisesBundledServer && !setup && (
         <LazyBoundary
           load={loadBundledServiceBanner}
           pending={null}
@@ -896,6 +836,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         )}
         onConnectStation={() => {
           setShowModal(false);
+          if (setup && setup !== 'disabled') {
+            setSetupRequested(true);
+            return;
+          }
           setStationSetup({ mode: 'connect-station' });
           setStationSetupSession((session) => session + 1);
           setStationSetupOpen(true);
@@ -917,7 +861,13 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           ) : null
         }
         listFooterContent={
-          profile.isTauri ? <NativeRelayRouteSetupFooter /> : undefined
+          profile.isTauri ? (
+            <LazyBoundary
+              load={loadNativeRelayRouteSetupFooter}
+              componentProps={{}}
+              pending={null}
+            />
+          ) : undefined
         }
         initialPairingPayload={pairingPayload}
         pairingLinkError={pairingLinkError}
@@ -927,7 +877,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           setPairingLinkError(undefined);
         }}
         originIsStation={!profile.isTauri}
-        hasLocalStation={hasLocalStationForProfile(profile)}
+        hasLocalStation={!setup && hasLocalStationForProfile(profile)}
         hostAppName={
           profile.isTauri ? profile.productName || 'Station' : undefined
         }
