@@ -1,0 +1,27 @@
+{
+  "revision": "5477eb4c8f5154cb1962973416b97ae3563f93bb",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Station routes browser opt-in and how to disable it, forget future tabs and revoke access on Station. Confirmed production Chrome restarts with a simulated device and verified real approval remains a separate phone check.","inputs":["docs/user/settings.md","src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed browser-cookie delivery and the separate added-address bearer path. Confirmed the Connect store restores only the current profile into an empty tab adapter, with no shared credential write or authority gain.","inputs":["docs/reference/connect.md","packages/connect/src/core/ConnectionStore.ts","packages/connect/src/react/ConnectionsContext.tsx","src-ui/src/components/GuidedConnect.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed exact-origin device validation, the opt-in encrypted IndexedDB record, same-origin script access, expiry, device refusal and revocation boundaries. The preview leaves account, CORS, cookie and browser pairing approval policy intact.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked tab restoration against selection, saved profile, environment, origin, credential generation and adapter separation. Default credential storage, broker, profile serialization and native custody stay as documented.","inputs":["packages/connect/src/core/ConnectionStore.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked tab restoration against selection, saved profile, environment, origin, credential generation and adapter separation. Default credential storage, broker, profile serialization and native custody stay as documented.","inputs":["packages/connect/src/core/ConnectionStore.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced restoreTabCredential through the active browser session gate. It fills the empty tab store only after Station verifies the current device. Selection, pairing, profile migration and other context consumers are unchanged.","inputs":["packages/connect/src/react/ConnectionsContext.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Followed the typed-code completion into its browser-only post-pairing choice. The address and approval ceremony, native experience and code-only deployment behavior remain the same.","inputs":["src-ui/src/components/GuidedConnect.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Confirmed that remembered device restoration is limited to eligible browser tabs, still requires live authority and identity checks, and skips launcher fragments and native sessions. Reviewed the tray launch and recovery contract.","inputs":["src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"Checked the Routes settings entry, device-only preview controls, existing host publication, connection details, remote guide and route selection. Remembering a device is a local opt-in and does not enable remote exposure, route grants, broker enrollment or server preview operations.","inputs":["src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the Routes settings entry, device-only preview controls, existing host publication, connection details, remote guide and route selection. Remembering a device is a local opt-in and does not enable remote exposure, route grants, broker enrollment or server preview operations.","inputs":["src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Routes settings entry, device-only preview controls, existing host publication, connection details, remote guide and route selection. Remembering a device is a local opt-in and does not enable remote exposure, route grants, broker enrollment or server preview operations.","inputs":["src-ui/src/views/settings/StationRoutesSection.tsx"]}
+  ]
+}
