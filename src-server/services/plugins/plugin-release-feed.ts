@@ -6,7 +6,13 @@ import type { PluginUpdatePolicy } from '@kontourai/station-contracts/plugin';
 import { gt, major, prerelease, rcompare, satisfies, valid } from 'semver';
 import { z } from 'zod';
 
-export class ReleaseRefusal extends Error {}
+// Only Station-authored guidance may cross the operator boundary. Filesystem,
+// network, validation and plugin exceptions stay private to the host.
+export class ReleaseRefusal extends Error {
+  constructor(readonly guidance: string) {
+    super(guidance);
+  }
+}
 
 const repository =
   /^https:\/\/github\.com\/([a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+)\.git(?:#[a-zA-Z0-9_.-]+)?$/;

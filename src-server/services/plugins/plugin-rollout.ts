@@ -154,7 +154,7 @@ export class PluginRollouts {
         } catch (error) {
           const message =
             error instanceof ReleaseRefusal
-              ? error.message
+              ? error.guidance
               : 'Update failed. Review the installed version, access and release source.';
           this.host.logger.warn('Plugin update failed', { name, error });
           if (this.preferences.read().revision === revision)

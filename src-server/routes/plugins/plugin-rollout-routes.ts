@@ -165,7 +165,7 @@ export function registerPluginRolloutRoutes(
             success: false,
             error:
               error instanceof ReleaseRefusal
-                ? error.message
+                ? error.guidance
                 : 'Cannot read the installed package or update settings. Check Apps.',
           },
           409,

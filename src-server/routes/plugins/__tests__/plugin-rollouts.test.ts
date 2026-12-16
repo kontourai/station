@@ -335,3 +335,20 @@ test('digest mismatch, changed access and a revoked grant all stop before replac
     f.close();
   }
 });
+
+test('private plugin errors reach neither the response nor saved update status', async () => {
+  const f = await fixture();
+  try {
+    await f.save({ mode: 'notify' });
+    await f.send('check');
+    f.probe.mockRejectedValueOnce(new Error('private watch payload'));
+    const refusal = await f.send('apply', { digest: f.digest }, 409);
+    expect(refusal.error).toMatch(/Update failed/);
+    expect(JSON.stringify([refusal, await f.read()])).not.toContain(
+      'private watch payload',
+    );
+    expect(f.capture().manifest.version).toBe('1.0.0');
+  } finally {
+    f.close();
+  }
+});
