@@ -182,6 +182,15 @@ host that has resumed accepting work. Once shutdown begins, admission stays
 closed through exit. The app must observe a clean exit before switching
 hosts. A host that never confirms support cannot be restarted by this path.
 
+**Restart Station now** requires a separate review request. Only a child
+that advertises review support can pause new turns while existing turns
+continue. If work is still being prepared, Station declines the request.
+After the pause, the app fetches the running turns with the current
+user's permissions. It shows titles the user can read and a count for
+the others. Only explicit confirmation for that review can interrupt
+turns. An idle shutdown request cannot confirm a review. Canceling or
+letting the 30 seconds expire reopens admission without a restart.
+
 The protocol alone does not turn on automatic updates. The app owns the
 preview and restart preference. Service launcher requests and remote
 update permissions are unchanged.
