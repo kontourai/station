@@ -8,8 +8,7 @@
 
 .orbit-workspace:has(.orbit-chat-workspace),
 .orbit-conversation,
-.orbit-chat-workspace,
-.orbit-chat-body {
+.orbit-chat-workspace {
   flex: 1;
   min-block-size: 20rem;
 }
@@ -22,29 +21,50 @@
   flex: none;
 }
 
-.orbit-chat-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr);
-  position: relative;
+.orbit-chat-workspace .standing-agent-conversation {
+  flex: 1;
 }
 
 .orbit-dashboard {
-  inline-size: clamp(18rem, 23vw, 23rem);
+  flex: 1;
   min-inline-size: 0;
   min-block-size: 0;
   align-content: start;
   overflow: auto;
   overscroll-behavior: contain;
-  border-inline-start: 1px solid var(--k-line);
   background: var(--k-panel);
   padding: var(--k-space-4);
-  gap: var(--k-space-3);
+  gap: var(--k-space-4);
   overflow-wrap: anywhere;
 }
 
-.orbit-panel-placeholder:not(:only-child) {
+.orbit-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--k-space-3);
+}
+.orbit-card-grid:empty {
   display: none;
+}
+.orbit-card-grid > .orbit-panel-item {
+  background: var(--k-bg);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  padding: var(--k-space-3);
+  min-inline-size: 0;
+  align-content: start;
+}
+.orbit-card-grid > :is([data-card="pullRequests"], [data-card="runs"]) {
+  grid-column: 1 / -1;
+}
+.orbit-card-grid > .orbit-panel-item > .button {
+  justify-self: start;
+}
+.orbit-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+  align-items: center;
 }
 
 .orbit-dashboard h2,
@@ -95,15 +115,6 @@
 }
 
 .orbit-chat-workspace[data-compact] {
-  .orbit-dashboard {
-    position: absolute;
-    inset: 0;
-    block-size: 100%;
-    z-index: 1;
-    inline-size: 100%;
-    border-inline-start: none;
-  }
-
   .orbit-dashboard .button,
   .orbit-panel-line label {
     min-block-size: 44px;

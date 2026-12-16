@@ -3,7 +3,13 @@ import type {
   PublishedHtmlReply,
 } from '@kontourai/station-contracts/html-reply';
 import type { SkillExperienceSessionInvocationV1 } from '@kontourai/station-contracts/skill-experience';
-import { createContext, type ReactNode, type RefObject, useMemo } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useMemo,
+  useSyncExternalStore,
+} from 'react';
 import type { ChatMessage } from '../../types';
 
 // The mounted conversation owns the draft. A companion cannot send or approve.
@@ -14,9 +20,33 @@ export interface CompanionChat {
   messages?: readonly ChatMessage[];
   appendDraft?: (text: string) => boolean;
 }
-export const ConversationCompanionContext = createContext<
-  ((chat: CompanionChat) => ReactNode) | null
->(null);
+type Companion = (chat: CompanionChat) => ReactNode;
+export const ConversationCompanionContext = createContext<Companion | null>(
+  null,
+);
+
+// The global dock and the current layout are siblings. Keep only the
+// mounted layout's renderer here, never a transcript, message or draft.
+let companion: Companion | null = null;
+const subscribers = new Set<() => void>();
+function subscribe(listener: () => void) {
+  subscribers.add(listener);
+  return () => {
+    subscribers.delete(listener);
+  };
+}
+export function attachDockCompanion(render: Companion) {
+  companion = render;
+  for (const notify of subscribers) notify();
+  return () => {
+    if (companion !== render) return;
+    companion = null;
+    for (const notify of subscribers) notify();
+  };
+}
+export function useDockCompanion() {
+  return useSyncExternalStore(subscribe, () => companion);
+}
 
 export const HtmlReplyChoiceDraftContext = createContext<{
   conversationId: string;

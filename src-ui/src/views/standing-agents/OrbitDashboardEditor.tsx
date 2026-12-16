@@ -4,13 +4,16 @@ import {
   type OrbitDashboard,
   type StandingAgentRecord,
 } from '@kontourai/station-contracts/standing-agents';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ErrorState } from '../../components/state';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { defaultDashboard, sectionNames } from './orbitDashboardLayout';
+import {
+  defaultDashboard,
+  type OrbitScope,
+  sectionNames,
+} from './orbitDashboardLayout';
 import { useStandingAgentMutation } from './useStandingAgents';
 
 export function OrbitDashboardEditor({
@@ -22,7 +25,7 @@ export function OrbitDashboardEditor({
   cancel,
 }: {
   agent: StandingAgentRecord;
-  scope: ApiRequestScope;
+  scope: OrbitScope;
   suggestion?: OrbitDashboard;
   onDirty: (dirty: boolean) => void;
   close: () => void;

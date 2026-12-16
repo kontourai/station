@@ -6,13 +6,20 @@ import type {
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useContext } from 'react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { ConversationCompanionContext } from '../../../components/chat/ChatInteractionContexts';
+import { useDockCompanion } from '../../../components/chat/ChatInteractionContexts';
+import {
+  DEFAULT_DEVICE_REGION_ARRANGEMENT,
+  type DockRegionId,
+  placeSurface,
+  updateRegion,
+} from '../../../regions/region-model';
 import { StandingAgentsView } from '../StandingAgentsView';
 
 const host = vi.hoisted(() => ({
   mobile: false,
+  opened: vi.fn(),
   current: true,
   conversationId: 'home',
   authorityKey: 'owner',
@@ -30,6 +37,7 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../hooks/useIsMobile')>()),
   useIsMobile: () => host.mobile,
+  useDockFoldsToOneRegion: () => host.mobile,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
@@ -41,26 +49,57 @@ vi.mock('../../../contexts/NavigationContext', () => ({
     navigate: vi.fn(),
   }),
 }));
-vi.mock('../../../components/chat-dock/ChatDock', () => ({
-  ChatWorkspacePane: () => {
-    const companion = useContext(ConversationCompanionContext);
-    return (
-      <>
-        <p>Home transcript</p>
-        {companion?.({
-          apiBase: scope.apiBase,
-          authorityKey: host.authorityKey,
-          conversationId: host.conversationId,
-          appendDraft: host.appendDraft,
-          messages: [
-            { role: 'assistant', content: host.answer },
-            { role: 'assistant', content: 'Removed', rewound: true },
-          ],
-        })}
-      </>
-    );
+vi.mock('../../../contexts/RegionModelContext', () => ({
+  useRegionModelOptional: () => {
+    const [regions, setRegions] = useState(DEFAULT_DEVICE_REGION_ARRANGEMENT);
+    let current = regions;
+    const place = (id: string, region: DockRegionId) => {
+      current = placeSurface(current, id, region);
+      setRegions(current);
+    };
+    return {
+      canRenderRegionSurfaces: true,
+      regions,
+      readRegions: () => current,
+      openSurfaceInRegion: (id: string, options: { region?: DockRegionId }) => {
+        host.opened(id, options);
+        const region = options.region ?? 'bottom';
+        place(id, region);
+        return { ok: true, region };
+      },
+      toggleSurface: () =>
+        setRegions(
+          updateRegion(current, host.mobile ? 'bottom' : 'right', {
+            visible: false,
+          }),
+        ),
+      placeSurface: place,
+      setRegion: vi.fn(),
+    };
   },
 }));
+vi.mock('../../../components/chat-dock/ChatDock', () => ({
+  ChatWorkspacePane: () => <p>Home transcript</p>,
+}));
+function Dock() {
+  const companion = useDockCompanion();
+  if (!companion) return null;
+  return (
+    <>
+      <p>Home transcript</p>
+      {companion({
+        apiBase: scope.apiBase,
+        authorityKey: host.authorityKey,
+        conversationId: host.conversationId,
+        appendDraft: host.appendDraft,
+        messages: [
+          { role: 'assistant', content: host.answer },
+          { role: 'assistant', content: 'Removed', rewound: true },
+        ],
+      })}
+    </>
+  );
+}
 
 let client: QueryClient;
 beforeEach(() => {
@@ -77,6 +116,7 @@ beforeEach(() => {
     answer: 'Two updates',
   });
   host.appendDraft.mockClear();
+  host.opened.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -154,10 +194,18 @@ async function open(
   render(
     <QueryClientProvider client={client}>
       <StandingAgentsView agents={[]} />
+      <Dock />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Conversation' }));
-  await screen.findByText('Home transcript');
+  if (supportsDashboard) {
+    const dashboard = await screen.findByRole('button', { name: 'Dashboard' });
+    expect(dashboard.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Conversation' })).toBeNull();
+  } else
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Conversation' }),
+    );
+  if (!host.mobile) await screen.findByText('Home transcript');
   return writes;
 }
 
@@ -210,18 +258,18 @@ test('invalid suggestions stay plain text and changes can be discarded before le
 test('a phone hands the request back to its home composer and refuses stale authority', async () => {
   host.mobile = true;
   const writes = await open();
-  fireEvent.click(screen.getByRole('button', { name: 'Show dashboard' }));
-  await screen.findByText('Two updates');
+  expect(screen.queryByText('Home transcript')).toBeNull();
+  expect(host.opened).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Ask Daybreak to customize'), {
     target: { value: 'Show deadlines first' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Draft request' }));
+  await screen.findByText('Home transcript');
+  expect(host.opened).toHaveBeenCalledWith('chat', {});
   expect(host.appendDraft).toHaveBeenCalledWith(
     expect.stringContaining('Show deadlines first'),
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Show dashboard' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Hide chat' }));
   const button = await screen.findByRole('button', { name: 'What changed?' });
   host.current = false;
   fireEvent.click(button);
@@ -230,22 +278,25 @@ test('a phone hands the request back to its home composer and refuses stale auth
 });
 
 test.each([{ conversationId: 'other' }, { authorityKey: 'another owner' }])(
-  'withholds the panel when the chat belongs elsewhere %o',
+  'keeps the dashboard but withholds the draft and transcript for a different chat %o',
   async (mismatch) => {
     Object.assign(host, mismatch);
     await open();
     expect(
-      screen.getByRole('complementary', { name: 'Daybreak dashboard' }),
+      screen.getByRole('region', { name: 'Daybreak dashboard' }),
     ).toBeTruthy();
     expect(screen.queryByText('Two updates')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'What changed?' }));
+    expect(host.appendDraft).not.toHaveBeenCalled();
   },
 );
 
 test('an older host still opens the home chat without dashboard controls', async () => {
   await open(false);
-  expect(screen.queryByRole('complementary')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Show dashboard' })).toBeNull();
+  expect(
+    screen.queryByRole('region', { name: 'Daybreak dashboard' }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Dashboard' })).toBeNull();
 });
 
 test('the dashboard drafts a follow-up for the home run and ignores a newer run in another chat', async () => {
@@ -262,4 +313,19 @@ test('the dashboard drafts a follow-up for the home run and ignores a newer run 
     expect.stringMatching(/Morning brief.*Failed/),
   );
   expect(writes).toHaveLength(0);
+});
+
+test('desktop opens chat beside the dashboard, and a follow-up reopens it exactly once', async () => {
+  await open();
+  expect(host.opened).toHaveBeenCalledWith('chat', { region: 'right' });
+  expect(
+    screen
+      .getByRole('region', { name: 'Daybreak dashboard' })
+      .contains(screen.getByText('Home transcript')),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Hide chat' }));
+  expect(screen.queryByText('Home transcript')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'What changed?' }));
+  await screen.findByText('Home transcript');
+  expect(host.appendDraft).toHaveBeenCalledTimes(1);
 });

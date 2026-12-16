@@ -3,7 +3,12 @@ import {
   type OrbitDashboard,
   type OrbitSection,
 } from '@kontourai/station-contracts/standing-agents';
+import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ChatMessage } from '../../types';
+
+export type OrbitScope = NonNullable<
+  ReturnType<typeof useHostRequestAuthorityScope>
+>;
 
 export const sectionNames: Record<OrbitSection, string> = {
   reply: 'Latest reply',
@@ -13,7 +18,7 @@ export const sectionNames: Record<OrbitSection, string> = {
 };
 
 export const defaultDashboard: OrbitDashboard = {
-  sections: ['reply', 'pullRequests', 'schedule', 'runs'],
+  sections: ['pullRequests', 'schedule', 'reply', 'runs'],
   shortcuts: [],
 };
 

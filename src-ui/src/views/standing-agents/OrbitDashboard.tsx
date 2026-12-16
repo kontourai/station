@@ -2,18 +2,17 @@ import type {
   OrbitDashboard as Layout,
   StandingAgentRecord,
 } from '@kontourai/station-contracts/standing-agents';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
-import type { CompanionChat } from '../../components/chat/ChatInteractionContexts';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { runInstant } from '../../utils/runTime';
 import { OrbitPullRequests } from './OrbitPullRequests';
+import { OrbitReceipt } from './OrbitReceipt';
 import { recentRuns } from './OrbitRuns';
 import {
   dashboardProposal,
   defaultDashboard,
-  lastReply,
+  type OrbitScope,
   proposalPrompt,
 } from './orbitDashboardLayout';
 import { useOrbitHistory, useStandingAgentRoutines } from './useStandingAgents';
@@ -23,11 +22,15 @@ function RoutineCard({
   scope,
   history,
   routines,
+  openChat,
+  setup,
   onDraft,
 }: {
   agent: StandingAgentRecord;
-  scope: ApiRequestScope;
+  scope: OrbitScope;
   history: boolean;
+  openChat: () => void;
+  setup: () => void;
   routines: ReturnType<typeof useStandingAgentRoutines>;
   onDraft: (text: string) => void;
 }) {
@@ -55,17 +58,36 @@ function RoutineCard({
       </p>
     );
   if (history) {
-    const row = recentRuns(
-      jobs,
-      query.data ?? [],
-      agent.home.conversationId,
-    ).at(-1);
+    const rows = recentRuns(jobs, query.data ?? [], agent.home.conversationId);
+    const row = rows.at(-1);
+    const previous =
+      row &&
+      rows
+        .slice(0, -1)
+        .reverse()
+        .find((item) => item.job.id === row.job.id);
     return row ? (
       <>
         <strong>{row.job.name}</strong>
         <p className="orbit-panel-meta">
           {row.outcome} · {row.when}
         </p>
+        {row.job.supportsReceipts && typeof row.logId === 'string' ? (
+          <OrbitReceipt
+            key={row.id}
+            scope={scope}
+            agent={agent}
+            job={row.job}
+            logId={row.logId}
+            running={row.outcome === 'Running'}
+            openChat={openChat}
+            previous={
+              previous && typeof previous.logId === 'string'
+                ? { logId: previous.logId, when: previous.when }
+                : undefined
+            }
+          />
+        ) : null}
         <Button
           onClick={() =>
             onDraft(
@@ -99,28 +121,35 @@ function RoutineCard({
       </>
     );
   return (
-    <p>
-      {jobs.some((job) => job.enabled && job.eventTrigger)
-        ? 'Waiting for a webhook'
-        : jobs.some((job) => job.enabled)
-          ? 'No scheduled time available'
-          : 'All routines paused'}
-    </p>
+    <>
+      <p>
+        {jobs.some((job) => job.enabled && job.eventTrigger)
+          ? 'Waiting for a webhook'
+          : jobs.some((job) => job.enabled)
+            ? 'No scheduled time available'
+            : 'All routines paused'}
+      </p>
+      <Button onClick={setup}>Manage routines</Button>
+    </>
   );
 }
 
 export function OrbitDashboard({
   agent,
   scope,
-  chat,
+  reply,
+  draft: onDraft,
+  openChat,
+  setup,
   edit,
-  revealChat,
 }: {
   agent: StandingAgentRecord;
-  scope: ApiRequestScope;
-  chat: CompanionChat;
+  scope: OrbitScope;
+  reply?: string;
+  draft: (text: string) => boolean;
+  openChat: () => void;
+  setup: () => void;
   edit: (suggestion?: Layout) => void;
-  revealChat: () => void;
 }) {
   const dashboard = agent.dashboard ?? defaultDashboard;
   const routines = useStandingAgentRoutines(
@@ -131,33 +160,23 @@ export function OrbitDashboard({
     ),
     60_000,
   );
-  const [notice, setNotice] = useState('');
+  const noSchedule =
+    routines.data?.length === 0 && dashboard.sections.includes('schedule');
   const [request, setRequest] = useState('');
   const id = useId();
-  const reply = lastReply(chat.messages);
   const proposal = reply && dashboardProposal(reply);
   const excerpt = reply?.replace(/\s+/g, ' ');
-  const onDraft = (text: string) => {
-    if (!scope.isCurrent() || !chat.appendDraft?.(text)) {
-      setNotice(
-        'The home chat is not ready for a draft. Check your access or try again.',
-      );
-      return false;
-    }
-    setNotice('');
-    revealChat();
-    return true;
-  };
   return (
     <>
       <div className="orbit-panel-line">
-        <h2>Dashboard</h2>
+        <h2>{agent.name}</h2>
         <Button onClick={() => edit()}>Customize</Button>
       </div>
-      {notice ? (
-        <p role="status" className="orbit-panel-meta">
-          {notice}
-        </p>
+      {noSchedule ? (
+        <div className="content-stack">
+          <p>{agent.instructions}</p>
+          <Button onClick={setup}>Manage routines</Button>
+        </div>
       ) : null}
       {proposal && JSON.stringify(proposal) !== JSON.stringify(dashboard) ? (
         <section className="orbit-panel-item content-stack">
@@ -168,7 +187,7 @@ export function OrbitDashboard({
         </section>
       ) : null}
       {dashboard.shortcuts.length ? (
-        <section className="orbit-panel-item content-stack">
+        <section className="orbit-shortcuts">
           <h3>Shortcuts</h3>
           {dashboard.shortcuts.map((item) => (
             <Button
@@ -181,55 +200,73 @@ export function OrbitDashboard({
           ))}
         </section>
       ) : null}
-      {dashboard.sections.map((section) => {
-        if (section === 'reply')
-          return (
-            <section className="orbit-panel-item content-stack" key={section}>
-              <h3>Latest reply</h3>
-              <p className="orbit-panel-reply">
-                {proposal
-                  ? 'Dashboard suggestion in chat.'
-                  : excerpt
-                    ? excerpt.length > 160
-                      ? `${excerpt.slice(0, 160)}…`
-                      : excerpt
-                    : chat.messages
-                      ? 'No reply yet.'
-                      : 'Waiting for chat history.'}
-              </p>
-              <Button
-                onClick={() =>
-                  onDraft(
-                    'Summarize what changed since the last update. Cite sources and flag anything that needs my decision.',
-                  )
-                }
+      <div className="orbit-card-grid">
+        {dashboard.sections.map((section) => {
+          if ((section === 'runs' || section === 'schedule') && noSchedule)
+            return null;
+          if (section === 'reply')
+            return (
+              <section
+                className="orbit-panel-item content-stack"
+                key={section}
+                data-card={section}
               >
-                What changed?
-              </Button>
-            </section>
-          );
-        if (section === 'pullRequests')
+                <h3>Latest reply</h3>
+                <p className="orbit-panel-reply">
+                  {proposal
+                    ? 'Dashboard suggestion in chat.'
+                    : excerpt
+                      ? excerpt.length > 160
+                        ? `${excerpt.slice(0, 160)}…`
+                        : excerpt
+                      : reply === undefined
+                        ? 'Open chat to see the latest reply.'
+                        : 'No reply yet.'}
+                </p>
+                <Button
+                  onClick={() =>
+                    onDraft(
+                      'Summarize what changed since the last update. Cite sources and flag anything that needs my decision.',
+                    )
+                  }
+                >
+                  What changed?
+                </Button>
+              </section>
+            );
+          if (section === 'pullRequests')
+            return (
+              <section
+                className="orbit-panel-item content-stack"
+                key={section}
+                data-card={section}
+              >
+                <OrbitPullRequests
+                  conversationId={agent.home.conversationId}
+                  onDraft={onDraft}
+                />
+              </section>
+            );
           return (
-            <section className="orbit-panel-item content-stack" key={section}>
-              <OrbitPullRequests
-                conversationId={agent.home.conversationId}
+            <section
+              className="orbit-panel-item content-stack"
+              key={section}
+              data-card={section}
+            >
+              <h3>{section === 'runs' ? 'Last run' : 'Next run'}</h3>
+              <RoutineCard
+                agent={agent}
+                scope={scope}
+                routines={routines}
+                openChat={openChat}
+                setup={setup}
+                history={section === 'runs'}
                 onDraft={onDraft}
               />
             </section>
           );
-        return (
-          <section className="orbit-panel-item content-stack" key={section}>
-            <h3>{section === 'runs' ? 'Last run' : 'Next run'}</h3>
-            <RoutineCard
-              agent={agent}
-              scope={scope}
-              routines={routines}
-              history={section === 'runs'}
-              onDraft={onDraft}
-            />
-          </section>
-        );
-      })}
+        })}
+      </div>
       <section className="orbit-panel-item content-stack">
         <label htmlFor={id}>Ask {agent.name} to customize</label>
         <textarea

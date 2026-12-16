@@ -2,10 +2,7 @@ import {
   STANDING_AGENT_PREVIEW,
   type StandingAgentRecord,
 } from '@kontourai/station-contracts/standing-agents';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-
 import { useEffect, useState, useSyncExternalStore } from 'react';
-
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
@@ -28,6 +25,7 @@ import { OrbitAgenda } from './OrbitAgenda';
 import { OrbitMark, OrbitPatch, OrbitThread } from './OrbitPatch';
 import { OrbitRuns } from './OrbitRuns';
 import { OrbitSetup, patchVariant } from './OrbitSetup';
+import type { OrbitScope } from './orbitDashboardLayout';
 import { PutInOrbit } from './PutInOrbit';
 import { StandingAgentHomeChat } from './StandingAgentHomeChat';
 import { StandingAgentInspector } from './StandingAgentInspector';
@@ -71,7 +69,7 @@ function StandingAgentWorkspace({
   scope,
   templates,
 }: {
-  scope: ApiRequestScope;
+  scope: OrbitScope;
   templates: AgentSummary[];
 }) {
   const mobile = useIsMobile();
@@ -129,8 +127,13 @@ function StandingAgentWorkspace({
       />
     );
 
-  const tabs =
-    agent?.home.started && agent.host.kind === 'local'
+  const dashboard =
+    inventory.data.supportsDashboard &&
+    agent?.home.started &&
+    agent.host.kind === 'local';
+  const tabs = dashboard
+    ? (['Latest', 'Runs', 'Setup', 'Agenda'] as const)
+    : agent?.home.started && agent.host.kind === 'local'
       ? (['Latest', 'Conversation', 'Runs', 'Setup', 'Agenda'] as const)
       : (['Latest', 'Setup', 'Agenda'] as const);
   const openChat = (row: StandingAgentRecord) => {
@@ -139,7 +142,8 @@ function StandingAgentWorkspace({
     setTab(row.host.kind === 'local' ? 'Conversation' : 'Latest');
   };
   const visibleTab =
-    tab === 'Conversation' && activeChat !== agent?.home.conversationId
+    tab === 'Conversation' &&
+    (dashboard || activeChat !== agent?.home.conversationId)
       ? 'Latest'
       : tab;
   const start = () =>
@@ -283,7 +287,7 @@ function StandingAgentWorkspace({
                       });
                   }}
                 >
-                  {name}
+                  {dashboard && name === 'Latest' ? 'Dashboard' : name}
                 </Button>
               ))}
             </nav>
@@ -305,19 +309,22 @@ function StandingAgentWorkspace({
                   setDeleteOpen(true);
                 }}
               />
-            ) : tab === 'Conversation' &&
-              agent.home.started &&
-              agent.host.kind === 'local' &&
-              activeChat === agent.home.conversationId ? (
+            ) : (dashboard && visibleTab === 'Latest') ||
+              (tab === 'Conversation' &&
+                agent.home.started &&
+                agent.host.kind === 'local' &&
+                activeChat === agent.home.conversationId) ? (
               <section
                 className="orbit-conversation"
-                aria-label={`${agent.name} home conversation`}
+                aria-label={`${agent.name} workspace`}
               >
                 <StandingAgentHomeChat
                   key={agent.id}
                   agent={agent}
                   scope={scope}
                   supportsDashboard={inventory.data.supportsDashboard}
+                  startOpen={tab === 'Conversation'}
+                  setup={() => setTab('Setup')}
                   onDirty={setDirty}
                   guard={guard}
                 />

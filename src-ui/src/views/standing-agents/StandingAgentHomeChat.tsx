@@ -2,16 +2,27 @@ import type {
   OrbitDashboard as Layout,
   StandingAgentRecord,
 } from '@kontourai/station-contracts/standing-agents';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../../components/Button';
-import { ConversationCompanionContext } from '../../components/chat/ChatInteractionContexts';
+import {
+  attachDockCompanion,
+  type CompanionChat,
+} from '../../components/chat/ChatInteractionContexts';
 import { PageFrameActions } from '../../components/page-frame';
 import { SkeletonBlock } from '../../components/state';
+import { useContextualChat } from '../../contexts/useContextualChat';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { OrbitDashboard } from './OrbitDashboard';
 import { OrbitDashboardEditor } from './OrbitDashboardEditor';
+import { lastReply, type OrbitScope } from './orbitDashboardLayout';
 import './orbit-dashboard.css';
 
 const ChatWorkspacePane = lazy(() =>
@@ -20,136 +31,167 @@ const ChatWorkspacePane = lazy(() =>
   })),
 );
 
+// Register only the settled home conversation. A cold opening can finish after
+// the person changed agents, closed the sheet or switched Stations.
+function HomeChatTarget({
+  chat,
+  register,
+}: {
+  chat: CompanionChat;
+  register: (chat: CompanionChat) => () => void;
+}) {
+  useLayoutEffect(() => register(chat), [chat, register]);
+  return null;
+}
+
 export function StandingAgentHomeChat({
   scope,
   agent,
   supportsDashboard,
+  startOpen,
   onDirty,
   guard,
+  setup,
 }: {
-  scope: ApiRequestScope;
+  scope: OrbitScope;
   agent: StandingAgentRecord;
   supportsDashboard?: boolean;
+  startOpen: boolean;
   onDirty: (dirty: boolean) => void;
   guard: (action: () => void) => void;
+  setup: () => void;
 }) {
+  const conversationId = agent.home.conversationId;
   const mobile = useIsMobile();
-  const root = useRef<HTMLDivElement>(null);
-  const [narrow, setNarrow] = useState(false);
-  const [expanded, setExpanded] = useState<boolean>();
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const { visible, open, hide } = useContextualChat(
+    conversationId,
+    !!supportsDashboard,
+    startOpen,
+  );
   const [editor, setEditor] = useState<{ suggestion?: Layout }>();
-  const compact = mobile || narrow;
-  const show = supportsDashboard && (!!editor || (expanded ?? !compact));
-  useLayoutEffect(() => {
-    const node = root.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) =>
-      setNarrow(entry.contentRect.width < 800),
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
+  const [reply, setReply] = useState<string>();
+  const [notice, setNotice] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  const slot = useRef<HTMLElement>(null);
+  const target = useRef<CompanionChat | null>(null);
+  const pending = useRef<string | null>(null);
+  const clearPending = useCallback(() => {
+    pending.current = null;
+    setWaiting(false);
   }, []);
-  const close = () => {
+  const register = useCallback((chat: CompanionChat) => {
+    target.current = chat;
+    if (chat.messages) setReply(lastReply(chat.messages) ?? '');
+    return () => {
+      target.current = null;
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!supportsDashboard || !visible) return;
+    return attachDockCompanion((chat) =>
+      chat.conversationId === conversationId &&
+      chat.apiBase === scope.apiBase &&
+      chat.authorityKey === scope.authorityKey &&
+      scope.isCurrent() ? (
+        <HomeChatTarget chat={chat} register={register} />
+      ) : null,
+    );
+  }, [supportsDashboard, visible, conversationId, scope, register]);
+  useEffect(() => {
+    if (!waiting) return;
+    if (!visible || !scope.isCurrent()) {
+      clearPending();
+      return;
+    }
+    // A region move remounts its composer. Wait until it accepts the draft
+    // and stop on navigation, timeout or the first successful append.
+    const deliver = () => {
+      if (!pending.current || !scope.isCurrent()) return;
+      if (target.current?.appendDraft?.(pending.current)) clearPending();
+    };
+    const timer = setInterval(deliver, 100);
+    const timeout = setTimeout(() => {
+      clearPending();
+      setNotice('Chat was not ready. Try the action again.');
+    }, 15000);
+    deliver();
+    return () => {
+      clearInterval(timer);
+      clearTimeout(timeout);
+    };
+  }, [waiting, visible, scope, clearPending]);
+  const draft = (text: string) => {
+    if (!scope.isCurrent() || pending.current) return false;
+    setNotice('');
+    if (visible && target.current?.appendDraft?.(text)) return true;
+    if (!visible && !open()) {
+      setNotice('Open the home chat to add a draft.');
+      return false;
+    }
+    pending.current = text;
+    setWaiting(true);
+    return true;
+  };
+  if (!supportsDashboard)
+    return (
+      <div className="orbit-chat-workspace">
+        <div className="standing-agent-conversation">
+          <Suspense fallback={<SkeletonBlock />}>
+            <ChatWorkspacePane
+              placement="fullscreen"
+              conversationScope="ambient"
+              ownsDockShortcuts={false}
+            />
+          </Suspense>
+        </div>
+      </div>
+    );
+  const closeEditor = () => {
     setEditor(undefined);
-    if (slot) slot.scrollTop = 0;
+    if (slot.current) slot.current.scrollTop = 0;
   };
   return (
-    <div
-      ref={root}
-      className="orbit-chat-workspace"
-      data-compact={compact || undefined}
-    >
-      {supportsDashboard ? (
-        <PageFrameActions>
-          <Button
-            aria-expanded={!!show}
-            onClick={() =>
-              guard(() => {
-                close();
-                setExpanded(!show);
-              })
-            }
-          >
-            {show
-              ? compact
-                ? 'Back to chat'
-                : 'Hide dashboard'
-              : 'Show dashboard'}
-          </Button>
-        </PageFrameActions>
-      ) : null}
-      <div className="orbit-chat-body">
-        <div
-          className="standing-agent-conversation"
-          inert={!!(compact && show)}
-        >
-          <ConversationCompanionContext.Provider
-            value={
-              slot && show && !editor
-                ? (chat) => {
-                    if (
-                      chat.conversationId !== agent.home.conversationId ||
-                      chat.apiBase !== scope.apiBase ||
-                      chat.authorityKey !== scope.authorityKey ||
-                      !scope.isCurrent()
-                    )
-                      return null;
-                    return createPortal(
-                      <OrbitDashboard
-                        scope={scope}
-                        agent={agent}
-                        chat={chat}
-                        edit={(suggestion) => {
-                          setEditor({ suggestion });
-                          onDirty(!!suggestion);
-                          slot.scrollTop = 0;
-                        }}
-                        revealChat={() => {
-                          if (compact) setExpanded(false);
-                          else slot.scrollTop = 0;
-                        }}
-                      />,
-                      slot,
-                    );
-                  }
-                : null
-            }
-          >
-            <Suspense fallback={<SkeletonBlock />}>
-              <ChatWorkspacePane
-                placement="fullscreen"
-                conversationScope="ambient"
-                hideInbox={supportsDashboard}
-                onScreen={!(compact && show)}
-                ownsDockShortcuts={false}
-              />
-            </Suspense>
-          </ConversationCompanionContext.Provider>
-        </div>
-        {show ? (
-          <aside
-            aria-label={`${agent.name} dashboard`}
-            className="orbit-dashboard content-stack"
-            ref={setSlot}
-          >
-            {editor ? (
-              <OrbitDashboardEditor
-                scope={scope}
-                agent={agent}
-                suggestion={editor.suggestion}
-                onDirty={onDirty}
-                close={close}
-                cancel={() => guard(close)}
-              />
-            ) : (
-              <p className="orbit-panel-placeholder">
-                Open the home chat to use this dashboard.
-              </p>
-            )}
-          </aside>
-        ) : null}
-      </div>
+    <div className="orbit-chat-workspace" data-compact={mobile || undefined}>
+      <PageFrameActions>
+        <Button aria-expanded={visible} onClick={visible ? hide : open}>
+          {visible ? 'Hide chat' : 'Open chat'}
+        </Button>
+      </PageFrameActions>
+      <section
+        aria-label={`${agent.name} dashboard`}
+        className="orbit-dashboard content-stack"
+        ref={slot}
+      >
+        {editor ? (
+          <OrbitDashboardEditor
+            scope={scope}
+            agent={agent}
+            suggestion={editor.suggestion}
+            onDirty={onDirty}
+            close={closeEditor}
+            cancel={() => guard(closeEditor)}
+          />
+        ) : (
+          <>
+            {notice || waiting ? (
+              <p role="status">{waiting ? 'Opening the home chat…' : notice}</p>
+            ) : null}
+            <OrbitDashboard
+              scope={scope}
+              agent={agent}
+              reply={reply}
+              draft={draft}
+              openChat={open}
+              setup={setup}
+              edit={(suggestion) => {
+                setEditor({ suggestion });
+                onDirty(!!suggestion);
+                if (slot.current) slot.current.scrollTop = 0;
+              }}
+            />
+          </>
+        )}
+      </section>
     </div>
   );
 }

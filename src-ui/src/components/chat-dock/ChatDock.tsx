@@ -251,6 +251,10 @@ import {
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import { LandscapeSlot } from '../CustomAppearanceBridge';
+import {
+  ConversationCompanionContext,
+  useDockCompanion,
+} from '../chat/ChatInteractionContexts';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
@@ -693,7 +697,6 @@ type ChatWorkspacePaneProps = ChatWorkspacePaneSharedProps &
     | {
         placement: 'fullscreen';
         shellChrome?: never;
-        hideInbox?: boolean;
         /**
          * Whether this full-screen placement registers the dock's maximize
          * chord. True for the Chat layout, which owns the whole viewport. The
@@ -733,15 +736,20 @@ type ChatWorkspacePaneProps = ChatWorkspacePaneSharedProps &
 const chatRecovery = registerBuiltinRecovery('Chat');
 
 export function ChatWorkspacePane(props: ChatWorkspacePaneProps) {
+  const companion = useDockCompanion();
   return (
-    <RequiredSlotHost
-      slot="chat"
-      defaultContent={
-        <RequiredSlotRenderBoundary registration={chatRecovery}>
-          <BuiltinChatWorkspacePane {...props} />
-        </RequiredSlotRenderBoundary>
-      }
-    />
+    <ConversationCompanionContext.Provider
+      value={props.placement === 'dock' ? companion : null}
+    >
+      <RequiredSlotHost
+        slot="chat"
+        defaultContent={
+          <RequiredSlotRenderBoundary registration={chatRecovery}>
+            <BuiltinChatWorkspacePane {...props} />
+          </RequiredSlotRenderBoundary>
+        }
+      />
+    </ConversationCompanionContext.Provider>
   );
 }
 
@@ -2677,16 +2685,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     [setActiveWorkPanel],
   );
-  const hideInbox = isFullscreenPlacement && props.hideInbox;
-  const desktopInboxAvailable =
-    !hideInbox &&
-    (chatWorkspace
-      ? previewInboxColumn
-      : inboxPanelMounts({
-          isMobile,
-          dockMode: effectiveDockSlotPlacement,
-          isFullscreenPlacement,
-        }));
+  const desktopInboxAvailable = chatWorkspace
+    ? previewInboxColumn
+    : inboxPanelMounts({
+        isMobile,
+        dockMode: effectiveDockSlotPlacement,
+        isFullscreenPlacement,
+      });
   // Refresh the visible legacy list. Like the inline Retry, only while asking
   // again can help: a refusal that asking again cannot change offers none.
   const refreshChats =
@@ -6219,7 +6224,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             status: workspaceStatus,
             sideChatInventory: sideChatsEnabled ? inventoryById : undefined,
             paletteId,
-            paletteOnly: hideInbox,
             paletteOpen,
             anchor: paletteAnchor,
             isMobile,
@@ -6439,7 +6443,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     paletteAnchor={paletteAnchorRef}
                     inbox={
-                      hideInbox || (!isMobile && inChatsRoute)
+                      !isMobile && inChatsRoute
                         ? undefined
                         : {
                             column: previewInboxColumn,
