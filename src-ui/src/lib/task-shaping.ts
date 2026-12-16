@@ -1,5 +1,5 @@
-export const TASK_SHAPING_INSTRUCTION = `Shape a Task. Ask focused questions as needed. Do not start work or create Tasks. The user accepts via Create Task.
-When ready, use one JSON block under 5000 characters:
+export const TASK_SHAPING_INSTRUCTION = `Shape a Task. Ask focused questions as needed. Do not start work or create Tasks. Only the user can accept.
+When ready, use this format (under 5000 characters):
 \`\`\`station-task-proposal
 {"title":"Under 240 characters","goal":"Outcome","doneWhen":["Testable condition"],"firstStep":"First action"}
 \`\`\``;

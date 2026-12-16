@@ -358,6 +358,21 @@ for (const provider of ['linear', 'jira'] as const) {
   );
 }
 
+test('rejects oversized tracker requests before parsing the command', async () => {
+  const { app, state } = setup('linear');
+  const response = await app.request('/api/projects/demo/work-items/tracker', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      provider: 'linear',
+      op: 'account',
+      padding: 'x'.repeat(16384),
+    }),
+  });
+  expect(response.status).toBe(413);
+  expect(state.saved).toBeNull();
+});
+
 test('an owner device cannot submit credentials through the issue route', async () => {
   const { app, login, state } = setup('jira');
   const path = '/api/projects/demo/work-items/tracker';

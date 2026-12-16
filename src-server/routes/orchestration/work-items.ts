@@ -12,11 +12,11 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
 import {
   getTenantRequestContext,
   loadHostedTenantRegistryFromEnvironment,
 } from '../../runtime/bootstrap/runtime-tenant-context.js';
+import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import type { AssignmentClaimService } from '../../services/evidence/assignment-claim-service.js';
 import {
   TrackerError,
@@ -94,9 +94,21 @@ export function createWorkItemRoutes(
       return c.notFound();
     if (!/^application\/json(?:;|$)/i.test(c.req.header('content-type') ?? ''))
       return c.json({ success: false, error: 'Expected JSON.' }, 415);
-    const command = trackerCommand.safeParse(
-      await c.req.json().catch(() => null),
-    );
+    const raw = await readBoundedRequestBody(c.req.raw, 16 * 1024);
+    if (raw.status === 'too-large')
+      return c.json(
+        { success: false, error: 'Tracker request too large.' },
+        413,
+      );
+    let payload: unknown;
+    if (raw.status === 'ok') {
+      try {
+        payload = JSON.parse(raw.body);
+      } catch {
+        return c.json({ success: false, error: 'Invalid JSON.' }, 400);
+      }
+    }
+    const command = trackerCommand.safeParse(payload);
     if (!command.success)
       return c.json(
         { success: false, error: 'Check the tracker details and try again.' },
@@ -124,12 +136,8 @@ export function createWorkItemRoutes(
       );
     }
   };
-  app.post('/tracker', bodyLimit({ maxSize: 16 * 1024 }), trackerRoute(false));
-  app.post(
-    '/tracker/account',
-    bodyLimit({ maxSize: 16 * 1024 }),
-    trackerRoute(true),
-  );
+  app.post('/tracker', trackerRoute(false));
+  app.post('/tracker/account', trackerRoute(true));
 
   app.get('/', async (c) => {
     const search = c.req.query('githubIssues');

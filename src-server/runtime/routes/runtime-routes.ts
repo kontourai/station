@@ -3251,6 +3251,14 @@ export function configureRuntimeRoutes(
     context.app.use(path, bindConversationReadAuthority);
   }
   context.app.on(
+    'POST',
+    [
+      '/api/projects/:slug/work-items/tracker',
+      '/api/projects/:slug/work-items/tracker/account',
+    ],
+    bindConversationReadAuthority,
+  );
+  context.app.on(
     ['GET', 'POST'],
     [
       '/api/projects/:projectSlug/walkthroughs',
