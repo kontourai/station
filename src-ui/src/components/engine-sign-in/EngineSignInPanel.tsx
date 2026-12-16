@@ -20,12 +20,17 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { hostActionCopy, hostLabel } from '../host-action/host-action-copy';
-import { ConfirmModal } from '../modals/ConfirmModal';
+import { LazyBoundary } from '../LazyBoundary';
 import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
 import { SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
 import './EngineSignInPanel.css';
+
+const loadSignOutConfirmation = () =>
+  import('../modals/ConfirmModal').then(({ ConfirmModal }) => ({
+    default: ConfirmModal,
+  }));
 
 const STATE_LABEL: Record<EngineSignInView['status']['state'], string> = {
   authenticated: 'Signed in',
@@ -474,18 +479,29 @@ function ScopedEngineSignInPanel({
           >
             Sign out
           </Button>
-          <ConfirmModal
-            isOpen={confirmSignOut}
-            title={`Sign out of ${data.engineName}?`}
-            message="This signs out other connections that use the same login on this Station."
-            confirmLabel="Sign out"
-            cancelLabel="Cancel"
-            onCancel={() => setConfirmSignOut(false)}
-            onConfirm={() => {
-              setConfirmSignOut(false);
-              signIn.mutate({ kind: 'start', methodId: signOut.id });
-            }}
-          />
+          {confirmSignOut && (
+            <LazyBoundary
+              load={loadSignOutConfirmation}
+              surface={{
+                id: 'engine-sign-out',
+                label: 'sign-out confirmation',
+              }}
+              pending={<span role="status">Loading confirmation…</span>}
+              componentProps={{
+                isOpen: true,
+                title: `Sign out of ${data.engineName}?`,
+                message:
+                  'This signs out other connections that use the same login on this Station.',
+                confirmLabel: 'Sign out',
+                cancelLabel: 'Cancel',
+                onCancel: () => setConfirmSignOut(false),
+                onConfirm: () => {
+                  setConfirmSignOut(false);
+                  signIn.mutate({ kind: 'start', methodId: signOut.id });
+                },
+              }}
+            />
+          )}
         </>
       )}
       {/* Where the engine keeps its sign-in; not said when Station keeps it. */}

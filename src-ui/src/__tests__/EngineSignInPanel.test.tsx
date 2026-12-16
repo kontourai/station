@@ -171,7 +171,16 @@ test('sign-out requires confirmation and the result remains visible when Google 
   expect(
     await screen.findByText(/other connections that use the same login/),
   ).toBeTruthy();
-  fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' }).at(-1)!);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls.some((call) => call.path.endsWith('/sign-in/start'))).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Sign out of Kiro?',
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
   expect(await screen.findByText('Signed out of Kiro.')).toBeTruthy();
   expect(await screen.findByText('Sign in with Google')).toBeTruthy();
   expect(calls.find((call) => call.path.endsWith('/sign-in/start'))?.body).toBe(
