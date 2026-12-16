@@ -35,7 +35,47 @@ the listed behavior only and do not qualify an exact release build.
 The CLI checks used a scripted provider and the image check used seeded
 provider events. These checks do not establish physical-device behavior,
 paid-provider compatibility or Linux memory enforcement. Other observations
-come from code, tests and change history. Every row is a recommendation.
+come from code, tests and change history. The tables record the original
+recommendations.
+
+## First retirement on December 16
+
+This change moves **Workload budget settings** to Host options for owners
+who enable Developer tools. It retires one of the 123 switches. It leaves
+existing limits and cleanup warnings in place. Opening the editor uses the
+existing status read and starts no workloads.
+
+- At the reviewed revision, the disabled cases were “renders nothing while
+  its Feature Preview is off” and “the settings write is refused, with nothing
+  written, while its preview is off”. The live comparison is in the
+  [host settings table](#host-and-integration-settings).
+- No editor or save-path fix landed in the preceding 30 days. #4763 changed
+  error reporting on November 10. #5106 added cleanup notices. The later
+  monitor and prompt changes in #5743 and #6387 did not change editing.
+- After retirement, the old toggle returned 404. The editor read the saved
+  limits, accepted new values and rejected invalid ones. Tests cover an older
+  client reading the catalog, an older host with the preview off, hosted
+  deployments without these routes and cleanup notices with Developer tools off.
+- On a local Station, the owner saved 768 MiB per engine and 1024 MiB total,
+  reloaded and cleared both. The editor fit at 390 and 1440 pixels in light
+  and dark themes. With all 121 offered Station previews and nine device
+  previews enabled together, the editor remained visible, its old switch was
+  absent and Chat workspace was still listed. The check restored the choices.
+
+## Next stability checks
+
+These disabled cases passed in the December 16 focused run. Before retiring
+either preview, check for newer fixes and finish the checks in its row.
+
+- **December 18, images from the host.** “preview off: nothing is read or
+  stored, and the agent is not told” and “turning the preview off between
+  settle and publish publishes nothing” in
+  [orchestration-host-images.test.ts](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts).
+- **December 19, CLI Session reads.** “off, the preview refuses both leaves
+  with its typed answer” in
+  [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+  and “off, the preview refuses with its typed answer and waits for nothing”
+  in [Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
 
 ## Chat, interface and devices
 
