@@ -10,7 +10,7 @@ import { Select } from '@kontourai/ui/react';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { GraphToggle } from '../../components/ConnectionGraph';
-import { SplitPaneCompanion } from '../../components/SplitPaneLayout';
+import { SplitPaneCompanion } from '../../components/SplitPaneCompanion';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';

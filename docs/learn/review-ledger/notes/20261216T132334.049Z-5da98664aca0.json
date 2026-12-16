@@ -1,0 +1,51 @@
+{
+  "revision": "1fe1b3da8991a7f6f284ecca936536b7f16b3108",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Checked scoped overrides, GitLab token and SDK parsing, A2A normalization, both JSON Schema converter names, and the five local scorers against the installed graph. Verified early rejection of excess array elements and all six clean audit views after removing the expired Zod exception. Documented the limits of the v3 compatibility subpath and local test coverage.","inputs":["docs/guides/dependency-security.md","config/dependency-lifecycle-allowlist.json","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml","scripts/__tests__/dependency-availability.test.ts","scripts/dependency-advisory-exceptions.json"]},
+
+    {"path":".changeset/README.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the install design, workspace and Changesets discovery, operator guides, runner selection and access boundaries. Only the scoped Zod consumers, GitLab managed patch and a denied contributor preinstall change. Workspace membership, operator commands, home transfers and runtime permissions are unchanged.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the autoevals package manager check and recorded a deny decision. Managed install loads the published scorers without executing this hook. Native compilation rules and the node-pty prebuild manifest remain unchanged.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the autoevals package manager check and recorded a deny decision. Managed install loads the published scorers without executing this hook. Native compilation rules and the node-pty prebuild manifest remain unchanged.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"packaging/node-pty-prebuilds/README.md","note":"Reviewed the autoevals package manager check and recorded a deny decision. Managed install loads the published scorers without executing this hook. Native compilation rules and the node-pty prebuild manifest remain unchanged.","inputs":["config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked the current release graph against the four scope inventories. Only the unpruned container gains the autoevals lifecycle identity. Release commands, fragment requirements, offline SPDX and CycloneDX schemas and fixture licensing are unchanged.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the current release graph against the four scope inventories. Only the unpruned container gains the autoevals lifecycle identity. Release commands, fragment requirements, offline SPDX and CycloneDX schemas and fixture licensing are unchanged.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"scripts/__tests__/fixtures/sbom/README.md","note":"Checked the current release graph against the four scope inventories. Only the unpruned container gains the autoevals lifecycle identity. Release commands, fragment requirements, offline SPDX and CycloneDX schemas and fixture licensing are unchanged.","inputs":["scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed removal of Zod 3, the old converter, OpenAI 4 and old scoring dependencies. The local autoevals functions and GitLab token schema tests use synthetic inputs. No new Station data collection, transport or telemetry destinations are introduced.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed removal of Zod 3, the old converter, OpenAI 4 and old scoring dependencies. The local autoevals functions and GitLab token schema tests use synthetic inputs. No new Station data collection, transport or telemetry destinations are introduced.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed removal of Zod 3, the old converter, OpenAI 4 and old scoring dependencies. The local autoevals functions and GitLab token schema tests use synthetic inputs. No new Station data collection, transport or telemetry destinations are introduced.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Verified scoped GitLab and SDK peers, A2A, both VoltAgent Core versions, Server Core and CLI scoring paths resolve Zod 4.6.7. Reviewed the privacy and Play disclosures against the same provider and telemetry settings and passing managed telemetry controls.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Verified scoped GitLab and SDK peers, A2A, both VoltAgent Core versions, Server Core and CLI scoring paths resolve Zod 4.6.7. Reviewed the privacy and Play disclosures against the same provider and telemetry settings and passing managed telemetry controls.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Verified scoped GitLab and SDK peers, A2A, both VoltAgent Core versions, Server Core and CLI scoring paths resolve Zod 4.6.7. Reviewed the privacy and Play disclosures against the same provider and telemetry settings and passing managed telemetry controls.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

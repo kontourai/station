@@ -19,6 +19,7 @@ import {
   useOptionalVoiceProviderContext,
   useVoiceProviderContext,
 } from '../contexts/VoiceProviderContext';
+import { cancelDictation, dictationOwners } from '../providers/voice/dictation';
 import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
 
 export interface UseSTTResult {
@@ -36,9 +37,6 @@ export interface UseSTTResult {
 // a start surface that offers a mic does not need the SDK's runtime module.
 const noopSubscribe = () => () => {};
 
-/** The hook instance whose dictation the provider is serving, if any. */
-let dictationOwner: symbol | null = null;
-
 export function useSTT(token?: symbol): UseSTTResult {
   return useSTTFor(useVoiceProviderContext().activeSTT, token);
 }
@@ -52,88 +50,96 @@ export function useOptionalSTT(): UseSTTResult | null {
 
 type ActiveSTT = ReturnType<typeof useVoiceProviderContext>['activeSTT'];
 
-function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
-  const available = useAudioAvailable(token);
+function captureInProgress(state: STTState) {
+  return state === 'listening' || state === 'transcribing';
+}
+
+function useDictationCapture(activeSTT: ActiveSTT) {
   const owner = useRef<symbol>(Symbol('stt-owner')).current;
 
-  // Stop the previous provider if it was listening when the active provider changes.
-  const prevProviderRef = useRef(activeSTT);
-  useEffect(() => {
-    const prev = prevProviderRef.current;
-    if (prev !== activeSTT) {
-      if (prev?.cancelListening) prev.cancelListening();
-      else if (prev?.state === 'listening') prev.stopListening();
-      prevProviderRef.current = activeSTT;
-    }
-  }, [activeSTT]);
-
-  // An owner that closes keeps its ownership: the provider holds the last
-  // transcript until the next start, and handing it back to everyone would
-  // land that dictation in whichever composer is still open. A dictation
-  // still running is stopped, for the same reason.
-  const activeSTTRef = useRef(activeSTT);
-  activeSTTRef.current = activeSTT;
+  const capture = useRef<ActiveSTT>(null);
   useEffect(
     () => () => {
-      const provider = activeSTTRef.current;
-      if (dictationOwner === owner) {
-        if (provider?.cancelListening) provider.cancelListening();
-        else if (provider?.state === 'listening') provider.stopListening();
-      }
+      const provider = capture.current;
+      if (provider && dictationOwners.get(provider) === owner)
+        cancelDictation(provider);
     },
     [owner],
   );
 
-  // Another composer's dictation reads as idle with no transcript here.
-  const foreign = () => dictationOwner !== null && dictationOwner !== owner;
-
-  const state = useSyncExternalStore(
+  const ownsCapture = () =>
+    activeSTT !== null && dictationOwners.get(activeSTT) === owner;
+  const providerState = useSyncExternalStore(
     activeSTT?.subscribe ?? noopSubscribe,
-    () => (foreign() ? 'idle' : (activeSTT?.state ?? 'idle')),
     () => activeSTT?.state ?? 'idle',
+    () => 'idle' as const,
   );
+  const state =
+    ownsCapture() ||
+    (providerState === 'error' && activeSTT && !dictationOwners.has(activeSTT))
+      ? providerState
+      : 'idle';
 
   const transcript = useSyncExternalStore(
     activeSTT?.subscribe ?? noopSubscribe,
-    () => (foreign() ? '' : (activeSTT?.transcript ?? '')),
-    () => activeSTT?.transcript ?? '',
+    () => (ownsCapture() ? (activeSTT?.transcript ?? '') : ''),
+    () => '',
   );
 
+  // A plugin can reuse the same provider for the next utterance.
+  useEffect(() => {
+    if (
+      activeSTT &&
+      state === 'idle' &&
+      activeSTT.state === 'idle' &&
+      activeSTT.transcript === transcript &&
+      dictationOwners.get(activeSTT) === owner
+    ) {
+      dictationOwners.set(activeSTT, null);
+      capture.current = null;
+    }
+  }, [activeSTT, owner, state, transcript]);
+
+  function start(opts?: STTOptions) {
+    if (!activeSTT || captureInProgress(activeSTT.state)) return;
+    dictationOwners.set(activeSTT, owner);
+    capture.current = activeSTT;
+    activeSTT.startListening(opts);
+  }
+
+  function cancel() {
+    if (activeSTT && ownsCapture()) cancelDictation(activeSTT);
+  }
+
+  function stop() {
+    if (!activeSTT || !ownsCapture()) return;
+    if (activeSTT.state === 'transcribing' && activeSTT.cancelListening)
+      cancelDictation(activeSTT);
+    else activeSTT.stopListening();
+  }
+
+  const busy = !ownsCapture() && captureInProgress(providerState);
+  return { state, transcript, busy, start, stop, cancel };
+}
+
+function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
+  const available = useAudioAvailable(token);
+  const { state, transcript, busy, start, stop, cancel } =
+    useDictationCapture(activeSTT);
   return {
-    supported: available && Boolean(activeSTT?.isSupported),
-    unsupportedReason: available
-      ? activeSTT?.unsupportedReason
-      : 'End the active call before dictating.',
-    errorMessage: foreign() ? undefined : activeSTT?.errorMessage,
+    supported: available && !busy && Boolean(activeSTT?.isSupported),
+    unsupportedReason: !available
+      ? 'End the active call before dictating.'
+      : busy
+        ? 'Finish the current dictation first.'
+        : activeSTT?.unsupportedReason,
+    errorMessage: state === 'error' ? activeSTT?.errorMessage : undefined,
     state,
     transcript,
-    // Preserve the direct plugin contract, including STT options that the
-    // provider-neutral lifecycle API deliberately does not reinterpret.
     startListening: (opts) => {
-      if (!ownsAudio(token)) return;
-      // A second composer cannot inherit a batch already captured by the first.
-      if (
-        foreign() &&
-        (activeSTT?.state === 'listening' ||
-          activeSTT?.state === 'transcribing')
-      ) {
-        if (!activeSTT.cancelListening) return;
-        activeSTT.cancelListening();
-      }
-      dictationOwner = owner;
-      activeSTT?.startListening(opts);
+      if (ownsAudio(token)) start(opts);
     },
-    cancelListening: () => {
-      if (dictationOwner !== owner) return;
-      dictationOwner = Symbol('discarded');
-      if (activeSTT?.cancelListening) activeSTT.cancelListening();
-      else if (activeSTT?.state === 'listening') activeSTT.stopListening();
-    },
-    stopListening: () => {
-      if (foreign()) return;
-      if (activeSTT?.state === 'transcribing' && activeSTT.cancelListening)
-        activeSTT.cancelListening();
-      else activeSTT?.stopListening();
-    },
+    cancelListening: cancel,
+    stopListening: stop,
   };
 }

@@ -167,8 +167,6 @@ export interface MuseActiveTurn {
   settled: boolean;
   /** Set by `interruptTurn`/`stopSession` so the exit handler can classify. */
   interrupted: boolean;
-  /** Partial JSONL line carried across stdout chunk boundaries. */
-  stdoutBuffer: string;
   /**
    * Bounded tail of the child's stderr, carried into the `runtime.error` this
    * turn publishes if it ends without a completed terminal. Never published on
@@ -178,8 +176,6 @@ export interface MuseActiveTurn {
   stderrText: string;
   /** True once this turn's stderr tail has been relayed to the server log. */
   stderrLogged: boolean;
-  /** True once the stdout buffer overflowed and was dropped (logged once). */
-  stdoutOverflowed: boolean;
   terminationPromise?: Promise<boolean>;
   /**
    * #2269: per-turn deadlines, both cleared only when the slot is freed.

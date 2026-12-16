@@ -74,7 +74,7 @@ describe('documentation foundations', () => {
     },
   );
 
-  it('accepts the documented examples through the policy, action and audience validators', () => {
+  it('accepts the documented examples through the policy and audience validators', () => {
     const policies = examples('docs/guides/managed-policy.md');
     expect(policies.length).toBeGreaterThan(0);
     for (const policy of policies)
@@ -82,11 +82,6 @@ describe('documentation foundations', () => {
         ok: true,
         document: policy,
       });
-    const actions = examples('docs/user/automations.md').filter(
-      (value) => value && typeof value === 'object' && 'steps' in value,
-    );
-    expect(actions.length).toBeGreaterThan(0);
-    for (const action of actions) expect(isAutomationAction(action)).toBe(true);
     const audiences = examples('docs/reference/config.md').filter(
       (value) =>
         value &&
@@ -105,6 +100,37 @@ describe('documentation foundations', () => {
       expect(
         agentAudienceRefusal({ audience, project: 'demo' }),
       ).toBeUndefined();
+  });
+
+  it('accepts the stepped automation both alone and with the documented team assignment', () => {
+    const values = examples('docs/user/automations.md');
+    const actions = values.filter(
+      (value) => value && typeof value === 'object' && 'steps' in value,
+    );
+    const assignments = values.filter(
+      (value) => value && typeof value === 'object' && 'team' in value,
+    );
+    expect(actions.length).toBeGreaterThan(0);
+    expect(assignments.length).toBeGreaterThan(0);
+    for (const action of actions) {
+      if (!isAutomationAction(action))
+        throw new Error('Invalid stepped action');
+      for (const responsibility of assignments)
+        expect(isAutomationAction({ ...action, responsibility })).toBe(true);
+    }
+  });
+
+  it('keeps the Cedar reference and license provenance on the packaged version', () => {
+    const { dependencies } = JSON.parse(read('package.json'));
+    const version = dependencies['@cedar-policy/cedar-wasm'];
+    expect(read('docs/reference/cedar-policy.md')).toContain(
+      `\`@cedar-policy/cedar-wasm\` **${version}**`,
+    );
+    const provenance = read('packaging/licenses/cedar/README.md');
+    expect(provenance.split('\n')[0]).toBe(`# Cedar ${version}`);
+    expect(provenance).toContain(
+      `https://github.com/cedar-policy/cedar/tree/v${version} `,
+    );
   });
 
   it('identifies ACP as the Agent Client Protocol', () => {

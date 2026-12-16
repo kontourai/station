@@ -1414,6 +1414,31 @@ describe('MuseAdapter', () => {
     await stopping;
   });
 
+  test('reassembles split UTF-8 and flushes the final exec record on exit', async () => {
+    const harness = createHarness();
+    const threadId = 'thread-utf8';
+    await harness.adapter.startSession({ provider: 'muse', threadId });
+    await harness.adapter.sendTurn({ threadId, input: 'hi' });
+    const child = harness.processes[0];
+    const frame = Buffer.from(
+      MUSE_ECHO_OUTPUT_DELTA.replace('echo: say hello', '☃') +
+        '\n' +
+        MUSE_META_RUN_TERMINAL,
+    );
+    const split = frame.indexOf('☃') + 1;
+    expect(split).toBeGreaterThan(1);
+    child.stdout.emit('data', frame.subarray(0, split));
+    child.stdout.emit('data', frame.subarray(split));
+    child.exit(0);
+    await flushIo();
+    const events = await drain(harness.iterator, 5, 'split UTF-8');
+    expect(events[3]).toMatchObject({
+      method: 'content.text-delta',
+      delta: '☃',
+    });
+    expect(events[4].method).toBe('turn.completed');
+  });
+
   test('drops an over-long unterminated stdout line instead of buffering it without limit', async () => {
     const harness = createHarness();
     await harness.adapter.startSession({
@@ -1438,11 +1463,16 @@ describe('MuseAdapter', () => {
     );
     await flushIo();
     expect(harness.logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('unterminated stdout line'),
+      expect.stringContaining('stdout line exceeded the frame cap'),
     );
 
-    // Dropping the partial line must not break the rest of the stream.
-    await writeLines(harness.processes[0], MUSE_META_RUN_TERMINAL);
+    // Neither the suffix of the dropped line nor a complete oversized record is a new event.
+    await writeLines(
+      harness.processes[0],
+      MUSE_ECHO_OUTPUT_DELTA,
+      ' '.repeat(MUSE_STDOUT_BUFFER_MAX_CHARS) + MUSE_ECHO_OUTPUT_DELTA,
+      MUSE_META_RUN_TERMINAL,
+    );
     harness.processes[0].exit(0);
     await flushIo();
     const events = await drain(harness.iterator, 4, 'stdout flood');

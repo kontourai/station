@@ -1,18 +1,8 @@
 import { useConversationsQuery } from '@kontourai/station-sdk';
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-} from 'react';
+import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { log } from '@/utils/logger';
 import { ConversationsContext } from './conversation-context';
-import type {
-  ConversationData,
-  ConversationStatus,
-  MessageData,
-} from './conversation-types';
+import type { ConversationData, MessageData } from './conversation-types';
 import { conversationsStore } from './conversations-store';
 
 function useConversationsContext() {
@@ -78,29 +68,4 @@ export function useConversationActions() {
     refreshMessages: context.refreshMessages,
     setStatus: context.setStatus,
   };
-}
-
-export function useConversationStatus(
-  agentSlug: string,
-  conversationId: string,
-) {
-  const context = useConversationsContext();
-
-  const snapshot = useSyncExternalStore(
-    conversationsStore.subscribe,
-    conversationsStore.getSnapshot,
-    conversationsStore.getSnapshot,
-  );
-
-  const key = `${agentSlug}:${conversationId}`;
-  const status = snapshot.statuses[key] || 'idle';
-
-  const setStatus = useCallback(
-    (newStatus: ConversationStatus) => {
-      context.setStatus(agentSlug, conversationId, newStatus);
-    },
-    [agentSlug, conversationId, context],
-  );
-
-  return { status, setStatus };
 }
