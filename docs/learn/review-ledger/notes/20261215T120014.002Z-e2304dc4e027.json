@@ -1,0 +1,7 @@
+{
+  "revision": "942e587bbeabdae558449ac92a2b0bcb3203b839",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Compared the stored Device shape with the canonical credential locality and mint kind types. Both fields stay private in publicDevice. They convey no Project role, and the separate shared Task approval is still withdrawn with participation.","inputs":["docs/design/project-membership.md","src-server/services/ssh/paired-device-record.ts"]}
+  ]
+}

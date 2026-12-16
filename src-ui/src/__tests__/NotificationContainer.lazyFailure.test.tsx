@@ -87,8 +87,14 @@ vi.mock('../contexts/NavigationContext', () => {
 
 import { LazyNotificationContainer } from '../components/notifications/LazyNotificationContainer';
 
+import {
+  claimApprovalThreads,
+  OPEN_APPROVAL_QUEUE_EVENT,
+} from '../components/status/approvalReveal';
+
 afterEach(() => {
   cleanup();
+  notifications[0].dismissed = false;
   chunk.fail = true;
   chunk.attempts = 0;
 });
@@ -104,6 +110,54 @@ const css = [
 assertNoImportsSurvive(css);
 
 describe('a failed load of the toast stack', () => {
+  test('dismissed history leaves the stack unloaded until a notice needs it', async () => {
+    notifications[0].dismissed = true;
+    const view = render(<LazyNotificationContainer />);
+    await vi.dynamicImportSettled();
+    expect(chunk.attempts).toBe(0);
+    notifications[0].dismissed = false;
+    view.rerender(<LazyNotificationContainer />);
+    await screen.findByRole('alert');
+    expect(chunk.attempts).toBeGreaterThan(0);
+  });
+
+  test('a chat can open its claimed approval while the stack is waiting for Retry', async () => {
+    const release = claimApprovalThreads(['thread-7']);
+    const original = notifications[0];
+    notifications[0] = {
+      ...original,
+      type: 'tool-approval',
+      sessionId: 'thread-7',
+      approvalRequestId: 'req-7',
+      actions: [],
+    };
+    try {
+      render(<LazyNotificationContainer />);
+      const retry = await screen.findByRole('button', { name: 'Retry' });
+      fireEvent(window, new Event(OPEN_APPROVAL_QUEUE_EVENT));
+      chunk.fail = false;
+      fireEvent.click(retry);
+      const trigger = await screen.findByRole('button', {
+        name: '1 pending approval',
+      });
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(trigger);
+      expect(
+        screen.queryByRole('button', { name: '1 pending approval' }),
+      ).toBeNull();
+      fireEvent(window, new Event(OPEN_APPROVAL_QUEUE_EVENT));
+      expect(
+        screen
+          .getByRole('button', { name: '1 pending approval' })
+          .getAttribute('aria-expanded'),
+      ).toBe('true');
+    } finally {
+      cleanup();
+      notifications[0] = original;
+      release();
+    }
+  });
+
   test('is named for what failed, stands where the toasts stand, and Retry draws the waiting notices once', async () => {
     const view = render(<LazyNotificationContainer />);
     const alert = await screen.findByRole('alert');

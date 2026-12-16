@@ -51,7 +51,7 @@ and [connection design](../design/station-connection.md) for limits and evidence
 ### Continue a conversation on a paired Station
 
 `POST /api/environments/peers/:id/conversation-handoffs` takes
-`{idempotencyKey, conversationId, targetAgent, projectSlug?}`
+`{idempotencyKey, conversationId, targetAgent, projectSlug?, checkpointDigest?}`
 (`PeerConversationHandoffRequestV1`). Admission matches the tunnel: an owner
 Device or the operator, the preview on, never an agent. The source reads the
 conversation's text history with the caller's own authority (the lineage and
@@ -83,7 +83,17 @@ A **409** with `conversation_handoff_predecessor_busy` means the source has
 unsettled work or changed during the destination check. Wait for the turn to
 finish, then retry with the same key. This refusal cannot resolve a previous
 unconfirmed import. The destination starts a new Session on the next turn.
-No running provider process, files or credentials move.
+No running provider process, checkout or credentials move.
+
+To review a patch, send the same selection with `reviewKey` in place of
+`idempotencyKey` and omit `checkpointDigest`. With **Parallel worktree changes**
+enabled on the sender, this returns `data: { digest, patch }` for the last
+completed turn without importing anything. Review the text before sharing.
+Use that key as `idempotencyKey` and that digest as `checkpointDigest` to send.
+The receiver must advertise `conversationStationCheckpoint` and return the
+matching digest. It saves the patch as quoted context, never applying it.
+If the source changed, a retry looks up the original receipt without sending
+new text. Keep the original key and digest until the outcome is known.
 
 ## Session Goals
 
@@ -961,6 +971,32 @@ a conflicting key returns 409 with `REQUEST_KEY_CONFLICT`. `GET
 /api/knowledge/memory/proposals` is the explicit owner-authorized proposal
 query. Pending proposals do not appear in ordinary record lists or search.
 
+The operator can also post `{requestKey, draft: {topic, value}}` to
+`/api/knowledge/memory/proposals` or use `{replaces, value}` in the draft
+to correct a reviewed claim by ID. The key is 1–128 characters, topic 1–80
+and value 1–2,000. A new topic can create the private root. Success returns
+201 with `data.id`. A conflicting key, duplicate topic, stale target or
+competing correction returns 409. Approval requires a separate decision.
+
+For chat preferences, `GET /api/knowledge/memory/chat-modes` returns
+`data.modes` on supported personal hosts. With the preview on, the owner
+can read or update `/api/knowledge/memory/chats/:conversationId` with
+`GET` or `PUT`. Send `{mode}` and read `data.mode`. The values are
+`normal`, `read-only` and `temporary`. A missing route or disabled preview
+returns 404. Access to another person's chat is refused.
+
+To start a restricted chat, post the foreground message with
+`initialChatMemoryMode` set to `read-only` or `temporary` to
+`/api/orchestration/chat/with-private-memory`. Only a new, person-authored
+chat on this Station can use this path. If the request fails, never retry
+on the ordinary chat endpoint. Preserve the message key and the selection.
+
+A fresh foreground Normal chat turn can return
+`data.privateMemory: "pending-review"` after the provider accepts the message
+and Station verifies the pending proposal in the owner's queue. Only the
+host operator's explicit `Remember: topic = value` request in a direct chat
+qualifies. A replay omits the field. Review is still required.
+
 `GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
 returns the target's `{ kind, id, title }` without changing it. It does not
 calculate a cascade or expose erasure.
@@ -977,7 +1013,7 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
 - `POST /api/knowledge/memory/queue/:itemId/open` marks that the reviewer opened
   the item; its review time starts here.
 - `POST /api/knowledge/memory/queue/:itemId/decision` takes
-  `{ outcome: accept|correct|reject|hold, correctedValue?, rationale?, requestKey? }`
+  `{ outcome: accept|correct|reject|hold, correctedValue?, rationale?, requestKey?, fileAnchors? }`
   (16 KiB). The body is strict: a reviewer or `reviewerKind` field is a 400. The
   host records a Survey `ReviewDecision` with the reviewer it attested from the
   request, and returns `{ itemId, outcome, reviewerKind, promoted, reviewSeconds }`.
@@ -985,12 +1021,18 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   show; a decision by anyone else is kept as a note. Every field comes from the
   record that was kept, so a retry with the same `requestKey` returns the first
   decision whatever the retry asked for. `hold` leaves the item in the queue.
+  On confirmation or correction the owner can supply `fileAnchors` with a
+  `projectSlug` and one to four workspace-relative `paths`. Station records
+  the Project ID it can verify for that decision.
 - `GET /api/knowledge/memory/recall?q=&limit=` returns `{ entries, withheld, notes }`.
   Entries carry the Kit's display `text`, `review.label`
   (`confirmed`, `corrected`, `in-review`, `unreviewed`), `review.routing` (`not-evaluated`, `uncontested` or `routed`), the source
-  excerpt, and `replaces`, `replacedBy` and `conflictsWith`.
+  excerpt, and `replaces`, `replacedBy` and `conflictsWith`. A current reviewed
+  claim eligible for an owner correction has `canCorrect: true`.
 - `GET /api/knowledge/memory/brief[?includeUnreviewed=1]` returns the
-  brief new chats get (`text` is `null` when nothing qualifies; at most 6,144 bytes).
+  owner's brief for inspection (`text` is `null` when nothing qualifies,
+  at most 6,144 bytes). An automatic first turn uses confirmed entries only.
+  It also filters Project memories to the Session’s verified Project ID.
 - `GET /api/knowledge/memory/measurement` returns `station.memory-measurement/1`:
   figures for the whole root, `runs` with one entry per distillation run,
   and `lineages` with one row per change, each naming its run.
@@ -1413,14 +1455,14 @@ revision and current transport/account authority are checked again before
 effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
-Account-bound Devices cannot settle `/room/batches` or reach room attachments,
-memory, review or agent-request leaves in this slice; the discovery response
-does not advertise document writing for them. Member-started agent turns are
-not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation and adds a [publication review](#review-a-task-audience-before-publishing).
-Room permissions stay the same. These are personal runtime routes;
-local route and fixture-render evidence does not establish hosted or real
-two-person/device acceptance.
+Account-bound Devices cannot settle `/room/batches` or reach attachments,
+memory, personal review or personal agent requests. Discovery omits document writing.
+[Shared Task agent requests](#shared-task-agent-requests) use a separate
+preview, publication check and execute permission. General member history
+and live history updates exclude these answers. The default-off
+`task-collaboration` preview changes member presentation and adds a
+[publication review](#review-a-task-audience-before-publishing).
+Room permissions stay the same. Hosted and human acceptance remain open.
 
 ### Shared Task updates
 
@@ -1559,8 +1601,13 @@ routes, so an agent's request is refused (`403`,
   `provenance.agent` of `station-task-learning`, which is reserved.
 
 A destination must match both the Project slug and its durable ID. Reattach
-an unbound legacy store before promoting into it. Station checks the selected
-registration again before writing on file-backed hosts.
+an unbound legacy store before promoting into it. If the selected store
+includes `registrationId`, send it as `expectedRegistrationId` with the
+promotion. A disconnected or replaced registration or a pending write to a
+different store returns `409 task_learning_store_changed`. Refresh the list
+and confirm the destination again. Older clients can omit this field and
+retain the original pending write behavior. File-backed hosts hold the
+registration through the write.
 
 Promotion does not rebuild the embedding index. Run
 `POST /api/knowledge/index/rebuild` to include the record in semantic search.
@@ -1756,14 +1803,52 @@ sequence. Clients supply no writer identity.
 Version 4 adds durable Project-wide writer fences. The optional
 [personal mirror](../guides/home-transfer-controller.md#mirror-a-project-room)
 requires separate operator enrollment on both Stations and Station Fleet.
+
+With no manual mirror, use the operator credential or the desktop's current
+local grant on each personal POSIX host. `GET /api/home-authority/project-rooms/setup/:slug/:projectId`
+returns available paired Stations or the current setup phase. POST to the same
+path using the local Project ID on that host.
+
+| Where | Body | Result |
+| --- | --- | --- |
+| Empty standby | `{"kind":"allow","deviceId":"…"}` | Reserve for the selected source for five minutes |
+| Empty standby | `{"kind":"cancel"}` | Release a pending approval |
+| Source | `{"kind":"check","peerId":"…"}` | Verify the partner and get an expiring review ticket |
+| Source | `{"kind":"start","ticket":"…"}` | Start background copying, leaving writes local |
+| Source | `{"kind":"move","ticket":"…"}` | Verify the latest copy, seal the source and open only the destination |
+
+Use the current `moveTicket` from a `ready` or `behind` source after explicit
+confirmation. The initial check ticket cannot authorize a move. `version` and
+`updatedAt` describe the last confirmed copy. An interrupted copy can be
+stale. After an uncertain move, read the state again. The source reports
+`moving` until activation is acknowledged and `moved` afterward. The destination
+reports `active` when writable. A passive copy cannot promote on timeout.
+
+For a 409, check `room_standby_files` (linked files), `room_standby_capacity`
+(snapshot over 1 MiB) or `room_standby_conflict` (check pending Agent requests).
+Otherwise read the setup again. A refused or unsupported read
+can return 403 or 404. Setup never returns a credential or the mirror key.
+The paired `standby` and `mirror` exchanges are private server protocols.
+
 `GET /api/home-authority/project-rooms/status` returns the operator's local
 `slug`, `role`, `phase`, mirror `version`, `updatedAt` (Unix milliseconds or
-null) and `lastAttemptFailed`. The paired mirror POST is a private replication
+null) and `lastAttemptFailed`. A background copy adds `manualMove: true`.
+The paired mirror POST is a private replication
 protocol. Clients continue using the normal room routes. An unconfirmed send
 can have committed on the source. Check status before retrying it and never
 repost it as a new message on another Station without checking history.
+With a third Station, the mirror reports `witnessed: true` and the source
+also reports `standbyVersion` (null until known). The witness reports only
+`role: "witness"`, phase, version and update time. Authenticated Project room
+discovery with `?continuity=1` can return a takeover hint. A following client
+verifies the active copy through its own saved Device connection.
+
 The [Task room replica](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
-has separate approvals and never grants a writer.
+reserves an empty target before sealing the source. Both copies stay sealed
+after replication. Only a separate target approval and controller
+`POST /api/home-authority/transfers/:operationId/activate` can open the
+verified copy for edits. Retry the same operation after a lost response.
+The stored activation receipt protects edits made after the first success.
 
 Reads, discussion, note editing and execution require their distinct current
 Project actions plus transport permission. Agent requests also require current
@@ -2020,6 +2105,45 @@ The sync response includes `contextSync`. On group GET and list requests,
 pass `includeContextSync=1` to inspect a receipt. Older clients can continue
 reading the original group view. A receipt identifies observed completion
 and does not grant native, portable, or financial authority.
+
+## Shared Task agent requests
+
+The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
+uses a personal host. Append each path below to `/api/tasks/:taskId/room`
+and supply exactly one `share` query parameter with the current publication
+UUID. Each call needs a direct local account, its participating browser
+(`orchestration:operate`) and current Project execute access. The response
+is never cached. A disabled preview returns 404 with
+`feature_preview_disabled`. Missing access or a changed publication can
+also return 404. A failed response cannot establish a command's outcome.
+
+| Method | Path | Result or input |
+| --- | --- | --- |
+| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs, exact local model IDs and the current Brief snapshot. |
+| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` as JSON. Keep its operation ID and selected context for reconciliation. |
+| GET | `/agent-requests/shared` | Request records for this requester, original sign-in, browser grant and membership revision. |
+| DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
+| GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
+| GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
+| GET | `/agent-decisions/shared` | With Task review enabled, return `canApprove` and the accepted references, approvers and timestamps for this share. |
+| POST | `/agent-decisions/shared` | Send only `expectedActorId` and the exact published `reference`. Requires Project approve permission as well as execute. |
+
+A decision accepts one answer per shared conversation. The host verifies the
+published bytes and rejects an older answer or an unsettled successor.
+An identical retry while that answer is current returns the original receipt.
+A conflicting decision, lost permission or disabled review returns 404.
+Read the decisions again after a lost acknowledgement. Acceptance starts no
+run, grants no tool permission and leaves Task status unchanged.
+
+A POST can return `not-sent` for a new request when the selected context
+no longer matches (`context`) or the request exceeds the journal limits
+(`capacity`). Check the actor, Project, Task, creation time, operation ID
+and input digest before treating that reply as proof of non-acceptance.
+An exact retry of an accepted request uses its original snapshot even if
+the Brief has since changed.
+
+See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
+and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 
 ## Personal Task room agent requests
 
@@ -3432,7 +3556,9 @@ entries returns 413 `custom_appearance_library_full`. Current total storage is
 `CustomAppearance.visual` optionally contains `background` (`dataUrl`,
 `size: cover|contain|tile`, `position: center|top|bottom|left|right`, `dim: 0..1`),
 `panelOpacity: 0.5..1`, `radius: 0..24` pixels and `fontSize: 12..20` pixels.
-Backgrounds must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
+Instead of `background`, `landscape: 0.05..1` sets the strength of the built-in
+river valley. Supplying both fields is invalid. Omit both for a plain background.
+Uploaded images must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
 URLs and SVG uploads are refused. Raster file bytes after base64 decoding are
 limited to 1 MiB, with at most 4,096 pixels per side and 16 million pixels;
 animated raster headers are refused. Portable theme packs are limited to
@@ -5071,11 +5197,16 @@ statement or complete provider-wide usage. See [measurement coverage](../guides/
 ### Read Usage Receipts and Rollups
 
 `GET /api/analytics/usage-rollup` reads authorized canonical observations, with
-an exact 7-, 14-, or 30-day Station-observation window. `days` defaults to 14;
+an exact 7-, 14-, or 30-day Station-observation window. The window includes
+both dates in UTC. `days` defaults to 14 and
 `from` and `to` can supply the exact window. `groupBy` accepts `provider`,
 `model`, `station`, `conversation`, `task`, `project`, `day`, `connection`, or
-`modelConnection`. `pageSize` accepts 1–100;
-`cursor` advances the receipt drilldown without changing the aggregate.
+`modelConnection`. `pageSize` accepts 1–100.
+The cursor advances the receipt drilldown without changing the aggregate.
+Pass the opaque `nextCursor` as `cursor` with the same filters and dates until
+the response omits it. A page can be short or empty while a Station still has
+observations to check. Use `drilldown=0` to skip the receipt page and return
+totals and coverage without a continuation.
 `localOnly=1` excludes configured peer Stations. The normal response is
 `{success: true, data: {window, rows, coverage, receipts, nextCursor?}}`.
 
@@ -7278,6 +7409,10 @@ Skills after a successful removal.
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
 
+A manifest can supply `tags` (up to 32 strings of 100 characters each).
+The `example` tag lets Discover separate tutorials from other apps. Listing
+and installing an item through the API are independent of this filter.
+
 A listing may carry a publisher's optional [`showcase`](../guides/plugins.md#kontour-ai)
 with a base64 WebP cover, alternative text, walkthrough steps and setup
 instructions. Discover can display it without fetching the package.
@@ -8349,6 +8484,17 @@ body also accepts `schema`, `model`, `structureModel`, and `system`. Model
 selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
+
+With [Visual assistance](../guides/visual-assistance.md) enabled, a nonblank
+`prompt` can include `visual` alongside it. Set `visual.mode` to `ask` or
+`guide` and `visual.frames` to one through four JPEG data URLs in time order
+(`data:image/jpeg;base64,` prefix, at most 700,000 characters each).
+The [route](../../src-server/routes/agents/invoke.ts) requires Station Agent
+access and uses only the configured invoke or default model, one step and
+no tools. Omit schema, tools, model selectors, system and maxSteps. A disabled
+preview returns 404 with `code: "feature_preview_disabled"`. Guide may end
+the response with `POINT x y` in percentages from the last image's top left.
+A point is advisory. Draft uses chat attachment intake separately.
 
 Without a schema, the JSON response carries text, usage, step count, and a
 `runId`. With a schema, a second, tool-free Agent formats the first result using

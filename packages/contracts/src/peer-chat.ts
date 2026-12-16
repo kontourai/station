@@ -152,6 +152,9 @@ export const PAIRED_STATION_REQUIRED_CODE = 'paired_station_required';
  * remains, so a new request (a new key) is safe.
  */
 export const CONVERSATION_IMPORT_DELETED_CODE = 'conversation_import_deleted';
+/** The receiver found no prior import when the reviewed source had changed. */
+export const CONVERSATION_CHECKPOINT_MISSING_CODE =
+  'conversation_checkpoint_missing';
 export const PEER_CONVERSATION_HANDOFF_MAX_MESSAGES = 400;
 /**
  * Bytes of carried message text AS JSON-ENCODED on the wire (escapes such as
@@ -175,6 +178,13 @@ export interface PeerConversationHandoffRequestV1 {
   targetAgent: string;
   /** A Project of the paired Station, chosen from its own list. */
   projectSlug?: string;
+  /** Exact reviewed source, peer and patch. Omit for the ordinary text copy. */
+  checkpointDigest?: string;
+}
+
+export interface PeerHandoffCheckpointV1 {
+  digest: string;
+  patch: string;
 }
 
 export interface ConversationImportMessageV1 {
@@ -203,6 +213,8 @@ export interface ConversationImportRequestV1 {
     agent: string;
   };
   projectSlug?: string;
+  /** Included only with explicit approval. Never applied to the receiver's files. */
+  checkpoint?: PeerHandoffCheckpointV1 & { revision: string };
   messages: ConversationImportMessageV1[];
   /** Older text messages the source left out to stay inside the bounds. */
   omittedMessages: number;
@@ -224,6 +236,7 @@ export interface PeerConversationHandoffReceiptV1 {
   carriedMessages: number;
   omittedMessages: number;
   nonTextMessages: number;
+  checkpointDigest?: string;
   /** The receiver already held this key's conversation. */
   idempotent: boolean;
 }
@@ -244,6 +257,9 @@ export function parsePeerConversationHandoffReceipt(
     !count(body.carriedMessages) ||
     !count(body.omittedMessages) ||
     !count(body.nonTextMessages) ||
+    (body.checkpointDigest !== undefined &&
+      (typeof body.checkpointDigest !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(body.checkpointDigest))) ||
     typeof body.idempotent !== 'boolean'
   )
     return null;
@@ -254,6 +270,9 @@ export function parsePeerConversationHandoffReceipt(
     carriedMessages: body.carriedMessages,
     omittedMessages: body.omittedMessages,
     nonTextMessages: body.nonTextMessages,
+    ...(body.checkpointDigest
+      ? { checkpointDigest: body.checkpointDigest }
+      : {}),
     idempotent: body.idempotent,
   };
 }

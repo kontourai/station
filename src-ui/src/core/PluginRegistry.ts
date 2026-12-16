@@ -144,6 +144,13 @@ export interface PluginBundleExports {
   ) => PluginDisposer | undefined;
 }
 
+declare global {
+  interface Window {
+    __station_ai_plugins?: Record<string, PluginBundleExports>;
+    __station_ai_plugin_drafts?: Record<string, PluginBundleExports>;
+  }
+}
+
 interface RegisteredPluginLayout {
   readonly component: LayoutComponent;
   readonly owner: PluginLayoutOwner;
@@ -168,7 +175,7 @@ export interface PluginLayoutOwner {
 }
 
 /** The sole authority predicate for mounting and isolated byte transfer. */
-export function authorizesPluginLayout(
+function authorizesPluginLayout(
   owner: PluginLayoutOwner,
   generation: number,
   contribution: LayoutCatalogContribution | undefined,
@@ -212,9 +219,7 @@ function isSameOriginBundleUrl(url: string): boolean {
  * every read here is paired with the admission check in `loadPlugin`.
  */
 function readBundleRegistration(name: string): PluginBundleExports | undefined {
-  return (window as any).__station_ai_plugins?.[name] as
-    | PluginBundleExports
-    | undefined;
+  return window.__station_ai_plugins?.[name];
 }
 
 interface BundleNodeMarker {
@@ -244,9 +249,7 @@ export interface PluginDraftBundle {
 function readDraftRegistration(
   registrationKey: string,
 ): PluginBundleExports | undefined {
-  return (window as any).__station_ai_plugin_drafts?.[registrationKey] as
-    | PluginBundleExports
-    | undefined;
+  return window.__station_ai_plugin_drafts?.[registrationKey];
 }
 
 /**
@@ -255,9 +258,7 @@ function readDraftRegistration(
  * revision's.
  */
 function unloadDraftBundle(registrationKey: string): void {
-  const drafts = (window as any).__station_ai_plugin_drafts as
-    | Record<string, unknown>
-    | undefined;
+  const drafts = window.__station_ai_plugin_drafts;
   if (drafts) delete drafts[registrationKey];
   document.querySelectorAll(`[${DRAFT_NODE_ATTRIBUTE}]`).forEach((node) => {
     if (node.getAttribute(DRAFT_NODE_ATTRIBUTE) === registrationKey)
@@ -778,9 +779,10 @@ export class PluginRegistry {
     await ensurePluginSharedRuntimeReady();
     if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration))
       return undefined;
-    if (!(window as any).require) {
-      const shared = (window as any).__station_ai_shared || {};
-      (window as any).require = (m: string) => {
+    const host: Window & { require?: (name: string) => unknown } = window;
+    if (!host.require) {
+      const shared = host.__station_ai_shared ?? {};
+      host.require = (m: string) => {
         // Alias old package names
         if (shared[m]) return shared[m];
         if (m.startsWith('react')) return shared.react;
@@ -1095,7 +1097,7 @@ export class PluginRegistry {
     // (archive#4302), so the property is enforced at admission in
     // `loadPlugin`, which requires each pass to observe its own registration
     // rather than trusting whatever the window holds.
-    delete (window as any).__station_ai_plugins;
+    delete window.__station_ai_plugins;
     const loadState = await this.initialize();
     if (!this.admitsBundles()) {
       this.setLoadStatus('paused');

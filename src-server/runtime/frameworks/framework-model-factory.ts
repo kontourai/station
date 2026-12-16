@@ -132,6 +132,20 @@ export function buildAiSdkLanguageModel(
     'provider',
   );
 }
+
+/** One isolated, default-local client. Shared requests cannot inherit a
+ * personal connection's credentials, cache affinity, defaults or failover. */
+export function createSharedOllamaModel(
+  modelId: string,
+  guardedFetch: typeof fetch,
+): LanguageModelV3 {
+  return buildRawAiSdkLanguageModel({
+    type: 'ollama',
+    modelId,
+    fetch: guardedFetch,
+  });
+}
+
 function buildRawAiSdkLanguageModel(opts: AiSdkModelOptions): LanguageModelV3 {
   const apiKey = cleanString(opts.apiKey);
   const baseUrl = cleanString(opts.baseUrl);

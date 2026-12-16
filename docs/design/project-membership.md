@@ -194,8 +194,12 @@ composes the current account-bound Device and Project membership with the exact
 Task incarnation, share and portable Project identity. `view` admits discovery,
 history, document and presence reads; `discuss` admits messages; `edit` admits
 edit planning. The account-bound route inventory does not admit batch settlement,
-attachments, Task memory, review or agent requests in this slice. The member's
-revision is captured and rechecked, including on delivery. The service notifies
+attachments, Task memory, review or personal agent requests. The
+[Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
+has separate, publication-bound routes requiring `execute` and a participating
+browser. With **Task review** enabled, readers of those answers can also
+inspect decisions. Accepting one requires the current member’s `approve`
+permission in addition to `execute`. The member's revision is captured and rechecked, including on delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
 notifications are not durable across a process failure. A stream whose captured
@@ -209,9 +213,10 @@ route tests exercise two principals. Independent human use remains unverified.
 requires `execute`, the Agent's audience and an explicit model-only policy.
 It compares the current publication, member revision and account before and
 after loading the Agent. It accepts only a named, enabled Ollama connection
-with default local settings and an exact model on the allowlist. A digest
-compares saved settings, but cannot detect a revoke followed by restoration
-of identical settings. A local URL alone cannot establish where a model runs.
+with default local settings and an exact model on the allowlist. The EventStore
+tracks Agent and provider generations across Station writes. Restoring
+identical settings through Station still invalidates the original grant.
+Offline file replacements outside Station are outside that guarantee. A local URL alone cannot establish where a model runs.
 
 For direct browser sign-in, the
 [authentication owner](../../src-server/services/identity/deployment-authentication-service.ts)
@@ -221,13 +226,30 @@ the live provider. A new login by the same person cannot replace the original.
 Browser and native application continuations have another revocable grant
 that this reference cannot verify. Both remain unsupported for shared work.
 
-The [configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
+The private [standing check](../../src-server/services/identity/shared-task-standing.ts)
+pairs that session with the approved Device on the same request. Both
+must name the same local account. The [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
+checks account status and effective Device access again on recovery.
+
+| What changed | Can earlier work continue past this check? |
+| --- | --- |
+| Restart with the original session and Device | Yes, while both remain current |
+| New sign-in or replacement Device | No |
+| Removed and restored `orchestration:read` or `orchestration:operate` | No. Removing either retires the original grant ID |
+| Personal token, relay alias or missing account directory | No |
+
+The first capture stores a random grant ID in the private
+[Device record](../../src-server/services/ssh/paired-device-record.ts).
+Ordinary pairing writes no such ID. The reference contains no bearer
+credential and grants no Project or model access.
+
+The [local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+reopen both stores and check the original approval. The
+[configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
 exercise a session revoked during the Agent read. The
-[local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
-reopen the account database and recheck the reference. No shared request
-route stores the reference or calls this check. Execution still needs the
-original Device grant, durable configuration checks, a verified model and
-confinement at dispatch.
+[shared requester](../../src-server/services/projects/task-room-shared-service.ts)
+retains the reference in its private journal. The inbox checks the original
+grant again before model dispatch and answer publication.
 
 Private Sessions remain private by default. New Project work must explicitly
 record whether it is Project-shared. Sharing existing work requires a review

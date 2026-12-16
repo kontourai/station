@@ -1,0 +1,29 @@
+{
+  "revision": "1e3ee3a12caf8bf029a4f9b8c8535b0451ae6731",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed request binding and its readers. The server keeps the approving credential and its issuance kind on the request to recheck desktop custody during room setup. Same-host browser sessions retain local read access only for this distinction. Owner standing, native consent, agent smoke admission, pairing scopes and connection settings are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed request binding and its readers. The server keeps the approving credential and its issuance kind on the request to recheck desktop custody during room setup. Same-host browser sessions retain local read access only for this distinction. Owner standing, native consent, agent smoke admission, pairing scopes and connection settings are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed request binding and its readers. The server keeps the approving credential and its issuance kind on the request to recheck desktop custody during room setup. Same-host browser sessions retain local read access only for this distinction. Owner standing, native consent, agent smoke admission, pairing scopes and connection settings are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed request binding and its readers. The server keeps the approving credential and its issuance kind on the request to recheck desktop custody during room setup. Same-host browser sessions retain local read access only for this distinction. Owner standing, native consent, agent smoke admission, pairing scopes and connection settings are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed request binding and its readers. The server keeps the approving credential and its issuance kind on the request to recheck desktop custody during room setup. Same-host browser sessions retain local read access only for this distinction. Owner standing, native consent, agent smoke admission, pairing scopes and connection settings are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed request binding and its readers. The server keeps the approving credential and its issuance kind on the request to recheck desktop custody during room setup. Same-host browser sessions retain local read access only for this distinction. Owner standing, native consent, agent smoke admission, pairing scopes and connection settings are unchanged.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Traced room setup through the destination check and installation. Each host still requires its operator credential or the current desktop with access:manage. The shared security check rejects a revoked or replaced credential. Approval timing, API responses and the existing home:transfer pairing are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced room setup through the destination check and installation. Each host still requires its operator credential or the current desktop with access:manage. The shared security check rejects a revoked or replaced credential. Approval timing, API responses and the existing home:transfer pairing are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced room setup through the destination check and installation. Each host still requires its operator credential or the current desktop with access:manage. The shared security check rejects a revoked or replaced credential. Approval timing, API responses and the existing home:transfer pairing are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the authenticated two-host fixture. It pauses the destination check, revokes the source desktop and expects a conflict before either host installs a copy. This exercises the documented current-operator requirement without changing setup steps.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the authenticated two-host fixture. It pauses the destination check, revokes the source desktop and expects a conflict before either host installs a copy. This exercises the documented current-operator requirement without changing setup steps.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the authenticated two-host fixture. It pauses the destination check, revokes the source desktop and expects a conflict before either host installs a copy. This exercises the documented current-operator requirement without changing setup steps.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]}
+  ]
+}

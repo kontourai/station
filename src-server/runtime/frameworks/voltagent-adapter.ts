@@ -764,6 +764,41 @@ class VoltAgentWrapper implements IAgent {
     return (this.inner as any).getToolsForApi?.() ?? this.getTools();
   }
 
+  async generateVisualAnswer(
+    prompt: string,
+    frames: string[],
+    {
+      signal,
+      ...options
+    }: { conversationId: string; userId: string; signal: AbortSignal },
+  ): Promise<IGenerateResult> {
+    const message: UIMessage = {
+      id: randomUUID(),
+      role: 'user',
+      parts: [
+        ...frames.map((url) => ({
+          type: 'file' as const,
+          mediaType: 'image/jpeg',
+          url,
+        })),
+        { type: 'text', text: prompt },
+      ],
+    };
+    const result = await this.inner.generateText([message], {
+      ...options,
+      abortSignal: signal,
+    });
+    return {
+      text: result.text,
+      steps: result.steps,
+      usage: result.usage && {
+        promptTokens: result.usage.inputTokens,
+        completionTokens: result.usage.outputTokens,
+        totalTokens: result.usage.totalTokens,
+      },
+    };
+  }
+
   async generateText(prompt: string, options?: any): Promise<IGenerateResult> {
     const { signal, ...invokeOptions } = options ?? {};
     const result = await this.inner.generateText(prompt, {

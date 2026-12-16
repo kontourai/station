@@ -426,6 +426,21 @@ export class StandingAgentsService {
     );
   }
 
+  private findLocalHomeByConversation(conversationId: string) {
+    return Object.values(this.store.read()).find(
+      (row) =>
+        row.host.kind === 'local' && row.home.conversationId === conversationId,
+    );
+  }
+
+  /** A paused binding still has a shared audience. A home without a
+   * verified Project has no registered sources to share. */
+  channelKnowledgeScope(conversationId: string) {
+    const home = this.findLocalHomeByConversation(conversationId);
+    if (home?.reachFrom?.length)
+      return { projectId: home.homeProjectId ?? null };
+  }
+
   channelAdmission(
     conversationId: string,
     channel: StandingAgentChannelRef,
@@ -435,10 +450,7 @@ export class StandingAgentsService {
     | { kind: 'ordinary' }
     | { kind: 'refused' }
     | { kind: 'allowed'; agentId: string } {
-    const agent = Object.values(this.store.read()).find(
-      (row) =>
-        row.host.kind === 'local' && row.home.conversationId === conversationId,
-    );
+    const agent = this.findLocalHomeByConversation(conversationId);
     if (!agent)
       return expectedAgentId || conversationId.startsWith('standing-agent:')
         ? { kind: 'refused' }

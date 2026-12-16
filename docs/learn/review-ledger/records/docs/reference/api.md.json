@@ -532,6 +532,12 @@
 
     "src-server/routes/projects/project-room-routes.ts",
 
+    "src-server/runtime/routes/project-room-setup.ts",
+
+    "src-server/runtime/routes/__tests__/project-room-setup.test.ts",
+
+    "src-server/runtime/routes/project-room-copy-runtime.ts",
+
     "src-ui/src/views/project-page/ProjectRoom.tsx",
 
     "src-ui/src/lib/project-onboarding-recovery.ts",
@@ -697,6 +703,10 @@
     "src-server/routes/projects/__tests__/project-shared-tasks.routes.test.ts",
 
     "src-server/services/infra/station-storage.ts",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-server/services/orchestration/project-task-room-runtime.ts",
 
     "src-server/routes/orchestration/github-issue-import.ts",
 

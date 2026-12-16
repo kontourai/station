@@ -39,7 +39,7 @@ import {
 import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
 import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
-import { SplitPaneCompanion } from '../components/SplitPaneLayout';
+import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
@@ -199,8 +199,12 @@ export function ProjectTaskRoomConversation({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const openRun = async (sessionId: string) => {
+    if (!scope?.isCurrent()) return;
     setNotice('');
-    if (!(await openChatsStore.openConversation(sessionId)))
+    if (
+      !(await openChatsStore.openConversation(sessionId, scope.isCurrent)) &&
+      scope.isCurrent()
+    )
       setNotice(
         'This run could not be opened. Try again when the chat dock is ready.',
       );
@@ -526,6 +530,9 @@ export function ProjectTaskRoomConversation({
               projectSlug={projectSlug}
               agentId={agentId}
               startedBy={record.startedBy?.label}
+              onViewWork={
+                execution && (() => void openRun(execution.sessionId))
+              }
             />
           ) : undefined,
       },

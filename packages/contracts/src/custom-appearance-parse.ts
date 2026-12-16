@@ -40,6 +40,8 @@ export interface CustomAppearanceVisual {
     position: 'center' | 'top' | 'bottom' | 'left' | 'right';
     dim: number;
   };
+  /** Intensity of the built-in river valley. Mutually exclusive with a raster. */
+  landscape?: number;
   panelOpacity?: number;
   radius?: number;
   fontSize?: number;
@@ -695,9 +697,18 @@ function parseVisual(
   }
   const visual: CustomAppearanceVisual = {};
   for (const key of Object.keys(input))
-    if (!['background', 'panelOpacity', 'radius', 'fontSize'].includes(key))
+    if (
+      ![
+        'background',
+        'landscape',
+        'panelOpacity',
+        'radius',
+        'fontSize',
+      ].includes(key)
+    )
       shape(`Unknown visual field ${key.slice(0, 40)}.`);
   for (const [key, min, max] of [
+    ['landscape', 0.05, 1],
     ['panelOpacity', 0.5, 1],
     ['radius', 0, 24],
     ['fontSize', 12, 20],
@@ -714,6 +725,8 @@ function parseVisual(
     else visual[key] = value;
   }
   if (input.background !== undefined) {
+    if (input.landscape !== undefined)
+      shape('Choose either a landscape or a background image.');
     const raw = input.background;
     if (!isPlainObject(raw)) shape('visual.background is an object.');
     else {

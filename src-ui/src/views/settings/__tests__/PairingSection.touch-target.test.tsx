@@ -34,9 +34,6 @@ vi.mock('../../../contexts/NavigationContext', () => ({
 vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile: false, isTauri: false }),
 }));
-vi.mock('../LanDiscoveryControl', () => ({
-  LanDiscoveryControl: () => null,
-}));
 vi.mock('../OwnAccessTokensPanel', () => ({
   OwnAccessTokensPanel: () => null,
 }));

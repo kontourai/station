@@ -80,6 +80,7 @@ export type StartChatArguments = [
   approvalMode?: ApprovalMode,
   autopilot?: import('../../lib/newChatIntent').StartAutopilot,
   workspaceMode?: WorkspaceIsolationMode,
+  initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode,
 ];
 
 export function readStartChatSelection([
@@ -104,6 +105,7 @@ export function readStartChatSelection([
   approvalMode,
   autopilot,
   workspaceMode,
+  initialChatMemoryMode,
 ]: StartChatArguments) {
   return {
     agent,
@@ -126,8 +128,12 @@ export function readStartChatSelection([
     ambientContext,
     workspaceMode,
     permissions:
-      approvalMode || autopilot
-        ? { queuedApprovalMode: approvalMode, startAutopilot: autopilot }
+      approvalMode || autopilot || initialChatMemoryMode
+        ? {
+            queuedApprovalMode: approvalMode,
+            startAutopilot: autopilot,
+            ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
+          }
         : undefined,
   };
 }

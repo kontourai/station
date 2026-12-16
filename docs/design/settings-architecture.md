@@ -71,7 +71,7 @@ retain their normal ownership and upgrade behavior. See
 ## Settings presentation
 
 The current [topic navigation](../../src-ui/src/views/settings/settings-pages.ts)
-keeps General, Appearance, Chat, Notifications & voice, Keyboard shortcuts,
+keeps General, Appearance, Chat and voice, Notifications, Keyboard shortcuts,
 Devices, Privacy & sharing, Your knowledge, and Advanced in one Settings surface.
 Storage scope remains separate from those topics.
 
@@ -139,20 +139,21 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Answer width** offers Comfortable, Wide (default)
-and Full width. It changes assistant answers only; phone answers use the
-available width. The shared device-setting key `chatAnswerWidth` supplies the
-legacy/default value and participates in account preferences.
+**Appearance → Display → Answer width** offers Narrow, Wide (default)
+and Full. Narrow retains the stored value `comfortable`. This preference
+changes assistant answers only. Phone answers use the available width.
+The shared device-setting key `chatAnswerWidth` supplies the legacy/default
+value and participates in account preferences.
 
-**Appearance → Display** offers Density (Comfortable, the 13px
-default, or Compact, a 12.5px body with the 12px meta size and tighter control
-spacing) and Motion (System, the default,
-or Reduced). The device-setting keys `density` and `motion` are account
+**Display** also offers Mode, Density (Comfortable by default or Compact
+for smaller text and tighter spacing) and Motion (System by default or
+Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
-and Code font. Unlike Density, the device-setting keys `textSize`,
+and Code font. Settings → Appearance offers the same Text size control
+directly, including in search results. Unlike Density, the device-setting keys `textSize`,
 `interfaceFont` and `codeFont` have `scope: 'device'`: they are not account
 preferences, are never written to a Station, and are read at first paint from
 the device envelope itself rather than the appearance cache. A font installed
@@ -389,7 +390,7 @@ template variables when building those prompts. External engines use the
 authored Agent prompt through their own delivery channel.
 
 ### S3. Device — this browser/client
-Theme, accent color, chat font size, voice STT/TTS providers, feature toggles
+Theme, accent color, chat font size, voice STT/TTS providers, system voice and playback speed, feature toggles
 (voice pill, TTS readback, mobile pairing, push), dock/layout geometry, chat
 display prefs (show reasoning, show tool details, auto-hide), known-environments
 registry, saved connections. Today: ~25 ad-hoc localStorage keys. Target: **one
@@ -428,8 +429,8 @@ mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
 
-The Settings rail now contains nine topics: General, Appearance, Chat,
-Notifications & voice, Keyboard shortcuts, Devices, Privacy & sharing,
+The Settings rail now contains nine topics: General, Appearance, Chat and voice,
+Notifications, Keyboard shortcuts, Devices, Privacy & sharing,
 Your knowledge, and Advanced. General is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
 existing sections without changing their row identities or persistence scopes.

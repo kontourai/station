@@ -1,0 +1,149 @@
+{
+  "revision": "8e18b130c436cb32cbd2f6f7fc6384b4ce3d2603",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the API, connections and SDK receipt descriptions against peer validation, source cursors and aggregate-only reads. The API now explains partial pages. The transfer still excludes local connection identities and preserves coverage and separate cost units.","inputs":["docs/reference/api.md","src-server/analytics/usage-rollup-service.ts"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked profile selection, recovery and Agent configuration. Neither deleted helper had a caller. Default removal, endpoint normalization and credential ownership remain with the existing store operations.","inputs":["packages/cli/src/commands/profile-store.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked profile selection, recovery and Agent configuration. Neither deleted helper had a caller. Default removal, endpoint normalization and credential ownership remain with the existing store operations.","inputs":["packages/cli/src/commands/profile-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked profile selection, recovery and Agent configuration. Neither deleted helper had a caller. Default removal, endpoint normalization and credential ownership remain with the existing store operations.","inputs":["packages/cli/src/commands/profile-store.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked profile selection, recovery and Agent configuration. Neither deleted helper had a caller. Default removal, endpoint normalization and credential ownership remain with the existing store operations.","inputs":["packages/cli/src/commands/profile-store.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked profile selection, recovery and Agent configuration. Neither deleted helper had a caller. Default removal, endpoint normalization and credential ownership remain with the existing store operations.","inputs":["packages/cli/src/commands/profile-store.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked profile selection, recovery and Agent configuration. Neither deleted helper had a caller. Default removal, endpoint normalization and credential ownership remain with the existing store operations.","inputs":["packages/cli/src/commands/profile-store.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK inventory fetch and query exports. The stale rollout comments were removed. Request scope, paging parameters and return types are unchanged.","inputs":["packages/sdk/src/query-domains/chatRuntimeConversations.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked CLI triage, tool policy and desktop error handling against the shared text sanitizer. Nested JSON, incomplete strings and URL userinfo use the existing marker and preserve the documented distinction between redaction and URL removal.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked CLI triage, tool policy and desktop error handling against the shared text sanitizer. Nested JSON, incomplete strings and URL userinfo use the existing marker and preserve the documented distinction between redaction and URL removal.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked CLI triage, tool policy and desktop error handling against the shared text sanitizer. Nested JSON, incomplete strings and URL userinfo use the existing marker and preserve the documented distinction between redaction and URL removal.","inputs":["packages/shared/src/redaction.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked Station observation windows, cumulative replacements, Agent attribution and cost buckets. Day grouping uses UTC instants, missing attribution stays distinct from a literal id and private label order stays out of receipts.","inputs":["packages/shared/src/usage-rollup.ts"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked toolchain identity and dependency evidence. Removing the unused cache reset leaves package manager detection, runtime identity and receipt reuse rules intact.","inputs":["scripts/lib/test-reliability.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked toolchain identity and dependency evidence. Removing the unused cache reset leaves package manager detection, runtime identity and receipt reuse rules intact.","inputs":["scripts/lib/test-reliability.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked toolchain identity and dependency evidence. Removing the unused cache reset leaves package manager detection, runtime identity and receipt reuse rules intact.","inputs":["scripts/lib/test-reliability.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked verification output masking against the complete-text and truncated capture boundaries. Compound assignments and a cut inside a backslash escape are masked without changing digest or truncation rules.","inputs":["scripts/lib/verification-redaction.mjs"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the added framed notification case alongside the captured per-answer usage replay. The test checks stream integrity without changing which Muse observations support cost or token claims.","inputs":["src-server/providers/__tests__/muse-serve-adapter.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the exec frame limit and terminal handling against the engine contract. Complete and partial records share the same cap and a final unterminated record still flushes on exit.","inputs":["src-server/providers/adapters/muse-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the native fork effect owner against the new verification test. Commit checks sealed event ids without replaying either transcript, and the separate state and authority checks remain.","inputs":["src-server/services/orchestration/__tests__/conversation-native-fork-effect.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the fork commit lookup, live MCP result and argument paths, retention reads, Project activity selectors and ledger ownership. Exact event checks retain thread binding and payload comparisons. No schema, write transaction, evidence resolution or retention policy changed.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/conversation-state.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed room history scope, grants, cursor bounds, canonical key ordering and home transfer. Validation uses the same own-key and frozen-grant checks and the same sequence constraints. Storage, channel authority, admission and package ownership are unchanged.","inputs":["src-server/services/orchestration/project-task-room-history.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Basis descriptor read and SDK answer identity. The bounded pass keeps the last start and completion and rejects mismatched or canceled turns without materializing transcript payloads.","inputs":["src-server/services/orchestration/session-query-module.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Basis descriptor read and SDK answer identity. The bounded pass keeps the last start and completion and rejects mismatched or canceled turns without materializing transcript payloads.","inputs":["src-server/services/orchestration/session-query-module.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Confirmed workspace isolation still resolves through the Project service. Only a stale unused-member suppression and its explanation were removed.","inputs":["src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Confirmed workspace isolation still resolves through the Project service. Only a stale unused-member suppression and its explanation were removed.","inputs":["src-server/services/projects/project-service.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked command palette coverage against workspace routing. A remote result with an id can use that id for the label. A result with a name alone cannot be opened locally.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed shortcut registration, tray commands, palette search and SDK navigation. Remote message identity is validated before selection. No chord, command registration or local search route changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed shortcut registration, tray commands, palette search and SDK navigation. Remote message identity is validated before selection. No chord, command registration or local search route changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed shortcut registration, tray commands, palette search and SDK navigation. Remote message identity is validated before selection. No chord, command registration or local search route changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed shortcut registration, tray commands, palette search and SDK navigation. Remote message identity is validated before selection. No chord, command registration or local search route changed.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Inbox activation, browser storage and connection scoping. A single batch per store still derives each old key from the row Station binding and writes within the active authority namespace.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Inbox activation, browser storage and connection scoping. A single batch per store still derives each old key from the row Station binding and writes within the active authority namespace.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked Inbox activation, browser storage and connection scoping. A single batch per store still derives each old key from the row Station binding and writes within the active authority namespace.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Inbox activation, browser storage and connection scoping. A single batch per store still derives each old key from the row Station binding and writes within the active authority namespace.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked Inbox activation, browser storage and connection scoping. A single batch per store still derives each old key from the row Station binding and writes within the active authority namespace.","inputs":["src-ui/src/components/chat-dock/useInboxPanelController.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the New chat and Project start before and after captures with the composer diff. The removed project phrase and formatter had no callers. The project chip, model picker, prompt, actions and layout in the four captures are unaffected.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the New chat and Project start before and after captures with the composer diff. The removed project phrase and formatter had no callers. The project chip, model picker, prompt, actions and layout in the four captures are unaffected.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Compared the New chat and Project start before and after captures with the composer diff. The removed project phrase and formatter had no callers. The project chip, model picker, prompt, actions and layout in the four captures are unaffected.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Compared the New chat and Project start before and after captures with the composer diff. The removed project phrase and formatter had no callers. The project chip, model picker, prompt, actions and layout in the four captures are unaffected.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Compared the New chat and Project start before and after captures with the composer diff. The removed project phrase and formatter had no callers. The project chip, model picker, prompt, actions and layout in the four captures are unaffected.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Compared the New chat and Project start before and after captures with the composer diff. The removed project phrase and formatter had no callers. The project chip, model picker, prompt, actions and layout in the four captures are unaffected.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the New chat and Project start before and after captures with the composer diff. The removed project phrase and formatter had no callers. The project chip, model picker, prompt, actions and layout in the four captures are unaffected.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked promotion when a draft receives its Conversation id. The store still migrates snoozes, pins and dismissals at assignment using keys scoped to the bound Station.","inputs":["src-ui/src/contexts/active-chats-store.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked pane relationships and focus routing. Remote targets cannot replace a pending local focus. Canonical local Conversation resolution and active work selection remain in their existing owners.","inputs":["src-ui/src/contexts/open-chats-store.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked replay start, restoration and publication. The removed replay setter had no callers. The controller still registers the replay thread and publishes the active player.","inputs":["src-ui/src/hooks/orchestration/replay/controller.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked replay thread isolation. Removing the unused enumeration leaves registration, membership and release of opaque replay ids intact.","inputs":["src-ui/src/hooks/orchestration/replay/replay-registry.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the event invalidation key with the query owner. The same API base, authority and Conversation id still scope the exact refresh. Retry policy, polling, queue controls and mobile behavior remain unchanged.","inputs":["src-ui/src/hooks/useConversationInbox.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Compared the event invalidation key with the query owner. The same API base, authority and Conversation id still scope the exact refresh. Retry policy, polling, queue controls and mobile behavior remain unchanged.","inputs":["src-ui/src/hooks/useConversationInbox.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the event invalidation key with the query owner. The same API base, authority and Conversation id still scope the exact refresh. Retry policy, polling, queue controls and mobile behavior remain unchanged.","inputs":["src-ui/src/hooks/useConversationInbox.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked local snooze promotion and wake behavior. Only own entries move, the draft wake time follows its Conversation and the existing session fallback and cross-tab notification paths remain.","inputs":["src-ui/src/utils/activity-snooze-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked local snooze promotion and wake behavior. Only own entries move, the draft wake time follows its Conversation and the existing session fallback and cross-tab notification paths remain.","inputs":["src-ui/src/utils/activity-snooze-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Inbox dismissal ownership. The batch retains existing destination entries and the same authority namespace, limits and host takeover rules.","inputs":["src-ui/src/utils/inbox-dismissal-store.ts"]}
+  ]
+}

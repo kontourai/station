@@ -14,13 +14,26 @@ The browser scenarios exercise the second turn required by
 [#419](https://github.com/kontourai/station/issues/419) with engine fixtures.
 
 The [UI journeys](../guides/testing.md#combined-preview-journey) run in
-separate Chromium and touch-enabled WebKit jobs. The workflow keeps each
+separate Chromium and WebKit jobs. The workflow keeps each
 browser's revision and test outcomes for 30 days. It checks Settings with
 defaults and all offered previews, the registered phone routes, keyboard
 and touch controls, pairing through revocation, and streamed replies
-across two clients after a disconnect. Dictation uses controlled microphone
-permission and Web Speech events. The chat fixture serves the local model
-protocol over HTTP. Neither test requires a provider account.
+across two clients after a disconnect. Both engines also sign in from a
+fresh desktop context and follow Settings shortcuts to their controls.
+Dictation uses controlled permission and Web Speech events and checks
+that a live Web Audio track stops before recognition. The chat fixture
+serves the local model protocol over HTTP.
+
+The macOS speech job downloads pinned tools into a disposable home and transcribes
+short and ten-minute recordings made by macOS speech synthesis. It requires
+the download and both transcription records, so a skipped test fails the job.
+A separate [packaged WebView check](../guides/native-shell-verification.md#what-can-run-today)
+also verifies that an install key survives restart and is removed afterward.
+
+For a billable OpenAI Realtime check, configure `STATION_REALTIME_SMOKE_KEY`
+and select `live_voice` when running the workflow on main. Only that step
+receives the key. It requires text, speech, interruption and stop to complete.
+Scheduled runs use no paid provider. A missing key cannot qualify a live run.
 
 The daily-driver qualification asks whether one person could use Station all
 day with each supported engine profile. It answers as a matrix of

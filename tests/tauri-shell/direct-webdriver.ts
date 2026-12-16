@@ -298,9 +298,21 @@ export class DirectWebDriver {
   }
 
   async navigateApp(path: string) {
-    const currentUrl = await this.request<string>(
-      'GET',
-      this.sessionPath('/url'),
+    // The driver can accept commands before WebKit commits the app's first
+    // navigation. Resolve relative routes only after that initial blank page.
+    let currentUrl = '';
+    await this.waitUntil(
+      async () => {
+        currentUrl = await this.request<string>(
+          'GET',
+          this.sessionPath('/url'),
+        );
+        return currentUrl !== 'about:blank';
+      },
+      {
+        timeout: 30_000,
+        timeoutMsg: 'The shell stayed on its initial blank page.',
+      },
     );
     await this.navigate(new URL(path, currentUrl).href);
   }
@@ -687,7 +699,7 @@ export async function startTauriShellFixture(
       `${JSON.stringify(
         {
           schemaVersion: 1,
-          revision: 0,
+          revision: options.seedRelayRoute ? 1 : 0,
           defaultProfile: null,
           profiles: options.seedRelayRoute
             ? [

@@ -189,6 +189,40 @@ test('Project identity survives a rename and excludes former or unbound registra
   expect(screen.queryByText('Unbound source')).toBeNull();
 });
 
+test('a read-only folder can coexist with a writable store for Task lessons', () => {
+  state.roots = [
+    {
+      id: 'notes',
+      projectId: 'project-demo',
+      adapterId: 'markdown-folder',
+      createdAt: '2026-10-03T00:00:00Z',
+      storeRoot: '/tmp/notes',
+      displayName: 'Team notes',
+      scope: { kind: 'project', projectSlug: 'demo' },
+    },
+  ];
+  const panel = <ProjectKnowledgeStores slug="demo" projectId="project-demo" />;
+  const view = render(panel);
+  expect(screen.getByText('Team notes')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Create store' }));
+  expect(state.create).toHaveBeenCalledWith({
+    scope: { kind: 'project', projectSlug: 'demo' },
+    expectedProjectId: 'project-demo',
+    adapterId: 'kit-default-store',
+  });
+  state.roots.push({
+    ...state.roots[0]!,
+    id: 'library',
+    adapterId: 'kit-default-store',
+    displayName: 'Lessons',
+  });
+  view.rerender(
+    <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
+  );
+  expect(screen.getByText('Lessons')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Create store' })).toBeNull();
+});
+
 test('a read-only Project connection does not offer store creation', () => {
   state.manage = false;
   render(<ProjectKnowledgeStores slug="demo" projectId="project-demo" />);

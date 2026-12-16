@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import type { ChatMessage } from '../types';
 
 vi.mock('react-markdown', () => ({
@@ -90,15 +90,33 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'alpha', name: 'Alpha' }] }),
 }));
 
+const voice = vi.hoisted(() => ({
+  stationVoice: false,
+  activeTTS: {
+    isSupported: true,
+    speaking: false,
+    speak: vi.fn(),
+  },
+}));
+vi.mock('../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => voice,
+  useVoiceProviderContext: () => voice,
+}));
+
 const { MessageBubble } = await import('../components/chat/MessageBubble');
 
-function row(message: ChatMessage, conversationId?: string) {
+function row(
+  message: ChatMessage,
+  conversationId?: string,
+  followUpEnabled = false,
+) {
   return (
     <MessageBubble
       msg={message}
       idx={0}
       activeSession={{
         id: 'replacement-session',
+        followUpEnabled,
         ...(conversationId ? { conversationId } : {}),
         agentSlug: 'station',
         projectSlug: 'alpha',
@@ -114,6 +132,50 @@ function row(message: ChatMessage, conversationId?: string) {
 }
 
 describe('MessageBubble answer Session identity', () => {
+  async function openFollowUpAnswer() {
+    render(
+      row(
+        {
+          role: 'assistant',
+          id: 'answer-1',
+          content: 'Review the release notes.',
+          sessionId: 'original-session',
+          turnId: 'turn-1',
+          answerEligible: true,
+        },
+        'conversation-1',
+        true,
+      ),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'More answer actions' }),
+    );
+    expect(
+      screen.getByRole('menuitem', { name: 'Keep follow-up…' }),
+    ).toBeTruthy();
+  }
+
+  test('offers follow-up without playback when Station Voice is off', async () => {
+    await openFollowUpAnswer();
+    expect(screen.queryByRole('menuitem', { name: 'Read aloud' })).toBeNull();
+  });
+
+  test('reads the selected historical answer only on request alongside follow-up', async () => {
+    voice.stationVoice = true;
+    onTestFinished(() => {
+      voice.stationVoice = false;
+      voice.activeTTS.speak.mockClear();
+    });
+    await openFollowUpAnswer();
+    expect(voice.activeTTS.speak).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Read aloud' }));
+    expect(voice.activeTTS.speak).toHaveBeenCalledExactlyOnceWith(
+      'Review the release notes.',
+      undefined,
+    );
+    expect(screen.queryByRole('menu', { name: 'Answer actions' })).toBeNull();
+  });
+
   test('attaches a historical row using its originating execution Session', async () => {
     render(
       row(

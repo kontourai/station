@@ -37,6 +37,8 @@ import {
 import { installStationConnectionAuthorityCapture } from '../connections/station-connection-authority';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { consumePendingConnectionsModal } from '../lib/connectionModalEvents';
+import * as tauri from '../platform/native/tauriInvoke';
 import type { CoreUpdateCheck } from '../views/settings/CoreUpdateCheck';
 import {
   matchingSettingsRows,
@@ -1295,6 +1297,33 @@ describe('settings catalog completeness', () => {
     ).toEqual({ renderedWithoutCatalog: [], catalogWithoutRendered: [] });
     expect(rendered).toHaveLength(expected.length);
   }
+
+  test.each(['skipped', 'disabled'])(
+    'desktop setup stays reachable from default Settings with no config and preview state %s',
+    async (choice) => {
+      isDesktop = true;
+      configSnapshot = { config: null, dataUpdatedAt: 0 };
+      window.history.replaceState({}, '', '/settings');
+      const invoke = vi.spyOn(tauri, 'invokeTauri').mockResolvedValue(choice);
+      try {
+        consumePendingConnectionsModal();
+        await renderSettings();
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Set up on this computer',
+          }),
+        );
+        expect(consumePendingConnectionsModal()).toEqual({
+          mode: 'desktop-setup',
+        });
+        expect(invoke).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+          action: 'status',
+        });
+      } finally {
+        invoke.mockRestore();
+      }
+    },
+  );
 
   // `useConfigSnapshot` logged the config query's error and
   // returned `config: null` — the same shape an in-flight read has — so the
@@ -2687,8 +2716,12 @@ describe('settings catalog completeness', () => {
       await screen.findByRole('checkbox', { name: 'Quiet hours' }),
     ).toBeTruthy();
     fireEvent.change(filter, { target: { value: 'text size' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust text size' }));
-    expect(navigateMock).toHaveBeenCalledWith('/appearance?section=text');
+    const size = screen.getByRole('radiogroup', { name: 'Text size' });
+    fireEvent.click(within(size).getByRole('radio', { name: '125%' }));
+    expect(setDeviceSetting).toHaveBeenCalledWith('textSize', 125);
+    expect(
+      screen.queryByRole('button', { name: 'Open Appearance' }),
+    ).toBeNull();
     expect(screen.queryByRole('checkbox', { name: 'Quiet hours' })).toBeNull();
   });
 
@@ -2882,7 +2915,7 @@ describe('settings catalog completeness', () => {
       '/settings?view=system&highlight=log-level',
     );
     const { container, applyServerSnapshot } = await renderSettings();
-    fireEvent.click(screen.getByRole('link', { name: 'Chat' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Chat and voice' }));
     await waitFor(() => expect(window.location.search).toBe('?view=chat'));
     configSnapshot = { config: { ...INITIAL_CONFIG }, dataUpdatedAt: 1 };
     applyServerSnapshot();

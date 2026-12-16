@@ -1491,7 +1491,7 @@ describe('deployment-wide Client ID Metadata Document default', () => {
  * await points the SDK and provider already have.
  */
 function gate(method: 'codeVerifier' | 'discoveryState', through?: string) {
-  const original = StationToolServerOAuthProvider.prototype[method];
+  const provider = StationToolServerOAuthProvider.prototype;
   let armed = true;
   let entered!: () => void;
   let release!: () => void;
@@ -1501,18 +1501,24 @@ function gate(method: 'codeVerifier' | 'discoveryState', through?: string) {
   const released = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const spy = vi
-    .spyOn(StationToolServerOAuthProvider.prototype, method)
-    // biome-ignore lint/suspicious/noExplicitAny: one spy for both signatures
-    .mockImplementation(async function (this: any) {
+  function pauseOnce<T>(
+    original: (this: StationToolServerOAuthProvider) => Promise<T>,
+  ) {
+    return async function (this: StationToolServerOAuthProvider) {
       if (armed && (!through || new Error().stack?.includes(through))) {
         armed = false;
         entered();
         await released;
       }
-      // biome-ignore lint/suspicious/noExplicitAny: forwards the real call
-      return (original as any).apply(this, arguments);
-    });
+      return original.call(this);
+    };
+  }
+  const paused = pauseOnce(provider.codeVerifier);
+  const discovery = pauseOnce(provider.discoveryState);
+  const spy =
+    method === 'codeVerifier'
+      ? vi.spyOn(provider, method).mockImplementation(paused)
+      : vi.spyOn(provider, method).mockImplementation(discovery);
   return { reached, release, restore: () => spy.mockRestore() };
 }
 

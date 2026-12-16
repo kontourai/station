@@ -341,6 +341,7 @@ test.describe('Mobile surface sweep', () => {
       await test.step('every registered route fits the phone', async () => {
         const visits = {
           ...DESTINATIONS,
+          '/profile': ['heading', 'My account'] as const,
           '/registry/agents': DESTINATIONS['/agents'],
         };
         for (const [route, [role, name]] of Object.entries(visits)) {
@@ -354,6 +355,7 @@ test.describe('Mobile surface sweep', () => {
             (url) => url.pathname === destination,
           );
           await assertPhoneLayout(page, route);
+          if (route === '/profile') await checkLocalProfile(page);
         }
       });
       await test.step('open a skill by touch and keyboard', () =>
@@ -365,6 +367,35 @@ test.describe('Mobile surface sweep', () => {
   });
 });
 
+async function checkLocalProfile(page: Page) {
+  const edit = page.getByText('Edit profile on this device', { exact: true });
+  const displayName = page.getByRole('textbox', { name: 'Display name' });
+  const name = 'Avery Morgan — Product Design and Accessibility';
+  await expect(edit).toBeVisible();
+  expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(
+    MIN_TOUCH_TARGET_PX,
+  );
+  await edit.tap();
+  await expect(displayName).toBeVisible();
+  await assertPhoneLayout(page, 'Open account preferences');
+  await displayName.fill(name);
+  await page.getByRole('button', { name: 'Save profile' }).tap();
+  await expect(
+    page.getByText('Saved on this device', { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await assertPhoneLayout(page, 'Saved profile');
+  await edit.tap();
+  await expect(displayName).toHaveValue(name);
+  await edit.tap();
+  await page.getByRole('button', { name: 'Appearance →' }).tap();
+  await expect(page).toHaveURL((url) => url.pathname === '/appearance');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Mode', exact: true }),
+  ).toBeVisible();
+}
+
 async function checkSearch(page: Page) {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/settings');
@@ -373,7 +404,7 @@ async function checkSearch(page: Page) {
   await expect(search).toBeFocused();
   await page.keyboard.type('text size');
   await expect(
-    page.getByRole('button', { name: 'Adjust text size' }),
+    page.getByRole('radiogroup', { name: 'Text size' }),
   ).toBeVisible();
   expect(
     await search.evaluate((input) =>

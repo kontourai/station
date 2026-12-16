@@ -12,6 +12,14 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import {
+  CheckGlyph,
+  DashboardGlyph,
+  FolderGlyph,
+  GlobeGlyph,
+  PlusGlyph,
+  SettingsGlyph,
+} from '../icons/Glyph';
 import { StatusChip } from '../StatusChip';
 import { SkeletonList } from '../state';
 import {
@@ -114,20 +122,128 @@ function Freshness({ source }: { source: RegistrySource }) {
   ) : null;
 }
 
-/**
- * Discover first: which source to browse, adding one, and a button that opens
- * the sources in a dialog, so managing them never pushes the catalog down.
- * `manage="inline"` keeps the collapsible list in place for a compact picker.
- */
+type SourcePickerProps = {
+  sources: RegistrySource[];
+  labels: Map<string, string>;
+  selected: string;
+  onSelect: OnSelect;
+};
+
+function SourcePicker({
+  label,
+  pathsInOptions,
+  sources,
+  labels,
+  selected,
+  onSelect,
+}: SourcePickerProps & { label: string; pathsInOptions: boolean }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <select
+        className="choice-trigger"
+        value={selected}
+        onChange={(event) => {
+          const source = sources.find(
+            (candidate) => candidate.id === event.target.value,
+          );
+          onSelect(
+            event.target.value,
+            source?.kind,
+            source ? suppliedKinds(source) : undefined,
+          );
+        }}
+      >
+        <option value="all">All sources</option>
+        {sources.map((source) => {
+          const showHint = pathsInOptions || source.adapter === 'github';
+          const hint = showHint ? locationHint(source) : undefined;
+          return (
+            <option
+              key={source.id}
+              value={source.id}
+              title={
+                !showHint && source.location
+                  ? redactHome(source.location)
+                  : undefined
+              }
+            >
+              {labels.get(source.id) ?? source.displayName}
+              {hint ? ` — ${hint}` : ''}
+              {!source.enabled ? ' (disabled)' : ''}
+            </option>
+          );
+        })}
+      </select>
+    </label>
+  );
+}
+
+function SourceList({
+  sources,
+  labels,
+  selected,
+  onSelect,
+}: SourcePickerProps) {
+  return (
+    <div className="marketplaces__choices">
+      <Button
+        variant="ghost"
+        aria-pressed={selected === 'all'}
+        onClick={() => onSelect('all')}
+      >
+        <DashboardGlyph />
+        All sources
+        {selected === 'all' && <CheckGlyph className="marketplaces__check" />}
+      </Button>
+      {sources.map((source) => {
+        const repository = source.adapter === 'github';
+        const Icon =
+          source.adapter === 'directory' || source.origin === 'station'
+            ? FolderGlyph
+            : GlobeGlyph;
+        return (
+          <Button
+            key={source.id}
+            variant="ghost"
+            aria-pressed={selected === source.id}
+            title={
+              !repository && source.location
+                ? redactHome(source.location)
+                : undefined
+            }
+            onClick={() =>
+              onSelect(source.id, source.kind, suppliedKinds(source))
+            }
+          >
+            <Icon />
+            <span>
+              {labels.get(source.id) ?? source.displayName}
+              {!source.enabled && ' (disabled)'}{' '}
+              {repository && (
+                <span className="marketplaces__address">
+                  {locationHint(source)}
+                </span>
+              )}
+            </span>
+            {selected === source.id && (
+              <CheckGlyph className="marketplaces__check" />
+            )}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function MarketplaceSources({
   selected,
   onSelect,
   kinds,
   manage = 'inline',
   label = 'Source',
-  hideLabel = false,
-  manageAll = false,
   pathsInOptions = true,
+  manageAll = false,
 }: {
   selected: string;
   /**
@@ -136,10 +252,11 @@ export function MarketplaceSources({
    */
   onSelect: OnSelect;
   kinds?: readonly RegistrySourceKind[];
-  manage?: 'inline' | 'dialog';
-  /** The source picker's name; a host with its own heading can hide it. */
+  /** The sidebar lists sources directly and opens management in a dialog. */
+  manage?: 'inline' | 'dialog' | 'sidebar';
   label?: string;
-  hideLabel?: boolean;
+  /** Set false to move local paths to tooltips and keep repository addresses visible. */
+  pathsInOptions?: boolean;
   /**
    * Manage sources lists every configured source, whatever it supplies, while
    * the picker still offers only `kinds`. Each card says what its source
@@ -147,12 +264,6 @@ export function MarketplaceSources({
    * removed.
    */
   manageAll?: boolean;
-  /**
-   * Whether an option shows a local source's folder or file beside its name.
-   * When false, a local source is named alone and its location moves to the
-   * option's tooltip; a repository keeps its address.
-   */
-  pathsInOptions?: boolean;
 }) {
   const sources = useRegistrySourcesQuery();
   const mutation = useRegistrySourceActionMutation();
@@ -179,66 +290,64 @@ export function MarketplaceSources({
     setName('');
   };
   const browsable = added ? isBrowsable(added) : false;
+  const sidebar = manage === 'sidebar';
+  const picker = { sources: visible, labels, selected, onSelect };
+  const manageLabel = `Manage sources (${manageAll ? all.length : visible.length})`;
   return (
-    <section className="marketplaces" aria-label="Discover sources">
+    <section
+      className={
+        sidebar ? 'marketplaces marketplaces--sidebar' : 'marketplaces'
+      }
+      aria-label="Discover sources"
+    >
       <div className="marketplaces__toolbar">
-        <label>
-          <span className={hideLabel ? 'sr-only' : undefined}>{label}</span>
-          <select
-            className="choice-trigger"
-            value={selected}
-            onChange={(event) => {
-              const source = all.find(
-                (candidate) => candidate.id === event.target.value,
-              );
-              onSelect(
-                event.target.value,
-                source?.kind,
-                source ? suppliedKinds(source) : undefined,
-              );
-            }}
-          >
-            <option value="all">All sources</option>
-            {visible.map((source) => {
-              const hint = locationHint(source);
-              const pathHidden =
-                !pathsInOptions &&
-                source.adapter !== 'github' &&
-                hint !== undefined;
-              return (
-                <option
-                  key={source.id}
-                  value={source.id}
-                  title={
-                    pathHidden && source.location
-                      ? redactHome(source.location)
-                      : undefined
-                  }
-                >
-                  {labels.get(source.id) ?? source.displayName}
-                  {hint && !pathHidden ? ` — ${hint}` : ''}
-                  {!source.enabled ? ' (disabled)' : ''}
-                </option>
-              );
-            })}
-          </select>
-        </label>
+        {sidebar ? (
+          <h2>{label}</h2>
+        ) : (
+          <SourcePicker
+            label={label}
+            pathsInOptions={pathsInOptions}
+            {...picker}
+          />
+        )}
         <Button
-          variant="secondary"
+          variant={sidebar ? 'ghost' : 'secondary'}
+          aria-label="Add source"
+          title={sidebar ? 'Add source' : undefined}
           onClick={() => {
             mutation.reset();
             setAdded(null);
             setOpen(true);
           }}
         >
-          Add source
+          {sidebar ? (
+            <>
+              <PlusGlyph />
+              Add
+            </>
+          ) : (
+            'Add source'
+          )}
         </Button>
-        {manage === 'dialog' && (
-          <Button variant="secondary" onClick={() => setManaging(true)}>
-            Manage sources ({manageAll ? all.length : visible.length})
+        {manage !== 'inline' && (
+          <Button
+            variant={sidebar ? 'ghost' : 'secondary'}
+            aria-label={manageLabel}
+            title={sidebar ? manageLabel : undefined}
+            onClick={() => setManaging(true)}
+          >
+            {sidebar ? (
+              <>
+                <SettingsGlyph />
+                Manage
+              </>
+            ) : (
+              manageLabel
+            )}
           </Button>
         )}
       </div>
+      {sidebar && <SourceList {...picker} />}
       {sources.error && (
         <p role="alert">
           Couldn't load the connected sources. Check your connection and

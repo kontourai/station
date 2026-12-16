@@ -992,6 +992,16 @@ The root `dispatchTask({ taskId, dispatch?, apiBase?, requestScope? })` and
 resume confirmation passes the same scope as resume: a changed account or
 connection refuses dispatch rather than adopting the new ambient credential.
 
+## Review a paired chat checkpoint
+
+Check `readConversationStationHandoffCapability(apiBase, 'checkpoint')`
+before calling `reviewConversationStationCheckpoint`. Use the same
+idempotency key and target selection for review and handoff. Show the patch
+locally. Only after approval pass its digest as `checkpointDigest` to
+`handoffConversationToStation`. Preserve that key and digest across an
+uncertain response. The [picker](../design/chat-composer.md#continuing-a-chat-on-a-paired-station)
+keeps raw patch text out of its retry record.
+
 ## Shared Project room
 
 `@kontourai/station-sdk/project-rooms` provides `useProjectRoom` and the
@@ -999,6 +1009,24 @@ React-free clients in `packages/sdk/src/client/project-rooms.ts`. Every call
 requires an explicit `ApiRequestScope`; discovery also requires the local
 Project ID. These calls use the SDK's authenticated HTTP and fetch-SSE
 transport. They never select an ambient operator connection.
+
+For [personal standby setup](../guides/home-transfer-controller.md#start-from-the-project-room),
+`readRoomStandbySetup(scope, slug, projectId, signal)` returns the local phase
+or `null` when unavailable or refused. `changeRoomStandbySetup(scope, slug, projectId, action)`
+accepts `allow` or `cancel` on the standby and `check` or `start` on the source.
+Show the reviewed destination and obtain confirmation before using its ticket.
+Background copying leaves the current server writable while disconnected.
+Only an explicit `move` with a fresh `moveTicket` can transfer writes. A
+`manualMove: true` discovery hint identifies this mode.
+After an uncertain response read status again before offering another action.
+
+Pass `true` as the last argument to
+`discoverProjectRoom(scope, slug, projectId, signal, channelId, true)` to ask
+for optional `continuity` metadata. An older server or a room without a
+personal mirror omits it. A source reports its intended destination. An active
+target reports its own identity. Verify both ends using separate, current
+device authorities before switching. A response supplies neither a URL nor
+a credential. See [Follow a room](../guides/home-transfer-controller.md#follow-a-room-on-this-device).
 
 Discovery reads an existing shared room, authenticated actor, capabilities,
 note, and presence. It does not create a room. `room.unprovisioned` identifies
@@ -1227,29 +1255,56 @@ for limits, persistence and mixed-version behavior.
 
 ### Shared Task agent request negotiation
 
-The client exports shared capability, request, withdrawal, and published-result
-operations. They use the Task room shared paths and do not fall back to personal
-delegation. Capability discovery is not admission. An unavailable or unknown
-capability prevents submission; existing hosts do not mount the shared routes.
-A caller captures the host authority and Task incarnation, and retains the
-original operation and intent for lookup or retry. An accepted acknowledgement
-must match that intent and the SHA-256 digest of its recursively key-sorted
-JSON encoding. Failure after dispatch is unconfirmed; it does not prove the request was not accepted. `placed` is
-ledger-proved placement or start, not model consumption or result success.
-Withdrawal sends a closed JSON command with the captured actor, Project, Task
-incarnation, operation and original input digest in the DELETE body. A future
-receiver must compare URL and body identities and compare those preconditions
-to the durable original before mutation; MP-X/B owns that enforcement. They do
-not grant authority. A matching versioned refusal inside a successful RPC data
-envelope reports `not-sent` only under the captured current authority. A generic
-HTTP error, malformed or mismatched reply, lost response, or authority drift
-remains unconfirmed. A withdrawal refusal means the withdrawal was not accepted;
-it does not establish that the original work stopped. A durable record in
-`refused` state remains an accepted record. Shared operations capture the host
-scope, currentness callback and live signal at entry. Published
-result reads capture the reference and Task scope before dispatch, require the
-sequence and both digests, and verify the returned Markdown content digest. No
-shared provider execution is enabled by this SDK surface.
+The [shared client](../../packages/sdk/src/client/task-room-work.ts) uses the
+[preview routes](api.md#shared-task-agent-requests). Pass the publication
+UUID as `shareId` and supply `isCurrent` in `SharedWorkRequestOptions`.
+The guest browser uses `authentication: 'omit'` on its own Station origin
+with the signed-in browser session. It rejects explicit credentials, headers,
+redirects and a separate request scope. Other callers must supply a matching
+`requestScope`. Neither path falls back to personal delegation.
+
+1. Call `fetchSharedTaskRoomCapabilities` for this Task. Stop if the host
+   cannot offer the requested Agent, model and context.
+2. Call `submitSharedTaskRoomAgentRequest` with the selected Brief and
+   answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
+   or `withdrawSharedTaskRoomRequest`. A withdrawal must match the original
+   operation, actor, Task, Project and input digest. It can only stop waiting work.
+3. Use `fetchSharedTaskRoomResults` to discover published references and
+   `fetchSharedTaskRoomResult` to verify the exact answer, including the
+   sequence, proposal digest and SHA-256 digest of the Markdown bytes.
+4. Call `fetchSharedAnswerDecisions` with the same Task and share. A null
+   result means this host or grant does not offer decisions. When
+   `canApprove` is true and the reviewer explicitly accepts, pass the API
+   base, reviewed reference, current principal ID and shared request options
+   to `acceptSharedAnswer`. On an uncertain response read decisions again.
+   Open the exact accepted reference with `fetchSharedTaskRoomResult`.
+
+After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
+Task identity, current actor ID and publication options. Preserve the exact
+`taskCreatedAt` from the shared Task. The client rejects an invalid publication
+UUID or noncanonical creation time before reading any requests. Each
+`PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
+Agent, model and status. It omits prompts, Brief text and selected answers.
+
+| Status | Available action |
+| --- | --- |
+| `waiting` | Pass the selected status to `withdrawPendingSharedTaskRoomRequest`. |
+| `placing` | Refresh to follow placement. |
+| `unconfirmed` | Check for a published answer before sending another request. |
+
+Withdrawal reads the current account’s requests again before sending. A
+changed or missing selection returns `not-sent`. If the read fails, recheck
+access. Only a matching `withdrawn` acknowledgement confirms cancellation.
+On `unconfirmed`, refresh the list. Recovery never resends the original request.
+Pass an `AbortSignal` as `signal` and invalidate `isCurrent` on account or role
+changes to discard stale reads.
+
+A matching acknowledgement binds the operation to the SHA-256 digest of
+its recursively key-sorted JSON. A missing acknowledgement is unconfirmed.
+Check the same operation before retrying. A closed, matching refusal under
+current authority can report `not-sent`. A refused withdrawal leaves the
+original request outstanding. A durable `refused` record was accepted into
+the journal. Only a published result proves that an answer is available.
 
 ### Project Room coordinator
 
@@ -1894,6 +1949,22 @@ first: `unsupported` means the host predates the routes or never serves them
 `PrivateMemoryRequestError` with `failure` of `not-available` (the preview is off,
 there is no memory, or you may not read it), `invalid` or `unavailable`. A decision
 request carries no reviewer: the host decides who is reviewing from the request.
+
+Use `propose({requestKey, draft: {topic, value}})` for an owner-written
+memory or `draft: {replaces, value}` to correct a current reviewed claim.
+Both return the proposal ID in `id` and require a separate review decision.
+Call `chatModes()` when opening a new chat’s memory picker. An incomplete
+response refuses the choice. Pass `initialChatMemoryMode` on the first
+`sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
+`read-only` and `temporary`. Omit the field for Normal. Preserve the key and
+mode when retrying a confirmed undelivered message.
+When `sendExecutionMessage` returns `privateMemory: 'pending-review'`,
+refresh the owner's queue and offer **Review**. This receipt only confirms
+a pending proposal. Replayed sends omit it.
+For a recorded chat, `chatMode(conversationId)` and
+`setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
+See [private memory](api.md#private-memory-preview) for availability and
+the first-message route.
 
 ### Project memory client
 
@@ -4999,7 +5070,9 @@ that exact provider object still owns the ID. Direct `unregisterSTT/TTS(id)`
 removes the current entry by ID. Duplicate IDs replace the old provider; this
 older registry does not restore a previous provider when the replacement is
 removed. `getAvailableSTT/TTS` returns registered entries without filtering
-`isSupported`.
+`isSupported`. A server capability without a loaded implementation appears
+as an unsupported placeholder. A plugin that registers the matching ID
+replaces it. Check support before starting capture or playback.
 
 ### `STTProvider` interface
 
@@ -5640,7 +5713,10 @@ Exported from the SDK root and query barrel; see
   `taskLearningQueryKey(taskId)`). `promoteTaskLearning` and
   `usePromoteTaskLearningMutation` promote one candidate version, as edited,
   into a Project store and resolve `status: "promoted"` or
-  `"already-promoted"`; `dismissTaskLearning` and
+  `"already-promoted"`. Pass the selected store’s `registrationId` as
+  `expectedRegistrationId` when present. On `task_learning_store_changed`,
+  refresh the destinations and ask the person to choose again.
+  `dismissTaskLearning` and
   `useDismissTaskLearningMutation` dismiss one. Types: `TaskLearningView`,
   `TaskLearningCandidate`, `TaskLearningReview`, `TaskLearningStore`,
   `TaskLearningPromotion`, `TaskLearningDismissal`,

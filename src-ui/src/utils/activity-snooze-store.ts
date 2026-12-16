@@ -1,3 +1,8 @@
+import {
+  moveWorkItemEntries,
+  type WorkItemPromotions,
+} from './work-item-promotion';
+
 /**
  * Shared "not now" storage for Home work items (archive#1099).
  *
@@ -146,31 +151,12 @@ export function clearSnooze(
   return next;
 }
 
-/**
- * archive#1311 a chat's `HomeWorkItem.id` is
- * `conversationId || storeKey` — before a brand-new chat's first send
- * assigns a server `conversationId`, `id` reads as the local store key, and
- * a snooze set during that window is written under it. The moment
- * `assignConversationId` flips the canonical id over to the conversationId,
- * a snooze still keyed by the old store key would silently stop matching
- * (archive#1295's original report). Call this at the exact promotion point
- * (`ActiveChatsStore.assignConversationId`) to carry any live snooze over to
- * the new key — a single localStorage read/write, and a no-op when nothing
- * is snoozed under `oldId` or when the ids already match.
- */
-export function migrateSnoozeKey(
-  oldId: string,
-  newId: string,
+export function migrateSnoozeKeys(
+  pairs: WorkItemPromotions,
   now: number,
   namespace?: string | null,
-): SnoozeMap {
-  const current = readSnoozes(now, namespace);
-  if (oldId === newId || !(oldId in current)) {
-    return current;
-  }
-  const wakeAt = current[oldId];
-  delete current[oldId];
-  current[newId] = wakeAt;
-  write(current, namespace);
-  return current;
+) {
+  if (!pairs.length) return;
+  const entries = readSnoozes(now, namespace);
+  if (moveWorkItemEntries(entries, pairs, 'draft')) write(entries, namespace);
 }

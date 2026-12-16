@@ -408,11 +408,23 @@
 
     "src-ui/src/hooks/useStationModelCatalog.ts",
 
+    "src-server/services/peers/peer-handoff-checkpoint.ts",
+
+    "src-server/services/peers/peer-conversation-handoff.ts",
+
+    "src-ui/src/components/chat/ConversationHandoff.css",
+
+    "tests/helpers/peer-chat-stations.ts",
+
     "src-ui/src/components/chat/TaskProposalDetails.tsx",
 
     "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx",
 
-    "src-ui/src/lib/peer-chat-migration.ts"
+    "src-ui/src/lib/peer-chat-migration.ts",
+
+    "src-ui/src/components/voice/ChatVoiceCall.tsx",
+
+    "src-ui/src/providers/voice/voicePlayback.ts"
   ],
 
   "checks": [

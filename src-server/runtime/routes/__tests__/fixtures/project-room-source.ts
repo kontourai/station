@@ -9,7 +9,7 @@ import { startRoomHost } from './project-room-host.js';
 
 // This file runs in an owned Node child. Only paths, a phase and the test
 // intent are supplied at launch. All identity, pairing, Project and room state must survive on disk.
-const [, , home, path, intentId, phase] = process.argv;
+const [, , home, path, intentId, phase, arbiter] = process.argv;
 const storage = new FileStorageAdapter(home);
 const security = new EnvironmentSecurityService({ homeDir: home });
 await security.initialize();
@@ -23,9 +23,12 @@ const fetcher: typeof fetch = async (url, init) => {
   const { command } = JSON.parse(String(init?.body));
   const response = await fetch(url, init);
   if (command.kind === 'grant') lastGrant = response.status;
-  if (command.kind === 'publish' && phase === 'first') {
+  if (
+    command.kind === (arbiter === 'witness' ? 'settle' : 'publish') &&
+    phase === 'first'
+  ) {
     assert.equal(response.status, 204);
-    // The standby committed the publish. Hold the response outside the
+    // The arbiter committed settlement. Hold the response outside the
     // transport until the parent kills this process, before local settlement.
     process.send!({ event: 'published', pid: process.pid });
     await once(process, 'message', { signal: AbortSignal.timeout(20_000) });
@@ -59,6 +62,7 @@ try {
     intentId: randomUUID(),
     text: 'second',
   });
+  if (arbiter === 'witness') await source.mirror.tick();
   const proceed = once(process, 'message', {
     signal: AbortSignal.timeout(20_000),
   });

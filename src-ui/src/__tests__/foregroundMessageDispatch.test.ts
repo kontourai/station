@@ -62,6 +62,30 @@ describe('dispatchForeground target', () => {
     attachmentQueueImported.mockClear();
   });
 
+  test('a restricted first send pins a private Project chat to this Station and refuses a background or existing send', async () => {
+    const input = baseInput({
+      initialChatMemoryMode: 'read-only',
+      projectSlug: 'alpha',
+    });
+    await dispatchForeground(input);
+    expect(sendExecutionMessage.mock.calls[0][1]).toMatchObject({
+      initialChatMemoryMode: 'read-only',
+      target: {
+        environment: { kind: 'current' },
+        workspace: { projectSlug: 'alpha' },
+      },
+    });
+    for (const unsupported of [
+      { automaticBackground: true },
+      { conversationId: 'existing' },
+      { executionOnCurrentStation: false },
+    ]) {
+      await expect(
+        dispatchForeground({ ...input, ...unsupported }),
+      ).rejects.toThrow(/private memory/);
+    }
+    expect(sendExecutionMessage).toHaveBeenCalledTimes(1);
+  });
   // `expectedEngine` is judged against THIS Station's catalog, so it travels
   // only when the request is addressed to this Station explicitly. A Project
   // turn without explicit placement resolves to the Project's configured
@@ -79,6 +103,8 @@ describe('dispatchForeground target', () => {
 
     test.each([
       ['an execution override', { executionAgentId: 'codex' }],
+      ['a workspace choice', { startWorkspaceMode: 'shared' as const }],
+      ['private memory', { initialChatMemoryMode: 'read-only' as const }],
       [
         'an explicit current-Station placement',
         { executionOnCurrentStation: true },
@@ -87,7 +113,10 @@ describe('dispatchForeground target', () => {
       await dispatchForeground(
         baseInput({ projectSlug: 'alpha', expectedEngine, ...placement }),
       );
-      expect(dispatchedTarget()).toMatchObject({ expectedEngine });
+      expect(dispatchedTarget()).toMatchObject({
+        environment: { kind: 'current' },
+        expectedEngine,
+      });
     });
 
     test('is dropped on a Project turn without explicit placement', async () => {

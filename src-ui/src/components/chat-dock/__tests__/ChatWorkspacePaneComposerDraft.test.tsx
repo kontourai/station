@@ -766,8 +766,7 @@ test('file drops follow the pane’s attachment owner: none without an active ch
 
   navigationStore.navigate('/', { chat: 'chat-a' });
   renderPane('pulse');
-  await act(async () => {});
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(dragFileOverPane(), 'the active chat’s pane refused a file').toBe(
     true,
   );
@@ -809,7 +808,7 @@ test('the docked start composer defaults to the bound Project, never the foreign
   openForeignChatInPulseBoundDock();
   await act(async () => {});
   expect(screen.queryByRole('button', { name: /^New chats:/ })).toBeNull();
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   // The Chats list mounts lazily; wait for it rather than racing it.
   await screen.findByRole('complementary', { name: 'Chats' });
   clickDockedNewChat();
@@ -880,7 +879,7 @@ test('a changed future Project binding preserves the active chat and supplies th
   expect(updateChat).toHaveBeenCalledTimes(writesBefore);
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
   expect(pickerProps).toHaveLength(0);
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(createChatSession).not.toHaveBeenCalled();
   clickDockedNewChat();
   await screen.findByRole('region', { name: 'New chat picker' });
@@ -968,8 +967,7 @@ test('the open pane records the chat on screen as viewed (#4266)', async () => {
   openChatA();
   navigationStore.navigate('/', { chat: 'chat-a' });
   renderPane('pulse');
-  await act(async () => {});
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: true });
 });
 
@@ -1265,7 +1263,7 @@ test('a route-selected Agent does not hide other Agents’ chats from the dock (
   await act(async () => {});
 
   // `chat-a` belongs to `assistant`; the dock still shows it as the active chat.
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(
     document.querySelector('.chat-dock__active-identity-agent')?.textContent,
   ).toBe('Assistant');
@@ -1847,8 +1845,7 @@ test('New chat opens as a draft in the dock body, expanding a collapsed dock; fo
   dockProbe.sessions = [chatSession('chat-a')];
   navigationStore.navigate('/', { chat: 'chat-a' });
   renderDockedPane();
-  await act(async () => {});
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   // Collapse it. The region model owns visibility; navigation mirrors it.
   act(() => regionModel!.setRegion('bottom', { visible: false }));
   expect(regionModel!.regions.bottom.visible).toBe(false);
@@ -2041,10 +2038,8 @@ test('a cold ?chat= hydrating under an open draft does not dismiss it', async ()
   // Re-render the dock so it reads the hydrated tab list.
   act(() => regionModel!.setRegion('bottom', { maximized: true }));
   act(() => navigationStore.updateParams({ probe: '1' }));
-  await act(async () => {});
-  await act(async () => {});
   // It did hydrate: the chat is mounted under the draft.
-  expect(screen.queryByTestId('active-chat-body')).not.toBeNull();
+  await screen.findByTestId('active-chat-body');
 
   expect(onClosed).not.toHaveBeenCalled();
   expect(screen.getByRole('region', { name: 'New chat picker' })).toBeTruthy();
@@ -2916,8 +2911,8 @@ test('a phone draft left for another chat keeps the dock open on that chat', asy
   );
   await act(async () => {});
   expect(regionModel!.regions.bottom.visible).toBe(true);
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
-  expect(screen.getByTestId('active-chat-body').closest('[hidden]')).toBeNull();
+  const body = await screen.findByTestId('active-chat-body');
+  expect(body.closest('[hidden]')).toBeNull();
 });
 
 // Start navigates to its new chat while the draft still holds its Back entry;

@@ -10,6 +10,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { hash } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -705,7 +706,7 @@ describe('turn patches from real Git checkpoints', () => {
     );
     writeFileSync(join(repo, 'existing-local.txt'), 'already dirty\n');
 
-    const threadId = 'thread-patch';
+    const threadId = 'agent:1794521333066:2';
     const indexStore = new CheckpointIndexStore(home);
     const refStore = new CheckpointRefStore();
     const service = new CheckpointRestoreService(indexStore, refStore, home);
@@ -759,6 +760,18 @@ describe('turn patches from real Git checkpoints', () => {
     writeFileSync(shared, 'later working tree\n');
     writeFileSync(join(repo, 'unrelated.txt'), 'later file\n');
 
+    // A normal UI Session id is encoded only in Git and filenames. A raw
+    // request naming the encoded path cannot access another chat's data.
+    const restarted = new CheckpointIndexStore(home);
+    expect(restarted.listThread(threadId).map((turn) => turn.threadId)).toEqual(
+      [threadId, threadId],
+    );
+    expect(restarted.listThread(`+${hash('sha256', threadId)}`)).toEqual([]);
+    expect(restarted.listThread(threadId.toUpperCase())).toEqual([]);
+    expect(restarted.listThreadDiscovery(threadId)).toMatchObject({
+      status: 'ok',
+      records: [{ threadId }, { threadId }],
+    });
     const patches = await Promise.all(
       ['first', 'second'].map((turnId) =>
         service.readTurnDiff({ threadId, turnId }),

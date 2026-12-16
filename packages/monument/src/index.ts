@@ -12,6 +12,7 @@
 export type { SessionTurnBoundaryReadAuthority } from './boundary-reads.js';
 export type * from './commands.js';
 export {
+  decideInboxAdvanceQueued,
   decideInboxCancel,
   decideInboxClaimNext,
   decideInboxRelease,

@@ -1,46 +1,32 @@
-import { useState } from 'react';
 import { Button } from '../Button';
-import { Dialog } from '../Dialog';
 import { LazyBoundary } from '../LazyBoundary';
-import { SkeletonBlock } from '../state';
 import type { Profile } from './RoomAgentProfileDetails';
 import { RoomAvatar } from './RoomAvatar';
-import './RoomAgentProfile.css';
 
-const loadProfile = () => import('./RoomAgentProfileDetails');
+const loadAgentProfile = () =>
+  import('./AgentProfileTrigger').then(({ AgentProfileTrigger }) => ({
+    default: AgentProfileTrigger,
+  }));
 
-export function RoomAgentProfile({
-  name,
-  ...profile
-}: Profile & { name: string }) {
-  const [open, setOpen] = useState(false);
+export function RoomAgentProfile(props: Profile & { name: string }) {
+  const avatar = <RoomAvatar name={props.name} agent />;
   return (
-    <>
-      <Button
-        variant="ghost"
-        className="room-agent-profile-trigger"
-        aria-label={`View profile for ${name}`}
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <RoomAvatar name={name} agent />
-      </Button>
-      {open && (
-        <Dialog
-          title="Agent profile"
-          size="sm"
-          closeLabel="Close agent profile"
-          onClose={() => setOpen(false)}
+    <LazyBoundary
+      load={loadAgentProfile}
+      componentProps={{ ...props, children: avatar }}
+      pending={avatar}
+      unavailable={(retry) => (
+        <Button
+          variant="ghost"
+          className="room-avatar-retry"
+          aria-label={`Retry loading profile for ${props.name}`}
+          title="Retry loading agent profile"
+          onClick={retry}
         >
-          <LazyBoundary
-            load={loadProfile}
-            componentProps={profile}
-            surface={{ id: 'room-agent-profile', label: 'agent profile' }}
-            pending={<SkeletonBlock label="Loading agent profile" />}
-            shareAcrossMounts
-          />
-        </Dialog>
+          {avatar}
+        </Button>
       )}
-    </>
+      shareAcrossMounts
+    />
   );
 }
