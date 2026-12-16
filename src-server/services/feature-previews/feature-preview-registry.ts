@@ -129,6 +129,12 @@ export class FeaturePreviewRegistry {
         'Search Tasks, messages and commands together from the header or a Project.',
     });
     this.rememberConsumer({
+      id: 'station-voice',
+      label: 'Station Voice',
+      description:
+        'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
+    });
+    this.rememberConsumer({
       id: 'task-inbox-actions',
       label: 'Task Inbox actions',
       description:
@@ -139,6 +145,12 @@ export class FeaturePreviewRegistry {
       label: 'Task collaboration',
       description:
         'Review a Task’s audience before sharing, see who’s in the room and open Agent profiles from answers.',
+    });
+    this.rememberConsumer({
+      id: 'conversation-mcp',
+      label: 'Station in other apps',
+      description:
+        'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
     });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
@@ -181,6 +193,24 @@ export class FeaturePreviewRegistry {
       label: 'Chat apps',
       description:
         'Show integration capability status and Task write-back history.',
+    });
+    this.rememberConsumer({
+      id: 'native-attention-badge',
+      label: 'iPhone attention badge',
+      description:
+        'Show the active Station’s pending Inbox count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
+    });
+    this.rememberConsumer({
+      id: 'linux-tray-actions',
+      label: 'Linux tray actions',
+      description:
+        'Click the Linux tray icon to open Station and hover to see pending local access requests. Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click.',
+    });
+    this.rememberConsumer({
+      id: 'native-project-browser',
+      label: 'Native Project browser',
+      description:
+        'Open the current HTTPS site separately on this device from the Browser pane. Cookies stay on this device per Station, Project, user and site on supported Apple and Windows versions. Linux uses a temporary window. The separate view is not shared with Agents.',
     });
     this.rememberConsumer({
       id: 'inline-browser-activity',

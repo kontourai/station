@@ -186,7 +186,13 @@
 
     "src-ui/src/workspace-panes/browser-pane/__tests__/BrowserAnnotationFlow.test.tsx",
 
-    "src-ui/src/__tests__/useChatInput.browserIntake.test.tsx"
+    "src-ui/src/__tests__/useChatInput.browserIntake.test.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx",
+
+    "src-desktop/src/project_browser.rs",
+
+    "src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift"
   ],
 
   "checks": [

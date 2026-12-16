@@ -22,7 +22,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
 | `execution.modelId` | Explicit model preference on that execution binding |
-| `execution.sharedTurns` | Optional operator declaration for separately negotiated shared model-only turns; shared execution is not yet available |
+| `execution.sharedTurns` | Exact models approved for the [Shared Task agents preview](#inspect-shared-task-models) |
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
@@ -36,9 +36,52 @@ on **Shared Task models** to inspect the exact IDs. Station keeps the
 list when you change approval settings. It locks the engine and model
 selection while the list is present. A copy starts without the list.
 
-Shared Task requests are unavailable. Saving a list gives no one permission to
-run a model. If another editor changes the list while you work, reload the
-Agent and review the new selection before saving again.
+To try a shared answer on a personal Station, enable **Settings → Advanced
+→ Feature previews → Shared Task agents**. Use a dedicated Project Agent
+with instructions safe for the whole audience. An answer can reflect those
+instructions. Keep secrets out of them.
+
+1. Save an enabled Ollama connection with the LLM capability and its standard
+   local endpoint. Install the model locally and check the exact tag. When
+   the connection has a default model, choose that same tag explicitly.
+2. Open **Project settings → Agents → Shared Task agent → Set up**.
+   Choose the connection and model, review the name and instructions,
+   then select **Create agent**. This leaves the default Agent
+   for personal work unchanged. If the row says **Check setup**, open the
+   Agent and review its audience, model and shared Task policy before trying again.
+3. Have a Contributor open the published Task on a participating browser
+   and choose **Ask agent**. Another authorized Contributor can choose
+   the numbered answer and **Refine**. **Reply** stays a human message.
+
+For [API setup](../reference/api.md#create-agent), include these fields
+alongside the Project slug, name and instructions in `prompt`. Substitute
+your connection ID and the exact model tag.
+
+```json
+{
+  "audience": {
+    "version": "station.agent-audience/v1",
+    "kind": "project-permission",
+    "permission": "execute"
+  },
+  "execution": {
+    "modelConnectionId": "local-ollama",
+    "sharedTurns": {
+      "version": "station.agent-shared-turns/v1",
+      "mode": "model-only",
+      "allowedModelIds": ["writer:latest"]
+    }
+  }
+}
+```
+
+The editor displays the selection even when the Agent is ineligible.
+If the list changed elsewhere, reload before saving. Older configurations
+may need to be saved through Station to establish the Agent and provider
+versions. The preview excludes plugin Agents, external engines, custom
+endpoints, provider credentials, model options and runtime options.
+Changes to a selection require a fresh thread. See the
+[access checks](../plans/multiplayer-access-control.md#release-conditions-for-shared-agent-work).
 
 ### MCP Tool Configuration
 

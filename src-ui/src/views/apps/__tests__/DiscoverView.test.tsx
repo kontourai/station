@@ -341,6 +341,47 @@ function expectFacets(group: string, names: string[]) {
 }
 
 describe('Apps › Discover', () => {
+  test('mixed sources offer examples on demand and a source of examples stays browsable', () => {
+    const examples = catalogRows().map((entry) => ({
+      ...entry,
+      tags: ['example'],
+    }));
+    state.rows = [
+      ...examples,
+      { id: 'digest', displayName: 'Team digest', tags: ['reports'] },
+    ];
+    state.sources = [
+      {
+        id: 'bundled',
+        displayName: 'Tutorials',
+        kind: 'plugins',
+        origin: 'user',
+        adapter: 'directory',
+        enabled: true,
+        status: 'ready',
+      },
+    ];
+    render(<DiscoverView />);
+    const toggle = screen.getByRole('checkbox', { name: 'Show examples' });
+    const search = screen.getByRole('searchbox');
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    expect(screen.queryByText('Works with')).toBeNull();
+    fireEvent.change(search, { target: { value: 'Knowledge Docs Starter' } });
+    expect(screen.queryByText('Knowledge Docs Starter')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Knowledge [0-9]/ }));
+    fireEvent.click(toggle);
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Show apps from' }), {
+      target: { value: 'bundled' },
+    });
+    expect(screen.queryByText('Show examples')).toBeNull();
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    expect(screen.queryByText('Team digest')).toBeNull();
+  });
+
   test('a publisher walkthrough explains setup before any package review or install', () => {
     state.rows = [
       ...catalogRows(),

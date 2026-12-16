@@ -172,7 +172,7 @@ describe('operator authentication module through production HTTP composition', (
       app.request(`${origin}/api/account-auth/session`, {
         headers: { cookie: `fixture_account=${id}` },
       });
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 240; i++) {
       expect((await session('valid')).status).toBe(200);
       expect((await session('second')).status).toBe(200);
     }
@@ -187,7 +187,7 @@ describe('operator authentication module through production HTTP composition', (
       app.request(`${origin}/api/account-auth/session`, {
         headers: { cookie: `fixture_account=${id}` },
       });
-    for (let i = 0; i < 120; i++)
+    for (let i = 0; i < 240; i++)
       expect((await session('valid')).status).toBe(200);
     for (let i = 0; i < 119; i++)
       expect((await session('valid')).status).toBe(429);

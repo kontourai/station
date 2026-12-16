@@ -51,9 +51,10 @@ historical measurements, not deadlines or guarantees on the current host. The ho
 
 Repository-wide Veritas readiness and all typecheck lanes belong to hosted
 `fast-checks-statics`, via `FAST_STATIC_COMMANDS` in
-`scripts/run-ci-fast.mjs`. The `fast-checks` aggregate rejects any
-non-success statics result, and the required `Source verification policy`
-context reconciles that aggregate. Local pushes retain cheap lint/governance,
+`scripts/run-ci-fast.mjs`. On full runs, the `fast-checks` aggregate
+requires statics to succeed. When an unarmed push
+[defers heavy checks](testing.md#heavy-checks-when-armed), the aggregate
+records the deferral and `Source verification policy` stays pending. Local pushes retain cheap lint/governance,
 whitespace, test temp-dir, documentation-freshness and commit checks plus
 scoped transfer, static and SDK checks; the new-export check only warns.
 
@@ -345,7 +346,7 @@ bound to the plan and source revision. Local `ci:fast` still runs its whole
 bounded lane; `STATION_CI_FAST_SCOPE=statics` is the hosted split's explicit
 scope, not a substitute for local affected-test evidence.
 
-Documentation checks run on every fast-checks path. The fixed checks include
+Documentation checks run with the static checks on every full run. The fixed checks include
 CLI parity, source references, links, public-content hygiene, generated issue
 lifecycle content and contract examples. Veritas readiness also selects the
 full `docs:truth:gate` as required evidence, including recorded review

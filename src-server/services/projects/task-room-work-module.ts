@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task-room';
 import {
   TASK_ROOM_CONTEXT_VERSION,
@@ -11,15 +12,37 @@ import {
   type TaskRoomWorkRecord,
 } from '@kontourai/station-contracts/task-room-work';
 import { taskRoomModelOptionsDigest } from '@kontourai/station-sdk/client';
+import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import {
   mutateJsonFile,
   mutateJsonFileWithGuardedRead,
+  publishJsonFileWithOwnedLock,
+  readJsonFile,
 } from '../../domain/file-storage-helpers.js';
 import type { ReceiverExecutionEffectAdmission } from '../orchestration/session-command-module.js';
 import { validTaskRoomContext } from './task-room-context.js';
+import {
+  advanceSharedTurn,
+  type SharedAdvanceOutcome,
+  type SharedAdvanceRequest,
+  type SharedTransition,
+} from './task-room-shared-placement.js';
+import {
+  prepareSharedReservation,
+  restoreSharedJournal,
+  type SharedReservationBinding,
+  type SharedReservationOutcome,
+  type SharedReservationRequest,
+  sharedReservationRow,
+} from './task-room-shared-reservation.js';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_REQUESTS = 256;
+
+function journalBytes(value: unknown) {
+  return Buffer.byteLength(JSON.stringify(value, null, 2));
+}
+
 type StoredRecord = Omit<TaskRoomWorkRecord, 'requesterId'> & {
   ownerId: string;
   replyAdmissions?: {
@@ -31,13 +54,16 @@ type StoredRecord = Omit<TaskRoomWorkRecord, 'requesterId'> & {
 const CONTEXT_STORE_VERSION = 'station.task-room-work-store/v2' as const;
 const EXECUTION_STORE_VERSION = 'station.task-room-work-store/v3' as const;
 const ATTACHMENT_STORE_VERSION = 'station.task-room-work-store/v4' as const;
+const SHARED_STORE_VERSION = 'station.task-room-work-store/v5' as const;
 type Store = {
   version:
     | typeof TASK_ROOM_WORK_VERSION
     | typeof CONTEXT_STORE_VERSION
     | typeof EXECUTION_STORE_VERSION
-    | typeof ATTACHMENT_STORE_VERSION;
+    | typeof ATTACHMENT_STORE_VERSION
+    | typeof SHARED_STORE_VERSION;
   records: StoredRecord[];
+  shared?: unknown[];
 };
 export type TaskRoomWorkScope = {
   projectId: string;
@@ -132,18 +158,24 @@ function checkedStore(value: unknown): Store {
       'Agent request history is unavailable.',
     );
   const store = value as Store;
+  // Personal mutations preserve shared reservations without interpreting private witnesses.
+  const shared = store.version === SHARED_STORE_VERSION;
   if (
-    Object.keys(store).length !== 2 ||
-    (store.version !== TASK_ROOM_WORK_VERSION &&
+    Object.keys(store).length !== (shared ? 3 : 2) ||
+    (shared && !Array.isArray(store.shared)) ||
+    (!shared &&
+      store.version !== TASK_ROOM_WORK_VERSION &&
       store.version !== CONTEXT_STORE_VERSION &&
       store.version !== EXECUTION_STORE_VERSION &&
       store.version !== ATTACHMENT_STORE_VERSION) ||
     !Array.isArray(store.records) ||
-    store.records.length > MAX_REQUESTS ||
+    store.records.length + (store.shared?.length ?? 0) > MAX_REQUESTS ||
     !store.records.every(validRecord) ||
-    (store.version !== ATTACHMENT_STORE_VERSION &&
+    (!shared &&
+      store.version !== ATTACHMENT_STORE_VERSION &&
       store.records.some((record) => record.attachments !== undefined)) ||
-    (store.version !== ATTACHMENT_STORE_VERSION &&
+    (!shared &&
+      store.version !== ATTACHMENT_STORE_VERSION &&
       store.version !== EXECUTION_STORE_VERSION &&
       store.records.some(
         (record) =>
@@ -364,6 +396,164 @@ export class TaskRoomWorkModule {
     };
   }
 
+  /** Internal recovery snapshot only. Placement and withdrawal re-read under
+   * the journal lock. A snapshot alone cannot authorize a claim or a send. */
+  readSharedTurns<B extends SharedReservationBinding>(
+    validBinding: SharedReservationRequest<B>['validBinding'],
+  ) {
+    const store = checkedStore(
+      readJsonFile(
+        this.file,
+        { version: TASK_ROOM_WORK_VERSION, records: [] },
+        { maxBytes: MAX_BYTES, label: 'Task room agent requests' },
+      ),
+    );
+    return restoreSharedJournal({ validBinding }, store.shared ?? []);
+  }
+
+  /** Private reservation only. No inbox handoff, execution or public acknowledgement. */
+  async reserveShared<B extends SharedReservationBinding>(
+    request: SharedReservationRequest<B>,
+  ): Promise<SharedReservationOutcome<B>> {
+    const { task, actorId, intent } = request;
+    const captured = structuredClone({ task, actorId, intent });
+    return this.changeShared<SharedReservationOutcome<B>>(
+      async (rows, full) => {
+        const turns = restoreSharedJournal(request, rows);
+        if (!turns) return { outcome: { kind: 'unconfirmed' } };
+        const outcome = await prepareSharedReservation(
+          request,
+          captured,
+          turns,
+          full,
+        );
+        if (outcome.kind !== 'reserved') return { outcome };
+        const { binding, intent } = outcome;
+        const appended = outcome.replayed
+          ? undefined
+          : sharedReservationRow(outcome);
+        if (appended) {
+          const projectRows = rows.filter(
+            (_, i) =>
+              turns[i].original.binding.thread.projectId ===
+              binding.thread.projectId,
+          );
+          // Keep one Project from filling the entire shared allowance.
+          if (
+            projectRows.length >= MAX_REQUESTS / 4 ||
+            journalBytes({ shared: [...projectRows, appended] }) > MAX_BYTES / 4
+          )
+            return { outcome: { kind: 'refused', reason: 'capacity' } };
+        }
+        return {
+          outcome,
+          current: () =>
+            request.current(
+              structuredClone(binding),
+              structuredClone(intent),
+            ) === true,
+          ...(appended ? { rows: [...rows, appended] } : {}),
+        };
+      },
+      { kind: 'refused', reason: 'access' },
+      { kind: 'refused', reason: 'capacity' },
+    );
+  }
+
+  /** A winning dispatch receipt leaves the lock before the caller can start inference. */
+  async advanceShared<B extends SharedReservationBinding>(
+    request: SharedAdvanceRequest<B>,
+  ): Promise<SharedAdvanceOutcome<B>> {
+    const command = structuredClone(request.command);
+    const action = { ...request.action };
+    if (action.kind === 'settle')
+      action.publication = structuredClone(action.publication);
+    return this.changeShared<SharedAdvanceOutcome<B>>(
+      async (rows) => {
+        const turns = restoreSharedJournal(request, rows);
+        if (!turns) return { outcome: { kind: 'unconfirmed' } };
+        return advanceSharedTurn(
+          {
+            command,
+            action,
+            validBinding: request.validBinding,
+            current: request.current.bind(request),
+          },
+          turns,
+          rows,
+        );
+      },
+      { kind: 'denied', reason: 'access' },
+      { kind: 'unconfirmed' },
+    );
+  }
+
+  private async changeShared<T>(
+    transition: (
+      rows: readonly unknown[],
+      full: boolean,
+    ) => Promise<SharedTransition<T>>,
+    lostAccess: T,
+    capacity: T,
+  ): Promise<T | { kind: 'unconfirmed' }> {
+    const denied = new TaskRoomWorkAuthorityChangedError();
+    try {
+      await mkdir(dirname(this.file), { recursive: true, mode: 0o700 });
+      const release = await acquireFileMutationLockAsync(
+        `${this.file}.mutation`,
+      );
+      let decision: SharedTransition<T>;
+      try {
+        const limits = {
+          maxBytes: MAX_BYTES,
+          label: 'Task room agent requests',
+        };
+        const store = checkedStore(
+          readJsonFile(
+            this.file,
+            { version: TASK_ROOM_WORK_VERSION, records: [] },
+            limits,
+          ),
+        );
+        const shared = store.shared ?? [];
+        decision = await transition(
+          shared,
+          store.records.length + 2 * (shared.length + 1) > MAX_REQUESTS,
+        );
+        if (decision.rows) {
+          const next: Store = {
+            ...store,
+            version: SHARED_STORE_VERSION,
+            shared: [...decision.rows],
+          };
+          // New shared work may consume half the capacity left by personal
+          // requests. Personal submissions can still use all free space.
+          const bytes = journalBytes(next);
+          if (bytes > MAX_BYTES) return capacity;
+          if (decision.rows.length > shared.length) {
+            const sharedBytes = journalBytes({ shared: next.shared });
+            if (bytes + sharedBytes > MAX_BYTES) return capacity;
+          }
+          await publishJsonFileWithOwnedLock(this.file, next, {
+            ...limits,
+            assertCurrent() {
+              if (!decision.current?.()) throw denied;
+            },
+          });
+        }
+      } finally {
+        await release();
+      }
+      if (decision.current && !decision.current())
+        return { kind: 'unconfirmed' };
+      return decision.outcome;
+    } catch (error) {
+      // A lost acknowledgement or a failed recheck after durable replay cannot prove absence.
+      if (error === denied) return lostAccess;
+      return { kind: 'unconfirmed' };
+    }
+  }
+
   async submit(
     taskId: string,
     requesterId: string,
@@ -483,7 +673,10 @@ export class TaskRoomWorkModule {
                 };
           return checked;
         }
-        if (checked.records.length >= MAX_REQUESTS) {
+        if (
+          checked.records.length + (checked.shared?.length ?? 0) >=
+          MAX_REQUESTS
+        ) {
           selected = { kind: 'refused', reason: 'capacity' };
           return checked;
         }
@@ -534,18 +727,21 @@ export class TaskRoomWorkModule {
           replayed: false,
         };
         return {
+          ...checked,
           version:
-            input.attachments?.length ||
-            checked.version === ATTACHMENT_STORE_VERSION
-              ? ATTACHMENT_STORE_VERSION
-              : input.executionAgentId !== undefined ||
-                  modelId !== undefined ||
-                  modelOptionsDigest !== undefined ||
-                  checked.version === EXECUTION_STORE_VERSION
-                ? EXECUTION_STORE_VERSION
-                : captured
-                  ? CONTEXT_STORE_VERSION
-                  : checked.version,
+            checked.version === SHARED_STORE_VERSION
+              ? SHARED_STORE_VERSION
+              : input.attachments?.length ||
+                  checked.version === ATTACHMENT_STORE_VERSION
+                ? ATTACHMENT_STORE_VERSION
+                : input.executionAgentId !== undefined ||
+                    modelId !== undefined ||
+                    modelOptionsDigest !== undefined ||
+                    checked.version === EXECUTION_STORE_VERSION
+                  ? EXECUTION_STORE_VERSION
+                  : captured
+                    ? CONTEXT_STORE_VERSION
+                    : checked.version,
           records: [...checked.records, record],
         };
       },

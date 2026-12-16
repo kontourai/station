@@ -159,3 +159,22 @@ described in `interactive-workspace-performance.md`; an absent target or bridge
 is `NOT_VERIFIED`, never a substitute PASS.
 
 The [revision evidence composition suite](../../src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts) and composed Task Review routes own exact plan-reference freezing. Saving alone no longer publishes an immutable revision link; the [freeze policy](../decisions/revision-evidence-freeze-policy.md) separates those outcomes.
+
+## Shared agent extension
+
+Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
+To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
+set it to an exact installed local Ollama tag for the guest suite. Use an
+isolated Station, approved compute and synthetic content. The operator API sets
+the provider, preview and roles. The operator creates the Agent in Project
+settings and checks the saved audience, connection and model.
+
+| Step | Required observation |
+| --- | --- |
+| Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
+| Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
+| Second person refines | **Refine** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
+| Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
+
+Report the model, host, actual browser locations, assistance, revision and
+outcome. This extension cannot establish unassisted setup or two human users.

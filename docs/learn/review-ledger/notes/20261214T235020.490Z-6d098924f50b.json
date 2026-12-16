@@ -1,0 +1,19 @@
+{
+  "revision": "84d72f442714f31038beea1e2d99352b729b32e0",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Reviewed the host shared-module contract against the external allowlist, the registry and the SDK guides. Only the plugin runtime still needs the voice loader, so its dynamic import now sits inside the existing readiness promise. Plugins still receive the same voice namespace before injection. The six bridge and meeting transcription bundle tests passed. No documented entrypoint or usage changed.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Reviewed the host shared-module contract against the external allowlist, the registry and the SDK guides. Only the plugin runtime still needs the voice loader, so its dynamic import now sits inside the existing readiness promise. Plugins still receive the same voice namespace before injection. The six bridge and meeting transcription bundle tests passed. No documented entrypoint or usage changed.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the host shared-module contract against the external allowlist, the registry and the SDK guides. Only the plugin runtime still needs the voice loader, so its dynamic import now sits inside the existing readiness promise. Plugins still receive the same voice namespace before injection. The six bridge and meeting transcription bundle tests passed. No documented entrypoint or usage changed.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the host shared-module contract against the external allowlist, the registry and the SDK guides. Only the plugin runtime still needs the voice loader, so its dynamic import now sits inside the existing readiness promise. Plugins still receive the same voice namespace before injection. The six bridge and meeting transcription bundle tests passed. No documented entrypoint or usage changed.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the host shared-module contract against the external allowlist, the registry and the SDK guides. Only the plugin runtime still needs the voice loader, so its dynamic import now sits inside the existing readiness promise. Plugins still receive the same voice namespace before injection. The six bridge and meeting transcription bundle tests passed. No documented entrypoint or usage changed.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Reviewed the host shared-module contract against the external allowlist, the registry and the SDK guides. Only the plugin runtime still needs the voice loader, so its dynamic import now sits inside the existing readiness promise. Plugins still receive the same voice namespace before injection. The six bridge and meeting transcription bundle tests passed. No documented entrypoint or usage changed.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the host shared-module contract against the external allowlist, the registry and the SDK guides. Only the plugin runtime still needs the voice loader, so its dynamic import now sits inside the existing readiness promise. Plugins still receive the same voice namespace before injection. The six bridge and meeting transcription bundle tests passed. No documented entrypoint or usage changed.","inputs":["src-ui/src/core/pluginSharedRuntime.ts"]}
+  ]
+}
