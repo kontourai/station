@@ -1,0 +1,15 @@
+{
+  "path": "docs/design/first-release-agents-skills-tools.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Agent setup, Skills and tool server configuration. Acceptance criteria for the first release.",
+
+  "limits": "Design criteria and dated observations. Coverage of numbered changes does not establish implementation, current UI or delivery status.",
+
+  "sources": [],
+
+  "checks": []
+}
