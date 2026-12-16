@@ -43,6 +43,7 @@ import {
   type DeviceRequestOutcome,
   OPEN_CONNECTIONS_MODAL_EVENT,
   type OpenConnectionsModalDetail,
+  openConnectionsModal,
 } from '../lib/connectionModalEvents';
 import {
   checkServerHealth,
@@ -848,14 +849,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           systemStatus?.build?.channel,
         )}
         onConnectStation={() => {
-          setShowModal(false);
-          if (setup && setup !== 'disabled') {
-            setSetupRequested(true);
-            return;
-          }
-          setStationSetup({ mode: 'connect-station' });
-          setStationSetupSession((session) => session + 1);
-          setStationSetupOpen(true);
+          // A ready installation only offers restart. Pending approvals
+          // cover desktop setup, so keep the remote form reachable there too.
+          const offerLocal =
+            !effectivePendingExchange &&
+            (setup === 'welcome' || setup === 'skipped');
+          openConnectionsModal({
+            mode: offerLocal ? 'desktop-setup' : 'connect-station',
+          });
         }}
         initialPanel={connectionModalMode}
         pairingRefusal={

@@ -19,9 +19,10 @@ If the desktop app shows **Welcome to Station**, choose where to work.
 
 - **Set up on this computer** downloads and verifies Station after you
   confirm. You need an internet connection for this step. Save your work
-  and choose **Restart Station**, or choose **Later** and reopen the app
-  when you're ready. Your local Station runs while the app is open and
-  stops when you quit.
+  before choosing **Restart Station**. If you choose **Later**, you can
+  still use **Connect a Station** to pair with another computer. Reopen
+  the app when you're ready to start your local Station. It runs while
+  the app is open and stops when you quit.
 - **Connect to a Station** uses an address, sign-in link or pairing code.
 - **Skip for now** leaves the app open without installing a local Station.
   To return, choose **Set up on this computer** in the tray or under

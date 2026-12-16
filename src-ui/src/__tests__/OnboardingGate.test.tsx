@@ -381,21 +381,23 @@ vi.mock('../lib/compatibilityLoader', async (importOriginal) => {
 });
 vi.mock('../views/connections-hub/ConnectStationDialog', () => ({
   ConnectStationDialog: ({
+    isOpen,
     onApprovalPending,
     deviceRequestOutcome,
-  }: import('../views/connections-hub/ConnectStationDialog').ConnectStationDialogProps) => (
-    <>
-      <button
-        type="button"
-        onClick={() => onApprovalPending(approvalHandoff.pending!)}
-      >
-        Submit Station request
-      </button>
-      <output data-testid="station-setup-completed">
-        {JSON.stringify(deviceRequestOutcome)}
-      </output>
-    </>
-  ),
+  }: import('../views/connections-hub/ConnectStationDialog').ConnectStationDialogProps) =>
+    isOpen ? (
+      <>
+        <button
+          type="button"
+          onClick={() => onApprovalPending(approvalHandoff.pending!)}
+        >
+          Submit Station request
+        </button>
+        <output data-testid="station-setup-completed">
+          {JSON.stringify(deviceRequestOutcome)}
+        </output>
+      </>
+    ) : null,
 }));
 vi.mock('../components/PendingPairingReconciler', async () => {
   const { createElement, useEffect } = await import('react');
@@ -926,7 +928,7 @@ describe('OnboardingGate', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  test('desktop first run and adding after skip reach the same verified local setup', async () => {
+  test('desktop setup can be skipped, retried and restarted later without blocking remote pairing', async () => {
     platformProfile = {
       ...platformProfile,
       isTauri: true,
@@ -969,7 +971,57 @@ describe('OnboardingGate', () => {
     expect(
       await screen.findByRole('button', { name: 'Restart Station' }),
     ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    expect(
+      await screen.findByRole('button', { name: 'Submit Station request' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Restart Station' }),
+    ).toBeNull();
     expect(setup).toHaveBeenCalledTimes(4);
+  });
+
+  test('a pending approval keeps its status while Connect a Station opens remote setup', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    vi.mocked(invokeTauri).mockResolvedValueOnce('welcome');
+    approvalHandoff.pending = {
+      endpoint: 'https://notes.test',
+      requestId: 'pending-device',
+      requestKind: 'direct',
+      offerId: 'offer',
+      proof: 'one-time',
+      expiresAt: Date.now() + 60_000,
+      browserSession: false,
+      targetConnectionId: 'notes',
+      targetConnectionLabel: 'Notes',
+    };
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    await screen.findByRole('button', { name: 'Set up on this computer' });
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByTestId('cm-approval-pending'));
+    const pending = expect.objectContaining({
+      message: expect.stringContaining('Waiting for approval on Notes'),
+    });
+    expect(bannerStore.getSnapshot()).toContainEqual(pending);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    expect(
+      await screen.findByRole('button', { name: 'Submit Station request' }),
+    ).toBeTruthy();
+    expect(bannerStore.getSnapshot()).toContainEqual(pending);
+    expect(invokeTauri).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+      action: 'status',
+    });
   });
 
   test('a saved desktop Station bypasses first run and remains intact when adding a local Station', async () => {
