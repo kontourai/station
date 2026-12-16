@@ -3060,12 +3060,10 @@ for (const surface of ['Home', 'Task'] as const) {
             ),
           ).toBe(true);
           if (width === 390 || width === 844 || width === 1440) {
-            const screenshotPath = testInfo.outputPath(
-              `compact-draft-${width}-${testInfo.attachments.length}.png`,
-            );
-            await page.screenshot({ path: screenshotPath });
+            const name = `compact-draft-${width}-${testInfo.attachments.length}.png`;
+            await page.screenshot({ path: testInfo.outputPath(name) });
             await testInfo.attach(`compact-draft-${width}`, {
-              path: screenshotPath,
+              path: testInfo.outputPath(name),
               contentType: 'image/png',
             });
           }
