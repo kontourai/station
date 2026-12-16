@@ -132,12 +132,15 @@ test('connects read-only, previews the issue and confirms import into the select
   });
 });
 
-test('saves distinct tracker states for Task statuses grouped together on the board', async () => {
+test('saves a distinct tracker state for each supported Task status', async () => {
   const states = [
     { id: '1', name: 'Backlog' },
     { id: '2', name: 'Selected' },
     { id: '3', name: 'Peer review' },
     { id: '4', name: 'QA' },
+    { id: '5', name: 'Resolved' },
+    { id: '6', name: 'Started' },
+    { id: '7', name: 'Waiting' },
   ];
   send.mockImplementation(async () => ok({ account: { ...account, states } }));
   view();
@@ -148,6 +151,9 @@ test('saves distinct tracker states for Task statuses grouped together on the bo
     ['Ready', '2'],
     ['In review', '3'],
     ['Verification', '4'],
+    ['Done', '5'],
+    ['In progress', '6'],
+    ['Blocked', '7'],
   ] as const) {
     fireEvent.change(screen.getByRole('combobox', { name }), {
       target: { value },
@@ -159,7 +165,15 @@ test('saves distinct tracker states for Task statuses grouped together on the bo
     op: 'configure',
     provider: 'linear',
     account: account.account,
-    statuses: { todo: '1', ready: '2', review: '3', verification: '4' },
+    statuses: {
+      todo: '1',
+      ready: '2',
+      review: '3',
+      verification: '4',
+      done: '5',
+      in_progress: '6',
+      blocked: '7',
+    },
   });
 });
 
