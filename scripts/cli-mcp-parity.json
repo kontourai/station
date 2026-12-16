@@ -612,6 +612,10 @@
     "knowledge search": {
       "tools": ["search_knowledge"]
     },
+    "knowledge snapshot": {
+      "exempt": "client-local",
+      "reason": "Reads the operator's local credentials or file and writes a new local folder. Remote tools cannot request a snapshot."
+    },
     "knowledge status": {
       "missing": 4283,
       "want": "Knowledge_status"
@@ -631,6 +635,10 @@
     "mcp-clients revoke": {
       "exempt": "person-only",
       "reason": "External MCP client credentials (/api/orchestration/station-control/external-clients)."
+    },
+    "mcp-clients serve": {
+      "exempt": "local-host",
+      "reason": "Runs the local stdio MCP transport for a paired Station."
     },
     "media-tools download": {
       "exempt": "local-host",

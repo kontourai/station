@@ -29,9 +29,23 @@
 .memory-review__card-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--k-space-3);
+}
+
+.memory-review__heading {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.memory-review__routine {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .memory-review__claim {
@@ -46,6 +60,13 @@
   font-size: var(--k-text-sm);
 }
 
+.memory-review summary {
+  min-block-size: var(--touch-target-min, 0px);
+  align-content: center;
+  cursor: pointer;
+  color: var(--k-text-muted);
+}
+
 .memory-review__reasons {
   margin: 0;
   padding-left: var(--k-space-4);
@@ -54,7 +75,7 @@
 
 .memory-review__compare {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--k-space-3);
 }
 
@@ -69,8 +90,6 @@
 .memory-review__evidence figcaption {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .memory-review blockquote {
@@ -79,22 +98,22 @@
   overflow-wrap: anywhere;
 }
 
+.memory-review__card-actions,
 .memory-review__choices {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--k-space-2);
 }
 
-.memory-review__correct,
-.memory-review__search {
+.memory-review__correct {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: var(--k-space-3);
 }
 
-.memory-review__correct label,
-.memory-review__search label {
+.memory-review__correct label {
   display: grid;
   flex: 1 1 14rem;
   gap: var(--k-space-1);

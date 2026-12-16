@@ -57,14 +57,12 @@
 
 import { open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  redactDeep,
-  sanitizeFreeText,
-} from '@kontourai/station-shared/redaction';
+import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
 import {
   isLogLevel,
   isLogLevelAtLeast,
   type LogLevel,
+  redactLogFields,
 } from '../../utils/logger.js';
 import {
   getInstalledServerLogSink,
@@ -244,7 +242,7 @@ function redactStringsDeep(value: unknown): unknown {
 }
 
 function redactLogEntry(entry: ServerLogEntry): ServerLogEntry {
-  return redactStringsDeep(redactDeep(entry)) as ServerLogEntry;
+  return redactStringsDeep(redactLogFields(entry)) as ServerLogEntry;
 }
 
 interface ScanBudget {

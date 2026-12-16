@@ -88,7 +88,11 @@
 
     "packages/sdk/src/client/conversations.ts",
 
+    "packages/sdk/src/client/conversationStationHandoff.ts",
+
     "packages/sdk/src/client/execution.ts",
+
+    "packages/sdk/src/client/execution-response.ts",
 
     "packages/sdk/src/client/flow-gate-evaluations.ts",
 
@@ -115,6 +119,10 @@
     "packages/sdk/src/client/projects.ts",
 
     "packages/sdk/src/client/pull-request-review.ts",
+
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
 
     "packages/sdk/src/client/quote-source.ts",
 
@@ -232,6 +240,8 @@
 
     "packages/sdk/src/query-domains/taskRoomWork.ts",
 
+    "packages/sdk/src/query-domains/workItems.ts",
+
     "packages/sdk/src/query-domains/workspace.ts",
 
     "packages/sdk/src/query-domains/workspaceConnections.ts",
@@ -308,6 +318,8 @@
 
     "src-server/routes/agents/invoke.ts",
 
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
     "src-server/routes/knowledge/knowledge-source-routes.ts",
 
     "src-server/routes/operations/feedback.ts",
@@ -341,6 +353,8 @@
     "src-server/routes/schemas/schema-definitions/system.ts",
 
     "src-server/routes/search.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
 
     "src-server/routes/system/application-session-routes.ts",
 
@@ -726,6 +740,8 @@
 
     "src-ui/src/views/project-page/ProjectRoom.tsx",
 
+    "src-ui/src/views/project-page/RoomStandbySetup.tsx",
+
     "packages/sdk/src/client/task-relationships.ts",
 
     "packages/sdk/src/query-domains/taskRelationships.ts",
@@ -823,6 +839,8 @@
     "src-server/routes/chat/__tests__/conversation-work-state.test.ts",
 
     "src-ui/src/components/chat/TranscriptTurnBrowser.tsx",
+
+    "src-ui/src/components/chat/TaskProposalCard.tsx",
 
     "packages/sdk/src/query-domains/learningReview.ts",
 
@@ -932,7 +950,9 @@
 
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
-    "packages/sdk/src/__tests__/resourcePosture.test.ts"
+    "packages/sdk/src/__tests__/resourcePosture.test.ts",
+
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
   ],
 
   "checks": [

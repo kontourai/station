@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject } from '@kontourai/station-sdk/client';
 import {
@@ -13,6 +13,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
 import {
   allocateLiveStation,
@@ -27,6 +28,29 @@ import { pairBrowser } from './live/helpers/station-instance.mjs';
 
 type Theme = 'light' | 'dark';
 type Capture = (name: string, page: Page) => Promise<void>;
+
+/** The last action should hug its row’s right inset without filling the row. */
+async function expectEndAction(button: Locator) {
+  await expect(button).toBeVisible();
+  await expect
+    .poll(() =>
+      button.evaluate((element) => {
+        const row = element.parentElement!;
+        const style = getComputedStyle(row);
+        const right =
+          row.getBoundingClientRect().right -
+          Number.parseFloat(style.paddingRight) -
+          Number.parseFloat(style.borderRightWidth);
+        const box = element.getBoundingClientRect();
+        return Math.abs(right - box.right);
+      }),
+    )
+    .toBeLessThanOrEqual(1);
+  const box = await button.boundingBox();
+  expect(box!.width).toBeLessThan(200);
+  if (button.page().viewportSize()!.width === 390)
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+}
 
 async function settleSharingDialog(dialog: Locator) {
   await expect(dialog).toBeVisible();
@@ -78,12 +102,12 @@ async function reviewInvitation(
   for (const theme of ['light', 'dark'] as const) {
     await setOperatorTheme(operator, theme);
     await operator.goto(taskUrl);
-    await operator.getByText('Shared with Project', { exact: true }).click();
+    await operator.getByRole('button', { name: 'Shared', exact: true }).click();
     const review = operator.getByRole('dialog', { name: 'Task sharing' });
     await expect(
       review.getByText(/Project membership stays the same/),
     ).toBeVisible();
-    await review.getByRole('button', { name: 'Invite a teammate' }).click();
+    await review.getByRole('button', { name: 'Invite', exact: true }).click();
     await expect(review).toHaveCount(0);
     await expect(operator.locator('html')).toHaveAttribute('data-theme', theme);
     await inviteDialog.getByText('2 published Tasks', { exact: true }).click();
@@ -144,6 +168,18 @@ async function reviewInvitation(
           (node) => node.scrollWidth - node.clientWidth,
         ),
       ).toBeLessThanOrEqual(1);
+      await expect(
+        inviteDialog.getByText('This computer only', { exact: true }),
+      ).toBeVisible();
+      await expectEndAction(
+        inviteDialog.getByRole('button', {
+          name: 'Feature previews',
+          exact: true,
+        }),
+      );
+      await expectEndAction(
+        inviteDialog.getByRole('button', { name: 'Create link', exact: true }),
+      );
       await capture(`invite-${width}-${theme}.png`, operator);
     }
   }
@@ -192,7 +228,8 @@ async function reviewOffer(
 
 test.describe
   .serial('real guest shared Task acceptance (#488/#497)', () => {
-    test.setTimeout(240_000);
+    const pilotModel = process.env.STATION_GUEST_AGENT_PILOT_MODEL;
+    test.setTimeout(pilotModel === undefined ? 240_000 : 900_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
     let operatorCredential = '';
 
@@ -249,6 +286,7 @@ test.describe
       browser,
       page: operator,
     }, testInfo) => {
+      const startedAt = Date.now();
       await pairBrowser(operator, {
         root: process.cwd(),
         instance: live.instance,
@@ -393,7 +431,7 @@ test.describe
       const taskUrl = operator.url();
       const setup = operator.getByRole('dialog', { name: 'Task sharing' });
       const enable = setup.getByRole('button', {
-        name: 'Enable Project sharing',
+        name: 'Enable sharing',
       });
       for (const theme of ['light', 'dark'] as const) {
         await setOperatorTheme(operator, theme);
@@ -418,10 +456,7 @@ test.describe
           expect(
             await setup.evaluate((node) => node.scrollWidth - node.clientWidth),
           ).toBeLessThanOrEqual(1);
-          if (width === 390)
-            expect((await enable.boundingBox())?.height).toBeGreaterThanOrEqual(
-              44,
-            );
+          await expectEndAction(enable);
           await capture(`first-share-${width}-${theme}.png`, operator);
         }
       }
@@ -433,7 +468,7 @@ test.describe
         setup.getByText(/all past and future messages from people/),
       ).toBeVisible();
       await expect(
-        setup.getByRole('button', { name: 'Invite a teammate' }),
+        setup.getByRole('button', { name: 'Invite', exact: true }),
       ).toHaveCount(0);
       expect(
         await listProjectSharedTasks(live.api, shared.slug, operatorOptions),
@@ -461,7 +496,9 @@ test.describe
       for (const theme of ['light', 'dark'] as const) {
         await setOperatorTheme(operator, theme);
         await operator.goto(taskUrl);
-        await operator.getByRole('button', { name: 'Share · Private' }).click();
+        await operator
+          .getByRole('button', { name: 'Share', exact: true })
+          .click();
         await expect(operator.locator('html')).toHaveAttribute(
           'data-theme',
           theme,
@@ -473,10 +510,7 @@ test.describe
           await operator.setViewportSize({ width, height: 900 });
           await settleSharingDialog(setup);
           await expect(review).toBeInViewport();
-          if (width === 390)
-            expect((await review.boundingBox())?.height).toBeGreaterThanOrEqual(
-              44,
-            );
+          await expectEndAction(review);
           expect(
             await setup.evaluate((node) => node.scrollWidth - node.clientWidth),
           ).toBeLessThanOrEqual(1);
@@ -485,6 +519,9 @@ test.describe
         await review.click();
         await expect(
           audience.getByText('Review the launch checklist', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          audience.getByText('Release planning', { exact: true }),
         ).toBeVisible();
         const viewers = audience.getByRole('list', {
           name: 'Current Project members',
@@ -499,15 +536,18 @@ test.describe
           await operator.setViewportSize({ width, height: 900 });
           await settleSharingDialog(audience);
           await expect(publish).toBeInViewport();
+          const bounds = await audience.boundingBox();
+          const action = await publish.boundingBox();
+          if (!bounds || !action) throw new Error('Missing audience controls');
+          expect(
+            bounds.x + bounds.width - action.x - action.width,
+          ).toBeLessThanOrEqual(32);
           expect(
             await audience.evaluate(
               (node) => node.scrollWidth - node.clientWidth,
             ),
           ).toBeLessThanOrEqual(1);
-          if (width === 390)
-            expect(
-              (await publish.boundingBox())?.height,
-            ).toBeGreaterThanOrEqual(44);
+          await expectEndAction(publish);
           await capture(`audience-${width}-${theme}.png`, operator);
         }
         if (theme === 'light') {
@@ -548,7 +588,7 @@ test.describe
         },
       });
       await expect(
-        setup.getByRole('button', { name: 'Invite a teammate' }),
+        setup.getByRole('button', { name: 'Invite', exact: true }),
       ).toBeVisible();
       expect(
         (
@@ -570,13 +610,13 @@ test.describe
         name: 'Review the launch checklist',
       });
       await expect(
-        operator.getByRole('button', { name: 'Invite a teammate' }),
+        operator.getByRole('button', { name: 'Invite', exact: true }),
       ).toBeVisible();
       await operator
         .getByRole('button', { name: 'Close Task sharing' })
         .click();
       await operator
-        .getByRole('button', { name: 'Shared with Project', exact: true })
+        .getByRole('button', { name: 'Shared', exact: true })
         .click();
       await operator
         .context()
@@ -585,7 +625,7 @@ test.describe
         });
       await operator
         .getByRole('button', {
-          name: 'Copy link for this computer',
+          name: 'Copy link',
           exact: true,
         })
         .click();
@@ -604,7 +644,7 @@ test.describe
         await operator.setViewportSize({ width, height: 900 });
         const buttons = sharing.getByRole('button');
         await expect(
-          sharing.getByRole('button', { name: 'Copy link for this computer' }),
+          sharing.getByRole('button', { name: 'Copy link' }),
         ).toBeInViewport();
         for (const button of await buttons.all()) {
           const box = await button.boundingBox();
@@ -612,6 +652,31 @@ test.describe
           expect(box?.x).toBeGreaterThanOrEqual(0);
           expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         }
+        await expect(
+          sharing.getByText('This computer only', { exact: true }),
+        ).toBeVisible();
+        const copy = sharing.getByRole('button', {
+          name: 'Copy link',
+          exact: true,
+        });
+        const invite = sharing.getByRole('button', {
+          name: 'Invite',
+          exact: true,
+        });
+        await expectEndAction(invite);
+        await expectEndAction(
+          sharing.getByRole('button', { name: 'Revoke sharing', exact: true }),
+        );
+        await expectEndAction(
+          sharing.getByRole('button', {
+            name: 'Feature previews',
+            exact: true,
+          }),
+        );
+        const left = (await copy.boundingBox())!;
+        const right = (await invite.boundingBox())!;
+        expect(Math.abs(left.y - right.y)).toBeLessThanOrEqual(1);
+        expect(left.x + left.width).toBeLessThan(right.x);
         await capture(`operator-member-link-${width}.png`, operator);
       }
       await operator
@@ -624,9 +689,7 @@ test.describe
         setOperatorTheme,
         capture,
       );
-      await inviteDialog
-        .getByRole('button', { name: 'Create invitation' })
-        .click();
+      await inviteDialog.getByRole('button', { name: 'Create link' }).click();
       await inviteDialog
         .getByText('Invitation link', { exact: true })
         .first()
@@ -875,13 +938,96 @@ test.describe
                 exact: true,
               }),
             ).toBeVisible();
+            const connect = devices
+              .locator('.page__actions')
+              .getByRole('button', {
+                name: 'Connect a device',
+                exact: true,
+              });
+            await expectEndAction(connect);
+            const title = devices.getByRole('heading', {
+              name: 'Devices with access',
+              level: 1,
+            });
+            const heading = (await title.boundingBox())!;
+            const connectBox = (await connect.boundingBox())!;
+            expect(
+              Math.abs(
+                heading.y +
+                  heading.height / 2 -
+                  connectBox.y -
+                  connectBox.height / 2,
+              ),
+            ).toBeLessThanOrEqual(1);
+            expect(heading.x + heading.width).toBeLessThan(connectBox.x);
+            await expectEndAction(changeAccess);
+            const rename = guestDevice.getByRole('button', {
+              name: /^Rename /,
+            });
+            await expect(rename).toBeVisible();
+            const renameBox = (await rename.boundingBox())!;
+            const changeBox = (await changeAccess.boundingBox())!;
+            expect(renameBox.x + renameBox.width).toBeLessThan(changeBox.x);
+            expect(Math.abs(renameBox.y - changeBox.y)).toBeLessThanOrEqual(1);
             await changeAccess.click();
+            await expect(changeAccess).toBeHidden();
             await expect(participate).toBeChecked();
             await expect(saveAccess).toBeDisabled();
             await participate.focus();
             await expect(participate).toBeFocused();
             await expect(participate).toBeInViewport();
+            const cancelAccess = devices.getByRole('button', {
+              name: 'Cancel access change',
+              exact: true,
+            });
+            const actions = devices.locator('.station-access-editor__actions');
+            const removeDevice = actions.getByRole('button', {
+              name: /^Remove /,
+            });
+            await expectEndAction(saveAccess);
+            const removeBox = (await removeDevice.boundingBox())!;
+            const cancelBox = (await cancelAccess.boundingBox())!;
+            const saveBox = (await saveAccess.boundingBox())!;
+            const row = (await actions.boundingBox())!;
+            expect(Math.abs(row.x - removeBox.x)).toBeLessThanOrEqual(1);
+            expect(
+              Math.abs(row.x + row.width - saveBox.x - saveBox.width),
+            ).toBeLessThanOrEqual(1);
+            expect(removeBox.x + removeBox.width).toBeLessThan(cancelBox.x);
+            expect(cancelBox.x + cancelBox.width).toBeLessThan(saveBox.x);
+            expect(Math.abs(cancelBox.y - saveBox.y)).toBeLessThanOrEqual(1);
+            expect(cancelBox.height).toBeGreaterThanOrEqual(44);
             await capture(`operator-access-${width}-${theme}.png`, devices);
+            await devices.getByRole('radio', { name: /^Read-only/ }).check();
+            await expect(saveAccess).toBeEnabled();
+            await cancelAccess.click();
+            await expect(changeAccess).toBeFocused();
+            await changeAccess.click();
+            await expect(participate).toBeChecked();
+            await expect(saveAccess).toBeDisabled();
+            await cancelAccess.click();
+
+            // A direct Devices visit must lay out the rows before Settings opens.
+            const addresses = devices.getByRole('region', {
+              name: /Allowed addresses/,
+            });
+            const operatorNote = addresses.getByText(
+              'Only the Station’s operator can change this list.',
+            );
+            await expect(operatorNote).toBeVisible();
+            await expect(addresses.getByRole('textbox')).toHaveCount(0);
+            await expect(addresses.getByRole('button')).toHaveCount(0);
+            const firstNote = addresses
+              .getByText('This computer', { exact: true })
+              .first();
+            const nextAddress = addresses.getByRole('code').nth(1);
+            await expect(nextAddress).toBeVisible();
+            const note = (await firstNote.boundingBox())!;
+            expect(
+              (await nextAddress.boundingBox())!.y - note.y - note.height,
+            ).toBeGreaterThanOrEqual(8);
+            await operatorNote.scrollIntoViewIfNeeded();
+            await capture(`operator-addresses-${width}-${theme}.png`, devices);
           }
         }
         await devices.close();
@@ -1046,7 +1192,7 @@ test.describe
         await expect(operator.getByRole('dialog')).toHaveCount(0);
         await expect(
           operator.getByRole('button', {
-            name: 'Shared with Project',
+            name: 'Shared',
             exact: true,
           }),
         ).toBeFocused();
@@ -1287,6 +1433,30 @@ test.describe
         }));
         expect(JSON.stringify(storage)).not.toContain(operatorCredential);
 
+        if (pilotModel !== undefined) {
+          if (!pilotModel.trim() || !shareId)
+            throw Error('A local model and active publication are required.');
+          const metrics = await exerciseGuestAgentHandoff({
+            startedAt,
+            operator,
+            api: live.api,
+            slug: shared.slug,
+            taskId: sharedTask.id,
+            shareId,
+            modelId: pilotModel,
+            guest,
+            viewer,
+            operatorHeaders,
+            operatorOptions,
+            capture,
+          });
+          if (evidenceDir)
+            writeFileSync(
+              join(evidenceDir, 'handoff-metrics.json'),
+              JSON.stringify(metrics),
+            );
+        }
+
         // Start with visible history. The Brief tab alone hides the messages.
         await guest.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(guest.getByText(messageMarker)).toBeVisible();
@@ -1306,7 +1476,7 @@ test.describe
         const viewerBookmark = viewer.url();
         expect(viewerBookmark).toBe(memberLink);
         await operator
-          .getByRole('button', { name: 'Shared with Project', exact: true })
+          .getByRole('button', { name: 'Shared', exact: true })
           .click();
         await operator
           .getByRole('button', { name: 'Revoke sharing', exact: true })

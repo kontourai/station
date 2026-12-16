@@ -1364,12 +1364,18 @@ export function JoinDevicePairingPanel({
           <>
             <MatchNumber
               value={matchNumber}
-              note={pairingApprovalCopy.numberNote}
+              note={
+                accountBoundDeviceRequest
+                  ? 'Share this number only with the Station owner.'
+                  : pairingApprovalCopy.numberNote
+              }
             />
-            <MatchNumberApprovalLocations stationName={target} />
+            {!accountBoundDeviceRequest && (
+              <MatchNumberApprovalLocations stationName={target} />
+            )}
           </>
         ) : null}
-        {matchNumber && (
+        {matchNumber && !accountBoundDeviceRequest && (
           // Closed by default: this is available when no other
           // trusted session is available, not the instruction. The command
           // itself gets a Copy button — the wrapped monospace text beneath
@@ -1502,7 +1508,7 @@ export function JoinDevicePairingPanel({
     <div className="pairing-field-group">
       <label className="pairing-field-label">
         <span className={layout === 'card' ? 'pairing-card-label' : undefined}>
-          Name this device
+          {accountBoundDeviceRequest ? 'Browser name' : 'Name this device'}
         </span>
         <input
           value={deviceName}
@@ -1519,7 +1525,9 @@ export function JoinDevicePairingPanel({
         />
       </label>
       <small id={deviceNameHintId} className="pairing-field-hint">
-        Shown on the Station so you can tell your devices apart.
+        {accountBoundDeviceRequest
+          ? 'Choose a name the Station owner will recognize.'
+          : 'Shown on the Station so you can tell your devices apart.'}
       </small>
     </div>
   );
@@ -1580,6 +1588,30 @@ export function JoinDevicePairingPanel({
     addressCheck !== 'checking' &&
     (addressCheck.state === 'accepted' || addressCheck.state === 'unchecked');
 
+  const requestButton = !ownAddressTarget && (
+    <button
+      type="button"
+      onClick={beginDirect}
+      disabled={requestingAccess || !httpConsent.allowed}
+      style={
+        requestingAccess || !httpConsent.allowed
+          ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
+          : primaryBtnStyle
+      }
+    >
+      {requestingAccess
+        ? 'Sending request…'
+        : error
+          ? 'Retry'
+          : 'Request access'}
+    </button>
+  );
+  const backButton = (
+    <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
+      Back
+    </button>
+  );
+
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       {notice && (
@@ -1638,7 +1670,7 @@ export function JoinDevicePairingPanel({
               }}
             >
               {accountBoundDeviceRequest ? (
-                'Ask the Station owner to approve this browser for shared Projects.'
+                'The Station owner must approve this browser before it can open shared Projects.'
               ) : (
                 <>
                   {directLabel
@@ -1702,34 +1734,24 @@ export function JoinDevicePairingPanel({
               )}
             </div>
           ) : (
+            error && (
+              <div className="pairing-error" role="alert">
+                <strong>Connection request failed</strong>
+                <p>{error}</p>
+              </div>
+            )
+          )}
+          {accountBoundDeviceRequest ? (
+            <div className="pairing-account__actions">
+              {backButton}
+              {requestButton}
+            </div>
+          ) : (
             <>
-              {error && (
-                <div className="pairing-error" role="alert">
-                  <strong>Connection request failed</strong>
-                  <p>{error}</p>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={beginDirect}
-                disabled={requestingAccess || !httpConsent.allowed}
-                style={
-                  requestingAccess || !httpConsent.allowed
-                    ? { ...primaryBtnStyle, ...DISABLED_BTN_STYLE }
-                    : primaryBtnStyle
-                }
-              >
-                {requestingAccess
-                  ? 'Sending request…'
-                  : error
-                    ? 'Retry'
-                    : 'Request access'}
-              </button>
+              {requestButton}
+              {backButton}
             </>
           )}
-          <button type="button" onClick={onCancel} style={secondaryBtnStyle}>
-            Back
-          </button>
         </div>
       ) : mode === 'scan' ? (
         <div style={{ display: 'grid', gap: 8 }}>

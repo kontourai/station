@@ -5,9 +5,11 @@ import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
-import { useCustomizeGroups } from '../../views/customize/useCustomizeGroups';
+import { useConnectionSectionSignals } from '../../views/connections-hub/connection-section-signals';
+import { CONNECTION_SECTIONS } from '../../views/connections-hub/connection-sections';
 import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
@@ -35,14 +37,16 @@ interface QuietSidebarPartProps {
   onCloseForChat?: () => void;
 }
 
-/**
- * Whether any Customize item needs attention: the same per-item dots the
- * Customize list draws (`useCustomizeGroups`), so the sidebar dot and the
- * page that explains it cannot disagree.
- */
+// Only connection sections can raise the dot. Use the same visible entries
+// and signals as Customize without loading its glyphs or reading list counts.
 function useCustomizeNeedsAttention(): boolean {
-  return useCustomizeGroups().some((group) =>
-    group.items.some((item) => item.needsAttention),
+  const entries = APP_DESTINATION_REGISTRY.getCustomizeNav(
+    useSurfaceVisibilityFlags(),
+  );
+  const signals = useConnectionSectionSignals();
+  return CONNECTION_SECTIONS.some(
+    ({ id }) =>
+      entries.some((entry) => entry.id === id) && signals.needsAttention(id),
   );
 }
 

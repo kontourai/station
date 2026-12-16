@@ -40,7 +40,7 @@ Agent now points at another engine (and its Session has not ended; see 3.1), the
 adds "· Default differs" at every width, 8px after the label and with a plain space after
 the dot. The label gives way before it, and in narrow composers the label hides,
 keeping marks, the hint without its dot, and caret. The trigger’s accessible
-description names the session engine and Agent default. On phones, More draft options groups Saved drafts
+description names the session engine and Agent default. On phones and wider touch screens, More draft options groups Saved drafts
 and Clear message to preserve the toolbar targets. The full summary remains in the accessible name
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
@@ -618,10 +618,23 @@ conversation it created. The dock then opens a tab bound to that Station's
 connection under the imported id. The first turn goes through the tab's own
 durable sender and relay `chat` leaf, like any paired chat message.
 
-No files cross. The picker names uncommitted changes and unpushed commits in the
-chat's Project folder, read with `git status`, that stay on this machine, and
-asks for a commit and push first. It does not read a worktree-isolated chat's
-own folder. SSH environments are not offered; they have no relay connection.
+With **Parallel worktree changes** enabled on the source and **Paired Station
+chats** on both Stations, choose **Review last turn’s patch**. Read the diff,
+check for private data and select **Include patch as context**. Review reads
+the captured baseline and settle snapshots for the latest completed turn.
+Changes between snapshots can include somebody else's edits. The preview
+does not capture later changes or prove which process edited a file.
+
+Station binds approval to the displayed patch, conversation, selected Project
+and peer. A changed source requires fresh review unless the receiver already
+accepted that exact request. An older receiver gets no patch bytes.
+The [shareability check](../../src-server/services/peers/peer-handoff-checkpoint.ts)
+limits quoted text to 12 KiB and rejects binary changes, special file modes
+and recognized secrets. Inspect the text yourself because detection is
+incomplete. The destination Agent receives quoted context on a fresh turn.
+Neither checkout changes. No credentials, provider process or native resume
+token are part of the protocol. Push commits separately for a complete
+checkout. SSH environments have no relay connection.
 
 Dock, attached records and coding tabs use the same conversation body.
 Attached records retain their read-only access and explicit **Continue in Station**
@@ -1597,7 +1610,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   recovery**.
 - The capsule owns one textarea focus ring. Keyboard-focused toolbar controls retain
   their individual focus indicator.
-- Drafts and Clear message are icon actions in the secondary row, leaving the
+- On a wide fine-pointer display, Drafts and Clear message are icon actions in the secondary row, leaving the
   textarea its full width. Hover, keyboard focus and touch hold reveal their
   labels; accessible names remain available. Drafts retains unsent composer
   content, distinct from Message history and Playbooks. Clear appears only
@@ -1841,6 +1854,11 @@ simple per-device preference rather than claiming to detect an attached keyboard
   dictation and takes the transcript with it. An unavailable mic stays focusable;
   tapping or activating it opens its reason, including when the composer cannot
   accept dictation.
+  With the Station Voice preview, Talk in an existing writable host chat
+  sends a separate speech turn through the same composer controller. It
+  requires a clear draft and binds playback to the accepted provider turn.
+  The [voice guide](../guides/local-speech.md#talk-in-an-existing-chat)
+  describes consent, interruption and lifecycle.
   Reply and start composers accept images delivered by the browser's paste
   event into the textarea, including Ctrl/Cmd+V on desktop. They do not offer
   a separate clipboard-reading button. The room composer retains its existing
@@ -1935,6 +1953,8 @@ orchestration command union is broader than the public `/commands` schema:
 | Composer action | Programmatic surface |
 | --- | --- |
 | Start/send through an authored Agent, including an external-engine binding | `POST /api/orchestration/chat` with `target` and `message` |
+| Set private memory before starting | `POST /api/orchestration/chat/with-private-memory` with `initialChatMemoryMode` set to `read-only` or `temporary` |
+| Change private memory in a recorded chat | `GET` or `PUT /api/knowledge/memory/chats/:conversationId` with the [Private memory preview](../reference/api.md#private-memory-preview) |
 | Continue an existing conversation | `POST /api/orchestration/chat/:conversationId/continue` with `message`; the persisted binding owns execution identity |
 | Request model/options for a turn | `target.model.override` / `target.model.options` on `/chat`, or a `model` object on `/continue`; support is engine-specific |
 | Respond to permission request | `POST /api/orchestration/commands` with `type:'respondToRequest'`, `threadId`, `requestId`, and `decision` (an `acceptForSession` may add the typed `sessionGrantScope:'server'` for the Station browser, `'rule'` for suggested Bash command prefixes, or `'all'` for every later request in the session; allowing a request whose content was stored out of line also needs `viewedContentDigest`, see [Session API](../reference/session-api.md)) |
@@ -1983,6 +2003,17 @@ headers omit the future-chat Project control; the conversation's own project
 remains in its session context card's Workspace row.
 
 **New Task** opens the shared start composer inside the chat dock, focused, with a compact, removable **Shaping a Task** chip and **Describe the idea…** placeholder. The existing Project and Agent chips retain their normal defaults; the global entry uses the same Project chip. The chat retains shaping mode across clarification turns and reloads, sending the instructions as model context on each turn until acceptance or mode removal. The dock is titled **New Task** with a **Shape a Task** heading; on phones it covers the page composer.
+
+**Discuss in chat** opens an editable draft for the selected issue. Its
+instructions guide the discussion, including when to wait for confirmation.
+If the dock is still opening, a second request with different text keeps
+the original draft and asks the person to try again. Repeating the same
+request opens a single draft.
+
+A completed answer with a valid proposal and a known source Session displays
+the brief while Station loads its controls. If loading fails, the title, goal,
+checklist and first step remain readable. **Retry** loads the controls again
+without creating a Task.
 
 Chat actions offers **New Task from this** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and
@@ -2247,7 +2278,11 @@ returns focus to that row. With the device Linked pull requests preview on, the
 chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
 its tooltip and accessible name, and inbox search and Search's Chats rows also
 match a linked pull request's number, `owner/repo#N`, URL or observed title
-through one shared matcher (`linked-pull-request-search.ts`).
+through `matchLinkedPullRequests` in the conversation pull request links
+contract. The matching link leads the row without removing other choices.
+Search also requests linked chats from the
+[Station history provider](../architecture/modules/workspace-surfaces.md#unifiedsearchservice)
+and combines each with its loaded row by conversation ID.
 Mark done offers a
 transient Undo toast, which **Undo last action** (⌘Z / Ctrl+Z, rebindable)
 also reaches while the toast is shown. Native editor and terminal undo retain
@@ -2274,7 +2309,7 @@ seven days; older rows sit behind **Show older**, and search shows every row.
 The window is a default, not a setting. With the preview off, Dismiss and both
 shelves behave as before.
 
-Appearance offers Comfortable, Wide and Full answer widths.
+Appearance → Display offers Narrow, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
 Agent, Model, Mode and Approval remain choices inside **Run settings**. Basis stays
 answer-scoped. Chat inventory and Browse turns are conversation overflow actions.

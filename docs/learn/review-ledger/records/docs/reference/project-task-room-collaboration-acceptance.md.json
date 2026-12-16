@@ -48,7 +48,27 @@
 
     "tests/helpers/guest-browser.ts",
 
-    "src-ui/src/views/account/GuestSharedTaskView.tsx"
+    "src-ui/src/views/account/GuestSharedTaskView.tsx",
+
+    "src-ui/src/views/project-settings/AccessPanelView.tsx",
+
+    "src-ui/src/views/project-settings/AccessSection.tsx",
+
+    "src-ui/src/views/project-page/ProjectTaskSharingControl.tsx",
+
+    "src-ui/src/__tests__/project-settings.browser.test.tsx",
+
+    "tests/helpers/guest-agent-handoff.ts",
+
+    "src-ui/src/views/account/GuestTaskAgent.tsx",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
+
+    "src-ui/src/views/account/GuestPendingRequests.tsx",
+
+    "src-ui/src/views/account/GuestAgentAnswers.tsx",
+
+    "src-ui/src/views/account/GuestAnswerDecision.tsx"
   ],
 
   "checks": [

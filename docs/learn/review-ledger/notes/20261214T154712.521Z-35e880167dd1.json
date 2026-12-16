@@ -1,0 +1,141 @@
+{
+  "revision": "a29c0fcb2670c9ec51cf7d759a0dff89808e37d4",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the SQLite registry, both entry points, transaction rollback, revision tracking, cancellation and worker ownership against the migration, worker, service and route tests. This scope excludes live load and full event store isolation.","inputs":["docs/architecture/modules/orchestration.md","src-server/domain/migrations/sqlite-upgrades.ts","src-server/domain/migrations/orchestration-upgrades.ts","src-server/services/orchestration/session-inventory-reader.ts","src-server/services/orchestration/session-inventory-worker.ts","src-server/domain/__tests__/sqlite-upgrades.test.ts","src-server/services/orchestration/__tests__/session-inventory-reader.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the shared upgrade transaction, session revision triggers, reader admission and close against persistence, projection, corruption and evidence consumers. Existing receipt, credential, retention, history and event append semantics are unchanged. Both database openers and failed upgrades were exercised with real SQLite.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced Session lists and Agent runs through the worker revision check, alias eviction, live tenant authorization, ordering, fold and caller metrics. The API, request inspection UI, approval and notification contracts are unchanged. The orchestration suite covered alias and scope handling. No installed-client claim.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the session list request signal forwarding and its tests. Existing response fields, principal derivation, limit, peer refresh, stream and dispatch contracts are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the additional session inventory worker output against its source and packaged URL. Existing entry points, release inputs and environment variable meanings remain unchanged.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the additional session inventory worker output against its source and packaged URL. Existing entry points, release inputs and environment variable meanings remain unchanged.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the additional session inventory worker output against its source and packaged URL. Existing entry points, release inputs and environment variable meanings remain unchanged.","inputs":["esbuild.config.mjs"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the additional session inventory worker output against its source and packaged URL. Existing entry points, release inputs and environment variable meanings remain unchanged.","inputs":["esbuild.config.mjs"]}
+  ]
+}

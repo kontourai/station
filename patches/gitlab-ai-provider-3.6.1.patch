@@ -1,0 +1,66 @@
+diff --git a/dist/index.js b/dist/index.js
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -114,3 +114,3 @@
+ var directAccessTokenSchema = import_zod.z.object({
+-  headers: import_zod.z.record(import_zod.z.string()),
++  headers: import_zod.z.record(import_zod.z.string(), import_zod.z.string()),
+   token: import_zod.z.string()
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -55,3 +55,3 @@
+ var directAccessTokenSchema = z.object({
+-  headers: z.record(z.string()),
++  headers: z.record(z.string(), z.string()),
+   token: z.string()
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -368,12 +368,2 @@
+     created_at: z.ZodNumber;
+-}, "strip", z.ZodTypeAny, {
+-    created_at?: number;
+-    access_token?: string;
+-    refresh_token?: string;
+-    expires_in?: number;
+-}, {
+-    created_at?: number;
+-    access_token?: string;
+-    refresh_token?: string;
+-    expires_in?: number;
+ }>;
+@@ -636,8 +626,2 @@
+     token: z.ZodString;
+-}, "strip", z.ZodTypeAny, {
+-    headers?: Record<string, string>;
+-    token?: string;
+-}, {
+-    headers?: Record<string, string>;
+-    token?: string;
+ }>;
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -368,12 +368,2 @@
+     created_at: z.ZodNumber;
+-}, "strip", z.ZodTypeAny, {
+-    created_at?: number;
+-    access_token?: string;
+-    refresh_token?: string;
+-    expires_in?: number;
+-}, {
+-    created_at?: number;
+-    access_token?: string;
+-    refresh_token?: string;
+-    expires_in?: number;
+ }>;
+@@ -636,8 +626,2 @@
+     token: z.ZodString;
+-}, "strip", z.ZodTypeAny, {
+-    headers?: Record<string, string>;
+-    token?: string;
+-}, {
+-    headers?: Record<string, string>;
+-    token?: string;
+ }>;

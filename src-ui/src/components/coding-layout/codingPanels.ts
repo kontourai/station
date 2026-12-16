@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { TRANSCRIPT_MIN_WIDTH } from '../chat/transcriptMeasure';
 
@@ -122,7 +123,8 @@ export function useCodingWide(): boolean {
     query.addEventListener('change', read);
     return () => query.removeEventListener('change', read);
   }, []);
-  return wide && !mobile;
+  const { bookPanels } = useChatWorkspacePreview();
+  return !mobile && (wide || !!bookPanels);
 }
 
 function readCodingWide(): boolean {

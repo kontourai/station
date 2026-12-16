@@ -170,7 +170,7 @@ describe('TaskLearningPanel', () => {
   test('a Project with no store says so plainly and links to the Project', async () => {
     renderPanel();
     expect(
-      await screen.findByText(/This Project has no knowledge store/),
+      await screen.findByText(/This Project has no writable knowledge store/),
     ).toBeTruthy();
     const candidates = screen.getAllByTestId('task-learning-candidate');
     expect(candidates).toHaveLength(2);
@@ -232,9 +232,55 @@ describe('TaskLearningPanel', () => {
       key: 'storage-engine',
       version: 1,
       rootId: root.id,
+      expectedRegistrationId: root.registrationId,
       title: 'Decision: storage engine',
       text: 'The queue stores in SQLite (WAL).',
     });
+  });
+
+  test('a changed registration refuses the stale draft, then writes the edit only after a new choice', async () => {
+    const original = await createStore();
+    renderPanel();
+    const [row] = await screen.findAllByTestId('task-learning-candidate');
+    const decision = within(row!);
+    fireEvent.click(decision.getByRole('button', { name: 'Promote…' }));
+    const text = 'Use one SQLite transaction per release.';
+    fireEvent.change(decision.getByLabelText('What the Project should keep'), {
+      target: { value: text },
+    });
+    await knowledge.removeRoot(original.id, original);
+    const replacement = await createStore();
+    expect(replacement.id).toBe(original.id);
+    expect(replacement.registrationId).not.toBe(original.registrationId);
+    const submit = decision.getByRole('button', {
+      name: 'Promote',
+    });
+    fireEvent.click(submit);
+    await decision.findByText(/Destination changed/);
+    expect(submit).toHaveProperty('disabled', true);
+    expect(decision.getByDisplayValue(text)).toBeTruthy();
+    const store = await knowledge.adapterFor(replacement.id);
+    expect(await store.listByType('raw')).toEqual([]);
+    const pick = decision.getByRole('radio', { name: 'Widgets knowledge' });
+    await waitFor(() => expect(pick).toHaveProperty('disabled', false));
+    expect(pick).toHaveProperty('checked', false);
+    fireEvent.click(pick);
+    fireEvent.click(submit);
+    await screen.findByText('Promoted to Widgets knowledge');
+    expect(await store.listByType('raw')).toMatchObject([{ body: text }]);
+    expect(
+      requests
+        .filter((r) => r.path.endsWith('/learning/promote'))
+        .map((r) => r.body),
+    ).toEqual(
+      [original, replacement].map((root) =>
+        expect.objectContaining({
+          rootId: root.id,
+          expectedRegistrationId: root.registrationId,
+          text,
+        }),
+      ),
+    );
   });
 
   /** A promotion recorded for `store`'s identity, whose write never ran. */

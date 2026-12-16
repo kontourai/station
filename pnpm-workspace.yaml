@@ -19,6 +19,7 @@ verifyDepsBeforeRun: false
 ignoreScripts: true
 engineStrict: true
 allowBuilds:
+  autoevals@0.6.2: false
   esbuild@0.25.12: true
   cpu-features@0.0.10: false
   esbuild@0.28.1: true
@@ -54,6 +55,31 @@ ignoredOptionalDependencies:
   - '@github/copilot-sdk-win32-x64'
 overrides:
   '@changesets/cli>launch-editor': 2.14.2
+  # The optional XML binding's install hook stays disabled. Use Station's
+  # node-gyp instead of retaining its separate tar 7 and cacache 19 tree.
+  libxmljs2@0.37.0>node-gyp: 13.2.0
+  # This CLI release uses npm-check-updates. Its unused update-notifier
+  # declaration is the only path to got 9.
+  '@voltagent/cli@0.1.21>update-notifier': '-'
+  # GitLab's token record and declarations are adapted by the managed patch.
+  '@gitlab/gitlab-ai-provider@3.6.1>zod': 4.6.7
+  '@voltagent/a2a-server@2.0.3>zod': 4.6.7
+  '@voltagent/scorers@2.1.0>autoevals': 0.6.2
+  # These callers select the Zod 4 converter but statically import both names.
+  '@voltagent/core@2.10.0 || 2.11.0>zod-from-json-schema-v3': npm:zod-from-json-schema@0.5.6
+  '@voltagent/server-core@2.1.20>zod-from-json-schema-v3': npm:zod-from-json-schema@0.5.6
+  # Both core releases and the CLI use uuid.v4() with no arguments.
+  '@voltagent/cli@0.1.21>uuid': 11.1.1
+  '@voltagent/core@2.10.0 || 2.11.0>uuid': 11.1.1
+  # 0.219 uses patched core 2.8.0 and still takes a positional log exporter.
+  # Upgrade the OTLP family together so its internal exact pins stay intact.
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/api-logs': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/exporter-logs-otlp-http': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/exporter-trace-otlp-http': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/otlp-transformer': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/sdk-logs': 0.219.0
+  '@voltagent/logger@2.0.2>@opentelemetry/api-logs': 0.219.0
+  '@voltagent/logger@2.0.2>@opentelemetry/sdk-logs': 0.219.0
   # @github/copilot-sdk pins koffi 3.3.6 for its experimental in-process
   # transport, which Station never uses (copilot-sdk-port.ts). Share the one
   # reviewed koffi (config/dependency-lifecycle-allowlist.json) instead of
@@ -99,7 +125,7 @@ overrides:
   js-yaml@^4.1.0: ^4.3.2
   js-yaml@^4.1.1: ^4.3.2
   nanoid: ^3.3.18
-  engine.io-client: ^6.6.6
+  engine.io-client: ^6.6.9
   "@strands-agents/sdk>@anthropic-ai/sdk": ^0.122.0
   "@strands-agents/sdk>@opentelemetry/exporter-trace-otlp-http": ^0.221.0
   "@strands-agents/sdk>@opentelemetry/exporter-metrics-otlp-http": ^0.221.0
@@ -111,6 +137,7 @@ overrides:
   cacache@20>glob: ^14.0.3
   cacache@21: ^21.0.2
 patchedDependencies:
+  "@gitlab/gitlab-ai-provider@3.6.1": patches/gitlab-ai-provider-3.6.1.patch
   "better-auth@1.7.15": patches/better-auth-1.7.15.patch
   "node-pty@1.2.0-beta.18": patches/node-pty-1.2.0-beta.18.patch
   "@vitest/runner@4.1.12": patches/vitest-runner-4.1.12.patch

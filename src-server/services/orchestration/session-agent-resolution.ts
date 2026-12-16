@@ -100,6 +100,10 @@ interface SessionAgentResolverOptions {
   loadAgentSpec: (slug: string) => Promise<AgentSpec | null>;
   /** Resolve a Station tool-server id (`ToolDef.id`, kind 'mcp'); `null` when unknown. */
   resolveToolServer: (id: string) => Promise<ToolDef | null>;
+  pluginGatewaySource?: (
+    slug: string,
+    id: string,
+  ) => Promise<{ names: string[] } | undefined>;
   toolServerInstanceId?: (id: string) => string | undefined;
   /** Resolve a Station skill id to its installed on-disk directory; `null` when unknown. */
   resolveSkillDir: (id: string) => Promise<string | null>;
@@ -752,6 +756,37 @@ export function createSessionAgentResolver(
               for (const name of toolDef.disabledTools ?? []) {
                 if (!names.some((raw) => mcpToolDisabled(id, raw, [name])))
                   disabled.push(originalMcpToolName(id, name));
+              }
+              if (
+                options.pluginGatewaySource &&
+                !input.tenantExecutionContext &&
+                !input.confinementPlan?.network &&
+                !input.metadata?.delegation &&
+                (input.provider === 'codex' ||
+                  input.provider === 'claude' ||
+                  isAcpFamilyEngine(input.provider)) &&
+                toolDef.transport === 'stdio' &&
+                id.startsWith('agent-plugin-') &&
+                authored?.tools?.mcpServers?.includes(id)
+              ) {
+                const gateway = await options.pluginGatewaySource(slug, id);
+                if (gateway) {
+                  const allowedTools = gateway.names.filter(
+                    (name) =>
+                      (!selected || selected.includes(name)) &&
+                      !mcpToolDisabled(id, name, toolDef.disabledTools),
+                  );
+                  if (allowedTools.length)
+                    return {
+                      ok: true,
+                      value: {
+                        id,
+                        pluginGateway: true,
+                        allowedTools,
+                        toolNames: allowedTools,
+                      },
+                    };
+                }
               }
               if (
                 isAcpFamilyEngine(input.provider) &&

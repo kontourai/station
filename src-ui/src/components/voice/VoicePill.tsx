@@ -2,6 +2,11 @@ import { fetchVoicePort } from '@kontourai/station-sdk';
 import { useEffect, useId, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useVoiceSession } from '../../hooks/useVoiceSession';
+import {
+  claimAudio,
+  releaseAudio,
+  useAudioAvailable,
+} from '../../providers/voice/voicePlayback';
 import { CloseGlyph } from '../icons/Glyph';
 import './VoicePill.css';
 
@@ -136,6 +141,13 @@ export function VoicePill() {
     audioLevel,
   } = useVoiceSession();
   const isActive = state !== 'idle';
+  const [token] = useState(() => Symbol('realtime-session'));
+  const available = useAudioAvailable(token);
+  useEffect(() => {
+    if (!isActive) return;
+    if (!claimAudio(token)) disconnect();
+    return () => releaseAudio(token);
+  }, [isActive, token, disconnect]);
 
   if (closedReason)
     return (
@@ -174,8 +186,9 @@ export function VoicePill() {
 
   return (
     <>
-      {/* biome-ignore lint/a11y/useSemanticElements: composite voice control contains an independent mute button, so it cannot itself be a native button. */}
-      <div
+      <button
+        type="button"
+        aria-label={isActive ? 'End voice session' : 'Start voice session'}
         data-testid="voice-pill"
         className={`voice-pill${isActive ? ` voice-pill--${state}` : ''}`}
         style={
@@ -186,41 +199,35 @@ export function VoicePill() {
               } as React.CSSProperties)
             : undefined
         }
+        disabled={!isActive && !available}
         onClick={isActive ? disconnect : connect}
         title={
           error ?? (isActive ? 'End voice session' : 'Start voice session')
         }
-        role="button"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            event.currentTarget.click();
-          }
-        }}
       >
         {state === 'listening' && <span className="voice-pill__ring" />}
         <span className="voice-pill__icon">{getIcon(state)}</span>
-        {isActive && isMuted && (
-          <button
-            type="button"
-            className="voice-pill__mute"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleMute();
-            }}
-            title="Unmute"
-          >
-            <CloseGlyph />
-          </button>
-        )}
         {isActive && transcript && (
-          <div className="voice-pill__transcript voice-pill__transcript--visible">
+          <span className="voice-pill__transcript voice-pill__transcript--visible">
             {transcript}
-          </div>
+          </span>
         )}
-      </div>
+      </button>
+      {isActive && (
+        <button
+          type="button"
+          className="voice-pill__mute"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleMute();
+          }}
+          title={isMuted ? 'Unmute' : 'Mute'}
+          aria-label={isMuted ? 'Unmute' : 'Mute'}
+          aria-pressed={isMuted}
+        >
+          {isMuted ? <CloseGlyph /> : <MicIcon />}
+        </button>
+      )}
     </>
   );
 }

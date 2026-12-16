@@ -1,0 +1,7 @@
+{
+  "revision": "11c7a38e84af3e53426f1e348756f6b35847c27e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked Settings coverage after integrating the shared mobile journeys. Phone text size still runs here with default previews and in the mobile surface sweep with combined previews. Notifications use the section picker in the touch profile. Speech setup enables just Station Voice and Local speech and checks persistence and absence of downloads. The four focused Settings cases passed on WebKit.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

@@ -29,6 +29,7 @@ import { createTaskConversationActions } from '../components/conversation/task-c
 import { taskHistoryReadDenied } from '../components/conversation/task-history-policy';
 import { IconButton } from '../components/IconButton';
 import { CloseGlyph, MessageGlyph } from '../components/icons/Glyph';
+import { RoomAgentProfile } from '../components/room/RoomAgentProfile';
 import { RoomAvatar } from '../components/room/RoomAvatar';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -38,7 +39,7 @@ import {
 import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
 import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
-import { SplitPaneCompanion } from '../components/SplitPaneLayout';
+import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
@@ -198,8 +199,12 @@ export function ProjectTaskRoomConversation({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const openRun = async (sessionId: string) => {
+    if (!scope?.isCurrent()) return;
     setNotice('');
-    if (!(await openChatsStore.openConversation(sessionId)))
+    if (
+      !(await openChatsStore.openConversation(sessionId, scope.isCurrent)) &&
+      scope.isCurrent()
+    )
       setNotice(
         'This run could not be opened. Try again when the chat dock is ready.',
       );
@@ -385,6 +390,18 @@ export function ProjectTaskRoomConversation({
     },
     onError: (error) => setNotice(describeStationFailure(error).body),
   });
+  // Task actor IDs identify participants, not catalog entries. The request
+  // binds the published session to the chosen profile, even on another engine.
+  const profiles = new Map<string, string>();
+  if (
+    collaborationEnabled &&
+    readable &&
+    !requests.isError &&
+    shared?.stream !== 'terminal'
+  )
+    for (const request of requests.data?.records ?? [])
+      if (request.state === 'dispatched')
+        profiles.set(request.sessionId, request.agentId);
   const roots = new Map<string, number>();
   for (const record of records)
     if (record.execution && !roots.has(record.execution.sessionId))
@@ -479,6 +496,7 @@ export function ProjectTaskRoomConversation({
         ? 'Teammate'
         : record.actor.label;
     const execution = record.execution;
+    const agentId = execution && profiles.get(execution.sessionId);
     const replies = execution
       ? records.filter(
           (item) =>
@@ -504,6 +522,19 @@ export function ProjectTaskRoomConversation({
         id: record.actor.id ?? `${record.actor.kind}:${record.actor.label}`,
         label: authorLabel,
         agent: record.actor.kind === 'agent',
+        avatar:
+          agentId && projectSlug && scope && record.actor.kind === 'agent' ? (
+            <RoomAgentProfile
+              name={authorLabel}
+              scope={scope}
+              projectSlug={projectSlug}
+              agentId={agentId}
+              startedBy={record.startedBy?.label}
+              onViewWork={
+                execution && (() => void openRun(execution.sessionId))
+              }
+            />
+          ) : undefined,
       },
       at: record.occurredAt,
       own: !!viewerId && record.actor.id === viewerId,

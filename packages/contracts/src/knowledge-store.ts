@@ -22,6 +22,59 @@ export type KnowledgeRootScope =
 /** A live, read-only directory of plain notes, separate from either Kit format. */
 export const MARKDOWN_FOLDER_ADAPTER_ID = 'markdown-folder';
 
+/** Local text snapshots. These sources do not register a remote connection. */
+export const KNOWLEDGE_SNAPSHOTS = [
+  {
+    id: 'github',
+    label: 'GitHub issue',
+    reference: 'OWNER/REPO/123',
+    settings: 'GITHUB_TOKEN for private issues',
+  },
+  {
+    id: 'notion',
+    label: 'Notion page',
+    reference: 'PAGE_ID',
+    settings: 'NOTION_TOKEN',
+  },
+  {
+    id: 'drive',
+    label: 'Google Doc',
+    reference: 'DOCUMENT_ID',
+    settings: 'GOOGLE_DRIVE_TOKEN',
+  },
+  {
+    id: 'confluence',
+    label: 'Confluence Cloud page',
+    reference: 'CLOUD_ID/PAGE_ID',
+    settings: 'CONFLUENCE_TOKEN',
+  },
+  {
+    id: 'linear',
+    label: 'Linear issue',
+    reference: 'TEAM-123',
+    settings: 'LINEAR_API_KEY',
+  },
+  {
+    id: 'qdrant',
+    label: 'Qdrant point',
+    reference: 'COLLECTION/POINT_ID',
+    settings: 'STATION_SNAPSHOT_QDRANT_URL and optional QDRANT_API_KEY',
+  },
+  {
+    id: 'mcp',
+    label: 'MCP text resource',
+    reference: 'notes://RESOURCE_ID',
+    settings:
+      'STATION_SNAPSHOT_MCP_URL and optional STATION_SNAPSHOT_MCP_TOKEN',
+  },
+  {
+    id: 'json',
+    label: 'JSON file',
+    reference: 'note.json',
+    settings: 'A file with title and text fields',
+  },
+] as const;
+
 export interface KnowledgeStoreRoot {
   id: string; // stable id, e.g. 'root:personal', 'root:project-<slug>[:<name>]'
   scope: KnowledgeRootScope;
@@ -282,10 +335,12 @@ export interface KnowledgeStoreAdapter {
     idOrHandle: string,
   ): Promise<{ forward: KitLink[]; reverse: KitReverseLink[] }>;
   /** Optional bounded read for direct recall. Includes retired records so
-   * the caller can apply one freshness policy across the entire batch. */
+   * the caller can apply one freshness policy across the entire batch.
+   * File stores may reserve a slot for a matching ID they already list. */
   readRecordBatch?(
     limit: number,
     signal?: AbortSignal,
+    preferredId?: string,
   ): Promise<{
     records: KitRecord[];
     examined: number;

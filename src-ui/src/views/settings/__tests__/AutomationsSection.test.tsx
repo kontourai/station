@@ -400,6 +400,15 @@ test('a rule with steps lists them read-only, and a rule without shows no steps'
   rules.mockReturnValue(
     ok({
       configurationFingerprint: 'f'.repeat(64),
+      teamRuns: {
+        'rule-2': {
+          ownerName: 'Jo',
+          reviewerName: 'Mira',
+          maxStartsPerHour: 2,
+          maxActivePerRule: 1,
+          maxConcurrentActions: 2,
+        },
+      },
       rules: [
         RULE,
         {
@@ -408,6 +417,15 @@ test('a rule with steps lists them read-only, and a rule without shows no steps'
           name: 'Fix red main',
           action: {
             kind: 'dispatch-task',
+            projectId: 'atlas',
+            agentId: 'triage',
+            budget: { maxTurns: 2, maxTokens: 4000, maxWallRuntimeMs: 120000 },
+            responsibility: {
+              team: 'Platform',
+              portableProjectId: 'portable-atlas',
+              owner: { principalId: 'human:deployment:jo', revision: 1 },
+              reviewer: { principalId: 'human:deployment:mira', revision: 1 },
+            },
             steps: [
               {
                 id: 'look',
@@ -434,6 +452,11 @@ test('a rule with steps lists them read-only, and a rule without shows no steps'
   expect(within(plain!).queryByTestId('automation-step-list')).toBeNull();
   expect(stepped?.textContent).toContain('Fix red main · dispatch-task');
   expect(stepped?.textContent).toContain('2 steps');
+  fireEvent.click(within(stepped!).getByText('Team and steps'));
+  expect(within(stepped!).getByText('Mira')).toBeTruthy();
+  expect(within(stepped!).getByText('Jo')).toBeTruthy();
+  expect(within(stepped!).getByText(/2 turns .*120 s/)).toBeTruthy();
+  expect(within(stepped!).getByText(/2 across Station/)).toBeTruthy();
   // A rule in steps runs in text only: it is not said to ask for approval.
   expect(stepped?.textContent).toContain('Answers in text, no tools');
   expect(stepped?.textContent).not.toContain('Asks before acting');

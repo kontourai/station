@@ -245,6 +245,7 @@ import { readAuthorizedUsageInvalidations } from '../../analytics/usage-invalida
 import type { UsagePricingSnapshotCapture } from '../../analytics/usage-pricing-snapshot-capture.js';
 import {
   type MemoryBrief,
+  markFreshMemoryTurn,
   pendingExternalMemoryBrief,
 } from '../../knowledge-store/memory-brief-provider.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
@@ -527,6 +528,10 @@ import {
 } from './dispatch-cwd-admission.js';
 import { withEngineStartPreparation } from './engine-start-preparation.js';
 import type { EventBus } from './event-bus.js';
+import type { ProjectionSnapshot } from './session-projection-reader.js';
+
+type PendingProjection = { waitForProjection: Promise<ProjectionSnapshot> };
+
 import {
   type ApprovalContentBinding,
   approvalContentBinding,
@@ -3172,12 +3177,16 @@ export class OrchestrationService {
     return this.childWork.read(threadId, provider);
   };
 
-  private hydrateHistoricalChildWork(threadIds: readonly string[]): void {
+  private hydrateHistoricalChildWork(
+    threadIds: readonly string[],
+    history?: Map<string, PersistedRuntimeEvent[]>,
+  ): void {
     const eventStore = this.options.eventStore;
     if (!eventStore) return;
     const cold = this.childWork.threadsNeedingHistoricalSeed(threadIds);
     if (cold.length === 0) return;
-    const historical = eventStore.listChildWorkHistoryForThreads(cold);
+    const historical =
+      history ?? eventStore.listChildWorkHistoryForThreads(cold);
     for (const threadId of cold) {
       this.childWork.seedHistoricalSettled(
         threadId,
@@ -4201,7 +4210,6 @@ export class OrchestrationService {
     );
     if (options.eventStore) {
       this.conversationHistoryReader = new ConversationHistoryReadService({
-        readDurabilityProfile: this.durabilityProfileForProvider,
         eventStore: options.eventStore,
         ownerUserIdsFor: (authority) =>
           this.sessionAuthz.transcriptOwnerConstraint(authority).ownerUserIds ??
@@ -4218,8 +4226,7 @@ export class OrchestrationService {
           this.sessionReadModel.get(threadId),
         observeAnswerability: (threadId, provider, observedAt) =>
           this.observeAnswerability(threadId, provider, observedAt),
-        readConversationActivity: (conversationId) =>
-          this.conversationActivity?.readConversation(conversationId),
+        activityProjection: this.conversationActivity,
       });
     }
     // ConversationLineage captures `turnDeduplicator` and
@@ -6326,14 +6333,32 @@ export class OrchestrationService {
     const startedAt = performance.now();
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    const buildStartedAt = performance.now();
+    let buildMs = 0;
     const sample: {
       projection?: { refreshed: number; reused: number };
       count?: { refreshed: number; reused: number };
       threadsConsidered: number;
     } = { threadsConsidered: 0 };
     try {
-      return this.buildSessionReadModel(authority, options, sample);
+      return await this.withListedSessions(
+        authority,
+        (sessions, canRead, projection) => {
+          // Keep worker wait time out of the synchronous fold measurement.
+          const buildStartedAt = performance.now();
+          try {
+            return this.buildSessionReadModel(
+              canRead,
+              options,
+              sample,
+              sessions,
+              projection,
+            );
+          } finally {
+            buildMs += performance.now() - buildStartedAt;
+          }
+        },
+        options.signal,
+      );
     } finally {
       const endedAt = performance.now();
       this.readModelMeasurement.record({
@@ -6345,7 +6370,7 @@ export class OrchestrationService {
             ? 'threads'
             : 'all',
         totalMs: endedAt - startedAt,
-        buildMs: endedAt - buildStartedAt,
+        buildMs,
         ...sample,
       });
     }
@@ -6361,19 +6386,16 @@ export class OrchestrationService {
   }
 
   private buildSessionReadModel(
-    authority: SessionReadScope,
+    canRead: (threadId: string) => boolean,
     options: SessionReadModelReadOptions,
     sample: {
       projection?: { refreshed: number; reused: number };
       count?: { refreshed: number; reused: number };
       threadsConsidered: number;
     },
-  ): OrchestrationSessionSummary[] {
-    const persistedSessions =
-      this.evictCollidingAttachedAliases() ??
-      this.options.eventStore?.readSessions() ??
-      [];
-    this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
+    persistedSessions: ProviderSession[],
+    projection?: ProjectionSnapshot,
+  ): OrchestrationSessionSummary[] | PendingProjection {
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
     );
@@ -6390,7 +6412,7 @@ export class OrchestrationService {
     const canList = (threadId: string): boolean =>
       !this.hasLiveEphemeralMarker(threadId) &&
       !persistedByThread.get(threadId)?.ephemeral &&
-      this.sessionAuthz.canReadSession(threadId, authority);
+      canRead(threadId);
     const selected =
       options.selectThreadIds?.(
         (threadId) => threadIds.has(threadId) && canList(threadId),
@@ -6415,33 +6437,39 @@ export class OrchestrationService {
     // Activity view's mount and stalled proportionally to the thread count
     // before this change.
     const eventStore = this.options.eventStore;
-    this.hydrateHistoricalChildWork(readableThreadIds);
+    const batch = eventStore?.listingProjections(
+      readableThreadIds,
+      projection,
+      options.signal,
+      this.childWork.threadsNeedingHistoricalSeed(readableThreadIds),
+      this.conversationActivity?.threadsNeedingSeed(readableThreadIds),
+    );
+    if (batch?.waitForProjection) return batch;
+    const listing = batch?.listing;
+    this.hydrateHistoricalChildWork(readableThreadIds, listing?.history);
     const ownedWorkByThread =
-      eventStore?.ownedSessionActivities(readableThreadIds);
+      listing?.owned ?? eventStore?.ownedSessionActivities(readableThreadIds);
+    sample.projection = batch?.projection;
+    sample.count = batch?.count;
     const eventsByThread =
-      eventStore?.listSessionProjectionEventsForThreads(
-        readableThreadIds,
-        (outcome) => {
-          sample.projection = outcome;
-        },
-      ) ?? new Map<string, PersistedRuntimeEvent[]>();
-    const eventCountByThread =
-      eventStore?.countEventsByThreads(readableThreadIds, (outcome) => {
-        sample.count = outcome;
-      }) ?? new Map<string, number>();
+      batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
+    const eventCountByThread = batch?.counts ?? new Map<string, number>();
     const openRequestIdsByThread =
+      listing?.open ??
       eventStore?.listOpenRequestIdsByThreads(readableThreadIds);
     // #1536 B4: batched beside the two reads above, never per row — a
     // continuation child's own events begin at the SECOND prompt, so without
     // the conversation's own first prompted turn every surface that titles a
     // session from `displayTitle` renamed the conversation each turn.
     const conversationFirstPromptedTurnByThread =
+      listing?.prompted ??
       eventStore?.conversationRootFirstPromptedTurnForThreads(
         readableThreadIds,
-      ) ?? new Map<string, PersistedRuntimeEvent>();
+      ) ??
+      new Map<string, PersistedRuntimeEvent>();
     // #2309: seed unseen threads from the batched read above instead of a
     // second per-thread read, and fold each conversation once per request.
-    this.conversationActivity?.primeThreads(eventsByThread);
+    this.conversationActivity?.primeThreads(eventsByThread, listing);
     const activityByConversation = new Map<
       string,
       ReturnType<ConversationTurnActivityProjection['readConversation']>
@@ -6460,6 +6488,7 @@ export class OrchestrationService {
     // #2310: the lineage half of the Draft fold, batched beside the reads
     // above for the same reason — one query for the whole list.
     const conversationDraftFactsByThread =
+      listing?.drafts ??
       eventStore?.conversationDraftFactsForThreads(readableThreadIds);
     // A continuation child learns its conversation from `session.started`
     // metadata, which a child whose start failed never emits — it then had no
@@ -6468,8 +6497,9 @@ export class OrchestrationService {
     // lineage row is written before the start, so it names the conversation
     // either way.
     const lineageByThread =
+      listing?.lineage ??
       eventStore?.conversationLineageForThreads(readableThreadIds);
-    const nextWakeUps = eventStore?.agentScheduleStore().nextArmedWakeUps();
+    const nextWakeUps = listing?.wakeUps ?? eventStore?.nextArmedWakeUps();
     // #5050: admit the runtime home once per build, and only if some row
     // asks. Admission walks every path component (`lstat`/`realpath`); per
     // row it was the read model's largest CPU cost. Never kept across builds,
@@ -6557,11 +6587,16 @@ export class OrchestrationService {
   async listAgentRuns(authority: SessionReadScope): Promise<AgentRunSummary[]> {
     this.initialize();
     await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    const persistedSessions =
-      this.evictCollidingAttachedAliases() ??
-      this.options.eventStore?.readSessions() ??
-      [];
-    this.sessionAuthz.hydratePersistedTenantContexts(persistedSessions);
+    return this.withListedSessions(authority, (sessions, canRead, projection) =>
+      this.buildAgentRuns(canRead, sessions, projection),
+    );
+  }
+
+  private buildAgentRuns(
+    canRead: (threadId: string) => boolean,
+    persistedSessions: ProviderSession[],
+    projection?: ProjectionSnapshot,
+  ): AgentRunSummary[] | PendingProjection {
     const persistedByThread = new Map(
       persistedSessions.map((session) => [session.threadId, session]),
     );
@@ -6573,19 +6608,13 @@ export class OrchestrationService {
     // ONE timestamp for the whole read, for the reason `listSessionReadModel`
     // documents.
     const observedAt = new Date().toISOString();
-    const readableThreadIds = [...threadIds].filter((threadId) =>
-      this.sessionAuthz.canReadSession(threadId, authority),
-    );
-    // archive#4466: batched the same way `listSessionReadModel` is — one
-    // `listSessionProjectionEventsForThreads`/`countEventsByThreads` pair for
-    // the whole readable set instead of a per-thread pair inside this `.map`.
+    const readableThreadIds = [...threadIds].filter(canRead);
     const eventStore = this.options.eventStore;
+    const batch = eventStore?.listingProjections(readableThreadIds, projection);
+    if (batch?.waitForProjection) return batch;
     const eventsByThread =
-      eventStore?.listSessionProjectionEventsForThreads(readableThreadIds) ??
-      new Map<string, PersistedRuntimeEvent[]>();
-    const eventCountByThread =
-      eventStore?.countEventsByThreads(readableThreadIds) ??
-      new Map<string, number>();
+      batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
+    const eventCountByThread = batch?.counts ?? new Map<string, number>();
     return readableThreadIds
       .map((threadId) => {
         // archive#1867: same complete state-bearing projection as the
@@ -9629,7 +9658,12 @@ export class OrchestrationService {
 
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
-    options: { limit: number; cursor?: string; agentSlug?: string },
+    options: {
+      limit: number;
+      cursor?: string;
+      agentSlug?: string;
+      signal?: AbortSignal;
+    },
   ): Promise<ConversationHistoryPage> {
     this.initialize();
     return this.conversationLineage.listConversationHistoryPage(
@@ -12453,7 +12487,16 @@ export class OrchestrationService {
                                       conversationId: turnInput.threadId,
                                       ...(workspace ? { workspace } : {}),
                                     });
+                                  if (
+                                    privateBrief &&
+                                    !(await privateBrief.recheck())
+                                  ) {
+                                    privateBrief.abandoned();
+                                    privateBrief = null;
+                                  }
                                 } catch {
+                                  privateBrief?.abandoned();
+                                  privateBrief = null;
                                   // Memory availability does not decide whether the turn may run.
                                 }
                               }
@@ -12552,6 +12595,18 @@ export class OrchestrationService {
                                     turnInput.displayInput ?? turnInput.input,
                                 }
                               : turnInput;
+                            if (
+                              internal?.personAuthored &&
+                              context?.userId &&
+                              !steppedAutomationTurn &&
+                              !workspace &&
+                              !internal.mcpPromptOrigin
+                            )
+                              markFreshMemoryTurn(
+                                turnInput.threadId,
+                                context.userId,
+                                submittedInput.input,
+                              );
                             const sendAdapterTurn = () =>
                               this.sendTurnToAdapter(
                                 adapter,
@@ -21512,10 +21567,50 @@ export class OrchestrationService {
     return metadata ? stripReservedOrchestrationMetadata(metadata) : undefined;
   }
 
-  private evictCollidingAttachedAliases(): ProviderSession[] | undefined {
+  private async withListedSessions<T extends unknown[]>(
+    authority: SessionReadScope,
+    build: (
+      sessions: ProviderSession[],
+      canRead: (threadId: string) => boolean,
+      projection?: ProjectionSnapshot,
+    ) => T | PendingProjection,
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const store = this.options.eventStore;
+    if (!store) {
+      const result = build([], (id) =>
+        this.sessionAuthz.canReadSession(id, authority),
+      );
+      if (Array.isArray(result)) return result;
+      throw new Error('Cannot read projections without an event store');
+    }
+    const deadline = performance.now() + 10_000;
+    const listing = {};
+    let projection: ProjectionSnapshot | undefined;
+    do {
+      // Recheck aliases and authorization after every asynchronous boundary.
+      // Never use the previous thread selection to construct the response.
+      const result = await this.sessionAuthz.withSessionInventory(
+        authority,
+        (sessions, canRead) => {
+          const current = this.evictCollidingAttachedAliases(sessions);
+          return current ? build(current, canRead, projection) : undefined;
+        },
+        signal,
+        listing,
+      );
+      if (Array.isArray(result)) return result;
+      if (result) projection = await result.waitForProjection;
+    } while (performance.now() < deadline);
+    throw new Error('Session projections changed throughout the read');
+  }
+
+  private evictCollidingAttachedAliases(
+    inventory?: ProviderSession[],
+  ): ProviderSession[] | undefined {
     const eventStore = this.options.eventStore;
     if (!eventStore) return;
-    const persisted = eventStore.readSessions();
+    const persisted = inventory ?? eventStore.readSessions();
     const ownedIdentities = new Map<
       string,
       NonNullable<ReturnType<typeof providerNativeSessionIdentity>>[]

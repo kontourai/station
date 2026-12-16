@@ -1,4 +1,8 @@
-import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type ConversationPullRequestLinkObservation,
+  linkedPullRequestDescription,
+  matchLinkedPullRequests,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { UnifiedSearchResult } from '@kontourai/station-contracts/unified-search';
 import {
   useConversationInventoryQuery,
@@ -16,7 +20,6 @@ import {
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { OpenChatIdentity } from '../../contexts/open-chats-store';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import type { CommandFrecencyEntry } from '../command-frecency';
@@ -31,13 +34,22 @@ import {
 } from '../command-palette-utils';
 import { Dialog } from '../Dialog';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
-import {
-  linkedPullRequestDescription,
-  matchLinkedPullRequests,
-} from '../pull-requests/linked-pull-request-search';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import '../CommandPalette.css';
 import './GlobalFind.css';
+
+export function searchSourceLabel(id: string) {
+  switch (id) {
+    case 'station.tasks':
+      return 'Tasks';
+    case 'station.messages':
+      return 'Messages';
+    case 'station.linked-pull-requests':
+      return 'Linked pull requests';
+    default:
+      return 'Unsupported source';
+  }
+}
 
 export interface GlobalFindShell {
   commands: PaletteCommand[];
@@ -65,6 +77,7 @@ interface Row {
   kind?: string;
   exactId?: string;
   workMatch?: boolean;
+  messageExcerpt?: string;
   secondary?: boolean;
   disabled?: boolean;
   /** Linked pull requests preview: the chat's linked pull request mark. */
@@ -83,6 +96,51 @@ function highlight(text: string, query: string) {
     .map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
 }
 
+function resultLabel(row: Row, needle: string, showGroup: boolean) {
+  if (row.messageExcerpt) {
+    return (
+      <>
+        <span className="global-find__match">
+          {highlight(row.messageExcerpt, needle)}
+        </span>
+        <span className="command-palette__option-label">
+          {row.group}
+          {!row.messageExcerpt.startsWith(row.title) && ` · ${row.title}`}
+        </span>
+      </>
+    );
+  }
+  return (
+    <span className="command-palette__option-label">
+      {highlight(row.title, needle)}
+      {showGroup && (
+        <small className="global-find__context"> {row.group}</small>
+      )}
+      {row.pullRequest && (
+        <small
+          className="global-find__context"
+          title={linkedPullRequestDescription(row.pullRequest.link)}
+        >
+          {' '}
+          <LinkedPullRequestMark
+            link={row.pullRequest.link}
+            extra={row.pullRequest.extra}
+          />
+          <span className="sr-only">
+            {linkedPullRequestDescription(row.pullRequest.link)}
+          </span>
+        </small>
+      )}
+      {row.detail && (
+        <small className="global-find__context">
+          {' '}
+          {highlight(row.detail, needle)}
+        </small>
+      )}
+    </span>
+  );
+}
+
 export function GlobalFind({
   shell,
   query,
@@ -92,6 +150,8 @@ export function GlobalFind({
   onProject,
   filter,
   onFilter,
+  pullRequestSearch,
+  searchesStation,
   ready,
   search,
   rows,
@@ -110,6 +170,8 @@ export function GlobalFind({
   onProject: (id?: string) => void;
   filter: FindFilter;
   onFilter: (filter: FindFilter) => void;
+  pullRequestSearch: boolean;
+  searchesStation: boolean;
   ready: boolean;
   search: ReturnType<typeof useUnifiedSearchQuery>;
   rows: UnifiedSearchResult[];
@@ -138,7 +200,6 @@ export function GlobalFind({
     enabled: !!scope?.isCurrent() && wantRecentTasks && !inspector,
   });
   const wantChats = kind === 'All' || kind === 'Chats';
-  const pullRequestSearch = useLinkedPullRequestsPreview();
   const inventory = useConversationInventoryQuery({
     readTarget: scope
       ? { targetApiBase: scope.apiBase, requestScope: scope }
@@ -234,16 +295,16 @@ export function GlobalFind({
       .filter((chat) => {
         if (projectId && chat.projectSlug !== projectId) return false;
         if (!needle) return true;
-        if (
-          (chat.title || chat.agentSlug)
-            .toLowerCase()
-            .includes(needle.toLowerCase())
-        )
-          return true;
-        if (!pullRequestSearch) return false;
-        const matched = matchLinkedPullRequests(needle, chat.pullRequests);
-        if (matched.length) pullRequestMatches.set(chat.id, matched);
-        return matched.length > 0;
+        if (pullRequestSearch) {
+          const matched = matchLinkedPullRequests(needle, chat.pullRequests);
+          if (matched.length) {
+            pullRequestMatches.set(chat.id, matched);
+            return true;
+          }
+        }
+        return (chat.title || chat.agentSlug)
+          .toLowerCase()
+          .includes(needle.toLowerCase());
       })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const recentPreview = guided;
@@ -296,13 +357,28 @@ export function GlobalFind({
     }
   }
   for (const row of rows) {
+    if (row.kind === 'session') {
+      if (wantChats && pullRequestSearch) {
+        candidates.push({
+          id: openChatCommand.get(row.id) ?? `conversation:${row.id}`,
+          title: row.title,
+          detail: row.snippet,
+          group: 'Linked pull request',
+          action: 'Open chat',
+          activate: () => void activate(row.openIntent),
+        });
+      }
+      continue;
+    }
     candidates.push({
       id: row.key,
       workMatch: true,
       exactId:
         row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
       title: row.title,
-      detail: row.snippet,
+      ...(row.kind === 'message'
+        ? { messageExcerpt: row.snippet }
+        : { detail: row.snippet }),
       group: [
         row.kind === 'message' ? 'Message' : 'Task',
         row.scope?.projectId && projectName(row.scope.projectId),
@@ -323,6 +399,7 @@ export function GlobalFind({
   function tier(row: Row) {
     if (normalized && row.exactId?.toLowerCase() === normalized) return 0;
     const title = row.title.toLowerCase();
+    if (row.group === 'Linked pull request') return 1;
     if (normalized && title === normalized) return 1;
     if (normalized && title.includes(normalized)) return 2;
     if (row.workMatch) return 3;
@@ -330,7 +407,14 @@ export function GlobalFind({
   }
   candidates.sort((a, b) => tier(a) - tier(b));
   const byId = new Map<string, Row>();
-  for (const row of candidates) if (!byId.has(row.id)) byId.set(row.id, row);
+  for (const row of candidates) {
+    const previous = byId.get(row.id);
+    if (
+      !previous ||
+      (row.group === 'Linked pull request' && previous.group !== row.group)
+    )
+      byId.set(row.id, row);
+  }
   const visible: Row[] = [];
   if (selected !== null && ordering.current.key === orderKey) {
     for (const id of ordering.current.ids) {
@@ -349,7 +433,7 @@ export function GlobalFind({
     !hasMatches &&
     shell.settingsState === 'idle' &&
     !inventory.isFetching &&
-    (needle.length < 2 || (ready && !search.isFetching))
+    (!searchesStation || (ready && !search.isFetching))
       ? shell.ask
       : undefined;
   if (ask) {
@@ -393,11 +477,7 @@ export function GlobalFind({
     row.activate(beside);
   }
   if (inspector) return inspector;
-  const workPending =
-    kind !== 'Commands' &&
-    kind !== 'Chats' &&
-    needle.length >= 2 &&
-    (!ready || search.isFetching);
+  const workPending = searchesStation && (!ready || search.isFetching);
   const chatsComplete =
     inventory.isSuccess &&
     inventory.isFetchedAfterMount &&
@@ -407,7 +487,10 @@ export function GlobalFind({
     needle &&
     !hasMatches &&
     (kind === 'Chats'
-      ? chatsComplete
+      ? chatsComplete &&
+        (!pullRequestSearch ||
+          !searchesStation ||
+          (ready && !search.isFetching && search.data?.state === 'complete'))
       : kind === 'Commands'
         ? shell.settingsState === 'idle'
         : (kind !== 'All' ||
@@ -506,7 +589,13 @@ export function GlobalFind({
       {(opening || (workPending && scope?.isCurrent())) && (
         <SkeletonBlock
           count={1}
-          label={opening ? 'Opening result' : 'Searching Tasks and messages'}
+          label={
+            opening
+              ? 'Opening result'
+              : kind === 'Chats'
+                ? 'Searching linked pull requests'
+                : 'Searching Tasks and messages'
+          }
         />
       )}
       {includesCommands && needle && shell.settingsState !== 'idle' && (
@@ -590,12 +679,13 @@ export function GlobalFind({
           .filter((source) => source.state !== 'available')
           .map((source) => (
             <p role="status" key={source.providerId}>
-              {source.providerId === 'station.tasks' ? 'Tasks' : 'Messages'}:{' '}
+              {searchSourceLabel(source.providerId)}:{' '}
               {source.state === 'partial' ? 'first results only' : source.state}
             </p>
           ))}
       {((!needle && kind === 'Messages') ||
         (needle.length === 1 &&
+          !searchesStation &&
           (kind === 'Messages' || kind === 'Tasks' || kind === 'All'))) && (
         <p role="status">
           Enter at least two characters to search Tasks and messages.
@@ -657,33 +747,11 @@ export function GlobalFind({
                     aria-disabled={row.disabled || opening || undefined}
                     onClick={() => open(row)}
                   >
-                    <span className="command-palette__option-label">
-                      {highlight(row.title, needle)}
-                      {!guided && !prefixed && row.id !== ask?.id && (
-                        <small className="global-find__context">
-                          {' '}
-                          {row.group}
-                        </small>
-                      )}
-                      {row.pullRequest && (
-                        <small className="global-find__context">
-                          {' '}
-                          <LinkedPullRequestMark
-                            link={row.pullRequest.link}
-                            extra={row.pullRequest.extra}
-                          />
-                          <span className="sr-only">
-                            {linkedPullRequestDescription(row.pullRequest.link)}
-                          </span>
-                        </small>
-                      )}
-                      {row.detail && (
-                        <small className="global-find__context">
-                          {' '}
-                          {highlight(row.detail, needle)}
-                        </small>
-                      )}
-                    </span>
+                    {resultLabel(
+                      row,
+                      needle,
+                      !guided && !prefixed && row.id !== ask?.id,
+                    )}
                     {row.shortcut && shell.keyboardLegend ? (
                       <kbd className="command-palette__key">{row.shortcut}</kbd>
                     ) : (guided ? row.kind : (row.action ?? row.kind)) ? (

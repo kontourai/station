@@ -1880,6 +1880,146 @@ describe('delegated task result delivery (#3158)', () => {
     ).not.toContain('session-watch:attention-only');
   });
 
+  test('a checks wait joins simultaneous changes and stops after reaching its goal', async () => {
+    const h = setup(join(makeTempDir('checks-watch-'), 'orchestration.sqlite'));
+    const identity = {
+      provider: 'github',
+      host: 'github.com',
+      repository: { owner: 'acme', name: 'notes' },
+      ref: '72',
+    };
+    const key = pullRequestFeedbackKey(identity);
+    const owner = {
+      childConversationId: 'pr-watch:notes-72',
+      parentConversationId: PARENT,
+      taskId: key,
+      actor: { userId: OWNER, attribution: 'verified-bound' as const },
+    };
+    expect(
+      h.delivery.watchPullRequest(owner, key, identity, {
+        sourceConversationId: 'release-source',
+        projectId: 'release-project',
+        until: 'checks',
+        notifyOn: ['conflict', 'failure'],
+      }),
+    ).toBe('armed');
+    expect(h.delivery.activePullRequestWaits()).toMatchObject([
+      { key, chat: PARENT, source: 'release-source', until: 'checks' },
+    ]);
+    const initial = {
+      identity,
+      url: 'https://github.com/acme/notes/pull/72',
+      state: 'OPEN' as const,
+      draft: false,
+      headSha: 'a'.repeat(40),
+      baseSha: 'b'.repeat(40),
+      headRefName: 'notes',
+      baseRefName: 'main',
+      mergeable: 'mergeable' as const,
+      checks: [],
+      checksTruncated: false,
+      threads: [],
+      threadsTotal: 0,
+      reviews: [],
+      observedAt: new Date().toISOString(),
+    };
+    h.delivery.observePullRequest(key, initial);
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(0);
+    const failed = {
+      ...initial,
+      mergeable: 'conflicting' as const,
+      checks: [
+        {
+          name: 'tests',
+          required: true,
+          completed: true,
+          conclusion: 'FAILURE',
+        },
+      ],
+    };
+    h.delivery.observePullRequest(key, failed);
+    await h.delivery.idle();
+    h.delivery.observePullRequest(key, failed);
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(1);
+    expect(h.starts[0]!.text).toContain('merge conflict');
+    expect(h.starts[0]!.text).toContain('required checks failed');
+    expect(h.delivery.watchedPullRequests()).toHaveLength(0);
+    expect(h.delivery.activePullRequestWaits()).toEqual([]);
+  });
+
+  test('registration returns a completed baseline once, rejects a different active goal, and withholds revoked reads', async () => {
+    const h = setup(
+      join(makeTempDir('checks-baseline-'), 'orchestration.sqlite'),
+    );
+    const identity = {
+      provider: 'github',
+      host: 'github.com',
+      repository: { owner: 'acme', name: 'notes' },
+      ref: '72',
+    };
+    const key = pullRequestFeedbackKey(identity);
+    const owner = {
+      childConversationId: 'pr-watch:notes-72',
+      parentConversationId: PARENT,
+      taskId: key,
+      actor: { userId: OWNER, attribution: 'verified-bound' as const },
+    };
+    const authorization = {
+      sourceConversationId: 'release-source',
+      projectId: 'release-project',
+    };
+    const initial = {
+      identity,
+      url: 'https://github.com/acme/notes/pull/72',
+      state: 'OPEN' as const,
+      draft: false,
+      headSha: 'a'.repeat(40),
+      baseSha: 'b'.repeat(40),
+      headRefName: 'notes',
+      baseRefName: 'main',
+      mergeable: 'mergeable' as const,
+      checks: [
+        {
+          name: 'tests',
+          required: true,
+          completed: true,
+          conclusion: 'SUCCESS',
+        },
+      ],
+      checksTruncated: false,
+      threads: [],
+      threadsTotal: 0,
+      reviews: [],
+      observedAt: new Date().toISOString(),
+    };
+    const wait = (until: 'checks' | 'merged') =>
+      h.delivery.startPullRequestWatch(
+        owner,
+        key,
+        identity,
+        { ...authorization, until },
+        async () => initial,
+      );
+    const started = wait('checks');
+    h.delivery.observePullRequest(key, initial);
+    expect(await started).toMatchObject({
+      status: 'settled',
+      baseline: { checks: 'passed' },
+    });
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(0);
+    expect(h.delivery.watchedPullRequests()).toHaveLength(0);
+    expect(await wait('merged')).toMatchObject({ status: 'armed' });
+    expect(await wait('checks')).toMatchObject({ status: 'conflict' });
+    h.delivery.cancelWatch(owner.childConversationId, PARENT, OWNER);
+    const registration = wait('checks');
+    prAuthorized = false;
+    expect(await registration).toBeUndefined();
+    expect(h.delivery.watchedPullRequests()).toHaveLength(0);
+  });
+
   test('a pull request merge queued for a busy subscriber survives restart', async () => {
     const path = join(
       makeTempDir('delegation-result-'),

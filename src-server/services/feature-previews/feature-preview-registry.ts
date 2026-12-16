@@ -73,6 +73,7 @@ function stateProblems(value: unknown): string[] {
  */
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
+  readonly pullRequestWorkspace: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -128,10 +129,34 @@ export class FeaturePreviewRegistry {
         'Search Tasks, messages and commands together from the header or a Project.',
     });
     this.rememberConsumer({
+      id: 'station-voice',
+      label: 'Station Voice',
+      description:
+        'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
+    });
+    this.rememberConsumer({
+      id: 'notification-inbox',
+      label: 'Notification inbox',
+      description:
+        'Review requests beside the list, see mentions and group notifications by Project.',
+    });
+    this.rememberConsumer({
+      id: 'task-inbox-actions',
+      label: 'Task Inbox actions',
+      description:
+        'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
+    });
+    this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description:
-        'Review Project members before sharing a Task and see member names and presence in shared Task rooms.',
+        'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
+    });
+    this.rememberConsumer({
+      id: 'conversation-mcp',
+      label: 'Station in other apps',
+      description:
+        'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
     });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
@@ -157,11 +182,11 @@ export class FeaturePreviewRegistry {
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
-    this.rememberConsumer({
+    this.pullRequestWorkspace = this.bind({
       id: 'pull-request-workspace',
       label: 'Pull request workspace',
       description:
-        'Group and search pull requests in Coding and review them in dedicated tabs.',
+        'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
     });
     this.rememberConsumer({
       id: 'apps-library',
@@ -174,6 +199,24 @@ export class FeaturePreviewRegistry {
       label: 'Chat apps',
       description:
         'Show integration capability status and Task write-back history.',
+    });
+    this.rememberConsumer({
+      id: 'native-attention-badge',
+      label: 'iPhone attention badge',
+      description:
+        'Show the active Station’s pending Inbox count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
+    });
+    this.rememberConsumer({
+      id: 'linux-tray-actions',
+      label: 'Linux tray actions',
+      description:
+        'Click the Linux tray icon to open Station and hover to see pending local access requests. Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click.',
+    });
+    this.rememberConsumer({
+      id: 'native-project-browser',
+      label: 'Native Project browser',
+      description:
+        'Open the current HTTPS site separately on this device from the Browser pane. Cookies stay on this device per Station, Project, user and site on supported Apple and Windows versions. Linux uses a temporary window. The separate view is not shared with Agents.',
     });
     this.rememberConsumer({
       id: 'inline-browser-activity',

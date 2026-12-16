@@ -55,7 +55,6 @@ import type {
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import { reportDraftStart } from './reportDraftStart';
-import { runSeveralModelStart } from './severalModelStart';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -254,6 +253,7 @@ import {
 } from '../../workspace-panes/agents/childWorkSelectors';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import { LandscapeSlot } from '../CustomAppearanceBridge';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
@@ -271,7 +271,7 @@ import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
-import { SplitPaneCompanion } from '../SplitPaneLayout';
+import { SplitPaneCompanion } from '../SplitPaneCompanion';
 import { ErrorState, SkeletonBlock } from '../state';
 import { ActiveWorkBackground } from './ActiveWorkBackground';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
@@ -314,7 +314,6 @@ import {
   type ChatWorkspaceAction,
 } from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
-import { submitCommandLauncherIntent } from './command-launcher-model';
 import { claimComposerDraftRequest } from './composerDraftRequest';
 import type { ConversationOpenRecovery } from './conversationOpenController';
 import { conversationRefusalMessage } from './conversationRefusalCopy';
@@ -350,11 +349,13 @@ import {
   CHAT_STATION_TOOLS_PREVIEW,
   offersStationTools,
 } from './station-tools-action';
+import { submitCommandLauncherIntent } from './submitCommandLauncherIntent';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
 import { useBoundSendOwnership } from './useBoundSendOwnership';
 import { useChatDockActiveChatSync } from './useChatDockActiveChatSync';
 import { useChatDockOverlays, type WorkingParent } from './useChatDockOverlays';
 import { useChatDockViewModel } from './useChatDockViewModel';
+import { useChatMemoryAction } from './useChatMemoryAction';
 import { useChatWorkspaceStatus } from './useChatWorkspaceStatus';
 import {
   type ForkFollowUp,
@@ -553,6 +554,7 @@ const loadDockStartComposer = () =>
   import('./DockStartComposer').then((module) => ({
     default: module.DockStartComposer,
   }));
+const loadChatMemory = () => import('./ChatMemoryDialog');
 const loadChatDockModalStack = () =>
   import('./ChatDockModalStack').then((module) => ({
     default: module.ChatDockModalStack,
@@ -1429,6 +1431,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setShowNewChatModalState,
     newChatScopeRef,
   });
+  const { workspaceWidth, bookPanels } = useChatWorkspacePreview();
   const mobileInboxShown = (isMobile || compactDesktopInbox) && mobileInboxOpen;
   const wasPreviewInboxColumn = useRef(previewInboxColumn);
   useLayoutEffect(() => {
@@ -1438,10 +1441,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (previewInboxColumn) {
       if (mobileInboxOpen) setDeviceSetting('inboxOpen', true);
       setMobileInboxOpen(false);
-    } else if (isInboxOpen) {
+    } else if (
+      isInboxOpen &&
+      !bookPanels &&
+      !readerRef.current?.contains(document.activeElement)
+    ) {
       setMobileInboxOpen(true);
     }
   }, [
+    bookPanels,
     chatWorkspace,
     isInboxOpen,
     isMobile,
@@ -1548,7 +1556,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
 
   const rehydrateSessions = useRehydrateSessions(apiBase);
-  const { workspaceWidth } = useChatWorkspacePreview();
   const inspectorInline = inChatsRoute && !isMobile && workspaceWidth >= 800;
   const chatViewInputs = {
     activeSessionId,
@@ -1860,7 +1867,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
   ]);
   const workspaceFold = useFoldSplit(workspaceRowRef);
-  useFoldSplit(readerRef);
+  useFoldSplit(conversationSurfaceRef);
   // The dock as it was before a phone draft forced it to full height, so a
   // dismissed draft puts it back and a started one opens its chat at that
   // size. Includes the maximize memory the forcing overwrote.
@@ -2778,61 +2785,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onSelect: () => inboxRefresh.run(),
     },
   );
-  const dockMoreActions: DockMoreAction[] = [
-    ...refreshInboxActions,
-    ...(turnIntoTask
-      ? [
-          {
-            key: 'turn-into-task',
-            group: 'chat' as const,
-            label: activeSession?.taskShaping
-              ? 'Stop shaping this Task'
-              : 'New Task from this',
-            onSelect: turnIntoTask,
-          },
-        ]
-      : []),
-    ...(saveToProject
-      ? [
-          {
-            key: 'continue-in-project',
-            group: 'chat' as const,
-            label: 'Save to Project…',
-            onSelect: saveToProject,
-          },
-        ]
-      : []),
-    ...panelActions,
-    ...(hostConversation &&
-    activeSession?.conversationId &&
-    !activeSession.replay
-      ? [
-          {
-            key: 'conversation-history',
-            group: 'chat' as const,
-            label: 'History',
-            onSelect: openConversationHistory,
-          },
-        ]
-      : []),
-    ...coordinatorActions.map((action) => ({
-      ...action,
-      group: 'chat' as const,
-    })),
-    ...copyActions.map((action) => ({ ...action, group: 'copy' as const })),
-    ...(activeOrchestrationSession?.inputOrigin
-      ? [
-          {
-            key: 'input-origin',
-            group: 'about' as const,
-            label: delegatedTaskLabel(activeOrchestrationSession.inputOrigin),
-            disabled: true,
-            onSelect: () => {},
-          },
-        ]
-      : []),
-  ];
-
   const commandLauncherEnabled = Boolean(
     !importedSessionId &&
       isPaneOpen &&
@@ -4725,6 +4677,80 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       dock: 'open',
       maximize: isMobile ? 'true' : null,
     });
+  const memory = useChatMemoryAction({
+    authority: requestAuthority,
+    session:
+      previewFlags.has('private-memory') &&
+      hostBound &&
+      conversationCanMutate &&
+      !readerCovered &&
+      !coveringStaleChat &&
+      !showNewChatModal &&
+      !importedSessionId &&
+      !conversationOpenRecovery
+        ? activeSession
+        : undefined,
+    recordedThreadId:
+      activeOrchestrationSessionRead === 'present'
+        ? activeOrchestrationSession?.threadId
+        : undefined,
+  });
+  const chatCommands = [...memory.actions, ...coordinatorActions];
+  const dockMoreActions: DockMoreAction[] = [
+    ...refreshInboxActions,
+    ...(turnIntoTask
+      ? [
+          {
+            key: 'turn-into-task',
+            group: 'chat' as const,
+            label: activeSession?.taskShaping
+              ? 'Stop shaping this Task'
+              : 'New Task from this',
+            onSelect: turnIntoTask,
+          },
+        ]
+      : []),
+    ...(saveToProject
+      ? [
+          {
+            key: 'continue-in-project',
+            group: 'chat' as const,
+            label: 'Save to Project…',
+            onSelect: saveToProject,
+          },
+        ]
+      : []),
+    ...panelActions,
+    ...(hostConversation &&
+    activeSession?.conversationId &&
+    !activeSession.replay
+      ? [
+          {
+            key: 'conversation-history',
+            group: 'chat' as const,
+            label: 'History',
+            onSelect: openConversationHistory,
+          },
+        ]
+      : []),
+    ...chatCommands.map((action) => ({
+      ...action,
+      group: 'chat' as const,
+    })),
+    ...copyActions.map((action) => ({ ...action, group: 'copy' as const })),
+    ...(activeOrchestrationSession?.inputOrigin
+      ? [
+          {
+            key: 'input-origin',
+            group: 'about' as const,
+            label: delegatedTaskLabel(activeOrchestrationSession.inputOrigin),
+            disabled: true,
+            onSelect: () => {},
+          },
+        ]
+      : []),
+  ];
+
   const canOpenWork =
     !!requestAuthority &&
     chatWorkspace &&
@@ -4788,7 +4814,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             !activeSession.replay
               ? openConversationHistory
               : undefined,
-          coordinator: coordinatorActions,
+          chatCommands,
           turnIntoTask: turnIntoTask
             ? {
                 shaping: Boolean(activeSession?.taskShaping),
@@ -5781,6 +5807,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setHandoffSource(null);
   };
   const startSeveralModels = (
+    runSeveralModelStart: typeof import('./severalModelStart').runSeveralModelStart,
     starts: SeveralModelStart[],
     draftText: string,
     another?: StartAnother,
@@ -6550,8 +6577,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onOpenAppSettings: () => navigate('/settings'),
                       // Mobile parity for the desktop More menu's clipboard rows —
                       // the sheet is a coarse device's only home for these IDs.
-                      // The coordinator rows ride the same list: one-shot commands.
-                      copyActions: [...coordinatorActions, ...copyActions],
+                      // The other chat commands share this list on the phone.
+                      copyActions: [...chatCommands, ...copyActions],
                       panelActions,
                       onOpenInventory:
                         sessionInventoryControls && sessionInventoryReady
@@ -6791,6 +6818,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     {/* Keep drafts and the phone inbox mounted across dock collapse. */}
                     <div
                       className="chat-dock__workspace"
+                      data-fold-aware={
+                        (workspaceShown &&
+                          (!isFullscreenPlacement || fullscreenOnScreen)) ||
+                        undefined
+                      }
                       ref={workspaceRowRef}
                       hidden={!workspaceShown}
                     >
@@ -6918,7 +6950,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           />
                         )}
                       <div
-                        className="chat-dock__reader fold-avoid-crease"
+                        className="chat-dock__reader"
                         ref={readerRef}
                         hidden={mobileInboxShown}
                         inert={mobileInboxShown}
@@ -6930,7 +6962,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           inert={isChildReaderOpen}
                         >
                           <SplitPaneCompanion
-                            className="chat-dock__conversation-surface"
+                            className="chat-dock__conversation-surface fold-avoid-crease"
                             inspection={{
                               rootRef: conversationSurfaceRef,
                               supportRef: sessionInventoryMountRef,
@@ -7542,6 +7574,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           pending={null}
                         />
                       ) : null}
+                      {workspaceShown && <LandscapeSlot />}
                     </div>
                   </>
                 )}
@@ -7627,6 +7660,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   pending={null}
                 />
               )}
+            {memory.dialog && (
+              <LazyBoundary
+                load={loadChatMemory}
+                surface={{ id: 'chat-memory', label: 'Private memory' }}
+                componentProps={memory.dialog}
+                pending={null}
+              />
+            )}
             {chatWorkspace &&
               renameTrigger &&
               activeSession?.conversationId && (

@@ -9,12 +9,17 @@ import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { SAFE_MODE_PATH } from '../app-shell/shellBootAdmission';
 import { useStationRoutesPreview } from '../components/connections/useStationRoutes';
 import { SectionNavigation } from '../components/SectionNavigation';
+import { TextSizeControl } from '../components/TextSizeControl';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
 import {
   CHAT_RETURN_HINT,
   CHAT_RETURN_OPTIONS,
 } from '../lib/composerReturnKey';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../lib/startup-presentation';
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
@@ -40,6 +45,7 @@ import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
+import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
@@ -93,7 +99,10 @@ import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
-import { downloadDiagnosticsBundle } from './settings/diagnostics-download';
+import {
+  DIAGNOSTICS_SHARING_WARNING,
+  downloadDiagnosticsBundle,
+} from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
 import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
@@ -228,6 +237,78 @@ const loadLocalAccounts = () =>
 const loadReplySignatureCustomization = () =>
   import('../components/chat/ReplySignatureCustomization');
 
+function AppearanceSettings({
+  matches,
+}: {
+  matches: ReturnType<typeof matchingSettingsRows> | null;
+}) {
+  const { isMobile } = usePlatformProfile();
+  const { hapticsEnabled, terminalScreenReader } = useDeviceSettings();
+  const { setDeviceSetting } = useDeviceSettingsActions();
+  const show = (id: string) =>
+    !matches || matches.some((entry) => entry.id === id);
+  return (
+    <Section icon="◐" title="Appearance" id="section-appearance">
+      {show('theme') && (
+        <PageRow
+          {...settingsRow('theme')}
+          description="Choose colors, fonts and density in Appearance."
+          control={
+            <span className="settings__appearance-controls">
+              <ThemeToggle />
+              <OpenAppearanceButton section="theme" />
+            </span>
+          }
+        />
+      )}
+      {show('text-size') && (
+        <PageRow
+          {...settingsRow('text-size')}
+          description="Scales text across Station."
+          control={<TextSizeControl />}
+        />
+      )}
+      {isMobile && show('haptic-feedback') && (
+        <PageRow
+          {...settingsRow('haptic-feedback')}
+          description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
+          control={
+            <Toggle
+              checked={hapticsEnabled}
+              onChange={(checked) =>
+                setDeviceSetting('hapticsEnabled', checked)
+              }
+              label={settingsRow('haptic-feedback').title}
+            />
+          }
+        />
+      )}
+      {show('terminal-screen-reader') && (
+        <PageRow
+          {...settingsRow('terminal-screen-reader')}
+          description="Keep a text copy of each terminal for screen readers and announce new output."
+          control={
+            <Toggle
+              checked={terminalScreenReader}
+              onChange={(checked) =>
+                setDeviceSetting('terminalScreenReader', checked)
+              }
+              label={settingsRow('terminal-screen-reader').title}
+            />
+          }
+        />
+      )}
+      {show('accent-color') && (
+        <PageRow
+          {...settingsRow('accent-color')}
+          description="Set the color of buttons, links and focus outlines."
+          control={<OpenAppearanceButton section="accent" />}
+        />
+      )}
+    </Section>
+  );
+}
+
 export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
@@ -291,8 +372,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatFontSize,
     chatReturnBehavior,
     featureSettings,
-    hapticsEnabled,
-    terminalScreenReader,
     developerToolsEnabled,
     confirmConversationDelete,
     // #2144 decision 2: these five had a device-settings contract row and no
@@ -458,15 +537,18 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     OPERATOR_PROOF_SECTION_IDS.has(section)
       ? isOperator
       : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
+  const matches = searchQuery.trim()
+    ? matchingSettingsRows(searchQuery, {
+        isOperator,
+        developerToolsEnabled,
+        experimentalTrustEnabled: developerFeatures.trust,
+        experimentalStationRoutesEnabled: stationRoutesEnabled,
+        chatWorkspaceEnabled: chatWorkspace,
+      })
+    : null;
   const visibleSections = new Set(
-    searchQuery.trim()
-      ? matchingSettingsRows(searchQuery, {
-          isOperator,
-          developerToolsEnabled,
-          experimentalTrustEnabled: developerFeatures.trust,
-          experimentalStationRoutesEnabled: stationRoutesEnabled,
-          chatWorkspaceEnabled: chatWorkspace,
-        }).map((entry) => entry.section)
+    matches
+      ? matches.map((entry) => entry.section)
       : activeSection === 'overview'
         ? ALL_LEAF_SECTION_IDS.filter(operatorMayView)
         : settingsSectionsForView(activeSection).filter(operatorMayView),
@@ -575,7 +657,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       // otherwise surprising action merely because it is first in a row.
       const control = [
         ...target.querySelectorAll<HTMLElement>(
-          'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]',
+          'input:not([type=radio]):enabled, input:checked:enabled, select:enabled, textarea:enabled, [contenteditable="true"]',
         ),
       ].find(
         (candidate) =>
@@ -608,13 +690,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       });
       // Delayed mount must not pull focus away from a person who began typing
-      // somewhere else while the target was becoming available. The palette's
-      // input is still the owner during its normal close/restore hand-off, so
-      // the destination may claim focus in that ordinary case.
+      // somewhere else. Closing the palette can restore focus to any
+      // surviving ancestor of the row while navigation finishes.
       if (
         document.activeElement === focusOwner ||
-        document.activeElement === document.body ||
-        document.activeElement?.id === `section-${entry.section}`
+        document.activeElement?.contains(target)
       ) {
         focusTarget(target);
       }
@@ -636,7 +716,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       if (timer !== undefined) window.clearTimeout(timer);
       return true;
     };
-    const frame = window.requestAnimationFrame(() => {
+    // Take focus before the closing palette restores its opener when the
+    // requested row is already mounted. Observe late rows after navigation.
+    const start = () => {
       if (reveal()) return;
       observer = new MutationObserver(() => reveal());
       observer.observe(document.body, { childList: true, subtree: true });
@@ -651,9 +733,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           formatSettingsMessage('targetTimedOut', locale),
         );
       }, 5_000);
-    });
+    };
+    const cancelStartup = initialStartupIsActive()
+      ? afterInitialStartup(start)
+      : start();
     return () => {
-      window.cancelAnimationFrame(frame);
+      cancelStartup?.();
       observer?.disconnect();
       if (timer !== undefined) window.clearTimeout(timer);
       if (pulseTimer !== undefined) window.clearTimeout(pulseTimer);
@@ -1159,6 +1244,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             }
             tabIndex={-1}
           >
+            {isDesktop &&
+              !showOverview &&
+              !searchQuery.trim() &&
+              (activeSection === 'general' || activeSection === 'overview') && (
+                <DesktopSetupAction />
+              )}
             <Suspense
               fallback={
                 <SkeletonBlock count={3} label="Loading settings section" />
@@ -1475,7 +1566,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               {isOperator && <StorageReportPanel apiBase={currentApiBase} />}
               <PageRow
                 {...settingsRow('diagnostics-bundle')}
-                description="Redacted health, configuration, and recent logs when logging is enabled."
+                description={`Includes health, configuration and any recent logs. ${DIAGNOSTICS_SHARING_WARNING}`}
                 control={
                   <button
                     type="button"
@@ -1611,59 +1702,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           className="settings__scope-group"
         >
           {sectionVisible('appearance') && (
-            <Section icon="◐" title="Appearance" id="section-appearance">
-              {/* Mode stays one click away here (and keeps ⌘H on this
-              page); color themes and accents live on Appearance. */}
-              <PageRow
-                {...settingsRow('theme')}
-                description="Switch between light and dark here. Choose system mode, colors, text size and density in Appearance."
-                control={
-                  <span className="settings__appearance-controls">
-                    <ThemeToggle />
-                    <OpenAppearanceButton
-                      section={
-                        /\b(text|font|size)\b/i.test(searchQuery)
-                          ? 'text'
-                          : 'theme'
-                      }
-                    />
-                  </span>
-                }
-              />
-              {isMobile && (
-                <PageRow
-                  {...settingsRow('haptic-feedback')}
-                  description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
-                  control={
-                    <Toggle
-                      checked={hapticsEnabled}
-                      onChange={(checked) =>
-                        setDeviceSetting('hapticsEnabled', checked)
-                      }
-                      label={settingsRow('haptic-feedback').title}
-                    />
-                  }
-                />
-              )}
-              <PageRow
-                {...settingsRow('terminal-screen-reader')}
-                description="Keep a text copy of each terminal for screen readers and announce new output."
-                control={
-                  <Toggle
-                    checked={terminalScreenReader}
-                    onChange={(checked) =>
-                      setDeviceSetting('terminalScreenReader', checked)
-                    }
-                    label={settingsRow('terminal-screen-reader').title}
-                  />
-                }
-              />
-              <PageRow
-                {...settingsRow('accent-color')}
-                description="Set the color of buttons, links and focus outlines."
-                control={<OpenAppearanceButton section="accent" />}
-              />
-            </Section>
+            <AppearanceSettings matches={matches} />
           )}
 
           {sectionVisible('chat') && (
@@ -1974,7 +2013,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
           {sectionVisible('notifications') && <NotificationsSection />}
 
-          {sectionVisible('voice') && <VoiceFeaturesSection />}
+          {sectionVisible('voice') && (
+            <VoiceFeaturesSection
+              stationVoice={previews.data?.some(
+                (p) => p.id === 'station-voice' && p.enabled,
+              )}
+            />
+          )}
 
           {/* #2182: pairing is not a voice feature, and now says so. */}
           {sectionVisible('pairing') && <PairingSection />}

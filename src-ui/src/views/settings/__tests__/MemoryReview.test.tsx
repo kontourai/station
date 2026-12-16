@@ -3,12 +3,14 @@ import type { MemoryQueue } from '@kontourai/station-contracts/knowledge-memory'
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react';
+import { Profiler } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { MemoryReview } from '../MemoryReview';
@@ -122,20 +124,20 @@ const reply = (data: unknown, status = 200) =>
     headers: { 'content-type': 'application/json' },
   });
 
-function mount() {
+function mount(review = <MemoryReview />) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(client);
   return render(
-    <QueryClientProvider client={client}>
-      <MemoryReview />
-    </QueryClientProvider>,
+    <QueryClientProvider client={client}>{review}</QueryClientProvider>,
   );
 }
 
 function host(
-  routes: Partial<Record<'queue' | 'decision', () => Response>>,
+  routes: Partial<
+    Record<'queue' | 'decision' | 'proposals' | 'recall', () => Response>
+  >,
   capabilities: Record<string, boolean> = { privateMemoryReview: true },
 ) {
   const calls: { url: string; method: string; body?: unknown }[] = [];
@@ -150,6 +152,9 @@ function host(
       });
       if (url.includes('/.well-known/station/v1'))
         return reply(handshake(capabilities));
+      if (url.endsWith('/proposals') && routes.proposals)
+        return routes.proposals();
+      if (url.includes('/recall?') && routes.recall) return routes.recall();
       if (url.endsWith('/queue') && routes.queue) return routes.queue();
       if (url.endsWith('/open'))
         return reply({ success: true, data: { itemId: 'x' } });
@@ -198,7 +203,7 @@ test('shows the conflict with both pieces of evidence and records a decision wit
   await waitFor(() =>
     expect(calls.some((call) => call.url.endsWith('/open'))).toBe(true),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Remember the new one' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Use new' }));
   expect(
     await screen.findByText(/Saved as a note\. Decide this directly/),
   ).toBeTruthy();
@@ -286,4 +291,269 @@ test('a correction is sent as the value the person typed, from the overflow menu
     outcome: 'correct',
     correctedValue: 'MariaDB',
   });
+});
+
+test('the first memory can be retried without creating a second draft or deciding it', async () => {
+  let submitted = false;
+  let attempts = 0;
+  const calls = host({
+    queue: () =>
+      submitted
+        ? reply({ success: true, data: QUEUE })
+        : reply({ success: false }, 404),
+    proposals: () => {
+      if (++attempts === 1) return reply({ success: false }, 503);
+      submitted = true;
+      return reply({ success: true, data: { id: 'proposal' } }, 201);
+    },
+  });
+  mount();
+  await screen.findByText('Nothing saved yet');
+  fireEvent.click(screen.getByRole('button', { name: 'Add memory' }));
+  fireEvent.change(await screen.findByLabelText('Topic'), {
+    target: { value: 'Tone' },
+  });
+  fireEvent.change(screen.getByLabelText('What should Station remember?'), {
+    target: { value: ' Be concise. ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  await screen.findByRole('button', { name: 'Review' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const writes = calls.filter((call) => call.method === 'POST');
+  expect(writes).toHaveLength(2);
+  expect(writes[0]?.body).toEqual({
+    requestKey: expect.any(String),
+    draft: { topic: 'Tone', value: 'Be concise.' },
+  });
+  expect(writes[1]?.body).toEqual(writes[0]?.body);
+});
+
+test('a repeated routine requires review and a fresh owner read before exporting only the edited skill', async () => {
+  const routine = 'run tests before committing';
+  let eligible = true;
+  const calls = host({
+    queue: () =>
+      reply({
+        success: true,
+        data: {
+          ...QUEUE,
+          items: [
+            {
+              ...QUEUE.items[0],
+              status: 'decided',
+              proposed: {
+                ...view(
+                  'routine',
+                  routine,
+                  'Remember to run tests before committing.',
+                ),
+                property: 'Routine',
+              },
+              canDraftSkill: eligible,
+              decision: { outcome: 'accept', reviewerKind: 'human' },
+            },
+          ],
+        },
+      }),
+  });
+  const create = vi.fn((_blob: Blob) => 'blob:skill');
+  const revoke = vi.fn();
+  const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  const files: string[] = [];
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      files.push(this.download);
+    });
+  URL.createObjectURL = create;
+  URL.revokeObjectURL = revoke;
+  try {
+    mount();
+    const draft = await screen.findByRole('button', { name: 'Draft skill' });
+    fireEvent.click(draft);
+    expect(
+      ((await screen.findByLabelText('Instructions')) as HTMLTextAreaElement)
+        .value,
+    ).toBe(routine);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.click(draft);
+    fireEvent.change(await screen.findByLabelText('Instructions'), {
+      target: { value: 'Run the focused tests' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Download SKILL.md' }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(files).toEqual(['SKILL.md']);
+    const reader = new FileReader();
+    const contents = new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+    });
+    reader.readAsText(create.mock.calls[0]![0]);
+    expect(await contents).toBe(
+      '---\nname: "run-tests-before-committing"\ndescription: "Run the focused tests"\n---\n\nRun the focused tests',
+    );
+    expect(revoke).toHaveBeenCalledWith('blob:skill');
+    eligible = false;
+    fireEvent.click(draft);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Download SKILL.md' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('This routine has changed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Draft skill' })).toBeNull();
+    expect(calls.filter((call) => call.url.endsWith('/queue'))).toHaveLength(3);
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
+  } finally {
+    URL.createObjectURL = original.create;
+    URL.revokeObjectURL = original.revoke;
+    click.mockRestore();
+  }
+});
+
+const recalled = () =>
+  reply({
+    success: true,
+    data: {
+      entries: [
+        {
+          ...view('old', 'Postgres', 'We use Postgres.'),
+          canCorrect: true,
+          review: { label: 'confirmed' },
+          replaces: [],
+          replacedBy: [],
+          conflictsWith: [],
+        },
+      ],
+      notes: [],
+    },
+  });
+
+test.each([
+  ['queue', 403],
+  ['queue', 404],
+  ['recall', 401],
+  ['recall', 404],
+] as const)(
+  'a %s refresh refused with %i clears private results, counts and the open correction',
+  async (resource, status) => {
+    let response = 200;
+    const read = (ok: () => Response) =>
+      response === 200 ? ok() : reply({ success: false }, response);
+    let restored = false;
+    const queue = () =>
+      reply({
+        success: true,
+        data: restored ? { items: [], recallableWithoutReview: 0 } : QUEUE,
+      });
+    const calls = host({
+      queue: () => (resource === 'queue' ? read(queue) : queue()),
+      recall: () => (resource === 'recall' ? read(recalled) : recalled()),
+    });
+    const cachedResources = () =>
+      ['queue', 'recall'].filter(
+        (key) =>
+          clients[0]!.getQueriesData({ queryKey: ['memory', key] }).length,
+      );
+    let cachedAtRefusal: string[] | undefined;
+    mount(
+      <Profiler
+        id="memory-review"
+        onRender={() => {
+          if (screen.queryByText('Private memory is unavailable'))
+            cachedAtRefusal ??= cachedResources();
+        }}
+      >
+        <MemoryReview />
+      </Profiler>,
+    );
+    const client = clients[0]!;
+    await screen.findByText(/3 more memories/);
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+    const editor = await screen.findByLabelText('What’s changed?');
+    fireEvent.change(editor, { target: { value: 'Private edit' } });
+    const refresh = (code: number) =>
+      act(async () => {
+        response = code;
+        await client.invalidateQueries({ queryKey: ['memory', resource] });
+      });
+    await refresh(503);
+    await screen.findByText(
+      resource === 'queue'
+        ? "Couldn't load the queue"
+        : 'Couldn’t search memory',
+    );
+    expect(screen.getByDisplayValue('Private edit')).toBeTruthy();
+    expect(cachedResources()).toEqual(['queue', 'recall']);
+    await refresh(status);
+    await screen.findByText('Private memory is unavailable');
+    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+    expect(screen.queryByText(/Postgres|MySQL|3 more memories/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add memory' })).toBeNull();
+    expect(cachedAtRefusal).toEqual([]);
+    expect(cachedResources()).toEqual([]);
+    response = 200;
+    restored = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByText('Nothing is waiting for you');
+    expect(screen.queryByDisplayValue('Private edit')).toBeNull();
+    expect(screen.queryByText(/Postgres|MySQL/)).toBeNull();
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  },
+);
+
+test('a refused correction closes the editor and clears the previous memory', async () => {
+  const calls = host({
+    queue: () => reply({ success: true, data: QUEUE }),
+    recall: recalled,
+    proposals: () => reply({ success: false }, 403),
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Search' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+  fireEvent.change(await screen.findByLabelText('What’s changed?'), {
+    target: { value: 'MariaDB' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+  await screen.findByText('Private memory is unavailable');
+  expect(screen.queryByDisplayValue('MariaDB')).toBeNull();
+  expect(screen.queryByText(/Postgres|MySQL|3 more memories/)).toBeNull();
+  expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+});
+
+test('correcting a search result binds it to the current claim and a change of owner discards unsent words', async () => {
+  const calls = host({
+    queue: () =>
+      reply({ success: true, data: { items: [], recallableWithoutReview: 0 } }),
+    recall: recalled,
+    proposals: () => reply({ success: true, data: { id: 'proposal' } }, 201),
+  });
+  const panel = mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Search' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Correct' }));
+  const editor = await screen.findByLabelText('What’s changed?');
+  expect((editor as HTMLTextAreaElement).value).toBe('Postgres');
+  fireEvent.change(editor, { target: { value: 'MariaDB' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
+  await screen.findByText('Ready for review.');
+  expect(calls.find((call) => call.url.endsWith('/proposals'))?.body).toEqual({
+    requestKey: expect.any(String),
+    draft: { replaces: 'old', value: 'MariaDB' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add memory' }));
+  fireEvent.change(await screen.findByLabelText('Topic'), {
+    target: { value: 'Private topic' },
+  });
+  state.authorityKey = 'another';
+  panel.rerender(
+    <QueryClientProvider client={clients[0]!}>
+      <MemoryReview />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByDisplayValue('Private topic')).toBeNull();
+  expect(screen.queryByText('Postgres')).toBeNull();
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

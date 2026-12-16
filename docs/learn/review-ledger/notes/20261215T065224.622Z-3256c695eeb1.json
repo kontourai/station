@@ -1,0 +1,9 @@
+{
+  "revision": "90c119201693179793577e60de4fc1be1c620457",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the Project room and home transfer guidance against the full room mount. With Station Fleet disabled, an unopened room still offers Open room and performs no copy setup request. The preview-only Receive a copy and Keep a copy steps, approval expiry, local sends and explicit move remain unchanged.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.test.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the Project room and home transfer guidance against the full room mount. With Station Fleet disabled, an unopened room still offers Open room and performs no copy setup request. The preview-only Receive a copy and Keep a copy steps, approval expiry, local sends and explicit move remain unchanged.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.test.tsx"]}
+  ]
+}

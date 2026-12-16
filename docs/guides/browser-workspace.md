@@ -62,6 +62,21 @@ Feature Preview is on. See
 [Agent tools and approvals](../reference/browser-and-devices.md#agent-authority-and-human-input)
 for the full rules.
 
+## Open a site on this device
+
+With **Native Project browser** enabled in **Settings → Advanced → Feature
+Previews**, open **More browser actions → Open site separately** in your
+own live session. Confirm the HTTPS site. The separate window starts at the
+site's home page. It leaves the shared page, sign-in and Agent controls alone.
+Other viewers cannot see what you do in this window.
+
+On macOS 14+, iOS 17+ and Windows with WebView2 101+, the device remembers
+cookies separately for each Station connection, Project, user and site.
+Close the separate window and choose **Clear local site data** from the
+same menu to sign out locally. Linux clears the temporary store on close.
+The option is unavailable on Android, the web, IP addresses and local hosts.
+Sites that require a redirect to another origin for sign-in may not work.
+
 ## Browser activity in a conversation
 
 On a phone-sized conversation, **Open browser** opens the latest live tab
@@ -112,6 +127,13 @@ replay. See the [implementation plan](../plans/browser-activity-inline.md)
 for the shared owners and promotion evidence.
 
 ## Capture and inspect a page
+
+With **Browser artifacts** and [**Visual assistance**](visual-assistance.md)
+enabled, choose **Ask → Share live view** to talk while using the page.
+Use the microphone for dictation or the waveform for hands-free questions.
+Each question includes up to four recent pictures. Use **Pause** before
+entering private information. For a picture you can inspect before sending,
+choose **Ask → ⋯ → Review a snapshot**.
 
 Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
 **Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.

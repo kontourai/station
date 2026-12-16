@@ -1,6 +1,8 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { type ComponentProps, type ContextType, memo } from 'react';
+import { type ComponentProps, type ContextType, memo, useRef } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useFoldSplit } from '../../hooks/useFoldSplit';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
 import { ChatTurnPatchContext } from '../chat/ChatTurnPatchContext';
@@ -11,12 +13,28 @@ import type {
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { SkillExperienceWorkspace } from '../skill-experiences/SkillExperienceWorkspace';
 import { SkeletonList } from '../state';
-import { ChatDockBody } from './ChatDockBody';
+import type { ChatDockBody } from './ChatDockBody';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 
 // Stable module-scope loader: LazyBoundary rebuilds its lazy component when
 // the load identity changes, so an inline loader re-suspends on every parent
 // render (station#2605).
+const loadChatBody = () =>
+  import('./ChatDockBody').then(({ ChatDockBody }) => ({
+    default: ChatDockBody,
+  }));
+
+function ActiveChat(props: ComponentProps<typeof ChatDockBody>) {
+  return (
+    <LazyBoundary
+      shareAcrossMounts
+      load={loadChatBody}
+      componentProps={props}
+      pending={<SkeletonList label="Opening chat" />}
+    />
+  );
+}
+
 const loadLegacyConversationRecovery = () =>
   import('../conversation/LegacyConversationRecovery').then(
     ({ LegacyConversationRecovery }) => ({
@@ -173,6 +191,13 @@ function ChatDockContentAreaImpl({
   onRetryConversationOpen,
   onOpenBackgroundTasks,
 }: ChatDockContentAreaProps) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fold = useFoldSplit(bodyRef);
+  const laptop =
+    useChatWorkspacePreview().enabled &&
+    fold?.axis === 'horizontal' &&
+    fold.start >= 160 &&
+    fold.end >= 200;
   if (activeSession?.peerChat || activeSession?.peerChatInvalid)
     return (
       <LazyBoundary
@@ -253,9 +278,13 @@ function ChatDockContentAreaImpl({
         </>
       )}
       <SkillExperienceWorkspace session={activeSession}>
-        <div className="chat-dock__body">
+        <div
+          ref={bodyRef}
+          className="chat-dock__body"
+          data-laptop={laptop || undefined}
+        >
           {activeSession ? (
-            <ChatDockBody
+            <ActiveChat
               connection={connection}
               activeSession={activeSession}
               readerPositionProject={projectScope?.slug ?? null}

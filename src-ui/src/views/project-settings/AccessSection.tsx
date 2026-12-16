@@ -68,7 +68,7 @@ export function AccessSection({
   );
 }
 
-export function SharingAddressAction() {
+function useSharingSetup() {
   const { navigate } = useNavigationActions();
   const authority = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery(
@@ -76,60 +76,67 @@ export function SharingAddressAction() {
     undefined,
     authority,
   );
-  const available =
+  const needsPreview =
     Array.isArray(previews.data) &&
     previews.data.some(
-      (item) => item.id === 'project-sharing-setting' && item.enabled,
+      (item) => item.id === 'project-sharing-setting' && !item.enabled,
     );
+  return {
+    pending: previews.isPending,
+    needsPreview,
+    open: () =>
+      navigate(
+        '/settings',
+        needsPreview
+          ? { view: 'feature-previews', highlight: 'feature-previews' }
+          : { view: 'system' },
+      ),
+  };
+}
+
+export function SharingAddressAction() {
+  const setup = useSharingSetup();
   return (
-    <Button
-      variant="ghost"
-      tone="link"
-      onClick={() =>
-        navigate(
-          '/settings',
-          available
-            ? { view: 'system' }
-            : { view: 'feature-previews', highlight: 'feature-previews' },
-        )
-      }
-    >
-      {available
-        ? 'Review sign-in address'
-        : 'Find Project sharing in Feature previews'}
-    </Button>
+    <div className="project-access__local">
+      <div>
+        <strong>This computer only</strong>
+        <p>
+          {setup.needsPreview
+            ? 'Enable Project sharing setting to change the sign-in address.'
+            : 'Change the sign-in address for remote guests.'}
+        </p>
+      </div>
+      <Button
+        variant="ghost"
+        tone="link"
+        disabled={setup.pending}
+        onClick={setup.open}
+      >
+        {setup.needsPreview ? 'Feature previews' : 'Sign-in address'}
+      </Button>
+    </div>
   );
 }
 
-function StationSharingActions() {
+function StationSharingActions({ refresh }: { refresh?: ReactNode }) {
   const { navigate } = useNavigationActions();
+  const setup = useSharingSetup();
   return (
-    <div className="project-access__setup">
-      <ResponsiveSurfaceActions className="project-access__setup-actions">
-        <Button onClick={() => navigate('/settings', { view: 'system' })}>
-          Sharing setup
-        </Button>
+    <ResponsiveSurfaceActions className="project-access__setup-actions">
+      <Button
+        variant="ghost"
+        tone="link"
+        disabled={setup.pending}
+        onClick={setup.open}
+      >
+        {setup.needsPreview ? 'Feature previews' : 'Sharing setup'}
+      </Button>
+      {refresh ?? (
         <Button onClick={() => navigate('/notifications')}>
-          Review browser requests
+          Browser requests
         </Button>
-      </ResponsiveSurfaceActions>
-      <p className="project-access__hint">
-        Project sharing setting is in{' '}
-        <Button
-          variant="ghost"
-          tone="link"
-          onClick={() =>
-            navigate('/settings', {
-              view: 'feature-previews',
-              highlight: 'feature-previews',
-            })
-          }
-        >
-          Feature previews
-        </Button>
-        . Account recovery is in Settings → System.
-      </p>
-    </div>
+      )}
+    </ResponsiveSurfaceActions>
   );
 }
 
@@ -138,8 +145,8 @@ function AccessFrame({ children }: { children: ReactNode }) {
   return (
     <PageSection
       id="section-access"
+      className="project-access"
       title="People and access"
-      description="Who can participate in this Project."
     >
       {children}
     </PageSection>
@@ -272,7 +279,7 @@ function AccessPanel({
         pending={mutation.isPending || !!review}
         onClick={() => void enable()}
       >
-        Enable Project sharing
+        Enable sharing
       </Button>
     );
     const enableAlert = enableError && (
@@ -285,33 +292,30 @@ function AccessPanel({
         <AccessFrame>
           <Empty
             label="Set up this Station for invitations"
-            description="Choose the sign-in address and turn on local accounts in Sharing setup."
+            description="Turn on Project sharing setting, then choose a sign-in address in System."
           />
-          <StationSharingActions />
-          <Button disabled={busy} onClick={() => void query.refetch()}>
-            Refresh access
-          </Button>
+          <StationSharingActions
+            refresh={
+              <Button disabled={busy} onClick={() => void query.refetch()}>
+                Refresh access
+              </Button>
+            }
+          />
         </AccessFrame>
       );
-    if (refusal?.sharing === 'off')
-      return (
-        <AccessFrame>
-          <Empty
-            label="Sharing is off"
-            description={
-              onSharingEnabled
-                ? 'You become the Project owner. This Task stays private until you share it.'
-                : allowEnableSharing
-                  ? 'Turn on sharing to invite people with a link. You become the Project owner.'
-                  : 'Sharing can be turned on from this Project’s settings.'
-            }
-            action={
-              allowEnableSharing &&
-              (ability === 'direct' || ability === 'operator-passkey')
-                ? enableButton
-                : undefined
-            }
-          />
+    if (refusal?.sharing === 'off') {
+      const prompt = (
+        <div className="project-access__enable">
+          <strong>
+            {onSharingEnabled ? 'Project sharing is off' : 'Sharing is off'}
+          </strong>
+          <p className="project-access__hint">
+            {onSharingEnabled
+              ? 'You become the Project owner. This Task stays private until you share it.'
+              : allowEnableSharing
+                ? 'Turn on sharing to invite people with a link. You become the Project owner.'
+                : 'Sharing can be turned on from this Project’s settings.'}
+          </p>
           {enablement.data?.enable === 'operator-sign-in' && (
             <p>
               <a
@@ -333,8 +337,13 @@ function AccessPanel({
             </p>
           )}
           {enableAlert}
-        </AccessFrame>
+          {allowEnableSharing &&
+            (ability === 'direct' || ability === 'operator-passkey') &&
+            enableButton}
+        </div>
       );
+      return onSharingEnabled ? prompt : <AccessFrame>{prompt}</AccessFrame>;
+    }
     if (refusal)
       return (
         <AccessFrame>
@@ -428,7 +437,7 @@ function AccessPanel({
   if (onSharingEnabled)
     return (
       <Button pending={busy} onClick={() => onSharingEnabled()}>
-        Review Task sharing
+        Review Task
       </Button>
     );
   return (

@@ -53,10 +53,37 @@ afterEach(async () => {
   }
 });
 
-// This fixture executes the real zsh/macOS LaunchAgent installer with controlled
-// host-command stubs. Portable helper and rollback tests remain enabled on Linux;
-// only this OS integration boundary requires Darwin and /bin/zsh semantics.
-export const macosInstallerTest = process.platform === 'darwin' ? it : it.skip;
+export const macosInstallerTest = ['darwin', 'linux'].includes(process.platform)
+  ? it
+  : it.skip;
+
+const linuxPlutil = `exec python3 -I - "$@" <<'PY'
+import json, plistlib, sys
+
+options = sys.argv[1:-1]
+if options not in (['-lint'], ['-convert', 'json', '-o', '-']):
+    sys.exit('unsupported plutil arguments')
+with open(sys.argv[-1], 'rb') as source:
+    plist = plistlib.load(source)
+if options[0] == '-convert':
+    json.dump(plist, sys.stdout)
+PY`;
+
+// Simulate free installer ports without probing services on the host.
+export const installerPortProbe = `case "$1:$2" in -e:*'net.createConnection('* ) exit 0;; esac`;
+
+export function installerStubs(fakeBin: string) {
+  const stub = (name: string, source: string) =>
+    writeFileSync(path.join(fakeBin, name), `#!/bin/sh\n${source}\n`, {
+      mode: 0o700,
+    });
+  stub(
+    'plutil',
+    process.platform === 'darwin' ? 'exec /usr/bin/plutil "$@"' : linuxPlutil,
+  );
+  stub('lsof', 'exit 1');
+  return stub;
+}
 
 type FakeOptions = {
   active?: boolean;

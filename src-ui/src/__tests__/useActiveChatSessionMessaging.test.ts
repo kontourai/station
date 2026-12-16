@@ -36,6 +36,19 @@ import {
 import { resetAttachmentObjectUrls } from '../components/chat/attachment-object-urls';
 import { SkillExperienceForm } from '../components/skill-experiences/SkillExperienceForm';
 
+const memoryNotice = vi.hoisted(() => ({
+  showToast: vi.fn(),
+  navigate: vi.fn(),
+}));
+vi.mock('../contexts/ToastContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
+  useToast: () => memoryNotice,
+}));
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
+  useNavigationOptional: () => memoryNotice,
+}));
+
 const authorityFixture = vi.hoisted(() => ({
   namespace: 'authority-1',
   status: 'verified',
@@ -435,6 +448,75 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     _resetOutboundQueueStorage();
     activeChatsStore.removeChat(sessionId);
   });
+
+  it.each(['pending', 'absent', 'changed Station'] as const)(
+    'offers review only for a current pending private memory (%s)',
+    async (mode) => {
+      const apiBase = 'http://api.test';
+      let current = true;
+      accountPreferenceFixture.requestScope = {
+        apiBase,
+        authorityKey: 'owner',
+        isCurrent: () => current,
+      };
+      activeChatsStore.updateChat(sessionId, { projectSlug: undefined });
+      sendExecutionMessageMock.mockImplementationOnce(async () => {
+        if (mode === 'changed Station') current = false;
+        return {
+          ...successReceipt(),
+          ...(mode === 'absent' ? {} : { privateMemory: 'pending-review' }),
+        };
+      });
+      const { result } = renderHook(() => useSendMessage(apiBase));
+      await act(async () => {
+        expect(
+          await result.current(
+            sessionId,
+            'codex',
+            undefined,
+            'Remember: release day = Friday',
+          ),
+        ).toBe(true);
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+      const keys = invalidateMock.mock.calls
+        .map(([key]) => key)
+        .filter(([kind]) => kind === 'memory');
+      if (mode !== 'pending') {
+        expect(memoryNotice.showToast).not.toHaveBeenCalled();
+        expect(keys).toEqual([]);
+        return;
+      }
+      expect(keys).toEqual(
+        ['queue', 'recall', 'proposals'].map((key) => [
+          'memory',
+          key,
+          apiBase,
+          'owner',
+        ]),
+      );
+      expect(memoryNotice.showToast).toHaveBeenCalledExactlyOnceWith(
+        'Ready for review in Your knowledge.',
+        undefined,
+        expect.any(Number),
+        [
+          expect.objectContaining({
+            label: 'Review',
+            onClick: expect.any(Function),
+          }),
+        ],
+      );
+      const open = memoryNotice.showToast.mock.calls[0]![3][0].onClick;
+      open();
+      expect(memoryNotice.navigate).toHaveBeenCalledExactlyOnceWith(
+        '/settings',
+        { view: 'knowledge' },
+      );
+      current = false;
+      open();
+      expect(memoryNotice.navigate).toHaveBeenCalledOnce();
+    },
+  );
 
   it.each(['allowed', 'refused', 'changed Station'] as const)(
     'requires a %s Autopilot grant for the exact conversation before its first send',

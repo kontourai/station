@@ -14,8 +14,8 @@ import {
   CHECKPOINT_REF_ROOT,
   checkpointRefName,
   checkpointRefPath,
+  checkpointThreadSegment,
   enumerateThreadCheckpointRefs,
-  isSafeCheckpointRefSegment,
   removeThreadCheckpointRefs,
 } from '@kontourai/station-shared/checkpoints';
 import { execGit, killGitProcessTree, spawnGit } from '../../utils/git-exec.js';
@@ -356,8 +356,10 @@ async function threadDirectoriesAreOrdinary(
   commonDir: string,
   threadId: string,
 ): Promise<boolean> {
+  const segment = checkpointThreadSegment(threadId);
+  if (!segment) return false;
   for (const directory of CHECKPOINT_DIRECTORIES) {
-    const stats = await lstat(join(commonDir, directory, threadId)).catch(
+    const stats = await lstat(join(commonDir, directory, segment)).catch(
       () => null,
     );
     if (stats && !stats.isDirectory()) return false;
@@ -728,7 +730,7 @@ export class CheckpointRefStore {
     repoDir: string;
     threadId: string;
   }): Promise<CapturedCheckpoint[]> {
-    if (!isSafeCheckpointRefSegment(input.threadId)) return [];
+    if (!checkpointThreadSegment(input.threadId)) return [];
     try {
       return await withCheckpointRepository(
         input.repoDir,
@@ -765,7 +767,7 @@ export class CheckpointRefStore {
     repoDir: string;
     threadId: string;
   }): Promise<CapturedCheckpoint[]> {
-    if (!isSafeCheckpointRefSegment(input.threadId)) {
+    if (!checkpointThreadSegment(input.threadId)) {
       throw new Error('invalid checkpoint thread id');
     }
     return withCheckpointRepository(
@@ -865,7 +867,7 @@ export class CheckpointRefStore {
     repoDir: string;
     threadId: string;
   }): Promise<number> {
-    if (!isSafeCheckpointRefSegment(input.threadId)) return 0;
+    if (!checkpointThreadSegment(input.threadId)) return 0;
     try {
       return await withCheckpointRepository(
         input.repoDir,

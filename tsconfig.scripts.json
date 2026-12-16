@@ -60,7 +60,6 @@
     "scripts/__tests__/verification-lanes.test.ts",
     "scripts/__tests__/verification-policy-gate.test.ts",
     "scripts/__tests__/verification-receipt.test.ts",
-    "scripts/__tests__/verification-redaction.test.ts",
     "scripts/__tests__/verification-reporter.test.ts",
     "scripts/__tests__/verification-retention-inventory.test.ts",
     "scripts/__tests__/verification-stress.test.ts",

@@ -19,6 +19,7 @@ import type {
   ResolvedExecutionEngine,
   ResolvedWorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import {
   type ConversationHandoffEffectStatus,
   type ConversationInboxEntry,
@@ -194,6 +195,9 @@ export interface ForegroundMessageInput
    * `authoredBy: 'person'`; absent everywhere else.
    */
   personAuthored?: true;
+  initialChatMemoryMode?: InitialChatMemoryMode;
+  /** Host-bound closure. Never forwarded as a provider option. */
+  initializeChatMemory?: (conversationId: string) => void;
   conversationId?: string;
   attachments?: ChatAttachmentInput[];
   stagedSubmission?: StagedTurnSubmission;
@@ -971,15 +975,30 @@ export async function executeForegroundMessage(
     );
   }
   if (binding) {
-    validateContinuationWorkspace(
-      binding,
-      resolved.workspace,
-      // #3429: the request named its project and nothing more (the dock's
-      // follow-up), so it asks to continue the conversation where it is.
+    const projectOnly =
       input.target.workspace?.kind === 'project' &&
-        input.target.workspace.cwd === undefined &&
-        input.target.workspace.workspaceIsolation === undefined,
-    );
+      input.target.workspace.cwd === undefined &&
+      input.target.workspace.workspaceIsolation === undefined;
+    // A Project-only reply omits the first send's worktree choice. Keep
+    // validating today's repository root, but report and use the owned mode.
+    if (
+      projectOnly &&
+      binding.worktree &&
+      resolved.workspace?.kind === 'project'
+    ) {
+      const workspace = {
+        ...resolved.workspace,
+        workspaceIsolation: binding.workspaceIsolation ?? {
+          mode: 'worktree' as const,
+        },
+      };
+      resolved = {
+        ...resolved,
+        workspace,
+        receipt: { ...resolved.receipt, workspace },
+      };
+    }
+    validateContinuationWorkspace(binding, resolved.workspace, projectOnly);
   }
   // Resolution checks today's target; a validated continuation still executes
   // in its server-read binding. Keep worktree receipts' repository-root form.
@@ -1378,7 +1397,7 @@ export async function executeForegroundMessage(
       deps.getProviderAdapter(resolved.provider)?.metadata,
     )?.contextCarriage.history === 'station-memory' &&
     deps.nativeMemoryOwnsTranscript
-      ? undefined
+      ? initialContext?.checkpointContext
       : continuation?.transcriptSeed;
   const sendClientTurnId =
     effectiveClientTurnId ??
@@ -1414,6 +1433,20 @@ export async function executeForegroundMessage(
         input.personChatStart !== true))
   )
     throw new PersonAuthoredTurnRequiredError();
+  if (input.initialChatMemoryMode) {
+    if (
+      binding ||
+      resolved.access.kind !== 'current' ||
+      !input.personAuthored ||
+      !input.initializeChatMemory ||
+      input.delegation ||
+      input.automaticBackground
+    )
+      throw new Error(
+        'Private memory choices on send require a new personal chat on this Station.',
+      );
+    input.initializeChatMemory(conversationId);
+  }
   // #2436 MEDIUM-1: a carried pick is recorded before anything starts, so the
   // session this send starts (or continues) is already in it, and it is
   // ordered by this receipt against every other decision (compare-and-set).

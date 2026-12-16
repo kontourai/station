@@ -532,6 +532,12 @@
 
     "src-server/routes/projects/project-room-routes.ts",
 
+    "src-server/runtime/routes/project-room-setup.ts",
+
+    "src-server/runtime/routes/__tests__/project-room-setup.test.ts",
+
+    "src-server/runtime/routes/project-room-copy-runtime.ts",
+
     "src-ui/src/views/project-page/ProjectRoom.tsx",
 
     "src-ui/src/lib/project-onboarding-recovery.ts",
@@ -698,19 +704,57 @@
 
     "src-server/services/infra/station-storage.ts",
 
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-server/services/orchestration/project-task-room-runtime.ts",
+
+    "src-server/routes/orchestration/github-issue-import.ts",
+
+    "src-server/routes/orchestration/work-items.ts",
+
+    "src-server/routes/orchestration/__tests__/work-items.routes.test.ts",
+
+    "src-server/routes/orchestration/__tests__/task-from-work-item.routes.test.ts",
+
+    "src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts",
+
+    "src-server/services/orchestration/event-store.ts",
+
     "src-server/services/integrations/integration-status-service.ts",
 
     "src-server/routes/integrations/__tests__/integration-status-routes.test.ts",
+
+    "src-server/routes/pull-requests/pull-request-routes.ts",
+
+    "src-server/routes/pull-requests/__tests__/pull-request-routes.test.ts",
+
+    "src-server/services/pull-requests/github-check-details.ts",
+
+    "src-server/runtime/routes/runtime-work-follow-up.ts",
+
+    "src-server/routes/orchestration/work-follow-up.ts",
+
+    "src-server/routes/orchestration/__tests__/work-follow-up.test.ts",
+
+    "src-server/services/projects/work-follow-up.ts",
 
     "src-server/routes/environments/peer-readiness-routes.ts",
 
     "src-server/services/server-update/server-update-coordinator.ts",
 
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
+    "src-server/knowledge-store/chat-memory-intent.ts",
+
+    "src-server/knowledge-store/memory-review.ts",
+
     "src-server/runtime/routes/project-room-continuity.ts",
 
     "src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts",
 
-    "src-server/capabilities/__tests__/consumed-capability-flags.test.ts"
+    "src-server/capabilities/__tests__/consumed-capability-flags.test.ts",
+
+    "src-server/services/installation-analytics.ts"
   ],
 
   "checks": [

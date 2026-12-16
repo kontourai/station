@@ -1,0 +1,19 @@
+{
+  "revision": "04fb3b83cb2821eb71c4917658a66b28134347e8",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the manual controls against the pinned scanner and local fixture results. Documented trigger coverage, credential response, runner failures and queue recovery. Required status activation is pending hosted controls.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the dispatch-only secret scan test and recovery guidance against the other verification and operations references. It adds no product behavior, release authority or checks to existing CI paths.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the dispatch-only secret scan test and recovery guidance against the other verification and operations references. It adds no product behavior, release authority or checks to existing CI paths.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the dispatch-only secret scan test and recovery guidance against the other verification and operations references. It adds no product behavior, release authority or checks to existing CI paths.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the dispatch-only secret scan test and recovery guidance against the other verification and operations references. It adds no product behavior, release authority or checks to existing CI paths.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the dispatch-only secret scan test and recovery guidance against the other verification and operations references. It adds no product behavior, release authority or checks to existing CI paths.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the dispatch-only secret scan test and recovery guidance against the other verification and operations references. It adds no product behavior, release authority or checks to existing CI paths.","inputs":["docs/guides/testing.md"]}
+  ]
+}

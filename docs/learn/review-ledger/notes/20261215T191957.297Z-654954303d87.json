@@ -1,0 +1,15 @@
+{
+  "revision": "cfcb840ed39b4a457eb7734435ecac373d0e2688",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Task collaboration and the Station Fleet graph in Settings. Room profiles supply a square avatar and personal Project chats supply their own. Both open the same dialog and check current catalog access. Follow-up visibility is independent of the profile button.","inputs":["docs/user/settings.md","src-server/services/automation/automation-config-validation.ts","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/room/RoomAgentProfile.tsx","src-ui/src/components/room/AgentProfileTrigger.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the settled answer row and menu at phone and desktop widths. The profile button uses the existing chat avatar. Its Station and preview checks, turn attribution, follow-up menu and checkpoint controls keep their existing behavior.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the settled answer row and menu at phone and desktop widths. The profile button uses the existing chat avatar. Its Station and preview checks, turn attribution, follow-up menu and checkpoint controls keep their existing behavior.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the settled answer row and menu at phone and desktop widths. The profile button uses the existing chat avatar. Its Station and preview checks, turn attribution, follow-up menu and checkpoint controls keep their existing behavior.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the settled answer row and menu at phone and desktop widths. The profile button uses the existing chat avatar. Its Station and preview checks, turn attribution, follow-up menu and checkpoint controls keep their existing behavior.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

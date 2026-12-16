@@ -11,9 +11,13 @@ import {
 } from '../../services/orchestration/orchestration-session-state.js';
 import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
 import { PROJECT_TASK_ROOM_RUNTIME_MIGRATION } from './006-project-task-room-runtime.js';
+import { CONVERSATION_SESSION_LINEAGE_MIGRATION } from './010-conversation-session-lineage.js';
 import { ensureTurnBoundarySequenceFence } from './014-turn-boundary-sequence-fence.js';
 import { ensureTurnDedupInputDigest } from './015-turn-dedup-input-digest.js';
 import { ensureConversationHistoryTitleSourceColumn } from './025-conversation-history-title-source.js';
+
+import { ORCHESTRATION_UPGRADES } from './orchestration-upgrades.js';
+import { upgradeSqlite } from './sqlite-upgrades.js';
 
 const require = createRequire(import.meta.url);
 const { DatabaseSync } = require('node:sqlite') as {
@@ -1507,34 +1511,74 @@ export function runOrchestrationEventMigration(projectHomeDir: string): void {
   const dbPath = getOrchestrationDatabasePath(projectHomeDir);
   mkdirSync(join(projectHomeDir, 'data'), { recursive: true });
   const db = new DatabaseSync(dbPath, { timeout: MIGRATION_BUSY_TIMEOUT_MS });
-  // Both the option and the PRAGMA, for the same reason event-store.ts sets
-  // both: the constructor timeout does not consistently govern explicit
-  // BEGIN IMMEDIATE statements across supported builds.
   try {
-    db.exec(`PRAGMA busy_timeout = ${MIGRATION_BUSY_TIMEOUT_MS}`);
-  } catch {
-    // Best-effort; a genuinely unreadable database fails truthfully below.
+    // Both the option and the PRAGMA, for the same reason event-store.ts sets
+    // both: the constructor timeout does not consistently govern explicit
+    // BEGIN IMMEDIATE statements across supported builds.
+    try {
+      db.exec(`PRAGMA busy_timeout = ${MIGRATION_BUSY_TIMEOUT_MS}`);
+    } catch {
+      // Best-effort; a genuinely unreadable database fails truthfully below.
+    }
+    // WAL before the first write, outside any transaction (journal_mode cannot
+    // change inside one). Best-effort: switching mode is itself a write that
+    // needs an uncontended file, and the first uncontended open persists it.
+    // archive#3661: bounded retry. The conversion needs an exclusive lock that
+    // `busy_timeout` does not govern, so a swallow here meant the very boot that
+    // raced ran the migration below against a rollback-journal file.
+    applyWalJournalMode(db, { store: 'orchestration event store migration' });
+    upgradeOrchestrationSchema(db);
+    ensureOrchestrationSessionStateColumns(db);
+    ensureNativeInvocationRunColumns(db);
+    ensureOrchestrationRecoverySettlementColumns(db);
+    ensureOrchestrationTurnDedupColumns(db);
+    ensureOrchestrationEventStoreColumns(db);
+    ensureOrchestrationAdoptionColumns(db);
+    ensureTurnBoundarySequenceFence(db);
+    ensureConversationHistoryTitleSourceColumn(db);
+  } finally {
+    db.close();
   }
-  // WAL before the first write, outside any transaction (journal_mode cannot
-  // change inside one). Best-effort: switching mode is itself a write that
-  // needs an uncontended file, and the first uncontended open persists it.
-  // archive#3661: bounded retry. The conversion needs an exclusive lock that
-  // `busy_timeout` does not govern, so a swallow here meant the very boot that
-  // raced ran the migration below against a rollback-journal file.
-  applyWalJournalMode(db, { store: 'orchestration event store migration' });
-  runConcurrentSafeMigration(db, () => {
-    db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
-    db.exec(PROJECT_TASK_ROOM_RUNTIME_MIGRATION);
-  });
-  ensureOrchestrationSessionStateColumns(db);
-  ensureNativeInvocationRunColumns(db);
-  ensureOrchestrationRecoverySettlementColumns(db);
-  ensureOrchestrationTurnDedupColumns(db);
-  ensureOrchestrationEventStoreColumns(db);
-  ensureOrchestrationAdoptionColumns(db);
-  ensureTurnBoundarySequenceFence(db);
-  ensureConversationHistoryTitleSourceColumn(db);
-  db.close();
+}
+
+export function upgradeOrchestrationSchema(
+  db: Parameters<typeof upgradeSqlite>[0],
+): void {
+  upgradeSqlite(
+    db,
+    ORCHESTRATION_UPGRADES,
+    () => {
+      db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION);
+      db.exec(PROJECT_TASK_ROOM_RUNTIME_MIGRATION);
+      db.exec(CONVERSATION_SESSION_LINEAGE_MIGRATION);
+    },
+    () => {
+      // A ledger records what ran, not whether a subsequent repair or table
+      // rebuild silently removed the triggers used to authorize snapshots.
+      const triggers = new Set(
+        db
+          .prepare("SELECT sql FROM sqlite_schema WHERE type='trigger'")
+          .all()
+          .map((row) => row.sql),
+      );
+      for (const sql of ORCHESTRATION_UPGRADES.flatMap((step) => [
+        ...step.statements,
+      ])) {
+        if (
+          sql.startsWith('CREATE TRIGGER') &&
+          !triggers.has(sql.replaceAll('\r\n', '\n').trim())
+        )
+          throw new Error('Invalid session inventory revision triggers');
+      }
+      const rows = db
+        .prepare(
+          'SELECT 1 FROM station_session_inventory WHERE singleton=1 AND length(generation)=32 AND revision >= 0',
+        )
+        .all();
+      if (rows.length !== 1)
+        throw new Error('Invalid session inventory revision');
+    },
+  );
 }
 
 /** Keep dispatch completion ownership distinct from provider terminal evidence. */

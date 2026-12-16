@@ -16,9 +16,41 @@
 
     "src-server/runtime/automation-actions-runtime.ts",
 
+    "src-server/domain/migrations/sqlite-upgrades.ts",
+
+    "src-server/domain/migrations/orchestration-upgrades.ts",
+
+    "src-server/services/orchestration/session-inventory-reader.ts",
+
+    "src-server/services/orchestration/session-inventory-worker.ts",
+
+    "src-server/domain/__tests__/sqlite-upgrades.test.ts",
+
+    "src-server/services/orchestration/__tests__/session-inventory-reader.test.ts",
+
+    "src-server/services/orchestration/session-projection-reader.ts",
+
+    "src-server/domain/migrations/003-orchestration-events.ts",
+
+    "src-server/services/orchestration/session-inventory.ts",
+
     "src-server/services/orchestration/conversation-station-handoff.ts",
 
-    "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"
+    "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts",
+
+    "src-server/services/orchestration/conversation-fork.ts",
+
+    "src-server/services/orchestration/session-listing-facts.ts",
+
+    "src-server/services/orchestration/session-draft-methods.ts",
+
+    "src-server/services/orchestration/conversation-history-query.ts",
+
+    "src-server/services/orchestration/conversation-history-read-service.ts",
+
+    "src-server/services/orchestration/session-summary-facts.ts",
+
+    "src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts"
   ],
 
   "checks": []

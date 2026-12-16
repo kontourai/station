@@ -1,0 +1,7 @@
+{
+  "revision": "3f37b399bc550d815063cf4993ab6ba5881bc8fe",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the empty catalog and missing saved ID cases against the invitation guide. The dialog limits its statement to visible Project agents. Removing all missing entries still enables Remove saved team without a message.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/task-team-invitation.browser.test.tsx","src-ui/src/workspace-panes/TaskTeamInvitation.tsx"]}
+  ]
+}

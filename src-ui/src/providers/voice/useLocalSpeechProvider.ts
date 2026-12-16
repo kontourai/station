@@ -1,10 +1,10 @@
 import { voiceRegistry } from '@kontourai/station-sdk';
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 
 /** Reconcile the registration with live server previews and the selected Station. */
-export function useLocalSpeechProvider(): void {
+export function useLocalSpeechProvider(disconnect?: () => void) {
   const flags = useSurfaceVisibilityFlags();
   const enabled = flags.has('local-speech');
   const { apiBase, connectionId } = useApiBase();
@@ -32,4 +32,11 @@ export function useLocalSpeechProvider(): void {
       dispose?.();
     };
   }, [enabled, apiBase, connectionId]);
+  const preview = flags.has('station-voice');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A live speech endpoint belongs to exactly one Station and preview lifetime.
+  useLayoutEffect(
+    () => disconnect,
+    [disconnect, connectionId, apiBase, preview],
+  );
+  return { stationVoice: preview, connectionId };
 }

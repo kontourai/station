@@ -1,6 +1,10 @@
-/** Node-runtime port of packages/shared/src/redaction.ts. */
+import {
+  isSecretField,
+  redactJsonSecretFields,
+} from '../../packages/shared/src/redaction.ts';
+
 export const REDACTED = '[REDACTED]';
-export const MAX_ENCODED_JSON_DEPTH = 5;
+const MAX_ENCODED_JSON_DEPTH = 5;
 const PATTERNS = [
   /(?:AKIA|ASIA)[0-9A-Z]{16}/g,
   /gh[pousr]_[A-Za-z0-9]{36,}/g,
@@ -9,79 +13,6 @@ const PATTERNS = [
   /\bBasic\s+[A-Za-z0-9+/_=-]+/gi,
   /\bsk-[A-Za-z0-9_-]{20,}\b/g,
 ];
-const SIZING = new Set([
-  'budget',
-  'cache',
-  'completion',
-  'context',
-  'count',
-  'default',
-  'input',
-  'limit',
-  'max',
-  'min',
-  'output',
-  'prompt',
-  'total',
-]);
-const METADATA = new Set([
-  'count',
-  'expires',
-  'expiresat',
-  'expiry',
-  'limit',
-  'ttl',
-  'usage',
-]);
-
-function segments(key) {
-  return key
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean);
-}
-
-function secretKey(key) {
-  const parts = segments(key);
-  const joined = parts.join('');
-  if (
-    parts.includes('apikey') ||
-    parts.some((part, index) => part === 'api' && parts[index + 1] === 'key')
-  )
-    return true;
-  if (
-    parts.some((part) =>
-      [
-        'authorization',
-        'cookie',
-        'credential',
-        'credentials',
-        'passphrase',
-        'password',
-        'secret',
-      ].includes(part),
-    )
-  )
-    return true;
-  if (
-    joined.includes('privatekey') &&
-    parts.includes('private') &&
-    parts.includes('key')
-  )
-    return true;
-  const tokens = parts
-    .map((part, index) => ({ part, index }))
-    .filter(({ part }) => ['token', 'tokens', 'tokenizer'].includes(part));
-  if (!tokens.length) return false;
-  return !tokens.every(
-    ({ part, index }) =>
-      part === 'tokenizer' ||
-      (part === 'tokens'
-        ? parts.every((candidate, i) => i === index || SIZING.has(candidate))
-        : METADATA.has(parts.slice(index + 1).join(''))),
-  );
-}
 
 function redactValue(value) {
   const quote = value[0];
@@ -121,18 +52,11 @@ function redactTrailingCanonicalPrefix(text) {
 
 // Advance past a value only when its key is secret. A harmless container or
 // assignment must not hide another key inside its value from the scan.
-function redactKeyValues(
-  text,
-  keys,
-  values,
-  render,
-  key = (match) => match[1],
-) {
+function redactKeyValues(text, keys, values, render, key) {
   let output = '';
   let copied = 0;
-  let match;
-  while ((match = keys.exec(text)) !== null) {
-    if (!secretKey(key(match))) continue;
+  for (let match = keys.exec(text); match !== null; match = keys.exec(text)) {
+    if (!isSecretField(key(match))) continue;
     values.lastIndex = keys.lastIndex;
     const value = values.exec(text);
     if (!value) continue;
@@ -144,65 +68,39 @@ function redactKeyValues(
 }
 
 function redactPlainText(text) {
-  const json = redactKeyValues(
-    redactCanonicalTokens(text),
-    /"([^"\\]+)"(\s*:\s*)/g,
-    /\[REDACTED\]|"(?:\\.|[^"\\])*"|[^,\r\n}\]]+/y,
-    (match, value) => `"${match[1]}"${match[2]}${redactValue(value.trim())}`,
-  );
-  // Scan path/query-like values before the broad contextual matcher. On
-  // Windows, backslashes let that matcher consume an entire path such as
-  // `E:\\tmp\\token=secret` as one nonsecret value and shield the nested key.
-  const nested = redactKeyValues(
-    json,
-    /\b([A-Za-z][A-Za-z0-9_-]*)[^\S\r\n]*(=|:)[^\S\r\n]*/g,
-    /\[REDACTED\]|[^\s\\/?&;]+/y,
-    (match) => `${match[1]}${match[2]}${REDACTED}`,
-    assignmentKey,
-  );
-  const contextual = redactKeyValues(
-    nested,
-    /(^|[?&;\s])(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([A-Za-z][A-Za-z0-9_-]*))(\s*(?:=|:)\s*)/gim,
-    /(\[REDACTED\]|"(?:\\.|[^"\\])*"|'[^']*'|\S+)(?=$|[&;\r\n])/y,
-    (match, value) => {
-      const [, boundary, double, single, plain, separator] = match;
-      const rendered = double ? `"${double}"` : single ? `'${single}'` : plain;
-      return `${boundary}${rendered}${separator}${redactValue(value)}`;
-    },
-    (match) => match[2] ?? match[3] ?? match[4] ?? '',
-  );
+  // A password can contain both ':' and '@'. Strip userinfo before
+  // interpreting any of its segments as assignments.
+  const credentials = text
+    .replace(/:\/\/[^\s"/:@]+:[^\s"/]+@/g, '://[REDACTED]@')
+    .replace(/([?&]capability=)[^&;\s"'#]+/g, '$1[REDACTED]');
+  const json = redactJsonSecretFields(redactCanonicalTokens(credentials));
+  // Match the entire quoted value before replacing anything. A capture
+  // ending inside a quote must also hide the remainder of that line.
   const output = redactKeyValues(
-    contextual,
-    /\b([A-Za-z][A-Za-z0-9_-]*)\s*(=|:)\s*/g,
-    /\[REDACTED\]|"(?:\\.|[^"\\])*"|'[^']*'|\S+/y,
-    (match, raw) => `${match[1]}${match[2]}${redactValue(raw)}`,
+    json,
+    /(?:\b([A-Za-z][A-Za-z0-9_-]*)|"([^"\r\n]+)"(?=\s*=)|'([^'\r\n]+)')\s*([=:])\s*/g,
+    /(?:"(?:\\.|[^"\\\r\n])*(?:"|\\?(?=\r|\n|$))|'(?:\\.|[^'\\\r\n])*(?:'|\\?(?=\r|\n|$))|\\(?:\r\n|[\s\S]|$)|(?!(?:[&;][\w.-]+=))[^\s"'\\])+/y,
+    (match, raw) => match[0] + redactValue(raw),
     assignmentKey,
   );
-  return redactTrailingCanonicalPrefix(
-    redactCanonicalTokens(output).replace(
-      /:\/\/[^\s/@:]+:[^\s/@]+@/g,
-      `://${REDACTED}@`,
-    ),
-  );
+  return redactTrailingCanonicalPrefix(redactCanonicalTokens(output));
 }
 
-// This canonical npm script is a phase command, not a credential assignment.
-// Keep other colon-delimited credential values subject to redaction.
+// This phase command has the same syntax as a credential assignment.
 function assignmentKey(match) {
-  return match[1] === 'credential-ledger-exclusive' &&
-    match[2] === ':' &&
+  const [, plain, double, single, separator] = match;
+  return plain === 'credential-ledger-exclusive' &&
+    separator === ':' &&
     match.input.slice(0, match.index).endsWith('npm run test:full:') &&
     /^raw(?=$|[\s"'])/.test(match.input.slice(match.index + match[0].length))
     ? ''
-    : match[1];
+    : (plain ?? double ?? single);
 }
 
 function parseStructuredJson(value) {
+  if (!/^\s*["[{]/.test(value)) return undefined;
   try {
-    const parsed = JSON.parse(value);
-    return typeof parsed === 'string' || (parsed && typeof parsed === 'object')
-      ? parsed
-      : undefined;
+    return JSON.parse(value);
   } catch {
     return undefined;
   }
@@ -224,7 +122,7 @@ function redactStructuredValue(value, depth) {
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [
       key,
-      secretKey(key) ? REDACTED : redactStructuredValue(item, depth),
+      isSecretField(key) ? REDACTED : redactStructuredValue(item, depth),
     ]),
   );
 }
@@ -260,34 +158,6 @@ export function redactVerificationOutput(value) {
   return redactPlainText(redactEncodedJsonStrings(text));
 }
 
-export function redactVerificationValue(value, depth = 0) {
-  return redactStructuredValue(value, depth);
-}
-
-/** Safe streaming mode deliberately buffers until flush: no independent prefix/suffix redaction. */
-export function createVerificationRedactor({
-  maxBytes = 2 * 1024 * 1024,
-} = {}) {
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 64)
-    throw new Error('maxBytes must be at least 64');
-  let raw = '';
-  let overflow = false;
-  return {
-    push(chunk) {
-      if (typeof chunk !== 'string')
-        throw new Error('redaction chunks must be strings');
-      if (!overflow) {
-        if (Buffer.byteLength(raw) + Buffer.byteLength(chunk) > maxBytes) {
-          raw = '';
-          overflow = true;
-        } else raw += chunk;
-      }
-      return '';
-    },
-    flush() {
-      return overflow
-        ? '[output omitted: source exceeded redaction buffer]'
-        : redactVerificationOutput(raw);
-    },
-  };
+export function redactVerificationValue(value) {
+  return redactStructuredValue(value, 0);
 }

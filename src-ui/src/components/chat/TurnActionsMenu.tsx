@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { useFixedMenuPlacement } from '../../hooks/useFixedMenuPlacement';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
+import { useTTS } from '../../hooks/useTTS';
 import { countWords } from '../../utils/text-display';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { AnchoredMenu } from '../AnchoredMenu';
@@ -28,6 +30,10 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadReplySignatureCustomization = () =>
   import('./ReplySignatureCustomization');
 
+const loadFollowUp = () =>
+  import('../../views/work-follow-up/WorkEditor').then((m) => ({
+    default: m.WorkEditor,
+  }));
 const ANSWER_TASK_LABEL = 'Add to Task';
 const ANSWER_TASK_UNAVAILABLE = 'Add to Task is unavailable.';
 
@@ -94,6 +100,7 @@ const TURN_MENU_PLACEMENT = {
 
 export interface TurnActionsMenuProps {
   taskTarget?: {
+    followUpMessageId?: string;
     sessionId: string;
     turnId: string;
     projectId?: string;
@@ -106,6 +113,8 @@ export interface TurnActionsMenuProps {
    * keeps this answer where it is.
    */
   onRegenerate?: () => void;
+  readText?: string;
+  readAgent?: string;
   /**
    * #2211: the per-turn record surfaces. The transcript stays focused on the
    * answer; provenance and reasoning open as dialogs from this menu instead
@@ -132,8 +141,38 @@ export interface TurnActionsMenuProps {
   inline?: boolean;
 }
 
+function ReadAnswer({
+  agent,
+  text,
+  close,
+  role,
+}: {
+  agent?: string;
+  text: string;
+  close: () => void;
+  role?: 'menuitem';
+}) {
+  const tts = useTTS(agent);
+  if (!tts.supported) return null;
+  return (
+    <button
+      type="button"
+      role={role}
+      onClick={() => {
+        close();
+        if (tts.speaking) tts.cancel();
+        else tts.speak(text);
+      }}
+    >
+      {tts.speaking ? 'Stop reading' : 'Read aloud'}
+    </button>
+  );
+}
+
 /** Lazy per-turn overflow, using the same focus primitive as app header menus. */
 export default function TurnActionsMenu({
+  readText,
+  readAgent,
   taskTarget,
   forkSource,
   onForkFromTurn,
@@ -145,7 +184,13 @@ export default function TurnActionsMenu({
   inline = false,
 }: TurnActionsMenuProps) {
   const [view, setView] = useState<
-    'closed' | 'menu' | 'picker' | 'provenance' | 'reasoning' | 'customize'
+    | 'closed'
+    | 'menu'
+    | 'picker'
+    | 'provenance'
+    | 'reasoning'
+    | 'customize'
+    | 'follow'
   >('closed');
   const open = view === 'menu';
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -157,11 +202,17 @@ export default function TurnActionsMenu({
   const closeSheet = useContext(MessageDetailsCloseContext);
 
   const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
+  const voice = useOptionalVoiceProviderContext();
+  const canRead =
+    voice?.stationVoice && voice.activeTTS?.isSupported && readText;
+  const follow = taskTarget?.followUpMessageId;
   const rowCount =
+    (canRead ? 1 : 0) +
     (customizeSignature ? 1 : 0) +
     (provenance ? 1 : 0) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
+    (follow ? 1 : 0) +
     (onRegenerate ? 1 : 0) +
     (forkSource && onForkFromTurn ? 1 : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
@@ -221,6 +272,15 @@ export default function TurnActionsMenu({
       />
     ) : null;
     return [
+      canRead ? (
+        <ReadAnswer
+          agent={readAgent}
+          key="listen"
+          role={itemRole}
+          close={close}
+          text={canRead}
+        />
+      ) : null,
       customizeSignature
         ? item('customize', 'Customize', () => setView('customize'))
         : null,
@@ -235,6 +295,9 @@ export default function TurnActionsMenu({
             `Reasoning (${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'})`,
             () => setView('reasoning'),
           )
+        : null,
+      follow
+        ? item('follow', 'Keep follow-up…', () => setView('follow'))
         : null,
       inline && taskAction ? (
         <div key="task" className="message-details__task-row">
@@ -267,6 +330,21 @@ export default function TurnActionsMenu({
 
   const dialogs = (
     <>
+      {view === 'follow' && follow && taskTarget && (
+        <LazyBoundary
+          load={loadFollowUp}
+          pending={null}
+          componentProps={{
+            source: {
+              sessionId: taskTarget.sessionId,
+              turnId: taskTarget.turnId,
+              messageId: follow,
+            },
+            excerpt: taskTarget.excerpt,
+            onClose: closeDialog,
+          }}
+        />
+      )}
       {view === 'customize' && (
         <LazyBoundary
           load={loadReplySignatureCustomization}

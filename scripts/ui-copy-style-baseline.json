@@ -468,9 +468,6 @@
     "src-ui/src/components/modals/RepositoryProviderPicker.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/modals/SessionPickerModal.tsx": {
-      "load-variant": 1
-    },
     "src-ui/src/components/modals/UserDetailModal.tsx": {
       "title-case": 1
     },

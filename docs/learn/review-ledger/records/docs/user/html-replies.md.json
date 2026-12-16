@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Preview versus publication, conversation-bound route admission and the visual reply card.",
+  "summary": "Visual reply preview, publication, local file handling, host-only draft references, Board and Task actions.",
 
-  "limits": "No live engine, real Chromium isolation test, retention audit or cross-device delivery proof.",
+  "limits": "No live provider, Chromium containment qualification, archival retention audit or cross-device delivery.",
 
   "sources": [
     "src-server/tools/station-control-html-reply-tools.ts",
@@ -20,10 +20,34 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-html-replies.test.ts",
 
-    "src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx"
+    "src-ui/src/components/chat/__tests__/html-replies.integration.test.tsx",
+
+    "src-ui/src/components/chat/PublishedHtmlReply.tsx",
+
+    "src-ui/src/components/chat/HtmlReply.tsx",
+
+    "src-server/services/orchestration/session-agent-resolution.ts",
+
+    "src-ui/src/components/chat/HtmlReplyActions.tsx",
+
+    "src-ui/src/components/conversation/ConversationBody.tsx",
+
+    "src-ui/src/components/task-references/TaskReferenceMenu.tsx",
+
+    "src-ui/src/components/task-references/TaskReferences.tsx",
+
+    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx",
+
+    "src-server/services/html-reply-preview.ts",
+
+    "packages/contracts/src/__tests__/html-reply.test.ts",
+
+    "src-server/services/__tests__/html-reply-preview-policy.test.ts"
   ],
 
   "checks": [
-    "Followed the tools into the preview and publish handlers. Ran the runtime route and chat integration fixtures."
+    "Followed the tools into the preview and publish handlers. Ran the runtime route and chat integration fixtures.",
+
+    "Checked conversation-bound publication, separate preview policy and the host action that appends page and Session IDs without sending. Exercised reply contracts, service, runtime routes, chat and Task references."
   ]
 }

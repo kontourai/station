@@ -293,12 +293,15 @@ not a fixed point, which is why the function is not idempotent and why no
 consumer re-applies it. A value neither condition can reach is refused rather
 than recorded.
 
-The shared redactor removes only the patterns it recognizes; it is not a
-guarantee that arbitrary secrets cannot appear in a receipt. The fix for #1835
-scans past non-secret keys rather than letting their values hide a later secret
-key. Its regression corpus covers nested and encoded objects, assignment
-boundaries, offsets and output caps. That corpus is bounded evidence, not an
-exhaustive proof for every possible input.
+Verification uses the [shared credential field rules](../../packages/shared/src/redaction.ts)
+for structured data and log assignments. It masks quoted values, shell-escaped
+spaces in assignments, connection credentials and capability query parameters.
+In embedded JSON, a credential field containing an object or array loses the
+whole value. If the capture ends before the container closes, masking extends
+to the end of the capture. An unfinished quoted assignment loses the rest of
+that line. Unknown credential formats can still appear in receipts. The #1835 regression cases cover nested and encoded
+objects at different offsets. Persistence tests check the redacted bytes,
+truncation metadata and digest on disk.
 
 Complete JSON output is redacted as structured data and serialized when a
 value changes, preserving valid JSON in phase attachments. Unchanged JSON keeps

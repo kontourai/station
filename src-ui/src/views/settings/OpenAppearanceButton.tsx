@@ -10,7 +10,6 @@ import { useNavigation } from '../../contexts/NavigationContext';
 const labels = {
   theme: 'Open Appearance',
   accent: 'Choose accent',
-  text: 'Adjust text size',
 };
 
 export function OpenAppearanceButton({

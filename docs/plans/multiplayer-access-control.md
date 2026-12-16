@@ -2,7 +2,7 @@
 
 Use this review with the [multiplayer pilot](multiplayer-validation.md). It
 covers the personal Station host, an invited account and a published Task.
-The last two sections propose changes for shared execution. The [deployment
+The final section separates preview checks from release criteria. The [deployment
 guide](../guides/deployment-authentication.md) owns current configuration.
 
 ## Choose the smallest useful grant
@@ -12,10 +12,10 @@ guide](../guides/deployment-authentication.md) owns current configuration.
 | Work privately or continue on a phone | Use personal work and [pair a personal Device](../user/getting-started.md#connect-your-phone) if needed | Sharing stays optional. A teammate needs their own account. |
 | Send a single result for reading | Create an [answer link](../user/sharing-answers.md) when available | Anyone with the link can read the selected answer until expiry or revocation. No membership or replies. |
 | Let a teammate read published work | Invite a Viewer and approve the browser | A Task link opens one publication. Membership covers the Project, including other and future published Tasks. |
-| Return to a Task someone can already read | **Shared with Project → Copy member link** | The address names the current publication and contains no invitation. It grants nothing, even when forwarded. |
+| Return to a Task someone can already read | **Shared → Copy link** | The address names the current publication and contains no invitation. It grants nothing, even when forwarded. |
 | Ask for feedback | Invite a Commenter and explicitly allow **Participate in shared Projects** on their approved browser | New browsers start read-only. The Device choice applies across that browser's Projects, subject to each role. |
 | Delegate people management | Use Project admin only when the person should manage membership | They can invite another admin and change other non-owner roles. A participating browser may do more than send replies. |
-| Let someone refine an answer with an agent | Keep the shared Task pilot closed until the checks below pass | Contributor alone cannot start a shared Task run. Never give out a personal Device or operator session to fill the gap. |
+| Let someone refine an answer with an agent | Use the Shared Task agents preview with a Contributor and a participating browser | Contributor alone cannot start a shared Task run. Never give out a personal Device or operator session to fill the gap. |
 
 **Recommendation.** Keep Project roles and the independent Device ceiling.
 Offer the choice between one result and a Project before generating a link.
@@ -39,6 +39,7 @@ specific action is available now.
 | Permit participation | An authorized Device administrator chooses **Change access** under **Devices**, selects **Participate in shared Projects** and saves. | [Device editor](../../src-ui/src/views/station/StationDevices.tsx) sends the observed scope with the change. Read and operate still require the appropriate Project action. A Viewer stays a Viewer. |
 | Publish or withdraw a Task | A Station operator selects a particular Task. | [Publication service](../../src-server/services/projects/project-shared-task-service.ts) checks operator and Project authority. [Task admission](../../src-server/runtime/routes/task-member-admission.ts) checks Project identity, Task creation time, publication and active membership. Publishing a Task does not share its private Sessions. |
 | Reply | The author needs discussion rights and a participating browser. | [Reply UI](../../src-ui/src/views/account/GuestTaskReply.tsx) supplies the expected person, publication and Task creation time. The [runtime](../../src-server/runtime/routes/runtime-routes.ts) resolves the actual actor, checks Device and membership again and binds the write to that publication. |
+| Ask an agent | An operator enables the preview and selects a local model for a Project Agent. The member needs execute access on a participating browser. | [Requester checks](../../src-server/services/projects/task-room-shared-service.ts) bind the sign-in and browser grant to the published Task. Eligible teammates see published answers. The original requester alone can inspect their request or withdraw it while waiting. |
 | Change roles and ownership | A manager must hold every action in both the old and proposed roles. Only the owner can transfer to an active member. | [Membership transactions](../../src-server/services/projects/project-membership-store.ts) check the target revision. Transfer promotes the recipient and makes the previous owner an admin. [Delivery checks](../../src-server/services/projects/__tests__/project-membership-delivery-guard.test.ts) cover lost authority while returning sensitive results. |
 
 ### Role assignments and effective access
@@ -51,7 +52,7 @@ are cumulative, but a client still needs a supported operation.
 | --- | --- | --- |
 | Viewer | View | Read published Tasks, Project Room messages, files shared in those rooms and shared layouts from an approved browser. |
 | Commenter | Discuss | Send human replies after browser promotion. |
-| Contributor | Edit, execute | Reply in the guest Task view. [Runtime tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts) exercise planning an edit and refusal to save the batch. Shared Task agent execution is unavailable. |
+| Contributor | Edit, execute | Reply in the guest Task view. [Runtime tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts) exercise planning an edit and refusal to save the batch. With the preview enabled, ask an eligible Agent and refine published answers. |
 | Project admin | Approve, manage members and layouts | Manage people and invitations with a participating browser. The approval action does not confer operator consent or a shared Task approval flow. |
 | Owner | Manage extensions and compute | Transfer ownership and manage Project policy where supported. Host, provider and tool authorization stay independent. |
 
@@ -178,11 +179,12 @@ and external account. No personal fallback when a grant is missing.
 
 The [direct account session check](../design/project-membership.md)
 compares the original sign-in after a host restart. It refuses replacement
-sessions and unsupported continuation grants. The private Agent check
-also verifies Project execution rights, audience and selected local model
-policy. Neither check starts a turn. A fresh check of the original Device,
-durable configuration changes, actual model isolation, effect tracking
-and authorized result delivery still need to work together.
+sessions and unsupported continuation grants. The [admission check](../../src-server/services/projects/task-room-shared-admission.ts)
+also verifies the original Device grant, membership revision, Agent audience
+and local model selection. The [inbox](../../src-server/services/projects/task-room-shared-inbox.ts)
+checks the saved Agent and provider generations before dispatch. Model-only
+requests have a bounded output and a single attempt. The pilot does not
+supply per-person spending limits or approval of paid external compute.
 
 Before release, remove each grant independently before acceptance, while
 queued, during execution and before publication. Require a visible outcome

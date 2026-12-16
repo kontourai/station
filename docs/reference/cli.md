@@ -606,7 +606,7 @@ it from this device; it does not stop or delete that Station.
 ```text
 station stations list
 station stations show <name>
-station stations add <name> <endpoint> [--pair] [--default] [--force]
+station stations add <name> <endpoint> [--pair [--read-only]] [--default] [--force]
 station stations edit <name> <endpoint> [--pair] [--default] [--force]
 station stations pair <name> [--force]
 station stations use <name>
@@ -617,6 +617,10 @@ station target [--station=<name>|--api-base=<url>]
 station triage [--context-only] [--headless] [--agent=codex|claude] [--problem=<text>] [--search-issues] [--station=<name>|--api-base=<url>] [--credential=<token>]
 station triage draft-report < report.json
 ```
+
+Use `stations add --pair --read-only` with a new name to request only
+`orchestration:read`. If Station returns a different scope, the CLI refuses
+to save it. Remove that device in Station before trying again.
 
 Adding, showing, exporting, or targeting a Station does not change the
 default. Only `stations use`, `--default` on an add/edit action, or one of the
@@ -1160,6 +1164,93 @@ a live probe. It preserves the saved command and authored Agent, refuses a
 disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 ### `mcp-clients`
+
+#### Local conversation server
+
+Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
+Open **Station → Devices with access → Use Station in another app (MCP)**.
+The setup panel uses the connected loopback or HTTPS address
+and generates stdio arguments or a JSON configuration. Give each app its own
+connection name. The app must be able to launch a Station CLI with this preview.
+For example, for a Station listening on port 3242, run this once and approve
+the matching number in Station.
+
+```bash
+station stations add mcp-3242 http://127.0.0.1:3242 --pair --read-only --device-name=mcp-3242
+```
+
+In your MCP client, add a local stdio server named `station_mcp-3242`, enter
+`station` as the command and paste the following arguments, one per line. Use the absolute CLI path if
+the app cannot find it. An environment-wide server is available to agents
+across projects in that environment.
+
+```text
+mcp-clients
+serve
+--station=mcp-3242
+--access=read-only
+```
+
+The app launches the process. It opens no listening port. The server accepts
+an explicitly named, paired loopback or HTTPS profile and reads its credential from
+the OS keyring. Installed service profiles and inline credentials are refused.
+Leave the default `read-only` access for inspecting work. In a new chat,
+ask for recent Station conversations. Use `list_conversations` for recent
+chats including file-backed history and `list_sessions` to page through
+recorded Sessions across Projects. A recent list can report more items
+without a cursor. For all recorded chats, follow `list_sessions` pages until
+`nextCursor` is empty and collect distinct `conversationId` values. Filtering
+by Agent can miss chats without an Agent binding. For additional file history,
+use `list_agents` and page `list_conversations` for each `agentSlug` with
+`source` set to `store`. Keep each Agent’s cursor separate.
+Follow `prevCursor` from `read_conversation` for older
+messages. `search_conversations` reports source coverage. Other reads are
+`get_session_digest`, `wait_for_session`, `list_agents` and `list_projects`.
+
+For control, change the device to **Delegation** in Station and restart the
+client with `--access=control`. This adds `start_conversation`, `send_message`,
+`steer_turn` and `interrupt_turn`. Work can run tools and cost provider
+credits. Specify the exact turn for steering or stopping. Check activity
+after an uncertain send and reuse the same message key for an identical retry.
+Device permissions still apply to every request. Removing the device revokes
+its access. Disabling the preview blocks new calls through this CLI and leaves
+the paired device and work already started in place.
+
+##### Connect several Stations
+
+Enable the preview and approve a separate pairing on each Station. Run the
+pairing commands on the computer running the MCP client. For another computer,
+open the target Station at its trusted HTTPS address first. For example,
+
+```bash
+station stations add studio https://studio.example.org --pair --read-only --device-name=studio
+station stations add laptop https://laptop.example.org --pair --read-only --device-name=laptop
+```
+
+For independent connections, add each generated entry under the same
+`mcpServers` object. Each key uses the connection name. For one connection,
+enter the other paired names under **Other paired Stations**. This adds them
+as read-only. The equivalent command with `studio` and `laptop` is
+
+```bash
+station mcp-clients serve --station=studio --access=read-only --include=laptop:read-only
+```
+
+Repeat `--include` for up to seven additional profiles with distinct origins.
+To allow actions on one, grant that device **Delegation** on its Station and
+change just its argument to `--include=laptop:control`. Restart the MCP app
+after changing the configuration. Each profile must have its own keyring entry.
+
+Use `list_stations` to get connection names, configured access and availability.
+Use the exact connection name as `stationId` on every single-Station call,
+including writes. `search_stations` sends the query to every configured Station
+with the preview enabled. Check each result for failures and source coverage.
+Continue a search using `search_conversations` with that Station’s ID and
+continuation. Linked machines and other saved profiles stay outside this list.
+The CLI uses device pairing over the existing Station API. It does not open a
+public MCP endpoint or issue OAuth grants.
+
+#### Short-lived Session leases
 
 Expose a bounded set of Station tools to an existing external MCP client on the
 same host. This is the opposite direction from `tools` connecting Station to
@@ -2646,8 +2737,8 @@ refused before any Task is created.
 Every action takes `--api-base=<url>`. Each is one `AUTOMATION_OPERATOR_SURFACE`
 verb under `/automations` (see
 [Operator surface](../design/automations.md#operator-surface)). Reads need
-management access; every change needs the operator in person, so an agent
-session or Station Control is refused. Everything except `disable`,
+management access. Configuration changes and retries require the operator
+in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
 automation observations** Feature Preview.
 
@@ -2690,7 +2781,10 @@ and the choice ids are on the Task (`automation.steps` in
 `GET /api/tasks/<task-id>`: `runId`, `question.waitId`,
 `question.choices`). The wait id names the question being answered, so an
 answer meant for an earlier question is refused instead of answering the
-next one. Like every automation change it needs the operator in person.
+next one. Ordinary step answers require the operator in person. For a
+[team rule](../user/automations.md#assign-recurring-triage-to-a-team),
+only the assigned reviewer can answer. Use the Task while signed in directly
+as that reviewer. A CLI operator token alone cannot answer for the reviewer.
 
 ### `runs`
 
@@ -2724,6 +2818,7 @@ station runs output --data='{"source":"orchestration","providerId":"volt","runId
 
 ```
 station knowledge status [--api-base=<url>]
+station knowledge snapshot <source> <reference> [--out=<new-directory>] [--api-base=<url>]
 station knowledge search <query> [--root=<id> ...] [--top-k=<n>] [--json] [--api-base=<url>]
 station knowledge namespaces list <project> [--api-base=<url>]
 station knowledge namespaces create <project> --data=<json> [--api-base=<url>]
@@ -2741,6 +2836,12 @@ station knowledge docs update <project> <docId> [--namespace=<id>] --data=<json>
 station knowledge docs delete <project> <docId> [--namespace=<id>] [--api-base=<url>]
 station knowledge docs clear <project> [--namespace=<id>] [--api-base=<url>]
 ```
+
+With Scoped recall enabled, [snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
+saves a local text copy using the CLI machine’s credentials. It never
+registers the folder or synchronizes subsequent access changes. The
+Station target supplies the preview setting. The output path is local
+even when the target is remote.
 
 ### `auth`
 
@@ -4191,7 +4292,11 @@ station home reset --confirm --if-incompatible --base="$HOME/.station/instances/
 
 ### `checkpoints`
 
-Local diagnostics for workspace checkpoints (station#2802). Checkpoint
+Local diagnostics for workspace checkpoints (station#2802). Pass the Session
+ID as shown in Station, for example `--thread=agent:timestamp`. Station encodes
+Session IDs containing colons only in storage paths and Git references.
+
+Checkpoint
 commits are pinned inside a project's own `.git` object database by their
 reflogs, and `git gc` deliberately cannot reclaim them for
 `gc.reflogExpire` days (default 90) — without this command a `.git` grown
@@ -4605,7 +4710,9 @@ the payload explicitly contains:
 
 Start Station with `--log` (optionally `--log=<path>`) to include recent server
 logs in the bundle. Log text and JSON-encoded configuration values pass through
-the same diagnostic redaction boundary.
+the same diagnostic redaction boundary. A bundle with log text includes a
+`sharingWarning`. Before sharing, review the logs for private host names,
+file paths and tokens in third-party error text that redaction may miss.
 
 ### `link`
 

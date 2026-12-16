@@ -24,12 +24,13 @@ import {
   DeploymentAuthenticationService,
   deploymentAccountPrincipal,
 } from '../../identity/deployment-authentication-service.js';
+import { EventStore } from '../../orchestration/event-store.js';
 import { ProjectMembershipStore } from '../project-membership-store.js';
 import { ProjectSharedTaskStore } from '../project-shared-task-store.js';
 import type { SharedAgentSelection } from '../task-room-shared-agent.js';
 
 const temp = trackTempDirs();
-const databases: DatabaseSync[] = [];
+const databases: (DatabaseSync | EventStore)[] = [];
 afterEach(() => {
   for (const db of databases.splice(0)) db.close();
 });
@@ -67,8 +68,14 @@ async function fixture() {
   const directory = join(home, 'projects', project.slug);
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'project.json'), JSON.stringify(project));
-  const loader = new ConfigLoader({ projectHomeDir: home });
-  const providers = new FileStorageAdapter(home);
+  const events = new EventStore(join(home, 'orchestration.sqlite'));
+  databases.push(events);
+  const generations = events.sharedComputeGenerations();
+  const loader = new ConfigLoader({
+    projectHomeDir: home,
+    sharedComputePublication: generations,
+  });
+  const providers = new FileStorageAdapter(home, undefined, generations);
   const agents = new AgentService(
     loader,
     providers,
@@ -141,7 +148,7 @@ async function fixture() {
   const inspect = (changes: Partial<SharedAgentSelection> = {}) =>
     access.inspectSharedAgent(
       request,
-      { agents, providers, captureStanding },
+      { agents, providers, generations, captureStanding },
       { ...selection, ...changes },
     );
   const edit = (changes: Partial<AgentSpec>) =>
@@ -152,6 +159,7 @@ async function fixture() {
     captureStanding,
     request,
     inspect,
+    generations,
     members,
     shares,
     task,
@@ -307,6 +315,16 @@ test('binds authored instructions separately from the exact approved models and 
   const first = await configured();
   expect(first).toEqual({
     memberRevision: 1,
+    agent: expect.objectContaining({
+      kind: 'agent',
+      subject: 'writer',
+      generation: 1,
+    }),
+    compute: expect.objectContaining({
+      kind: 'provider',
+      subject: provider.id,
+      generation: 1,
+    }),
     definitionFingerprint: expect.stringMatching(/^sha256:[a-f0-9]{64}$/),
     computeDigest: expect.stringMatching(/^[a-f0-9]{64}$/),
   });
@@ -374,6 +392,23 @@ test('neither a sole provider nor an external engine or profile supplies compute
       }),
     ).toBeUndefined();
   }
+});
+
+test('a saved Ollama default can confirm only the explicitly selected approved model', async () => {
+  const f = await fixture();
+  const original = await f.inspect();
+  expect(original).toBeDefined();
+  await f.providers.saveProviderConnection({
+    ...provider,
+    config: { ...provider.config, defaultModel: modelId },
+  });
+  const saved = await f.inspect();
+  expect(saved).toBeDefined();
+  expect(saved?.computeDigest).not.toBe(original?.computeDigest);
+  expect(await f.inspect({ modelId: 'other:local' })).toBeUndefined();
+  expect(await f.inspect({ modelId: '' })).toBeUndefined();
+  await f.edit({ execution: { modelConnectionId: provider.id } });
+  expect(await f.inspect()).toBeUndefined();
 });
 
 test('rejects disabled, ambiguous, remote and custom provider settings', async () => {
@@ -455,4 +490,27 @@ test('the authentication owner can withdraw a verified provider session while th
   expect(lookup).toHaveBeenCalledOnce();
   expect(active).toBe(false);
   await authentication.close();
+});
+
+test('identical settings after withdrawal cannot satisfy the original retained consent', async () => {
+  const f = await fixture();
+  const original = await f.inspect();
+  if (!original) throw new Error('Expected the original selection');
+  expect(f.generations.current(original.agent)).toBe(true);
+  expect(f.generations.current(original.compute)).toBe(true);
+  await f.providers.deleteProviderConnection(provider.id);
+  expect(await f.inspect()).toBeUndefined();
+  await f.providers.saveProviderConnection(provider);
+  await f.edit({ prompt: 'Temporarily changed' });
+  await f.edit({ prompt: f.spec.prompt });
+  expect(await f.inspect()).toMatchObject({
+    definitionFingerprint: original.definitionFingerprint,
+    computeDigest: original.computeDigest,
+    agent: { generation: 3 },
+    compute: { generation: 3 },
+  });
+  expect(f.generations.current(original.agent)).toBe(false);
+  expect(f.generations.current(original.compute)).toBe(false);
+  f.generations.begin('provider', provider.id);
+  expect(await f.inspect()).toBeUndefined();
 });

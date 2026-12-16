@@ -71,6 +71,7 @@ const schemaValidator = new Ajv2020({
  * manifest is not staged: publish-release.yml signs this payload with the
  * release key and attaches it, behind the owner's gate.
  */
+export const CLIENT_MANIFEST_ASSET = 'station-server-client-manifest-v3.json';
 export const HOST_MANIFEST_PAYLOAD_ASSET =
   'station-server-manifest-payload.json';
 const HOST_ARCHIVE_NAMES = PORTABLE_SERVER_TARGETS.map(
@@ -796,7 +797,12 @@ function validateHostStream(inventory, assetsDir, manifestKeys) {
       );
   }
   const signedName = signedHostManifestAsset(inventory.tag);
-  if (!existsSync(join(assetsDir, signedName))) return;
+  const companion = join(assetsDir, CLIENT_MANIFEST_ASSET);
+  if (!existsSync(join(assetsDir, signedName))) {
+    if (existsSync(companion))
+      fail('client manifest lacks its signed host manifest');
+    return;
+  }
   const envelope = readHostJson(join(assetsDir, signedName), signedName);
   let signed;
   try {
@@ -812,6 +818,25 @@ function validateHostStream(inventory, assetsDir, manifestKeys) {
   }
   if (canonicalManifestJson(signed) !== canonicalManifestJson(payload))
     fail(`${signedName} does not sign the staged host manifest payload`);
+  if (existsSync(companion)) {
+    const client = readHostJson(companion, CLIENT_MANIFEST_ASSET);
+    const verified = verifyReleaseManifest(
+      client,
+      JSON.parse(readFileSync(manifestKeys ?? DEFAULT_MANIFEST_KEYS, 'utf8')),
+      { expectedChannel: inventory.channel },
+    );
+    if (
+      verified.schemaVersion !== 3 ||
+      client.keyId !== envelope.keyId ||
+      canonicalManifestJson(verified) !==
+        canonicalManifestJson({
+          ...payload,
+          schemaVersion: 3,
+          minClientProtocol: verified.minClientProtocol,
+        })
+    )
+      fail('client manifest differs from the signed host release');
+  }
 }
 
 function validateContainer(inventory, assetsDir, containerDescriptor) {
@@ -930,7 +955,10 @@ export function assertOnlyExpectedAssets(
   allowed.add('station-release-inventory.json');
   allowed.add('station-release-checksums.txt');
   // Attached by publish-release.yml; validateReleaseInventory verifies it.
-  if (allowSignedHostManifest) allowed.add(signedHostManifestAsset(tag));
+  if (allowSignedHostManifest) {
+    allowed.add(signedHostManifestAsset(tag));
+    allowed.add(CLIENT_MANIFEST_ASSET);
+  }
   if (allowPromotionReceipt) allowed.add('station-release-promotion.json');
   for (const entry of readdirSync(assetsDir, { withFileTypes: true })) {
     if (!allowed.has(entry.name)) fail(`unexpected asset ${entry.name}`);

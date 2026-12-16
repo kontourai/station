@@ -8,15 +8,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import { conversationStateKey } from '../../connections/station-state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { migrateSnoozeKey } from '../../utils/activity-snooze-store';
-import { migrateInboxDismissal } from '../../utils/inbox-dismissal-store';
-import { migrateInboxPin } from '../../utils/inbox-pin-store';
+import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
+import { migrateInboxDismissals } from '../../utils/inbox-dismissal-store';
+import { migrateInboxPins } from '../../utils/inbox-pin-store';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { workItemPromotions } from '../../utils/work-item-promotion';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   chatTaskSessionId,
@@ -29,10 +29,11 @@ import {
   workItemOpenFailureMessage,
 } from '../../views/home/work-item-open-policy';
 import { workStatus } from '../../views/home/work-status';
+import type { InboxReviewTarget } from '../../views/task-workspace/review/review-types';
 import { moveFocusBeforeRemovingInboxRow } from './ChatDockInboxRows';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissActions } from './inbox-dismissals';
-import { useInboxGroups } from './useInboxGroups';
+import { useFilteredInboxGroups } from './useFilteredInboxGroups';
 import { useChangeWorkSnooze } from './useWorkSnoozes';
 
 export {
@@ -74,20 +75,19 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   const changeSnooze = useChangeWorkSnooze();
   const now = useCoarseNow(options.now, { enabled: open });
   useLayoutEffect(() => {
-    for (const item of items) {
-      if (!item.chatSessionId || !item.conversationId) continue;
-      const oldId = conversationStateKey(
-        workFacts?.get(item.id)?.chatBinding,
-        item.chatSessionId,
-      );
-      migrateSnoozeKey(oldId, item.id, now, namespace);
-      migrateInboxPin(oldId, item.id, namespace);
-      migrateInboxDismissal(oldId, item.id, namespace);
-    }
+    const pairs = workItemPromotions(items, workFacts);
+    migrateSnoozeKeys(pairs, now, namespace);
+    migrateInboxPins(pairs, namespace);
+    migrateInboxDismissals(pairs, namespace);
   }, [items, workFacts, now, namespace]);
   const [query, setQuery] = useState('');
   const scope = useInboxScope(items, now, workFacts);
-  const inboxGroups = useInboxGroups(scope.items, now, workFacts, query);
+  const { groups: inboxGroups, rowFacts } = useFilteredInboxGroups(
+    scope.items,
+    now,
+    workFacts,
+    query,
+  );
   const unfilteredGroups = useMemo(() => {
     if (scope.pullRequestFilter !== 'priority') return inboxGroups;
     const states = ['failing', 'awaiting-review', 'ready', 'merged'] as const;
@@ -234,7 +234,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
 
   const activate = async (
     item: HomeWorkItem,
-    taskView: 'overview' | 'plan' = 'overview',
+    taskView: 'overview' | 'plan' | 'review' = 'overview',
     callbacks: Pick<
       InboxPanelControllerOptions,
       'onOpenFailed' | 'onActivated'
@@ -242,6 +242,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       Partial<
         Pick<InboxPanelControllerOptions, 'onOpenConversation'>
       > = options,
+    target?: { taskQuestion: string } | InboxReviewTarget,
   ) => {
     invalidate();
     if (!open || authority === null || authority?.isCurrent() === false) return;
@@ -286,6 +287,11 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
           maximize: null,
           surface: null,
           taskView,
+          taskQuestion: null,
+          reviewKind: null,
+          reviewItem: null,
+          inboxReview: null,
+          ...target,
         });
         if (current()) callbacks.onActivated?.();
         return;
@@ -348,6 +354,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     activate,
     cancelActivation: invalidate,
     unfilteredGroups,
+    rowFacts,
     notice: dismissals.notice,
     dismissSelected: dismissals.dismissSelected,
     restore: dismissals.restore,
@@ -355,8 +362,34 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       onActivate: (item: HomeWorkItem) => {
         void activate(item);
       },
-      onOpenTaskQuestions: (item: HomeWorkItem) => {
-        void activate(item, 'plan');
+      onOpenTaskQuestions: (item: HomeWorkItem, question?: string) => {
+        void activate(
+          item,
+          'plan',
+          options,
+          question ? { taskQuestion: question } : undefined,
+        );
+      },
+      onOpenTaskReview: (item: HomeWorkItem, target?: InboxReviewTarget) => {
+        void activate(item, 'review', options, target);
+      },
+      onReviewChecks: (
+        item: HomeWorkItem,
+        version: string,
+        action: HTMLButtonElement,
+      ) => {
+        const fact = latest.current.workFacts?.get(item.id)?.taskAttention;
+        if (
+          !latest.current.open ||
+          latest.current.authorityKey !== authorityKey ||
+          authority === null ||
+          authority?.isCurrent() === false ||
+          fact?.kind !== 'failed-checks' ||
+          fact.version !== version
+        )
+          return;
+        beforeRemoval(action);
+        dismissals.dismiss(item, version);
       },
       onSnoozeWake: (
         item: HomeWorkItem,

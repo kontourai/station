@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Seven-day forecast and GitHub rule steps, including the action example, continue and stop choices and text-only engine restrictions.",
+  "summary": "Scheduled work and Project runs, run history, GitHub rule budgets, team responsibility and stepped answers.",
 
-  "limits": "No live GitHub event, credential, provider call or full scheduling UI walkthrough. Other automation journeys need separate review.",
+  "limits": "Fixtures do not establish live GitHub delivery, paid model behavior or the timing of a deployed scheduler.",
 
   "sources": [
     "src-ui/src/views/schedule/nextSevenDays.ts",
@@ -28,10 +28,40 @@
 
     "src-server/services/automation/__tests__/automation-actions-runtime.test.ts",
 
-    "scripts/__tests__/documentation-foundations.test.ts"
+    "scripts/__tests__/documentation-foundations.test.ts",
+
+    "src-ui/src/views/settings/AutomationsSection.tsx",
+
+    "src-server/services/automation/automation-store.ts",
+
+    "src-ui/src/components/AutomationStepList.tsx",
+
+    "src-ui/src/views/schedule/AutomationPage.tsx",
+
+    "src-ui/src/views/schedule/ScheduleAutomationList.tsx",
+
+    "src-ui/src/views/settings/settings-pages.ts",
+
+    "src-server/routes/operations/scheduler.ts",
+
+    "src-server/services/scheduling/scheduled-project-runs.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-ui/src/__tests__/AutomationPage.test.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx",
+
+    "src-server/routes/operations/__tests__/scheduler.routes.test.ts",
+
+    "src-server/services/scheduling/__tests__/project-schedules.test.ts",
+
+    "src-server/routes/operations/__tests__/automations.routes.test.ts"
   ],
 
   "checks": [
-    "Ran the forecast, automation routes and runtime suites. Checked the example with isAutomationAction and inspected CLI payload handling."
+    "Ran the forecast, automation routes and runtime suites. Checked the example with isAutomationAction and inspected CLI payload handling.",
+
+    "Checked the schedule views, scheduler routes and Project runs. Traced GitHub rule creation through validation, assignment and dispatch. Tested the documented action with its team assignment and verified the settings location against the page catalog."
   ]
 }

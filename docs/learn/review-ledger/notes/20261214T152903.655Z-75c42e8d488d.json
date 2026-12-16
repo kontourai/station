@@ -1,0 +1,7 @@
+{
+  "revision": "f5f06cf1c6e4fed316cc9667e260d42ccc7b3ddd",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"All three tools still distinguish shipped documentation from live state. Listing keeps parent filtering, lookup names the ID source and search returns ranked topics. Focused MCP and search tests passed. No bundle or credential changes.","inputs":["src-server/tools/station-docs-tools.ts"]}
+  ]
+}

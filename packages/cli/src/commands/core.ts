@@ -1331,7 +1331,8 @@ export async function runCoreCommand(
 ): Promise<void> {
   const parsed = parseCoreArgs(normalizeTaskCreateArgs(command, args));
   const apiBase = resolveApiBase(parsed);
-  configureApiCredential(parsed, apiBase);
+  if (command !== 'mcp-clients' || parsed.positionals[0] !== 'serve')
+    configureApiCredential(parsed, apiBase);
 
   if (command === 'mcp-clients') {
     await runMcpClientsCommand(apiBase, parsed);

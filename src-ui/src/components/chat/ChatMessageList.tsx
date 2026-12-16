@@ -38,6 +38,7 @@ import { useSendMessage } from '../../hooks/useActiveChatSessions';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { scaledPx } from '../../lib/font-preferences';
@@ -137,6 +138,7 @@ import {
   projectTranscriptMessages,
   type TranscriptRow,
 } from './transcriptProjection';
+import { indexTranscriptRows } from './transcriptRowIndex';
 import {
   type TranscriptTurnLandmark,
   transcriptTurnLandmarks,
@@ -165,6 +167,7 @@ const loadTurnBrowser = () =>
   }));
 
 interface ChatMessageListProps {
+  followUpEnabled?: boolean;
   recordAgents?: ReturnType<typeof useAgents>;
   externalScrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   preserveReading?: boolean;
@@ -381,6 +384,11 @@ const HELD_ROW_MARGIN_PX = 8;
 const TURN_REVEAL_STABLE_FRAMES = 3;
 const TURN_REVEAL_MAX_FRAMES = 60;
 const EMPTY_MESSAGES: ChatMessage[] = [];
+const EMPTY_TRANSCRIPT_MODEL = {
+  rows: [] as readonly ChildTranscriptRow[],
+  landmarks: [] as readonly TranscriptTurnLandmark[],
+  index: indexTranscriptRows([]),
+};
 
 function wheelTargetsTranscript(
   target: EventTarget | null,
@@ -496,6 +504,8 @@ function TranscriptRowContent({
 }
 
 function ChatMessageListComponent({
+  followUpEnabled,
+  showAgentProfiles,
   externalScrollContainerRef,
   preserveReading = false,
   sendMessage,
@@ -538,6 +548,7 @@ function ChatMessageListComponent({
   approvalEventsSettled,
   approvalsHeld = false,
 }: ChatMessageListProps & {
+  showAgentProfiles?: boolean;
   sendMessage: ReturnType<typeof useSendMessage>;
   apiBase: string;
   agents: ReturnType<typeof useAgents>;
@@ -924,6 +935,7 @@ function ChatMessageListComponent({
   // The children the loaded transcript draws as their own card: anchored to
   // a loaded row, to the turn streaming now, or standalone.
   const cardedChildren = useMemo(() => {
+    if (!transcriptChildren.size) return transcriptChildren;
     const represented = new Map<string, TranscriptChild>();
     for (const [key, child] of transcriptChildren) {
       const inLoadedRow = loaded.some(
@@ -964,7 +976,7 @@ function ChatMessageListComponent({
   // Running work the transcript already shows is not listed again under the
   // strip: a subagent card (with its own activity and elapsed time), or a
   // call in a tool batch, which reads "running" from the same live record.
-  const shownTaskIds = useMemo(() => {
+  const collectShownTaskIds = useCallback(() => {
     const ids = new Set<string>();
     for (const child of cardedChildren.values()) {
       ids.add(child.item.childId);
@@ -988,7 +1000,7 @@ function ChatMessageListComponent({
     () => transcriptChangeFacts(messages),
     [messages],
   );
-  const transcriptRows = useMemo(() => {
+  const messageRows = useMemo(() => {
     const projected = projectTranscriptMessages(
       activeSession.id,
       messages,
@@ -996,21 +1008,20 @@ function ChatMessageListComponent({
     );
     previousTranscriptRows.current = projected;
     // A recorded switch that never ran is not a row at all.
-    const shown = projected.some((row) => changeFacts.get(row.index)?.hidden)
+    return changeFacts.size &&
+      projected.some((row) => changeFacts.get(row.index)?.hidden)
       ? projected.filter((row) => !changeFacts.get(row.index)?.hidden)
       : projected;
-    return projectTranscriptChildRows(
-      shown,
-      transcriptChildren,
-      approvalEvents,
-    );
-  }, [
-    activeSession.id,
-    messages,
-    changeFacts,
-    transcriptChildren,
-    approvalEvents,
-  ]);
+  }, [activeSession.id, messages, changeFacts]);
+  const transcriptRows = useMemo(
+    () =>
+      projectTranscriptChildRows(
+        messageRows,
+        transcriptChildren,
+        approvalEvents,
+      ),
+    [messageRows, transcriptChildren, approvalEvents],
+  );
   // A turn still streaming outside the rows: its pill shows from the model
   // its start asked for, so the answer does not move down when it ends.
   const liveSessionId = activeSession.currentSessionId ?? activeSession.id;
@@ -1028,11 +1039,24 @@ function ChatMessageListComponent({
         : undefined,
     [isStreaming, messages, changeFacts, liveSessionId, liveRequestedModel],
   );
-  const transcriptRowsRef = useRef(transcriptRows);
-  transcriptRowsRef.current = transcriptRows;
+  const modelRef = useRef(EMPTY_TRANSCRIPT_MODEL);
+  const model = useMemo(() => {
+    const previous = modelRef.current;
+    const next = transcriptTurnLandmarks(transcriptRows, previous);
+    return {
+      rows: transcriptRows,
+      landmarks: sameLandmarks(previous.landmarks, next)
+        ? previous.landmarks
+        : next,
+      index: indexTranscriptRows(transcriptRows, previous),
+    };
+  }, [transcriptRows]);
+  modelRef.current = model;
+  const { landmarks: turnLandmarks, index: rowIndex } = model;
+  const { byId: rowIndexById, firstAssistantRows } = rowIndex;
   const turnForAnchor = useCallback((key: string) => {
-    const rows = transcriptRowsRef.current;
-    const first = rows.findIndex((row) => row.id === key);
+    const { rows, index: rowIndex } = modelRef.current;
+    const first = rowIndex.indexOf(key);
     for (let index = first; first >= 0 && index < rows.length; index += 1) {
       const row = rows[index]!;
       if (row.kind !== 'subagent' && row.message.turnId)
@@ -1128,23 +1152,6 @@ function ChatMessageListComponent({
   const readerPlaceChangeRef = useRef(onReaderPlaceChange);
   readerPlaceChangeRef.current = onReaderPlaceChange;
   useEffect(() => () => readerPlaceChangeRef.current?.({ away: false }), []);
-  // #342: the user turns, from the whole row model — a virtualized transcript
-  // mounts only the rows near the reader. Kept by identity while no turn's
-  // summary changes, so streaming text does not re-render the rail.
-  const previousTurnLandmarks = useRef<readonly TranscriptTurnLandmark[]>([]);
-  const turnLandmarks = useMemo(() => {
-    const next = transcriptTurnLandmarks(transcriptRows);
-    if (sameLandmarks(previousTurnLandmarks.current, next))
-      return previousTurnLandmarks.current;
-    previousTurnLandmarks.current = next;
-    return next;
-  }, [transcriptRows]);
-  const turnLandmarksRef = useRef(turnLandmarks);
-  turnLandmarksRef.current = turnLandmarks;
-  const rowIndexById = useMemo(
-    () => new Map(transcriptRows.map((row, index) => [row.id, index])),
-    [transcriptRows],
-  );
   const reopeningRow = reopenPosition && rowIndexById.has(reopenPosition.key);
   const cancelReopen = useCallback(
     (followTail: boolean, { keepBookmark = false } = {}) => {
@@ -1346,7 +1353,7 @@ function ChatMessageListComponent({
       const detail = (event as CustomEvent<RevealApprovalEventDetail>).detail;
       const element = messagesContainerRef.current;
       if (!detail?.requestId || !element?.clientHeight) return;
-      const rows = transcriptRowsRef.current;
+      const rows = modelRef.current.rows;
       const row = detail.mountedCard
         ? undefined
         : rows.find(
@@ -1859,7 +1866,7 @@ function ChatMessageListComponent({
         }
         lastClientHeightRef.current = 0;
         readerLayoutHidden.current =
-          transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT;
+          modelRef.current.rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT;
         return;
       }
       const returning =
@@ -1909,7 +1916,7 @@ function ChatMessageListComponent({
         if (
           returning &&
           anchor &&
-          transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT
+          modelRef.current.rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT
         ) {
           setReopenedAnchor(anchor);
           setReopenedAnchorVersion((version) => version + 1);
@@ -2702,7 +2709,7 @@ function ChatMessageListComponent({
   const jumpToTurn = useCallback(
     (turnIndex: number, targetRow?: string) => {
       cancelTurnNavigation();
-      const landmark = turnLandmarksRef.current[turnIndex];
+      const landmark = modelRef.current.landmarks[turnIndex];
       const element = messagesContainerRef.current;
       if (!landmark || !element) return;
       const rowId = targetRow ?? landmark.rowId;
@@ -2716,7 +2723,7 @@ function ChatMessageListComponent({
       setReaderRestoreRequest(null);
       setApprovalRevealRowId(undefined);
       clearMessageRevealHash();
-      if (transcriptRowsRef.current.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
+      if (modelRef.current.rows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) {
         setTurnRevealRowId(rowId);
         markTranscriptPhase('turn-jump', { key: traceKey(rowId) });
         captureAfterVirtualReveal();
@@ -2792,7 +2799,7 @@ function ChatMessageListComponent({
   );
   const stepToTurn = useCallback(
     (turnIndex: number) => {
-      const landmarks = turnLandmarksRef.current;
+      const landmarks = modelRef.current.landmarks;
       const landmark = landmarks[turnIndex];
       if (!landmark) return;
       jumpToTurn(turnIndex);
@@ -2901,6 +2908,7 @@ function ChatMessageListComponent({
       pendingApprovalCount: waitingApprovalCount,
       activityShownElsewhere: statusShownElsewhere,
       foldSettledWork: true,
+      followUpEnabled,
       // The server's open turn decides liveness (`isTurnStreamLive`), so it
       // also names the live turn; `openTurnId` is the pre-record fallback.
       liveTurnId: turnLive
@@ -2921,26 +2929,13 @@ function ChatMessageListComponent({
       activeSession.conversationId,
       callerContinue,
       callerStartChat,
+      followUpEnabled,
       activeSession.isThinking,
       waitingApprovalCount,
       statusShownElsewhere,
       messages.length,
     ],
   );
-
-  // A turn can span several rows. Its first row may be outside the
-  // virtualized range, so resolve that fact over the full visible model.
-  const firstAssistantRows = useMemo(() => {
-    const first = new Set<number>();
-    const seen = new Set<string>();
-    for (const row of transcriptRows) {
-      if (row.kind !== 'message:assistant') continue;
-      const key = JSON.stringify([row.message.sessionId, row.message.turnId]);
-      if (!seen.has(key)) first.add(row.index);
-      seen.add(key);
-    }
-    return first;
-  }, [transcriptRows]);
 
   const renderDefaultMessage = (
     msg: ChatMessage,
@@ -2949,10 +2944,11 @@ function ChatMessageListComponent({
   ) => (
     <MessageBubble
       key={`${activeSession.id}-msg-${messageAnchorKey(msg)}`}
-      msg={msg as any}
+      msg={msg}
       idx={idx}
       activeSession={bubbleSession}
-      agents={agents as any}
+      showAgentProfiles={showAgentProfiles}
+      agents={agents}
       chatFontSize={fontSize}
       showReasoning={showReasoning}
       showToolDetails={showToolDetails}
@@ -3389,6 +3385,7 @@ function ChatMessageListComponent({
                       VIRTUALIZE_AFTER_MESSAGE_COUNT ? (
                         <TranscriptVirtualizer
                           rows={transcriptRows}
+                          rowIndex={rowIndex}
                           scrollElement={messagesContainerRef}
                           onProgrammaticScroll={noteVirtualizedScroll}
                           renderRow={renderTranscriptRow}
@@ -3490,7 +3487,7 @@ function ChatMessageListComponent({
                       <ChatBackgroundStrip
                         chatThreadId={activeSession.id}
                         source={apiBase}
-                        shownTaskIds={shownTaskIds}
+                        collectShownTaskIds={collectShownTaskIds}
                         localTasks={localBackgroundTasks}
                         serverCount={serverBackgroundCount}
                         liveStatusUnavailable={liveStatusUnavailable}
@@ -3612,7 +3609,19 @@ function ChatMessageListComponent({
   );
 }
 
-function LiveChatMessageList(props: ChatMessageListProps) {
+function ProjectChatMessageList(props: ChatMessageListProps) {
+  const flags = useSurfaceVisibilityFlags();
+  return (
+    <LiveChatMessageList
+      {...props}
+      showAgentProfiles={flags.has('task-collaboration')}
+    />
+  );
+}
+
+function LiveChatMessageList(
+  props: ChatMessageListProps & { showAgentProfiles?: boolean },
+) {
   const host = useApiBase();
   const target = useOptionalConversationConnection();
   const sendMessage = useSendMessage(target?.apiBase ?? host.apiBase);
@@ -3636,6 +3645,16 @@ export const ChatMessageList = React.memo(function ChatMessageList(
   props: ChatMessageListProps,
 ) {
   const target = useOptionalConversationConnection();
+  if (
+    !target?.record &&
+    target?.requestScope &&
+    target.apiBase === target.requestScope.apiBase &&
+    (!target.station || target.station.routeKind === 'host') &&
+    !props.activeSession.replay &&
+    props.activeSession.projectSlug &&
+    chatBelongsToStation(props.activeSession, target.station)
+  )
+    return <ProjectChatMessageList {...props} />;
   return target?.record ? (
     <ChatMessageListComponent
       {...props}

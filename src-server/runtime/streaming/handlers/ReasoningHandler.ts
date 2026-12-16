@@ -18,7 +18,6 @@ export class ReasoningHandler implements StreamHandler {
 
   // State for tag detection
   private inThinking = false;
-  // biome-ignore lint/correctness/noUnusedPrivateClassMembers: used via this.thinkingContent in handler methods
   private thinkingContent = '';
   private partialTag = '';
 

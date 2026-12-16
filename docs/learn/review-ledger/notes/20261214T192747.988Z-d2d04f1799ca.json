@@ -1,0 +1,9 @@
+{
+  "revision": "18e298f182b4d304ed546e6360a9b1375f2ce737",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Verified the public settings page links to the Invite a team heading in the repository because Starter Work is outside Pages. The preview description, efficiency settings and room access requirements are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the public settings page links to the Invite a team heading in the repository because Starter Work is outside Pages. The preview description, efficiency settings and room access requirements are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

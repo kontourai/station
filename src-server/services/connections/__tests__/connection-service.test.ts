@@ -407,7 +407,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
     };
   }
 
-  test('a refused test is recorded, redacted, and read back by the connection view', async () => {
+  test('a refused test returns a fixed reason and records a safe receipt', async () => {
     const { service: providerService } = refusingProviderService({
       apiKey: FIXTURE_CREDENTIAL,
     });
@@ -415,8 +415,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
 
     const result = await service.testConnection('anthropic-1');
     expect(result.healthy).toBe(false);
-    // The provider's own words reach the caller; the key it echoed does not.
-    expect(result.reason).toBe('401 invalid x-api-key: [redacted]');
+    expect(result.reason).toBe('The provider did not accept the key.');
     expect(result.reason).not.toContain(FIXTURE_CREDENTIAL);
     expect(result.checkedAt).toBeTruthy();
     // Review M2: the endpoint must not answer healthy:false beside a stored
@@ -426,14 +425,15 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
     const [view] = await service.listModelConnections();
     expect(view.readinessEvidence?.check).toMatchObject({
       status: 'failed',
-      reason: '401 invalid x-api-key: [redacted]',
+      reason: 'The provider refused these settings.',
+      source: 'catalog-discovery',
     });
     // "Ready" is what this used to say, from a saved string alone.
     expect(view.readinessEvidence?.level).toBe('discovered');
     expect(view.lastCheckedAt).toBeTruthy();
   });
 
-  test('a provider that swallows its own failure still reports the HTTP reason, redacted', async () => {
+  test('a flattened catalogue refusal reports only its category', async () => {
     const { service: providerService } = providerServiceFor(
       'silently-refusing-llm',
       { apiKey: FIXTURE_CREDENTIAL },
@@ -444,9 +444,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
     expect(result.healthy).toBe(false);
     // `listModels` alone answers [], which would have been reported as "no
     // models" — a different claim from "the provider refused".
-    expect(result.reason).toBe(
-      'Model catalog request failed with HTTP 401 for [redacted].',
-    );
+    expect(result.reason).toBe('The provider refused these settings.');
     expect(result.reason).not.toContain(FIXTURE_CREDENTIAL);
   });
 
@@ -479,8 +477,9 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       status: 'failed',
       source: 'catalog-discovery',
     });
-    // The provider echoed the key into its error; discovery redacts before
-    // recording, exactly like the explicit test does.
+    expect(view.readinessEvidence?.check?.reason).toBe(
+      'The provider refused these settings.',
+    );
     expect(view.readinessEvidence?.check?.reason).not.toContain(
       FIXTURE_CREDENTIAL,
     );
@@ -552,7 +551,9 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
 
     const result = await service.testConnection('anthropic-1');
     expect(result.healthy).toBe(false);
-    expect(result.reason).toContain('chat refused: 401 unauthorized');
+    expect(result.reason).toBe(
+      'Check the address and the key, then try again.',
+    );
     expect(service.checkGatedModelConnectionIds()).toEqual(
       new Map([['anthropic-1', 'failed']]),
     );
@@ -572,8 +573,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       const result = await service.testConnection('anthropic-1');
 
       expect(result.healthy).toBe(false);
-      expect(result.reason).toContain('refused a minimal chat request');
-      expect(result.reason).toContain('HTTP 401');
+      expect(result.reason).toBe('The provider did not accept the key.');
       expect(service.checkGatedModelConnectionIds().size).toBe(1);
     });
 
@@ -592,7 +592,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       expect(result.reason).not.toContain('refused a minimal chat request');
     });
 
-    test('a failure carrying no status keeps the provider’s own words', async () => {
+    test('a failure carrying no status ignores the status in the message', async () => {
       const { service: providerService } = providerServiceFor(
         'no-catalog-chat-refused-llm',
         { defaultModel: 'gpt-tiny' },
@@ -601,7 +601,9 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
 
       const result = await service.testConnection('anthropic-1');
 
-      expect(result.reason).toBe('chat refused: 401 unauthorized');
+      expect(result.reason).toBe(
+        'Check the address and the key, then try again.',
+      );
     });
 
     test('a stream that produced nothing to judge is not a failure', async () => {

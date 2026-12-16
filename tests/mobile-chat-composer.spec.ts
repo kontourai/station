@@ -26,7 +26,12 @@ import {
   seedMobileTaskSwitcher as seedStationMobileTaskSwitcher,
 } from './helpers/chat-shell-fixture';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
+import { installSpeechInput } from './helpers/dictation';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
+import {
+  profileFiveStreams,
+  replayThreads,
+} from './helpers/five-stream-typing';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   installJourneyProfile,
@@ -73,7 +78,10 @@ const mobileFixtureConversations = new Set([
   'touch-target-conversation',
 ]);
 
-async function mockMobileReadContracts(page: Page) {
+async function mockMobileReadContracts(
+  page: Page,
+  conversations = mobileFixtureConversations,
+) {
   await page.route('**/api/projects/default/chat-defaults', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
@@ -94,16 +102,12 @@ async function mockMobileReadContracts(page: Page) {
     const id = new URL(route.request().url()).searchParams.get(
       'conversationId',
     );
-    if (
-      route.request().method() !== 'GET' ||
-      !id ||
-      !mobileFixtureConversations.has(id)
-    )
+    if (route.request().method() !== 'GET' || !id || !conversations.has(id))
       return rejectUnexpectedFixtureRequest(route);
     return route.fulfill(json({ success: true, data: { runs: [] } }));
   });
 
-  for (const id of mobileFixtureConversations) {
+  for (const id of conversations) {
     await page.route(
       `**/api/orchestration/sessions/${id}/worktree-settlement`,
       (route) =>
@@ -1395,6 +1399,364 @@ async function expandMobileDock(page: Page) {
     .click();
 }
 
+test.describe('Visual assistance', () => {
+  test.use({ serviceWorkers: 'block' });
+  async function enableVisualAssistance(page: Page) {
+    await page.route('**/api/feature-previews', (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: [
+            {
+              id: 'visual-assistance',
+              enabled: true,
+              label: 'Visual assistance',
+            },
+          ],
+        }),
+      ),
+    );
+  }
+
+  test('reviews changed frames before Ask and stops the shared track on submit', async ({
+    page,
+  }) => {
+    await mockChatShell(page);
+    await installSpeechInput(page);
+    await enableVisualAssistance(page);
+    await openComposer(page, true);
+    await closeRunSetup(page);
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 200;
+      const context = canvas.getContext('2d')!;
+      const paint = (color: string) => {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 320, 200);
+      };
+      let color = 'blue';
+      const stream = canvas.captureStream(10);
+      function draw() {
+        if (!stream.active) return;
+        paint(color);
+        requestAnimationFrame(draw);
+      }
+      draw();
+      Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+        value: async () => stream,
+      });
+      window.addEventListener('change-screen', () => {
+        color = color === 'blue' ? 'lime' : 'red';
+      });
+      window.addEventListener('check-track', () => {
+        document.body.dataset.track = stream.getVideoTracks()[0]!.readyState;
+      });
+    });
+    const requests: unknown[] = [];
+    await page.route('**/invoke', (route) => {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill(
+        json({ success: true, response: 'Blue changed to red.' }),
+      );
+    });
+    await page.getByRole('button', { name: 'Composer actions' }).click();
+    await page.getByRole('menuitem', { name: 'Ask about a screen…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ask about a screen' });
+    await dialog.getByRole('button', { name: 'Share a window' }).click();
+    await expect(dialog.getByText('Tap the picture to point')).toBeVisible();
+    const picture = dialog.locator('img[alt="Screen to share"]');
+    const screenColor = () =>
+      picture.evaluate(async (image: HTMLImageElement) => {
+        await image.decode();
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        if (g! > 200) return 'green';
+        return r! > 200 ? 'red' : b! > 200 ? 'blue' : 'other';
+      });
+    expect(await screenColor()).toBe('blue');
+    const blue = await picture.getAttribute('src');
+    await dialog.getByRole('button', { name: 'Hold to talk' }).focus();
+    await page.keyboard.down('Space');
+    await expect(dialog.getByText('Listening…')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('change-screen')));
+    await expect(dialog.getByText('2 pictures')).toBeVisible();
+    expect(await screenColor()).toBe('green');
+    await page.evaluate(() => window.dispatchEvent(new Event('change-screen')));
+    await expect(dialog.getByText('3 pictures')).toBeVisible();
+    expect(await screenColor()).toBe('red');
+    const red = await picture.getAttribute('src');
+    await page.keyboard.up('Space');
+    await expect(dialog.getByRole('textbox')).toHaveValue('the release notes');
+    await dialog.getByRole('button', { name: 'View picture 1' }).click();
+    expect(await screenColor()).toBe('blue');
+    await expect(
+      dialog.getByRole('button', { name: 'Earlier picture' }),
+    ).toBeDisabled();
+    await dialog.getByRole('button', { name: 'View picture 2' }).click();
+    expect(await screenColor()).toBe('green');
+    await dialog.getByRole('button', { name: 'Remove picture 2' }).click();
+    await expect(dialog.getByText('2 pictures')).toBeVisible();
+    expect(await screenColor()).toBe('red');
+    expect(requests).toEqual([]);
+    await dialog.getByRole('button', { name: 'Get answer' }).click();
+    await expect(dialog.getByText('Blue changed to red.')).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event('check-track')));
+    await expect(page.locator('body')).toHaveAttribute('data-track', 'ended');
+    expect(requests).toEqual([
+      {
+        prompt: expect.stringMatching(/Images in order .+0, [1-9]/),
+        visual: {
+          mode: 'ask',
+          frames: [blue, red],
+        },
+      },
+    ]);
+  });
+
+  test('closing the chooser releases a late screen grant without sending it', async ({
+    page,
+  }) => {
+    await mockChatShell(page);
+    await installSpeechInput(page);
+    await enableVisualAssistance(page);
+    await openComposer(page);
+    let sent = false;
+    await page.route('**/invoke', (route) => {
+      sent = true;
+      return route.abort();
+    });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {
+        value: () =>
+          new Promise((resolve) => {
+            document.body.dataset.choosing = 'yes';
+            window.addEventListener(
+              'grant',
+              () => {
+                const stream = document.createElement('canvas').captureStream();
+                resolve(stream);
+                requestAnimationFrame(() => {
+                  document.body.dataset.stopped = String(!stream.active);
+                });
+              },
+              { once: true },
+            );
+          }),
+      });
+    });
+    await page.getByRole('button', { name: 'Composer actions' }).click();
+    await page.getByRole('menuitem', { name: 'Ask about a screen…' }).click();
+    await page.getByRole('button', { name: 'Share a window' }).click();
+    await expect(page.locator('body')).toHaveAttribute('data-choosing', 'yes');
+    await page.getByRole('button', { name: 'Close visual assistance' }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Ask about a screen' }),
+    ).toBeHidden();
+    await page.evaluate(() => window.dispatchEvent(new Event('grant')));
+    await expect(page.locator('body')).toHaveAttribute('data-stopped', 'true');
+    expect(sent).toBe(false);
+  });
+
+  test('is absent with the preview off', async ({ page }, testInfo) => {
+    await mockChatShell(page);
+    await openComposer(page);
+    await closeRunSetup(page);
+    await page.getByRole('button', { name: 'Composer actions' }).click();
+    await expect(
+      page.getByRole('menuitem', { name: 'Reference chat…' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', { name: 'Ask about a screen…' }),
+    ).toHaveCount(0);
+    const root = join(process.cwd(), '.kontourai', 'visual-assistance');
+    await mkdir(root, { recursive: true });
+    await page.screenshot({
+      path: testInfo.outputPath('off.png'),
+      animations: 'disabled',
+    });
+    await copyFile(testInfo.outputPath('off.png'), join(root, 'off.png'));
+  });
+
+  for (const width of [390, 1440])
+    for (const colorScheme of ['dark', 'light'] as const) {
+      test(`points without acting and adds a reviewed draft at ${width}px in ${colorScheme}`, async ({
+        page,
+      }, testInfo) => {
+        await page.setViewportSize({ width, height: 844 });
+        await page.emulateMedia({ colorScheme });
+        await mockChatShell(page);
+        // WebKit may apply the viewport meta without a resize event. Sync the
+        // shell's VisualViewport fixture to the actual post-meta dimensions.
+        await page.addInitScript(() =>
+          window.addEventListener('DOMContentLoaded', () =>
+            window.dispatchEvent(new Event('resize')),
+          ),
+        );
+        await installSpeechInput(page);
+        const { dispatched, settleUpload } = await routeHeldStaging(page);
+        settleUpload(true);
+        await enableVisualAssistance(page);
+        const draft = await openComposer(page, true);
+        await draft.fill('Review the release notes');
+        const composer = page.locator('.chat-input').filter({ has: draft });
+        const attach = composer.getByRole('button', { name: 'Attach files' });
+        await expect(attach).toBeEnabled();
+        const screenshot = await composer.screenshot({
+          path: testInfo.outputPath('composer.png'),
+          animations: 'disabled',
+        });
+        const box = (await composer.boundingBox())!;
+        const target = (await attach.boundingBox())!;
+        const x = Math.round(
+          (100 * (target.x + target.width / 2 - box.x)) / box.width,
+        );
+        const y = Math.round(
+          (100 * (target.y + target.height / 2 - box.y)) / box.height,
+        );
+        const questions: unknown[] = [];
+        await page.route('**/invoke', (route) => {
+          questions.push(route.request().postDataJSON());
+          return route.fulfill(
+            json({
+              success: true,
+              response: `Select the paperclip below the message.\nPOINT ${x} ${y}`,
+            }),
+          );
+        });
+
+        await page.getByRole('button', { name: 'Composer actions' }).click();
+        const menuName = `${width}-${colorScheme}-entry.png`;
+        await page.screenshot({
+          path: testInfo.outputPath(menuName),
+          animations: 'disabled',
+        });
+        await mkdir(join(process.cwd(), '.kontourai', 'visual-assistance'), {
+          recursive: true,
+        });
+        await copyFile(
+          testInfo.outputPath(menuName),
+          join(process.cwd(), '.kontourai', 'visual-assistance', menuName),
+        );
+        await page
+          .getByRole('menuitem', { name: 'Ask about a screen…' })
+          .click();
+        const dialog = page.getByRole('dialog', { name: 'Ask about a screen' });
+        const captureView = async (step: string) => {
+          const root = join(process.cwd(), '.kontourai', 'visual-assistance');
+          await mkdir(root, { recursive: true });
+          const name = `${width}-${colorScheme}-${step}.png`;
+          await expect(
+            dialog.getByRole('button', { name: 'Close visual assistance' }),
+          ).toBeInViewport({ ratio: 0.99 });
+          await expect
+            .poll(() =>
+              dialog.evaluate((panel) => {
+                const grip = panel.parentElement?.querySelector(
+                  '.responsive-sheet-handle__grip',
+                );
+                return (
+                  !grip ||
+                  grip.getBoundingClientRect().bottom <=
+                    panel.querySelector('h2')!.getBoundingClientRect().top
+                );
+              }),
+            )
+            .toBe(true);
+          await page.screenshot({
+            path: testInfo.outputPath(name),
+            animations: 'disabled',
+          });
+          await copyFile(testInfo.outputPath(name), join(root, name));
+        };
+        await expect(dialog).toBeVisible();
+        await captureView('ask');
+        await dialog.getByLabel('Open picture').setInputFiles({
+          name: 'test.png',
+          mimeType: 'image/png',
+          buffer: screenshot,
+        });
+        const picture = dialog.getByRole('button', {
+          name: 'Mark a point on the last picture',
+        });
+        await picture.click({ position: { x: 35, y: 50 } });
+        await dialog
+          .getByRole('button', { name: 'Guide', exact: true })
+          .click();
+        const talk = dialog.getByRole('button', { name: 'Hold to talk' });
+        await talk.focus();
+        await page.keyboard.down('Space');
+        await expect(dialog.getByText('Listening…')).toBeVisible();
+        await page.keyboard.up('Space');
+        await expect(dialog.getByRole('textbox')).toHaveValue(
+          'the release notes',
+        );
+        await dialog.getByRole('textbox').fill('Where can I attach a file?');
+        await captureView('question');
+        expect(questions).toHaveLength(0);
+        await dialog.getByRole('button', { name: 'Show me' }).click();
+        await expect(
+          dialog.getByText('Select the paperclip below the message.'),
+        ).toBeVisible();
+        await expect(dialog.getByLabel('Guide target')).toBeVisible();
+        expect(questions).toEqual([
+          {
+            prompt: expect.stringContaining('Marked point'),
+            visual: {
+              mode: 'guide',
+              frames: [expect.stringMatching(/^data:image\/jpeg;base64,/)],
+            },
+          },
+        ]);
+        await captureView('guide');
+        expect(
+          await dialog.evaluate((node) => node.scrollWidth - node.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        await dialog
+          .getByRole('button', { name: 'Draft a request', exact: true })
+          .click();
+        await expect(
+          dialog.getByRole('button', { name: 'Add to draft' }),
+        ).toBeEnabled();
+        await dialog
+          .getByRole('textbox')
+          .fill('Make the attachment button easier to find.');
+        await expect(dialog.getByLabel('Your point')).toHaveCSS('left', /.+px/);
+        const marker = await dialog.getByLabel('Your point').boundingBox();
+        const image = await picture.boundingBox();
+        expect(
+          Math.abs(
+            marker!.x + marker!.width / 2 - image!.x - (image!.width * x) / 100,
+          ),
+        ).toBeLessThan(2);
+        expect(
+          Math.abs(
+            marker!.y +
+              marker!.height / 2 -
+              image!.y -
+              (image!.height * y) / 100,
+          ),
+        ).toBeLessThan(2);
+        await captureView('act');
+        await dialog.getByRole('button', { name: 'Add to draft' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(draft).toHaveValue(
+          /Review the release notes[\s\S]*Screen request: Make the attachment button easier to find/,
+        );
+        await expect(draft).toHaveValue(
+          new RegExp(
+            `Marked point on last image: ${x}% from left, ${y}% from top`,
+          ),
+        );
+        await expect(
+          page.getByRole('button', { name: 'Preview screen-1.jpg' }),
+        ).toBeVisible();
+        expect(dispatched).toHaveLength(0);
+        expect(questions).toHaveLength(1);
+      });
+    }
+});
 test('keeps mobile attachment selection reviewable without moving the draft', async ({
   page,
 }) => {
@@ -6604,6 +6966,20 @@ for (const history of [
       .poll(async () => (await position()).distance)
       .toBeLessThanOrEqual(32);
     expect(olderReads).toHaveLength(readsBeforePinnedOpen);
+  });
+}
+
+if (process.env.STATION_JOURNEY_PROFILE_DIR) {
+  test('profiles reply typing during five simultaneous streams', async ({
+    page,
+  }, info) => {
+    test.setTimeout(120_000);
+    await mockStationChatShell(page);
+    await mockMobileReadContracts(
+      page,
+      new Set([...mobileFixtureConversations, ...replayThreads]),
+    );
+    await profileFiveStreams(page, info);
   });
 }
 

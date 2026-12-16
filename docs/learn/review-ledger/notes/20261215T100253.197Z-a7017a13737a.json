@@ -1,0 +1,31 @@
+{
+  "revision": "605482876d16a8417b319e9b040a550b6bb50822",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the shard slicer and aggregator. Provisioning zsh for the four installer fixtures leaves the zero-to-sixteen shard range, statics job, mandatory documentation checks and Cold Home decision intact.","inputs":[".veritas/README.md","scripts/fast-checks-shard.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked hosted shard failures against the testing guide. A planned group with no execution fails before queue admission. The boundaries for focused evidence, full regression and Nightly usability still apply.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Verified that zsh requirements are reported per slice and that the aggregate still checks plan identity and job outcomes. Local ci:fast and its hosted statics split retain their respective scopes.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md","scripts/fast-checks-shard.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked that the shard runner still emits group diagnostics and retains redacted report artifacts on failure. Installer provisioning only changes the Linux slice output. Local verification and landing steps still apply.","inputs":["docs/guides/development.md","scripts/fast-checks-shard.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced an all-skipped group through the shard runner, receipt validator and failure reporting. Documented why prior passing groups and deferred lanes cannot qualify it. An explicitly empty slice still passes when the aggregate derives that same slice.","inputs":["docs/guides/testing.md","scripts/__tests__/fast-checks-shard-cli.test.ts","scripts/fast-checks-shard.mjs","scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked zero-execution handling in the hosted runner. It records a parser error on the successful child with no executable evidence. Infrastructure failures, local selector diagnostics, redaction and receipt schema stay separate.","inputs":["docs/reference/verification-receipts.md","scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the aggregate against the shard provisioning change. It still requires the statics job and exact-plan evidence. Browser selection, startup checks and the empty-plan exception are unchanged.","inputs":["docs/testing/browser-smoke.md","scripts/fast-checks-shard.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Verified the guide still routes heavy checks, fixture effectiveness and generated lane schedules to the same sections. Shard failure diagnostics do not change lane selection or reuse policy.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"Checked that the representative narrow-diff demo still uses the local selector. The new zero-execution verdict applies only to planned shard groups and leaves the demo timing boundary unchanged.","inputs":["scripts/__tests__/fixtures/changed-verification/README.md","scripts/run-changed-verification.mjs"]},
+
+    {"path":"scripts/__tests__/station-dogfood-reconcile/README.md","note":"Verified that the six entry points and all 156 scenario names remain in place. Documented real zsh, native macOS property-list handling and the Linux Python parser shared by 37 cutover and three rollback cases.","inputs":["scripts/__tests__/station-dogfood-reconcile/README.md","scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts"]},
+
+    {"path":"src-server/AGENTS.md","note":"Confirmed the fixture-fidelity section still directs server tests to verify real caller behavior. The hosted receipt clarification leaves profiling and mutation guidance intact.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the testing guide links for journey profiling, combined previews and Gallery assertions. The shard failure rule leaves their browser evidence requirements intact.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked that fixture fidelity and test resource classification still apply. The shard changes preserve browser journey and mocked API boundaries.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

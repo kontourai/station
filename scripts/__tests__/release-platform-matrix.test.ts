@@ -141,11 +141,11 @@ describe('cross-platform release invariant matrix', () => {
     }).channelEvidence.find((entry) => entry.channel === 'nightly');
     // The iOS channel is automated but has no provider receipt until Apple
     // accepts the first build. Two sibling receipts alone cannot make a
-    // four-platform Nightly claim green.
+    // five-platform Nightly claim green.
     expect(converged).toMatchObject({
       status: 'NOT_VERIFIED',
       sourceSha: null,
-      configuredPlatforms: ['macos', 'windows', 'android', 'ios'],
+      configuredPlatforms: ['macos', 'windows', 'linux', 'android', 'ios'],
       verifiedPlatforms: ['macos', 'android'],
     });
 
@@ -163,7 +163,7 @@ describe('cross-platform release invariant matrix', () => {
 
   test('limits the Linux in-app updater authority to AppImage packages', () => {
     const matrix = readReleasePlatformMatrix();
-    for (const channel of ['stable']) {
+    for (const channel of ['stable', 'nightly']) {
       expect(matrix.cells[channel].linux.updateAuthority).toContain(
         'AppImage only',
       );

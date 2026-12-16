@@ -1,0 +1,11 @@
+{
+  "revision": "4f34fe456c481df605e6505ef69b8c7b0cb56b7a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Confirmed the two retry constants are local to the Inbox hook. No consumer imported them and their values, final-error rules, polling cadence, and request scope are unchanged.","inputs":["src-ui/src/hooks/useConversationInbox.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Confirmed the two retry constants are local to the Inbox hook. No consumer imported them and their values, final-error rules, polling cadence, and request scope are unchanged.","inputs":["src-ui/src/hooks/useConversationInbox.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Confirmed the two retry constants are local to the Inbox hook. No consumer imported them and their values, final-error rules, polling cadence, and request scope are unchanged.","inputs":["src-ui/src/hooks/useConversationInbox.ts"]}
+  ]
+}

@@ -246,6 +246,18 @@ resource graph, sibling-repository scraping, provider-supplied owner stamping,
 unauthorized hit/count projection, cached-snippet authority, inferred identity,
 unbounded fan-out, or a second command-palette registry.
 
+**Linked pull requests.** A request explicitly including `session` in
+`filters.kinds` also selects `station.linked-pull-requests`. The device preview
+requests it in Search and Project search. The host requires personal mode and
+the Pull request agent feedback preview. The provider reads up to 500 recent
+owner-scoped history rows in process, excludes remote environments, applies
+the Project filter and checks access to the whole conversation before one
+batch of linked observations. It reads existing snapshots without scheduling
+forge requests. A number can match an unobserved link. Title words require a
+current snapshot. The source reports partial results when history or the
+eight-chat result window is truncated. The palette keeps loaded matches,
+combines duplicates by conversation ID and resolves the chat again on open.
+
 The current Task and message providers return bounded result windows and do
 not issue search-page continuations; they reject a provider continuation if
 one is supplied. The generic aggregator's continuation support is a separate
@@ -529,14 +541,39 @@ and host process identities. A copied database cannot establish a second writer.
 The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-project-room)
 adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
 and a [write protocol](../../../src-server/services/projects/project-room-continuity.ts).
+Without a manual file, the [room controls](../../../src-ui/src/views/project-page/RoomStandbySetup.tsx)
+use [operator setup](../../../src-server/runtime/routes/project-room-setup.ts).
+An empty destination reserves one existing transfer grant for five minutes.
+The source checks the portable identity and current peer before accepting
+a review ticket. Only the servers [exchange the key](../../../src-server/runtime/routes/project-room-setup-transport.ts)
+and [persist it outside each home](../../../src-server/runtime/routes/project-room-setup-storage.ts).
+A lost installation reply resumes by operation ID.
+
+The [copy worker](../../../src-server/runtime/routes/project-room-copy-runtime.ts)
+runs outside the source Project lock. Ordinary sends commit locally even if
+the destination is offline. The [copy protocol](../../../src-server/services/projects/project-room-copy.ts)
+reserves a version before sending a snapshot. Acknowledged versions can lag
+local messages. Moving requires a fresh acknowledgement and an atomic check
+that the source still matches the copy. A durable seal ends local writes
+before the activation request. Recovery retries that exact move. No timeout
+promotes a passive copy.
+
+**Operator-configured automatic failover** uses a separate authenticated
+protocol. An optional witness can be selected at enrollment.
+
 The target stages a validated snapshot before the source protects every
-channel. Once protected, the source requires a fresh standby grant per write.
+channel. Once protected, the source requires a fresh grant per write.
 The [journal](../../../src-server/services/projects/project-room-mirror-journal.ts)
 and channel records share one SQLite file per Station. Admission checks that
 the exact ticket is still outstanding inside the room mutation transaction.
 Recovery consumes an ambiguous grant before republishing stored bytes. It
 never reruns the mutation. Promotion and grant issuance compete for the same
 ready version. Only the promoted target can accept subsequent writes.
+An optional [witness](../../../src-server/services/projects/project-room-mirror-witness.ts)
+owns the grant instead of the standby. The source can then send the standby
+a later checkpoint. The witness refuses promotion until its settled version
+and digest match the standby. A client can opt into [following that room](../../../src-ui/src/views/project-page/RoomFollow.tsx)
+through a saved direct sign-in after the target proves activation.
 
 The [access adapter](../../../src-server/runtime/routes/project-room-access.ts)
 composes Project membership with current transport grants and checks again at

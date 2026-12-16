@@ -992,6 +992,16 @@ The root `dispatchTask({ taskId, dispatch?, apiBase?, requestScope? })` and
 resume confirmation passes the same scope as resume: a changed account or
 connection refuses dispatch rather than adopting the new ambient credential.
 
+## Review a paired chat checkpoint
+
+Check `readConversationStationHandoffCapability(apiBase, 'checkpoint')`
+before calling `reviewConversationStationCheckpoint`. Use the same
+idempotency key and target selection for review and handoff. Show the patch
+locally. Only after approval pass its digest as `checkpointDigest` to
+`handoffConversationToStation`. Preserve that key and digest across an
+uncertain response. The [picker](../design/chat-composer.md#continuing-a-chat-on-a-paired-station)
+keeps raw patch text out of its retry record.
+
 ## Shared Project room
 
 `@kontourai/station-sdk/project-rooms` provides `useProjectRoom` and the
@@ -999,6 +1009,24 @@ React-free clients in `packages/sdk/src/client/project-rooms.ts`. Every call
 requires an explicit `ApiRequestScope`; discovery also requires the local
 Project ID. These calls use the SDK's authenticated HTTP and fetch-SSE
 transport. They never select an ambient operator connection.
+
+For [personal standby setup](../guides/home-transfer-controller.md#start-from-the-project-room),
+`readRoomStandbySetup(scope, slug, projectId, signal)` returns the local phase
+or `null` when unavailable or refused. `changeRoomStandbySetup(scope, slug, projectId, action)`
+accepts `allow` or `cancel` on the standby and `check` or `start` on the source.
+Show the reviewed destination and obtain confirmation before using its ticket.
+Background copying leaves the current server writable while disconnected.
+Only an explicit `move` with a fresh `moveTicket` can transfer writes. A
+`manualMove: true` discovery hint identifies this mode.
+After an uncertain response read status again before offering another action.
+
+Pass `true` as the last argument to
+`discoverProjectRoom(scope, slug, projectId, signal, channelId, true)` to ask
+for optional `continuity` metadata. An older server or a room without a
+personal mirror omits it. A source reports its intended destination. An active
+target reports its own identity. Verify both ends using separate, current
+device authorities before switching. A response supplies neither a URL nor
+a credential. See [Follow a room](../guides/home-transfer-controller.md#follow-a-room-on-this-device).
 
 Discovery reads an existing shared room, authenticated actor, capabilities,
 note, and presence. It does not create a room. `room.unprovisioned` identifies
@@ -1152,6 +1180,21 @@ reload retry, authority retirement, note conflicts, and unsaved navigation.
 These fixtures do not qualify the integrated server, real browser layout, or
 Agent execution. The parent integration owns those checks and mounts.
 
+### Headless Task room access
+
+In `@kontourai/station-sdk/client`, Task room discovery, history, document
+reads, edit planning and batch submission honor the same per-call
+`credential`, `credentialOrigin` and `requireCredential` options as message
+append. Set `requireCredential: true` to refuse a mismatched Station origin
+before sending. Live presence and event streams have separate transports.
+
+The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
+uses these operations behind Task review on each Station. Each operator
+keeps their own credential. A signed invitation authorizes the example to
+release one Plan revision. It gives the recipient no Task room access.
+Importing a reply posts a human message with attribution and a digest.
+Output review and acceptance remain separate operations.
+
 ### Immutable output review
 
 `@kontourai/station-sdk/project-task-rooms` exports
@@ -1212,29 +1255,56 @@ for limits, persistence and mixed-version behavior.
 
 ### Shared Task agent request negotiation
 
-The client exports shared capability, request, withdrawal, and published-result
-operations. They use the Task room shared paths and do not fall back to personal
-delegation. Capability discovery is not admission. An unavailable or unknown
-capability prevents submission; existing hosts do not mount the shared routes.
-A caller captures the host authority and Task incarnation, and retains the
-original operation and intent for lookup or retry. An accepted acknowledgement
-must match that intent and the SHA-256 digest of its recursively key-sorted
-JSON encoding. Failure after dispatch is unconfirmed; it does not prove the request was not accepted. `placed` is
-ledger-proved placement or start, not model consumption or result success.
-Withdrawal sends a closed JSON command with the captured actor, Project, Task
-incarnation, operation and original input digest in the DELETE body. A future
-receiver must compare URL and body identities and compare those preconditions
-to the durable original before mutation; MP-X/B owns that enforcement. They do
-not grant authority. A matching versioned refusal inside a successful RPC data
-envelope reports `not-sent` only under the captured current authority. A generic
-HTTP error, malformed or mismatched reply, lost response, or authority drift
-remains unconfirmed. A withdrawal refusal means the withdrawal was not accepted;
-it does not establish that the original work stopped. A durable record in
-`refused` state remains an accepted record. Shared operations capture the host
-scope, currentness callback and live signal at entry. Published
-result reads capture the reference and Task scope before dispatch, require the
-sequence and both digests, and verify the returned Markdown content digest. No
-shared provider execution is enabled by this SDK surface.
+The [shared client](../../packages/sdk/src/client/task-room-work.ts) uses the
+[preview routes](api.md#shared-task-agent-requests). Pass the publication
+UUID as `shareId` and supply `isCurrent` in `SharedWorkRequestOptions`.
+The guest browser uses `authentication: 'omit'` on its own Station origin
+with the signed-in browser session. It rejects explicit credentials, headers,
+redirects and a separate request scope. Other callers must supply a matching
+`requestScope`. Neither path falls back to personal delegation.
+
+1. Call `fetchSharedTaskRoomCapabilities` for this Task. Stop if the host
+   cannot offer the requested Agent, model and context.
+2. Call `submitSharedTaskRoomAgentRequest` with the selected Brief and
+   answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
+   or `withdrawSharedTaskRoomRequest`. A withdrawal must match the original
+   operation, actor, Task, Project and input digest. It can only stop waiting work.
+3. Use `fetchSharedTaskRoomResults` to discover published references and
+   `fetchSharedTaskRoomResult` to verify the exact answer, including the
+   sequence, proposal digest and SHA-256 digest of the Markdown bytes.
+4. Call `fetchSharedAnswerDecisions` with the same Task and share. A null
+   result means this host or grant does not offer decisions. When
+   `canApprove` is true and the reviewer explicitly accepts, pass the API
+   base, reviewed reference, current principal ID and shared request options
+   to `acceptSharedAnswer`. On an uncertain response read decisions again.
+   Open the exact accepted reference with `fetchSharedTaskRoomResult`.
+
+After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
+Task identity, current actor ID and publication options. Preserve the exact
+`taskCreatedAt` from the shared Task. The client rejects an invalid publication
+UUID or noncanonical creation time before reading any requests. Each
+`PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
+Agent, model and status. It omits prompts, Brief text and selected answers.
+
+| Status | Available action |
+| --- | --- |
+| `waiting` | Pass the selected status to `withdrawPendingSharedTaskRoomRequest`. |
+| `placing` | Refresh to follow placement. |
+| `unconfirmed` | Check for a published answer before sending another request. |
+
+Withdrawal reads the current account’s requests again before sending. A
+changed or missing selection returns `not-sent`. If the read fails, recheck
+access. Only a matching `withdrawn` acknowledgement confirms cancellation.
+On `unconfirmed`, refresh the list. Recovery never resends the original request.
+Pass an `AbortSignal` as `signal` and invalidate `isCurrent` on account or role
+changes to discard stale reads.
+
+A matching acknowledgement binds the operation to the SHA-256 digest of
+its recursively key-sorted JSON. A missing acknowledgement is unconfirmed.
+Check the same operation before retrying. A closed, matching refusal under
+current authority can report `not-sent`. A refused withdrawal leaves the
+original request outstanding. A durable `refused` record was accepted into
+the journal. Only a published result proves that an answer is available.
 
 ### Project Room coordinator
 
@@ -1880,6 +1950,22 @@ first: `unsupported` means the host predates the routes or never serves them
 there is no memory, or you may not read it), `invalid` or `unavailable`. A decision
 request carries no reviewer: the host decides who is reviewing from the request.
 
+Use `propose({requestKey, draft: {topic, value}})` for an owner-written
+memory or `draft: {replaces, value}` to correct a current reviewed claim.
+Both return the proposal ID in `id` and require a separate review decision.
+Call `chatModes()` when opening a new chat’s memory picker. An incomplete
+response refuses the choice. Pass `initialChatMemoryMode` on the first
+`sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
+`read-only` and `temporary`. Omit the field for Normal. Preserve the key and
+mode when retrying a confirmed undelivered message.
+When `sendExecutionMessage` returns `privateMemory: 'pending-review'`,
+refresh the owner's queue and offer **Review**. This receipt only confirms
+a pending proposal. Replayed sends omit it.
+For a recorded chat, `chatMode(conversationId)` and
+`setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
+See [private memory](api.md#private-memory-preview) for availability and
+the first-message route.
+
 ### Project memory client
 
 `listProjectMemory`, `getProjectMemoryNote`, `createProjectMemoryNote`,
@@ -2260,10 +2346,19 @@ request and no data. Query keys include exact API base and authority epoch;
 authority changes fence delayed responses through the existing credential
 resolver. Cached snippets are hidden until a fresh successful read, and while
 refetching or after failure; they never authorize opening. `unifiedSearchQueries`
-exposes the same scoped key for explicit invalidation. Only personal Tasks and authorized indexed messages are
-searched; hosted Task reads are restricted until a tenant-owned Task store is
-composed. Files, receipts, external projections and arbitrary plugin sources
-are not supported by this initial runtime composition.
+exposes the same scoped key for explicit invalidation. The default sources are
+personal Tasks and authorized indexed messages. Hosted Task reads are restricted
+until a tenant-owned Task store is composed.
+
+Include `session` in `filters.kinds` to search for chats by linked pull request.
+The `station.linked-pull-requests` source requires **Pull request agent feedback**
+on a personal Station. It checks up to 500 recent history rows and returns up
+to eight chats. A partial source means the search or result window was limited.
+For these results the `station-resource` intent's `resourceId` is the conversation
+ID. Use `resolveConversationOpen` from `@kontourai/station-sdk/conversation-open`
+with the captured request scope to resolve the current Session before opening.
+Older hosts can omit this source. Files, receipts, external projections and
+arbitrary plugin sources remain outside this search.
 
 The [SDK parser](../../packages/sdk/src/client/unified-search.ts),
 [HTTP routes](../../src-server/routes/search.ts),
@@ -4494,7 +4589,15 @@ frame.
 
 ### `AutoSelectModal`
 
-Keyboard-navigable search/select modal.
+The picker keeps focus in the search field as you use the arrow keys. Enter
+chooses the highlighted result. Give each item a stable, unique `id` so the
+highlight follows that item when the results change order. If the item
+disappears, the picker highlights the first match. Loading disables selection.
+
+Pass an `error` element with a retry action for a failed read. Once loading
+finishes, the picker shows it above any retained results or in place of the
+empty message when there are no items. A search that hides every retained
+result still offers **Clear search**.
 
 ```tsx
 interface AutoSelectItem<T = any> {
@@ -4515,6 +4618,7 @@ interface AutoSelectModalProps<T = any> {
   items: AutoSelectItem<T>[];
   loading?: boolean;
   emptyMessage?: string;
+  error?: ReactNode;
   onSelect: (item: AutoSelectItem<T>) => void;
   onClose: () => void;
   renderIcon?: (item: AutoSelectItem<T>) => ReactNode;
@@ -4966,7 +5070,9 @@ that exact provider object still owns the ID. Direct `unregisterSTT/TTS(id)`
 removes the current entry by ID. Duplicate IDs replace the old provider; this
 older registry does not restore a previous provider when the replacement is
 removed. `getAvailableSTT/TTS` returns registered entries without filtering
-`isSupported`.
+`isSupported`. A server capability without a loaded implementation appears
+as an unsupported placeholder. A plugin that registers the matching ID
+replaces it. Check support before starting capture or playback.
 
 ### `STTProvider` interface
 
@@ -5573,6 +5679,18 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
+- With the personal **GitHub issue import** preview enabled, pass
+  `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
+  The separate query key returns `githubIssues` with up to 20 open issues,
+  `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent
+  `githubIssues` means the host did not offer import. Ordinary provider reads
+  keep their original response and polling behavior.
+- Pass `githubIssueImport: true` with the exact `workItemRef` on direct import
+  or when accepting a shaping proposal. Check `useSessionRelationsQuery` for
+  `shapingIssueRef` first. When the proposal omits or changes that source,
+  ask whether to link the original or omit both import fields. The host rechecks
+  the Project origin and current open issue. Normal board starts still require
+  ready queue membership.
 - `startTaskFromWorkItem` and `useStartTaskFromWorkItemMutation` call
   `POST /api/tasks/from-work-item` and resolve `{ task, existing, briefSaved }`;
   when the open Task is in another Project, `task` is only `{ id, projectId }`
@@ -5595,7 +5713,10 @@ Exported from the SDK root and query barrel; see
   `taskLearningQueryKey(taskId)`). `promoteTaskLearning` and
   `usePromoteTaskLearningMutation` promote one candidate version, as edited,
   into a Project store and resolve `status: "promoted"` or
-  `"already-promoted"`; `dismissTaskLearning` and
+  `"already-promoted"`. Pass the selected store’s `registrationId` as
+  `expectedRegistrationId` when present. On `task_learning_store_changed`,
+  refresh the destinations and ask the person to choose again.
+  `dismissTaskLearning` and
   `useDismissTaskLearningMutation` dismiss one. Types: `TaskLearningView`,
   `TaskLearningCandidate`, `TaskLearningReview`, `TaskLearningStore`,
   `TaskLearningPromotion`, `TaskLearningDismissal`,
@@ -5727,7 +5848,15 @@ folders and indexed stores. Preserve server order in combined results.
 Display partial coverage separately from an empty result. Scores are local
 ranking weights and cannot be compared with vector distances.
 
-For indexed search, use `indexedRegistrationId` in place of
+For a group of up to 100 distinct file roots, send an array of registration
+IDs in the same order as `rootIds`. Use `localRegistrationId` for direct
+search or `indexedRegistrationId` for text plus model, including an array
+of one for a single hybrid source. Check `index.mode === 'hybrid'`. A
+local fallback can report `semanticUnavailable` or `emptyIndex`. Never
+silently use a changed group after a conflict. Refresh and ask the person
+to select the sources again.
+
+For strict indexed search, use a scalar `indexedRegistrationId` in place of
 `localRegistrationId` with one root. Verify `index.mode === 'indexed'`.
 Show `index.emptyIndex`, stale roots or stale records separately from
 a search with no matches. This option never falls back to direct search.
@@ -7041,6 +7170,21 @@ Station API base, a `PullRequestReviewTarget` (provider, host, repository owner
 and name, native ref, and resolving Project context), and the host-captured
 `requestScope`. Repository identity never comes from a display URL.
 
+Pass `checks`, `conversation` or `files` as the fourth argument to
+`getPullRequestReview` for a section read. An omitted section requests
+the complete snapshot. Older servers may return that snapshot even for a
+section request. Combine sections only for the same authority, target,
+head and base. The workspace may expose a GitHub Actions `jobId` to the
+operator. `getPullRequestCheckDetails(base, target, { jobId, headSha, page },
+options)` reads one log page and checks the job, revision and page in
+the response. Page zero is the tail. Increase the page while `earlier`
+is true. Keep these reads out of persistent caches.
+
+With the workspace preview enabled and a resolving thread,
+`useOpenPullRequestMutation` can return `linkStatus` of `linked` or
+`unlinked` alongside the provider result. A failed chat link after
+successful creation calls for linking the existing PR.
+
 Review reads validate the returned exact target and revision. Approvals and
 review-origin merges carry the inspected head SHA to the provider. The provider
 CLI owns forge authentication; Station does not store forge credentials.
@@ -8068,8 +8212,13 @@ update functions name. Rule functions take `AutomationDispatchRuleInput`
 (`dispatch-task` only); sources are disabled `github-poll` sources
 (`AutomationPollSourceInput`).
 
-Reads need a management caller; every change is refused unless the operator
-makes it in person (never an agent session). Everything except the disable and
+Use the local Project ID for an assigned
+[team rule](../user/automations.md#assign-recurring-triage-to-a-team).
+The optional `teamRuns` map on the rule list gives current names and limits
+by rule ID. All calls need management access. For a stepped rule with
+`action.responsibility`, only the assigned reviewer can answer from a
+current direct deployment session. The operator must make every other
+change in person. Everything except the disable and
 delete functions needs **GitHub automation observations** in Feature previews.
 A `StationHttpError` preserves the server's code: `feature_preview_disabled`
 with its Settings link, `automation_not_found` for a missing rule, source or
@@ -8129,6 +8278,15 @@ prepare the source and review the available result. Pass its `ref` as
 for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
+
+Set `publishToProject: true` on both the standing Task proposal and the
+activation intent for member publication. Omit it on both for operator-only
+guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
+list readable revisions. Pass a returned `ref` in place of `undefined` to
+open it. Only `selected` contains wording. A changed Project or substituted
+reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
+selected?)` rechecks on mount, focus and every 30 seconds while active,
+clears the result after a failed read and sets zero inactive retention.
 
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host

@@ -6,7 +6,7 @@ Snapshot from 12 December 2026. This review follows the [whole-app journeys](../
 
 - **Files & connections.** The operator of a new local Project saw “Project not found” when opening Library with the preview on. The Project was available elsewhere. The Library routes now resolve the current person before the existing operator check. Upload and preview both use that check.
 - **Chat recovery.** An unverified open could offer Retry, Resync and Start new chat at once. The composer keeps Resync when its status control is available. The notice supplies Retry when that control cannot show it. Starting over keeps the draft. A separate history failure can still be retried independently.
-- **Finding controls.** Settings used to send both Appearance links to the top of the page. The outgoing Settings page also removed the next page’s section from the URL. Section validation now stops at the route boundary. **Choose accent** and **Adjust text size** focus the destination control, including after reload. The original Settings catalog ids still work.
+- **Finding controls.** Settings used to send both Appearance links to the top of the page. The outgoing Settings page also removed the next page’s section from the URL. Section validation now stops at the route boundary. **Choose accent** focuses the destination control. **Text size** is now editable directly in Settings. The original Settings catalog ids still work.
 - **Apps.** **Your apps** opens the personal library. **Discover** finds new apps. Home shows the extra Discover tip only on phones, where the drawer hides the sidebar.
 - **Keyboard and voice access.** A toast used to contain buttons inside another button. Navigation, dismissal and actions now have separate keyboard controls. A turn with its own Open command gets no duplicate. Shortcut buttons include their displayed binding. Region choices and Resync separate their visible words. A scrollable empty transcript uses the same overflow check as a dialog.
 - **Skills.** Keep the name as the row name and the source and description as metadata. A source repeated inside a long group remains useful when its heading has scrolled away. Tests query both the name and the description. The 13 December follow-up below addresses the automated warning. Speech input still needs a device check.
@@ -95,9 +95,39 @@ reported zero findings with the empty allowlist. The full run preceded the
 last fixes. Stored pixel references were unchanged.
 
 WebKit at 390px kept search at 16px and viewport scale at 1 through focus.
-Desktop WebKit did not complete the separate sign-in and navigation probe.
+The original desktop WebKit sign-in stalled during startup. Deferring
+offline registration until the first screen is ready allowed sign-in,
+keyboard navigation and a saved-session link in a fresh browser context.
+A separate desktop WebKit reload with an active service worker still
+stalled at startup. The phone test exercises an in-place reload.
 Browser checks leave physical touch, Voice Control, native pairing, live
 provider execution and release qualification unverified.
+
+## Unattended checks
+
+The [weekly browser jobs](../guides/testing.md#combined-preview-journey)
+repeat the Settings and phone checks in Chromium and WebKit. The desktop
+case starts signed out with a fine pointer. It checks the destination of
+each Settings shortcut and keyboard focus on the current text size.
+The route sweep writes the current Station previews in a temporary home,
+checks each destination inside the main landmark and restores the catalog.
+Search must retain focus at a readable size without zoom. Skills must
+expose the row's description, accept edge taps and open from the keyboard.
+A microphone denial must leave the draft intact. A successful retry must
+append the dictated words once without sending.
+
+At 320px and 125% text, **Full width** extended 14px beyond the screen.
+Display now groups the four related settings in one card. Choices share
+an even column layout. Card headings line up with row labels, and the
+font menus fill the row on phones. The journey
+checks every choice in Answer width, Mode, Density, Motion and Text size
+for clipping, alignment, overlap and touch size. Settings search lets
+people choose a size directly, without a trip through Theme.
+
+The [macOS jobs](../strategy/daily-driver-qualification.md) exercise
+Keychain recovery and local transcription. Physical touch, a hardware
+microphone, system Voice Control and complete native pairing still need
+separate evidence. Live provider execution is opt-in.
 
 ## Keeping the next change small
 

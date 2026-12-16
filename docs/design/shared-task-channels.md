@@ -17,6 +17,26 @@ channel for discussion and action, and previews for inspecting a particular
 result. Existing personal Boards and Console operating boards keep their own
 contracts; a task board does not replace those surfaces.
 
+## Planning across rooms
+
+Use one Task for an outcome at the scale its owner needs. A feature can be
+a parent Task. Its room holds the shared goal, cross-cutting decisions and
+acceptance criteria. A subtask gets its own room when someone can take
+responsibility for a separate result. A checklist step can stay in the plan.
+A Project board shows priorities across outcomes. Open a room to discuss one.
+
+The personal Work map preview provides another route into those same rooms.
+Someone can start from a PR, a linked tracker item or a conversation and
+follow the connections back to the Task. A private follow-up belongs to its
+author. It confers no authority and cannot stand in for a shared assignment.
+
+The multiplayer test is a handoff while the original operator is away
+([#6396](https://github.com/kontourai/station/issues/6396)). A second member
+should find the published finding, identify the next decision, inspect the
+exact result and return an accepted revision to the originating room. Every
+step respects its audience. Private notes and transcripts stay private.
+The personal preview does not establish this shared journey.
+
 ## User journey
 
 1. Pick an item from a connected backlog or describe an idea. Retain its exact
@@ -43,7 +63,15 @@ should see the exact contribution, the next decision and who can make it.
 In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general)
 preview, a person can already save a proposed Task under a recent answer
 and start it separately. Sharing and deployment sign-in must be off.
-The rest of this journey is a target.
+On a personal host with local accounts, **Shared Task agents** and
+**Task review** cover a separate handoff inside one shared Task. The person
+who asked can leave after the first publication. A Project admin can request
+a revision and accept the latest published answer in that thread. The
+[decision](../reference/api.md#shared-task-agent-requests) points to one
+publication. Opening it checks access to the shared answer again. The
+personal coordinator and this shared thread do not transfer messages between
+them. Bringing selected private excerpts into the Task, returning a link to
+a separate source chat and the remaining steps below are still targets.
 
 1. Show [people and Agents](https://github.com/kontourai/station/issues/6397)
    in one conversation. Open a profile to inspect responsibility, current

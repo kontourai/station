@@ -49,9 +49,15 @@ import type {
   ResolvedAgentToolServer,
 } from '@kontourai/station-contracts/provider';
 import {
+  type CallToolResult,
+  Server,
+  type Tool,
+} from '@modelcontextprotocol/server';
+import {
   builtinStationApiServerId,
   withStationControlRuntimeEnv,
 } from '../../runtime/bootstrap/station-control-runtime-env.js';
+import { pluginGatewayBinding } from '../../services/plugins/plugin-tool-gateway.js';
 import { toPassthroughToolDef } from './agent-tool-server-mapping.js';
 
 export interface ClaudeToolServerSkip {
@@ -96,11 +102,58 @@ export function resolveClaudeMcpServers(
   stationControlEnv?: Record<string, string>,
   stationControl: ClaudeStationControlDelivery = {},
   oauthProxyUrls: ReadonlyMap<string, string> = new Map(),
+  gateways?: import('../../services/plugins/plugin-tool-gateway.js').PluginGatewayAuth,
 ): ResolveClaudeMcpServersResult {
   const servers: Record<string, McpServerConfig> = {};
   const skipped: ClaudeToolServerSkip[] = [];
 
   for (const server of toolServers) {
+    if (server.pluginGateway) {
+      const auth = gateways?.get(server.id);
+      if (!auth) {
+        skipped.push({ id: server.id, reason: 'delivery-failed' });
+        continue;
+      }
+      // Claude serializes external MCP config to argv. Keep both the
+      // credential and the connection inside Station's SDK transport.
+      const instance = new Server(
+        { name: server.id, version: '1.0.0' },
+        { capabilities: { tools: {} } },
+      );
+      const current = () => {
+        const binding = pluginGatewayBinding(auth.token, server.id);
+        if (!binding) throw new Error('Plugin tool unavailable');
+        return binding;
+      };
+      instance.setRequestHandler('tools/list', async () => {
+        try {
+          return (await current().list()) as { tools: Tool[] };
+        } catch {
+          return { tools: [] };
+        }
+      });
+      instance.setRequestHandler('tools/call', async ({ params }) => {
+        try {
+          return (await current().call(
+            params.name,
+            params.arguments ?? {},
+          )) as CallToolResult;
+        } catch {
+          return {
+            isError: true,
+            content: [
+              { type: 'text' as const, text: 'Plugin tool unavailable' },
+            ],
+          };
+        }
+      });
+      servers[server.id] = {
+        type: 'sdk',
+        name: server.id,
+        instance: instance as never,
+      };
+      continue;
+    }
     const toolDef = toPassthroughToolDef(server);
     if (toolDef.transport === 'stdio') {
       if (!toolDef.command) {

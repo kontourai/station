@@ -4,6 +4,7 @@ import {
   type KnowledgeStoreRoot,
   MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
+import { rankRootRecords, recallQuery } from './recall-ranking.js';
 
 export function isCurrentKnowledgeRecord(record: KitRecord) {
   if (record.status === 'retired') return false;
@@ -16,37 +17,15 @@ export function isCurrentKnowledgeRecord(record: KitRecord) {
   return expiry > Date.now();
 }
 
-function match(record: KitRecord, phrase: string, terms: string[]) {
-  if (!isCurrentKnowledgeRecord(record)) return;
-  const title = record.title.toLowerCase();
-  const body = record.body.toLowerCase();
-  const exact = [record.id, ...(record.aliases ?? [])].some(
-    (value) => value.toLowerCase() === phrase,
+export function canReadDirectly(root: KnowledgeStoreRoot) {
+  return (
+    !root.readPolicy &&
+    [
+      MARKDOWN_FOLDER_ADAPTER_ID,
+      'kit-default-store',
+      'kit-obsidian-store',
+    ].includes(root.adapterId)
   );
-  const hits = terms.filter(
-    (term) => title.includes(term) || body.includes(term),
-  );
-  if (!exact && hits.length === 0) return;
-  const score = exact
-    ? 5
-    : title === phrase
-      ? 4
-      : title.includes(phrase)
-        ? 3
-        : body.includes(phrase)
-          ? 2
-          : hits.length / terms.length;
-  const anchor = body.includes(phrase)
-    ? phrase
-    : hits.find((term) => body.includes(term));
-  const start = anchor ? Math.max(0, body.indexOf(anchor) - 100) : 0;
-  return {
-    recordId: record.id,
-    title: record.title,
-    category: record.category,
-    excerpt: record.body.slice(start, start + 500),
-    score,
-  };
 }
 
 export async function localRecall(
@@ -56,27 +35,21 @@ export async function localRecall(
   topK: number,
   signal: AbortSignal,
 ) {
-  const phrase = query.trim().toLowerCase();
-  const terms = [...new Set(phrase.split(/\s+/))].slice(0, 16);
-  const matches: Array<
-    NonNullable<ReturnType<typeof match>> & { rootId: string }
-  > = [];
+  const plan = recallQuery(query);
+  const matches: ReturnType<typeof rankRootRecords> = [];
   const skippedRoots: string[] = [];
   const incompleteRoots: string[] = [];
   let remaining = 1000;
   let scanLimitReached = false;
-  for (const root of roots) {
-    const folder = root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID;
-    if (
-      (!folder &&
-        !['kit-default-store', 'kit-obsidian-store'].includes(
-          root.adapterId,
-        )) ||
-      root.readPolicy
-    ) {
+  const sources = roots.filter((root) => {
+    if (!canReadDirectly(root)) {
       skippedRoots.push(root.id);
-      continue;
+      return false;
     }
+    return true;
+  });
+  for (const [i, root] of sources.entries()) {
+    const folder = root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID;
     if (!store.withRootRevision)
       throw new Error('Cannot verify the selected store.');
     signal.throwIfAborted();
@@ -84,12 +57,14 @@ export async function localRecall(
       scanLimitReached = true;
       break;
     }
+    // Leave a share for later sources, rolling forward unused slots.
+    const limit = Math.max(1, Math.floor(remaining / (sources.length - i)));
     // Consume the batch only after its registration lease has completed. A
     // disconnected drive must not suppress matches from other readable roots.
     const batch = await store
       .withRootRevision(root, async (adapter) => {
         signal.throwIfAborted();
-        return adapter.readRecordBatch?.(remaining, signal);
+        return adapter.readRecordBatch?.(limit, signal, query.trim());
       })
       .catch((error: unknown) => {
         if (!folder) throw error;
@@ -104,20 +79,21 @@ export async function localRecall(
     // A folder can reach its own byte limit before the shared record budget.
     scanLimitReached ||= batch.hasMore;
     if (batch.incomplete) incompleteRoots.push(root.id);
-    for (const record of batch.records) {
-      const result = match(record, phrase, terms);
-      if (result) matches.push({ ...result, rootId: root.id });
-    }
+    const current = batch.records.filter(isCurrentKnowledgeRecord);
+    matches.push(...rankRootRecords(root.id, current, plan));
   }
   signal.throwIfAborted();
   matches.sort(
     (a, b) =>
-      b.score - a.score ||
-      a.rootId.localeCompare(b.rootId) ||
-      a.recordId.localeCompare(b.recordId),
+      b.hit.score - a.hit.score ||
+      b.time - a.time ||
+      Number(b.cited) - Number(a.cited) ||
+      a.hit.rootId.localeCompare(b.hit.rootId) ||
+      a.hit.title.localeCompare(b.hit.title) ||
+      a.hit.recordId.localeCompare(b.hit.recordId),
   );
   return {
-    data: matches.slice(0, topK),
+    data: matches.slice(0, topK).map(({ hit }) => hit),
     index: {
       mode: 'local',
       skippedRoots,

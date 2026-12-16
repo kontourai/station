@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
+import { DesktopSetupAction } from '../../components/first-run/DesktopSetupAction';
 import { InlineLink } from '../../components/InlineLink';
 import { useStationConditions } from '../../components/notifications/StationConditions';
 import { openStationDetails } from '../../components/notifications/stationDetailsEvents';
@@ -213,6 +214,7 @@ export function SettingsOverview({
           description={<SettingsScopeBadge scope="station" />}
         >
           <div className="settings-overview__connect">
+            <DesktopSetupAction inline />
             <Button
               size="sm"
               onClick={() => openConnectionsModal({ mode: 'connect-station' })}

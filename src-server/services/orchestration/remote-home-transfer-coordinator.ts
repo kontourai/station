@@ -22,6 +22,8 @@ import {
 import {
   createAuthorizedSqlitePlannedHomeTransferStore,
   type PlannedHomeTransferIntent,
+  plannedHomeTransferClosureDigest,
+  readPlannedHomeOwner,
 } from './planned-home-transfer-store.js';
 import {
   REPLICA_BYTES,
@@ -145,6 +147,7 @@ export function createRemoteHomeTransferCoordinator(
       principal: RuntimeAuthenticatedRequestPrincipal,
       operationId: string,
       replicationEnabled?: () => boolean,
+      purpose?: 'activation',
     ): Promise<PlannedHomeTransferCoordinatorResult> {
       try {
         const bindingService = createHomeTransferRoomBindingService({
@@ -161,6 +164,7 @@ export function createRemoteHomeTransferCoordinator(
         const resolved = await bindingService.resolveTransferOwners(
           principal,
           operationId,
+          purpose,
         );
         if (resolved.kind === 'committed-operation')
           return resolved.isCurrent()
@@ -172,8 +176,26 @@ export function createRemoteHomeTransferCoordinator(
             : { kind: 'denied', ...flags };
         if (resolved.kind !== 'bound-owners')
           return { kind: resolved.kind, ...flags };
-        const current = () =>
-          resolved.isCurrent() && (!replicationEnabled || replicationEnabled());
+        const current = () => {
+          if (
+            !resolved.isCurrent() ||
+            (replicationEnabled && !replicationEnabled())
+          )
+            return false;
+          if (!purpose) return true;
+          const { intent, committedRevision } = resolved.transfer;
+          const owner = readPlannedHomeOwner(
+            database,
+            intent.tenantId,
+            intent.channelId,
+          );
+          return (
+            !!replicationEnabled &&
+            owner?.homeRef === intent.targetHomeRef &&
+            owner.revision === committedRevision &&
+            owner.policyRevision === intent.policyRevision
+          );
+        };
         if (!current()) return { kind: 'denied', ...flags };
         const expected = Object.freeze(
           structuredClone(resolved.transfer.intent),
@@ -237,7 +259,10 @@ export function createRemoteHomeTransferCoordinator(
           ]);
           if (plainDataObject(raw) && raw.kind === 'exported')
             fields.push('digest', 'packet');
-          if (plainDataObject(raw) && raw.kind === 'imported')
+          if (
+            plainDataObject(raw) &&
+            (raw.kind === 'imported' || raw.kind === 'activated')
+          )
             fields.push('digest');
           if (plainDataObject(raw) && raw.kind === 'ready')
             fields.push('scopeDigest');
@@ -249,7 +274,13 @@ export function createRemoteHomeTransferCoordinator(
             !Object.entries(input).every(([key, value]) => raw[key] === value)
           )
             return { kind: 'conflict' };
-          if (replica.action === 'export') {
+          if (
+            replica.action === 'activate' &&
+            raw.kind === 'activated' &&
+            raw.digest === replica.packetDigest
+          )
+            return { kind: 'activated' };
+          if (replica.action === 'export' || replica.action === 'inspect') {
             if (
               raw.kind === 'execution-pending' ||
               raw.kind === 'publication-pending'
@@ -270,7 +301,9 @@ export function createRemoteHomeTransferCoordinator(
           )
             return { kind: 'imported' };
           if (
-            replica.action === 'check' &&
+            (replica.action === 'check' ||
+              replica.action === 'inspect' ||
+              replica.action === 'reserve') &&
             raw.kind === 'ready' &&
             typeof raw.scopeDigest === 'string' &&
             /^[a-f0-9]{64}$/.test(raw.scopeDigest)
@@ -278,12 +311,56 @@ export function createRemoteHomeTransferCoordinator(
             return { kind: 'ready', scopeDigest: raw.scopeDigest };
           return { kind: 'conflict' };
         }
+        if (purpose === 'activation') {
+          const decision = resolved.transfer;
+          if (decision.phase !== 'committed' || !decision.closure)
+            return { kind: 'conflict', ...flags };
+          const closed = await read(resolved.source, expected);
+          if (
+            closed.kind !== 'sealed' ||
+            plannedHomeTransferClosureDigest(closed.seal) !==
+              decision.closureDigest
+          )
+            return { kind: 'conflict', ...flags };
+          const activated = await exchange(resolved.target, {
+            action: 'activate',
+            packetDigest: closed.seal.workingStateDigest,
+          });
+          if (activated.kind !== 'activated')
+            return {
+              kind: activated.kind === 'denied' ? 'denied' : 'conflict',
+              ...flags,
+            };
+          return { kind: 'decision-committed', decision, ...flags };
+        }
         const prepareCopy = async (): Promise<
-          Exclude<ReplicaOutcome['kind'], 'imported' | 'exported'>
+          Exclude<ReplicaOutcome['kind'], 'imported' | 'exported' | 'activated'>
         > => {
           const ready = await exchange(resolved.target, { action: 'check' });
           if (ready.kind !== 'ready')
             return ready.kind === 'denied' ? 'denied' : 'conflict';
+          const { scopeDigest } = ready;
+          const inspected = await exchange(resolved.source, {
+            action: 'inspect',
+            scopeDigest,
+          });
+          if (
+            inspected.kind === 'execution-pending' ||
+            inspected.kind === 'publication-pending' ||
+            inspected.kind === 'denied'
+          )
+            return inspected.kind;
+          if (
+            inspected.kind !== 'ready' ||
+            inspected.scopeDigest !== scopeDigest
+          )
+            return 'conflict';
+          const reserved = await exchange(resolved.target, {
+            action: 'reserve',
+            scopeDigest,
+          });
+          if (reserved.kind !== 'ready' || reserved.scopeDigest !== scopeDigest)
+            return 'conflict';
           const result = await exchange(resolved.source, {
             action: 'export',
             scopeDigest: ready.scopeDigest,
@@ -292,7 +369,9 @@ export function createRemoteHomeTransferCoordinator(
             exported = result.packet;
             return 'ready';
           }
-          return result.kind === 'ready' || result.kind === 'imported'
+          return result.kind === 'ready' ||
+            result.kind === 'imported' ||
+            result.kind === 'activated'
             ? 'conflict'
             : result.kind;
         };

@@ -1,0 +1,15 @@
+{
+  "revision": "853dce7cda3e435c7a5a2a55bae8a4423a1ce9ed",
+
+  "notes": [
+    {"path":"README.md","note":"Checked optional sharing, the Project role and the scope of published Tasks. The operator’s clearer audience review changes no recipient permission or invitation scope.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified that the new operator review labels use a cached Project name only for display. The provider contract and separate Project access checks remain unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed the setup link through the optional audience review. Sharing still adds no steps to installing, starting a private chat or opening a Project.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced both sharing controls through the audience dialog, exact Project ID and slug selection, role and invitation filtering, and publication snapshot. The name is descriptive only. The host rechecks the original Project, Task, actor and membership before publication.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx","src-ui/src/views/project-page/TaskAudienceDialog.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the guest spec with the acceptance steps. The operator sees the named Project and current members before sharing. Both theme passes check the trailing action at phone and desktop widths, cancellation remains private and confirmation checks the submitted review.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

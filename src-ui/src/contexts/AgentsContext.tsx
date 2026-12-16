@@ -111,8 +111,8 @@ export function useAgentActions() {
   });
 
   return {
-    createAgent: (agent: AgentData) =>
-      createMutation.mutateAsync(agent as unknown as Record<string, unknown>),
+    createAgent: (agent: Record<string, unknown>) =>
+      createMutation.mutateAsync(agent),
     // `project: null` is the ownership-clearing wire signal (archive#1004
     // §4) — distinct from `AgentData.project`'s read shape
     // (`string | undefined`), which never represents "clear this".

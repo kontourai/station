@@ -12,7 +12,8 @@
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-const { markNotificationRead } = vi.hoisted(() => ({
+const { markNotificationRead, live } = vi.hoisted(() => ({
+  live: { data: [] as Notification[] },
   markNotificationRead: vi.fn(),
 }));
 vi.mock('@kontourai/station-sdk/notification-read', () => ({
@@ -20,7 +21,7 @@ vi.mock('@kontourai/station-sdk/notification-read', () => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useNotificationsQuery: () => ({ data: [] }),
+  useNotificationsQuery: () => live,
 }));
 
 import { renderHook } from '@testing-library/react';
@@ -83,6 +84,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
   vi.setSystemTime(new Date('2026-10-19T12:00:00Z'));
   focused = true;
+  live.data = [];
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   markNotificationRead.mockReset().mockResolvedValue('read');
@@ -182,6 +184,27 @@ test('a failed read is retried on the next change', async () => {
   expect(readIds()).toEqual(['n-1', 'n-1']);
 });
 
+test('input before the reader loads counts for the first live turn, only while recent', async () => {
+  const view = renderHook(() => useTurnNotificationReads());
+  try {
+    input();
+    vi.advanceTimersByTime(FOCUS_INPUT_RECENCY_MS - 1);
+    live.data = [turnRecord('first')];
+    view.rerender();
+    await vi.dynamicImportSettled();
+    expect(readIds()).toEqual(['first']);
+
+    vi.advanceTimersByTime(2);
+    live.data = [turnRecord('next')];
+    view.rerender();
+    expect(readIds()).toEqual(['first']);
+    input();
+    expect(readIds()).toEqual(['first', 'next']);
+  } finally {
+    view.unmount();
+  }
+});
+
 // An OS alert's open link names its record (`openedNotification`, added by
 // the server's link builder). Opening it reads that record with no input.
 test('a Web Push tap: the page loads on the link, the parameter leaves the URL on mount, and the record is read', async () => {
@@ -190,7 +213,9 @@ test('a Web Push tap: the page loads on the link, the parameter leaves the URL o
     '',
     '/?surface=activity&session=thread-watched&openedNotification=n-tapped',
   );
-  const view = renderHook(() => useTurnNotificationReads());
+  const view = renderHook(() => useTurnNotificationReads(), {
+    reactStrictMode: true,
+  });
   // Taken off the URL on mount, before the reader's chunk has loaded.
   const params = new URLSearchParams(window.location.search);
   expect(params.has('openedNotification')).toBe(false);

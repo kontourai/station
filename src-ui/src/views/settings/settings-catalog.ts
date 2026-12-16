@@ -465,6 +465,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['developerToolsEnabled'],
   },
   {
+    id: 'experimental-account',
+    title: 'Account and usage preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    configKeys: ['experimentalAccountEnabled', 'accountDisplay'],
+  },
+  {
     id: 'experimental-flow',
     title: 'Flow delivery preview',
     section: 'developer-tools',
@@ -1058,17 +1065,8 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
     configKeys: ['confirmConversationDelete'],
   },
-  // The theme and accent controls moved to the Appearance page. These two rows
-  // stay, as links there, so Settings search, the palette's Settings targets
-  // and recorded `highlight=theme` / `highlight=accent-color` links still land
-  // on a row that answers them. Each row's `configKeys` is only the key that
-  // row itself writes (Theme's mode toggle, the custom accent). "Use default"
-  // already reset only a row's first account key, so this changes what the
-  // rows claim (scope, search corpus, the key-to-row lookup), not what the
-  // button does. The color-theme keys are found through `searchKeywords`;
-  // nothing looks them up by key (only Station registry rows call
-  // `settingsCatalogEntryForConfigKey`), and they are reset on the Appearance
-  // page by choosing Station.
+  // Theme and accent keep their recorded deep links. Only keys written
+  // by each row belong in configKeys. Other Appearance choices are searchable.
   {
     id: 'theme',
     title: 'Theme',
@@ -1080,12 +1078,19 @@ const SETTINGS_CATALOG_SOURCE = [
       'flavor',
       'palette',
       'appearance',
-      'text size',
-      'font size',
+      'interface font',
+      'code font',
       'density',
       'dark mode',
       'light mode',
     ],
+  },
+  {
+    id: 'text-size',
+    title: 'Text size',
+    section: 'appearance',
+    configKeys: ['textSize'],
+    searchKeywords: ['font size', 'larger text', 'smaller text'],
   },
   {
     id: 'haptic-feedback',

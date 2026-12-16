@@ -2,8 +2,9 @@
 
 The Device pane shows an iOS simulator or Android emulator running on one of
 your Station's device hosts. You and authorized Agents can watch and use the
-same screen. This guide covers simulators and emulators, not physical
-phones.
+same screen. To reserve a USB test phone or a cloud device, use the
+[Device lab preview](#reserve-a-fresh-device). Its viewer is for people
+with Project administration access.
 
 Limits, refusal codes, the single-frame API and evidence live in the
 [Device reference](../reference/browser-and-devices.md#devices).
@@ -122,21 +123,37 @@ Only one person or Agent drives at a time. For a clean device between
 Projects, turn on **Device lab** under **Settings → Advanced → Feature
 previews** on a personal Station.
 
-1. In **Device → Device lab → Providers**, the operator allows **Local** or a
-   remote service. Allowing an integration saves no credentials.
+1. In **Device → Device lab → Providers**, the operator allows **Local**,
+   **USB phone** or a remote service. Allowing an integration saves no credentials.
 2. Under **Accounts**, choose the owner. A Project admin or owner can supply
    a Project key without an existing device share. The operator can also
    create an operator account or local pool, select a Project, and choose
-   **Share with**. Repeat for each Project.
+   **Share with**. Repeat for each Project. New remote accounts default to
+   the host OS keychain. If it is unavailable, unlock it or explicitly choose
+   **Private file on host**. For an idle file account,
+   choose **Move to keychain** to keep its grants and usage.
 3. In **Reservations**, pick a device and duration. Remote runs ask you to
    confirm which account pays. **Join queue** saves your place. Claim it
    within two minutes of availability. Waiting never starts a paid session.
 4. For local reservations, choose **View devices** and start the matching
    **Lab** device. The local helper must be enabled. The iOS model determines
    the runtime and hardware. Android uses an installed system image.
-5. Choose **Return device** when finished. Station deletes the disposable
+5. For an interactive provider or USB phone, select the Project and choose
+   **View screen**. Tap the picture to control the device. **Close screen**
+   stops viewing without returning the reservation or stopping charges.
+6. Choose **Return device** when finished. Station deletes the disposable
    copy and frees the slot after cleanup. Local copies also return after five
    idle minutes. A blocked slot needs **Retry cleanup**.
+
+For a dedicated USB test phone, install Appium on the Station host with the
+XCUITest (iOS) or UiAutomator2 (Android) driver. Run
+`appium --address 127.0.0.1 --port 4723` only while needed. For iOS, trust
+the Mac, enable Developer Mode and configure WebDriverAgent signing. For
+Android, enable USB debugging and approve the host. In **Accounts → USB
+phone**, the operator enters the iOS UDID from Xcode or the Android serial.
+Share only with trusted Projects. **Returning a phone ends the Appium
+session and keeps the phone's data.** Remove sensitive information before
+sharing. Use a local pool when Projects need isolation.
 
 Open **Usage** to check today's remaining minutes for each account or pool.
 Choose **This Station** as the operator to see which Projects requested them.
@@ -226,6 +243,14 @@ taps on the cover and on both bent halves. Rotation on the cover display and
 any Android foldable emulator have only fixture evidence.
 
 ## Screenshots, recordings and logs
+
+With [**Visual assistance**](visual-assistance.md) enabled, choose **Ask** on
+an interactive device view. **Share live view** lets you keep tapping and
+swiping while asking questions about recent pictures. **Pause** clears
+those pictures. Tap **You** beside the device name to hand control back
+to the Agent or **Agent** to take it back. Use **⋯ → Review a snapshot**
+to check a picture first.
+Start outside immersive mode on a full device display.
 
 - **Capture → Save screenshot** downloads a PNG.
 - **Capture → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the

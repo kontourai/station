@@ -49,8 +49,9 @@ reported in the snapshot.
 ## Turn Houston off
 
 Turning **Coordinator chat** off keeps which chat is your Houston, and turning
-it back on restores it. While it is off, that chat is an ordinary chat: Station
-records nothing for it, sends it no messages and gives it no Station tools. The
+it back on restores it. While it is off, the chat works like any other chat. Station stops
+recording coordinator wake items, sending wake messages and granting tools
+through the coordinator role. Pending wake messages are dropped. The
 app then shows no Houston controls; to remove your Houston, call
 [`DELETE /api/orchestration/coordinator`](../reference/api.md#a-persons-coordinator-session)
 as yourself, or turn the preview on, choose **Stop using as Houston**, and turn

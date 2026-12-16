@@ -32,6 +32,7 @@ import {
   pullRequestSemanticKey,
   workflowRunSemanticKey,
 } from '@kontourai/telltale';
+import { z } from 'zod';
 import {
   isAutomationAction,
   sourceGrantsRuleAction,
@@ -254,6 +255,10 @@ export function automationRevocationMessage(
       return `Stopped: GitHub automation Tasks were turned off, so ${rule} may not act.`;
     case 'project-unavailable':
       return `Stopped: the Project of ${rule} is no longer available.`;
+    case 'team-policy-unavailable':
+      return `Stopped: Station could not confirm the source grant for ${rule}. Check the automation policy before starting new work.`;
+    case 'team-access-changed':
+      return `Stopped: the owner or reviewer of ${rule} no longer has the assigned Project access. Check both memberships before starting new work.`;
     case 'steps-preview-disabled':
       return `Stopped: Automation steps were turned off, so ${rule} may not continue.`;
   }
@@ -384,6 +389,10 @@ export function automationStepsIntact(
   if (!intent.mandate)
     return intent.stepEngine === undefined && intent.sessionId === undefined;
   return (
+    intent.action.kind === 'dispatch-task' &&
+    intent.mandate.action.kind === 'dispatch-task' &&
+    canonical(intent.action.responsibility ?? null) ===
+      canonical(intent.mandate.action.responsibility ?? null) &&
     canonical(statedSteps(intent.mandate.action) ?? null) === canonical(stated)
   );
 }
@@ -439,10 +448,12 @@ export function automationStepMessage(
 export function automationMandate(
   intent: AutomationActionIntent,
   ruleName: string,
+  teamRun?: AutomationTaskMandate['teamRun'],
 ): AutomationTaskMandate {
   return {
     ruleId: intent.ruleId,
     ruleName,
+    ...(teamRun ? { teamRun } : {}),
     sourceId: intent.sourceId,
     episodeId: intent.episodeId,
     ...(intent.retry ? { retry: intent.retry } : {}),
@@ -842,8 +853,15 @@ function decodeStepProgress(
     typeof input === 'string' &&
     input.length > 0 &&
     input.length <= AUTOMATION_EXECUTION_LIMITS.maxStepIdLength;
+  const reviewer =
+    mandate?.action.kind === 'dispatch-task'
+      ? mandate.action.responsibility?.reviewer
+      : undefined;
   const principal = (input: unknown): input is string =>
-    typeof input === 'string' && input.length > 0 && input.length <= 256;
+    typeof input === 'string' &&
+    input.length > 0 &&
+    input.length <= 256 &&
+    (!reviewer || input === reviewer.principalId);
   const closed = (input: unknown, keys: readonly string[]) =>
     Boolean(input) &&
     typeof input === 'object' &&
@@ -956,6 +974,16 @@ function decodeStepProgress(
   };
 }
 
+const teamRunSchema = z
+  .object({
+    ownerName: z.string().min(1).max(400),
+    reviewerName: z.string().min(1).max(400),
+    maxStartsPerHour: z.number().int().positive(),
+    maxActivePerRule: z.number().int().positive(),
+    maxConcurrentActions: z.number().int().positive(),
+  })
+  .strict();
+
 function decodeMandate(
   input: unknown,
   intent: Record<string, unknown>,
@@ -979,6 +1007,7 @@ function decodeMandate(
           'retry',
           'policyFingerprint',
           'capturedAt',
+          'teamRun',
           'event',
           'action',
         ].includes(key),
@@ -994,6 +1023,8 @@ function decodeMandate(
     !/^[0-9a-f]{64}$/.test(m.policyFingerprint) ||
     !isoText(m.capturedAt) ||
     !isAutomationAction(m.action) ||
+    (m.action.kind === 'dispatch-task' && !!m.action.responsibility) !==
+      (m.teamRun !== undefined) ||
     (m.action.kind !== 'dispatch-task' &&
       m.action.kind !== 'isolated-repair') ||
     !isRecordValue(event) ||
@@ -1009,6 +1040,9 @@ function decodeMandate(
   return {
     ruleId: m.ruleId as string,
     ruleName: m.ruleName,
+    ...(m.teamRun !== undefined
+      ? { teamRun: teamRunSchema.parse(m.teamRun) }
+      : {}),
     sourceId: m.sourceId as string,
     episodeId: m.episodeId as string,
     ...(typeof m.retry === 'number' ? { retry: m.retry } : {}),

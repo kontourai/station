@@ -1,0 +1,11 @@
+{
+  "revision": "635caf1519e2e0d9f48c53e41adf926f06e36dde",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the extracted report handler against shard file identity, skipped groups, failure diagnostics and the representative local demo. The parser and receipt fields are unchanged. Four selector helpers now have module scope and retain all internal callers.","inputs":["scripts/run-changed-verification.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked the extracted report handler against shard file identity, skipped groups, failure diagnostics and the representative local demo. The parser and receipt fields are unchanged. Four selector helpers now have module scope and retain all internal callers.","inputs":["scripts/run-changed-verification.mjs"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"Checked the extracted report handler against shard file identity, skipped groups, failure diagnostics and the representative local demo. The parser and receipt fields are unchanged. Four selector helpers now have module scope and retain all internal callers.","inputs":["scripts/run-changed-verification.mjs"]}
+  ]
+}

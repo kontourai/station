@@ -1,0 +1,49 @@
+{
+  "revision": "e245c934641565fb949d96002f3dbcdaacaef344",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the published CLI pointer and targeting instructions against the new local server section. Existing setup, default selection and version lookup stay the same.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the enrollment step. Explicit scope on the new read-only CLI path retains approval and makes no proxy, public route or ingress changes.","inputs":["deploy/public-ingress/README.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the Session API reference used for managed chat. The added stdio link leaves orchestration routing and the historical rollout decision intact.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked CLI help changes against the skills decision. Only stations add and mcp-clients gained syntax. Skill dispatch and compatibility are unchanged.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Traced runCoreCommand and the CLI guide. Only the local serve action binds a dedicated pairing. Ordinary chat dispatch and distribution admission still follow the documented paths.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md","packages/cli/src/commands/core.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked StationDevices and its local setup disclosure. It presents CLI instructions under the existing device list authority. It does not approve requests, edit grants or change identity binding.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked CLI targeting and triage usage in the updated reference. The new saved profile option is opt-in. Triage evidence, consent and report handling are untouched.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Checked the new flag in the add and edit dispatcher. Only add with a new name and pairing accepts it. Saved profile schema, export and recovery remain unchanged.","inputs":["docs/design/connection-list-recovery.md","packages/cli/src/commands/profile-command.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings preview catalogue link and tool efficiency settings. Conversation MCP gets an independent preview without changing folding, discovery or provider behavior.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Reviewed the help diff against skill invocation and authoring. The two changed command entries leave skill verbs and delivery unchanged.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the device management claims against the new setup disclosure. Existing approval, passkey, scope and removal controls are still the authority for access changes.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked pairing approval and deployment examples. Explicit read-only pairing keeps the same matching number and operator approval flow. Existing host commands and default grants are unchanged.","inputs":["docs/guides/deployment.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the conversation-mcp consumer, lifecycle record and settings row against the default-off preview process. The preview checker found matching records. The existing warning about total preview count remains.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced the new local conversation entry to the CLI setup guide and paired stdio server. Verified the separate Session lease recipe still narrows tools and expires. Both paths remain local.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md","packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the registry addition against the UX plan. The default-off device setup adds no navigation route or change to existing preview defaults.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the device request and exchange with the existing API. The CLI opts into orchestration read with a distinct client ID and checks the issued scope. No HTTP route or schema changed.","inputs":["docs/reference/api.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked pairing scope, loopback profile and keyring selection, preview withdrawal, all twelve tool definitions, per-agent cursors and removal guidance. Focused MCP transport tests cover control requests against fixtures. Live Nightly reads used a local adapter for the older build.","inputs":["docs/reference/cli.md","packages/cli/src/commands/core.ts","packages/cli/src/commands/environment.ts","packages/cli/src/commands/mcp-clients.ts","packages/cli/src/help.ts","packages/cli/src/commands/conversation-mcp.ts","packages/cli/src/__tests__/conversation-mcp.test.ts","packages/cli/src/commands/profile-command.ts","src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked number approval, optional scope and client identity in the request and exchange. The dedicated CLI profile sends the same fresh identity to both steps and refuses unexpected access. Unscoped peers retain the historical default.","inputs":["docs/reference/connect.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the stdio cross-link and the separate lease implementation. The new action serves a paired client. It leaves the HTTP allowlist, operator proof, expiry and revocation routes intact.","inputs":["docs/reference/session-api.md","packages/cli/src/commands/mcp-clients.ts","packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Compared the integration guide decision table with the product boundary. The new row uses the existing Station CLI and SDK for conversation access and adds no dependency on sibling internals.","inputs":["docs/strategy/kontour-integration-surface.md","docs/guides/integrating-station.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the preview label, device setup location, optional control and withdrawal description against the registry, setup component and per-call preview guard. Focused tests exercised hidden setup, copying, scope reset and disabled tools.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/views/station/ConversationMcpSetup.tsx","packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Matched the new pairing flag and setup instructions to CLI help, profile registration and the stdio entry point. Checked the built CLI rejects a Station missing the preview. Published availability is version dependent.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/commands/core.ts","packages/cli/src/commands/environment.ts","packages/cli/src/help.ts","packages/cli/src/commands/conversation-mcp.ts"]}
+  ]
+}

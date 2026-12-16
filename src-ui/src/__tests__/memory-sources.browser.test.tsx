@@ -8,22 +8,36 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     import {createRoot} from 'react-dom/client';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
-    import {KnowledgeSearchPanel} from './src-ui/src/views/KnowledgeSearchPanel';
+    import {KnowledgeSearchPanel,useKnowledgeSources} from './src-ui/src/views/KnowledgeSearchPanel';
+    import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+    import {ContextInjectionDisclosure} from './src-ui/src/components/chat/ContextInjectionDisclosure';
+    import './src-ui/src/views/KnowledgeConnectionView.css';
     import {StandingAgentInspector} from './src-ui/src/views/standing-agents/StandingAgentInspector';
     import './src-ui/src/views/standing-agents/standing-agents.css';
     import './src-ui/src/views/editor-layout.css';
     import './src-ui/src/components/editor-controls.css';
     const scope = {apiBase:location.origin,authorityKey:'owner',isCurrent:()=>true};
+    function SearchPanel() {
+      return <KnowledgeSearchPanel sources={useKnowledgeSources(scope)} indexReady />;
+    }
     setClientCredentialResolver(()=>({origin:scope.apiBase,requestAuthority:scope}));
     const agent={id:'morning',name:'Morning brief',agentSlug:'station',host:{kind:'local'},
       instructions:'Summarize overnight changes.',memory:[],home:{started:false},channels:[]};
+    const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+    window.refresh = () => client.invalidateQueries();
     window.mount = () => createRoot(document.getElementById('root')).render(
-      <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
+      <QueryClientProvider client={client}>
         <main className="page page--full">
-          <div style={{maxWidth:840}}><KnowledgeSearchPanel authority={scope} indexReady /></div>
-          <div style={{maxWidth:350}}>
+          <div style={{maxWidth:840}}><NavigationProvider><SearchPanel /></NavigationProvider></div>
+          <div id="agent" style={{maxWidth:350}}>
             <StandingAgentInspector scope={scope} agent={agent} peers={[]} onDirty={()=>{}} onDelete={()=>{}} />
           </div>
+          <div style={{maxWidth:350}}><NavigationProvider>
+            <ContextInjectionDisclosure contextInjection={{
+              memoryBrief:{entries:2,approxTokens:32},
+              knowledge:{sources:['guide.md'],chunkCount:1,omittedSources:0,approxTokens:46},
+            }}/>
+          </NavigationProvider></div>
         </main>
       </QueryClientProvider>);
   `);
@@ -46,10 +60,21 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
               storeRoot: '/atlas',
               createdAt: '2026-01-01T00:00:00Z',
             },
+            {
+              id: 'root:personal',
+              scope: { kind: 'personal' },
+              registrationId: 'personal-revision',
+              displayName: 'Personal',
+              adapterId: 'kit-default-store',
+              storeRoot: '/notes',
+              createdAt: '2026-01-01T00:00:00Z',
+            },
           ],
         },
       }),
     );
+    const excerpt =
+      'Review prerequisites before a release. Verify approvals, the recovery plan and rollback ticket ATLAS-1187 before release.';
     await page.route('**/api/knowledge/index/search', (route) =>
       route.fulfill({
         json: {
@@ -60,18 +85,152 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
               rootId,
               recordId: 'rollback-steps',
               title: 'Deployment checklist',
-              excerpt: 'Check rollback ticket ATLAS-1187 before release.',
+              excerpt,
             },
           ],
         },
       }),
     );
+    await page.route(
+      '**/api/knowledge/roots',
+      (route) => route.fulfill({ json: { success: true, data: [] } }),
+      { times: 1 },
+    );
     await page.evaluate(() => (window as unknown as { mount(): void }).mount());
-    const add = page.getByRole('button', { name: 'Add note' });
+    const setup = page.getByRole('link', { name: 'Connect a source' });
+    const heading = page.getByRole('heading', { name: 'Search sources' });
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await setup.click({ trial: true });
+      const title = (await heading.boundingBox())!;
+      const link = (await setup.boundingBox())!;
+      expect(link.x).toBeGreaterThan(title.x + title.width);
+      expect(
+        Math.abs(link.y + link.height / 2 - title.y - title.height / 2),
+      ).toBeLessThan(2);
+      expect(link.x + link.width).toBeLessThanOrEqual(width);
+      if (width <= 390) expect(link.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.evaluate(() =>
+      (window as unknown as { refresh(): Promise<void> }).refresh(),
+    );
+    await setup.waitFor({ state: 'hidden' });
+    const add = page
+      .locator('#agent')
+      .getByRole('button', { name: 'Add note' });
     const search = page.getByRole('searchbox');
+    const personalAdd = page
+      .getByRole('region', { name: 'Search sources' })
+      .getByRole('button', { name: 'Add note' });
+    const picker = page.getByLabel('Knowledge source');
+    const methodPicker = page.getByLabel('Search method');
+    expect(await picker.locator('option:checked').textContent()).toBe(
+      'All sources (2)',
+    );
+    expect(await methodPicker.inputValue()).toBe('local');
+    for (const width of [320, 390, 550, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const scale of ['0.9', '1.25', '1']) {
+        await page.evaluate((scale) => {
+          document.documentElement.dataset.density =
+            scale === '1' ? 'comfortable' : 'compact';
+          document.documentElement.style.setProperty('--st-font-scale', scale);
+        }, scale);
+        await personalAdd.click({ trial: true });
+        const action = (await personalAdd.boundingBox())!;
+        expect(action.y).toBe((await search.boundingBox())!.y);
+        expect(action.height).toBeGreaterThanOrEqual(44);
+        expect(action.x + action.width).toBeLessThanOrEqual(width);
+        expect((await picker.boundingBox())!.y).toBe(
+          (await methodPicker.boundingBox())!.y,
+        );
+        if (width <= 390) {
+          expect(
+            await search.evaluate((el) =>
+              parseFloat(getComputedStyle(el).fontSize),
+            ),
+          ).toBeGreaterThanOrEqual(16);
+        }
+        const available = await picker.evaluate((el) => {
+          const style = getComputedStyle(el);
+          const canvas = document.createElement('canvas').getContext('2d')!;
+          canvas.font = style.font;
+          return (
+            el.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight) -
+            canvas.measureText(
+              (el as HTMLSelectElement).selectedOptions[0].text,
+            ).width
+          );
+        });
+        expect(
+          available,
+          `source label at ${width}px × ${scale}`,
+        ).toBeGreaterThanOrEqual(0);
+      }
+    }
+    await picker.selectOption({ label: 'Personal' });
+    await methodPicker.selectOption('hybrid');
+    await page.getByText('Your query goes to the search model.').waitFor();
+    await picker.selectOption({
+      label: 'atlas · Release notes and rollout checklists',
+    });
+    await personalAdd.waitFor({ state: 'hidden' });
+    await picker.selectOption({ label: 'All sources (2)' });
+    expect(await methodPicker.inputValue()).toBe('local');
     await search.fill('atlas-1187');
+    const submitted = page.waitForRequest('**/api/knowledge/index/search');
     await search.press('Enter');
-    await page.getByText('Deployment checklist').click();
+    expect((await submitted).postDataJSON()).toEqual({
+      query: 'atlas-1187',
+      rootIds: [rootId, 'root:personal'],
+      localRegistrationId: ['project-revision', 'personal-revision'],
+      topK: 10,
+    });
+    const result = page
+      .locator('summary')
+      .filter({ hasText: 'Deployment checklist' });
+    await result.waitFor();
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const preview = result.locator('p');
+      expect(await preview.getByText(/Review prerequisites/).isVisible()).toBe(
+        false,
+      );
+      const line = (await preview.boundingBox())!;
+      const match = (await preview.locator('mark').boundingBox())!;
+      expect(match.x + match.width).toBeLessThanOrEqual(line.x + line.width);
+      expect(line.height).toBeLessThan(match.height * 2);
+      expect(line.x + line.width).toBeLessThanOrEqual(width);
+    }
+    const context = page.getByRole('button', {
+      name: /Added context · 2 items.*Private memory.*Project sources/,
+    });
+    await page.setViewportSize({ width: 320, height: 1100 });
+    await context.press('Enter');
+    const controls = page.getByRole('group', { name: 'Context controls' });
+    for (const name of ['Manage memories', 'Search sources']) {
+      const link = controls.getByRole('button', { name });
+      await link.click({ trial: true });
+      const box = (await link.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    await context.press('Space');
+    expect(await controls.count()).toBe(0);
+    await page.setViewportSize({ width: 390, height: 1100 });
+    await page.screenshot({
+      path: resolve('.surface/memory-sources/compact-390.png'),
+    });
+    await result.press('Enter');
+    expect(await result.getByText(/Review prerequisites/).isVisible()).toBe(
+      true,
+    );
+    expect(await result.locator('p').textContent()).toBe(excerpt);
+    expect(await page.locator('summary').textContent()).toContain(
+      'atlas · Release notes and rollout checklists',
+    );
     const sourceIds = page.getByRole('button', { name: 'Source IDs' });
     expect(await page.getByText('rollback-steps').count()).toBe(0);
     await sourceIds.click();
@@ -103,16 +262,15 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
         ).toBeLessThan(2);
         const method = (await page.getByLabel('Search method').boundingBox())!;
         const input = (await search.boundingBox())!;
-        expect(method.y).toBe(input.y);
-        expect((await page.locator('summary').boundingBox())!.x).toBe(
-          (await page.getByLabel('Knowledge source').boundingBox())!.x,
-        );
-        if (width === 1440)
-          expect(
-            (await page.getByLabel('Knowledge source').boundingBox())!.y,
-          ).toBe(input.y);
+        const source = (await page
+          .getByLabel('Knowledge source')
+          .boundingBox())!;
+        expect(method.y).toBe(source.y);
+        expect((await page.locator('summary').boundingBox())!.x).toBe(source.x);
+        if (width === 1440) expect(source.y).toBe(input.y);
         for (const item of [
           add,
+          personalAdd,
           note,
           page.getByRole('button', { name: 'Remove memory note 1' }),
           search,

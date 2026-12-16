@@ -29,16 +29,32 @@ function sourceFor(
       }
     | undefined,
 ) {
-  const readUsageReceipts = vi.fn((_station, _authority, input) =>
-    input.pageSize === 500 ? page : page,
-  );
+  const readUsageReceipts = vi.fn(() => page);
   return {
-    source: new LocalUsageReceiptSource('local', { readUsageReceipts } as any),
+    source: new LocalUsageReceiptSource('local', { readUsageReceipts }),
     readUsageReceipts,
   };
 }
 
 describe('LocalUsageReceiptSource (station#4135)', () => {
+  test('an aggregate-only read scans once and preserves evidence without returning a drilldown page', async () => {
+    const { source, readUsageReceipts } = sourceFor({ receipts: [receipt] });
+    const result = await source.read(
+      { ...request, drilldown: false },
+      authority,
+      new AbortController().signal,
+    );
+    expect(readUsageReceipts).toHaveBeenCalledTimes(1);
+    expect(readUsageReceipts).toHaveBeenCalledWith(
+      'local',
+      authority,
+      expect.objectContaining({ aggregate: true }),
+    );
+    expect(result.receipts).toEqual([]);
+    expect(result.aggregateReceipts).toEqual([receipt]);
+    expect(result.coverage.state).toBe('complete');
+  });
+
   test.each([
     ['complete', { stationId: 'local', state: 'complete', window: request }],
     [
