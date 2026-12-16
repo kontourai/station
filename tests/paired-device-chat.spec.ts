@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Locator } from '@playwright/test';
 import {
   ensureChatDockOpen,
   waitForSeededAgent,
@@ -91,6 +91,32 @@ async function setConnectionsEnabled(
     );
     expect(response.ok()).toBe(true);
   }
+}
+
+async function expectSettledAnswer(transcript: Locator, text: string) {
+  const answer = transcript.getByText(text, { exact: true });
+  await expect(answer).toBeVisible();
+  await expect(transcript.locator('.streaming-message')).toHaveCount(0);
+  await expect(
+    transcript.page().locator('[data-chat-status-pill]'),
+  ).toHaveCount(0);
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  return answer;
+}
+
+async function expectDraftBelowAnswer(
+  answer: Locator,
+  composer: Locator,
+  draft: string,
+) {
+  await expect(composer).toHaveValue(draft);
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  await expect(composer).toBeInViewport({ ratio: 1 });
+  const bottom = await answer.evaluate(
+    (el) => el.getBoundingClientRect().bottom,
+  );
+  const top = await composer.evaluate((el) => el.getBoundingClientRect().top);
+  expect(bottom).toBeLessThanOrEqual(top);
 }
 
 test.describe('Paired-device chat round trip', () => {
@@ -511,43 +537,30 @@ test.describe('Paired-device chat round trip', () => {
             const answer = 'The second turn reaches both paired devices.';
             streams[2].text(answer);
             streams[2].finish();
-            for (const transcript of [peerTranscript, hostTranscript]) {
-              await expect(transcript).toContainText(answer);
-              await expect(
-                transcript.locator('.streaming-message'),
-              ).toHaveCount(0);
-              await expect(
-                transcript.page().locator('[data-chat-status-pill]'),
-              ).toHaveCount(0);
-              await expect(
-                transcript.getByText(answer, { exact: true }),
-              ).toBeInViewport({ ratio: 1 });
-            }
+            await expectSettledAnswer(hostTranscript, answer);
+            const phoneAnswer = await expectSettledAnswer(
+              peerTranscript,
+              answer,
+            );
             const phoneComposer = peer.getByRole('textbox', {
               name: 'Message',
               exact: true,
             });
-            const phoneAnswer = peerTranscript.getByText(answer, {
-              exact: true,
-            });
             const draftAfterReconnect = 'Verify access after revocation.';
-            for (const height of [430, 844]) {
-              await peer.setViewportSize({ width: 390, height });
-              if (height === 430) {
-                await phoneComposer.click();
-                await phoneComposer.fill(draftAfterReconnect);
-              }
-              await expect(phoneComposer).toHaveValue(draftAfterReconnect);
-              await expect(phoneAnswer).toBeInViewport({ ratio: 1 });
-              await expect(phoneComposer).toBeInViewport({ ratio: 1 });
-              const bottom = await phoneAnswer.evaluate(
-                (el) => el.getBoundingClientRect().bottom,
-              );
-              const top = await phoneComposer.evaluate(
-                (el) => el.getBoundingClientRect().top,
-              );
-              expect(bottom).toBeLessThanOrEqual(top);
-            }
+            await peer.setViewportSize({ width: 390, height: 430 });
+            await phoneComposer.click();
+            await phoneComposer.fill(draftAfterReconnect);
+            await expectDraftBelowAnswer(
+              phoneAnswer,
+              phoneComposer,
+              draftAfterReconnect,
+            );
+            await peer.setViewportSize({ width: 390, height: 844 });
+            await expectDraftBelowAnswer(
+              phoneAnswer,
+              phoneComposer,
+              draftAfterReconnect,
+            );
             await expect(phoneComposer).toBeEnabled();
             await expect(
               peer.getByText('Session record missing.', { exact: true }),
