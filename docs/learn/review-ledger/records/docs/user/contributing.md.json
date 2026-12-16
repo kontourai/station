@@ -3,13 +3,33 @@
 
   "kind": "policy",
 
-  "state": "classified",
+  "state": "source-reviewed",
 
-  "summary": "Contributor, review, disclosure, or verification instructions; retained as normative guidance.",
+  "summary": "Public contribution routes, safe reporting, agent disclosure and reporter handoff.",
 
-  "limits": "Instructions are not a receipt that the described workflow, hosted enforcement, physical-device journey, or store action was executed.",
+  "limits": "Source verification does not establish external-fork execution or the behavior of a live issue thread.",
 
-  "sources": [],
+  "sources": [
+    "CONTRIBUTING.md",
 
-  "checks": []
+    ".github/ISSUE_TEMPLATE/config.yml",
+
+    ".github/ISSUE_TEMPLATE/bug-report.yml",
+
+    ".github/ISSUE_TEMPLATE/feature-request.yml",
+
+    ".github/ISSUE_TEMPLATE/docs-issue.yml",
+
+    ".github/workflows/issue-lifecycle.yml",
+
+    "scripts/issue-lifecycle-reducer.mjs",
+
+    "scripts/__tests__/issue-lifecycle-reducer.test.ts",
+
+    "scripts/__tests__/issue-lifecycle-workflow.test.ts"
+  ],
+
+  "checks": [
+    "Compared issue links and field guidance to the bug, feature and documentation forms. Matched agent disclosure to CONTRIBUTING and verified handoff label transitions with the reducer and workflow tests."
+  ]
 }

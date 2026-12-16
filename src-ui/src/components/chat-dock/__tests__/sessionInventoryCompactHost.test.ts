@@ -36,7 +36,7 @@ vi.mock('../useSessionInventoryLive', () => ({
   sessionInventoryLiveItems: () => [],
 }));
 
-import { SplitPaneCompanion } from '../../SplitPaneLayout';
+import { SplitPaneCompanion } from '../../SplitPaneCompanion';
 import { SessionInventoryCompact } from '../SessionInventoryCompact';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

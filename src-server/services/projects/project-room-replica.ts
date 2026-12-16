@@ -144,7 +144,7 @@ function machineIdentity() {
   machine = hash('sha256', value);
   return machine;
 }
-function binding(db: DatabaseSync) {
+export function roomDatabaseBinding(db: DatabaseSync) {
   try {
     const path = db.location();
     if (!path) unavailable();
@@ -423,7 +423,7 @@ export abstract class ProjectRoomReplicas {
       .get(key(scope));
     if (!row) return;
     if (
-      row.binding !== binding(this.db) ||
+      row.binding !== roomDatabaseBinding(this.db) ||
       typeof row.transfer !== 'string' ||
       typeof row.digest !== 'string' ||
       !/^[0-9a-f]{64}$/.test(row.digest)
@@ -470,7 +470,13 @@ export abstract class ProjectRoomReplicas {
         if (snapshot(this.db, scope, transfer).digest !== digest) conflict();
         this.db
           .prepare('INSERT INTO project_room_replicas VALUES (?,?,?,?,?,NULL)')
-          .run(key(scope), role, transfer, digest, binding(this.db));
+          .run(
+            key(scope),
+            role,
+            transfer,
+            digest,
+            roomDatabaseBinding(this.db),
+          );
       }
       assertSynchronousCurrent(current);
     });
@@ -561,7 +567,7 @@ export abstract class ProjectRoomReplicas {
       this.db
         .prepare(`INSERT INTO project_room_replicas VALUES (?,'staged',?,?,?,?)
         ON CONFLICT(scope_key) DO UPDATE SET digest=excluded.digest,data=excluded.data`)
-        .run(key(scope), transfer, digest, binding(this.db), data);
+        .run(key(scope), transfer, digest, roomDatabaseBinding(this.db), data);
       assertSynchronousCurrent(current);
     });
   }
@@ -677,7 +683,7 @@ export abstract class ProjectRoomReplicas {
     } else if (
       row &&
       row.role !== null &&
-      (row.role !== 'active' || row.binding !== binding(this.db))
+      (row.role !== 'active' || row.binding !== roomDatabaseBinding(this.db))
     )
       unavailable();
   }

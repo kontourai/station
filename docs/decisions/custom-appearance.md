@@ -325,6 +325,14 @@ library operations select the live preview choice inside the storage mutation
 lock. Existing reads and turn-off remain available, and already accepted
 appearances continue rendering after the preview is disabled.
 
+The optional `visual.landscape` stores only the strength of the bundled river
+valley, from 0.05 to 1. It excludes `visual.background`. The client supplies
+the artwork and derives its colors from the active theme. No user SVG or
+remote image reference enters the document. The visual sheet enables the
+workspace layer, so a decision suspends it synchronously. Older parsers
+reject this field. To exchange a theme with an older Station, choose Plain
+or an embedded image before exporting.
+
 Images are PNG/JPEG/WebP base64 data with bounded file bytes, signatures,
 structural headers and dimensions; they are not decompressed by the contract
 parser. A browser decode can still reject malformed compressed pixels. A

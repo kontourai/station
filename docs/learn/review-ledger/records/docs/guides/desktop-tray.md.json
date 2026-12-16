@@ -148,7 +148,11 @@
 
     "src-ui/src/lib/local-management-destination.ts",
 
-    "packages/cli/src/commands/service-updates.ts"
+    "packages/cli/src/commands/service-updates.ts",
+
+    "src-ui/src/platform/native/__tests__/tray-navigation-replay.test.ts",
+
+    "src-ui/src/lib/__tests__/trayNavigation.test.ts"
   ],
 
   "checks": [

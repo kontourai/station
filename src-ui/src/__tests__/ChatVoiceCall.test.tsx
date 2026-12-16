@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ChatVoiceCall from '../components/voice/ChatVoiceCall';
+import { useSTT } from '../hooks/useSTT';
 import { useTTS } from '../hooks/useTTS';
 import type { ChatMessage } from '../types';
 
@@ -249,6 +250,31 @@ test('hardware and keyboard controls belong only to the active call', () => {
     if (original) Object.defineProperty(navigator, 'mediaSession', original);
     else Reflect.deleteProperty(navigator, 'mediaSession');
   }
+});
+
+test('a call waits for a pending draft and keeps its own microphone between turns', () => {
+  const draft = renderHook(() => useSTT());
+  const startDraft = draft.result.current.startListening;
+  act(() => startDraft());
+  act(() => {
+    speech.input.state = 'transcribing';
+    speech.emit();
+  });
+  render(page());
+  fireEvent.click(button('Talk'));
+  expect(button('Start call')).toHaveProperty('disabled', true);
+  finish('private draft');
+  expect(draft.result.current.transcript).toBe('private draft');
+  expect(screen.queryByText('private draft')).toBeNull();
+
+  fireEvent.click(button('Start call'));
+  finish('review these words');
+  expect(screen.getByText('review these words')).toBeTruthy();
+  act(() => startDraft());
+  expect(speech.input.state).toBe('idle');
+  fireEvent.click(button('End call'));
+  act(() => startDraft());
+  expect(draft.result.current.state).toBe('listening');
 });
 
 test('another composer cannot play or cancel audio during an automatic call', async () => {

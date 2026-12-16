@@ -159,6 +159,65 @@ test('sharing a folder names the audience and requires a new check after switchi
   expect(screen.queryByText(/You can add documents/)).toBeNull();
 });
 
+test('a rejected folder share keeps the draft and requires a fresh folder check', async () => {
+  state.validate
+    .mockResolvedValueOnce({ ok: true, folderIdentity: 'original' })
+    .mockResolvedValueOnce({ ok: true, folderIdentity: 'replacement' });
+  state.create
+    .mockRejectedValueOnce(
+      Object.assign(new Error('Folder changed.'), {
+        status: 409,
+        stationEnvelope: true,
+      }),
+    )
+    .mockResolvedValueOnce({
+      ...root,
+      adapterId: 'markdown-folder',
+      displayName: 'Team notes',
+    });
+  render(
+    <ProjectKnowledgeSources
+      slug="acme"
+      projectId="project-acme"
+      authority={authority}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Store format'), {
+    target: { value: 'markdown-folder' },
+  });
+  const path = screen.getByLabelText('Path on the Station host');
+  const name = screen.getByLabelText('Source name (optional)');
+  fireEvent.change(path, { target: { value: '/host/notes' } });
+  fireEvent.change(name, { target: { value: 'Team notes' } });
+  const check = screen.getByRole('button', { name: 'Check source' });
+  const share = screen.getByRole('button', { name: 'Share folder' });
+  fireEvent.click(check);
+  await screen.findByText(/Folder checked/);
+  fireEvent.click(share);
+  await screen.findByText('Check the folder again before sharing.');
+  expect(state.create).toHaveBeenCalledWith(
+    expect.objectContaining({ expectedFolderIdentity: 'original' }),
+  );
+  expect(share).toHaveProperty('disabled', true);
+  expect(screen.queryByText(/Folder checked/)).toBeNull();
+  expect(path).toHaveProperty('value', '/host/notes');
+  expect(name).toHaveProperty('value', 'Team notes');
+  fireEvent.click(share);
+  expect(state.create).toHaveBeenCalledTimes(1);
+  fireEvent.click(check);
+  await screen.findByText(/Folder checked/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.click(share);
+  await screen.findByText('Connected Team notes for read-only search.');
+  expect(state.create).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      expectedFolderIdentity: 'replacement',
+      storeRoot: '/host/notes',
+      displayName: 'Team notes',
+    }),
+  );
+});
+
 test('disconnect confirmation submits the observed root and explains retained files', async () => {
   render(
     <ProjectKnowledgeSources

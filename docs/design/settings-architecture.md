@@ -139,20 +139,21 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Answer width** offers Comfortable, Wide (default)
-and Full width. It changes assistant answers only; phone answers use the
-available width. The shared device-setting key `chatAnswerWidth` supplies the
-legacy/default value and participates in account preferences.
+**Appearance → Display → Answer width** offers Narrow, Wide (default)
+and Full. Narrow retains the stored value `comfortable`. This preference
+changes assistant answers only. Phone answers use the available width.
+The shared device-setting key `chatAnswerWidth` supplies the legacy/default
+value and participates in account preferences.
 
-**Appearance → Display** offers Density (Comfortable, the 13px
-default, or Compact, a 12.5px body with the 12px meta size and tighter control
-spacing) and Motion (System, the default,
-or Reduced). The device-setting keys `density` and `motion` are account
+**Display** also offers Mode, Density (Comfortable by default or Compact
+for smaller text and tighter spacing) and Motion (System by default or
+Reduced). The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
-and Code font. Unlike Density, the device-setting keys `textSize`,
+and Code font. Settings → Appearance offers the same Text size control
+directly, including in search results. Unlike Density, the device-setting keys `textSize`,
 `interfaceFont` and `codeFont` have `scope: 'device'`: they are not account
 preferences, are never written to a Station, and are read at first paint from
 the device envelope itself rather than the appearance cache. A font installed

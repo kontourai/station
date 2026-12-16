@@ -471,21 +471,6 @@ export function museBackgroundTaskRowId(taskId: string): string {
 }
 
 /**
- * Splits a stdout chunk into complete lines plus the trailing partial line to
- * carry into the next chunk. `muse exec --json` writes one JSON object per
- * line, but a chunk boundary can land mid-object.
- */
-export function splitMuseLines(
-  buffered: string,
-  chunk: string,
-): { lines: string[]; remainder: string } {
-  const combined = buffered + chunk;
-  const parts = combined.split('\n');
-  const remainder = parts.pop() ?? '';
-  return { lines: parts, remainder };
-}
-
-/**
  * Argv for one turn. The prompt is positional and always last, and is always
  * preceded by the `--` end-of-options separator.
  *

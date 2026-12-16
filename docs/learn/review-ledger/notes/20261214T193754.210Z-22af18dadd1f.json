@@ -1,0 +1,7 @@
+{
+  "revision": "5a8f878273dcece714ad3026820c99048a82bb02",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked that the host fixture still creates a real home-transfer offer and approved exchange. Its exported type names only the device ID and credential used by the tests. Pairing behavior and the documented protocol are unchanged.","inputs":["src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts"]}
+  ]
+}

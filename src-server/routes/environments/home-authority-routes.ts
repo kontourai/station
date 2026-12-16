@@ -14,6 +14,7 @@ import { createPersonalRuntimeRequestGuard } from '../../runtime/bootstrap/runti
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { currentHomeTransferDevice } from '../../security/home-transfer-request.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   createHomeTransferRoomBindingService,
@@ -606,7 +607,7 @@ export function createHomeAuthorityRoutes(
     return c.json(result, status(result));
   });
   const drive =
-    (action: 'advance' | 'replicate'): Handler =>
+    (action: 'advance' | 'replicate' | 'activate'): Handler =>
     async (c) => {
       c.header('Cache-Control', 'no-store');
       const input = await body(c.req.raw, []);
@@ -618,8 +619,14 @@ export function createHomeAuthorityRoutes(
           enabled: () => true,
           disabled: () => false,
         }) === true;
-      if (action === 'replicate' && !enabled())
-        return c.json({ kind: 'not-found' }, 404);
+      if (action !== 'advance' && !enabled())
+        return c.json(
+          new FeaturePreviewDisabledError(
+            'station-fleet-dashboard',
+            'Station Fleet',
+          ).refusal,
+          404,
+        );
       const result = await decision<HomeTransferDecisionAdvanceObservation>(
         c.req.raw,
         async (_authority, principal, database, controllerEnvironmentId) => {
@@ -636,7 +643,8 @@ export function createHomeAuthorityRoutes(
           const advanced = await coordinator.advance(
             principal,
             c.req.param('operationId')!,
-            action === 'replicate' ? enabled : undefined,
+            action !== 'advance' ? enabled : undefined,
+            action === 'activate' ? 'activation' : undefined,
           );
           if (
             advanced.kind !== 'pending' &&
@@ -655,6 +663,7 @@ export function createHomeAuthorityRoutes(
           const common = {
             schemaVersion: 'station.home-transfer-decision-advance/v1' as const,
             decision: projected.value,
+
             executionAuthorityTransferred: false as const,
             executionResumeAvailable: false as const,
           };
@@ -663,7 +672,13 @@ export function createHomeAuthorityRoutes(
             value:
               advanced.kind === 'pending'
                 ? { ...common, outcome: 'pending', reason: advanced.reason }
-                : { ...common, outcome: 'decision-committed' },
+                : {
+                    ...common,
+                    outcome: 'decision-committed',
+                    ...(action === 'activate'
+                      ? { roomActivated: true as const }
+                      : {}),
+                  },
           };
         },
       );
@@ -676,5 +691,6 @@ export function createHomeAuthorityRoutes(
     };
   app.post('/transfers/:operationId/advance', drive('advance'));
   app.post('/transfers/:operationId/replicate', drive('replicate'));
+  app.post('/transfers/:operationId/activate', drive('activate'));
   return app;
 }

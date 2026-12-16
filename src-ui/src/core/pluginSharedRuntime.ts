@@ -46,12 +46,16 @@ import * as jsxRuntime from 'react/jsx-runtime';
 
 type SharedModules = Record<string, unknown>;
 
-function sharedModules(): SharedModules {
-  const globalScope = window as unknown as {
+declare global {
+  interface Window {
     __station_ai_shared?: SharedModules;
-  };
-  globalScope.__station_ai_shared ??= {};
-  return globalScope.__station_ai_shared;
+    __station_ai_shared_ready?: () => Promise<void>;
+  }
+}
+
+function sharedModules(): SharedModules {
+  window.__station_ai_shared ??= {};
+  return window.__station_ai_shared;
 }
 
 /** Publish the always-bundled shared modules. Safe to call more than once. */
@@ -63,23 +67,14 @@ export function installPluginSharedRuntime(): void {
   shared['@tanstack/react-query'] = ReactQuery;
   shared.debug = Object.assign(debug, { default: debug, __esModule: true });
 
-  const globalScope = window as unknown as {
-    __station_ai_plugins?: Record<string, unknown>;
-    __station_ai_shared_ready?: () => Promise<void>;
-  };
-  globalScope.__station_ai_plugins ??= {};
+  window.__station_ai_plugins ??= {};
   // Published synchronously so a page-level caller has something to await even
   // on a Station with no plugins installed, where nothing else would ever
   // trigger the on-demand load.
-  globalScope.__station_ai_shared_ready ??= () =>
-    ensurePluginSharedRuntimeReady();
+  window.__station_ai_shared_ready ??= () => ensurePluginSharedRuntimeReady();
 }
 
 let onDemandModules: Promise<void> | null = null;
-
-/** Keep the React-free SDK client out of the entry chunk until a plugin needs it. */
-export const loadStationSdkClient = () =>
-  import('@kontourai/station-sdk/client');
 
 /**
  * Resolve the shared modules first paint does not need (the SDK barrel and
@@ -94,7 +89,7 @@ export function ensurePluginSharedRuntimeReady(): Promise<void> {
         import('@kontourai/station-sdk'),
         import('../components/modals/UserDetailModal'),
         import('@kontourai/station-sdk/agent'),
-        loadStationSdkClient(),
+        import('@kontourai/station-sdk/client'),
         import('@kontourai/station-sdk/voice'),
         import('zod/v3'),
         import('dompurify'),

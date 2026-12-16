@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import { isSafeCheckpointRefSegment } from '@kontourai/station-shared/checkpoints';
+import { checkpointThreadSegment } from '@kontourai/station-shared/checkpoints';
 import { errorMessage } from '../../utils/error-message.js';
 import { expandTilde } from '../../utils/paths.js';
 import { isDeferredRetriableTurnError } from '../orchestration/session-lifecycle-service.js';
@@ -142,7 +142,7 @@ export class TurnCheckpointCaptureCoordinator {
       return;
     }
 
-    if (!isSafeCheckpointRefSegment(threadId)) {
+    if (!checkpointThreadSegment(threadId)) {
       this.safeRecord(threadId, turnId, phase, () =>
         withPhase(phase, {
           status: 'skipped',

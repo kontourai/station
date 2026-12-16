@@ -196,12 +196,7 @@ export function classifyMarkdownLink(
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
     const match = PULL_REQUEST_PATH.exec(url.pathname);
     if (match) {
-      const [, owner, repository, ref] = match as unknown as [
-        string,
-        string,
-        string,
-        string,
-      ];
+      const [, owner, repository, ref] = match;
       return {
         kind: 'pull-request',
         key: { host: url.host, owner, repository, ref },
@@ -210,13 +205,7 @@ export function classifyMarkdownLink(
     }
     const file = REPO_FILE_PATH.exec(url.pathname);
     if (file) {
-      const [, owner, repository, ref, encodedPath] = file as unknown as [
-        string,
-        string,
-        string,
-        string,
-        string,
-      ];
+      const [, owner, repository, ref, encodedPath] = file;
       let path: string;
       let refPath: string;
       try {

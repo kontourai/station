@@ -60,6 +60,18 @@ overrides:
   # This CLI release uses npm-check-updates. Its unused update-notifier
   # declaration is the only path to got 9.
   '@voltagent/cli@0.1.21>update-notifier': '-'
+  # Both core releases and the CLI use uuid.v4() with no arguments.
+  '@voltagent/cli@0.1.21>uuid': 11.1.1
+  '@voltagent/core@2.10.0 || 2.11.0>uuid': 11.1.1
+  # 0.219 uses patched core 2.8.0 and still takes a positional log exporter.
+  # Upgrade the OTLP family together so its internal exact pins stay intact.
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/api-logs': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/exporter-logs-otlp-http': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/exporter-trace-otlp-http': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/otlp-transformer': 0.219.0
+  '@voltagent/core@2.10.0 || 2.11.0>@opentelemetry/sdk-logs': 0.219.0
+  '@voltagent/logger@2.0.2>@opentelemetry/api-logs': 0.219.0
+  '@voltagent/logger@2.0.2>@opentelemetry/sdk-logs': 0.219.0
   # @github/copilot-sdk pins koffi 3.3.6 for its experimental in-process
   # transport, which Station never uses (copilot-sdk-port.ts). Share the one
   # reviewed koffi (config/dependency-lifecycle-allowlist.json) instead of

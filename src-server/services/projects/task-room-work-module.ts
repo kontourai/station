@@ -23,6 +23,7 @@ import type { ReceiverExecutionEffectAdmission } from '../orchestration/session-
 import { validTaskRoomContext } from './task-room-context.js';
 import {
   advanceSharedTurn,
+  type RetainedSharedTurn,
   type SharedAdvanceOutcome,
   type SharedAdvanceRequest,
   type SharedTransition,
@@ -486,6 +487,20 @@ export class TaskRoomWorkModule {
       { kind: 'denied', reason: 'access' },
       { kind: 'unconfirmed' },
     );
+  }
+
+  /** Serialize the review commit with reservation and publication of newer turns. */
+  async withSharedPublications<B extends SharedReservationBinding, T>(
+    validBinding: SharedReservationRequest<B>['validBinding'],
+    commit: (turns: readonly RetainedSharedTurn<B>[]) => T,
+  ) {
+    const release = await acquireFileMutationLockAsync(`${this.file}.mutation`);
+    try {
+      const turns = this.readSharedTurns(validBinding);
+      if (turns) return commit(turns);
+    } finally {
+      await release();
+    }
   }
 
   private async changeShared<T>(

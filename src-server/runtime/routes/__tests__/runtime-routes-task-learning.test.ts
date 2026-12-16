@@ -564,7 +564,11 @@ describe("a done Task's lessons are promoted by a person, never by an agent", ()
     });
     const view = await e.learning(taskId);
     expect(view.stores).toEqual([
-      { rootId: shared.id, displayName: shared.displayName },
+      {
+        rootId: shared.id,
+        registrationId: shared.registrationId,
+        displayName: shared.displayName,
+      },
     ]);
     const refused = await e.asOperator(
       'POST',
@@ -591,7 +595,11 @@ describe("a done Task's lessons are promoted by a person, never by an agent", ()
     const root = await e.createProjectStore();
     const view = await e.learning(taskId);
     expect(view.stores).toEqual([
-      { rootId: root.id, displayName: root.displayName },
+      {
+        rootId: root.id,
+        registrationId: root.registrationId,
+        displayName: root.displayName,
+      },
     ]);
     const candidate = view.candidates[0];
 
@@ -783,6 +791,38 @@ describe("a done Task's lessons are promoted by a person, never by an agent", ()
     (await e.learning(taskId)).candidates.find(
       (candidate: any) => candidate.record.key === 'storage-engine',
     ).review;
+
+  test('a reconnected store with the same ID requires a new selection before promotion', async () => {
+    const e = await setup();
+    const { taskId } = await e.closedTaskWithLessons();
+    const original = await e.createProjectStore();
+    const [selected] = (await e.learning(taskId)).stores;
+    expect(selected.registrationId).toEqual(expect.any(String));
+    expect(selected.registrationId).toBe(original.registrationId);
+    expect(
+      (await e.asOperator('DELETE', `/api/knowledge/roots/${original.id}`))
+        .status,
+    ).toBe(200);
+    const replacement = await e.createProjectStore();
+    expect(replacement.id).toBe(original.id);
+    expect(replacement.registrationId).not.toBe(selected.registrationId);
+    const path = `/api/tasks/${taskId}/room/memory/learning/promote`;
+    const promote = (expectedRegistrationId: string) =>
+      e.asOperator('POST', path, {
+        ...promotionBody(selected.rootId),
+        expectedRegistrationId,
+      });
+    const refused = await promote(selected.registrationId);
+    expect(refused.status).toBe(409);
+    expect(refused.json.code).toBe('task_learning_store_changed');
+    expect(await reviewOf(e, taskId)).toEqual({ state: 'open' });
+    const adapter = await e.knowledge.adapterFor(replacement.id);
+    expect(await adapter.listByType('raw')).toEqual([]);
+    const [current] = (await e.learning(taskId)).stores;
+    expect(current.registrationId).toBe(replacement.registrationId);
+    expect((await promote(current.registrationId)).status).toBe(201);
+    expect(await adapter.listByType('raw')).toHaveLength(1);
+  });
 
   test('the store registered again under another spelling of its directory reads as promoted, as promote answers (review round 6)', async () => {
     const e = await setup();

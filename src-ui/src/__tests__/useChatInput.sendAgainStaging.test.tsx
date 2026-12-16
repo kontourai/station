@@ -15,10 +15,15 @@
 
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AttachmentStagingService } from '../../../src-server/services/orchestration/attachment-staging-service.js';
+import { foregroundMessageReceipt } from '../../../tests/helpers/execution-receipt';
+import LiveChatPort, {
+  sendToChat,
+  useLiveChat,
+} from '../components/visual-assistance/LiveChatPort';
 import type { FileAttachment } from '../types';
 
 const sdk = vi.hoisted(() => ({
@@ -41,6 +46,12 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   cancelAttachmentStage: async () => undefined,
 }));
 
+vi.mock('../contexts/NavigationContext', () => ({
+  navigationStore: {
+    getSnapshot: () => ({ activeChat: CHAT_A }),
+    subscribe: () => () => {},
+  },
+}));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgent: () => ({ slug: 'codex', name: 'Codex' }),
@@ -88,6 +99,13 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
       conversationId: string | undefined,
       message: string,
       attachments: FileAttachment[],
+      _ambient: string | undefined,
+      _turn: undefined,
+      options?: {
+        onAccepted?: (
+          receipt: ReturnType<typeof foregroundMessageReceipt>,
+        ) => void;
+      },
     ) => {
       const { dispatchForeground } = await import(
         '../lib/foregroundMessageDispatch'
@@ -96,7 +114,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
         '../contexts/active-chats-store'
       );
       try {
-        await dispatchForeground({
+        const receipt = await dispatchForeground({
           apiBase: 'http://station.test',
           sessionId,
           agentSlug,
@@ -107,6 +125,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
             activeChatsStore.getSnapshot()[sessionId]?.attachmentStages,
           clientTurnId: `turn-${sessionId}`,
         });
+        options?.onAccepted?.(receipt);
         activeChatsStore.updateChat(sessionId, {
           attachments: [],
           attachmentStages: [],
@@ -250,6 +269,137 @@ describe('Send again with a recovered attachment', () => {
     );
     const [ref] = sentRefs(0);
     expect(ref!.stageId).toMatch(/^stage_/);
+  });
+
+  test.each(['end sharing', 'keep sharing'])(
+    '%s while a new draft arrives during upload keeps the draft and its chip',
+    async (mode) => {
+      const controller = new AbortController();
+      sdk.uploadAttachmentStage.mockImplementationOnce(
+        async (_apiBase, preparation, dataUrl) => {
+          const uploaded = await staging.upload(
+            preparation.stageId,
+            preparation.uploadGrant,
+            dataUrl,
+          );
+          const attachments =
+            activeChatsStore.getSnapshot()[CHAT_A]!.attachments;
+          activeChatsStore.updateChat(CHAT_A, {
+            input: 'keep this draft',
+            attachments: [...attachments, recovered],
+          });
+          if (mode === 'end sharing') controller.abort();
+          return uploaded;
+        },
+      );
+      const { result } = renderChatInput(CHAT_A);
+      await act(async () => {
+        const send = result.current.handleSend(
+          'ask about the view',
+          [recovered],
+          {
+            startSignal: controller.signal,
+          },
+        );
+        if (mode === 'end sharing') await send;
+        else await expect(send).rejects.toThrow(/Chat changed/);
+      });
+      expect(sdk.uploadAttachmentStage).toHaveBeenCalledOnce();
+      expect(sdk.sendExecutionMessage).not.toHaveBeenCalled();
+      expect(activeChatsStore.getSnapshot()[CHAT_A]).toMatchObject({
+        input: 'keep this draft',
+        attachments: [recovered],
+        attachmentStages: [],
+      });
+    },
+  );
+
+  test('a mounted live chat stages its picture, reads the admitted turn and rejects a different login to the same chat', async () => {
+    const scope = {
+      apiBase: 'http://station.test',
+      authorityKey: 'source',
+      isCurrent: () => true,
+    };
+    const receipt = foregroundMessageReceipt({
+      conversationId: CHAT_A,
+      agent: 'codex',
+    });
+    sdk.sendExecutionMessage.mockResolvedValueOnce(receipt);
+    const input = renderChatInput(CHAT_A);
+    const props = {
+      scope,
+      sessionId: CHAT_A,
+      conversationId: CHAT_A,
+      agent: 'Codex',
+      agentSlug: 'codex',
+      busy: false,
+      blocked: false,
+      getComposedContext: () => null,
+      send: input.result.current.handleSend,
+    };
+    const view = render(<LiveChatPort {...props} />);
+    const { result } = renderHook(() => useLiveChat(scope, null));
+    const port = result.current;
+    if (!port) throw Error('Missing host chat');
+    const frame = { at: 1, url: 'data:image/jpeg;base64,/9j/2Q==' };
+    const ask = () =>
+      sendToChat(
+        port,
+        scope,
+        null,
+        'Where?',
+        [frame],
+        new AbortController().signal,
+      );
+    // jsdom's Blob exposes FileReader but lacks the prefix reader browsers supply.
+    const original = Object.getOwnPropertyDescriptor(
+      Blob.prototype,
+      'arrayBuffer',
+    );
+    if (!original)
+      Object.defineProperty(Blob.prototype, 'arrayBuffer', {
+        configurable: true,
+        value: function (this: Blob) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsArrayBuffer(this);
+          });
+        },
+      });
+    try {
+      const answer = ask();
+      await vi.waitFor(() =>
+        expect(sdk.sendExecutionMessage).toHaveBeenCalledOnce(),
+      );
+      expect(sentRefs(0)[0]?.stageId).toMatch(/^stage_/);
+      expect(sdk.uploadAttachmentStage.mock.calls[0]?.[2]).toBe(frame.url);
+      view.rerender(
+        <LiveChatPort
+          {...props}
+          messages={[
+            {
+              role: 'assistant',
+              content: 'Here',
+              answerEligible: true,
+              sessionId: receipt.sessionId,
+              turnId: receipt.providerTurnId,
+            },
+          ]}
+        />,
+      );
+      await expect(answer).resolves.toBe('Here');
+      view.rerender(
+        <LiveChatPort {...props} scope={{ ...scope, authorityKey: 'new' }} />,
+      );
+      expect(result.current).toBeUndefined();
+      await expect(ask()).rejects.toThrow(/same chat/);
+      expect(sdk.sendExecutionMessage).toHaveBeenCalledOnce();
+    } finally {
+      if (!original) Reflect.deleteProperty(Blob.prototype, 'arrayBuffer');
+      view.unmount();
+    }
   });
 
   test('two chats that each resend their first turn both send', async () => {

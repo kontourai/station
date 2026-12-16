@@ -17,10 +17,6 @@ export function isReplayThread(id: string | undefined | null): boolean {
   return Boolean(id && replayThreads.has(id));
 }
 
-export function listReplayThreads(): readonly string[] {
-  return [...replayThreads];
-}
-
 /** Test-only. */
 export function _resetReplayRegistry(): void {
   replayThreads.clear();

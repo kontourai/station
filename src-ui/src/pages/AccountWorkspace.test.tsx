@@ -117,20 +117,26 @@ test('legacy link opens identity alone and navigates to preferences', () => {
   expect(screen.getByText('Alex')).toBeTruthy();
   expect(screen.queryByText('Project rights')).toBeNull();
   expect(screen.queryByText('Overview')).toBeNull();
-  fireEvent.click(screen.getByText('Edit appearance on this device'));
+  fireEvent.click(screen.getByText('Edit profile on this device'));
   fireEvent.change(screen.getByLabelText('Display name'), {
     target: { value: 'Alexandra' },
   });
   fireEvent.change(screen.getByLabelText('Avatar'), {
     target: { value: 'AL' },
   });
-  click('Save appearance');
+  click('Save profile');
   expect(screen.getByText('Alexandra')).toBeTruthy();
   expect(screen.getByText('AL')).toBeTruthy();
   expect(screen.getByText('@alex')).toBeTruthy();
   click('Appearance →');
+  expect(state.navigate).toHaveBeenCalledWith('/appearance');
+  click('Notifications →');
   expect(state.navigate).toHaveBeenCalledWith('/settings', {
-    section: 'appearance',
+    section: 'notifications',
+  });
+  click('Account preferences →');
+  expect(state.navigate).toHaveBeenCalledWith('/settings', {
+    section: 'account-preferences',
   });
 });
 test('project administration stays independent of Station management and withdraws decisions on role loss', () => {

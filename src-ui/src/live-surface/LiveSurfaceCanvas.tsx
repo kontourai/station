@@ -23,7 +23,13 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
-import { ExpandGlyph, MoreGlyph } from '../components/icons/Glyph';
+import {
+  ExpandGlyph,
+  glyph,
+  MoreGlyph,
+  SparkleGlyph,
+} from '../components/icons/Glyph';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { Empty, ErrorState } from '../components/state';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useNarrowViewport } from '../hooks/useNarrowViewport';
@@ -31,6 +37,7 @@ import { useConstrainedNetwork } from '../platform/networkCost';
 import { AgentActionOverlay } from './AgentActionOverlay';
 import {
   CONTROLS_AUTO_HIDE_MS,
+  DRIVER_CHIP,
   DRIVER_TEXT,
   isKeyboardFocus,
   LiveSurfaceViewerControls,
@@ -104,7 +111,10 @@ import './LiveSurfaceCanvas.css';
  * chrome revealed on tap and hidden again after a few seconds.
  */
 
+const loadLiveConversation = () =>
+  import('../components/visual-assistance/LiveConversation');
 export interface LiveSurfaceCanvasProps {
+  visualAssistance?: { projectSlug: string | null };
   apiBase: string;
   surfaceId: string;
   /** Accessible name of the surface, e.g. "Browser: example.com". */
@@ -238,8 +248,11 @@ export interface LiveSurfaceOverlayGeometry {
   visible: boolean;
 }
 
+const SwapGlyph = glyph('M2 5h12l-3-3M14 11H2l3 3');
+
 /** What `renderHeader` receives. */
 export interface LiveSurfaceHeaderApi {
+  control?: ReactNode;
   surface: UseLiveSurfaceResult;
   /**
    * Input would be delivered right now: the stream is live, the surface is
@@ -456,6 +469,17 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { label, now = Date.now } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [assisting, setAssisting] = useState<string>();
+  const [guide, setGuide] = useState<{ x: number; y: number }>();
+  const closeAssistance = useCallback(() => setAssisting(undefined), []);
+  const [paintedSurface, setPaintedSurface] = useState<string>();
+  const surfaceKey = JSON.stringify([
+    props.apiBase,
+    props.surfaceId,
+    props.projectSlug,
+  ]);
+  const currentSurface = useRef(surfaceKey);
+  currentSurface.current = surfaceKey;
   const keyboardRef = useRef<HTMLTextAreaElement>(null);
   const headerRef = useRef<LiveSurfaceFrameHeader | null>(null);
   const [frameSize, setFrameSize] = useState<{
@@ -495,6 +519,8 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     // A rotated frame is drawn turned, so the canvas has the SHOWN size
     // and input maps in the shown frame's pixels (see `toSurface`).
     const shown = shownSize(header);
+    if (canvas.width !== shown.width || canvas.height !== shown.height)
+      setPaintedSurface(undefined);
     if (canvas.width !== shown.width) canvas.width = shown.width;
     if (canvas.height !== shown.height) canvas.height = shown.height;
     headerRef.current = header;
@@ -513,6 +539,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   /** Size the canvas for `header` and draw `picture` into it, turned. */
   const paint = useCallback(
     (picture: CanvasImageSource, header: LiveSurfaceFrameHeader) => {
+      if (currentSurface.current !== surfaceKey) return;
       const canvas = adoptFrame(header);
       if (!canvas) return;
       const context = canvas.getContext('2d');
@@ -521,6 +548,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       // header's (the size input maps against), so draw to that box.
       if (!header.rotation) {
         context.drawImage(picture, 0, 0, header.width, header.height);
+        setPaintedSurface(surfaceKey);
         for (const onDrawn of drawnListenersRef.current) onDrawn();
         return;
       }
@@ -539,9 +567,10 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       }
       context.drawImage(picture, 0, 0, header.width, header.height);
       context.restore();
+      setPaintedSurface(surfaceKey);
       for (const onDrawn of drawnListenersRef.current) onDrawn();
     },
-    [adoptFrame],
+    [adoptFrame, surfaceKey],
   );
 
   const draw = useCallback(
@@ -692,7 +721,10 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   // A new target or a new stream starts a new decoder at its first keyframe.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the surface and its connection status are the change keys.
   useEffect(() => {
-    if (surface.status !== 'live') closeVideoDecoder();
+    if (surface.status !== 'live') {
+      closeVideoDecoder();
+      setPaintedSurface(undefined);
+    }
   }, [props.surfaceId, surface.status, closeVideoDecoder]);
   const { sendInput } = surface;
   const surfaceRef = useRef(surface);
@@ -705,6 +737,34 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     (inputChannel === undefined || inputChannel === 'connected');
   const canInteract = inputReady && frameSize !== null && !props.readOnly;
 
+  // A once-a-second clock for the honest age line, only while it can matter.
+  const [clock, setClock] = useState(() => now());
+  useEffect(() => {
+    if (surface.status !== 'live' && surface.status !== 'reconnecting') return;
+    const timer = setInterval(() => setClock(now()), 1_000);
+    return () => clearInterval(timer);
+  }, [surface.status, now]);
+
+  const recordAge = secondsAgo(clock, surface.lastActivityAt);
+  const stalled =
+    surface.status === 'live' &&
+    recordAge !== null &&
+    recordAge * 1000 >= LIVE_SURFACE_STALL_MS;
+  const assistKey =
+    props.visualAssistance &&
+    paintedSurface === surfaceKey &&
+    canInteract &&
+    !stalled &&
+    !props.projection
+      ? JSON.stringify([
+          props.apiBase,
+          props.surfaceId,
+          props.visualAssistance.projectSlug,
+        ])
+      : undefined;
+  useEffect(() => {
+    if (assisting !== assistKey) setAssisting(undefined);
+  }, [assistKey, assisting]);
   const holding = holdsControl(surface);
   /**
    * The host's lease-first rule, while it applies: not in immersive mode,
@@ -718,6 +778,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   // Fit: the stage's size, measured, so the surface is the largest box at
   // the frame's aspect (a device screen is drawn exactly, never letterboxed).
   const stageRef = useRef<HTMLDivElement>(null);
+  const [sideBySide, setSideBySide] = useState(false);
   const [stageBox, setStageBox] = useState<{
     width: number;
     height: number;
@@ -726,8 +787,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const projecting = fitting && props.projection !== undefined;
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if ((!fitting && !props.agentActionsEnabled) || !stage) return;
+    if ((!fitting && !props.agentActionsEnabled && !assisting) || !stage)
+      return;
+    const pane = assisting && containerRef.current;
     const measure = () => {
+      if (pane) {
+        const { width, height } = pane.getBoundingClientRect();
+        setSideBySide(width >= 720 && height <= 480);
+      }
       const rect = stage.getBoundingClientRect();
       setStageBox((previous) =>
         previous?.width === rect.width && previous.height === rect.height
@@ -739,8 +806,9 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(stage);
+    if (pane) observer.observe(pane);
     return () => observer.disconnect();
-  }, [fitting, props.agentActionsEnabled]);
+  }, [fitting, props.agentActionsEnabled, assisting]);
   let fitStyle: CSSProperties | undefined;
   if (props.fit && stageBox) {
     const aspect = frameSize
@@ -760,14 +828,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     stageBox && frameSize
       ? largestBoxAtAspect(stageBox, frameSize.width / frameSize.height)
       : null;
-
-  // A once-a-second clock for the honest age line, only while it can matter.
-  const [clock, setClock] = useState(() => now());
-  useEffect(() => {
-    if (surface.status !== 'live' && surface.status !== 'reconnecting') return;
-    const timer = setInterval(() => setClock(now()), 1_000);
-    return () => clearInterval(timer);
-  }, [surface.status, now]);
 
   /** Buttons this pointer holds down on the surface, and where it last was. */
   const heldRef = useRef(new Set<LiveSurfacePointerButton>());
@@ -1471,6 +1531,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { onControlState } = props;
   const { status, claimControl, releaseControl, keepControlAlive } = surface;
   const tone = controller.tone;
+  const handoff = holding ? 'Hand back to agent' : 'Take control';
+  const control =
+    assistKey && props.renderHeader && !props.hostControls ? (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="live-surface__handoff"
+        data-tone={tone}
+        aria-label={handoff}
+        title={`${DRIVER_TEXT[tone]}. ${handoff}`}
+        onClick={() => void (holding ? releaseControl() : claimControl())}
+      >
+        <span aria-live="polite">{DRIVER_CHIP[tone]}</span>
+        <SwapGlyph />
+      </Button>
+    ) : null;
 
   // ---- immersive: the same element over the whole viewport ----
   const {
@@ -1563,7 +1639,6 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     enterImmersive,
     exitImmersive,
   ]);
-  const recordAge = secondsAgo(clock, surface.lastActivityAt);
   const frameAge = secondsAgo(clock, surface.lastFrameAt);
   let statusText: string | null = null;
   if (surface.status === 'connecting') statusText = 'Connecting…';
@@ -1581,11 +1656,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     statusText = 'This surface is not available.';
   else if (surface.status === 'denied')
     statusText = 'You do not have permission to view this surface.';
-  else if (
-    surface.status === 'live' &&
-    recordAge !== null &&
-    recordAge * 1000 >= LIVE_SURFACE_STALL_MS
-  )
+  else if (stalled)
     statusText = `The stream has stalled. The frame shown is ${frameAge ?? recordAge} s old.`;
 
   // Video and input are separate channels: a device can keep streaming
@@ -1619,6 +1690,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       className="live-surface"
       ref={containerRef}
       data-immersive={immersive ? '' : undefined}
+      data-side-by-side={assisting && sideBySide && !immersive ? '' : undefined}
       data-compact={immersive && narrowViewport ? '' : undefined}
       // Immersive owns Escape (it leaves full screen): the app's own Escape
       // shortcuts, such as "Go up one level", yield while it is active.
@@ -1640,32 +1712,37 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     >
       {immersive
         ? null
-        : props.renderHeader?.({ surface, inputReady, sendInput })}
+        : props.renderHeader?.({ surface, inputReady, sendInput, control })}
       {/* With host controls the toolbar is left only for "Retry"; the
           immersive bar replaces it. */}
-      {(props.hostControls || immersive) &&
+      {(props.hostControls || immersive || control) &&
       surface.status !== 'unavailable' &&
       surface.status !== 'denied' ? null : (
-        <div className="live-surface__toolbar">
+        <div
+          className="live-surface__toolbar"
+          data-assist={assistKey ? '' : undefined}
+        >
           {props.hostControls ? null : (
             <p
               className={`live-surface__controller live-surface__controller--${controller.tone}`}
               aria-live="polite"
             >
-              {controller.text}
+              {assistKey ? DRIVER_TEXT[tone] : controller.text}
             </p>
           )}
           <div className="live-surface__actions">
             {!props.hostControls &&
             !props.readOnly &&
-            controller.tone !== 'you' &&
-            surface.status === 'live' ? (
+            status === 'live' &&
+            (!holding || assistKey) ? (
               <Button
                 size="sm"
                 className="live-surface__claim"
-                onClick={() => void surface.claimControl()}
+                onClick={() =>
+                  void (holding ? releaseControl() : claimControl())
+                }
               >
-                Take control
+                {handoff}
               </Button>
             ) : null}
             {surface.status === 'unavailable' || surface.status === 'denied' ? (
@@ -1760,6 +1837,16 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
               })}
             </div>
           ) : null}
+          {guide && assisting && assistKey === assisting && actionBox && (
+            <div className="live-surface__overlay" style={actionBox}>
+              <span
+                className="live-surface__point"
+                role="img"
+                aria-label="Suggested location"
+                style={{ left: `${guide.x}%`, top: `${guide.y}%` }}
+              />
+            </div>
+          )}
           {props.agentActionsEnabled && surface.agentAction && actionBox ? (
             <div
               className="live-surface__overlay"
@@ -1817,6 +1904,17 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           </Button>
         ) : null}
         {props.overlay}
+        {assistKey && !assisting && !immersive && (
+          <Button
+            className="live-surface__assist"
+            variant="primary"
+            size="sm"
+            onClick={() => setAssisting(assistKey)}
+            aria-label="Visual assistance"
+          >
+            <SparkleGlyph /> Ask
+          </Button>
+        )}
         {props.fullScreenButton && !immersive ? (
           <Button
             size="sm"
@@ -1921,6 +2019,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
           </Button>
         )
       ) : null}
+      {assistKey && assisting === assistKey && (
+        <LazyBoundary
+          key={assistKey}
+          load={loadLiveConversation}
+          pending={<Button onClick={closeAssistance}>Cancel</Button>}
+          componentProps={{
+            canvas: canvasRef,
+            subscribe: subscribeDrawn,
+            projectSlug: props.visualAssistance?.projectSlug,
+            apiBase: props.apiBase,
+            label,
+            onClose: closeAssistance,
+            onPoint: setGuide,
+          }}
+        />
+      )}
     </div>
   );
 }

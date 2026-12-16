@@ -168,8 +168,12 @@ export function derivePlanArtifactFromText(
   };
 }
 
+type PlanMessage = Pick<ChatMessage, 'role' | 'content'> & {
+  contentParts?: readonly Pick<ChatContentPart, 'type' | 'content'>[];
+};
+
 function planText(
-  parts: ChatContentPart[] | undefined,
+  parts: PlanMessage['contentParts'],
   type: 'text' | 'reasoning',
 ) {
   const lines: string[] = [];
@@ -180,7 +184,7 @@ function planText(
 }
 
 function planFromParts(
-  parts: ChatContentPart[] | undefined,
+  parts: PlanMessage['contentParts'],
   updatedAt?: string,
   fallback?: string,
 ) {
@@ -198,7 +202,7 @@ function planFromParts(
 }
 
 export function deriveLatestPlanArtifactFromMessages(
-  messages: Array<Pick<ChatMessage, 'role' | 'content' | 'contentParts'>>,
+  messages: readonly PlanMessage[],
 ): PlanArtifact | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]!;

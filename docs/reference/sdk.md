@@ -992,6 +992,16 @@ The root `dispatchTask({ taskId, dispatch?, apiBase?, requestScope? })` and
 resume confirmation passes the same scope as resume: a changed account or
 connection refuses dispatch rather than adopting the new ambient credential.
 
+## Review a paired chat checkpoint
+
+Check `readConversationStationHandoffCapability(apiBase, 'checkpoint')`
+before calling `reviewConversationStationCheckpoint`. Use the same
+idempotency key and target selection for review and handoff. Show the patch
+locally. Only after approval pass its digest as `checkpointDigest` to
+`handoffConversationToStation`. Preserve that key and digest across an
+uncertain response. The [picker](../design/chat-composer.md#continuing-a-chat-on-a-paired-station)
+keeps raw patch text out of its retry record.
+
 ## Shared Project room
 
 `@kontourai/station-sdk/project-rooms` provides `useProjectRoom` and the
@@ -999,6 +1009,24 @@ React-free clients in `packages/sdk/src/client/project-rooms.ts`. Every call
 requires an explicit `ApiRequestScope`; discovery also requires the local
 Project ID. These calls use the SDK's authenticated HTTP and fetch-SSE
 transport. They never select an ambient operator connection.
+
+For [personal standby setup](../guides/home-transfer-controller.md#start-from-the-project-room),
+`readRoomStandbySetup(scope, slug, projectId, signal)` returns the local phase
+or `null` when unavailable or refused. `changeRoomStandbySetup(scope, slug, projectId, action)`
+accepts `allow` or `cancel` on the standby and `check` or `start` on the source.
+Show the reviewed destination and obtain confirmation before using its ticket.
+Background copying leaves the current server writable while disconnected.
+Only an explicit `move` with a fresh `moveTicket` can transfer writes. A
+`manualMove: true` discovery hint identifies this mode.
+After an uncertain response read status again before offering another action.
+
+Pass `true` as the last argument to
+`discoverProjectRoom(scope, slug, projectId, signal, channelId, true)` to ask
+for optional `continuity` metadata. An older server or a room without a
+personal mirror omits it. A source reports its intended destination. An active
+target reports its own identity. Verify both ends using separate, current
+device authorities before switching. A response supplies neither a URL nor
+a credential. See [Follow a room](../guides/home-transfer-controller.md#follow-a-room-on-this-device).
 
 Discovery reads an existing shared room, authenticated actor, capabilities,
 note, and presence. It does not create a room. `room.unprovisioned` identifies
@@ -1244,6 +1272,12 @@ redirects and a separate request scope. Other callers must supply a matching
 3. Use `fetchSharedTaskRoomResults` to discover published references and
    `fetchSharedTaskRoomResult` to verify the exact answer, including the
    sequence, proposal digest and SHA-256 digest of the Markdown bytes.
+4. Call `fetchSharedAnswerDecisions` with the same Task and share. A null
+   result means this host or grant does not offer decisions. When
+   `canApprove` is true and the reviewer explicitly accepts, pass the API
+   base, reviewed reference, current principal ID and shared request options
+   to `acceptSharedAnswer`. On an uncertain response read decisions again.
+   Open the exact accepted reference with `fetchSharedTaskRoomResult`.
 
 After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
 Task identity, current actor ID and publication options. Preserve the exact
@@ -1915,6 +1949,22 @@ first: `unsupported` means the host predates the routes or never serves them
 `PrivateMemoryRequestError` with `failure` of `not-available` (the preview is off,
 there is no memory, or you may not read it), `invalid` or `unavailable`. A decision
 request carries no reviewer: the host decides who is reviewing from the request.
+
+Use `propose({requestKey, draft: {topic, value}})` for an owner-written
+memory or `draft: {replaces, value}` to correct a current reviewed claim.
+Both return the proposal ID in `id` and require a separate review decision.
+Call `chatModes()` when opening a new chat’s memory picker. An incomplete
+response refuses the choice. Pass `initialChatMemoryMode` on the first
+`sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
+`read-only` and `temporary`. Omit the field for Normal. Preserve the key and
+mode when retrying a confirmed undelivered message.
+When `sendExecutionMessage` returns `privateMemory: 'pending-review'`,
+refresh the owner's queue and offer **Review**. This receipt only confirms
+a pending proposal. Replayed sends omit it.
+For a recorded chat, `chatMode(conversationId)` and
+`setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
+See [private memory](api.md#private-memory-preview) for availability and
+the first-message route.
 
 ### Project memory client
 
@@ -5663,7 +5713,10 @@ Exported from the SDK root and query barrel; see
   `taskLearningQueryKey(taskId)`). `promoteTaskLearning` and
   `usePromoteTaskLearningMutation` promote one candidate version, as edited,
   into a Project store and resolve `status: "promoted"` or
-  `"already-promoted"`; `dismissTaskLearning` and
+  `"already-promoted"`. Pass the selected store’s `registrationId` as
+  `expectedRegistrationId` when present. On `task_learning_store_changed`,
+  refresh the destinations and ask the person to choose again.
+  `dismissTaskLearning` and
   `useDismissTaskLearningMutation` dismiss one. Types: `TaskLearningView`,
   `TaskLearningCandidate`, `TaskLearningReview`, `TaskLearningStore`,
   `TaskLearningPromotion`, `TaskLearningDismissal`,

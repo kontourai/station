@@ -8,7 +8,7 @@ import {
   statSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { isSafeCheckpointRefSegment } from '@kontourai/station-shared/checkpoints';
+import { checkpointThreadSegment } from '@kontourai/station-shared/checkpoints';
 import { JsonFileStore } from '../infra/json-store.js';
 
 const STORE_VERSION = 1 as const;
@@ -155,7 +155,7 @@ export class CheckpointIndexStore {
   }
 
   /**
-   * The threadId becomes a FILE NAME, so it is segment-validated with the
+   * The encoded thread id becomes a file name. Validate it with the
    * same pattern as ref names — a route-supplied `threadId` param can never
    * traverse out of the index directory. An unsafe id is a no-op read /
    * empty list, matching the "no records" contract callers already handle.
@@ -163,11 +163,12 @@ export class CheckpointIndexStore {
   private storeFor(
     threadId: string,
   ): JsonFileStore<ThreadCheckpointFile> | null {
-    if (!isSafeCheckpointRefSegment(threadId)) return null;
-    let store = this.caches.get(threadId);
+    const segment = checkpointThreadSegment(threadId);
+    if (!segment) return null;
+    let store = this.caches.get(segment);
     if (!store) {
       store = new JsonFileStore<ThreadCheckpointFile>(
-        join(this.dir, `${threadId}.json`),
+        join(this.dir, `${segment}.json`),
         { version: STORE_VERSION, turns: {} },
         // tear-safe atomic write: the temp file + rename + retained
         // `.previous` mean the file is never torn (a torn file is the one
@@ -176,7 +177,7 @@ export class CheckpointIndexStore {
         // rebuildable cache whose source of truth is git.
         { durableAtomicWrite: true, atomicWriteDurability: 'tear-safe' },
       );
-      this.caches.set(threadId, store);
+      this.caches.set(segment, store);
     }
     return store;
   }
@@ -237,7 +238,8 @@ export class CheckpointIndexStore {
    * incomplete view of the repositories or protected baselines.
    */
   listThreadDiscovery(threadId: string): ThreadCheckpointDiscovery {
-    if (!isSafeCheckpointRefSegment(threadId)) {
+    const segment = checkpointThreadSegment(threadId);
+    if (!segment) {
       return { status: 'failed', reason: 'read_failed' };
     }
     const records: TurnCheckpointRecord[] = [];
@@ -255,7 +257,7 @@ export class CheckpointIndexStore {
           records.push(...values);
         }
       }
-      const activePath = join(this.dir, `${threadId}.json`);
+      const activePath = join(this.dir, `${segment}.json`);
       try {
         records.push(...Object.values(parseCheckpointFile(activePath).turns));
       } catch (error) {

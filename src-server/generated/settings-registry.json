@@ -860,6 +860,15 @@
       "configKey": "theme"
     },
     {
+      "id": "text-size",
+      "label": "Text size",
+      "help": "Text across Station is scaled by this percentage on this device.",
+      "scope": "device",
+      "section": "appearance",
+      "route": "/settings?view=appearance&highlight=text-size",
+      "configKey": "textSize"
+    },
+    {
       "id": "haptic-feedback",
       "label": "Haptic feedback",
       "help": "A mobile shell pulses on streaming replies, copies, pairing success, and destructive confirms.",

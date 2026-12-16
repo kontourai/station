@@ -15,7 +15,10 @@ import { PassThrough, Writable } from 'node:stream';
 import { FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { builtinStationControlServerPath } from '../../runtime/bootstrap/station-control-runtime-env.js';
+import {
+  builtinStationControlServerPath,
+  builtinStationKnowledgeServerPath,
+} from '../../runtime/bootstrap/station-control-runtime-env.js';
 import {
   mintStationControlMcpHeaderAuth,
   revokeStationControlMcpToken,
@@ -7329,6 +7332,88 @@ describe('station#1195: toolServers wire delivery (mcp_servers -c config args)',
 
     await adapter.stopAll();
   });
+
+  test.each([
+    {
+      allowedTools: ['search_knowledge', 'add_knowledge_record'],
+      disabledTools: ['add_knowledge_record'],
+      selected: ['search_knowledge'],
+    },
+    { allowedTools: [], disabledTools: [], selected: [] },
+  ])(
+    'starts Codex with the Knowledge selection $selected and its transport together',
+    async ({ allowedTools, disabledTools, selected }) => {
+      const processHandle = new FakeCodexProcess();
+      let spawnArgs: string[] | undefined;
+      const auth = {
+        url: 'http://127.0.0.1:41031/mcp/station-knowledge',
+        token: 'fixture-credential',
+      };
+      const mint = vi.fn(() => auth);
+      const adapter = new CodexAdapter({
+        processFactory: (_env, args) => {
+          spawnArgs = args;
+          return processHandle;
+        },
+        mintStationKnowledgeMcpAuth: mint,
+      });
+      const threadId = 'knowledge-selection';
+      const start = adapter.startSession({
+        provider: 'codex',
+        confinement: 'host',
+        threadId,
+        cwd: '/tmp/project',
+        agent: {
+          slug: 'research',
+          toolServers: [
+            {
+              id: 'station-knowledge',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationKnowledgeServerPath()],
+              allowedTools,
+              disabledTools,
+            },
+          ],
+        },
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '1',
+        result: { userAgent: 'fixture' },
+      });
+      await flushIo();
+      expect(
+        processHandle.stdin.lines
+          .map(parseLine)
+          .some((line) => line.method === 'config/read'),
+      ).toBe(true);
+      writeServerMessage(adapter, threadId, {
+        id: '2',
+        result: { config: { mcp_servers: {} } },
+      });
+      await flushIo();
+      const request = processHandle.stdin.lines
+        .map(parseLine)
+        .find((line) => line.method === 'thread/start');
+      expect(mint).toHaveBeenCalledWith(threadId, undefined, selected);
+      expect(spawnArgs ?? []).toEqual([]);
+      expect(request.params.config).toMatchObject({
+        'mcp_servers.station-knowledge.url': auth.url,
+        'mcp_servers.station-knowledge.http_headers': {
+          Authorization: 'Bearer ' + auth.token,
+        },
+        'mcp_servers.station-knowledge.enabled_tools': allowedTools,
+        'mcp_servers.station-knowledge.disabled_tools': disabledTools,
+      });
+      writeServerMessage(adapter, threadId, {
+        id: '3',
+        result: { thread: { id: 'codex-knowledge' } },
+      });
+      await withTimeout(start, 'Knowledge start');
+      await adapter.stopSession(threadId);
+    },
+  );
 
   test('SECURITY: delivers the built-in Station credential through private thread config, never argv or env', async () => {
     const processHandle = new FakeCodexProcess();

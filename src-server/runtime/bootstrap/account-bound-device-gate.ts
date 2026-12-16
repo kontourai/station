@@ -124,6 +124,11 @@ export function isTaskRoomHttpLeaf(method: string, path: string): boolean {
 // Unlike discussion, shared compute always requires the direct account
 // session. Do not include these paths in the Device-only observation exception.
 function sharedTaskAgentLeaf(method: string, path: string): boolean {
+  if (
+    (method === 'GET' || method === 'POST') &&
+    /^\/api\/tasks\/[^/]+\/room\/agent-decisions\/shared$/.test(path)
+  )
+    return true;
   if (method === 'GET')
     return /^\/api\/tasks\/[^/]+\/room\/(?:agent-requests\/shared(?:-capabilities)?|agent-results\/(?:shared|[^/]+\/[^/]+))$/.test(
       path,

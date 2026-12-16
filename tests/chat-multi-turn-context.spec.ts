@@ -1,9 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { basename, resolve } from 'node:path';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
-  openChatWithAgent,
+  ensureChatDockOpen,
   waitForSeededAgent,
 } from './helpers/agents-journey';
 import {
@@ -16,6 +16,7 @@ import {
   closeFixtureServer,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
+import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
 /**
  * archive#4537 item 3: multi-turn context retention, UNCOVERED anywhere per
@@ -124,16 +125,7 @@ test.describe('Multi-turn context retention', () => {
     fixtureServer = null;
   });
 
-  test('a second real turn carries the first turn as context in its request body', async ({
-    page,
-    request,
-    baseURL,
-  }) => {
-    const authenticatedRequest = createAuthenticatedE2ERequest(request);
-    test.setTimeout(300_000);
-    if (!baseURL) throw new Error('Playwright baseURL is required');
-    const browserHealth = await monitorBrowserHealth(page);
-
+  async function seedChat(authenticatedRequest: AuthenticatedE2ERequest) {
     suspended = await enabledLlmConnections(authenticatedRequest);
     await setConnectionsEnabled(authenticatedRequest, suspended, false);
     const chatRequests: CapturedChatBody[] = [];
@@ -185,24 +177,220 @@ test.describe('Multi-turn context retention', () => {
     seededAgentSlug = agentSlug;
     await waitForSeededAgent(authenticatedRequest, agentSlug);
 
-    await page.goto(new URL(`/agents/${agentSlug}`, baseURL).href);
-    await openChatWithAgent(page, agentName);
+    return { agentSlug, chatRequests };
+  }
 
-    const composer = page.getByPlaceholder(/^Type a message/);
+  async function homeDraft(page: Page, agentSlug: string) {
+    await page.goto('/');
+    const draft = page
+      .getByRole('region', { name: 'Home', exact: true })
+      .getByRole('form', { name: 'Start work' });
+    await (
+      await runSetupControl(draft, (panel) =>
+        panel.getByRole('button', { name: /^Agent:/ }),
+      )
+    ).click();
+    await page
+      .getByRole('dialog', { name: 'Choose agent' })
+      .locator('[data-agent-slug="' + agentSlug + '"]')
+      .click();
+    await closeRunSetup(page);
+
+    return draft;
+  }
+
+  async function withPrivateMemory(
+    api: AuthenticatedE2ERequest,
+    run: () => Promise<void>,
+  ) {
+    const preview = '/api/feature-previews/private-memory';
+    const setEnabled = async (enabled: boolean) => {
+      const response = await api.put(preview, { data: { enabled } });
+      expect(response.ok()).toBe(true);
+    };
+    await setEnabled(true);
+    try {
+      await run();
+    } finally {
+      await setEnabled(false);
+    }
+  }
+
+  test('Review opens an explicit chat memory for a decision on a narrow screen', async ({
+    request,
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const api = createAuthenticatedE2ERequest(request);
+    const { agentSlug } = await seedChat(api);
+    const marker = `AMBER-${Date.now()}`;
+    await withPrivateMemory(api, async () => {
+      const draft = await homeDraft(page, agentSlug);
+      await draft
+        .getByRole('textbox', {
+          name: 'What would you like done?',
+          exact: true,
+        })
+        .fill(`Remember: Envelope color = ${marker}`);
+      await draft.getByRole('button', { name: 'Start', exact: true }).click();
+      const notice = page.getByTestId('toast-card').filter({
+        hasText: 'Ready for review in Your knowledge.',
+      });
+      await expect(notice).toBeVisible();
+      await expect(notice).not.toContainText(marker);
+      await notice.getByRole('button', { name: 'Review' }).click();
+      await expect(page).toHaveURL(
+        (url) =>
+          url.pathname === '/settings' &&
+          url.searchParams.get('view') === 'knowledge',
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      const review = page.getByRole('region', { name: 'Review memory' });
+      const item = review.getByRole('listitem').filter({ hasText: marker });
+      await item.getByRole('button', { name: 'Review' }).click();
+      const why = item.getByText('Why review?', { exact: true });
+      const decline = item.getByRole('button', { name: 'Don’t save' });
+      for (const control of [
+        why,
+        decline,
+        item.getByRole('button', { name: 'Remember', exact: true }),
+        item.getByRole('button', { name: 'More ways to decide' }),
+      ]) {
+        await control.click({ trial: true });
+        // A press briefly scales the primary action, even for a trial click.
+        await expect
+          .poll(async () => (await control.boundingBox())?.height ?? 0)
+          .toBeGreaterThanOrEqual(44);
+      }
+      await why.click();
+      await expect(item.getByRole('list')).toBeVisible();
+      await decline.click();
+      const decided = review.getByText(/^Decided \(\d+\)$/);
+      await decided.click();
+      expect((await decided.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      await expect(item.getByText('Not remembered')).toBeVisible();
+    });
+  });
+
+  test('a new chat applies its memory choice before the first model request', async ({
+    request,
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const api = createAuthenticatedE2ERequest(request);
+    const { agentSlug, chatRequests } = await seedChat(api);
+    const marker = 'SAPPHIRE-' + Date.now();
+    await withPrivateMemory(api, async () => {
+      await page.goto('/settings?view=knowledge');
+      const review = page.getByRole('region', { name: 'Review memory' });
+      await review.getByRole('button', { name: 'Add memory' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add memory' });
+      await dialog.getByLabel('Topic').fill('Preferred stationery');
+      await dialog.getByLabel('What should Station remember?').fill(marker);
+      await dialog.getByRole('button', { name: 'Send for review' }).click();
+      await review
+        .getByRole('listitem')
+        .filter({ hasText: marker })
+        .getByRole('button', { name: 'Review' })
+        .click();
+      await review
+        .getByRole('button', { name: 'Remember', exact: true })
+        .click();
+      await expect(review.getByText('Saved.', { exact: true })).toBeVisible();
+
+      for (const [mode, label] of [
+        ['read-only', 'Don’t remember this chat'],
+        ['temporary', 'Temporary'],
+      ] as const) {
+        const draft = await homeDraft(page, agentSlug);
+        const question = 'Which stationery should I use? ' + mode;
+        await draft
+          .getByRole('textbox', {
+            name: 'What would you like done?',
+            exact: true,
+          })
+          .fill(question);
+        await draft.getByRole('button', { name: 'More start options' }).click();
+        await page.getByRole('menuitem', { name: 'Private memory' }).click();
+        await page.getByRole('radio', { name: label }).click();
+        await page.getByRole('button', { name: 'Use for this chat' }).click();
+        const start = page.getByRole('region', {
+          name: 'New chat',
+          exact: true,
+        });
+        await expect(
+          start.getByRole('button', { name: 'Reset private memory to Normal' }),
+        ).toBeVisible();
+        const dispatch = page.waitForResponse(
+          (r) =>
+            r.request().method() === 'POST' &&
+            new URL(r.url()).pathname.startsWith('/api/orchestration/chat'),
+        );
+        await start.getByRole('button', { name: 'Start', exact: true }).click();
+        const response = await dispatch;
+        expect(new URL(response.url()).pathname).toBe(
+          '/api/orchestration/chat/with-private-memory',
+        );
+        expect(response.request().postDataJSON().initialChatMemoryMode).toBe(
+          mode,
+        );
+        expect(response.status(), await response.text()).toBe(200);
+        const { sessionId } = (await response.json()).data;
+        const setting = await api.get(
+          '/api/knowledge/memory/chats/' + encodeURIComponent(sessionId),
+        );
+        expect(await setting.json()).toEqual({ success: true, data: { mode } });
+        const matches = () =>
+          chatRequests.filter((body) =>
+            body.messages?.some(
+              (m) => m.role === 'user' && messageText(m).includes(question),
+            ),
+          );
+        await expect.poll(() => matches().length, { timeout: 30_000 }).toBe(1);
+        expect(JSON.stringify(matches()[0]).includes(marker)).toBe(
+          mode === 'read-only',
+        );
+        await expect(
+          page
+            .getByRole('log', { name: 'Conversation transcript' })
+            .getByText(FIXTURE_REPLY, { exact: true }),
+        ).toBeVisible();
+      }
+    });
+  });
+
+  test('a second real turn carries the first turn as context in its request body', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const authenticatedRequest = createAuthenticatedE2ERequest(request);
+    test.setTimeout(300_000);
+    if (!baseURL) throw new Error('Playwright baseURL is required');
+    const browserHealth = await monitorBrowserHealth(page);
+
+    const { agentSlug, chatRequests } = await seedChat(authenticatedRequest);
+    const draft = await homeDraft(page, agentSlug);
+
+    const composer = page
+      .locator('#chat-dock, #chat-workspace-pane')
+      .getByPlaceholder(/^Type a message/);
     const transcript = page.getByRole('log', {
       name: 'Conversation transcript',
     });
 
     // Turn 1.
-    await expect(composer).toBeVisible({ timeout: 20_000 });
-    await composer.fill(TURN_1_TEXT);
+    await draft
+      .getByRole('textbox', { name: 'What would you like done?', exact: true })
+      .fill(TURN_1_TEXT);
     const firstDispatch = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === '/api/orchestration/chat' &&
         response.request().method() === 'POST' &&
         response.status() === 200,
     );
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await draft.getByRole('button', { name: 'Start', exact: true }).click();
+    await ensureChatDockOpen(page);
     const firstHandle = (await (await firstDispatch).json()).data;
     expect(typeof firstHandle?.sessionId).toBe('string');
     expect(typeof firstHandle?.providerTurnId).toBe('string');

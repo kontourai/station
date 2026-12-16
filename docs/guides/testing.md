@@ -566,6 +566,32 @@ queue. `PR: Secret scan` scans the history reachable from the PR merge ref
 and again from the merge queue candidate. Its main-push scan also covers
 bot ledger commits that bypass the queue. `Main: Health` tracks that result.
 
+### Verify and recover the secret scan
+
+Before requiring `Secret Scan / gitleaks` on main or changing the scanner,
+run **Tool: Secret scan controls** from Actions on the reviewed revision.
+It uses a temporary Git repository and Station's scanner configuration.
+The clean history must pass. The second scan must find the deleted synthetic
+sample in its original commit and redact it. Neither a scanner error nor a
+missing finding passes. The diagnostic has its own job name and cannot
+satisfy the production check. When updating the shared workflow pin, match
+its Gitleaks release and verify the Linux archive digest in the diagnostic.
+
+Check the production job on both the PR and the queue candidate, including
+docs-only changes. Confirm that it scanned the intended history. A missing
+job can indicate a trigger, concurrency or reusable workflow problem.
+Inspect the event, ref and job annotations before retrying. For runner or
+download failures, retry only the affected run after resolving the cause.
+If the queue dropped the PR, confirm the head and checks before requeuing.
+
+Treat a possible credential as private. Follow the [security policy](../../SECURITY.md),
+revoke or rotate exposed credentials and remove them from the affected
+history. A later deletion leaves the original commit in scope. Never paste
+a finding into a PR or relax the allowlist to unblock a merge. Keep push
+protection enabled. If a required check stops reporting, restore the
+reviewed workflow and job name, then verify both events before resuming
+normal admission.
+
 ### Scheduled workflow failures
 
 Every scheduled workflow's red run opens or updates one issue. `Main: Health`
@@ -716,6 +742,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by tagged staging, protected release publication, manual npm publication and Stable TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
+| [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
 | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
 | [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events (dependency review; CodeQL only when the PR changes `.github/`, otherwise reported skipped); merge queue; UTC schedule: `11 9 * * *`; manual dispatch. |
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
@@ -2193,8 +2220,8 @@ Two consequences worth stating plainly:
 #### Combined-preview journey
 
 The [weekly workflow](../../.github/workflows/daily-driver.yml) runs the
-[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and touch-enabled
-WebKit. After dependency setup and the Connect and SDK builds, run both
+[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and WebKit, with
+touch enabled for the WebKit phone cases. After dependency setup and the Connect and SDK builds, run both
 locally or select one with `-- --browser=webkit` or `-- --browser=chromium`.
 
 ```bash
@@ -2214,11 +2241,21 @@ To repeat the default text size check and the combined preview journey, run
 `npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
 
 The product runner gives these specs exclusive use of a temporary Station.
-The first case checks phone settings with defaults. The second reads the
-current preview catalog, enables every offered switch, checks the server
-and UI, and turns on the device previews under Developer tools. After reload it visits each registered route, opens a skill by touch and
-keyboard, searches for Text size, changes it, reloads and resets it. The test restores Station switches in cleanup. Device settings
-stay in the temporary browser context.
+With defaults, the phone check selects 125% text at 320px. It measures
+the four sizes in Settings and all five groups of choices in Appearance
+against the row edges and the 44px touch minimum. The combined case
+enables every offered Station preview and checks the server and UI. It
+looks up each experimental device switch by its registry label and checks
+it again after reload. It visits each registered route, opens a skill by
+touch and keyboard, changes Text size, reloads and resets it. Cleanup
+restores the Station switches. Device settings stay in the temporary browser.
+
+Run the Settings spec with `--grep='desktop sign-in'` to check the other
+entry point. A fresh desktop browser exchanges a one-time sign-in token,
+opens four Settings destinations by command, changes Text size with the
+keyboard and restores cookies and local storage in a fresh desktop context.
+A direct link must focus the saved choice. This skips the old worker cache.
+The phone case separately reloads in place.
 
 For a new feature, exercise its own entry, failure, retry, save and return
 in both configurations. A green Settings check only covers that journey.
@@ -3975,7 +4012,9 @@ The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,
 duplicate, unexpected, or outside-checkout identities cause a parser error even
-when aggregate test counts pass. An unexpected skip, cancellation, missing
+when aggregate test counts pass. If a planned group runs zero tests, including
+when every test is skipped or marked todo, the shard fails and records the
+group and reason in its receipt. An unexpected skip, cancellation, missing
 receipt, or receipt for another plan or head fails the check. A deferred
 selection (the selector's exit 3) is reported and passes only when its executed
 mapped tests pass; a real assertion or infrastructure failure is not converted

@@ -1346,6 +1346,8 @@ export interface StationCapabilityFlags {
    * Stations must advertise it.
    */
   conversationStationHandoff?: boolean;
+  /** Paired Station chats can carry an explicitly reviewed turn patch as context. */
+  conversationStationCheckpoint?: boolean;
   /** Child steering and its separately paged instruction history. */
   childWorkSteering?: boolean;
   /** The personal Station supports the Session groups preview API. The operator controls whether it is enabled. */

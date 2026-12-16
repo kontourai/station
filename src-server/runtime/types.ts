@@ -173,6 +173,11 @@ export interface IAgent {
   readonly instructions?: string | (() => string);
   withAdditionalTools?(tools: ITool[]): IAgent;
   generateText(prompt: string, options?: any): Promise<IGenerateResult>;
+  generateVisualAnswer?(
+    prompt: string,
+    frames: string[],
+    options: { conversationId: string; userId: string; signal: AbortSignal },
+  ): Promise<IGenerateResult>;
   /**
    * `input` is the authored turn: what the framework persists as the user
    * message and titles a conversation from. `options.composeModelInput`
@@ -712,14 +717,9 @@ export interface RuntimeContext {
   memoryBrief?: (
     request: Request,
     session?: import('../knowledge-store/memory-brief-provider.js').MemoryBriefSession,
-  ) => Promise<{
-    text: string | null;
-    entries: number;
-    /** The turn reached the agent with the brief in its input. */
-    delivered: () => void;
-    /** The turn ended without reaching the agent; the conversation may be briefed again. */
-    abandoned: () => void;
-  } | null>;
+  ) => Promise<
+    import('../knowledge-store/memory-brief-provider.js').MemoryBrief | null
+  >;
   feedbackService: FeedbackService;
   usageAggregator?: import('../analytics/usage-aggregator.js').UsageAggregator;
   storageAdapter: IStorageAdapter;

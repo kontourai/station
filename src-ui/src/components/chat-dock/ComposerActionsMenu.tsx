@@ -41,6 +41,7 @@ export interface ComposerActionsMenuProps {
   handoffDisabledReason?: string;
   onOpenContextReset?: () => void;
   contextBoundaryStatus?: string;
+  onOpenVisualAssistance?: () => void;
   onOpenConversationReference?: () => void;
   /**
    * Side chats preview: this chat's side chat action, as one row (see
@@ -78,6 +79,7 @@ export function ComposerActionsMenu({
   onOpenContextReset,
   contextBoundaryStatus,
   onOpenConversationReference,
+  onOpenVisualAssistance,
   sideChat,
   commandLauncherShortcut: registeredShortcut,
 }: ComposerActionsMenuProps) {
@@ -96,6 +98,18 @@ export function ComposerActionsMenu({
   };
 
   const messageRows: ReactNode[] = [];
+  if (onOpenVisualAssistance)
+    messageRows.push(
+      <button
+        key="visual"
+        type="button"
+        role="menuitem"
+        className="composer-actions-menu__item"
+        onClick={run(onOpenVisualAssistance)}
+      >
+        Ask about a screen…
+      </button>,
+    );
   if (onOpenConversationReference)
     messageRows.push(
       <button
