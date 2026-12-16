@@ -13,9 +13,8 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { cronToHuman } from '../../lib/scheduleSentence';
 import { durationText, runInstant } from '../../utils/runTime';
 import { type AutomationRun, automationRuns } from '../schedule/automationRuns';
-import { OrbitPatch, type OrbitRunTrigger } from './OrbitPatch';
+import { OrbitPatch, type OrbitRunTrigger, patchVariant } from './OrbitPatch';
 import { OrbitReceipt } from './OrbitReceipt';
-import { patchVariant } from './OrbitSetup';
 import { useOrbitHistory, useStandingAgentRoutines } from './useStandingAgents';
 
 const outcomes: Record<AutomationRun['outcome'], string> = {

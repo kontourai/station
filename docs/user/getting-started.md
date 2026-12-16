@@ -1373,8 +1373,9 @@ for the rest. Search always finds everything.
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
 dock's own New chat does, and opens Chat when no dock is showing. **Home** and
 **Automations** sit above your Projects, with any item you pin from Customize
-under them. Below the Projects
-list, **Apps** has one row for each app you have, each with its own icon, and
+under them. With the **Orbit** preview on, choose **Pin to sidebar** on
+an Orbit agent to keep a direct link to its workspace in the same list.
+Below the Projects list, **Apps** has one row for each app you have, each with its own icon, and
 **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows
 pinned to the bottom. **Customize** carries a dot when one of its items needs

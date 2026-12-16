@@ -36,6 +36,7 @@ vi.mock('../contexts/RegionModelContext', () => ({
 const state = vi.hoisted(() => ({
   previews: [] as Array<{ id: string; enabled: boolean }>,
   pathname: '/',
+  orbit: false,
   engines: [] as unknown[],
   tools: [] as unknown[],
 }));
@@ -81,7 +82,20 @@ vi.mock('../contexts/AuthorityPersistenceContext', async (importActual) => ({
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://test.local' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () =>
+    state.orbit
+      ? {
+          apiBase: 'http://test.local',
+          authorityKey: 'ada',
+          isCurrent: () => true,
+        }
+      : undefined,
+}));
+const agentId = '8d66b116-33ec-4e0b-9247-d06b2ef76609';
+vi.mock('../views/standing-agents/useStandingAgents', () => ({
+  useStandingAgents: () => ({
+    data: { agents: [{ id: agentId, name: 'Daybreak', patch: 'sunrise' }] },
+  }),
 }));
 vi.mock('../hooks/useBranding', () => ({
   useBranding: () => ({ appName: 'Station' }),
@@ -278,6 +292,8 @@ const engineInError = {
 
 beforeEach(() => {
   state.pathname = '/';
+  state.orbit = false;
+  state.previews = [];
   state.engines = [];
   state.tools = [];
   saved.length = 0;
@@ -286,6 +302,27 @@ beforeEach(() => {
   navigate.mockClear();
   window.localStorage.clear();
   deviceSettingsStore.reloadFromStorage();
+});
+
+test('Orbit pins resolve to the named agent, share the sidebar order and respect preview visibility', async () => {
+  state.orbit = true;
+  state.pathname = `/standing-agents/${agentId}`;
+  const pins = ['tools', `orbit-${agentId}`, 'engines'];
+  const view = renderSidebar(pins);
+  await screen.findByRole('button', { name: 'Tools' });
+  expect(pinnedNames()).toEqual(['Tools', 'Engines']);
+  view.unmount();
+  state.previews = [{ id: 'standing-agents', enabled: true }];
+  renderSidebar(pins);
+  const pin = await screen.findByRole('button', { name: 'Daybreak' });
+  expect(pinnedNames()).toEqual(['Tools', 'Daybreak', 'Engines']);
+  expect(currentRows()).toEqual(['Daybreak']);
+  fireEvent.click(pin);
+  expect(navigate).toHaveBeenCalledWith(state.pathname);
+  fireEvent.click(screen.getByRole('button', { name: 'Daybreak actions' }));
+  fireEvent.click(await screen.findByText('Unpin from sidebar'));
+  await waitFor(() => expect(pinnedNames()).toEqual(['Tools', 'Engines']));
+  expect(currentRows()).toEqual(['Orbit']);
 });
 
 describe('pinned Customize items in the sidebar', () => {

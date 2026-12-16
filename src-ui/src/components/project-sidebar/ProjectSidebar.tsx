@@ -54,8 +54,9 @@ import { useProjectOverviewPreview } from '../../views/project-page/projectOverv
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
+import { HomeGlyph, PlusGlyph, WarningGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
+import { NavRow } from '../NavRow';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { ResizeEdge } from '../ResizeEdge';
 import {
@@ -253,7 +254,12 @@ function ProjectSidebarImpl() {
   // the conversation inventory here inline; see that module for what changed
   // and why.
   const projectOverviewOn = useProjectOverviewPreview();
-  const hasPins = useCustomizePins().pinned.length > 0;
+  const { pinned } = useCustomizePins();
+  const hasPins = pinned.length > 0;
+  const emptyOrbitProjects =
+    projectsConfirmedEmpty &&
+    (pathname === '/standing-agents' ||
+      pathname?.startsWith('/standing-agents/'));
   // Once a person has had pins the announcer stays, so the words for removing
   // the last one are said. A sidebar that never had pins draws nothing extra.
   const hadPins = useRef(false);
@@ -283,6 +289,12 @@ function ProjectSidebarImpl() {
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.
   const showProjectChats = chatWorkspace && !isMobile && !effectiveCollapsed;
+  const newProject = () => {
+    // The phone drawer leaves before the form returns focus.
+    if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
+    navigate('/projects/new');
+    if (isMobile) setMobileOpen(false);
+  };
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
     collapsed: effectiveCollapsed,
@@ -496,6 +508,9 @@ function ProjectSidebarImpl() {
               mostly configuration; with the configuration gone the one row
               left belongs beside the place it is a peer of. */}
               <ProjectSidebarNav
+                currentPin={pinned.some(
+                  (pin) => pin.orbitId && pin.route === pathname,
+                )}
                 collapsed={effectiveCollapsed}
                 isMobile={isMobile}
                 navigate={navigate}
@@ -509,6 +524,9 @@ function ProjectSidebarImpl() {
                   pending={null}
                   surface={{ id: 'sidebar-pinned', label: 'pinned items' }}
                   componentProps={{
+                    orbitScope: pinned.some((pin) => pin.orbitId)
+                      ? hostRequestAuthority
+                      : undefined,
                     collapsed: effectiveCollapsed,
                     isMobile,
                     navigate,
@@ -517,38 +535,31 @@ function ProjectSidebarImpl() {
                   }}
                 />
               )}
-              <div className="sidebar__section-label sidebar__section-label--projects">
-                <span className="sidebar__section-label-text">Projects</span>
-                <button
-                  type="button"
-                  className="sidebar__section-add"
-                  data-new-project-trigger
+              {emptyOrbitProjects ? (
+                <NavRow
+                  className="sidebar__nav-btn"
+                  label="New Project"
                   aria-label="New Project"
                   title="New Project"
-                  onClick={() => {
-                    // On a phone this row leaves with the drawer, so the form
-                    // returns focus to the control that opened the drawer.
-                    if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
-                    navigate('/projects/new');
-                    if (isMobile) setMobileOpen(false);
-                  }}
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
+                  data-new-project-trigger
+                  icon={<PlusGlyph />}
+                  onClick={newProject}
+                />
+              ) : (
+                <div className="sidebar__section-label sidebar__section-label--projects">
+                  <span className="sidebar__section-label-text">Projects</span>
+                  <button
+                    type="button"
+                    className="sidebar__section-add"
+                    data-new-project-trigger
+                    aria-label="New Project"
+                    title="New Project"
+                    onClick={newProject}
                   >
-                    <line x1="12" y1="5" x2="12" y2="19" />
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                  </svg>
-                </button>
-              </div>
+                    <PlusGlyph />
+                  </button>
+                </div>
+              )}
               {showProjectChats && <ChatSidebarSlot name="tools" />}
               {offlineNothingHeld &&
               projectsRead.data === undefined &&
@@ -567,7 +578,9 @@ function ProjectSidebarImpl() {
                   label="Loading projects"
                 />
               ) : null}
-              {projectsConfirmedEmpty && !effectiveCollapsed ? (
+              {projectsConfirmedEmpty &&
+              !effectiveCollapsed &&
+              !emptyOrbitProjects ? (
                 <Empty variant="compact" mark="glyph" label="No projects yet" />
               ) : null}
               {online && projectsFailure && projects.length === 0 ? (

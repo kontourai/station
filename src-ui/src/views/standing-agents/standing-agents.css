@@ -125,18 +125,79 @@
   outline-offset: 2px;
 }
 
-.standing-agent-list {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(12rem, 1fr);
+.orbit-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--k-space-2);
-  overflow-x: auto;
-  padding: var(--k-space-3);
+  flex: none;
+  padding: var(--k-space-2) var(--k-space-3);
   background: var(--orbit-ink);
   color: var(--orbit-cream);
   border-block-end: 1px solid var(--k-line);
 }
-
+.orbit-switcher:has(p) {
+  flex-wrap: wrap;
+}
+.orbit-switcher > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.orbit-switcher .button {
+  color: inherit;
+  background: transparent;
+  min-block-size: 44px;
+}
+.orbit-switcher .button:hover {
+  background: color-mix(in srgb, var(--orbit-cream) 9%, var(--orbit-ink));
+}
+.orbit-switcher .orbit-switch {
+  min-inline-size: 0;
+  block-size: auto;
+  text-align: start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-1);
+}
+.orbit-switcher .orbit-switch span {
+  min-inline-size: 0;
+}
+.orbit-switch strong,
+.orbit-switch small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.orbit-switch strong {
+  font-size: var(--st-heading);
+}
+.orbit-switch small {
+  font-size: var(--st-meta);
+  color: color-mix(in srgb, var(--orbit-cream) 75%, var(--orbit-ink));
+}
+.orbit-switcher .orbit-pin {
+  flex: none;
+  min-inline-size: 44px;
+}
+.orbit-switcher .orbit-pin[aria-pressed="true"] {
+  color: var(--orbit-gold);
+}
+.orbit-pin[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.orbit-directory input {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  inline-size: 100%;
+  min-block-size: 44px;
+  font-size: max(var(--st-field-floor), var(--st-body));
+}
+.standing-agent-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-1);
+}
 .standing-agent-list .button,
 .orbit-chat-list .button,
 .orbit-log .button,
@@ -151,19 +212,16 @@
   padding: var(--k-space-2);
 }
 
-.standing-agent-list .button {
-  color: var(--orbit-cream);
-}
-.standing-agent-list .button:hover,
 .standing-agent-list .button[aria-current] {
-  background: color-mix(in srgb, var(--orbit-cream) 9%, var(--orbit-ink));
-}
-.standing-agent-list .button[aria-current] {
-  border-block-end: 2px solid var(--orbit-gold);
+  background: var(--k-panel-raised);
+  border-color: var(--k-line-strong);
 }
 .standing-agent-list small {
-  color: color-mix(in srgb, var(--orbit-cream) 75%, var(--orbit-ink));
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
+}
+.standing-agent-list .button > svg:last-child {
+  margin-inline-start: auto;
 }
 .orbit-choices .button[aria-pressed="true"],
 .orbit-log .button[aria-pressed="true"] {
@@ -456,19 +514,8 @@
   .orbit-preview .orbit-patch {
     inline-size: 5rem;
   }
-  .standing-agent-list {
-    grid-auto-columns: minmax(6rem, 1fr);
-    gap: var(--k-space-1);
-    padding: var(--k-space-2);
-  }
-  .standing-agent-list .button:not(:only-child) {
-    flex-direction: column;
-    align-items: center;
-    gap: var(--k-space-1);
-    text-align: center;
-  }
-  .standing-agent-list span {
-    max-inline-size: 100%;
+  .orbit-pin span {
+    display: none;
   }
   .orbit-log .button {
     grid-template-columns: 1fr 1fr;

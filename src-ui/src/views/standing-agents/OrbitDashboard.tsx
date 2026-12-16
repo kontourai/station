@@ -169,7 +169,23 @@ export function OrbitDashboard({
   return (
     <>
       <div className="orbit-panel-line">
-        <h2>{agent.name}</h2>
+        {dashboard.shortcuts.length ? (
+          <section className="orbit-shortcuts">
+            <h2>Shortcuts</h2>
+            {dashboard.shortcuts.map((item) => (
+              <Button
+                key={item.label}
+                title={item.prompt}
+                onClick={() => onDraft(item.prompt)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </section>
+        ) : (
+          <h2>Overview</h2>
+        )}
+
         <Button onClick={() => edit()}>Customize</Button>
       </div>
       {noSchedule ? (
@@ -184,20 +200,6 @@ export function OrbitDashboard({
           <Button variant="primary" onClick={() => edit(proposal)}>
             Review suggestion
           </Button>
-        </section>
-      ) : null}
-      {dashboard.shortcuts.length ? (
-        <section className="orbit-shortcuts">
-          <h3>Shortcuts</h3>
-          {dashboard.shortcuts.map((item) => (
-            <Button
-              key={item.label}
-              title={item.prompt}
-              onClick={() => onDraft(item.prompt)}
-            >
-              {item.label}
-            </Button>
-          ))}
         </section>
       ) : null}
       <div className="orbit-card-grid">

@@ -1,3 +1,4 @@
+import { type StandingAgentRecord } from '@kontourai/station-contracts/standing-agents';
 import {
   type MouseEvent,
   type RefObject,
@@ -5,17 +6,23 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  type CustomizeNavEntry,
-  customizeItemForView,
-} from '../../app-shell/destination-registry';
+import { customizeItemForView } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
+import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { PinMark } from '../../views/customize/pin-mark';
 import {
   type CustomizeItem,
   useCustomizeGroups,
 } from '../../views/customize/useCustomizeGroups';
-import { useCustomizePins } from '../../views/customize/useCustomizePins';
+import {
+  type SidebarPin,
+  useCustomizePins,
+} from '../../views/customize/useCustomizePins';
+import {
+  OrbitPatch,
+  patchVariant,
+} from '../../views/standing-agents/OrbitPatch';
+import { useStandingAgents } from '../../views/standing-agents/useStandingAgents';
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
@@ -27,6 +34,7 @@ import './ProjectSidebarBoards.css';
 import './PinnedRows.css';
 
 interface PinnedRowsProps {
+  orbitScope?: ReturnType<typeof useHostRequestAuthorityScope>;
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -58,6 +66,7 @@ function buttonBefore(container: HTMLElement): HTMLElement | null {
 function PinnedRow({
   entry,
   item,
+  agent,
   current,
   collapsed,
   isMobile,
@@ -69,8 +78,9 @@ function PinnedRow({
   onOpenRequest,
   onContextMenu,
 }: {
-  entry: CustomizeNavEntry;
+  entry: SidebarPin;
   item: CustomizeItem | undefined;
+  agent?: StandingAgentRecord;
   current: boolean;
   collapsed: boolean;
   isMobile: boolean;
@@ -94,7 +104,17 @@ function PinnedRow({
           accessibleLabel={
             needsAttention ? `${entry.label}, needs attention` : entry.label
           }
-          icon={item?.icon ?? null}
+          icon={
+            agent ? (
+              <OrbitPatch
+                name={agent.name}
+                compact
+                variant={patchVariant(agent)}
+              />
+            ) : (
+              (item?.icon ?? <PinMark />)
+            )
+          }
           current={current}
           collapsed={collapsed}
           trailing={
@@ -131,14 +151,54 @@ function PinnedRow({
  * Unpin from sidebar, Move up and Move down, so a pin is placed, moved and
  * removed without a mouse.
  */
-export default function PinnedRows({
+export default function PinnedRows(props: PinnedRowsProps) {
+  if (props.orbitScope)
+    return <WithOrbit {...props} scope={props.orbitScope} />;
+  return <Rows {...props} />;
+}
+
+function WithOrbit({
+  scope,
+  ...props
+}: PinnedRowsProps & {
+  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+}) {
+  const inventory = useStandingAgents(scope);
+  return (
+    <Rows
+      {...props}
+      agents={inventory.data?.agents}
+      loading={inventory.isPending}
+    />
+  );
+}
+
+function Rows({
+  agents,
+  loading,
   collapsed,
   isMobile,
   navigate,
   activePath,
   onAfterNavigate,
-}: PinnedRowsProps) {
-  const { pinned, unpin, move, unavailableReason } = useCustomizePins();
+}: PinnedRowsProps & { agents?: StandingAgentRecord[]; loading?: boolean }) {
+  const {
+    pinned: entries,
+    unpin,
+    move,
+    unavailableReason,
+  } = useCustomizePins();
+  const byId = new Map(agents?.map((agent) => [agent.id, agent]));
+  const pinned = entries.map((entry) =>
+    entry.orbitId
+      ? {
+          ...entry,
+          label:
+            byId.get(entry.orbitId)?.name ??
+            (loading ? 'Loading Orbit agent…' : entry.label),
+        }
+      : entry,
+  );
   const items = new Map(
     useCustomizeGroups().flatMap((group) =>
       group.items.map((item) => [item.id, item] as const),
@@ -194,7 +254,7 @@ export default function PinnedRows({
   };
 
   const menuFor = (
-    entry: CustomizeNavEntry,
+    entry: SidebarPin,
     index: number,
   ): readonly AnchoredMenuAction[] => [
     {
@@ -229,7 +289,12 @@ export default function PinnedRows({
           key={entry.id}
           entry={entry}
           item={items.get(entry.id)}
-          current={currentItem === entry.id}
+          agent={entry.orbitId ? byId.get(entry.orbitId) : undefined}
+          current={
+            entry.orbitId
+              ? activePath === entry.route
+              : currentItem === entry.id
+          }
           collapsed={collapsed}
           isMobile={isMobile}
           open={openId === entry.id}

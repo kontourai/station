@@ -523,8 +523,9 @@ time because the local hour can shift when clocks change.
 
 To start from a template or keep an existing chat instead, follow these steps.
 
-1. Open **Orbit** and choose **Add to Orbit**.
-2. Pick a starter role or describe the work and choose **Review proposal**.
+1. Open **Orbit** and choose **Create Orbit agent**.
+2. Keep **Start from scratch** and describe the work, or choose a starter.
+   Select **Review proposal**.
    To keep a chat you own, select **Choose an existing chat**.
    It keeps its Agent and approval settings. Use a chat with restricted
    access. For a Project chat, Station checks the original Project and
@@ -533,6 +534,12 @@ To start from a template or keep an existing chat instead, follow these steps.
    Station and **Agent template**. Choose **Save to Orbit**.
 4. For a new chat, choose **Start home chat** when ready. It starts with
    **Ask first** approvals. Saving alone sends no message.
+
+Open the agent’s name to search all your Orbit agents by name, task or
+template. Choose **Pin to sidebar** for the ones you use most. Pins share your
+account’s limit of 32 sidebar items. This limit only applies to pins. Open a pin to go directly to that agent,
+or use its menu to move or unpin it. In Orbit, the sidebar keeps your
+Projects and leaves session lists in **Chats**.
 
 After starting a local chat, **Dashboard** opens with your agent’s cards.
 On desktop, Orbit opens your home chat in Station’s right panel. Existing

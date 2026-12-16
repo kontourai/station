@@ -8,6 +8,7 @@ import {
   type CustomizeNavEntry,
   customizeItemForView,
 } from '../../app-shell/destination-registry';
+import { getPathForView } from '../../app-shell/routing';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { NavigationView } from '../../types';
@@ -25,9 +26,15 @@ const REASONS = {
   full: `You can pin up to ${CUSTOMIZE_PINS_MAX} items. Unpin one to pin this.`,
 } as const;
 
+export type SidebarPin = Pick<CustomizeNavEntry, 'id' | 'route' | 'label'> & {
+  orbitId?: string;
+};
+
+export const orbitPinId = (id: string) => `orbit-${id}`;
+
 export interface CustomizePins {
   /** The pinned Customize items, in sidebar order, that this Station offers. */
-  pinned: readonly CustomizeNavEntry[];
+  pinned: readonly SidebarPin[];
   isPinned: (id: string) => boolean;
   /**
    * Whether pins can be changed at all, and if not why: no signed-in person,
@@ -73,10 +80,27 @@ export function useCustomizePins(): CustomizePins {
       ? account.data?.values.customizePins
       : undefined;
   const stored = list ?? NO_PINS;
-  const pinned = useMemo(
-    () => APP_DESTINATION_REGISTRY.resolveCustomizePins(stored, flags),
-    [stored, flags],
-  );
+  const pinned = useMemo<readonly SidebarPin[]>(() => {
+    const entries = APP_DESTINATION_REGISTRY.resolveCustomizePins(
+      stored,
+      flags,
+    );
+    if (!flags.has('standing-agents')) return entries;
+    // Preferences store only opaque ids. Resolve names from this person's
+    // current Station inventory in the lazy sidebar, never from a saved label.
+    const pins = new Map<string, SidebarPin>(
+      entries.map((entry) => [entry.id, entry]),
+    );
+    for (const id of stored) {
+      const orbitId =
+        /^orbit-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(id)?.[1];
+      if (!orbitId) continue;
+      const route = getPathForView({ type: 'standing-agents', orbitId });
+      if (route)
+        pins.set(id, { id, orbitId, route, label: 'Orbit agent unavailable' });
+    }
+    return [...new Set(stored)].flatMap((id) => pins.get(id) ?? []);
+  }, [stored, flags]);
   // A Station that stores pins always answers with the list; an older one
   // leaves it out, and refuses the write.
   const unavailableReason =
