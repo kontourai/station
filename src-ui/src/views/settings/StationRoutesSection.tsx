@@ -26,6 +26,7 @@ import {
   useStationRoutesPreview,
   useStationRoutesQuery,
 } from '../../components/connections/useStationRoutes';
+import { RememberDevice } from '../../components/RememberDevice';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
@@ -155,6 +156,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
         tabIndex={-1}
         className="station-routes"
       >
+        <RememberDevice />
         {reported.isPending && (
           <SkeletonBlock count={1} label="Reading published routes" />
         )}

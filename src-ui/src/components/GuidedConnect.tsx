@@ -68,6 +68,7 @@ export function GuidedConnect({
   const [pairingPayload, setPairingPayload] = useState<string>();
   const { paired, pairingError, setPairingError, succeeded, handlePaired } =
     useCodePairing();
+  const [tabAccess, setTabAccess] = useState(false);
   // What the code form knows that the rows beneath it depend on: the address
   // typed there, and this page's own address while the Station refuses it.
   const [typedAddress, setTypedAddress] = useState('');
@@ -142,6 +143,7 @@ export function GuidedConnect({
       <div className="guided-connect">
         <ConnectedToStation
           paired={paired}
+          tabAccess={tabAccess}
           onOpen={() => onSessionEstablished?.()}
         />
       </div>
@@ -205,7 +207,14 @@ export function GuidedConnect({
             }
             hostAppName={profile.isTauri ? profile.productName : undefined}
             originIsStation={!profile.isTauri}
-            onPaired={handlePaired}
+            onPaired={(result) => {
+              setTabAccess(
+                !profile.isTauri &&
+                  !result.browserSession &&
+                  Boolean(result.credential),
+              );
+              return handlePaired(result);
+            }}
             onCancel={() => undefined}
             onAddressChange={setTypedAddress}
             onAddressRefused={setRefusedAddress}

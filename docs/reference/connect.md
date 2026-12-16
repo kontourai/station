@@ -814,8 +814,20 @@ valid and unrevoked. Cross-origin and native exchanges support bearer delivery;
 Station's native host captures and holds it outside the WebView. A page on an
 address the operator only added to the Station's allowed list is always given
 the bearer in the response, never a cookie: the Station refuses cookie delivery
-there, and the client asks again for the bearer. The exchange also tells the
-device what it may use now (`access`: the grant capped by its person's group,
+there, and the client asks again for the bearer.
+
+By default that sign-in lasts for the tab session. In the Station routes
+preview, [Remember this device](../user/settings.md#developer-tools)
+can restore the approved browser device on the page’s own HTTPS address.
+The [browser store](../../src-ui/src/lib/remembered-device.ts) checks
+`/api/auth/authority` before saving and again before restoring. The
+`ConnectionStore.restoreTabCredential` method fills only an empty separate
+tab store for the same selected profile, environment, origin and credential
+authority generation. It leaves the shared profile and grant generation
+unchanged. The session gate then checks identity as usual. Other origins,
+relay routes and native connections keep their existing behavior.
+
+The exchange also tells the device what it may use now (`access`: the grant capped by its person's group,
 and whether it holds owner-device standing) and the Station's name.
 Expired, denied, cancelled, altered, replayed, and unconfirmed offers are
 rejected.
