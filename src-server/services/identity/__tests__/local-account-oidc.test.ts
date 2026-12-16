@@ -275,6 +275,9 @@ async function fixture(
     signInReturn = value.data.signInReturn;
     if (signInReturn) expect(value.data.url).not.toContain(signInReturn);
     expect(value.data.url).not.toContain(invitation);
+    expect(new URL(value.data.url).searchParams.getAll('prompt')).toEqual(
+      token ? ['login'] : [],
+    );
     const authorize = await fetch(value.data.url, { redirect: 'manual' });
     const callback = authorize.headers.get('location');
     if (!callback) throw new Error('Issuer did not return a callback');

@@ -939,8 +939,10 @@ for that address. For an unrestricted link on a Station with local accounts,
 choose **Existing account** or **Create an account**. To register, choose
 **Create account** or **Passkey** if offered. Check the account, Project and
 role before choosing **Accept invitation**. If you see the wrong name, choose
-**Sign out** and use the invited account. If your provider keeps signing you
-in as the same person, switch accounts there and reopen the invitation.
+**Sign out** and use the invited account. For invitations, Station asks the
+provider for a fresh sign-in without sending it the invited address. If the
+provider still picks the same account, switch accounts there and reopen the
+invitation. Returning through a saved member link uses normal provider sign-in.
 If another tab changes the account during acceptance, check the new name
 before accepting again.
 

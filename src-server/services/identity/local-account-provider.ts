@@ -1174,6 +1174,10 @@ export async function createLocalAccountProvider(
                 provider: external.id,
                 callbackURL: account.href,
                 errorCallbackURL: account.href,
+                // Station sign-out leaves the provider session intact. Give
+                // invitees a chance to switch accounts without logging them
+                // out of other apps or sending the invited address.
+                additionalParams: invitation ? { prompt: 'login' } : undefined,
                 requestSignUp: !!invitation,
                 disableRedirect: true,
               }),
