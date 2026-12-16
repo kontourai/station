@@ -20,10 +20,13 @@ const fixture = (width = 900) => `
   const models = Array.from({length:150},(_, index) => ({
     id: 'model-' + (index + 1),
     name: 'Model ' + (index + 1),
-    capabilities: {supportsFastMode:true,supportsEffort:true,supportedEffortLevels:['low','high']},
+    capabilities: index === 149
+      ? {serviceTiers:[{id:'standard',name:'Standard'},{id:'ultrafast',name:'Ultrafast'}],defaultServiceTier:'standard',contextWindow:200000}
+      : {supportsFastMode:true,supportsEffort:true,supportedEffortLevels:['low','high']},
   }));
   function Page() {
     const anchor = useRef(null);
+    const [options, setOptions] = useState({});
     const [selected, setSelected] = useState(models[148]);
     const [open, setOpen] = useState(false);
     const width = ${width};
@@ -32,10 +35,11 @@ const fixture = (width = 900) => `
       {open && <AgentModelPicker
         entries={[{slug:'codex',name:'Codex',models},{slug:'claude',name:'Claude Code',models:[]}]}
         agentSlug="codex" modelKey={modelChoiceKey(selected)} anchorRef={anchor}
-        autopilot={<button type="button" className="choice-trigger">Autopilot · Off</button>}
+        autopilot={<button type="button" className="choice-trigger autopilot-chip autopilot-chip--panel">Autopilot · Off</button>}
         approvals={<button type="button" className="choice-trigger">Approvals</button>}
         onClose={() => setOpen(false)} onSelect={({model}) => setSelected(model)}
-        onRuntimeOptionChange={() => {}}
+        runtimeOptions={options}
+        onRuntimeOptionChange={(key,value) => setOptions(current => ({...current,[key]:value}))}
       />}
     </div>;
   }
@@ -116,7 +120,16 @@ test.each([360, 390, 412])(
           panel.getAnimations().map((animation) => animation.finished),
         );
       });
-      for (const target of [agent, row, effortPill, approval])
+      const autopilot = picker.getByRole('button', { name: /^Autopilot/ });
+      for (const target of [effortPill, autopilot, approval]) {
+        const corners = await target.evaluate((button) => {
+          const style = getComputedStyle(button);
+          const [x, y] = style.borderTopLeftRadius.split(' ').map(parseFloat);
+          return [x, (y ?? x) - parseFloat(style.borderTopWidth)];
+        });
+        expect(corners).toEqual([6, 6]);
+      }
+      for (const target of [agent, row, effortPill, autopilot, approval])
         expect(
           (await target.boundingBox())!.height,
           await target.textContent(),
@@ -171,6 +184,43 @@ test.each([360, 390, 412])(
     }
   },
 );
+
+test('phone run options follow the selected model and apply its advertised speed tier', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture(), [], {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    await page.addStyleTag({ content: cascade });
+    await page.getByRole('button', { name: 'Open picker' }).tap();
+    const picker = page.getByRole('dialog', { name: 'Agent & model' });
+    await picker.getByRole('button', { name: /^Effort ·/ }).tap();
+    await picker
+      .getByRole('checkbox', { name: 'Fast mode' })
+      .waitFor({ state: 'attached' });
+    await picker.getByRole('button', { name: 'Model 150', exact: true }).tap();
+    const speed = picker.getByRole('group', { name: 'Speed' });
+    await speed.waitFor();
+    expect(await picker.getByRole('group', { name: 'Effort' }).count()).toBe(0);
+    expect(
+      await picker.getByRole('checkbox', { name: 'Fast mode' }).count(),
+    ).toBe(0);
+    expect(
+      await speed.getByRole('radio', { name: 'Standard' }).isChecked(),
+    ).toBe(true);
+    await speed.getByText('Ultrafast', { exact: true }).tap();
+    expect(
+      await speed.getByRole('radio', { name: 'Ultrafast' }).isChecked(),
+    ).toBe(true);
+    expect(await picker.getByText('Context window · 200k').isVisible()).toBe(
+      true,
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 test.each([559, 280])(
   'a %ipx dock keeps the desktop picker inside its boundary with vertical rail and collapsible options',
