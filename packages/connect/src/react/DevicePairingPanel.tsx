@@ -843,6 +843,8 @@ export function JoinDevicePairingPanel({
           setPending(null);
           return;
         }
+        if (completion.status === 'expired' && pending.requestKind === 'code')
+          setManualCode('');
         const message =
           completion.status === 'declined'
             ? pairingStateCopy('declined-access-request', pendingLabel).message
@@ -974,6 +976,12 @@ export function JoinDevicePairingPanel({
       savePendingExchange(nextPending);
       handOffPending(nextPending);
     } catch (requestError) {
+      if (
+        requestError instanceof Error &&
+        'code' in requestError &&
+        requestError.code === 'offer_expired'
+      )
+        setManualCode('');
       setError(describePairingRequestFailure(requestError));
     }
   };
@@ -1374,6 +1382,17 @@ export function JoinDevicePairingPanel({
             </>
           )}
         </p>
+        <div
+          className="pairing-wait__deadline"
+          data-urgent={pending.expiresAt - now <= 60_000}
+        >
+          <span className="pairing-wait__timer" aria-live="off">
+            {requestExpiryLabel(pending.expiresAt, now)}
+          </span>
+          {pending.browserSession && (
+            <span>Keep this page open until you’re connected.</span>
+          )}
+        </div>
         {matchNumber ? (
           <>
             <MatchNumber
@@ -1448,9 +1467,6 @@ export function JoinDevicePairingPanel({
             from the Station or you clear its site data.
           </span>
         )}
-        <span className="pairing-wait__timer" aria-live="off">
-          {requestExpiryLabel(pending.expiresAt, now)}
-        </span>
         <button
           type="button"
           onClick={() => {
@@ -1557,12 +1573,15 @@ export function JoinDevicePairingPanel({
     autoComplete: 'one-time-code',
     enterKeyHint: 'go',
     value: layout === 'card' ? formatTypedCode(manualCode) : manualCode,
-    onChange: (event) =>
+    onChange: (event) => {
+      setError(null);
+      setNotice(null);
       setManualCode(
         layout === 'card'
           ? normalizeTypedCode(event.target.value)
           : event.target.value,
-      ),
+      );
+    },
   };
   const codeBlock = (
     <div className="pairing-field-group">
@@ -1848,6 +1867,11 @@ export function JoinDevicePairingPanel({
               Paste pairing code
             </button>
           )}
+          {error && (
+            <div className="pairing-error" role="alert">
+              {error}
+            </div>
+          )}
           {layout === 'card' && codeBlock}
           <div className="pairing-field-group">
             {layout === 'card' && (
@@ -1896,11 +1920,6 @@ export function JoinDevicePairingPanel({
           </div>
           {layout === 'dialog' && codeBlock}
           {showDeviceName && deviceNameField}
-          {error && (
-            <div className="pairing-error" role="alert">
-              {error}
-            </div>
-          )}
           {/* While the address is refused or unanswered, Check again is the one
               way forward and Connect is not offered. */}
           {!addressRefused && (

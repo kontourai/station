@@ -858,7 +858,10 @@ bearer, because a Station answers a page on an added address only with it.
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs
 approval, the dialog stays open on a waiting view that names the Station,
-counts down to the request's expiry and offers **Stop waiting**. The
+shows the time left above the matching number and offers **Stop waiting**.
+Keep the pairing page open until it connects. Approval and delivery must
+both finish before the code expires. If time runs out, the form clears the
+code and keeps the address for a new one. The
 application shell owns the exchange from that point
 (`src-ui/src/components/PendingPairingReconciler.tsx`): it keeps polling with
 the existing backoff while the Stations dialog is open, the dialog is closed,
@@ -883,6 +886,10 @@ one. For a code, choose **Use a new code** and enter a fresh code from the
 Station. A code-only page can show this warning again after a reload without
 sending the old code. Approving the new request
 supersedes the unsaved grant for the same client instance.
+
+If the Station refuses access to the device list, **Device list restricted**
+directs you to the computer running Station. Other devices can still use the
+access they already have. A temporary load failure offers **Retry**.
 
 Use the paired-device inventory in the same host panel to revoke one device.
 Revocation makes the credential fail subsequent authenticated HTTP, SSE and

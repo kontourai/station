@@ -16,13 +16,25 @@
 .pairing-wait__instruction strong {
   color: var(--text-primary, #eee);
 }
-.pairing-wait__timer {
-  justify-self: start;
-  padding: 6px 10px;
+.pairing-wait__deadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
   border-radius: 8px;
   background: var(--bg-primary, #111);
   color: var(--text-secondary, #aaa);
-  font-size: 0.8rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.pairing-wait__deadline[data-urgent="true"] {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-inline-start: 4px solid currentColor;
+}
+.pairing-wait__timer {
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .pairing-wait__help {
@@ -408,6 +420,13 @@
    stays in reach on a phone while the card scrolls behind it. */
 /* One rhythm in the card: 6px inside a field group (label, field, helper),
    16px between groups, and 20px above the primary button. */
+.pairing-card-form > .pairing-error {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  border-inline-start: 4px solid var(--warning-text);
+  color: var(--warning-text);
+  font-size: 0.95rem;
+}
 .pairing-card-form {
   display: grid;
   gap: 16px;

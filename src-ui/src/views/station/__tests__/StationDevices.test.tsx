@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   devices: [] as unknown[],
+  devicesError: null as Error | null,
+  retryDevices: vi.fn(),
   people: [] as unknown[],
   peopleReadable: true,
   thisDeviceId: undefined as string | undefined,
@@ -21,13 +23,17 @@ const state = vi.hoisted(() => ({
   managedLimit: undefined as unknown,
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  StationHttpError: (
+    await importOriginal<typeof import('@kontourai/station-sdk')>()
+  ).StationHttpError,
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
   usePairedDevicesQuery: () => ({
     data: state.devices,
     isPending: false,
-    isError: false,
-    refetch: vi.fn(),
+    isError: !!state.devicesError,
+    error: state.devicesError,
+    refetch: state.retryDevices,
   }),
   useStationPeopleQuery: () => ({
     data: state.peopleReadable ? state.people : undefined,
@@ -96,6 +102,7 @@ import {
   PAIRING_SCOPE_PRESETS,
 } from '@kontourai/station-contracts/environment-security';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { StationHttpError } from '@kontourai/station-sdk';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationDevices } from '../StationDevices';
 
@@ -174,6 +181,7 @@ function startRename(name: string, to: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.devicesError = null;
   state.isMobile = false;
   state.hostLocal = true;
   state.managedLimit = undefined;
@@ -195,6 +203,25 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
+  it('keeps allowed addresses visible without suggesting a retry or access edits for a refused device list', () => {
+    state.isMobile = true;
+    state.devicesError = new StationHttpError(403, 'Forbidden');
+    renderDevices();
+    expect(screen.getByText('Device list restricted')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByText(/confirm the access change/i)).toBeNull();
+    expect(screen.queryByText('Windows · Chrome')).toBeNull();
+    expect(screen.getByTestId('allowed-addresses')).toBeTruthy();
+  });
+
+  it('lets a temporary inventory failure be retried without blaming permissions', () => {
+    state.devicesError = new StationHttpError(503, 'Unavailable');
+    renderDevices();
+    expect(screen.queryByText(/Manage device access/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(state.retryDevices).toHaveBeenCalledOnce();
+  });
+
   it.each([false, true])(
     'opens host pairing from Connect (mobile %s)',
     (isMobile) => {

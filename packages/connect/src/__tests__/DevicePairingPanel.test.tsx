@@ -1775,7 +1775,7 @@ describe('device pairing panels', () => {
       // station#3849's shared expiry copy, which names the Station and the
       // recovery instead of a bare "Try again."
       await screen.findByText(
-        'This access request expired before this Station approved it. Request access again.',
+        'The request to this Station expired before pairing finished. Request access again.',
       ),
     ).toBeTruthy();
   });
@@ -2345,6 +2345,63 @@ describe('device pairing panels', () => {
     await tick(1000);
     expect(onPaired).toHaveBeenCalledOnce();
     expect(deliveries).toEqual(['browser-cookie', 'bearer', 'bearer']);
+  });
+
+  test('returning after a code expires clears it without claiming approval was missing', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const requests = mockRequesterFetch().mockImplementation(async (url) => {
+      if (String(url).endsWith('/exchange'))
+        return response({ error: 'request_not_confirmed' }, 409);
+      return response(
+        {
+          status: 'pending',
+          requestId: 'request',
+          offerId: 'offer',
+          expiresAt: Date.now() + 27000,
+        },
+        202,
+      );
+    });
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        initialManualEndpoint={location.origin}
+        initialManualCode="ABCDE12345"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    await tick(600);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await tick(600);
+    await tick(600);
+    expect(screen.getByText(/Expires in 2[5-7]s/)).toBeTruthy();
+    hidden.mockReturnValue(true);
+    await tick(30000);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(10);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'expired before pairing finished',
+    );
+    const code = screen.getByLabelText<HTMLInputElement>('Pairing code');
+    expect(code.value).toBe('');
+    expect(
+      screen.getByRole('button', { name: 'Connect' }).hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.change(code, { target: { value: 'FGHJK67890' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(requests).toHaveBeenCalledTimes(2);
   });
 
   test('a suspended approval check waits for a visible online page and resumes once', async () => {
