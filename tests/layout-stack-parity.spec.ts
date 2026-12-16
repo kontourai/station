@@ -300,9 +300,7 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     await expect(work.getByRole('heading', { name: /^Needs you/ })).toHaveCount(
       0,
     );
-    await expect(
-      work.getByRole('button', { name: 'Orbit' }),
-    ).toHaveCount(0);
+    await expect(work.getByRole('button', { name: 'Orbit' })).toHaveCount(0);
     await railItem(page, 'Work lanes').click();
     await expect(work).toBeHidden();
 
