@@ -1,0 +1,7 @@
+{
+  "revision": "bf655929604348e82588fcba69a5ed59ba8de06a",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced the shared answer receipt through the room runtime. Publication rechecks the active scope and principal. General member history filters shared agent records, and the separate result route still requires the exact answer reference and current access.","inputs":["docs/reference/api.md","src-server/services/orchestration/project-task-room-runtime.ts"]}
+  ]
+}

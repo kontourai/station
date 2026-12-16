@@ -71,7 +71,7 @@ retain their normal ownership and upgrade behavior. See
 ## Settings presentation
 
 The current [topic navigation](../../src-ui/src/views/settings/settings-pages.ts)
-keeps General, Appearance, Chat, Notifications & voice, Keyboard shortcuts,
+keeps General, Appearance, Chat and voice, Notifications, Keyboard shortcuts,
 Devices, Privacy & sharing, Your knowledge, and Advanced in one Settings surface.
 Storage scope remains separate from those topics.
 
@@ -389,7 +389,7 @@ template variables when building those prompts. External engines use the
 authored Agent prompt through their own delivery channel.
 
 ### S3. Device — this browser/client
-Theme, accent color, chat font size, voice STT/TTS providers, feature toggles
+Theme, accent color, chat font size, voice STT/TTS providers, system voice and playback speed, feature toggles
 (voice pill, TTS readback, mobile pairing, push), dock/layout geometry, chat
 display prefs (show reasoning, show tool details, auto-hide), known-environments
 registry, saved connections. Today: ~25 ad-hoc localStorage keys. Target: **one
@@ -428,8 +428,8 @@ mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
 
-The Settings rail now contains nine topics: General, Appearance, Chat,
-Notifications & voice, Keyboard shortcuts, Devices, Privacy & sharing,
+The Settings rail now contains nine topics: General, Appearance, Chat and voice,
+Notifications, Keyboard shortcuts, Devices, Privacy & sharing,
 Your knowledge, and Advanced. General is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
 existing sections without changing their row identities or persistence scopes.

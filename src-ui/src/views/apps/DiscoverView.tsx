@@ -12,6 +12,7 @@ import {
 } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { MarketplaceSources } from '../../components/registry/MarketplaceSources';
@@ -69,6 +70,7 @@ export function DiscoverView() {
     opensAs: null,
     query: '',
   });
+  const [showExamples, setShowExamples] = useState(false);
   const [source, setSource] = useState('all');
   // On a phone the other filters fold under one control so the apps stay
   // near the top; on a wider screen they are always shown.
@@ -133,10 +135,16 @@ export function DiscoverView() {
     const id = getRegistryItemId(item);
     return overrides.get(id) ?? (installedIds.has(id) || !!item.installed);
   };
-  const fromSource =
+  const sourceItems =
     source === 'all'
       ? available
       : available.filter((item) => item.catalog?.sourceId === source);
+  // A source containing only examples must still be browsable on its own.
+  const apps = sourceItems.filter((item) => !item.tags?.includes('example'));
+  const mixed = apps.length > 0 && apps.length < sourceItems.length;
+  const fromSource = mixed && !showExamples ? apps : sourceItems;
+  const resetFacets = () =>
+    setFilter((current) => ({ ...current, worksWith: null, opensAs: null }));
   const shown = filterDiscover(fromSource, filter).sort(
     (a, b) => Number(Boolean(b.showcase)) - Number(Boolean(a.showcase)),
   );
@@ -164,13 +172,14 @@ export function DiscoverView() {
     0;
   // What the folded filters are doing, named on their control.
   const activeMoreFilters = [
+    mixed && showExamples ? 'Examples' : undefined,
     OPENS_AS_LABELS.find(([value]) => value === filter.opensAs)?.[1],
     source === 'all'
       ? undefined
       : (available.find((item) => item.catalog?.sourceId === source)
           ?.catalogSourceName ?? 'one source'),
   ].filter((label): label is string => label !== undefined);
-  const stale = available.some((item) => item.catalogFreshness === 'stale');
+  const stale = fromSource.some((item) => item.catalogFreshness === 'stale');
   const pendingId = previewMutation.isPending
     ? previewMutation.variables
     : pluginMutation.isPending
@@ -240,7 +249,10 @@ export function DiscoverView() {
                 <h2 className="discover__facet-title">From</h2>
                 <MarketplaceSources
                   selected={source}
-                  onSelect={(id) => setSource(id)}
+                  onSelect={(id) => {
+                    setSource(id);
+                    resetFacets();
+                  }}
                   kinds={['plugins']}
                   manage="dialog"
                   // Discover is where sources are managed: every source is
@@ -253,6 +265,17 @@ export function DiscoverView() {
                   // with its location in the option's tooltip.
                   pathsInOptions={false}
                 />
+                {mixed && (
+                  <Checkbox
+                    checked={showExamples}
+                    onChange={(checked) => {
+                      setShowExamples(checked);
+                      resetFacets();
+                    }}
+                  >
+                    Show examples
+                  </Checkbox>
+                )}
               </div>
               {/* The sentence ends before the links, so a phone that puts
                   each link on its own touch target never strands a word or

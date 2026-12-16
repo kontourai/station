@@ -8,7 +8,11 @@ export async function installSpeechInput(page: Page, denyFirst = false) {
       onend?: () => void;
 
       start() {
+        document.documentElement.dataset.micStarted = 'yes';
         this.onstart?.();
+      }
+      abort() {
+        this.onend?.();
       }
       stop() {
         this.onresult?.({

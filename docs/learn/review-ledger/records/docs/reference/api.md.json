@@ -698,6 +698,10 @@
 
     "src-server/services/infra/station-storage.ts",
 
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-server/services/orchestration/project-task-room-runtime.ts",
+
     "src-server/routes/orchestration/github-issue-import.ts",
 
     "src-server/routes/orchestration/work-items.ts",

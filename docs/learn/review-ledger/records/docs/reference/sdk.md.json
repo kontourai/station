@@ -946,7 +946,9 @@
 
     "packages/sdk/src/query-domains/taskWriteBack.ts",
 
-    "packages/sdk/src/__tests__/taskWriteBack.test.ts"
+    "packages/sdk/src/__tests__/taskWriteBack.test.ts",
+
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
   ],
 
   "checks": [

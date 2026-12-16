@@ -1,0 +1,33 @@
+{
+  "revision": "bf655929604348e82588fcba69a5ed59ba8de06a",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared publication checks, withdrawal and recovery with the SDK and contract. The UUID guard still checks the full string. Pending reads and thread and withdrawal records now share the Project, Task and exact UTC creation-time checks. No change to dispatch or replay.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/src/task-room-work.ts","packages/sdk/src/__tests__/task-room-work.test.ts","packages/sdk/src/client/task-room-work.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Task and Project terms against the contract reference. The client verifies the same stored Task incarnation before a recovery read. Identity and permissions keep their existing meaning.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Project settings through the preview and operator checks to Create agent. The setup loads on opening Agents with the preview enabled. Check setup now flags unsupported audience and shared turn versions or execution modes after refresh. Setup accepts emoji and rejects unpaired surrogates. Creating a dedicated Agent preserves the personal default.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/project-settings/AgentsSection.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the role query against ScopedReply. A recheck retains the draft for the same Station, account, Project and publication. A change remounts the reply controls. The server still verifies the current browser, membership and execute permission.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/GuestTaskReply.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the linked contract and SDK references. Pending request reads validate the publication and original Task identity before the call. No hosted deployment support, credentials or new endpoints were added.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the setup warning and editor link against the completed identity inventory. The link uses the persisted Agent slug. A warning neither creates an identity nor changes the model selection.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Documented hasSharedTaskIdentity and checked its consumers. It checks three identity fields and reuses the canonical timestamp validator. The enclosing thread, refusal and withdrawal validators still enforce their closed shapes.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-room-work.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the operator setup and guest journey. The setup code loads only when the preview is open. A policy with an unexpected version shows Check setup on the refreshed row. The live acceptance still requires an explicit model and verified saved configuration.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK pending-request path, including the malformed date and invalid publication tests. Documented refusal before any HTTP read. Request options, actor binding and uncertain withdrawal outcomes stay the same.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/task-room-work-recovery.test.ts","packages/sdk/src/client/task-room-work.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Agent panel and its independent create request. Clarified that creating a shared Task agent saves immediately and leaves the default selection alone. Ordinary Project edits still use Save.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/AgentsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the preview catalogue and Project setup entry. Shared Task agents remains opt-in, and explicit selection of a local model is required. A policy warning does not change personal Agent defaults.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The contracts reference now describes the shared Task identity predicate. It is a pure helper in the existing task-room-work module and uses the existing contract timestamp owner. Module ownership guidance is current.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK guidance against the updated recovery reference. The same publication and task identity are required. No application imports, new credentials or public paths were introduced.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Compared the device-session test fixture with the telemetry and knowledge setup. Only the preview registry binding changed. Event logging, retention, consent, usage reports and OTLP delivery remain unchanged.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

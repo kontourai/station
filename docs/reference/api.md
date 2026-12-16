@@ -1450,14 +1450,14 @@ revision and current transport/account authority are checked again before
 effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
-Account-bound Devices cannot settle `/room/batches` or reach room attachments,
-memory, review or agent-request leaves in this slice; the discovery response
-does not advertise document writing for them. Member-started agent turns are
-not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation and adds a [publication review](#review-a-task-audience-before-publishing).
-Room permissions stay the same. These are personal runtime routes;
-local route and fixture-render evidence does not establish hosted or real
-two-person/device acceptance.
+Account-bound Devices cannot settle `/room/batches` or reach attachments,
+memory, review or personal agent requests. Discovery omits document writing.
+[Shared Task agent requests](#shared-task-agent-requests) use a separate
+preview, publication check and execute permission. General member history
+and live history updates exclude these answers. The default-off
+`task-collaboration` preview changes member presentation and adds a
+[publication review](#review-a-task-audience-before-publishing).
+Room permissions stay the same. Hosted and human acceptance remain open.
 
 ### Shared Task updates
 
@@ -2057,6 +2057,36 @@ The sync response includes `contextSync`. On group GET and list requests,
 pass `includeContextSync=1` to inspect a receipt. Older clients can continue
 reading the original group view. A receipt identifies observed completion
 and does not grant native, portable, or financial authority.
+
+## Shared Task agent requests
+
+The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
+uses a personal host. Append each path below to `/api/tasks/:taskId/room`
+and supply exactly one `share` query parameter with the current publication
+UUID. Each call needs a direct local account, its participating browser
+(`orchestration:operate`) and current Project execute access. The response
+is never cached. A disabled preview returns 404 with
+`feature_preview_disabled`. Missing access or a changed publication can
+also return 404. A failed response cannot establish a command's outcome.
+
+| Method | Path | Result or input |
+| --- | --- | --- |
+| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs, exact local model IDs and the current Brief snapshot. |
+| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` as JSON. Keep its operation ID and selected context for reconciliation. |
+| GET | `/agent-requests/shared` | Request records for this requester, original sign-in, browser grant and membership revision. |
+| DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
+| GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
+| GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
+
+A POST can return `not-sent` for a new request when the selected context
+no longer matches (`context`) or the request exceeds the journal limits
+(`capacity`). Check the actor, Project, Task, creation time, operation ID
+and input digest before treating that reply as proof of non-acceptance.
+An exact retry of an accepted request uses its original snapshot even if
+the Brief has since changed.
+
+See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
+and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 
 ## Personal Task room agent requests
 
@@ -7314,6 +7344,10 @@ Skills after a successful removal.
 
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
+
+A manifest can supply `tags` (up to 32 strings of 100 characters each).
+The `example` tag lets Discover separate tutorials from other apps. Listing
+and installing an item through the API are independent of this filter.
 
 A listing may carry a publisher's optional [`showcase`](../guides/plugins.md#kontour-ai)
 with a base64 WebP cover, alternative text, walkthrough steps and setup

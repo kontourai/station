@@ -35,6 +35,12 @@
   row-gap: var(--k-space-4);
   align-items: start;
 }
+.discover__layout:not(:has(.discover__facet-group--works)) {
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "facets search"
+    "facets results";
+}
 .discover__layout > .discover__search {
   grid-area: search;
 }
@@ -167,7 +173,7 @@ legend.discover__facet-title {
 }
 .discover__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr));
   gap: var(--k-space-4);
   margin: 0;
   padding: 0;

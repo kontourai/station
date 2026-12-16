@@ -1,0 +1,33 @@
+{
+  "revision": "d7a108fac7d837380a95ea5bea2909fe22786b7a",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked tagged Linux producer verification against the deployment boundary. Verification runs on the existing Ubuntu builder and adds no deployment service.","inputs":["docs/contexts/operations/CONTEXT.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the release and Nightly diffs. Only Linux jobs change package extraction. Android tools, outputs and job dependencies are unchanged.","inputs":["docs/guides/android-build.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked Ubuntu build prerequisites and packaging paths. The clean-checkout build still uses its existing tool set. RPM and libarchive are additional verification tools for release workflows.","inputs":["docs/guides/desktop-build.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the packaged build identity used for the tray label. The verifier compares extracted manifests at the existing runtime paths and leaves display behavior untouched.","inputs":["docs/guides/desktop-tray.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed preflight identity and both Linux jobs. Android and iOS staging keep their existing source, signing and store admission checks.","inputs":["docs/guides/mobile-release.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reproduced the rpm2cpio failure on Ubuntu 22.04. Ran both workflow commands against Tauri 2.12.6 DEB, RPM and AppImage fixtures. Verified rejection of damaged RPMs, wrong manifest bytes, duplicate records, a non-executable runtime and excess inputs. Full signed release and launch still need live evidence.","inputs":["docs/guides/native-releases.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts","scripts/verify-linux-packages.sh"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the Linux job split against the Nightly identity and download inventory. The same AppImage, signature, RPM and DEB feed the desktop admission step after verification.","inputs":["docs/guides/nightly.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The verifier reads channel-specific binaries and manifests from extracted files. It does not change the embedded ports, identifiers or local state.","inputs":["docs/guides/release-channel-ports.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Compared Nightly and tagged steps with telemetry and signing requirements. Staging is separate from the Nightly signing step, keeping both build environments and release identities unchanged.","inputs":["docs/guides/release-rings.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked Linux verification against release promotion. Tagged artifacts use the preflight bytes and still reach canonical staging only after verification.","inputs":["docs/guides/releasing.md",".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the release and Nightly job boundaries. Local Linux package extraction introduces no upload or store authority changes.","inputs":["docs/guides/store-entry.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed workflow changes for effects on store metadata. Only Linux desktop package validation changes, with no store copy or listing inputs affected.","inputs":["docs/guides/store-listing.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml","scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the tagged release producer. Linux package verification invokes internal scripts without adding CLI commands or changing portable installation.","inputs":["docs/reference/cli.md",".github/workflows/release.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked the package extraction change against icon handling. Linux builds use the existing source icons and extraction operates on temporary copies.","inputs":["src-desktop/icons/README.md",".github/workflows/nightly-native-stage.yml",".github/workflows/release.yml"]}
+  ]
+}

@@ -15,6 +15,12 @@ address also opens for the relay invites that name it. The Customize landing als
 which finds screens built for one job and manages the ones you added; Apps is not a Customize
 item.
 
+With **Station Voice** enabled, **Customize → Providers** also lists
+**Speech services**. Follow the device row to select recognition and playback.
+With **Local speech** enabled the Station operator can inspect and install
+[local speech tools](local-speech.md). Speech services stay out of the chat
+model picker and do not change the engine or its account.
+
 For the precise vocabulary used below, see [docs/glossary.md](../glossary.md).
 
 ---

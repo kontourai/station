@@ -195,21 +195,20 @@ function LabPanel({
   const ask: Ask = (title, message, command) =>
     setConfirm({ title, message, command });
   const data = query.data;
-  if (query.isError || !data)
+  if (query.isError)
     return (
-      <div role="status">
-        {query.error
-          ? describeLabFailure(query.error)
-          : 'Reading reservations…'}
-        {query.isError && (
-          <Button onClick={() => void query.refetch()}>Retry</Button>
-        )}
-      </div>
+      <ErrorState
+        variant="compact"
+        title="Couldn't load Device lab"
+        description={describeLabFailure(query.error)}
+        action={<Button onClick={() => void query.refetch()}>Retry</Button>}
+      />
     );
+  if (!data) return <SkeletonBlock count={2} label="Reading reservations" />;
   const { enabled, operator, projects, slots } = data;
   return (
     <div className="device-lab">
-      <div className="device-lab__row">
+      <div className="device-lab__project">
         {operator ? (
           <label htmlFor={`${inputId}-Project`}>
             Project
@@ -275,10 +274,7 @@ function LabPanel({
               gateway: provider === 'simlock' ? gateway : '',
             };
             return (
-              <div
-                key={provider}
-                className="device-lab__row device-lab__provider"
-              >
+              <div key={provider} className="device-lab__provider">
                 {provider === 'local' || provider === 'physical' ? (
                   <PhoneGlyph />
                 ) : (
@@ -324,11 +320,12 @@ function LabPanel({
         {page === 'Usage' && slots.length > 0 && <Usage slots={slots} />}
         {(page === 'Reservations' || page === 'Accounts') &&
           slots.map((slot) => {
+            const { reservation } = slot;
             const mine =
               slot.owner === 'operator' ? operator : slot.granted || operator;
             if (page === 'Accounts' && !mine) return null;
             return (
-              <section key={slot.id}>
+              <section key={slot.id} className="device-lab__slot">
                 <DeviceThumbnail
                   device={{ name: slot.label, platform: slot.platform }}
                 >
@@ -351,6 +348,20 @@ function LabPanel({
                     {slot.remainingMinutes} min left today · {slot.state}
                     {slot.waiting ? ` · ${slot.waiting} waiting` : ''}
                   </small>
+                  {page === 'Reservations' &&
+                    slot.state === 'active' &&
+                    reservation && (
+                      <small>
+                        {reservation.status ?? 'Reserved'} · until{' '}
+                        {new Date(reservation.expiresAt).toLocaleTimeString()}
+                        {reservation.deviceName
+                          ? ` · ${reservation.deviceName.replace('station_lab_', 'Lab ')}`
+                          : ''}
+                      </small>
+                    )}
+                  {page === 'Reservations' && !!slot.position && (
+                    <small>Queue position {slot.position}</small>
+                  )}
                 </DeviceThumbnail>
                 {page === 'Accounts' ? (
                   <div className="device-lab__row">
@@ -428,31 +439,33 @@ function LabPanel({
                       ask={ask}
                       onClose={onClose}
                       showScreen={
-                        project && slot.reservation?.id !== viewing
-                          ? () => setViewing(slot.reservation?.id ?? null)
+                        project && reservation?.id !== viewing
+                          ? () => setViewing(reservation?.id ?? null)
                           : undefined
                       }
                     />
                     {project &&
                       viewing &&
-                      viewing === slot.reservation?.id &&
+                      viewing === reservation?.id &&
                       slot.state === 'active' && (
-                        <LazyBoundary
-                          key={viewing}
-                          load={loadLabScreen}
-                          pending={
-                            <SkeletonBlock
-                              count={1}
-                              label="Opening device screen"
-                            />
-                          }
-                          componentProps={{
-                            scope,
-                            url,
-                            slot,
-                            onClose: () => setViewing(null),
-                          }}
-                        />
+                        <div className="device-lab__viewer">
+                          <LazyBoundary
+                            key={viewing}
+                            load={loadLabScreen}
+                            pending={
+                              <SkeletonBlock
+                                count={1}
+                                label="Opening device screen"
+                              />
+                            }
+                            componentProps={{
+                              scope,
+                              url,
+                              slot,
+                              onClose: () => setViewing(null),
+                            }}
+                          />
+                        </div>
                       )}
                   </>
                 )}
@@ -532,13 +545,13 @@ function Usage({ slots }: { slots: Slot[] }) {
                 left={(100 * remainingMinutes) / usage.dailyMinutes}
               />
               {usage.projects.map(({ slug, minutes }) => (
-                <div className="device-lab__row" key={slug}>
+                <div className="device-lab__usage" key={slug}>
                   <span>{slug}</span>
                   <strong>{minutes} min</strong>
                 </div>
               ))}
               {other > 0 && (
-                <div className="device-lab__row">
+                <div className="device-lab__usage">
                   <span>Other usage</span>
                   <strong>{other} min</strong>
                 </div>
@@ -618,15 +631,6 @@ function Reservation({
     };
     return (
       <div className="device-lab__row">
-        {slot.state === 'active' && (
-          <small>
-            {r.status ?? 'Reserved'} · until{' '}
-            {new Date(r.expiresAt).toLocaleTimeString()}
-            {r.deviceName
-              ? ` · ${r.deviceName.replace('station_lab_', 'Lab ')}`
-              : ''}
-          </small>
-        )}
         {view()}
         <Button
           disabled={slot.state === 'starting' || slot.state === 'cleaning'}
@@ -699,7 +703,6 @@ function Reservation({
           </Button>
         </>
       )}
-      {!!position && <small>Queue position {position}</small>}
       {(!ready || !!position) && (
         <Button
           onClick={() => send({ kind: position ? 'leave' : 'queue', slot: id })}
@@ -934,17 +937,19 @@ function AccountForm({
           required
         />
       </label>
-      <small>
-        {local
-          ? 'Fresh storage each time. Returns after five idle minutes.'
-          : phone
-            ? 'Returning the phone leaves all data intact.'
-            : detail +
-              ' · Credentials stay on this Station. Saving starts nothing.'}
-      </small>
-      <Button variant="primary" type="submit">
-        {local ? 'Create pool' : phone ? 'Add phone' : 'Save account'}
-      </Button>
+      <div className="device-lab__save">
+        <small>
+          {local
+            ? 'Fresh storage each time. Returns after five idle minutes.'
+            : phone
+              ? 'Returning the phone leaves all data intact.'
+              : detail +
+                ' · Credentials stay on this Station. Saving starts nothing.'}
+        </small>
+        <Button variant="primary" type="submit">
+          {local ? 'Create pool' : phone ? 'Add phone' : 'Save account'}
+        </Button>
+      </div>
     </form>
   );
 }

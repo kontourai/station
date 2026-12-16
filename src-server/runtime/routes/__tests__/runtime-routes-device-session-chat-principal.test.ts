@@ -431,7 +431,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
        * orchestration service, behind `/api/knowledge`.
        */
       knowledge?: boolean;
-      trackers?: boolean;
       ownerDeviceStanding?: boolean;
       onKnowledgeEmbed?: (texts: string[]) => void;
       fileMemoryKnowledge?: boolean;
@@ -632,9 +631,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ...(membershipStorage || orchestrationExtras.knowledge
         ? { storageAdapter: knowledgePersistence }
         : {}),
-      ...(orchestrationExtras.knowledge || orchestrationExtras.trackers
-        ? { featurePreviews }
-        : {}),
+      featurePreviews,
       deploymentAuthentication: localAccounts ?? deploymentAuthentication,
       localAccounts,
       applicationSessions,
@@ -853,10 +850,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     const { app, roomRuntime, featurePreviews, roomHomeDir } = await setup(
       'operator',
       true,
-      undefined,
-      false,
-      false,
-      { trackers: true },
     );
     searchCleanup.unshift(async () => {
       await roomRuntime.close();

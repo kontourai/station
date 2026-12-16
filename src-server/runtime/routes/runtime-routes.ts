@@ -685,6 +685,7 @@ import { createTaskRelationshipRoutes } from '../../routes/orchestration/task-re
 import { createTaskResumeRoutes } from '../../routes/orchestration/task-resume.js';
 import { createTaskReviewRoutes } from '../../routes/orchestration/task-review.js';
 import { createTaskReviewStationControlRoutes } from '../../routes/orchestration/task-review-station-control.js';
+import { sharedTaskHttp } from '../../routes/orchestration/task-room-shared-http.js';
 import { createTaskWriteBackRoutes } from '../../routes/orchestration/task-write-back.js';
 import {
   createTaskRoutes,
@@ -1096,6 +1097,7 @@ import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js'
 import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import { verifyTaskReviewEvidence } from '../../services/projects/task-review-evidence.js';
 import { TaskReviewModule } from '../../services/projects/task-review-module.js';
+import { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 import {
   TaskRoomWorkModule,
   type TaskRoomWorkScope,
@@ -2109,6 +2111,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
+  let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
   let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
   const taskCaptureBlobs = createTaskCaptureBlobStoreFactory({
@@ -7270,6 +7273,8 @@ export function configureRuntimeRoutes(
         : { kind: 'revoked' as const };
     };
     const roomRuntime = new ProjectTaskRoomRuntime({
+      readSharedTaskRoomTurn: (sessionId, turnId) =>
+        roomEventStore.readSharedTaskRoomTurn(sessionId, turnId),
       conversationOfSession: (id) =>
         roomEventStore.conversationForSession(id)?.conversationId ?? id,
       currentConversationSessionId: (id) =>
@@ -7814,6 +7819,10 @@ export function configureRuntimeRoutes(
         },
       }),
     );
+    context.app.route(
+      '/api/tasks',
+      sharedTaskHttp(() => sharedAgentHost),
+    );
     const taskAnswerHandoff = context.featurePreviews.bind({
       id: 'task-answer-handoff',
       label: 'Task answer handoff',
@@ -8312,6 +8321,9 @@ export function configureRuntimeRoutes(
     const service = context.orchestrationService;
     return new ThreadInboxDelivery({
       ...conversationDeliveryPorts(eventStore),
+      get sharedTask() {
+        return sharedAgentHost?.delivery;
+      },
       coordinatorBusy: (threadId) =>
         service.isSessionStartUnderway(threadId) ||
         service.hasActiveTurn(threadId),
@@ -8814,7 +8826,10 @@ export function configureRuntimeRoutes(
       // Start after all durable placement owners have been bound below.
       registerConversationDeliveryShutdown(context.orchestrationService, {
         name: 'threadInboxDelivery',
-        stop: () => delivery.stop(),
+        stop: () => {
+          sharedAgentHost?.stop();
+          return delivery.stop();
+        },
         idle: () => delivery.idle(),
       });
       return delivery;
@@ -8826,6 +8841,38 @@ export function configureRuntimeRoutes(
     }
   })();
 
+  if (
+    threadInbox &&
+    projectTaskRoomRuntime &&
+    context.orchestrationEventStore &&
+    context.deploymentAuthentication &&
+    context.projectMembership &&
+    context.projectSharedTasks &&
+    !isHostedTenantExecutionRequired()
+  ) {
+    sharedAgentHost = createSharedTaskHost({
+      events: context.orchestrationEventStore,
+      room: projectTaskRoomRuntime,
+      agents: context.agentService,
+      catalog: context.agentService,
+      providers: context.storageAdapter,
+      work: taskRoomWork,
+      access: taskMemberAdmission,
+      owners: {
+        accounts: context.deploymentAuthentication.service,
+        pairing: context.environmentSecurityService.devicePairing,
+      },
+      personalHost: () => !isHostedTenantExecutionRequired(),
+      previews: context.featurePreviews,
+      nudge: (id) => threadInbox.nudge(id),
+      task: (id) => context.taskGraphService.readTaskView(id),
+      async readBrief(request, taskId) {
+        const principal = roomRequestPrincipals.get(request);
+        if (!principal) return;
+        return resolveTaskRoomContext(taskId, request, principal);
+      },
+    });
+  }
   // Automations that target a conversation run there as a framed Station
   // turn through the same inbox, so they run on whatever engine the
   // conversation runs on. Without an inbox (hosted) such a job fails without
@@ -15705,6 +15752,7 @@ export function configureRuntimeRoutes(
     readAutomationTaskProjection(automationLedger.getExisting(), task);
   durableTaskFollowUpWake = taskFollowUpWake;
   threadInbox?.start();
+  sharedAgentHost?.bridge();
   contextEfficiency?.start();
   const nativeInvocationRunReader =
     runtimeContext.orchestrationEventStore.nativeInvocationRunReader();
@@ -16496,7 +16544,10 @@ export function configureRuntimeRoutes(
       );
   if (threadInbox)
     void kitLifecycleReady
-      .then(() => threadInbox.reconcile())
+      .then(() => {
+        sharedAgentHost?.bridge();
+        return threadInbox.reconcile();
+      })
       .catch((error: unknown) =>
         context.logger.warn('thread inbox reconcile failed', {
           error: error instanceof Error ? error.message : String(error),

@@ -11,11 +11,17 @@
  *  - Context provider toggles (geolocation, timezone) render and toggle
  *  - Exactly one floating mic (the S2S pill) on mobile when voice is enabled
  *  - Dictation preserves a draft through permission denial and retry
+ *  - Station Voice starts only on request and reviews speech before sending
  *  - /api/system/capabilities response populates provider dropdowns
  */
 import { expect } from '@playwright/test';
 import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
 import { test } from './helpers/fixture-audit';
+import {
+  seedActiveChats,
+  seedOrchestrationRoutes,
+} from './helpers/orchestration';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 // Seed a connected server so the app skips onboarding
@@ -391,4 +397,126 @@ test('dictation retries a denied microphone and appends once without sending', a
     form.getByRole('textbox', { name: 'What would you like done?' }),
     form.getByRole('button', { name: 'Speak message' }),
   );
+});
+
+test.describe('Voice Providers — Station Voice calls', () => {
+  // Keep the fixture's conversation and preview requests under Playwright routing.
+  test.use({ serviceWorkers: 'block' });
+
+  test.beforeEach(async ({ page }) => {
+    // This suite exercises the chat control, not first-run onboarding. Keep the
+    // independently tested engine picker from intercepting the dock controls.
+    await page.addInitScript(() => {
+      window.localStorage.setItem('station:onboarding-setup-dismissed', '1');
+    });
+    await seedActiveChats(page, [
+      {
+        sessionId: 'conv-1',
+        conversationId: 'conv-1',
+        agentSlug: 'dev-agent',
+        model: 'claude-sonnet',
+        provider: 'station-agent',
+        providerOptions: {},
+        orchestrationSessionStarted: false,
+        ephemeralMessages: [],
+        inputHistory: [],
+      },
+    ]);
+    await seedOrchestrationRoutes(page);
+    await mockRuntimeConversation(page, {
+      id: 'conv-1',
+      agentSlug: 'dev-agent',
+      title: 'Dev Agent Chat',
+      projectSlug: 'dev',
+      provider: 'station-agent',
+      model: 'claude-sonnet',
+      canContinue: true,
+      turns: () => [],
+    });
+    await page.route('**/api/system/capabilities', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: CAPABILITIES_RESPONSE,
+      }),
+    );
+    await installSpeechInput(page);
+  });
+
+  for (const width of [390, 1440]) {
+    test(`Station Voice reviews speech before sending at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 850 });
+      await page.route('**/api/feature-previews', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [
+              {
+                id: 'station-voice',
+                label: 'Station Voice',
+                enabled: true,
+                description: 'Chat voice',
+              },
+            ],
+          },
+        }),
+      );
+      const sends: string[] = [];
+      page.on('request', (request) => {
+        if (
+          request.method() === 'POST' &&
+          new URL(request.url()).pathname.endsWith('/chat')
+        )
+          sends.push(request.url());
+      });
+      await page.goto('/?dock=open&maximize=true&chat=conv-1');
+      await page.getByRole('button', { name: 'Talk', exact: true }).click();
+      const call = page.getByRole('dialog', { name: /Voice with/ });
+      await expect(call.getByRole('checkbox')).not.toBeChecked();
+      await expect(page.locator('html')).not.toHaveAttribute(
+        'data-mic-started',
+        'yes',
+      );
+      await call.getByRole('button', { name: 'Start call' }).click();
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-mic-started',
+        'yes',
+      );
+      await call.getByRole('button', { name: 'Minimize' }).click();
+      const strip = page.getByRole('region', { name: /Voice with/ });
+      await expect(strip).toHaveCSS('display', 'grid');
+      await expect(strip).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(
+        strip.getByRole('button', { name: 'End call' }),
+      ).toBeInViewport({ ratio: 1 });
+      await strip.getByRole('button', { name: 'Expand' }).click();
+      await call.getByRole('button', { name: 'Done speaking' }).click();
+      await expect(call.getByText('the release notes')).toBeVisible();
+      await expect(
+        call.getByRole('button', { name: 'Send message' }),
+      ).toBeEnabled();
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await call.evaluate(async (element) => {
+          await Promise.allSettled(
+            element
+              .getAnimations({ subtree: true })
+              .map((animation) => animation.finished),
+          );
+        });
+        await expect(
+          call.getByRole('button', { name: 'End call' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(call).toBeInViewport({ ratio: 1 });
+        await page.screenshot({
+          path: testInfo.outputPath(`call-${width}-${theme}.png`),
+        });
+      }
+      await call.getByRole('button', { name: 'End call' }).click();
+      await expect(call).toHaveCount(0);
+      expect(sends).toEqual([]);
+    });
+  }
 });
