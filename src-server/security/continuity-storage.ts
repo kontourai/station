@@ -76,7 +76,7 @@ export function assertContinuityFiles(paths: readonly string[]): void {
     checkFile(path);
     if (process.platform === 'win32') {
       // SQLite may already hold read/write handles for the WAL and SHM.
-      openWindowsPrivateFile(path, 'read', true).close();
+      openWindowsPrivateFile(path, 'continuity', true).close();
     }
   }
 }
@@ -84,7 +84,7 @@ export function assertContinuityFiles(paths: readonly string[]): void {
 export function readContinuityFile(path: string, limit: number): string {
   if (checkFile(path).size > limit) refuse();
   if (process.platform !== 'win32') return readFileSync(path, 'utf8');
-  const file = openWindowsPrivateFile(path, 'read', true);
+  const file = openWindowsPrivateFile(path, 'continuity', true);
   try {
     return file.read(limit).toString('utf8');
   } finally {

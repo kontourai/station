@@ -71,7 +71,10 @@ $env:STATION_HOME_AUTHORITY_DATABASE = Join-Path $env:LOCALAPPDATA 'StationContr
 ```
 
 Station checks that only the current account controls the folder and that new
-files inherit that protection. Avoid junctions, network shares and synced
+files inherit that protection. If Windows assigns new files to Administrators
+by default, Station first verifies the private parent and the single access
+rule for your account, then sets that account as the owner and verifies it.
+Avoid junctions, network shares and synced
 folders. On every platform the database and SQLite sidecars must be private
 regular files with one link each, owned by the controller user.
 

@@ -48,7 +48,7 @@ function grantRead(path: string) {
 }
 
 function fixture() {
-  const parent = realpathSync(temp('project-room-enrollment-'));
+  const parent = realpathSync.native(temp('project-room-enrollment-'));
   const home = join(parent, 'source');
   mkdirSync(home);
   const config = {
@@ -172,6 +172,27 @@ describe('managed Project room enrollment', () => {
     expect(() => readMirrorDeployment(home, path)).toThrow();
     expect(permissions()).toEqual(prior);
   });
+
+  test.runIf(windows)(
+    'protects a privately inherited configuration and refuses broader access before migration',
+    () => {
+      const { home, config, path, directory } = fixture();
+      prepareContinuityDirectory(directory);
+      writeFileSync(path, JSON.stringify(config));
+      expect(readMirrorDeployment(home, path)).toEqual(config);
+      // Verify the final owner and protected DACL independently of the native reader.
+      assertWindowsPathsTrusted(runWindowsTrustCommand, [
+        { path, kind: 'file' },
+      ]);
+
+      const shared = join(directory, 'shared');
+      writeFileSync(shared, JSON.stringify(config));
+      const permissions = grantRead(shared);
+      const prior = permissions();
+      expect(() => readMirrorDeployment(home, shared)).toThrow();
+      expect(permissions()).toEqual(prior);
+    },
+  );
 
   test.runIf(windows)(
     'the retained handle denies replacement while approval is pending',
