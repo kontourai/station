@@ -8,7 +8,7 @@ on:
         required: true
         type: string
   workflow_run:
-    workflows: ["PR: CI"]
+    workflows: ["PR: CI", "PR: Windows", "PR: iOS build"]
     # A first attempt publishes pending on `requested` and its verdict on
     # `completed`. GitHub does not send `requested` for a re-run, so a
     # re-run attempt publishes pending on `in_progress` (replacing the prior
@@ -34,7 +34,23 @@ permissions:
 
 jobs:
   reconcile:
-    if: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' && (github.event.workflow_run.display_title != 'PR metadata' || github.event.action == 'completed') && (github.event.workflow_run.display_title != 'PR armed' || github.event.action == 'completed' && vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && (github.event.action != 'in_progress' || github.event.workflow_run.run_attempt > 1) && (github.event.workflow_run.event == 'pull_request_target' || github.event.workflow_run.event == 'merge_group'))) || github.event_name == 'pull_request_target' || github.event_name == 'merge_group' }}
+    # Only a completed PR platform run can wake the armed-mode publisher.
+    # Re-read both platforms and CI from GitHub on every reconciliation.
+    if: >-
+      ${{ github.event_name == 'pull_request_target' || github.event_name == 'merge_group' ||
+        github.ref == 'refs/heads/main' && (
+          github.event_name == 'workflow_dispatch' ||
+          github.event_name == 'workflow_run' && (
+            github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+            (github.event.workflow_run.display_title != 'PR metadata' || github.event.action == 'completed') &&
+            (github.event.workflow_run.display_title != 'PR armed' || github.event.action == 'completed' && vars.STATION_PR_HEAVY_CHECKS == 'when-armed') &&
+            (github.event.action != 'in_progress' || github.event.workflow_run.run_attempt > 1) &&
+            (github.event.workflow_run.event == 'pull_request_target' || github.event.workflow_run.event == 'merge_group') ||
+            vars.STATION_PR_HEAVY_CHECKS == 'when-armed' && github.event.action == 'completed' &&
+            github.event.workflow_run.event == 'pull_request_target' && github.event.workflow_run.conclusion != 'skipped' &&
+            (github.event.workflow_run.path == '.github/workflows/build-ios.yml' || github.event.workflow_run.path == '.github/workflows/windows-pr-verification.yml')
+          )
+        ) }}
     # On the job, not the workflow: a run whose `if` skips this job (a
     # metadata run, a first attempt's `in_progress`) then never enters the
     # group. GitHub keeps one pending run per group, so a skipped run waiting
@@ -58,4 +74,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_SHA: ${{ inputs.source_sha }}
+          STATION_PR_HEAVY_CHECKS: ${{ vars.STATION_PR_HEAVY_CHECKS }}
         run: node scripts/source-verification-policy.mjs

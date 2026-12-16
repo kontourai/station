@@ -1,12 +1,22 @@
 import type { OwnedSessionActivity } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
-import { PROVIDER_TURN_TRIGGER } from '@kontourai/station-contracts/runtime-events';
+import {
+  isProviderTriggeredTurn,
+  PROVIDER_TURN_TRIGGER,
+} from '@kontourai/station-contracts/runtime-events';
 import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
 import { z } from 'zod';
 import {
   isCascadeStopSettled,
   readCascadeSessionFacts,
 } from './cancellation-fence.js';
+import {
+  ConversationHistoryQuery,
+  type HistoryQuery,
+  type HistorySelection,
+  historyTail,
+} from './conversation-history-query.js';
+import type { ConversationRetention } from './conversation-retention.js';
 import type { PersistedRuntimeEvent, TurnActivitySeed } from './event-store.js';
 import type { ConversationDraftFacts } from './orchestration-session-state.js';
 import {
@@ -17,15 +27,20 @@ import { inventoryRevision } from './session-inventory.js';
 import {
   activeTurnIdForEvents,
   projectSessionLifecycle,
+  type TurnIdentityAnchor,
   turnIdentityAnchorForEvents,
 } from './session-lifecycle-service.js';
 import {
   EVENT_STORE_BATCH_CHUNK_SIZE,
   mapPersistedEventRow,
   type ProjectionSnapshot,
-  SessionProjectionReader,
 } from './session-projection-reader.js';
 import type { SqliteDatabase } from './sqlite-database.js';
+
+export interface HistoryActivitySeed extends TurnActivitySeed {
+  identity?: TurnIdentityAnchor;
+  openTurnId?: string;
+}
 
 export interface ListingSelection {
   ids: readonly string[];
@@ -35,7 +50,7 @@ export interface ListingSelection {
 
 // Both readers use the same queries. Only the live store can resolve local
 // adapter bindings, hydrate attachments or authorize a response.
-export abstract class SessionListingReader extends SessionProjectionReader {
+export abstract class SessionListingReader extends ConversationHistoryQuery {
   abstract listSessionProjectionEventsForThreads(
     ids: readonly string[],
   ): Map<string, PersistedRuntimeEvent[]>;
@@ -393,7 +408,7 @@ export abstract class SessionListingReader extends SessionProjectionReader {
     const bindingDependent = new Map<string, string[]>();
     const result = new Map<string, OwnedSessionActivity>();
     const unique = [...new Set(parentIds)];
-    const pending = this.pendingCascadeStops();
+    const pending = unique.length ? this.pendingCascadeStops() : [];
     const activeByChild = new Map<string, boolean | 'binding'>();
     for (
       let offset = 0;
@@ -733,7 +748,7 @@ export class WorkerProjectionReader extends SessionListingReader {
   }
 
   private activitySeeds(ids: readonly string[]) {
-    const activity = new Map<string, TurnActivitySeed>();
+    const activity = new Map<string, HistoryActivitySeed>();
     if (!ids.length) return activity;
     const lastTools = this.latestToolTerminalsForThreads(ids);
     const events = this.listSessionProjectionEventsForThreads(ids);
@@ -742,7 +757,18 @@ export class WorkerProjectionReader extends SessionListingReader {
       const open = activeTurnIdForEvents(payloads);
       const anchor = turnIdentityAnchorForEvents(payloads);
       const lastTool = lastTools.get(id);
-      activity.set(id, {
+      const head = events.get(id)?.at(-1);
+      const seed: HistoryActivitySeed = {
+        identity: anchor,
+        openTurnId: open,
+        ...(head
+          ? {
+              head: {
+                globalSequence: head.globalSequence,
+                createdAt: head.createdAt,
+              },
+            }
+          : {}),
         ...(open
           ? this.readOpenTurnActivitySeed(
               id,
@@ -752,9 +778,63 @@ export class WorkerProjectionReader extends SessionListingReader {
             )
           : { tools: [], toolsTruncated: false }),
         ...(lastTool ? { lastTool } : {}),
-      });
+      };
+      if (open && !seed.openTurn) {
+        const start = events
+          .get(id)
+          ?.find(
+            (row) =>
+              row.payload.method === 'turn.started' &&
+              row.payload.turnId === open,
+          );
+        if (start)
+          seed.openTurn = {
+            startedAt: start.createdAt,
+            invocationId: start.payload.invocationId,
+            ...(isProviderTriggeredTurn(start.payload)
+              ? { trigger: PROVIDER_TURN_TRIGGER }
+              : {}),
+          };
+      }
+      activity.set(id, seed);
     }
     return activity;
+  }
+
+  rankHistory(query: HistoryQuery) {
+    const page = this.listConversationHistoryPage(query);
+    const lineage = this.conversationLineageForThreads(
+      page.records.map((row) => row.threadId),
+    );
+    return { revision: inventoryRevision(this.db), page, lineage };
+  }
+
+  historyFacts(
+    { records, cold }: HistorySelection,
+    retention: ConversationRetention,
+  ) {
+    const ids = records.map((row) => row.threadId);
+    const tails = new Map(
+      records.map((row) => [row.threadId, historyTail(retention, row)]),
+    );
+    const accepted = new Map(
+      records.map((row) => [
+        row.threadId,
+        this.readLatestAcceptedConversationModel(row),
+      ]),
+    );
+    const providers = this.readConversationExecutionProviders(
+      records.map((row) => row.conversationId),
+    );
+    const activity = this.activitySeeds(cold);
+    return {
+      revision: inventoryRevision(this.db),
+      tails,
+      accepted,
+      providers,
+      activity,
+      owned: this.readOwnedActivities(ids),
+    };
   }
 
   readListing(

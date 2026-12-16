@@ -48,7 +48,7 @@ remains separate from these availability states.
 | Pairing deep link | unsupported | enabled | Release schemes are `station-stable` and `station-nightly`; isolated development configuration uses a generated `station-dev-<suffix>` scheme. The pairing route accepts only `pair?linkVersion=1&clientChannel=<channel>&payload=station-pairing:v1:...`, opens Join for explicit confirmation, and never navigates or fetches a supplied URL. |
 | Native relay link delivery | unsupported | iOS source path; other targets unsupported | Separate `station-relay-<channel>` associations deliver public routing metadata and an opaque pending handle. Build enablement and compilation do not qualify installed cold/warm delivery. |
 | Nearby Station discovery | unsupported | iOS and Android 14+; Windows and macOS desktop behind `desktop-nearby` Feature Preview | Fixed `_station._tcp.local.` DNS-SD browsing returns untrusted private host/port hints. Earlier Android versions and Linux desktop retain QR/manual entry. Bounded foreground scans require the existing access review; compilation and physical behavior require separate verification. |
-| Fold geometry | CSS Viewport Segments where the engine has them | iOS 27.1+ (`station-fold`); Android and desktop use the web path | Read-only hinge geometry and posture for foldable displays. Safari has no segments API, so on an iPhone only the native shell reports a crease. See [Fold geometry](#fold-geometry). |
+| Fold geometry | CSS Viewport Segments where the engine has them | iOS 27.1+ (`station-fold`); Android and desktop use the web path | Read-only hinge geometry and posture for foldable displays. Safari 27.1 gates viewport segments and posture behind experimental flags. The iOS shell reads the hinge directly. See [Fold geometry](#fold-geometry). |
 | Compile-target report | unsupported | enabled | Rust reports target and Station-enabled state. |
 | Haptics | unsupported | enabled on mobile compile targets; unsupported on desktop | Official `tauri-plugin-haptics` (#178). Selection/impact/notification kinds only; preference `hapticsEnabled` (default on). |
 | Remote push wakeup | unsupported | build-dependent | Enabled for Android builds carrying all four Firebase values or iOS builds carrying the Live Activity plugin. iOS also checks push signing before offering registration. User opt-in, server registration and provider delivery remain separate. |
@@ -231,7 +231,11 @@ capability report) names iOS, so desktop and Android are never asked and no
 second report is requested; reads coalesce to one in flight plus one trailing
 read. The native reply then wins whenever the shell answers, and otherwise CSS
 Viewport Segments (with the Device Posture API's `continuous` read as flat)
-decide. The store publishes
+decide. The shell loads the reader at startup. A browser loads it when it
+reports two segments, including after resize, posture change or returning
+to the page. With [Safari 27.1](https://webkit.org/blog/18486/webkit-features-for-safari-27-1/)
+at its default settings, Station uses the window size and touch input.
+The store publishes
 `data-fold-posture` and `data-fold-axis` on `<html>` and the
 `--station-hinge-x|y|width|height` properties; [responsive UI](../guides/responsive-ui.md#foldable-displays)
 owns how layouts use them.

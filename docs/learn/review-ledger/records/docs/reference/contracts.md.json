@@ -34,6 +34,8 @@
 
     "packages/contracts/src/conversation-pull-request-links.ts",
 
+    "packages/contracts/src/linked-pull-request-search.ts",
+
     "packages/contracts/src/deployment-authentication.ts",
 
     "packages/contracts/src/enriched-agent.ts",

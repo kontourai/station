@@ -8,6 +8,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
+import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
@@ -99,6 +100,7 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   const slots = useRegionChromeSlots();
   const detailsShortcut = useShortcutDisplay('dock.details');
   const header = useRef<HTMLDivElement>(null);
+  useFoldSplit(props.paletteAnchor);
   const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
   const absorb =
     !fullscreen && !isMobile && slots?.leading

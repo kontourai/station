@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { type ReactNode, useEffect, useSyncExternalStore } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   NativeStationProfileStorage,
   savedConnectionFromStationProfile,
@@ -304,7 +304,17 @@ function expectOperatorProviderPlacement() {
   expect(authority.contains(workspace)).toBe(true);
 }
 
-afterEach(() => cleanup());
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: false }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
 it('the actual main entry cuts native routes above operator providers through pending account and selection changes', async () => {
   document.body.innerHTML = '<div id="root"></div>';
   window.history.replaceState({}, '', '/');

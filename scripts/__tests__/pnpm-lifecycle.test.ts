@@ -84,6 +84,44 @@ function fixture() {
 }
 
 describe('pnpm lifecycle boundary', () => {
+  it('rejects a stale root approval before frozen install even when the old version is still transitive', () => {
+    const { root, entry, allowlist } = fixture();
+    const writeLock = (version: string) =>
+      writeFileSync(
+        join(root, 'pnpm-lock.yaml'),
+        [
+          "lockfileVersion: '9.0'",
+          '',
+          'importers:',
+          '',
+          '  .:',
+          '    devDependencies:',
+          '      esbuild:',
+          '        specifier: ^0.28.0',
+          `        version: ${version}`,
+          '',
+          '  packages/other:',
+          '    dependencies:',
+          '      esbuild:',
+          '        specifier: *',
+          '        version: 0.25.12',
+          '',
+          'packages:',
+          `  esbuild@${entry.version}: {}`,
+          '',
+        ].join('\n'),
+      );
+    const options = { cwd: root, bootstrap: true, allowlist };
+    writeLock('99.0.0');
+    expect(() => check({ ...options, frozen: true })).toThrow(
+      'node_modules/esbuild resolves to 99.0.0',
+    );
+    expect(check({ ...options, frozen: false })).toBe(allowlist);
+    writeLock(`${entry.version}(patch_hash=abc)`);
+    expect(check({ ...options, frozen: true })).toBe(allowlist);
+    writeLock('alias@1.0.0');
+    expect(check({ ...options, frozen: true })).toBe(allowlist);
+  });
   it('refuses a package-manager driver inside node_modules before probing its version', () => {
     const { root } = fixture();
     const manager = join(root, 'node_modules/pnpm/bin');
