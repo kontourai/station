@@ -14,11 +14,7 @@ import {
   useOptionalKeyboardShortcuts,
 } from '../../contexts/KeyboardShortcutsContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import {
-  type AgentModelEntry,
-  agentModelSections,
-  orderAgentModelEntries,
-} from '../../hooks/useAgentModelCatalog';
+import type { AgentModelEntry } from '../../hooks/useAgentModelCatalog';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import {
   updateModelPickerPreferences,
@@ -49,6 +45,10 @@ import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { ModelCatalogUnavailableState } from '../session/ModelCatalogUnavailableState';
 import { formatContextWindow } from '../session/SessionModelPicker';
 import { Empty, SkeletonList } from '../state';
+import {
+  agentModelSections,
+  orderAgentModelEntries,
+} from './agentModelSections';
 
 const COLLECTIONS = Symbol();
 const PROVIDER_BADGES: Readonly<Record<string, string>> = {

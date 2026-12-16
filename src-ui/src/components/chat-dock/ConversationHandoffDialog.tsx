@@ -2,10 +2,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { AgentData } from '../../contexts/AgentsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import type { PreparedOutgoingText } from '../../hooks/useChatInput';
 import {
   type AcceptedConversationHandoff,
-  readPendingHandoffIntent,
   useConversationHandoffRun,
 } from '../../hooks/useConversationHandoffRun';
 import type { FileAttachment } from '../../types';

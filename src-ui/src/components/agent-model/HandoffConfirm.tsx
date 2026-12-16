@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import {
-  readPendingHandoffIntent,
-  useConversationHandoffRun,
-} from '../../hooks/useConversationHandoffRun';
+import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
+import { useConversationHandoffRun } from '../../hooks/useConversationHandoffRun';
 import { Button } from '../Button';
 
 type RunInput = Parameters<typeof useConversationHandoffRun>[0];

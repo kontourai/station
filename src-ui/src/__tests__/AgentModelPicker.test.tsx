@@ -10,13 +10,13 @@ import {
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AgentModelPicker } from '../components/agent-model/AgentModelPicker';
-import { resolveModelBrandKey } from '../components/icons/ModelIcon';
-import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import {
-  type AgentModelEntry,
   agentModelSections,
   orderAgentModelEntries,
-} from '../hooks/useAgentModelCatalog';
+} from '../components/agent-model/agentModelSections';
+import { resolveModelBrandKey } from '../components/icons/ModelIcon';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import type { AgentModelEntry } from '../hooks/useAgentModelCatalog';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { updateModelPickerPreferences } from '../settings/modelPickerPreferences';

@@ -14,7 +14,7 @@ import {
 } from '../../contexts/AuthorityPersistenceContext';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { usePublishConversationOnScreen } from '../../contexts/conversation-on-screen-store';
-import { readPendingHandoffIntent } from '../../hooks/useConversationHandoffRun';
+import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   type ContinuedConversation,
@@ -23,7 +23,6 @@ import {
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
-import { HandoffConfirm } from '../agent-model/HandoffConfirm';
 import {
   projectAgentScopeAllows,
   selectChatReadyAgents,
@@ -527,6 +526,25 @@ const loadActiveWorkContextFrame = () =>
   import('./ActiveWorkContextFrame').then((module) => ({
     default: module.ActiveWorkContextFrame,
   }));
+
+const loadHandoffConfirm = () =>
+  import('../agent-model/HandoffConfirm').then((module) => ({
+    default: module.HandoffConfirm,
+  }));
+
+function HandoffConfirm(
+  props: ComponentProps<
+    typeof import('../agent-model/HandoffConfirm').HandoffConfirm
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadHandoffConfirm}
+      pending={<SkeletonBlock label="Loading agent switch" />}
+      componentProps={props}
+    />
+  );
+}
 
 const loadMobileHeader = () =>
   import('./ChatDockMobileHeader').then((module) => ({

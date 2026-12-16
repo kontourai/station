@@ -12,13 +12,13 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useRef, useState } from 'react';
 import { conversationRefusalMessage } from '../components/chat-dock/conversationRefusalCopy';
 import type { AgentData } from '../contexts/AgentsContext';
-import {
-  type DraftQuote,
-  draftQuoteKeys,
-  parseDraftQuote,
-} from '../utils/answer-quotes';
+import { type DraftQuote, draftQuoteKeys } from '../utils/answer-quotes';
 import { userFacingErrorMessage } from '../utils/errorText';
 import type { SelectableModel } from '../utils/modelCapabilities';
+import {
+  type PendingHandoffIntent,
+  pendingStorageKey,
+} from './pendingHandoffIntent';
 import { useBackgroundStatusReconciliation } from './useBackgroundStatusReconciliation';
 import type { PreparedOutgoingText } from './useChatInput';
 
@@ -49,78 +49,6 @@ export const HANDOFF_CATCH_UP_MESSAGE =
 /** The same request for an engine switch, where the Agent stays the same. */
 export const ENGINE_SWITCH_CATCH_UP_MESSAGE =
   'This conversation now runs on a different engine. Briefly summarize where things stand and what you would do next, then wait for my reply.';
-
-interface PendingHandoffIntent {
-  idempotencyKey: string;
-  targetId: string;
-  connectionId?: string;
-  executionAgentId?: string;
-  expectedDefinitionFingerprint?: string;
-  modelId?: string;
-  modelOptions?: Record<string, unknown>;
-  message: string;
-  /**
-   * The raw composer draft and quotes `message` was prepared from (mentions
-   * expanded, quotes composed in), so a later draft is compared like for like.
-   */
-  draft?: string;
-  quotes?: readonly DraftQuote[];
-}
-
-function pendingStorageKey(apiBase: string, conversationId: string): string {
-  return `station.conversation-handoff.pending.v1:${encodeURIComponent(apiBase)}:${conversationId}`;
-}
-
-export function readPendingHandoffIntent(
-  apiBase: string,
-  conversationId: string,
-): PendingHandoffIntent | null {
-  try {
-    const parsed = JSON.parse(
-      sessionStorage.getItem(pendingStorageKey(apiBase, conversationId)) ??
-        'null',
-    ) as Partial<PendingHandoffIntent> | null;
-    return parsed &&
-      typeof parsed.idempotencyKey === 'string' &&
-      typeof parsed.targetId === 'string' &&
-      typeof parsed.message === 'string'
-      ? {
-          idempotencyKey: parsed.idempotencyKey,
-          targetId: parsed.targetId,
-          message: parsed.message,
-          ...(typeof parsed.connectionId === 'string'
-            ? { connectionId: parsed.connectionId }
-            : {}),
-          ...(typeof parsed.executionAgentId === 'string'
-            ? { executionAgentId: parsed.executionAgentId }
-            : {}),
-          ...(typeof parsed.expectedDefinitionFingerprint === 'string'
-            ? {
-                expectedDefinitionFingerprint:
-                  parsed.expectedDefinitionFingerprint,
-              }
-            : {}),
-          ...(typeof parsed.modelId === 'string'
-            ? { modelId: parsed.modelId }
-            : {}),
-          ...(parsed.modelOptions &&
-          typeof parsed.modelOptions === 'object' &&
-          !Array.isArray(parsed.modelOptions)
-            ? { modelOptions: parsed.modelOptions }
-            : {}),
-          ...(typeof parsed.draft === 'string' ? { draft: parsed.draft } : {}),
-          // Each quote is checked: an element that does not parse drops the
-          // whole list, so a damaged record never consumes the wrong quote.
-          ...(Array.isArray(parsed.quotes) &&
-          parsed.quotes.every((quote) => parseDraftQuote(quote))
-            ? { quotes: parsed.quotes as DraftQuote[] }
-            : {}),
-        }
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 function clearPendingIntent(apiBase: string, conversationId: string): void {
   try {
