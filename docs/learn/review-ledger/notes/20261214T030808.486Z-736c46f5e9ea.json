@@ -1,0 +1,15 @@
+{
+  "revision": "2aa4ec44c42aebd5113e73585989477526e24537",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the Devices entry against the device administration and dispatch boundaries. Extracting the MCP setup disclosure preserves the scoped preview lookup and leaves grant changes and dispatch with their existing owners.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the Devices page and setup disclosure against the paired Device and operator requirements. The disclosure generates commands for a validated Station address. It issues no credential and changes no server permission.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The settings table now groups the conversation previews together. Its link target, Station-wide toggle behavior and separate permission requirements are unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the moved Station in other apps entry still lists the preview ID, setup location, spending risk, disable behavior and device revocation. The Feature previews heading and link remain intact.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the Station in other apps row against the extracted Devices disclosure, the pairing commands and the CLI preview check. Focused UI tests cover the preview, managed restrictions and read-only reset when switching Station or account. They do not establish live client authorization.","inputs":["docs/user/settings.md","src-ui/src/views/station/ConversationMcpAccess.tsx"]}
+  ]
+}

@@ -51,9 +51,10 @@ historical measurements, not deadlines or guarantees on the current host. The ho
 
 Repository-wide Veritas readiness and all typecheck lanes belong to hosted
 `fast-checks-statics`, via `FAST_STATIC_COMMANDS` in
-`scripts/run-ci-fast.mjs`. The `fast-checks` aggregate rejects any
-non-success statics result, and the required `Source verification policy`
-context reconciles that aggregate. Local pushes retain cheap lint/governance,
+`scripts/run-ci-fast.mjs`. On full runs, the `fast-checks` aggregate
+requires statics to succeed. When an unarmed push
+[defers heavy checks](testing.md#heavy-checks-when-armed), the aggregate
+records the deferral and `Source verification policy` stays pending. Local pushes retain cheap lint/governance,
 whitespace, test temp-dir, documentation-freshness and commit checks plus
 scoped transfer, static and SDK checks; the new-export check only warns.
 
@@ -158,8 +159,10 @@ normalized JS reference stays visible in every ordinary build. [#6061](https://g
 The [entry bundle delta report](../../scripts/ui-bundle-delta-report.mjs)
 runs on same-repository PRs alongside `fast-checks`. It scopes itself before
 installing, using UI sources, workspace dependencies and build inputs. It
-builds the PR head and its merge base with separate dependency installs and
-reports the normalized gzip delta. The hosted job reuses both builds for the
+compares the fetched `main` tip with the PR merged into that tip, falling
+back to the event base if the tip is missing or unrelated. Each build has
+its own dependency install. The hosted job reports the normalized gzip
+delta and reuses both builds for the
 [cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
 confirmed growth in pre-paint requests or bytes without owner approval.
 The gzip delta stays advisory. Measurement failures appear in the job log. With `STATION_PR_HEAVY_CHECKS=when-armed`, the report waits for arming.
@@ -168,8 +171,8 @@ The gzip delta stays advisory. Measurement failures appear in the job log. With 
 STATION_UI_BUNDLE_DELTA_BASE=origin/main node scripts/ui-bundle-delta-report.mjs
 ```
 
-Locally the candidate is the current working tree, including uncommitted
-edits. The report builds both trees in CSS observe mode so it can print the
+Locally the report compares the current working tree, including uncommitted
+edits, with its merge base. The report builds both trees in CSS observe mode so it can print the
 measured delta when CSS exceeds the ceiling. When CSS grows, check whether
 the first paint needs those styles and reuse existing styles where possible.
 If the CSS ceiling needs more room, raise it in 1,000-byte steps to restore
@@ -343,7 +346,7 @@ bound to the plan and source revision. Local `ci:fast` still runs its whole
 bounded lane; `STATION_CI_FAST_SCOPE=statics` is the hosted split's explicit
 scope, not a substitute for local affected-test evidence.
 
-Documentation checks run on every fast-checks path. The fixed checks include
+Documentation checks run with the static checks on every full run. The fixed checks include
 CLI parity, source references, links, public-content hygiene, generated issue
 lifecycle content and contract examples. Veritas readiness also selects the
 full `docs:truth:gate` as required evidence, including recorded review

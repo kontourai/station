@@ -15,6 +15,24 @@ phone. Each step links to the section that explains it in full.
 [Install Nightly](#install-nightly) on the computer that will run Station.
 Open the app or the single-use sign-in link the installer prints.
 
+If the desktop app shows **Welcome to Station**, choose where to work.
+
+- **Set up on this computer** downloads and verifies Station after you
+  confirm. You need an internet connection for this step. Save your work
+  and choose **Restart Station**, or choose **Later** and reopen the app
+  when you're ready. Your local Station runs while the app is open and
+  stops when you quit.
+- **Connect to a Station** uses an address, sign-in link or pairing code.
+- **Skip for now** leaves the app open without installing a local Station.
+  To return, choose **Set up on this computer** in the tray or under
+  **Settings → General**. If Settings opens on Overview, look under
+  **Your Stations**.
+
+This screen is available in desktop builds with the local setup preview.
+To change **Local setup preview on this device**, open setup from Settings
+or the tray. You can also choose **Manage Station → Stations you can open**
+from the Station menu and select **Set up on this computer**.
+
 ### 2. Connect an agent
 
 On Home, Station lists the coding engines it found on this computer. Choose
@@ -744,7 +762,9 @@ review, ready to land or merged pull requests. Task headers and the Project's
 Tasks section summarize their linked and kept pull requests. The
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
-pull request's number, URL or title.
+pull request's number, URL or title. Chats filters the loaded list. Use
+Search to include older local chats, or Search Project to limit results to one
+Project. When several pull requests are linked, the matching one appears first.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
@@ -1064,8 +1084,8 @@ with **Discover apps**. Each card shows once. Recent work shows this
 Station's saved conversations under **Earlier in Station**. Read-only
 conversations discovered from other tools appear under **From other apps**.
 
-On a new Station, Home is the whole first run: there is no wizard, setup card or
-tour. Under the message field it lists the coding engines Station found on the
+Once you connect to a new Station, you start on Home. Under the message
+field it lists the coding engines Station found on the
 computer it runs on, each with the one step it needs. An engine that is installed
 but signed out says so and has a **Sign in** button. For Claude Code and Codex it
 starts the engine's own sign-in on that computer: approve it in your browser (for

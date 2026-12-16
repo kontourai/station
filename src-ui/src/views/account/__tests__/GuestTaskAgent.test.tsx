@@ -156,6 +156,7 @@ function mount({
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
   const calls: string[] = [];
+  const approvals: unknown[] = [];
   const auth: string[] = [];
   const violations: string[] = [];
   let session = reader;
@@ -241,6 +242,25 @@ function mount({
             context: currentBrief,
           })
         : new Response(null, { status: 404 });
+    }
+    if (path.endsWith('/agent-decisions/shared')) {
+      if (!granted) return new Response(null, { status: 404 });
+      if (init?.method === 'POST') {
+        approvals.push(JSON.parse(String(init.body)));
+        throw new Error('Acknowledgement lost');
+      }
+      return ok({
+        canApprove: role === 'admin',
+        accepted: approvals.length
+          ? [
+              {
+                reference,
+                approverId: principalId,
+                acceptedAt: '2026-12-01T12:00:00.000Z',
+              },
+            ]
+          : [],
+      });
     }
     if (path.endsWith('/agent-results/shared') && !granted)
       return Response.json(
@@ -395,6 +415,7 @@ function mount({
   const rendered = render(view(reader));
   return {
     commands,
+    approvals,
     calls,
     auth,
     violations,
@@ -479,6 +500,14 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   expect(answer.textContent).toContain('Notes');
   expect(answer.textContent).toContain('Image omitted');
   expect(answer.querySelector('img,iframe,a')).toBeNull();
+  fireEvent.click(await screen.findByText('Answer details'));
+  expect(
+    screen.getByText('Independent checks').nextElementSibling?.textContent,
+  ).toBe('None attached');
+  expect(screen.getByText('Funding').nextElementSibling?.textContent).toBe(
+    'Details unavailable',
+  );
+  expect(screen.queryByText('Accept this answer')).toBeNull();
   fireEvent.click(await button('Plain text'));
   expect(answer.textContent).toBe(markdown);
   expect(answer.querySelector('img,iframe,a')).toBeNull();
@@ -574,6 +603,25 @@ test.each([false, true])(
     );
   },
 );
+
+test('an admin recovers a lost acceptance response and returns to the verified answer without another send', async () => {
+  const result = mount({ role: 'admin' });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Accept this answer'));
+  await screen.findByText('Accepted by you');
+  result.reopen();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Open accepted answer 1'));
+  await screen.findByText('Approved', { selector: 'strong' });
+  await screen.findByText('Accepted by you');
+  expect(result.approvals).toEqual([
+    { expectedActorId: principalId, reference },
+  ]);
+  expect(result.commands).toEqual([]);
+  expect(result.violations).toEqual([]);
+  expect(result.auth).toEqual([]);
+});
 
 test('a refinement follows the original model even when another model is first', async () => {
   const result = mount({ availableModels: ['another', modelId] });
@@ -1847,7 +1895,7 @@ test('turning off the last model keeps the selected discussion and ordinary repl
   const review = vi.fn((_path: string, _input?: Record<string, unknown>) =>
     ok({ reference, threads: [opening] }),
   );
-  const result = mount({ review });
+  const result = mount({ review, role: 'admin' });
   const reply = await screen.findByRole('textbox', {
     name: 'Reply to this Task',
   });
@@ -1855,6 +1903,7 @@ test('turning off the last model keeps the selected discussion and ordinary repl
   await openReview();
   await screen.findByText(fromTeammate.body);
   await button('Select feedback');
+  await button('Accept this answer');
   const before = result.calls.length;
   await result.turnOff();
   expect((await button('Past answers')).getAttribute('aria-pressed')).toBe(
@@ -1865,7 +1914,7 @@ test('turning off the last model keeps the selected discussion and ordinary repl
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(
     screen.queryByRole('button', {
-      name: /Ask agent|Refine|Add comment|Reply to thread|Resolve|Select feedback|Send to agent/,
+      name: /Ask agent|Accept this answer|Refine|Add comment|Reply to thread|Resolve|Select feedback|Send to agent/,
     }),
   ).toBeNull();
   expect(

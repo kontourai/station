@@ -42,7 +42,7 @@ const DESTINATIONS = {
   '/skills': ['heading', 'Skills'],
   '/notifications': ['heading', 'Notifications'],
   '/apps': ['heading', 'Apps'],
-  '/profile': ['heading', 'Profile'],
+  '/profile': ['heading', 'My account'],
   '/automations': ['heading', 'Automations'],
   '/settings': ['heading', 'Settings'],
   '/standing-agents': ['heading', 'Standing Agents'],

@@ -95,3 +95,71 @@ export function linkedPullRequestMatches(
       snapshot.landing?.state === 'not-applicable')
   );
 }
+
+export {
+  matchLinkedPullRequests,
+  type PullRequestReferenceQuery,
+  parsePullRequestQuery,
+} from './linked-pull-request-search.js';
+
+export type LinkedPullRequestVisualState =
+  | 'open'
+  | 'draft'
+  | 'merged'
+  | 'closed'
+  | 'unknown';
+
+export function linkedPullRequestVisualState(
+  link: ConversationPullRequestLinkObservation,
+): LinkedPullRequestVisualState {
+  if (link.status.state !== 'current') return 'unknown';
+  const state = link.status.pullRequestState.toUpperCase();
+  if (state === 'MERGED') return 'merged';
+  if (state === 'CLOSED') return 'closed';
+  if (state === 'OPEN') return link.status.isDraft ? 'draft' : 'open';
+  if (link.status.isDraft) return 'draft';
+  return 'unknown';
+}
+
+export function linkedPullRequestChecks(
+  link: ConversationPullRequestLinkObservation,
+) {
+  return link.status.state === 'current' &&
+    link.status.pullRequestState.toUpperCase() === 'OPEN'
+    ? link.status.checks
+    : undefined;
+}
+
+const STATE_LABEL: Record<LinkedPullRequestVisualState, string> = {
+  open: 'Open',
+  draft: 'Draft',
+  merged: 'Merged',
+  closed: 'Closed',
+  unknown: 'Status unavailable',
+};
+
+const CHECKS_LABEL = {
+  passing: 'checks passing',
+  failing: 'checks failing',
+  pending: 'checks pending',
+  'awaiting-approval': 'checks need approval',
+} as const;
+
+/** One spoken/tooltip line: "#5593 Pin actions · owner/repo · Open, checks failing". */
+export function linkedPullRequestDescription(
+  link: ConversationPullRequestLinkObservation,
+): string {
+  const status = link.status.state === 'current' ? link.status : undefined;
+  const checks = linkedPullRequestChecks(link);
+  const state = [
+    STATE_LABEL[linkedPullRequestVisualState(link)],
+    checks ? CHECKS_LABEL[checks] : undefined,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return [
+    [`#${link.ref}`, status?.title].filter(Boolean).join(' '),
+    `${link.repository.owner}/${link.repository.name}`,
+    state,
+  ].join(' · ');
+}

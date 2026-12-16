@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { TASK_REVIEW_LIMITS as LIMITS } from '@kontourai/station-contracts/task-review';
+import { TASK_ROOM_SHARED_RESULT_VERSION } from '@kontourai/station-contracts/task-room-work';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
@@ -66,6 +67,55 @@ function create(s: ReturnType<typeof setup>, operationId = 'create') {
 }
 
 describe('Task review over real orchestration SQLite', () => {
+  test('one person accepts one publication per conversation across restart and a late revocation rolls back', async () => {
+    const s = setup();
+    const scope = { ...TASK, shareId: 'share' };
+    const reference = {
+      ...TASK,
+      version: TASK_ROOM_SHARED_RESULT_VERSION,
+      conversationId: 'discussion',
+      originSessionId: 'origin',
+      sessionId: 'origin',
+      turnId: 'v2',
+      sequence: 2,
+      proposalDigest: 'b'.repeat(64),
+      contentDigest: 'a'.repeat(64),
+    } as const;
+    const input = { ...WRITE, ...scope, reference };
+    let checks = 0;
+    expect(
+      s.store.acceptSharedAnswer({
+        ...input,
+        beforeCommit: () => ++checks === 1,
+      }).success,
+    ).toBe(false);
+    expect(checks).toBe(2);
+    expect(s.store.listAcceptedAnswers(scope)).toEqual([]);
+    const receipt = s.store.acceptSharedAnswer(input);
+    if (!receipt.success) throw new Error(receipt.error);
+    await s.events.close();
+    closers.pop();
+    const reopened = new EventStore(s.path);
+    closers.push(() => {
+      reopened.close();
+    });
+    const store = reopened.taskReviewStore();
+    expect(store.acceptSharedAnswer(input)).toEqual(receipt);
+    expect(
+      store.acceptSharedAnswer({
+        ...input,
+        reference: { ...reference, turnId: 'v3' },
+      }).success,
+    ).toBe(false);
+    expect(
+      store.acceptSharedAnswer({
+        ...input,
+        author: { kind: 'person', principalId: 'other' },
+      }).success,
+    ).toBe(false);
+    expect(store.listAcceptedAnswers(scope)).toEqual([receipt.data]);
+    expect(store.listAcceptedAnswers({ ...scope, shareId: 'new' })).toEqual([]);
+  });
   test('threads, events and capture metadata survive closing and reopening the same file; all three tables refuse updates and deletes', async () => {
     const s = setup();
     const thread = create(s);

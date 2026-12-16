@@ -265,6 +265,12 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
       "void fetch('/api/connections');",
     ],
     [
+      'SessionPickerModal',
+      'src-ui/src/components/modals/SessionPickerModal.tsx',
+      'void inventoryQuery.refetch();',
+      "void fetch ('/api/conversations');",
+    ],
+    [
       'ProjectSettingsView',
       'src-ui/src/views/ProjectSettingsView.tsx',
       'onClick={() => void modelConnectionsQuery.refetch()}',

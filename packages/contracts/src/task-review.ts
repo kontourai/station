@@ -33,7 +33,7 @@ export {
 export {
   parseTaskDeviceRecordingJob,
   type TaskDeviceRecordingJob,
-} from './task-review-read.js';
+} from './task-review-recording.js';
 
 export {
   matchesTaskReviewFilter,

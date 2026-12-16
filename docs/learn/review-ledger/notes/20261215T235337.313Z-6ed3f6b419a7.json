@@ -1,0 +1,7 @@
+{
+  "revision": "3442f809269765ce4c511a1d510136b4199c5ffa",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the merged managed-host build overlay, channel defaults, setup and saved-connection entry points, native consent, signed host verification, and restart paths. Skipping leaves the home unclaimed. Restart rechecks the cached host before startup. The development preview does not enroll a service.","inputs":["docs/guides/desktop-build.md"]}
+  ]
+}

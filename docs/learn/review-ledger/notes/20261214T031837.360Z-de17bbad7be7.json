@@ -1,0 +1,11 @@
+{
+  "revision": "f88b5ad59af72320373f581e4cdd0b3a12b73086",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked that Devices reads the preview for the current authority before loading the setup controls. The controls refuse a stale credential or a mismatched origin. The device administration permissions and server dispatch boundary remain unchanged.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the current Station and authority checks before showing pairing commands. The new loading boundary issues no credentials and preserves the separate device pairing and revocation steps.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that enabling Station in other apps makes setup available in Devices after a successful inventory read. The focused tests cover managed restrictions, remote HTTP refusal, hiding stale commands and resetting control on Station and account changes. CLI authorization and the documented spending warning remain unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/station/ConversationMcpAccess.tsx"]}
+  ]
+}

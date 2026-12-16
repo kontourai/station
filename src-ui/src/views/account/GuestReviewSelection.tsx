@@ -133,8 +133,12 @@ export function GuestReviewSelection({
   return (
     <>
       <Dialog
-        eyebrow={`${agent.agentId} · ${agent.modelId}`}
         title={preview ? 'Review request' : 'Select feedback'}
+        subtitle={
+          <span className="guest-review-selection__target">
+            {agent.agentId} · {agent.modelId}
+          </span>
+        }
         closeLabel={pending ? undefined : 'Close comment selection'}
         onClose={cancel}
         dismissible={!pending}

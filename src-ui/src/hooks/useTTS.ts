@@ -9,33 +9,65 @@ import type { TTSOptions } from '@kontourai/station-sdk';
 import { noopSubscribe } from '@kontourai/station-sdk';
 import { useSyncExternalStore } from 'react';
 import { useVoiceProviderContext } from '../contexts/VoiceProviderContext';
+import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
+import { useFeatureSettings } from './useFeatureSettings';
 
 export interface UseTTSResult {
   supported: boolean;
   speaking: boolean;
+  errorMessage?: string;
   speak: (text: string, opts?: TTSOptions) => void;
   cancel: () => void;
 }
 
-export function useTTS(): UseTTSResult {
-  const { activeTTS, providerVoiceSessionAdapter } = useVoiceProviderContext();
+export function agentVoiceKey(connectionId?: string, agent?: string) {
+  return connectionId && agent
+    ? JSON.stringify([connectionId, agent])
+    : undefined;
+}
 
+export function useTTS(agent?: string, token?: symbol): UseTTSResult {
+  const { activeTTS, stationVoice, connectionId } = useVoiceProviderContext();
+  const { settings } = useFeatureSettings();
+
+  const available = useAudioAvailable(token);
+  const key = agentVoiceKey(connectionId, agent);
   const speaking = useSyncExternalStore(
     activeTTS?.subscribe ?? noopSubscribe,
     () => activeTTS?.speaking ?? false,
     () => activeTTS?.speaking ?? false,
   );
 
+  const readError = () =>
+    activeTTS &&
+    'errorMessage' in activeTTS &&
+    typeof activeTTS.errorMessage === 'string'
+      ? activeTTS.errorMessage
+      : undefined;
+  const errorMessage = useSyncExternalStore(
+    activeTTS?.subscribe ?? noopSubscribe,
+    readError,
+    readError,
+  );
   return {
-    supported: activeTTS?.isSupported ?? false,
+    errorMessage,
+    supported: available && Boolean(activeTTS?.isSupported),
     speaking,
-    speak: (text, opts) => activeTTS?.speak(text, opts),
+    speak: (text, opts) => {
+      if (!ownsAudio(token) || !activeTTS?.isSupported) return;
+      const playback =
+        stationVoice && activeTTS.id === 'webspeech'
+          ? {
+              voiceURI:
+                (key && settings.agentVoices?.[key]) || settings.speechVoice,
+              rate: settings.speechRate,
+              ...opts,
+            }
+          : opts;
+      activeTTS.speak(text, playback);
+    },
     cancel: () => {
-      if (providerVoiceSessionAdapter) {
-        void providerVoiceSessionAdapter.interrupt();
-        return;
-      }
-      activeTTS?.cancel();
+      if (ownsAudio(token)) activeTTS?.cancel();
     },
   };
 }

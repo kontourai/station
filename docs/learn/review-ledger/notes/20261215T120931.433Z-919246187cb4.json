@@ -1,0 +1,9 @@
+{
+  "revision": "97f6160eae52d1dfcd70fec096f21b4e3c93a29a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the changed-verification fixture README and testing guide against the combined execution test. A direct test path and controlled resource groups isolate fail-fast reporting from the 16-suite shared script deferral. The successful control starts both groups and the nonzero exit records only the first. The CLI demo, timeouts, deferred obligations and receipt policy are unchanged.","inputs":["scripts/__tests__/changed-verification.test.ts"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"Checked the changed-verification fixture README and testing guide against the combined execution test. A direct test path and controlled resource groups isolate fail-fast reporting from the 16-suite shared script deferral. The successful control starts both groups and the nonzero exit records only the first. The CLI demo, timeouts, deferred obligations and receipt policy are unchanged.","inputs":["scripts/__tests__/changed-verification.test.ts"]}
+  ]
+}

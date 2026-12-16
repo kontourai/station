@@ -1,0 +1,23 @@
+{
+  "revision": "d23a9dafc675f5e5ac139fa0aa5baf38321bb2eb",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the separate Settings Overview preview and default General route. The local action reads the native status without waiting for remote configuration and routes to the same setup dialog in either view. A skipped or disabled installation still offers the device switch. The action itself never starts a download.","inputs":["docs/guides/desktop-build.md","src-ui/src/views/settings/SettingsOverview.tsx","src-ui/src/components/first-run/DesktopSetupAction.tsx","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Matched the current desktop labels for General, the Settings overview, and Manage Station → Stations you can open. Verified that the Station page waits for a successful status before announcing Connected and omits the reach sentence without an address. Setup and pairing remain separate choices.","inputs":["docs/user/getting-started.md","src-ui/src/views/station/StationIdentityLine.tsx","src-ui/src/views/station/__tests__/StationOverview.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked General and the optional overview, plus the failed and pending configuration frames. The desktop shortcut sits outside the Station configuration form. It adds no setting, catalog ID, route, permission, browser action, telemetry choice or save path. Existing deep links and settings authority continue to apply.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked General and the optional overview, plus the failed and pending configuration frames. The desktop shortcut sits outside the Station configuration form. It adds no setting, catalog ID, route, permission, browser action, telemetry choice or save path. Existing deep links and settings authority continue to apply.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked General and the optional overview, plus the failed and pending configuration frames. The desktop shortcut sits outside the Station configuration form. It adds no setting, catalog ID, route, permission, browser action, telemetry choice or save path. Existing deep links and settings authority continue to apply.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked General and the optional overview, plus the failed and pending configuration frames. The desktop shortcut sits outside the Station configuration form. It adds no setting, catalog ID, route, permission, browser action, telemetry choice or save path. Existing deep links and settings authority continue to apply.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked General and the optional overview, plus the failed and pending configuration frames. The desktop shortcut sits outside the Station configuration form. It adds no setting, catalog ID, route, permission, browser action, telemetry choice or save path. Existing deep links and settings authority continue to apply.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The saved Stations page now offers local setup beside the existing connection manager. The local action sends only a desktop setup request. Reviewed address submission, peer consent, access requests and connection switching. None of those handlers change or acquire local authority.","inputs":["src-ui/src/views/station/StationSaved.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified a non-operator can reopen device setup after Skip. The test checks a single native status read and the dialog request. Existing address and peer authorization tests still exercise the same handlers.","inputs":["src-ui/src/views/station/__tests__/StationSaved.test.tsx"]}
+  ]
+}

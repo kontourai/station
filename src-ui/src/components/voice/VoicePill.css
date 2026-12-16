@@ -189,11 +189,12 @@
 }
 
 .voice-pill__mute {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 18px;
-  height: 18px;
+  position: fixed;
+  z-index: var(--layer-floating-action);
+  bottom: 4.5rem;
+  right: calc(1rem + 56px);
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: var(--error-fill);
   font-size: var(--k-text-sm);
@@ -212,6 +213,7 @@
   }
 
   .voice-pill__mute {
+    bottom: calc(24px + var(--safe-bottom, 0px));
     width: 44px;
     height: 44px;
     min-width: 44px;

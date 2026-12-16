@@ -123,3 +123,44 @@ export function readPnpmLockfileImporters(root, readFile = readFileSync) {
   }
   return importers;
 }
+
+/**
+ * Cheap rejection only. Before yaml is installed recognize pnpm's canonical
+ * root resolutions. Leave aliases, links, uncertain shapes and transitive
+ * hoisting to the full installed inventory check.
+ */
+export function rootLifecycleDrift(text, entries) {
+  if (!/^lockfileVersion: '9\.0'\r?$/m.test(text)) return [];
+  const root = /^importers:\s*\n {2}\.:\r?\n((?: {4}.*\r?\n)+)/m.exec(
+    text,
+  )?.[1];
+  if (!root) return [];
+  const versions = new Map();
+  for (const section of root.matchAll(
+    /^ {4}(?:dependencies|devDependencies|optionalDependencies):\r?\n((?: {6}.*\r?\n)+)/gm,
+  )) {
+    for (const match of section[1].matchAll(
+      /^ {6}'?([@\w./-]+)'?:\r?\n {8}specifier: .+\r?\n {8}version: (.+)$/gm,
+    )) {
+      const [, name, resolution] = match;
+      const version = /^(\d+\.\d+\.\d+(?:-[\w.-]+)?)(?:\(.*\))?$/.exec(
+        resolution,
+      )?.[1];
+      versions.set(name, versions.has(name) ? undefined : version);
+    }
+  }
+  const findings = [];
+  for (const entry of entries) {
+    const locked = versions.get(entry.name);
+    if (
+      locked &&
+      entry.lock === 'pnpm-lock.yaml' &&
+      entry.path === `node_modules/${entry.name}` &&
+      locked !== entry.version
+    )
+      findings.push(
+        `${entry.path} resolves to ${locked} but the lifecycle allowlist records ${entry.version}`,
+      );
+  }
+  return findings;
+}

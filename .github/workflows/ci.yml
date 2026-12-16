@@ -122,7 +122,9 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - id: admit
-        name: Check current PR mergeability
+        # The publisher distinguishes pre-rollout source evidence by the
+        # previous step name. Those platform runs predate armed deferral.
+        name: Check PR mergeability before platform verification
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/pr-source-admission.mjs
@@ -158,7 +160,7 @@ jobs:
   actionlint-artifact:
     name: Pinned actionlint artifact
     needs: [classify, pr-admission]
-    if: ${{ always() && !cancelled() && ((needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true')) || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository)) }}
+    if: ${{ always() && !cancelled() && ((needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true')) || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository)) }}
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -220,7 +222,7 @@ jobs:
   # outgrew one runner's fifteen-minute budget, so it is computed once here,
   # run as one to sixteen planned slices in fast-checks-shard, and the fixed
   # static invariants, browser smoke and bundle budget run in
-  # fast-checks-statics. The `fast-checks` job below passes only when all of
+  # fast-checks-statics. For a full run the aggregate passes only when all of
   # them succeeded and every shard's receipt proves it ran its slice of this
   # plan (scripts/fast-checks-shard.mjs, scripts/lib/fast-checks-shards.mjs).
   fast-checks-plan:
@@ -672,11 +674,12 @@ jobs:
   fast-checks-statics:
     name: fast-checks statics
     needs: [classify, pr-admission, actionlint-artifact]
+    # An explicit deferral saves the statics slot for the armed run.
     # `always()` permits same-repository PR feedback after its intentionally
     # skipped classifier. Fork PRs stay on the isolated fork-smoke job below.
     # The pinned actionlint artifact must have succeeded (#4748); statics never
     # falls back to fetching the archive itself.
-    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}
+    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}
     permissions:
       contents: read
     concurrency:
@@ -932,9 +935,18 @@ jobs:
             exit 1
           fi
           LEGACY="$(echo "$NEEDS" | jq -r '.["fast-checks-plan"].outputs.legacy // ""')"
+          if echo "$NEEDS" | jq -e '.["pr-admission"].outputs.heavy == "false"' > /dev/null; then
+            echo "$NEEDS" | jq -e '
+              .["fast-checks-plan"].result == "success" and
+              (.["fast-checks-plan"].outputs.legacy | . == "true" or . == "false") and
+              .["fast-checks-statics"].result == "skipped" and
+              .["fast-checks-shard"].result == "skipped"
+            ' > /dev/null
+            exit 0
+          fi
           case "$LEGACY" in
             false)
-              echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and (.["fast-checks-shard"].result == "success" or ((.["fast-checks-plan"].outputs.empty == "true" or .["pr-admission"].outputs.heavy == "false") and .["fast-checks-shard"].result == "skipped"))' > /dev/null
+              echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and (.["fast-checks-shard"].result == "success" or (.["fast-checks-plan"].outputs.empty == "true" and .["fast-checks-shard"].result == "skipped"))' > /dev/null
               ;;
             true)
               echo "::warning::legacy candidate: fast-checks ran unsharded in fast-checks-plan"

@@ -214,7 +214,8 @@ Tasks, Project Room messages and files shared in those rooms.
   to ask a local model about the Brief. The model has no tools or private Task history.
 - **Review together** — with [Task review](docs/guides/agent-configuration.md#comment-on-a-shared-answer)
   enabled too, quote a passage, discuss it and choose which comments to send
-  back. The discussion links to the revision. Guests cannot edit the Brief.
+  back. The discussion links to the revision. A Project admin can accept
+  one exact answer per conversation. Guests cannot edit the Brief.
 
 Use [device pairing](docs/user/getting-started.md#connect-your-phone) to
 continue your own work on another device.

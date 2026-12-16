@@ -112,6 +112,27 @@ describe('inbox linked pull request chip', () => {
     );
   });
 
+  test.each([false, true])(
+    'terminal status outranks earlier checks (preview %s)',
+    (enabled) => {
+      preview(enabled);
+      const finished = link('7', {
+        state: 'current',
+        title: 'Shipped',
+        pullRequestState: 'MERGED',
+        checks: 'failing',
+        isDraft: true,
+      });
+      const { container } = render(
+        <InboxLinkedPullRequest links={[finished]} />,
+      );
+      const button = screen.getByRole('button');
+      expect(button.getAttribute('aria-label')).toContain('Merged');
+      expect(container.querySelector('[data-checks]')).toBeNull();
+      if (!enabled) expect(button.textContent).toBe('#7 · Merged');
+    },
+  );
+
   test('preview off: the existing text chip, no glyph', () => {
     preview(false);
     const { container } = render(

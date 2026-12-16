@@ -197,11 +197,12 @@ edit planning. The account-bound route inventory does not admit batch settlement
 attachments, Task memory, personal Task review or personal Agent requests.
 The [Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
 has separate, publication-bound routes requiring `execute` and a participating
-browser. [Comments on a published answer](../reference/api.md#shared-answer-comments)
-also require **Task review**. An eligible Contributor can preview and send
-selected feedback by other Contributors to the original Agent. The server
-rechecks the requesting member's revision
-through delivery. The service notifies
+browser. With **Task review** also enabled, eligible members can
+[comment on a published answer](../reference/api.md#shared-answer-comments)
+and inspect decisions. A Contributor can preview and send selected feedback
+from other members to the original Agent. Accepting the latest answer also
+requires `approve`. The server captures the requesting member's revision
+and rechecks it through delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
 notifications are not durable across a process failure. A stream whose captured

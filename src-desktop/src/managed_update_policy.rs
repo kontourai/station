@@ -171,6 +171,23 @@ fn load_with_device_management(
     load_from(system, ownership, test_override)
 }
 
+/// Whether any managed policy is installed on this machine, whatever it
+/// says: a device-management source, the system file, or the test override.
+/// Any error but "not found" counts as installed. Features the policy has no
+/// switch for yet (#6060's custom frontend) are withheld on a managed machine
+/// rather than offered against the administrator's unknown wishes.
+pub fn installed_anywhere(test_override: Option<&str>) -> bool {
+    fn present(path: &Path) -> bool {
+        match std::fs::symlink_metadata(path) {
+            Ok(_) => true,
+            Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+        }
+    }
+    device_managed_policy_present()
+        || present(Path::new(system_policy_path()))
+        || test_override.is_some_and(|path| present(Path::new(path)))
+}
+
 /// Whether this OS's device-management source is present.
 fn device_managed_policy_present() -> bool {
     if cfg!(target_os = "macos") {

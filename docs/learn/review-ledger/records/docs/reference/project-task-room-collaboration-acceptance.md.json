@@ -94,7 +94,9 @@
 
     "tests/project-guest-admin-live.spec.ts",
 
-    "tests/helpers/guest-dns.cjs"
+    "tests/helpers/guest-dns.cjs",
+
+    "src-ui/src/views/account/GuestAnswerDecision.tsx"
   ],
 
   "checks": [

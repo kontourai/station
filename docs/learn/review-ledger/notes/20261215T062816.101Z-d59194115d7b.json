@@ -1,0 +1,41 @@
+{
+  "revision": "5997c6e377b2f0d75fa6f4f2cb6df7738abf899b",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Rechecked the managed welcome flow at 390 and 1440 pixels, resized to a 490 pixel height. Both choices and Skip remain reachable. Re-entry uses the standard plain setup dialog. The decoration is now inside the shared dialog portal and never receives focus.","inputs":["docs/guides/desktop-build.md","src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx","src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified welcome and re-entry behavior after moving the art into Dialog. Channel defaults, local opt-in, disabled policy and skip semantics remain unchanged.","inputs":["docs/guides/feature-previews.md","src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked protected rendering and the switch to shared contrast tokens in the editor test. The preview sheet hides the illustration immediately for decisions and it stays off in forced colors and higher contrast. The choices, persistence and strength range are unchanged.","inputs":["docs/user/appearance.md","src-ui/src/components/StationLandscape.css","src-ui/src/lib/custom-appearance/visual-css.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the optional inert, aria-hidden backdrop decoration inside the existing portal. The panel keeps its role, overlay layer, focus lifecycle, history and dismissal behavior. Verified keyboard traversal, mobile sheet geometry, nested dialogs and short windows through the shared dialog and desktop setup suites.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the optional inert, aria-hidden backdrop decoration inside the existing portal. The panel keeps its role, overlay layer, focus lifecycle, history and dismissal behavior. Verified keyboard traversal, mobile sheet geometry, nested dialogs and short windows through the shared dialog and desktop setup suites.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the optional inert, aria-hidden backdrop decoration inside the existing portal. The panel keeps its role, overlay layer, focus lifecycle, history and dismissal behavior. Verified keyboard traversal, mobile sheet geometry, nested dialogs and short windows through the shared dialog and desktop setup suites.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the optional inert, aria-hidden backdrop decoration inside the existing portal. The panel keeps its role, overlay layer, focus lifecycle, history and dismissal behavior. Verified keyboard traversal, mobile sheet geometry, nested dialogs and short windows through the shared dialog and desktop setup suites.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the optional inert, aria-hidden backdrop decoration inside the existing portal. The panel keeps its role, overlay layer, focus lifecycle, history and dismissal behavior. Verified keyboard traversal, mobile sheet geometry, nested dialogs and short windows through the shared dialog and desktop setup suites.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the standard dialog forwards optional backdrop art into the existing overlay. The welcome view no longer creates a second portal. All other callers keep the same panel, header, dismissal and keyboard behavior.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the standard dialog forwards optional backdrop art into the existing overlay. The welcome view no longer creates a second portal. All other callers keep the same panel, header, dismissal and keyboard behavior.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the standard dialog forwards optional backdrop art into the existing overlay. The welcome view no longer creates a second portal. All other callers keep the same panel, header, dismissal and keyboard behavior.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the standard dialog forwards optional backdrop art into the existing overlay. The welcome view no longer creates a second portal. All other callers keep the same panel, header, dismissal and keyboard behavior.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Verified the standard dialog forwards optional backdrop art into the existing overlay. The welcome view no longer creates a second portal. All other callers keep the same panel, header, dismissal and keyboard behavior.","inputs":["src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed global high-contrast decoration tokens against the motion, responsive UI, theming and shell contracts. Forced colors and extra contrast remove decorative art and use an opaque surface. The motion reset, palette, sizing, branding defaults and density stay unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed global high-contrast decoration tokens against the motion, responsive UI, theming and shell contracts. Forced colors and extra contrast remove decorative art and use an opaque surface. The motion reset, palette, sizing, branding defaults and density stay unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed global high-contrast decoration tokens against the motion, responsive UI, theming and shell contracts. Forced colors and extra contrast remove decorative art and use an opaque surface. The motion reset, palette, sizing, branding defaults and density stay unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed global high-contrast decoration tokens against the motion, responsive UI, theming and shell contracts. Forced colors and extra contrast remove decorative art and use an opaque surface. The motion reset, palette, sizing, branding defaults and density stay unchanged.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed global high-contrast decoration tokens against the motion, responsive UI, theming and shell contracts. Forced colors and extra contrast remove decorative art and use an opaque surface. The motion reset, palette, sizing, branding defaults and density stay unchanged.","inputs":["src-ui/src/tokens.css"]}
+  ]
+}

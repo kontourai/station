@@ -132,7 +132,9 @@ export * from './skills';
 export * from './task-basis';
 export * from './task-outputs';
 export {
+  acceptSharedAnswer,
   fetchPendingSharedTaskRoomRequests,
+  fetchSharedAnswerDecisions,
   fetchSharedTaskRoomCapabilities,
   fetchSharedTaskRoomRequests,
   fetchSharedTaskRoomResult,

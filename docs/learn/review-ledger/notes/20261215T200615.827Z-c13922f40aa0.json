@@ -1,0 +1,11 @@
+{
+  "revision": "6d6caabe511e353c87323af7d85861a384a7de5a",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Confirmed the formatted manifest is JSON-equivalent to the reviewed six local tutorial entries, including their tags, and all integration fields are unchanged.","inputs":["examples/registry/default.json"]},
+
+    {"path":"examples/registry/README.md","note":"Confirmed the formatted manifest is JSON-equivalent to the reviewed six local tutorial entries, including their tags, and all integration fields are unchanged.","inputs":["examples/registry/default.json"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Confirmed the formatted manifest is JSON-equivalent to the reviewed six local tutorial entries, including their tags, and all integration fields are unchanged.","inputs":["examples/registry/default.json"]}
+  ]
+}

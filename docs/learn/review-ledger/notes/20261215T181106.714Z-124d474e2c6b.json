@@ -1,0 +1,7 @@
+{
+  "revision": "54103a7eea7215f9c6cd98c1a64abf3af8a013a9",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Compared the merged EventStore with the history worker and the conversation and issue-import routes. The worker ranks and folds history under the selected owner and tenant. The service checks live Session access again before returning results. Cursor and read-state fields and the first person-authored prompt lookup for shapingIssueRef are unchanged.","inputs":["docs/reference/api.md","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

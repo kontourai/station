@@ -60,6 +60,12 @@ level component for a surface with custom chrome; that consumer must supply its
 own overlay positioning/background and panel colors. The shared markers do not
 by themselves produce a complete visual dialog.
 
+Name the dialog with its title. Put identifying context such as the selected
+Agent and model in `subtitle` so the original spelling stays readable. Let
+long identifiers wrap. The uppercase `eyebrow` prop is for legacy callers
+only. The [dialog check](../../src-ui/src/__tests__/dialog-eyebrow-ratchet.test.ts)
+rejects new uses.
+
 On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
 panel. Pane-host text prompts use that sheet. File rename and independent review
 use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
@@ -807,8 +813,30 @@ Two treatments use them; do not add a per-screen fold rule:
   route outlet and the dock's conversation reader carry it; a column that
   contains a `data-fold-aware` layout leaves the panes to it.
 
-A horizontal crease (Laptop) is published but no layout acts on it yet, and the
-dock header's one-line title still crosses a vertical crease.
+The dock title stops at a vertical crease. Centered responsive dialogs keep
+their scrim across the window and fit the panel to one side. Overflow menus
+use the room on the trigger's side. Wide touch displays keep 44px toolbar
+targets, 16px editable fields and the terminal key strip on writable sessions.
+These touch rules are independent of the phone layout breakpoint.
+
+With **Settings → Advanced → Feature previews → Chat workspace** enabled,
+the usable space on each side determines what fits.
+
+- In Book, opening the bottom dock puts the current page beside Chat when
+  each side has 320px and there are no side docks. Maximize Chat for Chats
+  beside the transcript. The Project sidebar uses its rail. In Coding, a
+  tool such as Diff opens beside the draft when each side can spare 320px
+  plus the 44px tool rail. The hinge replaces the resize handle.
+- In Laptop, a partial bottom dock fits below the hinge when the main area
+  has 240px above and 280px below. In a conversation spanning the hinge,
+  the transcript scrolls above the draft when the body has 160px above and
+  200px below. The layout releases the split when the keyboard leaves less
+  room. Terminal output and touch keys can also separate at the hinge.
+
+Opening flat releases the snap without changing the saved panel widths.
+On the web, [Safari 27.1](https://webkit.org/blog/18486/webkit-features-for-safari-27-1/)
+has experimental viewport segment and posture APIs. Without geometry, the
+page responds to the window size and pointer. Width alone never implies a fold.
 
 On a folded or narrow foldable the list/detail breakpoint matters more than
 the phone one: open flat in portrait, `SplitPaneLayout` is side by side from
@@ -831,8 +859,11 @@ parses `--chat-dock-header-height` in script.
 [The fold layout journey](../../src-ui/src/__tests__/fold-layout.browser.test.tsx)
 renders these in Chromium from both sources (the captured iOS replies through a
 stand-in IPC, and Chromium's display-feature emulation), along with the
-breakpoints, the side inset and the compact chrome. The iPhone Duo simulator
-screenshots are development evidence; a physical device is not verified.
+breakpoints, the side inset and the compact chrome. The Chromium
+[chat](../../tests/chat-settings-and-task-notices.spec.ts) and
+[Coding](../../tests/coding-stack-navigation.spec.ts) journeys exercise a
+focused draft across posture changes and a diff opened beside Chat. The
+simulator fixtures and emulation do not verify physical hardware.
 
 ## Fresh-phone welcome and initial CSS
 

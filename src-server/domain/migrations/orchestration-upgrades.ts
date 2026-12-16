@@ -39,4 +39,23 @@ export const ORCHESTRATION_UPGRADES = [
       }),
     ],
   },
+  {
+    version: 4,
+    name: 'conversation-history-membership',
+    statements: [
+      'orchestration_conversation_history',
+      'orchestration_conversation_sessions',
+    ].flatMap((table) =>
+      ['INSERT', 'UPDATE', 'DELETE'].map((operation) => {
+        // Do not invalidate every in-flight list for a streaming turn.
+        const guard =
+          table === 'orchestration_conversation_history' &&
+          operation === 'UPDATE'
+            ? ' WHEN OLD.thread_id IS NOT NEW.thread_id OR OLD.owner_user_id IS NOT NEW.owner_user_id OR OLD.tenant_id IS NOT NEW.tenant_id OR OLD.agent_slug IS NOT NEW.agent_slug'
+            : '';
+        return `CREATE TRIGGER station_inventory_${table}_${operation.toLowerCase()} AFTER ${operation} ON ${table}${guard}
+         BEGIN UPDATE station_session_inventory SET revision = revision + 1 WHERE singleton = 1; END`;
+      }),
+    ),
+  },
 ] as const satisfies readonly SqliteUpgrade[];

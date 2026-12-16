@@ -1,0 +1,43 @@
+{
+  "revision": "1c81687adff86963cadfbae3812295eda56810a0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Matched the workflow table and queue explanation to the actual trigger set, pinned read-only Gitleaks workflow and main health tracking. Verified queue-trigger removal fails the policy test. Required status settings are separate from the workflow.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked admission of the read-only secret scan on merge_group for main. The policy enforces checks_requested and keeps the reviewed reusable workflow and runner. No release, private runner, product permission or package behavior changes.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"The new missing-trigger case checks the secret scan with the same queue policy used by existing workflows. It leaves release steps and publishing authority unchanged.","inputs":["scripts/__tests__/actionlint-gate.test.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the secret scan trigger description and workflow table against the operations and verification references. The queue now scans its own candidate. Existing push coverage, verification commands, fixture and platform requirements remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the secret scan trigger description and workflow table against the operations and verification references. The queue now scans its own candidate. Existing push coverage, verification commands, fixture and platform requirements remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the secret scan trigger description and workflow table against the operations and verification references. The queue now scans its own candidate. Existing push coverage, verification commands, fixture and platform requirements remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the secret scan trigger description and workflow table against the operations and verification references. The queue now scans its own candidate. Existing push coverage, verification commands, fixture and platform requirements remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the secret scan trigger description and workflow table against the operations and verification references. The queue now scans its own candidate. Existing push coverage, verification commands, fixture and platform requirements remain unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the secret scan trigger description and workflow table against the operations and verification references. The queue now scans its own candidate. Existing push coverage, verification commands, fixture and platform requirements remain unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

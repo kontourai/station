@@ -1,0 +1,11 @@
+{
+  "revision": "861fd38c841d1255cd6f1dfe99f91ee2164b2437",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked primary action styling for Start call, Done speaking and Send message. Call ownership and review semantics are unchanged.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked primary action styling for Start call, Done speaking and Send message. Call ownership and review semantics are unchanged.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Verified the shorter server notice retains the keyless-access and shared model impact warnings. The operator guide describes the setup and per-action confirmation.","inputs":["src-ui/src/views/providers/SpeechEndpoint.tsx"]}
+  ]
+}

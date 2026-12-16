@@ -284,6 +284,8 @@
 
     "src-ui/src/components/chat-dock/useInboxGroups.ts",
 
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts",
+
     "src-ui/src/components/chat-dock/InboxScopeFilter.tsx",
 
     "src-ui/src/utils/inbox-dismissal-store.ts",
@@ -405,6 +407,14 @@
     "src-ui/src/views/task-workspace/TaskMemoryPanel.tsx",
 
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
+
+    "src-ui/src/components/first-run/DesktopSetup.tsx",
+
+    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx",
+
+    "src-ui/src/views/station/StationIdentityLine.tsx",
+
+    "src-ui/src/views/station/__tests__/StationOverview.test.tsx",
 
     "src-ui/src/views/account/GuestTaskHistory.tsx"
   ],
