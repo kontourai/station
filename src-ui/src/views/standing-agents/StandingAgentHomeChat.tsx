@@ -79,13 +79,31 @@ export function StandingAgentHomeChat({
     pending.current = null;
     setWaiting(false);
   }, []);
-  const register = useCallback((chat: CompanionChat) => {
-    target.current = chat;
-    if (chat.messages) setReply(lastReply(chat.messages) ?? '');
-    return () => {
-      target.current = null;
-    };
-  }, []);
+  const register = useCallback(
+    (chat: CompanionChat) => {
+      target.current = chat;
+      if (chat.messages) setReply(lastReply(chat.messages) ?? '');
+      // The dock can mount before its composer. Only consume a pending click
+      // after this exact chat has committed a writable input.
+      const frame =
+        pending.current && chat.appendDraft
+          ? requestAnimationFrame(() => {
+              if (
+                target.current !== chat ||
+                !scope.isCurrent() ||
+                !pending.current
+              )
+                return;
+              if (chat.appendDraft?.(pending.current)) clearPending();
+            })
+          : undefined;
+      return () => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
+        target.current = null;
+      };
+    },
+    [scope, clearPending],
+  );
   useLayoutEffect(() => {
     if (!supportsDashboard || !visible) return;
     return attachDockCompanion((chat) =>
@@ -103,27 +121,20 @@ export function StandingAgentHomeChat({
       clearPending();
       return;
     }
-    // A region move remounts its composer. Wait until it accepts the draft
-    // and stop on navigation, timeout or the first successful append.
-    const deliver = () => {
-      if (!pending.current || !scope.isCurrent()) return;
-      if (target.current?.appendDraft?.(pending.current)) clearPending();
-    };
-    const timer = setInterval(deliver, 100);
     const timeout = setTimeout(() => {
       clearPending();
       setNotice('Chat was not ready. Try the action again.');
     }, 15000);
-    deliver();
-    return () => {
-      clearInterval(timer);
-      clearTimeout(timeout);
-    };
+    return () => clearTimeout(timeout);
   }, [waiting, visible, scope, clearPending]);
   const draft = (text: string) => {
     if (!scope.isCurrent() || pending.current) return false;
     setNotice('');
-    if (visible && target.current?.appendDraft?.(text)) return true;
+    if (visible && target.current) {
+      if (target.current.appendDraft?.(text)) return true;
+      setNotice('Chat cannot accept a draft right now.');
+      return false;
+    }
     if (!visible && !open()) {
       setNotice('Open the home chat to add a draft.');
       return false;

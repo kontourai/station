@@ -5,7 +5,13 @@ import type {
 } from '@kontourai/station-contracts/standing-agents';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { useDockCompanion } from '../../../components/chat/ChatInteractionContexts';
@@ -266,8 +272,10 @@ test('a phone hands the request back to its home composer and refuses stale auth
   fireEvent.click(screen.getByRole('button', { name: 'Draft request' }));
   await screen.findByText('Home transcript');
   expect(host.opened).toHaveBeenCalledWith('chat', {});
-  expect(host.appendDraft).toHaveBeenCalledWith(
-    expect.stringContaining('Show deadlines first'),
+  await waitFor(() =>
+    expect(host.appendDraft).toHaveBeenCalledWith(
+      expect.stringContaining('Show deadlines first'),
+    ),
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Hide chat' }));
   const button = await screen.findByRole('button', { name: 'What changed?' });
@@ -327,5 +335,5 @@ test('desktop opens chat beside the dashboard, and a follow-up reopens it exactl
   expect(screen.queryByText('Home transcript')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'What changed?' }));
   await screen.findByText('Home transcript');
-  expect(host.appendDraft).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(host.appendDraft).toHaveBeenCalledTimes(1));
 });
