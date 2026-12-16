@@ -85,44 +85,38 @@ export function OrbitReceipt({
       ) : null}
       <div className="orbit-facts content-stack">
         <h3>Station recorded</h3>
-        {data.tools.length ? (
-          <>
-            <p>
-              {data.toolsTruncated ? 'First ' : ''}
-              {data.tools.length} tool{' '}
-              {data.tools.length === 1 ? 'result' : 'results'} ·{' '}
-              {successes.length} succeeded
-            </p>
-            {exceptions.map((tool, index) => (
-              <div className="orbit-tool" key={`${index}-${tool.name}`}>
+        <p>
+          {data.toolsTruncated ? 'First ' : ''}
+          {data.tools.length} tool{' '}
+          {data.tools.length === 1 ? 'result' : 'results'}
+          {data.tools.length
+            ? ` · ${successes.length} succeeded`
+            : ' recorded for this turn'}
+        </p>
+        {exceptions.map((tool, index) => (
+          <div className="orbit-tool" key={`${index}-${tool.name}`}>
+            <strong>{tool.name}</strong>
+            <StatusChip tone={tool.status === 'error' ? 'negative' : 'neutral'}>
+              {outcomes[tool.status]}
+            </StatusChip>
+          </div>
+        ))}
+        {successes.length ? (
+          <DisclosureToggle
+            expanded={expanded}
+            onToggle={() => setExpanded(!expanded)}
+          >
+            Successful tool calls
+          </DisclosureToggle>
+        ) : null}
+        {expanded
+          ? successes.map((tool, index) => (
+              <div className="orbit-tool" key={`ok-${index}-${tool.name}`}>
                 <strong>{tool.name}</strong>
-                <StatusChip
-                  tone={tool.status === 'error' ? 'negative' : 'neutral'}
-                >
-                  {outcomes[tool.status]}
-                </StatusChip>
+                <StatusChip tone="positive">{outcomes.success}</StatusChip>
               </div>
-            ))}
-            {successes.length ? (
-              <DisclosureToggle
-                expanded={expanded}
-                onToggle={() => setExpanded(!expanded)}
-              >
-                Successful tool calls
-              </DisclosureToggle>
-            ) : null}
-            {expanded
-              ? successes.map((tool, index) => (
-                  <div className="orbit-tool" key={`ok-${index}-${tool.name}`}>
-                    <strong>{tool.name}</strong>
-                    <StatusChip tone="positive">{outcomes.success}</StatusChip>
-                  </div>
-                ))
-              : null}
-          </>
-        ) : (
-          <p>No tool results recorded for this turn.</p>
-        )}
+            ))
+          : null}
         <DisclosureToggle
           expanded={context}
           onToggle={() => setContext(!context)}

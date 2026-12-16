@@ -21,7 +21,6 @@
 }
 
 .standing-agent-layout {
-  container-type: inline-size;
   block-size: 100%;
   min-block-size: 0;
   overflow: auto;
@@ -60,7 +59,7 @@
   color: var(--orbit-cream);
   background: var(--orbit-ink);
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   position: relative;
   align-items: center;
   gap: var(--k-space-5);
@@ -213,26 +212,28 @@
 .standing-agent-inspector > .content-stack {
   align-content: start;
 }
-@container (min-width: 54rem) {
-  .orbit-form,
-  .standing-agent-inspector {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: var(--k-space-6);
-  }
-  .standing-agent-inspector {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .orbit-identity {
-    padding-inline-end: var(--k-space-6);
-    border-inline-end: 1px solid var(--k-line);
-  }
-  .orbit-preview {
-    flex-direction: column;
-    text-align: center;
-  }
-  .orbit-preview .orbit-patch:not(.orbit-patch--compact) {
-    inline-size: 12rem;
-  }
+.orbit-form,
+.standing-agent-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-6);
+}
+.orbit-form > .content-stack,
+.standing-agent-inspector > .content-stack {
+  flex: 1 1 24rem;
+}
+.orbit-form > .orbit-identity {
+  flex: 2 1 18rem;
+}
+.orbit-form > .orbit-identity + .content-stack {
+  flex: 3 1 28rem;
+}
+.standing-agent-layout:not([data-mobile]) .orbit-preview {
+  flex-direction: column;
+  text-align: center;
+}
+.standing-agent-layout:not([data-mobile]) .orbit-preview .orbit-patch {
+  inline-size: 12rem;
 }
 .standing-agent-panel input:not([type="checkbox"]),
 .standing-agent-panel textarea,
@@ -406,7 +407,11 @@
   block-size: max(32rem, 70svh);
   overflow: hidden;
 }
-@container (max-width: 38rem) {
+.standing-agent-layout[data-mobile] {
+  .orbit-form,
+  .standing-agent-inspector {
+    gap: var(--k-space-4);
+  }
   .orbit-report {
     grid-template-columns: minmax(0, 1fr) 30%;
     padding: var(--k-space-3);
@@ -435,8 +440,6 @@
   .orbit-welcome {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--k-space-3);
-  }
-  .orbit-welcome {
     padding: var(--k-space-4);
   }
   .orbit-welcome h2 {
@@ -477,7 +480,8 @@
     padding-inline: 0;
   }
   .orbit-tabs .button {
-    padding-inline: var(--k-space-2);
+    padding-inline: var(--k-space-1);
+    flex: 1 0 auto;
     font-size: var(--k-text-sm);
   }
   .orbit-choices {
@@ -488,6 +492,7 @@
   .orbit-choices .button {
     padding-inline: 0;
     font-size: var(--k-text-sm);
+    overflow-wrap: anywhere;
   }
   .orbit-choices .orbit-patch {
     inline-size: min(100%, 2.5rem);
@@ -496,11 +501,5 @@
   .standing-agent-panel textarea,
   .standing-agent-panel select {
     font-size: max(var(--st-field-floor), var(--k-text-md));
-  }
-}
-
-@container (max-width: 20rem) {
-  .orbit-choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

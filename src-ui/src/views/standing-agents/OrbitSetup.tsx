@@ -96,7 +96,7 @@ function ExistingChat({
           ))}
         </div>
       ) : (
-        <Empty label="No available chats in this list" />
+        <Empty label="Start a new chat in Orbit." />
       )}
       {chats.hasMore ? (
         <Button

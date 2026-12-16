@@ -634,6 +634,9 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
   fireEvent.keyDown(failed, { key: 'Enter' });
   expect(await screen.findByText('Missing release file')).toBeTruthy();
   expect(await screen.findByText(/No reply text recorded/)).toBeTruthy();
+  expect(
+    screen.getByText('0 tool results recorded for this turn'),
+  ).toBeTruthy();
   expect(screen.queryByText('Both products shipped.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Run details' }));
   expect(context.navigate).toHaveBeenCalledWith('/automations/brief?run=run-2');

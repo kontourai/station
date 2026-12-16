@@ -12,6 +12,7 @@ import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
@@ -73,6 +74,7 @@ function StandingAgentWorkspace({
   scope: ApiRequestScope;
   templates: AgentSummary[];
 }) {
+  const mobile = useIsMobile();
   const inventory = useStandingAgents(scope);
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
@@ -158,7 +160,10 @@ function StandingAgentWorkspace({
   );
   const { agents, peers, supportsPatches } = inventory.data;
   return (
-    <div className="standing-agent-layout page-frame__body-inset">
+    <div
+      className="standing-agent-layout page-frame__body-inset"
+      data-mobile={mobile || undefined}
+    >
       <div className="orbit-workspace">
         {!creating && !fromChat && agent ? (
           <PageFrameActions>{add}</PageFrameActions>

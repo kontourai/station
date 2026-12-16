@@ -1,7 +1,7 @@
 import type { StandingAgentRecord } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Button } from '../../components/Button';
-import { ErrorState, SkeletonList } from '../../components/state';
+import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { runInstant } from '../../utils/runTime';
 import { OrbitPatch } from './OrbitPatch';
 import { patchVariant } from './OrbitSetup';
@@ -30,10 +30,13 @@ export function OrbitAgenda({
   const byId = new Map(agents.map((a) => [a.id, a]));
   return (
     <div className="orbit-agenda content-stack">
-      <p>
-        Next run of each active schedule on this Station, in your time zone.
-      </p>
-      {!agenda.data.length ? <p>No upcoming scheduled runs.</p> : null}
+      {agenda.data.length ? (
+        <p>
+          Next run of each active schedule on this Station, in your time zone.
+        </p>
+      ) : (
+        <Empty label="Enable a schedule in Setup to see its next run here." />
+      )}
       {agenda.data.map((item) => {
         const agent = byId.get(item.agentId);
         return (
