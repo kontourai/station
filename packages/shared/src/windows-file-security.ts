@@ -30,6 +30,12 @@ function api() {
   const runtime = koffi.load(null);
   const functions: Record<string, NativeFunction> = {
     uv_open_osfhandle: runtime.func('int uv_open_osfhandle(intptr_t handle)'),
+    GetDriveTypeW: kernel.func(
+      'uint32_t __stdcall GetDriveTypeW(const char16_t *root)',
+    ),
+    CreateDirectoryW: kernel.func(
+      'int __stdcall CreateDirectoryW(const char16_t *path, const void *security)',
+    ),
     CreateFileW: kernel.func(
       'intptr_t __stdcall CreateFileW(const char16_t *path, uint32_t access, uint32_t share, const void *security, uint32_t disposition, uint32_t flags, intptr_t templateFile)',
     ),
@@ -88,8 +94,8 @@ function api() {
     InitializeAcl: security.func(
       'int __stdcall InitializeAcl(_Out_ uint8_t *acl, uint32_t size, uint32_t revision)',
     ),
-    AddAccessAllowedAce: security.func(
-      'int __stdcall AddAccessAllowedAce(uint8_t *acl, uint32_t revision, uint32_t mask, const void *sid)',
+    AddAccessAllowedAceEx: security.func(
+      'int __stdcall AddAccessAllowedAceEx(uint8_t *acl, uint32_t revision, uint32_t flags, uint32_t mask, const void *sid)',
     ),
     ReadFile: kernel.func(
       'int __stdcall ReadFile(intptr_t handle, _Out_ uint8_t *buffer, uint32_t size, _Out_ uint32_t *read, void *overlapped)',
@@ -150,7 +156,11 @@ function assertNoReparse(file: string): void {
   }
 }
 
-function assertPrivateHandle(handle: number, requireProtected = true): boolean {
+function assertPrivateHandle(
+  handle: number,
+  requireProtected = true,
+  requireInheritance = false,
+): boolean {
   const { koffi, functions, sid } = api();
   const owner = [null];
   const dacl = [null];
@@ -194,6 +204,9 @@ function assertPrivateHandle(handle: number, requireProtected = true): boolean {
     );
     if (
       header[0] !== 0 ||
+      // SQLite creates its own sidecars. The only ACE must cover this
+      // directory, child directories and files, without propagation limits.
+      (requireInheritance && (header[1] & 0x0f) !== 3) ||
       (header.readUInt32LE(4) & 0x1f01ff) !== 0x1f01ff ||
       !functions.EqualSid(bytes.subarray(8), sid)
     ) {
@@ -357,20 +370,22 @@ function retainAncestors(file: string, privateDirectory = false): number[] {
   }
 }
 
-function openPrivateFile(
-  file: string,
-  operation: FileOperation,
-  ancestors: number[],
-  runtimeDescriptor: boolean,
-): WindowsPrivateFile {
+function privateAttributes(directory: boolean) {
   const { koffi, functions, sid } = api();
-  assertNoReparse(file);
-  if (operation === 'log') assertExecutionSafeParent(ancestors, file);
-  const acl = Buffer.alloc(8 + 8 + sid.length);
-  const security = Buffer.alloc(40);
+  // Both native pointers stay live with SECURITY_ATTRIBUTES in one allocation.
+  const data = Buffer.alloc(24 + 40 + 16 + sid.length);
+  const attributes = data.subarray(0, 24);
+  const security = data.subarray(24, 64);
+  const acl = data.subarray(64);
   if (
     !functions.InitializeAcl(acl, acl.length, 2) ||
-    !functions.AddAccessAllowedAce(acl, 2, 0x1f01ff, sid) ||
+    !functions.AddAccessAllowedAceEx(
+      acl,
+      2,
+      directory ? 3 : 0,
+      0x1f01ff,
+      sid,
+    ) ||
     !functions.InitializeSecurityDescriptor(security, 1) ||
     !functions.SetSecurityDescriptorOwner(security, sid, 0) ||
     !functions.SetSecurityDescriptorDacl(security, 1, acl, 0) ||
@@ -380,9 +395,54 @@ function openPrivateFile(
       `Windows private file ACL setup failed: ${functions.GetLastError()}`,
     );
   }
-  const attributes = Buffer.alloc(24);
   attributes.writeUInt32LE(attributes.length, 0);
   attributes.writeBigUInt64LE(koffi.address(security), 8);
+  return { attributes, acl };
+}
+
+export function isWindowsFixedDrive(root: string): boolean {
+  return api().functions.GetDriveTypeW(root) === 3;
+}
+
+/** Create with the final DACL, never repair or take ownership of a pre-existing directory. */
+export function verifyWindowsPrivateTree(
+  directory: string,
+  create = false,
+): void {
+  if (create) {
+    const parents = retainAncestors(directory);
+    try {
+      const { functions } = api();
+      const descriptor = privateAttributes(true);
+      if (!functions.CreateDirectoryW(directory, descriptor.attributes)) {
+        const error = functions.GetLastError();
+        if (error !== 183)
+          throw new Error(
+            `Windows private directory creation failed: ${error}`,
+          );
+      }
+    } finally {
+      releaseAncestors(parents);
+    }
+  }
+  const handles = retainAncestors(join(directory, '.station-directory-check'));
+  try {
+    assertPrivateHandle(handles[handles.length - 1], true, true);
+  } finally {
+    releaseAncestors(handles);
+  }
+}
+
+function openPrivateFile(
+  file: string,
+  operation: FileOperation,
+  ancestors: number[],
+  runtimeDescriptor: boolean,
+): WindowsPrivateFile {
+  const { functions, sid } = api();
+  assertNoReparse(file);
+  if (operation === 'log') assertExecutionSafeParent(ancestors, file);
+  const { attributes, acl } = privateAttributes(false);
   const handle = functions.CreateFileW(
     file,
     operation === 'read'
@@ -676,6 +736,19 @@ class WindowsPrivateFile {
         `Windows private file truncate failed: ${functions.GetLastError()}`,
       );
     this.flush();
+    this.verify();
+  }
+
+  /** FILE_RENAME_INFO with ReplaceIfExists=false arbitrates concurrent installers. */
+  publishNew(target: string): void {
+    if (dirname(resolve(target)) !== dirname(resolve(this.file)))
+      throw new Error('Windows publication must retain its directory');
+    this.verify();
+    assertPrivateHandle(this.ancestors[this.ancestors.length - 1], true, true);
+    if (fileInformation(this.handle).readUInt32LE(40) !== 1)
+      throw new Error('Windows publication requires one link');
+    renamePrivateFile(this.handle, target, false);
+    this.file = target;
     this.verify();
   }
 

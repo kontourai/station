@@ -26,19 +26,54 @@ its own home, identity, and ports. A controller cannot bind its own environment
 as a remote home. Two participant identities cannot alias the same remote
 Station identity.
 
-The controller currently requires POSIX and one running controller process.
-Create an existing private directory owned by that service user, outside every
-portable Station home, and set this when starting the controller:
+Run one controller process. Keep its database in a private directory outside
+every portable Station home. Use the account that runs the server. The
+controller checks the directory at startup and creates the database on the
+first authorized request. Hosted tenant mode is unavailable.
+
+**macOS and Linux** (including a Linux Station inside WSL2)
 
 ```bash
-export STATION_HOME_AUTHORITY_DATABASE=/private/controller-state/authority.sqlite
+mkdir -m 700 "$HOME/.station-controller"
+export STATION_HOME_AUTHORITY_DATABASE="$HOME/.station-controller/authority.sqlite"
 ```
 
-Replace the example with your deployment's external path. The directory must
-already exist with mode `0700`; database and SQLite sidecars must be private
-regular single-link files owned by the controller user. In a container, mount
-separate controller state with the service UID as owner, outside the Station
-home volume. Windows controller storage and hosted tenant mode are unavailable.
+In WSL2 use a Linux home on the distribution's own filesystem. Give the Linux
+Station its own identity, home and ports. Never point it at a running Windows
+Station's storage. In a container, use a separate persistent volume owned by
+the service user.
+
+### Windows private storage
+
+**Keep a copy** and **Move room** work directly in the Windows desktop app
+with its personal server. Station creates their private folder automatically.
+Only use the steps below for a Task transfer controller or manual enrollment.
+
+Choose a new folder on a local fixed NTFS drive. In Windows PowerShell 5.1,
+run this once as the Station user. Change the folder name for each purpose.
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'StationController'
+if (Test-Path -LiteralPath $folder) { throw 'Choose a new folder' }
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = [Security.AccessControl.DirectorySecurity]::new()
+$acl.SetOwner($me)
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+    $me, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+[void][IO.Directory]::CreateDirectory($folder, $acl)
+```
+
+For a controller, set this in the shell that starts Station each time.
+
+```powershell
+$env:STATION_HOME_AUTHORITY_DATABASE = Join-Path $env:LOCALAPPDATA 'StationController\authority.sqlite'
+```
+
+Station checks that only the current account controls the folder and that new
+files inherit that protection. Avoid junctions, network shares and synced
+folders. On every platform the database and SQLite sidecars must be private
+regular files with one link each, owned by the controller user.
 
 SQLite uses WAL and FULL synchronization. Keep controller backups separate from
 home exports and stop the controller before backing it up. Do not run a second
@@ -555,9 +590,10 @@ copying and cannot undo a completed move.
 
 ### Set up the pair
 
-1. Use two personal POSIX Stations on the same build with distinct homes,
+1. Use two personal Stations on the same build with distinct homes,
    Station identities and local disks. Keep hosted tenancy, accounts and
    Project sharing off. Enable **Station Fleet** in Feature Previews on both.
+   Either side can use Windows, macOS or Linux. WSL is optional.
    This path uses no third controller or external authority database.
 2. Use the same portable Project on both Stations. Check the portable `id`
    in each Project's `manifest.json`. Open the source room. Leave the target room **unopened
@@ -610,7 +646,9 @@ sequenceDiagram
 1. Record each local `id` from its `project.json`.
    Generate a fresh UUID and a random 32-byte key for this pair. Store the
    following JSON under a private, owner-only directory **outside both homes**
-   on each server. Use mode `0700` for the directory and `0600` for the file.
+   on each server. On macOS and Linux use directory mode `0700` and file mode
+   `0600`. On Windows create a [private folder](#windows-private-storage)
+   and create the JSON file inside it so it inherits the folder's permissions.
    Replace each placeholder. Only `slug` can differ between copies. Never
    use the pairing credential as the key or include either secret in a Project.
 
@@ -640,7 +678,7 @@ sequenceDiagram
 
 ### Optional independent witness
 
-Use a third personal POSIX Station on a separate failure domain. Enable
+Use a third personal Station on a separate failure domain. Enable
 Station Fleet there. Give the source and standby separate `home:transfer`
 grants on the witness, then register its HTTPS origin and the corresponding
 credential on each peer. Keep the original direct pairing for content.
