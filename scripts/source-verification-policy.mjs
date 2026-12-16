@@ -302,6 +302,17 @@ function sourceVerdict(jobs, fork, run, trustedCancelledMetadata = false) {
       ];
   if (required.includes('failure'))
     return failure('Newest source proof failed or was cancelled');
+  // Deferred runs have a plan and an aggregate but no statics. Explain
+  // how to proceed without ever accepting skipped statics as proof.
+  if (
+    !fork &&
+    plan === 'success' &&
+    statics === 'skipped' &&
+    jobState(proofJob(jobs, ['fast-checks', 'Fast checks execution'])) ===
+      'success' &&
+    cheapOnlyRun(jobs)
+  )
+    return pending(CHEAP_ONLY_DESCRIPTION);
   if (required.every((state) => state === 'success')) {
     if (!fork) {
       const heavy = heavyVerdict(

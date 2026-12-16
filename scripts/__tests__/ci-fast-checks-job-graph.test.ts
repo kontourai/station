@@ -2258,7 +2258,13 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       )
       .map((step) => step.name);
   };
-  const HEAVY_JOBS = ['fast-checks-shard', 'ui-bundle-delta', 'delivery-plan'];
+  const HEAVY_JOBS = [
+    'actionlint-artifact',
+    'fast-checks-statics',
+    'fast-checks-shard',
+    'ui-bundle-delta',
+    'delivery-plan',
+  ];
 
   test('when-armed: an unarmed push runs the cheap jobs only, the aggregate passes and records the deferral', () => {
     const context = {
@@ -2269,7 +2275,6 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
     expect(state.outputs.get('pr-admission')?.heavy).toBe('false');
     for (const id of [
       'fast-checks-plan',
-      'fast-checks-statics',
       'fast-checks',
       'source-policy',
       // Nothing before landing runs the source scans except a push run.
@@ -2298,7 +2303,6 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       for (const id of [
         'pr-admission',
         'fast-checks-plan',
-        'fast-checks-statics',
         'fast-checks',
         'source-policy',
         ...HEAVY_JOBS,
@@ -2326,14 +2330,30 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
     expect(aggregateSteps(state)).toEqual(['Record heavy checks ran']);
   });
 
-  test('a cheap-only aggregate fails if a shard ran and failed anyway', () => {
-    const context = {
+  test.each(['fast-checks-statics', 'fast-checks-shard', 'fast-checks-plan'])(
+    'a deferred aggregate rejects a failed %s',
+    (id) => {
+      const context = {
+        ...sameRepositoryPr,
+        vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
+      };
+      const state = run(context);
+      state.results.set(id, 'failure');
+      expect(aggregatorPartResults(jobs, state)).toBe(1);
+    },
+  );
+
+  test('arming the same head runs statics once and a missing result blocks admission', () => {
+    const push = run({
       ...sameRepositoryPr,
       vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
-    };
-    const state = run(context);
-    state.results.set('fast-checks-shard', 'failure');
-    expect(aggregatorPartResults(jobs, state)).toBe(1);
+    });
+    const arm = run(armed(sameRepositoryPr, 'when-armed'));
+    expect(
+      [push, arm].map((state) => state.results.get('fast-checks-statics')),
+    ).toEqual(['skipped', 'success']);
+    arm.results.set('fast-checks-statics', 'skipped');
+    expect(aggregatorPartResults(jobs, arm)).toBe(1);
   });
 
   test.each([

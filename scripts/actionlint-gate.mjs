@@ -2908,7 +2908,7 @@ function isExactActionlintArtifactProducer(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'a196af019371800fd200274758c681aa4c6024d83ecdb7712b439b1c7a207fc3'
+    '56a9d7161b901f02de9bb36ac5248bb6b2c1a69edb2e705caace2a2a5ae3ea6b'
   );
 }
 

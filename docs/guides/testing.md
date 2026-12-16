@@ -1159,16 +1159,18 @@ Independent workflows can still start and enforce the frozen install checks.
 #### Heavy checks when armed
 
 The repository variable `STATION_PR_HEAVY_CHECKS` chooses when a
-same-repository pull request runs the heavy part of `PR: CI`: the
-affected-test shards, the critical browser journeys, the `UI entry bundle
-delta` report and delivery validation. Unset or `every-push`, every push runs
-them, as before the switch existed. `when-armed` runs only the cheap part on an
-unarmed push (the plan, the `ci:fast` statics, which include lint, every
-typecheck lane and the `git diff --check` whitespace gate, and `Repository
-source scans`, which nothing else runs before landing) and the heavy part once
-the pull request is armed for auto-merge. The merge queue runs the journeys
-again in its statics; delivery validation runs only on pull requests and in
-scheduled main qualification. Merge
+same-repository pull request runs the heavy part of `PR: CI`. With the
+variable unset or set to `every-push`, every push runs the full checks.
+With `when-armed`, an unarmed push plans the tests and runs `Repository
+source scans`. The aggregate records the deferral and source verification
+stays pending. Arming runs the affected-test shards, static checks (including
+lint, typechecks and `git diff --check`), critical browser journeys, UI bundle
+report and delivery validation. The pinned actionlint download waits for
+the jobs that use it. This avoids reserving a static check slot twice when
+a contributor opens and then arms the same revision.
+
+The merge queue runs the journeys again in its static checks. Delivery
+validation runs only on pull requests and in scheduled main qualification. Merge
 groups, pushes to `main`, manual dispatches and fork pull requests always run
 everything. The `PR source admission` job decides with
 [`pr-heavy-checks-decision.mjs`](../../scripts/pr-heavy-checks-decision.mjs)

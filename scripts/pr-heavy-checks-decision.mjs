@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
  * Whether one `PR: CI` run spends the heavy pull-request checks (the selected
- * test shards, the critical browser journeys, repository source scans, the
- * UI bundle delta report and optional delivery validation) or only the cheap
- * ones (the plan and the `ci:fast` statics).
+ * test shards, statics, browser journeys, UI bundle report and optional
+ * delivery validation). Unarmed pushes still plan tests and scan sources.
  *
  * The repository variable STATION_PR_HEAVY_CHECKS is the switch. Unset or
  * `every-push` keeps today's behaviour: every run is heavy. `when-armed` makes
