@@ -1,0 +1,9 @@
+{
+  "revision": "82af74f2a485483dc39c65db0a0ca9ba0c42f2da",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the shared responsive dialog, phone sheet and minimized controls against both guides. The Chromium journeys exercised review, minimize, expand and end call at 390 and 1440 pixels. No changes to turn admission or speech destinations.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Verified the shared responsive dialog, phone sheet and minimized controls against both guides. The Chromium journeys exercised review, minimize, expand and end call at 390 and 1440 pixels. No changes to turn admission or speech destinations.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]}
+  ]
+}

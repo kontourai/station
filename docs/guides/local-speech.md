@@ -80,7 +80,7 @@ requires host-installed tools or fresh operator download consent.
 ## Dictate a message
 
 After enabling **Local speech** on the selected Station, the app loads its
-speech provider. Open **Settings → Voice → Speech-to-text** and select
+speech provider. Open **Settings → Chat and voice → Speech-to-text** and select
 **Station (local)**. Click the composer microphone to record, then click
 again to stop. Station uploads the clip to the selected Station and transcribes
 it there. The microphone is released before upload; the control shows
@@ -93,8 +93,13 @@ run in the client browser.
 
 If tools are missing, ask this Station’s operator to run `station media-tools
 status`, then explicitly consent with `station media-tools download --yes`
-against that instance. No media-tools consent/download settings panel exists
-currently. Missing tools, unsupported hosts, queue overflow, timeouts, recording
+against that instance. With **Station Voice** also enabled, the operator
+can instead use **Customize → Providers → Speech services**. The list shows
+existing host tools, installed components and download sizes. **Download**
+requests just the missing components on the connected Station. Check the
+Station name before consenting, especially on a phone. Closing the page
+does not stop an admitted server download. Reopen it to check progress.
+Missing tools, unsupported hosts, queue overflow, timeouts, recording
 limits and microphone failures show a remedy beside the composer. Nothing
 retries or downloads automatically. The client bounds recording to 60 minutes
 and 32 MiB; the server also validates the uploaded clip.
@@ -105,6 +110,64 @@ changing Station, changing providers or closing the owning composer also discard
 pending dictation. The server preview switch itself does not cancel recognition already admitted.
 A toggle made in another client is observed on the existing query’s next
 refresh; the route still rechecks persisted preview state on every request.
+
+## Talk in an existing chat
+
+Enable **Station Voice** under **Settings → Advanced → Feature previews**.
+This adds controls without asking for microphone access or installing models.
+**Local speech** is a separate choice, needed only for Station transcription.
+For a first call, open **Settings → Chat and voice**. Choose input and
+playback services. With browser playback you can preview an installed voice
+and change its speed. **Voice for** can assign a browser voice to one agent
+on the selected Station. Clear the assignment to use the shared voice again.
+These choices stay on this device. Browser recognition
+and online voices may send audio or text to an external service. Selecting
+Station transcription does not change where the chat model or playback runs.
+
+In a writable chat on the selected Station, choose **Talk**, check the agent
+and services, then **Start call**. Allow microphone access on this device.
+Use **Done speaking** to finish a recording. Browser recognition can finish
+on its own. Station and Speaches recordings also finish after a pause when
+this device supports audio analysis. Review the words and choose **Send message** or **Try again**.
+To skip review, select **Send speech automatically and listen after replies**
+before starting the call. That choice lasts for one call. A recognition
+mistake can submit an unintended request. The chat's usual approvals apply.
+
+Speech uses the same chat and send controls as typed messages. Finish any
+draft, uploads or pending changes first. Use the composer for slash commands.
+The call reads up to 800 characters of a matching reply. **Interrupt** stops
+playback and listens again. **Mute** pauses the exchange. **End call** releases
+the microphone without stopping work already sent. Use Ctrl or Command
+with Shift and M to mute or resume. Browsers that expose headset microphone
+and hang-up actions can forward those controls while the call is active.
+Drag the header on desktop or minimize the call above the chat on a phone. Leaving the foreground,
+closing the chat surface or changing services ends the call. To hear an
+individual answer, choose **Read aloud** in its answer actions.
+
+The floating **Voice pill** uses a separate Nova session. Its transport and
+tool availability are independent of speech in an existing chat.
+
+## Connect a Speaches server
+
+Under **Customize → Providers → Speech services**, select **Set up** beside
+[Speaches](https://github.com/speaches-ai/speaches). Enter the origin of an
+existing server you trust. Use HTTPS, or HTTP on loopback. On a phone,
+`localhost` means the phone. The browser needs direct access and the server
+must allow the app origin. Station sends no cookies or credentials. Servers
+that require keys need a plugin or an independently managed proxy.
+
+**Check installed models** lists the server's transcription and playback
+models. **Browse downloads** also requests its registry. Choose a model and
+confirm the destination before downloading. Removing an installed model
+requires a separate confirmation and affects everyone using that server.
+Disconnect before removing a model. These controls manage Speaches only.
+
+Select input, playback or both. For playback, enter a voice name supported
+by the model. **Use selected models** connects this tab. The service receives
+recordings for input and reply text for playback. Reloading, changing
+Stations or disabling the preview disconnects it. Select an available
+service again in **Chat and voice** to resume. Station never silently
+switches a saved service to a different provider.
 
 ## Transcription
 

@@ -129,6 +129,12 @@ export class FeaturePreviewRegistry {
         'Search Tasks, messages and commands together from the header or a Project.',
     });
     this.rememberConsumer({
+      id: 'station-voice',
+      label: 'Station Voice',
+      description:
+        'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
+    });
+    this.rememberConsumer({
       id: 'task-inbox-actions',
       label: 'Task Inbox actions',
       description:

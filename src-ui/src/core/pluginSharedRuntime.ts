@@ -77,9 +77,6 @@ export function installPluginSharedRuntime(): void {
 
 let onDemandModules: Promise<void> | null = null;
 
-/** Keep the optional voice chunk behind one loader for app and plugin callers. */
-export const loadStationVoiceSdk = () => import('@kontourai/station-sdk/voice');
-
 /** Keep the React-free SDK client out of the entry chunk until a plugin needs it. */
 export const loadStationSdkClient = () =>
   import('@kontourai/station-sdk/client');
@@ -98,7 +95,7 @@ export function ensurePluginSharedRuntimeReady(): Promise<void> {
         import('../components/modals/UserDetailModal'),
         import('@kontourai/station-sdk/agent'),
         loadStationSdkClient(),
-        loadStationVoiceSdk(),
+        import('@kontourai/station-sdk/voice'),
         import('zod/v3'),
         import('dompurify'),
       ]);
