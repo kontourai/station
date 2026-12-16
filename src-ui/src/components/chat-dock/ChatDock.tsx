@@ -2715,7 +2715,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           const action = await import('../../lib/continue-in-project').catch(
             () => null,
           );
-          if (!action) return void showToast('Couldn’t load Save to Project.');
+          if (!action) return void showToast("Couldn't load Save to Project.");
           const snapshot = currentTranscript();
           if (!snapshot) return;
           const conversation = action.continuedConversationFromChat(
@@ -2773,7 +2773,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           const action = await import('../../lib/put-in-orbit').catch(
             () => null,
           );
-          if (!action) return void showToast('Couldn’t load Orbit.');
+          if (!action) return void showToast("Couldn't load Orbit.");
           const snapshot = currentTranscript();
           if (!snapshot) return;
           const orbitPath = getPathForView({ type: 'standing-agents' });
