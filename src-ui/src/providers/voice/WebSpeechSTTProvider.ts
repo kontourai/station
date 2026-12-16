@@ -11,6 +11,7 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
   readonly name = 'WebSpeech (Browser)';
 
   private _state: STTState = 'idle';
+  private attempt = 0;
   private _transcript = '';
   private _rec: any = null;
   private _errorMessage: string | undefined;
@@ -50,21 +51,25 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
     const SpeechRec = win.SpeechRecognition ?? win.webkitSpeechRecognition;
     if (!SpeechRec || !this.isSupported) return;
 
-    this._clearErrorTimer();
+    this.cancelListening();
+    const attempt = this.attempt;
     this._errorMessage = undefined;
-    this._rec?.abort();
-    this._transcript = '';
+    this._setState('listening');
 
     // Request mic permission explicitly — required in WebViews / mobile
     const startRec = () => {
+      if (this.attempt !== attempt) return;
       const rec = new SpeechRec();
       rec.continuous = opts?.continuous ?? false;
       rec.interimResults = opts?.interimResults ?? false;
       if (opts?.lang) rec.lang = opts.lang;
 
-      rec.onstart = () => this._setState('listening');
+      rec.onstart = () => {
+        if (this.attempt === attempt) this._setState('listening');
+      };
 
       rec.onresult = (e: any) => {
+        if (this.attempt !== attempt) return;
         const t = Array.from(e.results as any[])
           .map((r: any) => r[0].transcript)
           .join(' ')
@@ -76,11 +81,14 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
       };
 
       rec.onerror = (e: any) => {
+        if (this.attempt !== attempt) return;
         console.warn('[STT] SpeechRecognition error:', e?.error ?? e);
         this._setError('Speech recognition failed. Try the microphone again.');
       };
 
       rec.onend = () => {
+        if (this.attempt !== attempt) return;
+        this._rec = null;
         // Don't override an error state that hasn't expired yet
         if (this._state === 'listening') this._setState('idle');
       };
@@ -104,6 +112,7 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
           startRec();
         })
         .catch((err) => {
+          if (this.attempt !== attempt) return;
           console.warn('[STT] Mic permission denied:', err);
           this._setError(
             err instanceof DOMException && err.name === 'NotAllowedError'
@@ -116,19 +125,30 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
 
   stopListening(): void {
     this._clearErrorTimer();
-    this._rec?.stop();
-    this._rec = null;
+    if (!this._rec) {
+      if (this._state === 'listening') this.cancelListening();
+      return;
+    }
+    this._rec.stop();
   }
 
-  destroy(): void {
+  cancelListening(): void {
+    this.attempt++;
     this._clearErrorTimer();
     this._rec?.abort();
     this._rec = null;
+    this._transcript = '';
+    this._errorMessage = undefined;
+    this._setState('idle');
+  }
+
+  destroy(): void {
     this._clearListeners();
+    this.cancelListening();
   }
 
   private _setError(message: string): void {
-    this._clearErrorTimer();
+    this.cancelListening();
     this._errorMessage = message;
     this._setState('error');
     this._errorTimer = setTimeout(() => {

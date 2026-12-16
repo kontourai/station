@@ -2962,6 +2962,7 @@ describe('persistent runner policy', () => {
 
   test.each([
     '.github/workflows/ci.yml',
+    '.github/workflows/secret-scan.yml',
     '.github/workflows/security-analysis.yml',
     '.github/workflows/windows-pr-verification.yml',
     '.github/workflows/build-ios.yml',

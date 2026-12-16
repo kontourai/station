@@ -4,7 +4,13 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { completeNativeCapabilityReport } from '../platform/native/__tests__/completeNativeCapabilityReportFixture';
@@ -186,15 +192,8 @@ async function resolveProfileWithFakeTimers(adapter: typeof state.adapter) {
       <Probe />
     </mod.PlatformBootstrap>,
   );
-  // Avoid `findBy*` here: its retry timer deliberately does not advance while
-  // this test owns fake clock time. The native Platform Profile promise resolves in the
-  // microtask queue, which `act` flushes directly.
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(1);
-  });
+  // Settle the native modules before advancing the polling clock.
+  await act(async () => vi.dynamicImportSettled());
   expect(screen.getByTestId('profile')).toBeTruthy();
   return mod;
 }
@@ -226,6 +225,48 @@ describe('PlatformProfile derivation', () => {
     expect(document.documentElement.classList.contains('is-desktop-mac')).toBe(
       false,
     );
+  });
+
+  test('iOS can open its authorized Station when the app name stalls', async () => {
+    vi.useFakeTimers();
+    let resolveName!: (value: string) => void;
+    const name = new Promise<string>((resolve) => {
+      resolveName = resolve;
+    });
+    const getName = vi.fn(() => name);
+    vi.doMock('@tauri-apps/api/app', () => ({ getName }));
+    state.adapter = tauriAdapter('ios', 'disabled');
+    const authorize = vi.fn(async () => true);
+    state.authorizeRememberedProfile = authorize;
+    vi.resetModules();
+    try {
+      const { PlatformBootstrap, usePlatformProfile } = await import(
+        '../platform/PlatformProfileContext'
+      );
+      const { result } = renderHook(usePlatformProfile, {
+        wrapper: PlatformBootstrap,
+      });
+      await act(async () => vi.dynamicImportSettled());
+      expect(getName).toHaveBeenCalledOnce();
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      await act(async () => vi.dynamicImportSettled());
+      expect(result.current).toMatchObject({
+        target: 'ios',
+        productName: 'Station',
+      });
+      expect(authorize).toHaveBeenCalledOnce();
+
+      await act(async () => resolveName('Station Nightly'));
+      expect(result.current.productName).toBe('Station');
+      expect(authorize).toHaveBeenCalledOnce();
+    } finally {
+      await act(async () => {
+        resolveName('Station Nightly');
+        await vi.dynamicImportSettled();
+      });
+      vi.doUnmock('@tauri-apps/api/app');
+      vi.useRealTimers();
+    }
   });
 
   test('offers recovery when iOS never returns its saved Station list', async () => {

@@ -26,9 +26,8 @@ supported. In practice this is usually the browser's WebSpeech provider, which
 Station registers first, even when the person picked another one.
 
 Station also registers placeholder entries for server-backed voice providers whose
-plugin bundle has not loaded. A placeholder reports itself supported but does not
-listen, and the SDK gives no way to tell one apart from a working provider. If a
-placeholder is first, the modal opens but hears nothing.
+plugin bundle has not loaded. These entries report that they are unsupported, so the
+modal skips them until a plugin registers a working provider.
 
 ## Files
 
