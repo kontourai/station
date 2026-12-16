@@ -1,0 +1,9 @@
+{
+  "revision": "d145d3d9516e4df33a3c4a422567c7f5da576314",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Recorded the owner clarification for OPEN-14. High-risk grants and access beyond a reviewed lock always need separate consent. Required review is still a prerequisite and this design does not assert a live pre-approval path.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/plans/plugin-core-delivery.md","note":"Checked the published SDK starter, opt-in staging and distinct Project Board layout against the merged plugin tree and Station packaging callers. Automatic admission, saved-state migration, Browser and Device remain open.","inputs":["docs/plans/plugin-core-delivery.md"]}
+  ]
+}

@@ -11774,7 +11774,7 @@ export function configureRuntimeRoutes(
       ? createProjectRoomContinuity({ ...mirrorDependencies, path: mirrorPath })
       : undefined;
   const managedMirror =
-    personalRoom && !mirrorPath && process.platform !== 'win32'
+    personalRoom && !mirrorPath
       ? createRoomStandbySetup({
           ...mirrorDependencies,
           generation: () =>

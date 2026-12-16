@@ -76,6 +76,8 @@
 
     "src-ui/src/views/project-page/ProjectRoom.tsx",
 
+    "src-server/security/continuity-storage.ts",
+
     "src-server/services/projects/shared-task-presence.ts",
 
     "src-ui/src/views/account/GuestTaskPresence.tsx",

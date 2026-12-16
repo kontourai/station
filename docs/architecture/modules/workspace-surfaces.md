@@ -547,7 +547,10 @@ An empty destination reserves one existing transfer grant for five minutes.
 The source checks the portable identity and current peer before accepting
 a review ticket. Only the servers [exchange the key](../../../src-server/runtime/routes/project-room-setup-transport.ts)
 and [persist it outside each home](../../../src-server/runtime/routes/project-room-setup-storage.ts).
-A lost installation reply resumes by operation ID.
+[Private storage](../../../src-server/security/continuity-storage.ts) verifies owner-only
+permissions. Windows checks the account and inheritable access rule on the
+directory, then publishes the flushed key by handle without replacing an
+existing key. A lost installation reply resumes by operation ID.
 
 The [copy worker](../../../src-server/runtime/routes/project-room-copy-runtime.ts)
 runs outside the source Project lock. Ordinary sends commit locally even if

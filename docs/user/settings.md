@@ -16,11 +16,13 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Device hosts | **Advanced** | On this Station |
 
 Search for **quiet hours** to set a delivery window, or **text size** to
-open Appearance. **Clear search** returns to the section you were reading.
+adjust it in place. In Chat and Appearance, search shows only matching
+controls. If the only match needs a different device, Settings tells you
+where to find it. Clear the search to return to the section you were reading.
 
 In **Notifications**, browser Web Push reflects the selected Station’s
-registration. Turning it off removes the local subscription. Station
-reports failed registration cleanup separately.
+registration. Turn it off here before revoking browser permission so Station
+can remove the subscription and report any cleanup problems.
 [Web Push notifications](https://github.com/kontourai/station/blob/main/docs/guides/web-push-notifications.md)
 
 Use **Keyboard shortcuts** to inspect focus conditions and change bindings

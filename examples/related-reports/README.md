@@ -29,9 +29,21 @@ inside Station's sandboxed plugin frame.
 
 ## Install and try
 
-1. Build it with `station plugin build` in this directory, then install the
-   directory with `station plugin install ./examples/related-reports` (or
-   through **Apps › Library → Install plugin**).
+Start in the Station checkout with its dependencies installed. Use a
+[local Station target](../../docs/guides/build-your-first-plugin.md#install-it-into-station)
+that the CLI discovers automatically. An explicit API address or saved
+Station requires a Git URL for installation.
+
+1. From the repository root, run these commands. Check the target before
+   installing, then review the requested permissions.
+
+   ```sh
+   cd examples/related-reports
+   ../../station plugin build
+   ../../station target
+   ../../station plugin install .
+   ```
+
 2. Open a Project, choose **Add pane**, and open **Reports**.
 3. Choose **Open Weekly report**. It opens beside Reports with the opener's
    way back above it.

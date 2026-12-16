@@ -1,8 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import { realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod/v3';
+import {
+  assertContinuityDirectory,
+  assertContinuityFiles,
+} from '../../security/continuity-storage.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import { roomDatabaseBinding } from './project-room-replica.js';
 import { ProjectRoomRefusal } from './project-room-store.js';
@@ -56,11 +60,24 @@ export function createMirrorJournal(
 // Its signing key is minted here, bound to this file and enrollment, and
 // delivered to the operator outside Station homes exactly once.
 export function createWitnessJournal(path: string, enrollment: string) {
-  const base = realpathSync(path);
-  const db = openPrivateSqlite(`${base}.sqlite`, 'Project room witness');
+  const base = realpathSync.native(path);
+  const database = `${base}.sqlite`;
+  const checkStorage = () => {
+    assertContinuityDirectory(dirname(base));
+    assertContinuityFiles(
+      [
+        database,
+        ...['-wal', '-shm', '-journal'].map((suffix) => database + suffix),
+        `${base}.key`,
+      ].filter((file) => lstatSync(file, { throwIfNoEntry: false })),
+    );
+  };
+  checkStorage();
+  const db = openPrivateSqlite(database, 'Project room witness');
   let secret: string;
   let binding: string;
   try {
+    checkStorage();
     binding = roomDatabaseBinding(db);
     db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE IF NOT EXISTS witness (
@@ -85,6 +102,7 @@ export function createWitnessJournal(path: string, enrollment: string) {
         flush: true,
       });
     }
+    checkStorage();
     db.exec('COMMIT');
   } catch (error) {
     db.close();
