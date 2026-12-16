@@ -306,6 +306,14 @@
 
     "src-ui/src/components/chat-dock/useInboxGroups.ts",
 
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "packages/contracts/src/linked-pull-request-search.ts",
+
+    "src-ui/src/components/search/GlobalFind.tsx",
+
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts",
+
     "src-ui/src/components/chat/TranscriptTurnRail.tsx",
 
     "src-ui/src/components/chat/TranscriptTurnRail.css",
@@ -402,7 +410,9 @@
 
     "src-ui/src/components/chat/TaskProposalDetails.tsx",
 
-    "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx"
+    "src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx",
+
+    "src-ui/src/lib/peer-chat-migration.ts"
   ],
 
   "checks": [

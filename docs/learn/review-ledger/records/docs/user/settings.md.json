@@ -5,9 +5,9 @@
 
   "state": "source-reviewed",
 
-  "summary": "Settings navigation, previews and operator controls, including the GitHub automations rule details.",
+  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent and GitHub automation rule details.",
 
-  "limits": "Source and component checks only. No live device host, provider or shared deployment was used.",
+  "limits": "Source and component evidence. No physical foldable, live device host, provider, shared deployment or packaged telemetry sender was used.",
 
   "sources": [
     "src-ui/src/views/settings/settings-pages.ts",
@@ -33,6 +33,14 @@
     "src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts",
 
     "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
+
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "packages/contracts/src/linked-pull-request-search.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
 
     "src-server/knowledge-store/memory-brief-provider.ts",
 
@@ -232,6 +240,10 @@
 
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
+    "src-ui/src/views/settings/InstallationAnalytics.tsx",
+
+    "config/feature-previews/installation-analytics.json",
+
     "src-ui/src/views/settings/AutomationsSection.tsx",
 
     "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"
@@ -240,6 +252,8 @@
   "checks": [
     "Checked section placement, labels, defaults, persistence scope, operator gating and host limit against source.",
 
-    "Matched the Advanced settings route and Team and steps disclosure to AutomationsSection. Verified the stepped rule validator requires different human principals, a deployment reviewer and no automatic completion on recovery."
+    "Matched the Advanced settings route and Team and steps disclosure to AutomationsSection. Verified the stepped rule validator requires different human principals, a deployment reviewer and no automatic completion on recovery.",
+
+    "Rechecked the merged preview table, separate enrollment action, personal history search scope and Team and steps disclosure."
   ]
 }

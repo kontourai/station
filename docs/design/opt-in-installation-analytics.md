@@ -1,8 +1,10 @@
 # Opt-in installation analytics
 
-Status: proposal. The owner selected a separate opt-in installation mode on
-2026-12-06, while retaining identifier-free daily counts. No receiver, sender,
-consent or collection behavior is changed by this proposal.
+The [installation preview](../reference/usage-telemetry.md#installation-analytics-feature-preview)
+implements separate consent, daily terminal outcomes, private cohort summaries,
+erasure and limited distribution snapshots. Production enablement and packaged
+qualification remain separate. The event-level upgrade lifecycle and full
+distribution history below remain proposals.
 Delivery is tracked in [#5936](https://github.com/kontourai/station/issues/5936).
 
 ## Questions to answer
@@ -25,7 +27,7 @@ Delivery is tracked in [#5936](https://github.com/kontourai/station/issues/5936)
 
 The current [usage telemetry contract](../reference/usage-telemetry.md) remains
 authoritative. Detailed already uses a destination-specific monthly code;
-the hosted Kontour Worker accepts Lite only. A stable installation mode must
+the hosted Worker accepts Lite at its anonymous endpoint. A stable installation mode must
 not silently reuse Detailed's rotating code or add a code to Lite payloads.
 
 ## Consent and identity

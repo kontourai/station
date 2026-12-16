@@ -1,0 +1,7 @@
+{
+  "revision": "8154b895fd251f9942fe11a7fbe13e6377bcb7b2",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Reconciled the managed host installer references with the Windows Nightly dependency reuse hooks. Checked that the managed overlay still removes server resources, updater and NSIS hooks. Verified the version lookup against both manifests and lockfiles and the macOS toolchain check. The packaging and installer suites and the managed Rust tests passed. This does not establish a signed installation on any platform.","inputs":["docs/guides/desktop-build.md"]}
+  ]
+}

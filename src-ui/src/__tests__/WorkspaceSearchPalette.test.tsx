@@ -917,3 +917,216 @@ test('Linked pull requests preview off: a pull request number does not match a c
     ).toBeNull(),
   );
 });
+
+test.each(['All', 'Chats', 'Project'])(
+  '%s finds an unloaded chat through its linked PR and resolves the conversation again on open',
+  async (view) => {
+    deviceSettingsStore.merge({
+      developerToolsEnabled: true,
+      experimentalLinkedPullRequestsEnabled: true,
+    });
+    const scope = { projectId: 'alpha', sessionId: 'old-session' };
+    const hit = {
+      ...result(),
+      id: 'older-chat',
+      key: 'qualified-chat',
+      providerId: 'station.linked-pull-requests',
+      kind: 'session',
+      title: 'Ship builds',
+      snippet: '#5593 Cobalt pins · org/repo · Merged',
+      scope,
+      matchedFields: ['label'],
+      openIntent: {
+        kind: 'station-resource',
+        resourceKind: 'session',
+        resourceId: 'older-chat',
+        scope,
+      },
+    };
+    const requests: unknown[] = [];
+    const showSession = vi.fn();
+    const close = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/api/conversations')
+          return reply({ items: [], hasMore: false });
+        if (path === '/api/search') {
+          requests.push(JSON.parse(String(init?.body)));
+          return reply({
+            ...search(),
+            state: 'complete',
+            results: [hit],
+            sources: [
+              {
+                providerId: hit.providerId,
+                owner: hit.owner,
+                state: 'available',
+              },
+            ],
+          });
+        }
+        expect(path).toBe('/api/conversations/older-chat/open');
+        return reply({
+          status: 'resolved',
+          conversation: {
+            id: 'older-chat',
+            agentSlug: 'codex',
+            title: hit.title,
+            controlMode: 'read-only-attached',
+          },
+          currentSessionId: 'new-session',
+          canContinue: false,
+          recoveryActions: [],
+          transcript: { owner: 'runtime', available: true, messageCount: 1 },
+          answerability: { answerable: true },
+        });
+      }),
+    );
+    try {
+      mount(
+        close,
+        'alpha',
+        view === 'Project' ? undefined : { ...findShell, showSession },
+      );
+      if (view === 'Chats')
+        fireEvent.click(screen.getByRole('button', { name: 'Chats' }));
+      fireEvent.change(
+        screen.getByRole('combobox', {
+          name: /^Search( this Project's work)?$/,
+        }),
+        { target: { value: '#5593' } },
+      );
+      const row = await screen.findByRole('option', {
+        name: /Ship builds.*Linked pull request.*5593.*Merged/i,
+      });
+      expect(requests).toEqual([
+        {
+          version: UNIFIED_SEARCH_V1,
+          query: '#5593',
+          filters: {
+            kinds:
+              view === 'Chats' ? ['session'] : ['task', 'message', 'session'],
+            projectId: 'alpha',
+          },
+        },
+      ]);
+      expect(row.textContent).not.toContain('Open Task');
+      fireEvent.click(row);
+      await waitFor(() => expect(close).toHaveBeenCalledOnce());
+      if (view !== 'Project')
+        expect(showSession).toHaveBeenCalledWith('new-session');
+      else expect(window.location.search).toContain('new-session');
+    } finally {
+      act(() =>
+        deviceSettingsStore.merge({
+          developerToolsEnabled: false,
+          experimentalLinkedPullRequestsEnabled: false,
+        }),
+      );
+    }
+  },
+);
+
+test('a single-digit PR searches only chats and keeps one marked result when chat title, inventory and history all match', async () => {
+  deviceSettingsStore.merge({
+    developerToolsEnabled: true,
+    experimentalLinkedPullRequestsEnabled: true,
+  });
+  const observedAt = '2026-12-01T00:00:00.000Z';
+  const link = {
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'org', name: 'repo' },
+    ref: '7',
+    source: 'explicit',
+    observedAt,
+    status: {
+      state: 'current',
+      title: 'Pin actions',
+      pullRequestState: 'OPEN',
+      checks: 'passing',
+    },
+  };
+  const chat = {
+    id: 'tidy',
+    title: 'Release 7',
+    agentSlug: 'codex',
+    source: 'runtime',
+    updatedAt: observedAt,
+    createdAt: observedAt,
+    messageCount: 1,
+    mutable: false,
+    pullRequests: [
+      {
+        ...link,
+        ref: '12',
+        status: { ...link.status, pullRequestState: 'MERGED' },
+      },
+      link,
+    ],
+  };
+  const requests: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/conversations')
+        return reply({ items: [chat], hasMore: false });
+      expect(path).toBe('/api/search');
+      requests.push(JSON.parse(String(init?.body)));
+      const hit = {
+        ...result(),
+        kind: 'session',
+        providerId: 'station.linked-pull-requests',
+        title: chat.title,
+        id: chat.id,
+        openIntent: {
+          kind: 'station-resource',
+          resourceKind: 'session',
+          resourceId: chat.id,
+        },
+      };
+      return reply({
+        ...search(),
+        results: [hit],
+        sources: [
+          {
+            providerId: hit.providerId,
+            owner: hit.owner,
+            state: 'partial',
+            reason: 'result-window',
+          },
+        ],
+      });
+    }),
+  );
+  try {
+    mount(undefined, undefined, findShell);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+      target: { value: '7' },
+    });
+    await screen.findByText('Linked pull requests: first results only');
+    expect(requests).toEqual([
+      {
+        version: UNIFIED_SEARCH_V1,
+        query: '#7',
+        filters: { kinds: ['session'] },
+      },
+    ]);
+    const matches = screen.getAllByRole('option', { name: /Release 7/ });
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.querySelector('.linked-pr-mark')?.textContent).toBe(
+      '#7+1',
+    );
+    expect(matches[0]?.textContent).toContain('Pin actions');
+  } finally {
+    act(() =>
+      deviceSettingsStore.merge({
+        developerToolsEnabled: false,
+        experimentalLinkedPullRequestsEnabled: false,
+      }),
+    );
+  }
+});

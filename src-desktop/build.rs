@@ -4,6 +4,16 @@ fn check_client_package() {
     let patch = std::env::var("TAURI_CONFIG").unwrap_or_else(|_| "{}".into());
     let patch: serde_json::Value = serde_json::from_str(&patch).expect("parse TAURI_CONFIG");
     let feature = std::env::var_os("CARGO_FEATURE_REMOTE_CLIENT").is_some();
+    let managed = std::env::var_os("CARGO_FEATURE_MANAGED_HOST").is_some();
+    assert!(!(feature && managed), "select only one desktop host mode");
+    let managed_requested = patch
+        .pointer("/build/features")
+        .and_then(|v| v.as_array())
+        .is_some_and(|features| features.iter().any(|f| f == "managed-host"));
+    assert_eq!(
+        managed, managed_requested,
+        "select the managed host with tauri.managed.conf.json"
+    );
     let requested = patch
         .pointer("/build/features")
         .and_then(|v| v.as_array())
@@ -12,7 +22,7 @@ fn check_client_package() {
         feature, requested,
         "select the client with tauri.client.conf.json"
     );
-    if !feature {
+    if !feature && !managed {
         return;
     }
     let target = tauri_utils::platform::Target::from_triple(&std::env::var("TARGET").unwrap());
@@ -38,8 +48,25 @@ fn check_client_package() {
     }
 }
 
+fn build_host_installer() {
+    let script = "scripts/build-desktop-host-installer.mjs";
+    println!("cargo:rerun-if-changed=../{script}");
+    let dest =
+        std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("host-installer.cjs");
+    let status = std::process::Command::new("node")
+        .current_dir("..")
+        .arg(script)
+        .arg(dest)
+        .status()
+        .expect("run desktop installer builder");
+    assert!(status.success(), "build desktop host installer");
+}
+
 fn main() {
     check_client_package();
+    if std::env::var_os("CARGO_FEATURE_MANAGED_HOST").is_some() {
+        build_host_installer();
+    }
     println!("cargo:rustc-env=STATION_NODE_ENGINE={}", read_node_engine());
     stage_client_build_provenance();
     let mut attributes = tauri_build::Attributes::new();

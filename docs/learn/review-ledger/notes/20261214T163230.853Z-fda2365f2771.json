@@ -1,0 +1,41 @@
+{
+  "revision": "11228cf2f0bb859055d8c4e4805f6275c97df592",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed the Lite and linked separation. The operator service now admits terminal observations before Full receipt I/O. Daily reservation and destination-specific transport gates are unchanged.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the Lite and linked separation. The operator service now admits terminal observations before Full receipt I/O. Daily reservation and destination-specific transport gates are unchanged.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the Lite and linked separation. The operator service now admits terminal observations before Full receipt I/O. Daily reservation and destination-specific transport gates are unchanged.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Checked synchronous admission of validated terminal outcomes before awaiting a Full receipt. Existing observation tracking drains pending writes during shutdown without admitting new events.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reproduced the immediate shutdown loss with a real sender and local receiver. Verified the admitted turn is persisted for the original UTC day while fresh consent and identity are rechecked at write time.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reproduced the immediate shutdown loss with a real sender and local receiver. Verified the admitted turn is persisted for the original UTC day while fresh consent and identity are rechecked at write time.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reproduced the immediate shutdown loss with a real sender and local receiver. Verified the admitted turn is persisted for the original UTC day while fresh consent and identity are rechecked at write time.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the updated sender test using the orchestration-facing fire-and-forget call, UTC rollover, restart, receiver receipt loss and retry with one original-day outcome.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the updated sender test using the orchestration-facing fire-and-forget call, UTC rollover, restart, receiver receipt loss and retry with one original-day outcome.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]}
+  ]
+}

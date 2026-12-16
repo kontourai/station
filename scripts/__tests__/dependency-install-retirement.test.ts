@@ -651,6 +651,7 @@ test('the production installer binds its selected driver and guards the actual p
   expect(p.execution.check).toHaveBeenNthCalledWith(1, {
     cwd: f.root,
     bootstrap: true,
+    frozen: true,
   });
   expect(existsSync(f.guard)).toBe(false);
   expect(existsSync(join(f.modules, 'fresh'))).toBe(true);
@@ -687,6 +688,11 @@ test('developer installs preserve established pnpm trees while allowing an inten
   const before = statSync(f.modules);
   const p = pipeline(f);
   await installWithExecution({ developer: true }, p.execution);
+  expect(p.execution.check).toHaveBeenNthCalledWith(1, {
+    cwd: f.root,
+    bootstrap: true,
+    frozen: false,
+  });
   expect(p.execution.pnpmCommand).toHaveBeenCalledWith(
     expect.arrayContaining([
       'install',

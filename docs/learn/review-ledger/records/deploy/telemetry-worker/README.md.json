@@ -5,9 +5,9 @@
 
   "state": "source-reviewed",
 
-  "summary": "Lite receiver routing, access controls, rate limits, lifecycle, operator dashboards and public aggregates.",
+  "summary": "Lite receiver routing, access controls, rate limits and lifecycle, dashboard metrics, installation reporting and deletion, reconciliation and public download snapshots.",
 
-  "limits": "Local tests only. Live Cloudflare configuration, cost, recovery, deployed quotas and real sender activation remain outside the evidence.",
+  "limits": "Source and local fixture review. Earlier read-only dashboard and API checks do not qualify new deployments, live limits, cost, backup recovery, packaged sender activation or collection coverage.",
 
   "sources": [
     "deploy/telemetry-worker/src/worker.ts",
@@ -26,7 +26,23 @@
 
     "deploy/telemetry-worker/src/insights-explorer.ts",
 
+    "deploy/telemetry-worker/src/installation-store.ts",
+
+    "deploy/telemetry-worker/src/downloads.ts",
+
+    "deploy/telemetry-worker/src/installation-page.ts",
+
     "deploy/telemetry-worker/src/receiver.ts",
+
+    "deploy/telemetry-worker/test/installation.test.ts",
+
+    "deploy/telemetry-worker/test/downloads.test.ts",
+
+    "deploy/telemetry-worker/test/pages.test.ts",
+
+    "packages/telemetry-broker/src/dashboard-layout.ts",
+
+    "packages/telemetry-broker/src/dashboard-kit.ts",
 
     "packages/telemetry-broker/src/lite-core.ts",
 
@@ -36,12 +52,12 @@
 
     "deploy/telemetry-worker/test/access-session.test.ts",
 
-    "deploy/telemetry-worker/test/pages.test.ts",
-
     "deploy/telemetry-worker/test/station-sender.test.ts"
   ],
 
   "checks": [
-    "Compared receiver transactions, salt expiry, access checks and limits with Worker bindings and shared receiver code. Confirmed that the read limiter also covers the private insights endpoint. Ran ingestion, lifecycle, session, dashboard and sender tests."
+    "Compared receiver transactions, salt expiry, access checks and limits with Worker bindings and shared receiver code. Confirmed that the read limiter also covers the private insights endpoint. Ran ingestion, lifecycle, session, dashboard and sender tests.",
+
+    "Traced the installation, deletion and download switches and shared edge budgets through the Worker. Checked retention, replay, reconciliation, metric windows and snapshot selection against receiver and dashboard code."
   ]
 }

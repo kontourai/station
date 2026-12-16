@@ -47,9 +47,15 @@ describe('outbound queue lazy stylesheet boundary (station#2751)', () => {
 
   it('keeps recovery, route negotiation and history surfaces out of eager owners', () => {
     const graph = createUiModuleGraph(join(uiRoot, '../..'));
+    const startup = graph.closure(['src-ui/src/main.tsx'], {
+      followDynamic: false,
+    });
+    expect(startup.has('src-ui/src/lib/peer-chat-migration.ts')).toBe(false);
+    expect(startup.has('src-ui/src/lib/outboundQueue.ts')).toBe(false);
     for (const [owner, lazyModule] of [
       ['contexts/active-chats-store.ts', 'lib/outboundQueue.ts'],
-      ['lib/peer-chat.ts', 'lib/outboundQueue.ts'],
+      ['contexts/active-chats-store.ts', 'lib/peer-chat-migration.ts'],
+      ['lib/peer-chat-migration.ts', 'lib/outboundQueue.ts'],
       [
         'connections/StationConnectionsContext.tsx',
         'connections/resolve-station-connection.ts',
