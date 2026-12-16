@@ -466,7 +466,7 @@ describe.skipIf(
   !codexBinary || !['darwin', 'linux'].includes(process.platform),
 )('credential files under the real Codex sandbox', () => {
   const makeTempDir = trackTempDirs();
-  test('the active Station profile hides the root, runtime, aliases and engine credential while project and scratch writes work', () => {
+  test('the active Codex sandbox hides the root, runtime, aliases and engine credential while project and scratch writes work', () => {
     const root = realpathSync(makeTempDir('codex-secrets-'));
     const workspace = join(root, 'workspace');
     const station = join(root, 'station');
