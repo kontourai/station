@@ -35,6 +35,7 @@ business rules in your application and use a documented Station boundary.
 | Your task | Start here | Evidence to retain |
 | --- | --- | --- |
 | Call Station from another application | [API reference](../reference/api.md), [SDK reference](../reference/sdk.md), [contracts](../reference/contracts.md) | Exact client/server versions, authenticated request, expected result, and a refused unauthorized request |
+| Read and control conversations from a local MCP app | [Local conversation server](../reference/cli.md#local-conversation-server) | Pair a dedicated device, verify read access, optionally grant Delegation, then remove the device to disconnect. |
 | Let an existing local MCP client use selected Station tools | [External-client setup recipe](../reference/session-api.md#external-clients-using-station-tools), [`mcp-clients` CLI](../reference/cli.md#mcp-clients) | File-proven personal-host operator setup, explicit tools and expiry, authorized read or mutation, wrong-Project refusal, and confirmed revocation |
 | Define and execute Agents from code | [Agent development](agent-development.md), [headless example](../../examples/headless-agent/README.md) | Public headless bundle, authorized execution, refused unauthorized request, observed lifecycle and uncertainty |
 | Add a workspace experience or tool | [Build your first plugin](build-your-first-plugin.md), [plugin guide](plugins.md) | Installed example, declared permissions, successful use, revocation, and removal behavior |

@@ -196,6 +196,12 @@
 
     "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
 
+    "src-ui/src/views/station/ConversationMcpAccess.tsx",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
+    "packages/cli/src/commands/conversation-mcp.ts",
+
     "src-server/services/plugins/plugin-operational-contributions.ts",
 
     "src-server/services/chat-apps/chat-app-core.ts",

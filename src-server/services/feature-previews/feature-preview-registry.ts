@@ -140,6 +140,12 @@ export class FeaturePreviewRegistry {
       description:
         'Review a Task’s audience before sharing, see who’s in the room and open Agent profiles from answers.',
     });
+    this.rememberConsumer({
+      id: 'conversation-mcp',
+      label: 'Station in other apps',
+      description:
+        'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
+    });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
