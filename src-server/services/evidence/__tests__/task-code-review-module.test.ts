@@ -403,28 +403,34 @@ describe('Task code review starts a reviewer only on an explicit, current reques
     expect(f.execute).toHaveBeenCalledTimes(1);
   });
 
-  it('a preview switched off before launch starts nothing, and the same request runs once after it is back on', async () => {
+  it('a preview switched off after the request is admitted starts nothing, and the same request runs once after it is back on', async () => {
     const f = await fixture();
     let enabled = true;
-    let checks = 0;
     const assertCurrent = f.scope.assertCurrent.bind(f.scope);
     f.scope.assertCurrent = () => {
-      checks += 1;
-      // Authorized at the first check, switched off before the launch.
-      if (checks > 1 && !enabled)
+      if (!enabled)
         throw new TaskCodeReviewError(
           'feature_preview_disabled',
           'Enable Task review in Settings → Advanced → Feature previews.',
         );
       assertCurrent();
     };
-    enabled = false;
+    // Switched off once the request passed authority, reviewer choice and
+    // the duplicate check, while the checkout is about to be read.
+    const hasTaskRequest = f.store.hasTaskRequest.bind(f.store);
+    let switchOff = true;
+    f.store.hasTaskRequest = async (...args) => {
+      const existing = await hasTaskRequest(...args);
+      if (switchOff) enabled = false;
+      return existing;
+    };
     await expect(f.module.run(f.scope, f.request)).rejects.toMatchObject({
       code: 'feature_preview_disabled',
     });
     expect(f.execute).not.toHaveBeenCalled();
-    expect((await f.store.list(f.scope.project.slug)).length).toBe(0);
+    expect(await f.store.list(f.scope.project.slug)).toEqual([]);
 
+    switchOff = false;
     enabled = true;
     const status = await f.module.run(f.scope, f.request);
     expect(status.state).toBe('completed');
