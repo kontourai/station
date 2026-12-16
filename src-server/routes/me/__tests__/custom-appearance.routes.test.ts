@@ -747,6 +747,28 @@ describe('/api/me/appearance', () => {
     expect((await f.read()).proposal.sourceSessionId).toBe('runtime-b');
   });
 
+  test('saves both simple WebP frame formats without Studio', async () => {
+    const f = fixture();
+    // The same 2 by 3 image encoded as VP8 and lossless VP8L.
+    for (const bytes of [
+      'UklGRjAAAABXRUJQVlA4ICQAAACwAQCdASoCAAMAAgA0JaQAAudoLwYAAP79j8aslJHzN0KAAAA=',
+      'UklGRkgAAABXRUJQVlA4TDsAAAAvAYAAAC+gIG0DpvXvd8eJwrZtEO3/Y5lBUtO2ARP+eLuuav7jszxm1ZLAiAeFbCPAqd1DcC4X0f/YCwA=',
+    ]) {
+      const background = {
+        dataUrl: `data:image/webp;base64,${bytes}`,
+        size: 'contain',
+        position: 'right',
+        dim: 0,
+      };
+      const saved = await f.call('PUT', '/appearance', {
+        revision: (await f.read()).revision,
+        appearance: { ...appearance, visual: { background } },
+      });
+      expect(saved.status).toBe(200);
+      expect((await f.read()).active.visual.background).toEqual(background);
+    }
+  });
+
   test('admits bounded raster backgrounds and refuses external, SVG, malformed and oversized raster headers', async () => {
     const f = fixture();
     const png =
@@ -811,6 +833,9 @@ describe('/api/me/appearance', () => {
       { radius: 25 },
       { fontSize: 21 },
       { background: { ...visual.background, dim: 2 } },
+      { background: { ...visual.background, dim: '0' } },
+      { background: { ...visual.background, size: 'fit' } },
+      { background: { ...visual.background, position: 'start' } },
       { unexpected: true },
     ]) {
       expect(

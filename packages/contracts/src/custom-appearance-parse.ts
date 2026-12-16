@@ -467,7 +467,8 @@ export function customCssTextViolations(
       kind: 'font-face',
       message: '@font-face is not allowed: custom CSS cannot load fonts.',
     });
-  for (const { value } of splitCssDeclarations(text)) {
+  const declarations = splitCssDeclarations(text);
+  for (const { value } of declarations) {
     if (URL_TAKING_FUNCTION.test(value) && serializesWithEscape(value)) {
       violations.push({
         kind: 'escape',
@@ -477,7 +478,7 @@ export function customCssTextViolations(
       break;
     }
   }
-  for (const { property, value } of splitCssDeclarations(text)) {
+  for (const { property, value } of declarations) {
     const url = remoteUrl(value, property);
     if (url !== null) {
       violations.push({
@@ -631,8 +632,6 @@ export function isCustomAppearanceRasterDataUrl(
       return false;
     let offset = 12;
     let payload = false;
-    let payloadWidth = 0;
-    let payloadHeight = 0;
     while (offset + 8 <= length) {
       const chunkSize = view.getUint32(offset + 4, true);
       const chunkType = ascii(offset, 4);
@@ -648,36 +647,30 @@ export function isCustomAppearanceRasterDataUrl(
         if (chunkType === 'VP8 ') {
           if (chunkSize < 10 || ascii(offset + 11, 3) !== '\x9d\x01\x2a')
             return false;
-          payloadWidth = view.getUint16(offset + 14, true) & 0x3fff;
-          payloadHeight = view.getUint16(offset + 16, true) & 0x3fff;
+          width = view.getUint16(offset + 14, true) & 0x3fff;
+          height = view.getUint16(offset + 16, true) & 0x3fff;
         } else {
           if (chunkSize < 5 || bytes[offset + 8] !== 47) return false;
           const bits = view.getUint32(offset + 9, true);
-          payloadWidth = 1 + (bits & 0x3fff);
-          payloadHeight = 1 + ((bits >>> 14) & 0x3fff);
+          width = 1 + (bits & 0x3fff);
+          height = 1 + ((bits >>> 14) & 0x3fff);
         }
       }
       offset += 8 + chunkSize + (chunkSize % 2);
     }
     if (!payload || offset !== length) return false;
+    // The scan validated the single VP8/VP8L frame. An extended file also
+    // declares a canvas, which must agree with that frame.
     const type = ascii(12, 4);
-    const size = view.getUint32(16, true);
-    if (size > length - 20) return false;
     if (type === 'VP8X') {
-      if (size !== 10 || length < 30 || (bytes[20]! & 2) !== 0) return false;
-      width = 1 + bytes[24]! + (bytes[25]! << 8) + (bytes[26]! << 16);
-      height = 1 + bytes[27]! + (bytes[28]! << 8) + (bytes[29]! << 16);
-    } else if (type === 'VP8L') {
-      if (size < 5 || bytes[20] !== 47) return false;
-      const bits = view.getUint32(21, true);
-      width = 1 + (bits & 0x3fff);
-      height = 1 + ((bits >>> 14) & 0x3fff);
-    } else if (type === 'VP8 ') {
-      if (size < 10 || ascii(23, 3) !== '\x9d\x01\x2a') return false;
-      width = view.getUint16(26, true) & 0x3fff;
-      height = view.getUint16(28, true) & 0x3fff;
-    } else return false;
-    if (width !== payloadWidth || height !== payloadHeight) return false;
+      if (view.getUint32(16, true) !== 10 || (bytes[20]! & 2) !== 0)
+        return false;
+      const canvasWidth =
+        1 + bytes[24]! + (bytes[25]! << 8) + (bytes[26]! << 16);
+      const canvasHeight =
+        1 + bytes[27]! + (bytes[28]! << 8) + (bytes[29]! << 16);
+      if (canvasWidth !== width || canvasHeight !== height) return false;
+    } else if (type !== 'VP8L' && type !== 'VP8 ') return false;
   }
   return (
     width > 0 &&
@@ -747,39 +740,21 @@ function parseVisual(
         shape(
           'Background must be a PNG, JPEG or WebP base64 data URL, at most 1 MiB, 4096 pixels per side and 16 million pixels; animation is not supported.',
         );
-      if (!['cover', 'contain', 'tile'].includes(raw.size as string))
-        shape('Background size must be cover, contain or tile.');
-      if (
-        !['center', 'top', 'bottom', 'left', 'right'].includes(
-          raw.position as string,
-        )
-      )
-        shape('Background position is not supported.');
-      if (
-        typeof raw.dim !== 'number' ||
-        !Number.isFinite(raw.dim) ||
-        raw.dim < 0 ||
-        raw.dim > 1
-      )
-        shape('Background dim must be 0 to 1.');
-      if (
-        typeof raw.dataUrl === 'string' &&
-        (raw.size === 'cover' ||
-          raw.size === 'contain' ||
-          raw.size === 'tile') &&
-        (raw.position === 'center' ||
-          raw.position === 'top' ||
-          raw.position === 'bottom' ||
-          raw.position === 'left' ||
-          raw.position === 'right') &&
-        typeof raw.dim === 'number'
-      )
-        visual.background = {
-          dataUrl: raw.dataUrl,
-          size: raw.size,
-          position: raw.position,
-          dim: raw.dim,
-        };
+      const { size, position, dim, dataUrl } = raw;
+      const validSize =
+        size === 'cover' || size === 'contain' || size === 'tile';
+      const validPosition =
+        position === 'center' ||
+        position === 'top' ||
+        position === 'bottom' ||
+        position === 'left' ||
+        position === 'right';
+      if (!validSize) shape('Background size must be cover, contain or tile.');
+      if (!validPosition) shape('Background position is not supported.');
+      const validDim = typeof dim === 'number' && dim >= 0 && dim <= 1;
+      if (!validDim) shape('Background dim must be 0 to 1.');
+      if (typeof dataUrl === 'string' && validSize && validPosition && validDim)
+        visual.background = { dataUrl, size, position, dim };
     }
   }
   return visual;
