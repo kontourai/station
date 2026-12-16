@@ -3,6 +3,7 @@
 import type { SavedConnection } from '@kontourai/station-connect';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -141,6 +142,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Abort pending route reads before resetting the next test's fetch history.
+  cleanup();
   addRoute.mockClear();
   removeRoute.mockClear();
   recheck.mockClear();
@@ -223,9 +226,10 @@ describe('StationRoutesSection', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/http:\/\//);
   });
 
-  it('renders nothing while the preview is off', () => {
+  it('renders nothing while the preview is off', async () => {
     state.preview = false;
     const { container } = renderPanel(station());
+    await vi.dynamicImportSettled();
     expect(container.textContent).toBe('');
     expect(state.fetch).not.toHaveBeenCalled();
   });
