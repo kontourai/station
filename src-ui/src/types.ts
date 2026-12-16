@@ -179,6 +179,8 @@ export interface ChatMessage {
    * `addEphemeralMessage`/`createEphemeralMessageState`, which always sets
    * this; there is no writer that sets it on any other message. */
   ephemeral?: boolean;
+  /** The send was refused or failed, and its optimistic user row may be gone. */
+  sendFailure?: boolean;
   terminalSession?: boolean;
   action?: {
     label: string;

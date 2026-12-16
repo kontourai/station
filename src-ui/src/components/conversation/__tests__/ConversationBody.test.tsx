@@ -566,10 +566,18 @@ test('automatic speech reads only a reply completed in the same host chat', () =
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(client);
+  const refused = {
+    id: 'refused',
+    role: 'system',
+    content: 'Could not send',
+    timestamp: 1,
+    ephemeral: true,
+    sendFailure: true,
+  } as const;
   const chat = (
     route: 'host' | 'direct' | 'relay',
     sending: boolean,
-    text?: string,
+    result?: string | typeof refused,
     id = 'same-tab',
   ) => (
     <QueryClientProvider client={client}>
@@ -587,18 +595,20 @@ test('automatic speech reads only a reply completed in the same host chat', () =
                 content: 'Previous answer',
                 timestamp: 0,
               },
-              {
-                id: 'request',
-                role: 'user',
-                content: 'Next question',
-                timestamp: 1,
-              },
-              ...(text
+              typeof result === 'object'
+                ? result
+                : {
+                    id: 'request',
+                    role: 'user',
+                    content: 'Next question',
+                    timestamp: 1,
+                  },
+              ...(typeof result === 'string'
                 ? [
                     {
                       id: 'answer',
                       role: 'assistant' as const,
-                      content: text,
+                      content: result,
                       timestamp: 2,
                     },
                   ]
@@ -615,6 +625,8 @@ test('automatic speech reads only a reply completed in the same host chat', () =
   speak.mockClear();
   view.rerender(chat('host', true));
   view.rerender(chat('host', false));
+  view.rerender(chat('host', true));
+  view.rerender(chat('host', false, refused));
   view.rerender(chat('host', true));
   view.rerender(chat('host', false, 'Another chat', 'other-tab'));
   for (const route of ['direct', 'relay'] as const) {
