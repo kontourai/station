@@ -2,7 +2,6 @@ import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
 import type { Profile } from './RoomAgentProfileDetails';
 import { RoomAvatar } from './RoomAvatar';
-import './RoomAgentProfile.css';
 
 const loadAgentProfile = () =>
   import('./AgentProfileTrigger').then(({ AgentProfileTrigger }) => ({
@@ -19,7 +18,7 @@ export function RoomAgentProfile(props: Profile & { name: string }) {
       unavailable={(retry) => (
         <Button
           variant="ghost"
-          className="room-agent-profile-trigger"
+          className="room-avatar-retry"
           aria-label={`Retry loading profile for ${props.name}`}
           title="Retry loading agent profile"
           onClick={retry}
