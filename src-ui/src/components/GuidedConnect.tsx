@@ -96,6 +96,11 @@ export function GuidedConnect({
     onError: setPairingError,
   });
   const profile = usePlatformProfile();
+  const codeOnly =
+    !profile.isTauri &&
+    !!document.head.querySelector(
+      'meta[name="station-pairing"][content="code-only"]',
+    );
   const showRelay = useDeveloperFeatures().stationRoutes && !profile.isTauri;
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(
     window.location.hostname,
@@ -166,23 +171,38 @@ export function GuidedConnect({
           >
             Use the code from your computer
           </h2>
-          <ol className="guided-connect__steps">
-            <li>
-              On the computer running Station, open the{' '}
-              <strong>Station menu</strong> at the top right and choose{' '}
-              <strong>Connect a device</strong>.
-            </li>
-            <li>
-              Type the pairing code it shows, and the Station’s address, here.
-            </li>
-          </ol>
-          <p className="guided-connect__aside">
-            On a phone with the Station app, you can scan the QR code with the
-            Camera app instead. It opens the Station app, not this page.
-          </p>
+          {codeOnly ? (
+            <ol className="guided-connect__steps">
+              <li>Create a pairing code for this address on your computer.</li>
+              <li>
+                Enter the code here, then confirm the digits on your computer.
+              </li>
+            </ol>
+          ) : (
+            <>
+              <ol className="guided-connect__steps">
+                <li>
+                  On the computer running Station, open the{' '}
+                  <strong>Station menu</strong> at the top right and choose{' '}
+                  <strong>Connect a device</strong>.
+                </li>
+                <li>
+                  Type the pairing code it shows, and the Station’s address,
+                  here.
+                </li>
+              </ol>
+              <p className="guided-connect__aside">
+                On a phone with the Station app, you can scan the QR code with
+                the Camera app instead. It opens the Station app, not this page.
+              </p>
+            </>
+          )}
           <JoinDevicePairingPanel
             layout="card"
             initialMode="manual"
+            initialManualEndpoint={
+              codeOnly ? window.location.origin : undefined
+            }
             hostAppName={profile.isTauri ? profile.productName : undefined}
             originIsStation={!profile.isTauri}
             onPaired={handlePaired}
@@ -214,32 +234,34 @@ export function GuidedConnect({
               </span>
             </li>
           ) : null}
-          <li>
-            {askElsewhere && typedOrigin ? (
-              <a className="guided-connect__row" href={typedOrigin}>
-                <span>
-                  <strong>Ask from the Station’s own address</strong>
-                  <small>
-                    Open {stationAddressForDisplay(typedOrigin)} and ask there,
-                    or use a code.
-                  </small>
-                </span>
-                <ExternalLinkGlyph className="guided-connect__row-mark" />
-              </a>
-            ) : (
-              <button
-                type="button"
-                className="guided-connect__row"
-                onClick={() => setOpenPanel('request-access')}
-              >
-                <span>
-                  <strong>No code? Ask for access</strong>
-                  <small>Someone at the computer approves this device.</small>
-                </span>
-                <ArrowRightGlyph className="guided-connect__row-mark" />
-              </button>
-            )}
-          </li>
+          {(!codeOnly || askElsewhere) && (
+            <li>
+              {askElsewhere && typedOrigin ? (
+                <a className="guided-connect__row" href={typedOrigin}>
+                  <span>
+                    <strong>Ask from the Station’s own address</strong>
+                    <small>
+                      Open {stationAddressForDisplay(typedOrigin)} and ask
+                      there, or use a code.
+                    </small>
+                  </span>
+                  <ExternalLinkGlyph className="guided-connect__row-mark" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="guided-connect__row"
+                  onClick={() => setOpenPanel('request-access')}
+                >
+                  <span>
+                    <strong>No code? Ask for access</strong>
+                    <small>Someone at the computer approves this device.</small>
+                  </span>
+                  <ArrowRightGlyph className="guided-connect__row-mark" />
+                </button>
+              )}
+            </li>
+          )}
           <li>
             <a
               className="guided-connect__row"

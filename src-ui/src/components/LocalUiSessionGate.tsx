@@ -289,6 +289,26 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       : ({ kind: 'access-required' } as const)
     : resolution;
 
+  useEffect(() => {
+    if (effectiveResolution?.kind !== 'authenticated') return;
+    const worker = navigator.serviceWorker;
+    if (!worker) return;
+    let cancelled = false;
+    const warm = () => {
+      void worker.ready
+        .then(({ active }) => {
+          if (!cancelled) active?.postMessage('station:warm-workspace');
+        })
+        .catch(() => {});
+    };
+    warm();
+    worker.addEventListener('controllerchange', warm);
+    return () => {
+      cancelled = true;
+      worker.removeEventListener('controllerchange', warm);
+    };
+  }, [effectiveResolution?.kind]);
+
   const recheckSession = useCallback(
     (reason: 'pairing' | 'recovery' = 'recovery') => {
       if (

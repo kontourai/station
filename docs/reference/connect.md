@@ -820,6 +820,12 @@ and whether it holds owner-device standing) and the Station's name.
 Expired, denied, cancelled, altered, replayed, and unconfirmed offers are
 rejected.
 
+A web host that only permits pairing by code can add
+`<meta name="station-pairing" content="code-only">` to the head of its web
+app's index. The welcome page fills in its own address and hides **Ask for
+access** for that address. The Station still enforces its allowed addresses,
+pairing policy and approval requirements.
+
 The typed-code form asks the Station about this page's address before it
 spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
 yes or no with no name). The Name this device field appears once the address is
