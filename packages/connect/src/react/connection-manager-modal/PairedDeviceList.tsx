@@ -2,6 +2,7 @@ import type { PairedDevice } from '@kontourai/station-contracts';
 import type { PairingScope } from '@kontourai/station-contracts/environment-security';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { useState } from 'react';
+import { DEVICE_ACCESS_LEVELS } from '../../core/deviceAccessLevels';
 import {
   describeDelegationStanding,
   describeDeviceAccountBinding,
@@ -11,7 +12,7 @@ import {
   describeDeviceScope,
   partitionPairedDevices,
 } from '../../core/deviceActivity';
-import { DeviceScopeEditor } from './DeviceScopeEditor';
+import { DeviceScopeEditor, isExactDelegationScope } from './DeviceScopeEditor';
 
 interface PairedDeviceListProps {
   devices: readonly PairedDevice[];
@@ -61,6 +62,10 @@ function DeviceRow({
   const activity = describeDeviceActivity(device, now);
   const provenance = describeDeviceProvenance(device);
   const accountBinding = describeDeviceAccountBinding(device);
+  const accessLabel =
+    accountBinding && isExactDelegationScope(device.scope)
+      ? DEVICE_ACCESS_LEVELS['collaborator-management'].label
+      : describeDeviceScope(device.scope);
   const revocation = describeDeviceRevocation(device);
   const activityDetail =
     activity.revokedLabel ??
@@ -108,7 +113,7 @@ function DeviceRow({
             )}
         </div>
         <div className="station-connect-row__meta">
-          {describeDeviceScope(device.scope)} · {activity.pairedLabel}
+          {accessLabel} · {activity.pairedLabel}
           {provenance ? ` · ${provenance}` : ''}
           {accountBinding ? ` · ${accountBinding}` : ''}
         </div>
@@ -183,7 +188,7 @@ function DeviceRow({
           deviceName={device.name}
           currentScope={device.scope}
           busy={busy}
-          accountBound={describeDeviceAccountBinding(device) !== null}
+          accountBound={accountBinding !== null}
           onApply={(scope, expectedScope) => {
             setEditingScope(false);
             onChangeScope(device, scope, expectedScope);

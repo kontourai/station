@@ -222,9 +222,27 @@ test('an empty selection cannot be applied — revoking is the control for no ac
   ).toBe(true);
 });
 
-test('the irreversible-loss notice names what is actually lost (review MEDIUM)', () => {
-  openEditor(
-    'orchestration:read orchestration:operate terminal:operate access:manage',
+test('a personal base edit preserves inherited access without offering it as a new grant', () => {
+  const scope =
+    'orchestration:read orchestration:operate terminal:operate access:manage';
+  const onApply = openEditor(scope);
+  fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
+  expect(screen.queryByText(/no way to grant it back/)).toBeNull();
+  expect(screen.queryByRole('checkbox', { name: /^Manage access/ })).toBeNull();
+  apply();
+  expect(onApply).toHaveBeenCalledWith(
+    ['orchestration:read', 'access:manage'],
+    scope,
+  );
+});
+
+test('replacing inherited access with participation warns about the permanent loss', () => {
+  const scope =
+    'orchestration:read orchestration:operate terminal:operate access:manage';
+  const onApply = openEditor(scope, vi.fn(), true);
+  expect(screen.queryByText(/no way to grant it back/)).toBeNull();
+  fireEvent.click(
+    screen.getByRole('radio', { name: /Participate in shared Projects/ }),
   );
   // "device management access" was wrong — a paired device is refused the
   // pairing family regardless. The notice must name the surfaces the token
@@ -232,6 +250,11 @@ test('the irreversible-loss notice names what is actually lost (review MEDIUM)',
   expect(screen.getByText(/telemetry disclosure/)).toBeTruthy();
   expect(screen.getByText(/credential recovery/)).toBeTruthy();
   expect(screen.getByText(/there is no way to grant it back/)).toBeTruthy();
+  apply();
+  expect(onApply).toHaveBeenCalledWith(
+    ['orchestration:read', 'orchestration:operate'],
+    scope,
+  );
 });
 
 test('a device without access:manage sees no such notice', () => {
@@ -299,11 +322,12 @@ test.each([
   },
 );
 
-test('collaborator management applies exactly read+operate, never terminal or device management', () => {
+test('personal devices can delegate without being offered guest participation', () => {
   const onApply = openEditor('orchestration:read');
-  fireEvent.click(
+  expect(
     screen.getByRole('radio', { name: /Participate in shared Projects/ }),
-  );
+  ).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('radio', { name: /^Delegation/ }));
   apply();
   expect(onApply).toHaveBeenCalledWith(
     ['orchestration:read', 'orchestration:operate'],
@@ -351,7 +375,7 @@ test('the collaborator choice resolves to exactly the delegation tokens', () => 
 test('selecting collaborator management from a broader grant narrows visibly, with CAS', () => {
   const standard =
     'orchestration:read orchestration:operate terminal:operate engine:login';
-  const onApply = openEditor(standard);
+  const onApply = openEditor(standard, vi.fn(), true);
   expect(
     (
       screen.getByRole('checkbox', {
@@ -372,7 +396,7 @@ test('selecting collaborator management from a broader grant narrows visibly, wi
   expect(toggle.checked).toBe(false);
   expect(toggle.disabled).toBe(true);
   expect(
-    screen.getByText(/capabilities take no effect with this choice/),
+    screen.getByText(/Participation removes extra permissions/),
   ).toBeTruthy();
   apply();
   expect(onApply).toHaveBeenCalledWith(
@@ -384,6 +408,9 @@ test('selecting collaborator management from a broader grant narrows visibly, wi
 test('a guest can participate without being offered a terminal upgrade', () => {
   const onApply = openEditor('orchestration:read', vi.fn(), true);
   expect(screen.queryByRole('radio', { name: /^Standard/ })).toBeNull();
+  expect(
+    screen.queryByRole('checkbox', { name: /Watch terminals/ }),
+  ).toBeNull();
   fireEvent.click(
     screen.getByRole('radio', { name: /Participate in shared Projects/ }),
   );
@@ -403,6 +430,25 @@ test('an existing Standard guest grant remains visible and can be narrowed', () 
   fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
   apply();
   expect(onApply).toHaveBeenCalledWith(['orchestration:read'], scope);
+});
+
+test('switching back from participation keeps existing guest permissions editable', () => {
+  const scope = 'orchestration:read terminal:observe relay:manage';
+  const onApply = openEditor(scope, vi.fn(), true);
+  const watch = screen.getByRole('checkbox', { name: /Watch terminals/ });
+  expect(watch).toHaveProperty('checked', true);
+  fireEvent.click(
+    screen.getByRole('radio', { name: /Participate in shared Projects/ }),
+  );
+  expect(watch).toHaveProperty('checked', false);
+  fireEvent.click(screen.getByRole('radio', { name: /^Delegation/ }));
+  expect(watch).toHaveProperty('checked', true);
+  fireEvent.click(watch);
+  apply();
+  expect(onApply).toHaveBeenCalledWith(
+    ['orchestration:read', 'orchestration:operate', 'relay:manage'],
+    scope,
+  );
 });
 
 test('an account-bound exact read+operate grant reopens as the collaborator choice', () => {
