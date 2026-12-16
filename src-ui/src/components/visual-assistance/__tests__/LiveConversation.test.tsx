@@ -13,7 +13,10 @@ const providers = vi.hoisted(() => ({
     startListening: vi.fn(),
     cancelListening: vi.fn(),
   },
+  stationVoice: true,
+  connectionId: 'local',
   activeTTS: {
+    id: 'webspeech',
     isSupported: true,
     subscribe: () => () => {},
     speaking: false,
@@ -23,6 +26,15 @@ const providers = vi.hoisted(() => ({
 }));
 vi.mock('../../../contexts/VoiceProviderContext', () => ({
   useVoiceProviderContext: () => providers,
+}));
+vi.mock('../../../hooks/useFeatureSettings', () => ({
+  useFeatureSettings: () => ({
+    settings: {
+      speechVoice: 'default',
+      speechRate: 1.25,
+      agentVoices: { '["local","codex"]': 'chosen' },
+    },
+  }),
 }));
 afterEach(() => {
   cleanup();
@@ -53,4 +65,18 @@ test('a batch recognizer still offers manual dictation', () => {
   expect(providers.activeSTT.startListening).toHaveBeenCalledOnce();
   act(() => result.current.mute());
   expect(providers.activeSTT.cancelListening).toHaveBeenCalledOnce();
+});
+
+test('live replies use the selected chat voice and release playback on mute', () => {
+  providers.activeSTT.state = 'idle';
+  const { result } = renderHook(() =>
+    useLiveVoice(vi.fn(), vi.fn(), vi.fn(), 'codex'),
+  );
+  act(() => result.current.speak('Trip saved'));
+  expect(providers.activeTTS.speak).toHaveBeenCalledWith('Trip saved', {
+    voiceURI: 'chosen',
+    rate: 1.25,
+  });
+  act(() => result.current.mute());
+  expect(providers.activeTTS.cancel).toHaveBeenCalledOnce();
 });

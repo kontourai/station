@@ -1,36 +1,27 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { useSTT } from '../../hooks/useSTT';
+import { useTTS } from '../../hooks/useTTS';
 import { claimAudio, releaseAudio } from '../../providers/voice/voicePlayback';
-
-const noopSubscribe = () => () => {};
 
 export function useLiveVoice(
   receive: (words: string, auto: boolean) => void,
   fail: (message: string) => void,
   pause: () => void,
+  agentSlug?: string,
 ) {
   const { activeSTT, activeTTS } = useVoiceProviderContext();
   const recording = () =>
     activeSTT?.state === 'listening' || activeSTT?.state === 'transcribing';
   const token = useRef(Symbol('live conversation')).current;
   const stt = useSTT(token);
+  const tts = useTTS(agentSlug, token);
   const [listening, setListening] = useState(false);
   const [reading, setReading] = useState(false);
   const auto = useRef(false);
   const heard = useRef(false);
   const playback = useRef<'starting' | 'playing' | null>(null);
   const owned = useRef(false);
-  const speaking = useSyncExternalStore(
-    activeTTS?.subscribe ?? noopSubscribe,
-    () => activeTTS?.speaking ?? false,
-  );
   const release = () => {
     if (!owned.current) return;
     owned.current = false;
@@ -39,7 +30,7 @@ export function useLiveVoice(
     stt.cancelListening();
     if (playback.current) {
       playback.current = null;
-      activeTTS?.cancel();
+      tts.cancel();
     }
     releaseAudio(token);
   };
@@ -100,8 +91,8 @@ export function useLiveVoice(
   function speak(answer: string) {
     if (
       recording() ||
-      !activeTTS?.isSupported ||
-      activeTTS.speaking ||
+      !tts.supported ||
+      activeTTS?.speaking ||
       !claimAudio(token)
     )
       return stop('Could not start playback.');
@@ -109,7 +100,7 @@ export function useLiveVoice(
     playback.current = 'starting';
     setReading(true);
     try {
-      activeTTS.speak(answer.slice(0, 800));
+      tts.speak(answer.slice(0, 800));
     } catch {
       stop('Could not read the reply aloud.');
     }
@@ -127,8 +118,8 @@ export function useLiveVoice(
     else release();
   });
   useEffect(() => {
-    if (reading) finish(speaking);
-  }, [reading, speaking]);
+    if (reading) finish(tts.speaking);
+  }, [reading, tts.speaking]);
   const timeout = useEffectEvent(() =>
     stop('Voice paused. Try again or type a question.'),
   );
@@ -136,10 +127,10 @@ export function useLiveVoice(
     if (!listening && !reading) return;
     const timer = setTimeout(
       timeout,
-      listening ? 30000 : speaking ? 120000 : 5000,
+      listening ? 30000 : tts.speaking ? 120000 : 5000,
     );
     return () => clearTimeout(timer);
-  }, [reading, listening, speaking]);
+  }, [reading, listening, tts.speaking]);
   const dispose = useEffectEvent(release);
   useEffect(() => () => dispose(), []);
   return {
@@ -151,10 +142,7 @@ export function useLiveVoice(
     done: stt.stopListening,
     transcribing: stt.state === 'transcribing',
     supported: stt.supported,
-    handsFree:
-      stt.supported &&
-      activeSTT?.id === 'webspeech' &&
-      !!activeTTS?.isSupported,
-    playback: !!activeTTS?.isSupported,
+    handsFree: stt.supported && activeSTT?.id === 'webspeech' && tts.supported,
+    playback: tts.supported,
   };
 }

@@ -59,6 +59,7 @@ function open() {
     sessionId: 'chat',
     conversationId: 'thread',
     agent: 'Station',
+    agentSlug: 'station',
     scope,
     busy: false,
     blocked: false,

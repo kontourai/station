@@ -183,6 +183,7 @@ function Conversation({
       setError(message);
     },
     () => pause(),
+    port?.current.agentSlug,
   );
   function silence() {
     voice.mute();

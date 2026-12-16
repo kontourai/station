@@ -32,6 +32,8 @@ To work with an Agent, select **Use the open chat** before sharing. Keep a
 writable, image-capable chat open in the same Project on this Station with
 its composer clear. **Send** or hands-free speech adds the pictures and
 question to that chat. The Agent can use its normal tools and approvals.
+With [Station Voice](local-speech.md#talk-in-an-existing-chat) enabled,
+browser playback uses your chosen speed and the voice assigned to that Agent.
 Sharing alone leaves control with you. Use **Hand back to agent** beside
 the Device status or in the Browser control menu. Tap the page or choose
 **Take control** on Device to drive again.

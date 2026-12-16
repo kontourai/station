@@ -2981,6 +2981,7 @@ function LiveConversationBody({
               sessionId: activeSession.id,
               conversationId: activeSession.conversationId,
               agent: agent.name,
+              agentSlug: agent.slug,
               messages: currentTranscriptMessages,
               busy: isExecutionActive || turnInFlight,
               blocked: Boolean(

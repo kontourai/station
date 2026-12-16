@@ -15,6 +15,7 @@ interface Props {
   sessionId: string;
   conversationId: string;
   agent: string;
+  agentSlug: string;
   busy: boolean;
   blocked: boolean;
   messages?: readonly ChatMessage[];
