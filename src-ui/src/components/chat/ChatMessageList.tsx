@@ -53,7 +53,10 @@ import {
   requestsWaitingOnUser,
 } from '../../utils/waiting-approvals';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  supportsHostAnswerActions,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { WorkOutletContext } from '../conversation/SessionReaderBinding';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { AgentIcon } from '../icons/AgentIcon';
@@ -3646,10 +3649,9 @@ export const ChatMessageList = React.memo(function ChatMessageList(
 ) {
   const target = useOptionalConversationConnection();
   if (
-    !target?.record &&
     target?.requestScope &&
+    supportsHostAnswerActions(target) &&
     target.apiBase === target.requestScope.apiBase &&
-    (!target.station || target.station.routeKind === 'host') &&
     !props.activeSession.replay &&
     props.activeSession.projectSlug &&
     chatBelongsToStation(props.activeSession, target.station)

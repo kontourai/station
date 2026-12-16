@@ -346,8 +346,10 @@ the table, `:id` is one validated decoded segment, not an arbitrary suffix.
 A chat another Station owns does not read the source Station's own
 per-conversation records (summary, skill experience, pull-request links,
 Scheduled or answer Basis). Session and turn IDs can coincide across Stations.
-The answer menu offers Task actions and Work map follow-ups only on the
-current Station. A paired chat can still show its own answer details.
+Paired chats show answer details and the full text of Task proposals.
+To create a Task from a proposal, rate or share an answer, follow up on the
+Work map or open a developer trace, open the chat on the Station that owns
+it. These actions use that Station’s records.
 A relay uses the Project list and keeps the chat’s Project label. It skips
 Project detail, chat defaults and session continuity reads. The checkpoint
 history and restore routes remain available independently of live rewind.

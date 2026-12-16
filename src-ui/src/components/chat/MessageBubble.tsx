@@ -572,9 +572,22 @@ function MessageBubbleComponent({
     isAssistant && !rowIsLiveTurn && resendSource && onResendFromMessage
       ? () => onResendFromMessage({ ...resendSource, mode: 'regenerate' })
       : undefined;
-  const feedbackConversationId = replaying
-    ? undefined
-    : (activeSession.conversationId ?? activeSession.id);
+  const rating =
+    hostAnswerActions &&
+    !replaying &&
+    isAssistant &&
+    textContent &&
+    rowAgentSlug ? (
+      <MessageRating
+        conversationId={activeSession.conversationId ?? activeSession.id}
+        messageIndex={idx}
+        messagePreview={textContent.slice(0, 200)}
+        agentSlug={rowAgentSlug}
+        turnId={msg.turnId}
+        sessionId={msg.sessionId}
+        projectSlug={activeSession.projectSlug}
+      />
+    ) : null;
   const registeredRowAgent = rowAgentSlug
     ? agents.find((candidate) => candidate.slug === rowAgentSlug)
     : undefined;
@@ -778,7 +791,7 @@ function MessageBubbleComponent({
       />
     ) : null;
   const traceLink =
-    developerToolsEnabled && msg.traceId && !hasTurnFooter ? (
+    hostAnswerActions && developerToolsEnabled && msg.traceId ? (
       <a
         href={`/developer/telemetry?filters=${encodeURIComponent(JSON.stringify({ trace: [msg.traceId] }))}`}
         target="_blank"
@@ -819,7 +832,7 @@ function MessageBubbleComponent({
     ) : null;
   const metadataControls = (
     <>
-      {traceLink}
+      {!hasTurnFooter && traceLink}
 
       {/* Desktop: the user's bubble carries the same copy icon as an
           answer, sharing its corner with the overflow menu. */}
@@ -833,21 +846,7 @@ function MessageBubbleComponent({
       )}
       {msg.role === 'assistant' && !hasTurnFooter && desktopCopy}
 
-      {msg.role === 'assistant' &&
-        textContent &&
-        !hasTurnFooter &&
-        feedbackConversationId &&
-        rowAgentSlug && (
-          <MessageRating
-            conversationId={feedbackConversationId}
-            messageIndex={idx}
-            messagePreview={textContent.slice(0, 200)}
-            agentSlug={rowAgentSlug}
-            turnId={msg.turnId}
-            sessionId={msg.sessionId}
-            projectSlug={activeSession.projectSlug}
-          />
-        )}
+      {!hasTurnFooter && rating}
     </>
   );
   // The row's identity facts. The phone sheet states them first, above its
@@ -1006,7 +1005,7 @@ function MessageBubbleComponent({
                     },
                     accountableHuman,
                     shareContent:
-                      msg.provenance !== undefined ? (
+                      hostAnswerActions && msg.provenance !== undefined ? (
                         <LazyBoundary
                           load={loadShareAnswerButton}
                           componentProps={{ provenance: msg.provenance }}
@@ -1033,30 +1032,10 @@ function MessageBubbleComponent({
   // sheet's action group.
   const footerActions = (
     <>
-      {developerToolsEnabled && msg.traceId && (
-        <a
-          href={`/developer/telemetry?filters=${encodeURIComponent(JSON.stringify({ trace: [msg.traceId] }))}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="message__trace"
-          title={`Trace: ${msg.traceId}`}
-        >
-          {msg.traceId.slice(-8)}
-        </a>
-      )}
+      {traceLink}
       {desktopCopy}
       {!isMobile && turnActions}
-      {textContent && feedbackConversationId && rowAgentSlug && (
-        <MessageRating
-          conversationId={feedbackConversationId}
-          messageIndex={idx}
-          messagePreview={textContent.slice(0, 200)}
-          agentSlug={rowAgentSlug}
-          turnId={msg.turnId}
-          sessionId={msg.sessionId}
-          projectSlug={activeSession.projectSlug}
-        />
-      )}
+      {rating}
     </>
   );
   // #926 amendment (owner, 2026-10): Basis stays visible at rest, beside
@@ -1496,29 +1475,39 @@ function MessageBubbleComponent({
               }
             />
           </HostImagesContext.Provider>
-          {taskProposal && msg.turnId && answerSessionId && (
-            <LazyBoundary
-              load={loadTaskProposalCard}
-              shareAcrossMounts
-              componentProps={{
-                proposal: taskProposal,
-                sessionId: answerSessionId,
-                conversationId: activeSession.conversationId,
-                turnId: msg.turnId,
-                projectId: activeSession.projectSlug,
-              }}
-              pending={<TaskProposalDetails proposal={taskProposal} />}
-              unavailable={(retry) => (
-                <>
-                  <TaskProposalDetails proposal={taskProposal} />
-                  <LazyBoundaryError
-                    surface={{ id: 'task-proposal', label: 'Task proposal' }}
-                    onRetry={retry}
-                  />
-                </>
-              )}
-            />
-          )}
+          {taskProposal &&
+            msg.turnId &&
+            answerSessionId &&
+            (hostAnswerActions ? (
+              <LazyBoundary
+                load={loadTaskProposalCard}
+                shareAcrossMounts
+                componentProps={{
+                  proposal: taskProposal,
+                  sessionId: answerSessionId,
+                  conversationId: activeSession.conversationId,
+                  turnId: msg.turnId,
+                  projectId: activeSession.projectSlug,
+                }}
+                pending={<TaskProposalDetails proposal={taskProposal} />}
+                unavailable={(retry) => (
+                  <>
+                    <TaskProposalDetails proposal={taskProposal} />
+                    <LazyBoundaryError
+                      surface={{ id: 'task-proposal', label: 'Task proposal' }}
+                      onRetry={retry}
+                    />
+                  </>
+                )}
+              />
+            ) : (
+              <section className="task-proposal" aria-label="Task proposal">
+                <span className="task-proposal__eyebrow">
+                  Task proposal · Read only
+                </span>
+                <TaskProposalDetails proposal={taskProposal} />
+              </section>
+            ))}
         </div>
         {msg.role === 'assistant' && msg.turnCutOff === 'max-tokens' ? (
           // The engine stopped at its output limit, so the reply above ends
@@ -1601,20 +1590,7 @@ function MessageBubbleComponent({
         >
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
-          {isAssistant &&
-            textContent &&
-            feedbackConversationId &&
-            rowAgentSlug && (
-              <MessageRating
-                conversationId={feedbackConversationId}
-                messageIndex={idx}
-                messagePreview={textContent.slice(0, 200)}
-                agentSlug={rowAgentSlug}
-                turnId={msg.turnId}
-                sessionId={msg.sessionId}
-                projectSlug={activeSession.projectSlug}
-              />
-            )}
+          {rating}
           {replySignature}
         </MessageActionBar>
       ) : (

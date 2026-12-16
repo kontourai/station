@@ -237,7 +237,7 @@ describe('MessageBubble answer Basis chip', () => {
   });
 
   it.each(['direct', 'relay'] as const)(
-    'keeps Basis, playback and follow-up actions off a %s answer even with identical IDs',
+    'keeps host answer actions off a %s answer even with identical IDs',
     async (route) => {
       const bubble = (
         <MessageBubble
@@ -274,8 +274,17 @@ describe('MessageBubble answer Basis chip', () => {
       fireEvent.click(await screen.findByRole('button', actions));
       expect(await screen.findByRole('menuitem', follow)).toBeTruthy();
       expect(screen.getByRole('menuitem', playback)).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', actions));
+      const share = { name: 'Share answer (turn turn-7)' };
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Answer details' }));
+      expect(await screen.findByRole('button', share)).toBeTruthy();
+      // Switch with sharing already mounted so a pending lazy import cannot
+      // make the absence check pass.
       view.rerender(transcript(route));
+      expect(
+        screen.getByLabelText('Answer provenance for turn turn-7'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', share)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Close provenance' }));
       fireEvent.click(await screen.findByRole('button', actions));
       expect(
         await screen.findByRole('menuitem', { name: 'Answer details' }),

@@ -308,7 +308,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
 test('a settled relay chat reads only through its tunnel and is not re-negotiated by health ticks', async ({
   page,
   stations,
-}) => {
+}, testInfo) => {
   // Wide enough that the session context card (pull requests, Scheduled)
   // sits beside the transcript, as on the desktop client.
   await page.setViewportSize({ width: 1680, height: 1000 });
@@ -324,11 +324,32 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
   const receipt = await startConnectionChat(page, 'relay', 'Settle here.');
   const conversationId = receipt.conversationId!;
   await expect.poll(() => streams.length).toBe(1);
-  streams[0]!.stream.text('Settled receiver reply.');
+  streams[0]!.stream.text(
+    [
+      'Settled receiver reply.',
+      '```station-task-proposal',
+      JSON.stringify({
+        title: 'Review the release notes',
+        goal: 'Describe the new connection settings.',
+        doneWhen: ['Each step names the correct Station.'],
+        firstStep: 'Check the pairing instructions.',
+      }),
+      '```',
+    ].join('\n'),
+  );
   streams[0]!.stream.finish();
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Settled receiver reply.');
+  const proposal = page.getByRole('region', { name: 'Task proposal' });
+  await expect(proposal).toContainText('Each step names the correct Station.');
+  await expect(
+    proposal.getByRole('button', { name: 'Create Task' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Good response' })).toHaveCount(
+    0,
+  );
+  await captureConnectionState(page, testInfo, 'relay-proposal');
   const negotiations = () =>
     responses.filter((entry) => entry.url.endsWith('/chat-connection')).length;
   const settled = negotiations();
@@ -361,6 +382,8 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
         /\/chat-api\/api\/orchestration\/sessions\/[^/]+\/continuity$/.test(
           path,
         ) ||
+        path.endsWith('/api/feedback/ratings') ||
+        /\/api\/tasks\/sessions\/[^/]+\/relations$/.test(path) ||
         (path.endsWith('/basis') && ids.some((id) => path.includes(id))),
     ),
   ).toEqual([]);
