@@ -29,6 +29,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './KnowledgeStoreSection.css';
+import { KnowledgeSnapshot } from './KnowledgeSnapshot';
 import { MemoryErasurePreview } from './MemoryErasurePreview';
 import { MemoryReview } from './MemoryReview';
 import { SettingsSection } from './SettingsSection';
@@ -132,6 +133,7 @@ function ConnectPersonalSource({
           </Button>
         }
       />
+      {folder && !path && <KnowledgeSnapshot />}
       {validation?.ok && !checked && (
         <ErrorState
           variant="compact"

@@ -1,0 +1,57 @@
+.notification-inbox__tools,
+.notification-inbox__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.notification-inbox__tools {
+  justify-content: space-between;
+}
+.notification-inbox__tools .page__tabs {
+  min-width: 0;
+  margin: 0;
+}
+.notification-inbox__actions [aria-pressed="true"],
+.notification-inbox__actions [aria-expanded="true"] {
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+}
+.notification-inbox__panel {
+  display: flex;
+  block-size: clamp(22rem, 62dvh, 48rem);
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  overflow: hidden;
+}
+.notification-inbox__panel .split-pane__right {
+  background: var(--k-panel);
+}
+.notification-inbox__panel .inbox-mark {
+  width: var(--k-space-6);
+  height: var(--k-space-6);
+}
+.notification-inbox__detail {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  background: var(--k-panel);
+}
+.notification-inbox__detail > .attention-item {
+  border: 0;
+}
+.notification-inbox__detail
+  :is(.attention-item__message, .notification-card__message),
+.notification-inbox__mention h3 {
+  font-size: var(--k-text-lg);
+  font-weight: var(--st-w-strong);
+  line-height: var(--k-leading-tight);
+}
+.notification-inbox__detail
+  :is(.attention-item__detail, .notification-card__detail, .inbox-context) {
+  margin-top: var(--k-space-2);
+}
+.notification-inbox__mention {
+  padding: var(--k-space-4);
+  justify-items: start;
+}
