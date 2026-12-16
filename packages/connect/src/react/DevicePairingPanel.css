@@ -20,12 +20,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  padding: 10px 12px;
+  gap: var(--k-space-1, 4px) var(--k-space-3, 12px);
+  padding: var(--k-space-2, 8px) var(--k-space-3, 12px);
   border-radius: 8px;
   background: var(--bg-primary, #111);
   color: var(--text-secondary, #aaa);
-  font-size: 0.875rem;
+  font-size: var(--k-text-md, 0.875rem);
   line-height: 1.4;
 }
 .pairing-wait__deadline[data-urgent="true"] {
@@ -119,17 +119,17 @@
   background: var(--warning-bg);
 }
 .pairing-review .pairing-warning {
-  gap: 8px;
-  padding: 16px;
+  gap: var(--k-space-2, 8px);
+  padding: var(--k-space-4, 16px);
   border-inline-start: 4px solid var(--warning-text);
   overflow-wrap: anywhere;
 }
 .pairing-review h3 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--k-space-2, 8px);
   color: var(--warning-text);
-  font-size: 1.1rem;
+  font-size: var(--k-text-lg, 1.1rem);
   line-height: 1.3;
   margin: 0;
 }
@@ -425,7 +425,7 @@
   border-color: var(--warning-border);
   border-inline-start: 4px solid var(--warning-text);
   color: var(--warning-text);
-  font-size: 0.95rem;
+  font-size: var(--k-text-md, 0.95rem);
 }
 .pairing-card-form {
   display: grid;

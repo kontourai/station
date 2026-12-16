@@ -1,5 +1,6 @@
 import type { useConnections } from '@kontourai/station-connect';
 import { isAuthorityObservation } from '@kontourai/station-contracts/authority-observation';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   strictIndexedDbRequest,
   strictIndexedDbTransaction,
@@ -154,7 +155,7 @@ export async function rememberDevice(
     key,
     iv,
     ciphertext,
-    revision: crypto.randomUUID(),
+    revision: randomCorrelationId(),
   };
   const current = () =>
     connections.isCredentialEvidenceCurrent(evidence) &&
