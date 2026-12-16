@@ -1576,12 +1576,20 @@ Some conditions make the wait keep going rather than end:
   to avoid this.
 - **Every wait slot is taken** (4 per person, 256 per Station). The wait waits
   for a free slot within its budget.
+- **The Session is blocked on a person**: its turn is running but waiting on
+  an unanswered approval or question (#6292). The Session is still running,
+  so the outcome and exit code stay the same and answering in Station lets
+  the turn finish. Each new set of requests is named on stderr (not under
+  `--json`). The result carries the route's `waitingOnPerson` (`count`, and
+  the newest three requests' `requestId`, `type` and `title`), and a
+  `wait-timeout` line says how many requests are unanswered.
 
 A superseded Session is reported as `superseded`, even when it is idle,
 because its being idle says nothing about the conversation's work. A wait that ends with
 `wait-timeout` prints the `eventCursor` to pass back as `--after-cursor`.
 `--json` prints one `{ ok, kind: "sessions.wait", data }` line, where `data`
-has the outcome, exit code, last state and turn fields, and a safe
+has the outcome, exit code, last state and turn fields, `waitingOnPerson`
+while the last answer was blocked on a person, and a safe
 `lastError` category for `observation-lost`.
 
 **`digest`** is the Session's recorded summary, newest turn first, with no
