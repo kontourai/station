@@ -528,6 +528,26 @@ test('Home yields its start surface to an open dock showing a chat and restores 
 
 // #5493: an open dock with no chat in it has no composer of its own, so Home
 // keeps its start surface rather than leaving the page with none.
+test('Private memory moves the Home draft to the picker without starting it', async () => {
+  state.featurePreviews = [{ id: 'private-memory', enabled: true }];
+  const ui = renderBoth();
+  fireEvent.change(
+    ui.home().getByRole('textbox', { name: 'What would you like done?' }),
+    { target: { value: 'Personal prompt' } },
+  );
+  fireEvent.click(
+    ui.home().getByRole('button', { name: 'More start options' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('menuitem', { name: 'Private memory' }),
+  );
+  expect(ui.starts.at(-1)?.detail).toMatchObject({
+    initialPrompt: 'Personal prompt',
+    handoff: { kind: 'memory' },
+  });
+  expect(ui.starts.at(-1)?.detail.startWithDefault).not.toBe(true);
+  ui.cleanupListener();
+});
 test('ordinary Home and dock starts have the same model and Start controls with the preview off', () => {
   const { dock } = renderBoth();
   for (const root of [screen.getByTestId('home'), dock()]) {

@@ -1044,7 +1044,7 @@ function addReason(collection, key, reason) {
   collection.set(key, reasons);
 }
 
-export function escalateUnavailableRelatedPaths(
+function escalateUnavailableRelatedPaths(
   selection,
   { root = process.cwd(), pathExists = existsSync } = {},
 ) {
@@ -1375,7 +1375,7 @@ export async function planChangedVitestExecutions(
  * The selected suites, by resource group in canonical order (empty groups
  * omitted), or null when related discovery matched nothing.
  */
-export async function planChangedVitestGroups(
+async function planChangedVitestGroups(
   root,
   selection,
   {
@@ -1509,6 +1509,36 @@ function retainFailedReport(
   }
 }
 
+function recordVitestReport(
+  execution,
+  contents,
+  { root, structuredReport, groups },
+) {
+  const expectedFiles =
+    execution.kind === 'shard'
+      ? (groups.find((group) => group.resourceGroup === execution.resourceGroup)
+          ?.files ?? [])
+      : undefined;
+  const report = parseVitestReport(contents, {
+    root,
+    structuredReport,
+    expectedFiles,
+  });
+  Object.assign(execution, report);
+  if (execution.kind === 'shard' && report.empty && execution.exitCode === 0)
+    execution.error = `Vitest ${report.emptyReason ?? 'selected zero tests'} for a nonempty shard group`;
+  if (execution.counts?.failed > 0 || execution.exitCode !== 0)
+    execution.structuredErrorReport = structuredReport.omitted
+      ? { omitted: structuredReport.omitted }
+      : {
+          omittedTests: structuredReport.omittedTests,
+          suites: structuredReport.suites,
+          omittedSuites: structuredReport.omittedSuites,
+          unhandledErrors: structuredReport.unhandledErrors,
+          omittedUnhandledErrors: structuredReport.omittedUnhandledErrors,
+        };
+}
+
 async function runVitest(
   root,
   run,
@@ -1636,33 +1666,11 @@ async function runVitest(
       if (!execution.infrastructureError) {
         try {
           const structuredReport = readVitestErrorReport(structuredPath);
-          Object.assign(
-            execution,
-            parseVitestReport(readReport(reportPath, 'utf8'), {
-              root,
-              structuredReport,
-              ...(execution.kind === 'shard'
-                ? {
-                    expectedFiles:
-                      selection.groups.find(
-                        (group) =>
-                          group.resourceGroup === execution.resourceGroup,
-                      )?.files ?? [],
-                  }
-                : {}),
-            }),
-          );
-          if (execution.counts?.failed > 0 || execution.exitCode !== 0)
-            execution.structuredErrorReport = structuredReport.omitted
-              ? { omitted: structuredReport.omitted }
-              : {
-                  omittedTests: structuredReport.omittedTests,
-                  suites: structuredReport.suites,
-                  omittedSuites: structuredReport.omittedSuites,
-                  unhandledErrors: structuredReport.unhandledErrors,
-                  omittedUnhandledErrors:
-                    structuredReport.omittedUnhandledErrors,
-                };
+          recordVitestReport(execution, readReport(reportPath, 'utf8'), {
+            root,
+            structuredReport,
+            groups: selection.groups,
+          });
         } catch {
           execution.error = 'Vitest JSON report was missing or unreadable';
         }
@@ -2057,7 +2065,7 @@ function focusedCount(selection) {
   ]).size;
 }
 
-export function parseChangedArgs(args) {
+function parseChangedArgs(args) {
   const base = args.find((arg) => arg.startsWith('--base='))?.slice(7);
   if (
     args.filter((arg) => arg.startsWith('--base=')).length !== 1 ||
@@ -2357,7 +2365,7 @@ function uncoveredRelatedPaths(executionSelection, outcome) {
  * infrastructure or parser fault outranks a test failure, which outranks a
  * deferral; an undeferred run that executed nothing is a parser error.
  */
-export function changedVerificationStatus({ counts, executed, deferred }) {
+function changedVerificationStatus({ counts, executed, deferred }) {
   const childFailed = executed.some(
     (execution) => execution.exitCode !== 0 && !execution.infrastructureError,
   );

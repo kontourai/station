@@ -1,0 +1,33 @@
+{
+  "revision": "cbe7b6d360bea65932ec39e3d4598498e92d36ba",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Checked live sharing and speech against the merged Station Voice controls. The guide covers per-Agent voice and speed for browser playback, the separate hands-free consent and manual dictation on other recognizers.","inputs":["docs/guides/visual-assistance.md","src-ui/src/__tests__/useChatInput.sendAgainStaging.test.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/visual-assistance/LiveChatPort.tsx","src-ui/src/components/visual-assistance/LiveConversation.tsx","src-ui/src/components/visual-assistance/__tests__/LiveChatPort.test.tsx","src-ui/src/components/visual-assistance/__tests__/LiveConversation.test.tsx","src-ui/src/components/visual-assistance/useLiveVoice.ts","src-ui/src/hooks/useTTS.ts","src-ui/src/providers/voice/voicePlayback.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The mounted host composer supplies the same Agent slug to Talk and live answers. Both paths still enforce host authority and access loss. Their separate activation controls share audio ownership. This does not change HTML replies, draft editing, shell ownership or connection routing.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The mounted host composer supplies the same Agent slug to Talk and live answers. Both paths still enforce host authority and access loss. Their separate activation controls share audio ownership. This does not change HTML replies, draft editing, shell ownership or connection routing.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The mounted host composer supplies the same Agent slug to Talk and live answers. Both paths still enforce host authority and access loss. Their separate activation controls share audio ownership. This does not change HTML replies, draft editing, shell ownership or connection routing.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The mounted host composer supplies the same Agent slug to Talk and live answers. Both paths still enforce host authority and access loss. Their separate activation controls share audio ownership. This does not change HTML replies, draft editing, shell ownership or connection routing.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The mounted host composer supplies the same Agent slug to Talk and live answers. Both paths still enforce host authority and access loss. Their separate activation controls share audio ownership. This does not change HTML replies, draft editing, shell ownership or connection routing.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"The mounted host composer supplies the same Agent slug to Talk and live answers. Both paths still enforce host authority and access loss. Their separate activation controls share audio ownership. This does not change HTML replies, draft editing, shell ownership or connection routing.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The mounted host composer supplies the same Agent slug to Talk and live answers. Both paths still enforce host authority and access loss. Their separate activation controls share audio ownership. This does not change HTML replies, draft editing, shell ownership or connection routing.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The additional Agent slug selects playback settings. Recipient selection, Project and host matching, attachment staging and matching a settled reply still follow the pinned composer.","inputs":["src-ui/src/components/visual-assistance/LiveChatPort.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Only the open chat supplies a voice override. Standalone Station replies keep the selected default. Consent, sampling and sending remain separate.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The shared useTTS hook receives the audio owner and optional Agent slug. It applies Station Voice speed and voice for browser playback. Hands-free still requires WebSpeech and an explicit choice.","inputs":["src-ui/src/components/visual-assistance/useLiveVoice.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked that the mounted fixture provides the Agent slug. Existing checks for wrong turns, aborts and changed destinations remain in place.","inputs":["src-ui/src/components/visual-assistance/__tests__/LiveChatPort.test.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Exercised the real playback hook with a controlled browser voice provider. The test checks the per-Agent voice, speed and mute cancellation.","inputs":["src-ui/src/components/visual-assistance/__tests__/LiveConversation.test.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Matched the fixture Agent slug to its receipt and retained the real composer send, attachment staging and authority replacement checks.","inputs":["src-ui/src/__tests__/useChatInput.sendAgainStaging.test.tsx"]}
+  ]
+}

@@ -34,6 +34,8 @@
 
     "packages/contracts/src/conversation-pull-request-links.ts",
 
+    "packages/contracts/src/linked-pull-request-search.ts",
+
     "packages/contracts/src/deployment-authentication.ts",
 
     "packages/contracts/src/enriched-agent.ts",
@@ -440,6 +442,8 @@
 
     "src-server/services/projects/__tests__/task-close-out.test.ts",
 
+    "src-server/capabilities/__tests__/consumed-capability-flag-names.ts",
+
     "packages/contracts/src/pull-request-watch.ts",
 
     "packages/contracts/src/pull-request-feedback.ts",
@@ -454,7 +458,9 @@
 
     "packages/contracts/src/__tests__/work-follow-up.test.ts",
 
-    "src-server/services/projects/work-map.ts"
+    "src-server/services/projects/work-map.ts",
+
+    "packages/contracts/src/installation-analytics.ts"
   ],
 
   "checks": [

@@ -15,6 +15,8 @@ interface DialogProps
     | 'role'
     | 'ariaDescribedBy'
     | 'dismissible'
+    | 'dismissOnBackdrop'
+    | 'backdropArt'
     | 'historyMode'
     | 'startFull'
     | 'initialFocusRef'

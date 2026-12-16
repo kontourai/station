@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   fetch: vi.fn(),
   isMobile: false,
   hostLocal: true,
+  preview: false,
   managedLimit: undefined as unknown,
 }));
 
@@ -27,6 +28,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk')>()
   ).StationHttpError,
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'conversation-mcp', enabled: state.preview }],
+  }),
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
   usePairedDevicesQuery: () => ({
     data: state.devices,
@@ -184,6 +188,7 @@ beforeEach(() => {
   state.devicesError = null;
   state.isMobile = false;
   state.hostLocal = true;
+  state.preview = false;
   state.managedLimit = undefined;
   state.peopleReadable = true;
   state.thisDeviceId = undefined;
@@ -316,6 +321,26 @@ describe('Devices with access', () => {
       scope: [...PAIRING_SCOPE_PRESETS.delegation],
       expectedScope: READ_ONLY,
     });
+  });
+
+  it('opens MCP setup from Devices only when the preview and device access are enabled', async () => {
+    const view = renderDevices();
+    const setup = { name: /Use Station in another app/ };
+    expect(screen.queryByRole('button', setup)).toBeNull();
+    state.preview = true;
+    const refresh = () =>
+      view.rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <StationDevices />
+        </QueryClientProvider>,
+      );
+    refresh();
+    fireEvent.click(await screen.findByRole('button', setup));
+    expect(await screen.findByLabelText('Connection name')).toBeTruthy();
+    state.managedLimit = true;
+    refresh();
+    expect(screen.queryByRole('button', setup)).toBeNull();
+    expect(screen.queryByLabelText('Connection name')).toBeNull();
   });
 
   it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {

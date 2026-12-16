@@ -38,9 +38,19 @@
 
     "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts",
 
+    "src-server/services/orchestration/conversation-fork.ts",
+
     "src-server/services/orchestration/session-listing-facts.ts",
 
-    "src-server/services/orchestration/session-draft-methods.ts"
+    "src-server/services/orchestration/session-draft-methods.ts",
+
+    "src-server/services/orchestration/conversation-history-query.ts",
+
+    "src-server/services/orchestration/conversation-history-read-service.ts",
+
+    "src-server/services/orchestration/session-summary-facts.ts",
+
+    "src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts"
   ],
 
   "checks": []

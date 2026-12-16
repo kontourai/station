@@ -20,6 +20,7 @@ describe('WebSpeechTTSProvider', () => {
     (window as unknown as { speechSynthesis: unknown }).speechSynthesis = {
       cancel,
       speak,
+      getVoices: () => [{ voiceURI: 'system-local' }],
     };
     class FakeUtterance {
       lang = '';
@@ -44,8 +45,14 @@ describe('WebSpeechTTSProvider', () => {
     utterance.onstart?.({} as SpeechSynthesisEvent);
     expect(provider.speaking).toBe(true);
 
+    provider.speak('second', { voiceURI: 'system-local' });
+    expect(speak.mock.calls[1][0].voice.voiceURI).toBe('system-local');
+    utterance.onend?.({} as SpeechSynthesisEvent);
+    expect(provider.speaking).toBe(true);
+    provider.speak('missing', { voiceURI: 'missing' });
+    expect(speak).toHaveBeenCalledTimes(2);
     provider.cancel();
-    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledTimes(4);
     expect(provider.speaking).toBe(false);
     expect(listener).toHaveBeenCalled();
   });

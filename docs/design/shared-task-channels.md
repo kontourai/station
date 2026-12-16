@@ -63,7 +63,15 @@ should see the exact contribution, the next decision and who can make it.
 In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general)
 preview, a person can already save a proposed Task under a recent answer
 and start it separately. Sharing and deployment sign-in must be off.
-The rest of this journey is a target.
+On a personal host with local accounts, **Shared Task agents** and
+**Task review** cover a separate handoff inside one shared Task. The person
+who asked can leave after the first publication. A Project admin can request
+a revision and accept the latest published answer in that thread. The
+[decision](../reference/api.md#shared-task-agent-requests) points to one
+publication. Opening it checks access to the shared answer again. The
+personal coordinator and this shared thread do not transfer messages between
+them. Bringing selected private excerpts into the Task, returning a link to
+a separate source chat and the remaining steps below are still targets.
 
 1. Show [people and Agents](https://github.com/kontourai/station/issues/6397)
    in one conversation. Open a profile to inspect responsibility, current

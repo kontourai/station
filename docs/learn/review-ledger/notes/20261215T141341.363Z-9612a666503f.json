@@ -1,0 +1,29 @@
+{
+  "revision": "978677d5fcf87ec5baa69f344feb705de1ed9650",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked Cargo's normalization of the nix dependency against the merged graph. The only bitflags release remains 2.13.1. Native build and release inputs, channel ports, tray behavior, recovery and Android keyring patch selection are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the shell verification and recovery guidance against two macOS WebKit launches. Each paired fixture presents a fresh device grant, waits for the seeded pane and validates the current frame URL and its denial report. The same sandbox, parent access, network and navigation assertions apply. Optional named reads can fail and unknown requests still fail the test. This does not qualify packaged or physical devices.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the shell verification and recovery guidance against two macOS WebKit launches. Each paired fixture presents a fresh device grant, waits for the seeded pane and validates the current frame URL and its denial report. The same sandbox, parent access, network and navigation assertions apply. Optional named reads can fail and unknown requests still fail the test. This does not qualify packaged or physical devices.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]}
+  ]
+}

@@ -341,6 +341,109 @@ function expectFacets(group: string, names: string[]) {
 }
 
 describe('Apps › Discover', () => {
+  test('mixed sources offer examples on demand and a source of examples stays browsable', () => {
+    const examples = catalogRows().map((entry) => ({
+      ...entry,
+      tags: ['example'],
+    }));
+    state.rows = [
+      ...examples,
+      { id: 'digest', displayName: 'Team digest', tags: ['reports'] },
+    ];
+    state.sources = [
+      {
+        id: 'bundled',
+        displayName: 'Tutorials',
+        kind: 'plugins',
+        origin: 'user',
+        adapter: 'directory',
+        enabled: true,
+        status: 'ready',
+      },
+    ];
+    render(<DiscoverView />);
+    const toggle = screen.getByRole('checkbox', { name: 'Show examples' });
+    const search = screen.getByRole('searchbox');
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    expect(screen.queryByText('Works with')).toBeNull();
+    fireEvent.change(search, { target: { value: 'Knowledge Docs Starter' } });
+    expect(screen.queryByText('Knowledge Docs Starter')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Knowledge [0-9]/ }));
+    fireEvent.click(toggle);
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    const tutorials = screen.getByRole('button', {
+      name: 'Tutorials',
+      pressed: false,
+    });
+    const all = screen.getByRole('button', {
+      name: 'All sources',
+      pressed: true,
+    });
+    fireEvent.click(tutorials);
+    expect(tutorials.getAttribute('aria-pressed')).toBe('true');
+    expect(all.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText('Show examples')).toBeNull();
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    expect(screen.queryByText('Team digest')).toBeNull();
+    fireEvent.click(all);
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    expect(cardNames()).toEqual(['Team digest']);
+  });
+
+  test('the folded phone menu names the active source and restores its selection', () => {
+    state.phone = true;
+    state.sources = [
+      {
+        id: 'bundled',
+        displayName: 'Bundled examples',
+        kind: 'plugins',
+        origin: 'station',
+        adapter: 'manifest',
+        enabled: true,
+        status: 'ready',
+      },
+      {
+        id: 'other',
+        displayName: 'Other',
+        kind: 'plugins',
+        origin: 'user',
+        adapter: 'directory',
+        enabled: false,
+        status: 'ready',
+      },
+    ];
+    render(<DiscoverView />);
+    const more = screen.getByRole('button', { name: 'More filters' });
+    fireEvent.click(more);
+    expect(
+      screen.getByRole('button', { name: 'Other (disabled)' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Bundled examples' }));
+    const sheet = screen.getByRole('dialog', { name: 'More filters' });
+    fireEvent.click(
+      within(sheet).getByRole('button', {
+        name: `Show ${catalogRows().length} apps`,
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'More filters · Bundled examples',
+        expanded: false,
+      }),
+    ).toBe(more);
+    fireEvent.click(more);
+    expect(
+      screen.getByRole('button', { name: 'Bundled examples', pressed: true }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All sources' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }));
+    expect(screen.getByRole('button', { name: 'More filters' })).toBe(more);
+  });
+
   test('a publisher walkthrough explains setup before any package review or install', () => {
     state.rows = [
       ...catalogRows(),
@@ -936,7 +1039,7 @@ describe('Apps › Discover', () => {
     fireEvent.click(
       within(facetGroup('Opens as')).getByRole('button', { name: /A pane/ }),
     );
-    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 app' }));
     expect(screen.queryByRole('group', { name: 'Opens as' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'More filters · A pane' }),
@@ -944,22 +1047,18 @@ describe('Apps › Discover', () => {
     expect(cardNames()).toEqual(['Session Activity Pane']);
   });
 
-  test('ends the sentence before the links to Skills and Add tool server', () => {
+  test('a phone exposes Skills and Tools navigation when More filters opens', () => {
+    state.phone = true;
     render(<DiscoverView />);
-    const moreFilters = screen.getByRole('complementary', {
-      name: 'More filters',
-    });
-    // The sentence ends before the links, which stand on their own row after
-    // it, so no word or full stop can be stranded beside a link.
-    const sentence = within(moreFilters).getByText(
-      'Skills and tool servers are found where you use them.',
+    expect(
+      screen.queryByRole('navigation', { name: 'Explore more' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
+    const links = within(
+      screen.getByRole('navigation', { name: 'Explore more' }),
     );
-    expect(sentence.tagName).toBe('P');
-    expect(within(sentence).queryAllByRole('button')).toHaveLength(0);
-    const skills = within(moreFilters).getByRole('button', { name: 'Skills' });
-    const tools = within(moreFilters).getByRole('button', { name: 'Tools' });
-    expect(skills.parentElement).toBe(tools.parentElement);
-    expect(skills.parentElement?.textContent).toBe('SkillsTools');
+    const skills = links.getByRole('button', { name: 'Skills' });
+    const tools = links.getByRole('button', { name: 'Tools' });
     fireEvent.click(skills);
     expect(state.navigate).toHaveBeenLastCalledWith('/skills');
     fireEvent.click(tools);
@@ -1049,16 +1148,13 @@ describe('Apps › Discover', () => {
       },
     ];
     render(<DiscoverView />);
-    const picker = screen.getByLabelText('Show apps from') as HTMLSelectElement;
-    const local = [...picker.options].find((o) => o.value === 'bundled')!;
-    expect(local.textContent).toBe('Station');
+    const local = screen.getByRole('button', { name: 'Station' });
     expect(local.title).toBe('~/station/examples/registry/default.json');
-    // A repository is not a path: its address still tells sources apart.
-    const repo = [...picker.options].find((o) => o.value === 'repo')!;
-    expect(repo.textContent).toBe(
-      'Team apps — github.com/example-org/example-apps/apps @ main',
-    );
-    expect(repo.title).toBe('');
+    expect(
+      screen.getByRole('button', {
+        name: 'Team apps github.com/example-org/example-apps/apps @ main',
+      }),
+    ).toBeTruthy();
   });
 
   test('Manage sources lists every source, so one Discover does not browse can still be removed', () => {
@@ -1095,12 +1191,11 @@ describe('Apps › Discover', () => {
       },
     ];
     render(<DiscoverView />);
-    // The picker offers only what Discover shows.
-    const picker = screen.getByLabelText('Show apps from') as HTMLSelectElement;
-    expect([...picker.options].map((option) => option.value)).toEqual([
-      'all',
-      'apps',
-    ]);
+    const picker = within(
+      screen.getByRole('region', { name: 'Discover sources' }),
+    );
+    expect(picker.getByRole('button', { name: 'App catalog' })).toBeTruthy();
+    expect(picker.queryByRole('button', { name: 'Agent catalog' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Manage sources (2)' }));
     const dialog = screen.getByRole('dialog', { name: 'Manage sources' });
     expect(within(dialog).getByText('Agent catalog')).toBeTruthy();

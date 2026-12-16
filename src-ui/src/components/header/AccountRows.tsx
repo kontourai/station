@@ -7,6 +7,7 @@ import {
   ShieldGlyph,
 } from '../icons/Glyph';
 import { useAccountIdentity } from './AccountIdentity';
+import { ACCOUNT_TITLES } from './utils';
 
 export function AccountRows({
   initials,
@@ -25,10 +26,14 @@ export function AccountRows({
   const { navigate } = useNavigationActions();
   const go = onNavigate ?? navigate;
   const rows = [
-    ['My account', <EditGlyph key="account" />, '/profile'],
-    ['Usage & insights', <ChartGlyph key="chart" />, '/profile?section=usage'],
+    [ACCOUNT_TITLES.account, <EditGlyph key="account" />, '/profile'],
     [
-      'Access & permissions',
+      ACCOUNT_TITLES.usage,
+      <ChartGlyph key="chart" />,
+      '/profile?section=usage',
+    ],
+    [
+      ACCOUNT_TITLES.access,
       <ShieldGlyph key="access" />,
       '/profile?section=access',
     ],

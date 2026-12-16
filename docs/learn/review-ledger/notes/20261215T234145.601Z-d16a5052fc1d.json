@@ -1,0 +1,13 @@
+{
+  "revision": "6cb83bec2046d26c9283d59ac7bb2ea092565ba3",
+
+  "notes": [
+    {"path":"examples/README.md","note":"Verified the Freefall catalog entry links to the Python setup and its separate protocol test. The example does not require the Station TypeScript build.","inputs":["examples/README.md","examples/freefall/README.md"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked that Remove picture now sits with the thumbnails, retains the selected number and deletes only the chosen frame. The review steps and last-picture pointer still apply.","inputs":["src-ui/src/components/visual-assistance/ScreenReview.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The existing visual journey now removes the middle frame and checks the exact ordered payload. It stays in the same product browser suite with the same campaign and coverage scope.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The existing visual journey now removes the middle frame and checks the exact ordered payload. It stays in the same product browser suite with the same campaign and coverage scope.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

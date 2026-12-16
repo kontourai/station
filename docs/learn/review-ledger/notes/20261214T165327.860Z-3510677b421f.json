@@ -1,0 +1,31 @@
+{
+  "revision": "d1ffe6f1ba6a40ffea7b4536043291f95e6abe9d",
+
+  "notes": [
+    {"path":"docs/privacy-policy.md","note":"Checked the captured turn writer holds the original day and enrollment, then rechecks consent before persisting a validated outcome. Confirmed a shutdown at UTC rollover still produces one original-day success.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the captured turn writer holds the original day and enrollment, then rechecks consent before persisting a validated outcome. Confirmed a shutdown at UTC rollover still produces one original-day success.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the captured turn writer holds the original day and enrollment, then rechecks consent before persisting a validated outcome. Confirmed a shutdown at UTC rollover still produces one original-day success.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Traced the restored disclosure read and inventory validation order. Turn eligibility is captured first, storage still follows validation, and unrelated observations retain their original shutdown drain.","inputs":["src-server/services/usage-telemetry-service.ts"]}
+  ]
+}

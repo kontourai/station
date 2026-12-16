@@ -185,9 +185,30 @@ service rechecks the selection, inventory revision and event sequences
 before applying the result. It resolves local adapter bindings at delivery.
 Agent run lists skip the extra queries.
 
+[Conversation history](../../../src-server/services/orchestration/conversation-history-read-service.ts)
+uses the same worker. It first [ranks rows](../../../src-server/services/orchestration/conversation-history-query.ts)
+by owner, tenant, Environment and conversation. The service hydrates the
+persisted Session once per row, checks live access and selects the readable
+conversations. The worker then reads provider and model history, owned work
+and the latest 1,000 events per selected Session, including archived tails.
+It runs the [same lifecycle and model fold](../../../src-server/services/orchestration/session-summary-facts.ts)
+as full summaries. Only summary fields and activity observations return.
+History skips lifetime event counts and workspace folder classification.
+
+A cold activity projection follows the whole conversation so a long turn
+can remain active even after its start leaves the tail. The writer checks
+each cold Session's latest sequence before installing that observation.
+Only stale observations need another read. The service observes live
+answerability, yields between rows and rechecks access before delivery.
+Changes to history membership, owner, tenant, Agent binding or Session
+lineage advance the inventory revision. A changed revision or personal
+owner set discards the page. Ordinary message counts can advance during
+the read. [History tests](../../../src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts)
+cover these races, cursor order, archived reads and cancellation.
+
 The [queue](../../../src-server/services/orchestration/session-inventory-reader.ts)
 admits 64 consumers. Identical inventory and projection-only requests can
-share a read. Listing facts belong to a single request. Aborting one request
+share a read. Listing facts and history reads belong to a single request. Aborting one request
 leaves the others active. The last cancellation, a ten-second active read
 timeout or closing the store stops the worker. A failed read propagates to
 the caller. The next read can start a new worker.
@@ -1035,6 +1056,13 @@ the ordered Session IDs and each Session's event sequence before sending the
 copy. A new turn invalidates the copy even if it finished during the handshake.
 The original conversation remains independent. The destination starts a new
 provider Session only when the client sends the first message.
+
+A [reviewed patch](../../design/chat-composer.md#continuing-a-chat-on-a-paired-station)
+can accompany the saved text. The source reads the latest completed turn's
+checkpoint pair with the caller's Session authority. The receiver stores
+quoted context for the first turn. An Agent that already reads history from
+Station memory still receives that extra context once. No native Session
+or Git state is imported.
 
 Native-fork persistence has a separate, fail-closed recovery boundary. Its
 [private SQLite intent](../../../src-server/services/orchestration/event-store.ts)

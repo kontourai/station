@@ -1,0 +1,7 @@
+{
+  "revision": "dbc7e6a10f8522293c85312de3bfe1b52af5b7d9",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Traced the Codex adapter after integrating the plugin gateway. Gateway delivery requires separate session credentials and sets only the approved tool overrides in private thread configuration. Built-in Knowledge and Control selections also stay off the process arguments. Public server selection overrides follow those cases. The guide's credential and tool approval limits remain accurate.","inputs":["docs/guides/plugins.md","src-server/providers/adapters/codex-mcp-passthrough.ts"]}
+  ]
+}

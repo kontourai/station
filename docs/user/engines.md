@@ -27,9 +27,9 @@ account. This protection is still being developed.
 ## Built-in engines
 
 Station recognizes these engines by name. Open **Customize → Engines** to see
-which ones it found on this computer, and choose **Add engine** for the rest,
-each with its install command. Finding an engine never starts it or signs you
-in.
+which ones it found on this computer. Choose **Add engine** for setup
+options. When an install command is available for your platform, review it
+before running it. Finding an engine does not sign you in.
 
 | Engine | Runs through | Where it comes from |
 | --- | --- | --- |

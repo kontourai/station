@@ -25,6 +25,24 @@ current [host resolver](../../src-server/services/browser/browser-host.ts)
 accepts only `local`, meaning the selected Station host, even when the viewer
 is on another machine.
 
+### Separate native site windows
+
+The [native site action](../../src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx)
+checks the live session, Project, profile and drive access again after
+confirmation. Only the HTTPS origin and non-secret partition fields cross
+the [native command boundary](../../src-desktop/src/project_browser.rs).
+The native shell derives the profile identifier. A distinct iOS modal uses
+a [dedicated WebKit store](../../src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift).
+Linux uses an ephemeral child WebView. These views have no shared target,
+Agent input, Station IPC or session replay. The existing loopback preview
+still requires its own single-use grant.
+
+The [CEF evaluation](https://github.com/kontourai/station/issues/3527)
+requires a sandboxed renderer and simultaneous local and remote views of
+one target. The [Tauri CEF alpha.8 sandbox implementation](https://github.com/tauri-apps/tauri/blob/tauri-runtime-cef-v3.0.0-alpha.8/crates/tauri-runtime-cef/src/sandbox.rs)
+cannot enforce a required sandbox on Windows. Keep Chromium on the Station
+host while that requirement and shared-target verification remain open.
+
 ### Open and use a session
 
 Use a personal Station deployment and a Project. Hosted tenant runtimes do not
@@ -1416,7 +1434,16 @@ use real in-process registration, policy, authorization and read storage.
 The [video integration test](../../src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts)
 skips loudly without host tools; set `STATION_WALKTHROUGH_TEST_FFMPEG_DIR` to
 explicit test binaries to run the real FFmpeg pipeline with a timestamped fake
-transcriber. Its fake transcript does not qualify recognition quality. A real narrated
+transcriber. The same directory must contain both `ffmpeg` and `ffprobe`.
+The [media regression suite](../../src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts)
+also needs the `libaom-av1` encoder to create the AV1 sample. Check the
+selected binary with `ffmpeg -hide_banner -encoders` before running it.
+A different AV1 encoder alone will not create that fixture. Use the
+[pinned media tools](../../src-server/services/media-tools/media-tools-pins.ts)
+when comparing scene detection under a deadline. Other builds can differ
+in when they flush partial results.
+
+The fake transcript does not qualify recognition quality. A real narrated
 Station recording and the shared recognizer are exercised separately during integration;
 unsynthesized human accuracy and released-package behavior remain unverified.
 

@@ -119,9 +119,12 @@ export function foldLineageUsageEvents(
   const perEngine = [...engines.values()];
   // A Session can continue an earlier run that is not the last one (a Codex
   // resume of an older thread), so runs are ordered by their newest Session.
-  const aggregate = latestFigures(
-    [...folds].sort((a, b) => a.newestSession - b.newestSession),
-  );
+  folds.sort((a, b) => a.newestSession - b.newestSession);
+  for (const { provider, usage } of folds) {
+    if (usage.lastModelId)
+      engines.get(provider)!.lastModelId = usage.lastModelId;
+  }
+  const aggregate = latestFigures(folds);
   for (const engine of perEngine) addEngineToConversation(aggregate, engine);
   const counted = perEngine.filter(reportsEngineTokens);
   if (counted.length === 1)
@@ -136,9 +139,32 @@ export function foldLineageUsageEvents(
 interface UsageRun {
   provider: string;
   events: CanonicalRuntimeEvent[];
-  lastThread?: string;
   /** Position in the lineage of the newest Session the run holds. */
   newestSession: number;
+}
+
+// Only a run's last thread can be resumed. Missing identity starts a fresh run.
+function runForNativeThreads(
+  threads: readonly string[],
+  index: Map<string, UsageRun>,
+  createRun: () => UsageRun,
+): UsageRun {
+  const first = threads[0];
+  if (!first) return createRun();
+  const run = index.get(first) ?? createRun();
+  const last = threads[threads.length - 1]!;
+  if (first !== last) index.delete(first);
+  index.set(last, run);
+  return run;
+}
+
+function sessionProvider(events: readonly CanonicalRuntimeEvent[]) {
+  // Use the newest provider, as in the per-Session fold.
+  for (let i = events.length - 1; i >= 0; i--) {
+    const provider = events[i]!.provider;
+    if (provider) return provider;
+  }
+  return undefined;
 }
 
 /** Sessions grouped into runs, by the rules on {@link foldLineageUsageEvents}. */
@@ -146,46 +172,33 @@ function groupRuns(
   sessions: readonly (readonly CanonicalRuntimeEvent[])[],
 ): UsageRun[] {
   const runs: UsageRun[] = [];
+  const byProvider = new Map<string, Map<string, UsageRun>>();
+  let previous: UsageRun | undefined;
   for (const [position, events] of sessions.entries()) {
-    // The Session's engine as its own fold names it: the newest event's.
-    let provider: string | undefined;
-    for (const event of events) if (event.provider) provider = event.provider;
+    const provider = sessionProvider(events);
     if (!provider) continue;
-    let run: UsageRun | undefined;
-    let threads: string[] = [];
-    if (CUMULATIVE_USAGE_PROVIDERS.has(provider)) {
-      // Thread ids come from NATIVE_THREAD_METADATA_KEY; a cumulative
-      // provider with no key there records none, so each of its Sessions
-      // starts a run and every Session sums (the fail-safe direction).
-      threads = nativeThreads(events, provider);
-      run = runOnThread(runs, provider, threads[0]);
-    } else if (runs[runs.length - 1]?.provider === provider) {
-      run = runs[runs.length - 1];
-    }
-    if (run) {
-      run.events.push(...events);
-      run.newestSession = position;
-    } else {
-      run = { provider, events: [...events], newestSession: position };
+    const createRun = (): UsageRun => {
+      const run = { provider, events: [], newestSession: position };
       runs.push(run);
+      return run;
+    };
+    let run: UsageRun;
+    if (CUMULATIVE_USAGE_PROVIDERS.has(provider)) {
+      const index = byProvider.get(provider) ?? new Map<string, UsageRun>();
+      byProvider.set(provider, index);
+      run = runForNativeThreads(
+        nativeThreads(events, provider),
+        index,
+        createRun,
+      );
+    } else {
+      run = previous?.provider === provider ? previous : createRun();
     }
-    if (threads.length > 0) run.lastThread = threads[threads.length - 1];
+    for (const event of events) run.events.push(event);
+    run.newestSession = position;
+    previous = run;
   }
   return runs;
-}
-
-/** The newest earlier run of this engine whose last thread is `thread`. */
-function runOnThread(
-  runs: readonly UsageRun[],
-  provider: string,
-  thread: string | undefined,
-): UsageRun | undefined {
-  if (thread === undefined) return undefined;
-  for (let index = runs.length - 1; index >= 0; index -= 1) {
-    const run = runs[index]!;
-    if (run.provider === provider && run.lastThread === thread) return run;
-  }
-  return undefined;
 }
 
 /**
@@ -304,7 +317,6 @@ function addRunUsage(
       engine.reportedCosts,
       usage.reportedCosts,
     );
-  if (usage.lastModelId) next.lastModelId = usage.lastModelId;
   return next;
 }
 

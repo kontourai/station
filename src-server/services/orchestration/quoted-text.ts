@@ -75,7 +75,6 @@ const ESCAPE_SEQUENCE =
  * reorder runs the way overrides do. Tag characters are handled below.
  */
 const UNSAFE_IN_LABEL =
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: removing controls is the point.
   /[\p{Cc}\u202A-\u202E\u2066-\u2069\u061C\u00AD\u200B\u2060-\u2064\uFEFF\uFFF9-\uFFFB\u115F\u1160\u3164\uFFA0\u180E]|\u034F/gu;
 /**
  * An emoji tag sequence (a flag such as Scotland's) keeps its tag

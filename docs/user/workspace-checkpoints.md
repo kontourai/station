@@ -58,6 +58,16 @@ restore preview rather than assuming it undoes precisely that turn's edits.
 The capture-timing contract is tracked in
 [#2737](https://github.com/kontourai/station/issues/2737).
 
+## Share a patch with a paired Station
+
+With **Paired Station chats** and **Parallel worktree changes** enabled, choose
+a paired destination for the chat and select **Review last turn’s patch**.
+Check the diff for sensitive content, then select **Include patch as context**
+to send it with the chat. Leave it unchecked to send just the conversation.
+Both snapshots must be available. Station can refuse large or sensitive diffs.
+
+The next turn can read the patch. The other Station’s files stay unchanged.
+
 ## Review and restore from the CLI
 
 Request a preview from a running Station. Select the named Station you want to

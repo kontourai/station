@@ -459,6 +459,21 @@ export const invokeStreamSchema = z.object({
 export const toolApprovalSchema = z.object({ approved: z.boolean() });
 
 export const globalInvokeSchema = z.object({
+  visual: z
+    .object({
+      mode: z.enum(['ask', 'guide']),
+      frames: z
+        .array(
+          z
+            .string()
+            .max(700_000)
+            .regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/),
+        )
+        .min(1)
+        .max(4),
+    })
+    .strict()
+    .optional(),
   prompt: z.string().max(CHAT_INPUT_MAX_CHARS),
   schema: z.any().optional(),
   tools: z.array(z.string()).optional(),

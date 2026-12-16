@@ -7,6 +7,8 @@ import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+import { pairBrowser } from './live/helpers/station-instance.mjs';
 
 async function goToSettings(page: import('@playwright/test').Page) {
   await page.goto('/');
@@ -781,8 +783,10 @@ test.describe('Settings', () => {
     ).toBeHidden();
     const picker = page.getByRole('combobox', { name: 'Settings section' });
     await expect(picker).toBeVisible();
-    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await picker.selectOption({ label: 'Notifications & voice' });
+    expect((await picker.boundingBox())!.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    await picker.selectOption({ label: 'Notifications' });
     await expect(page).toHaveURL(/view=alerts/);
     await page
       .locator('summary')
@@ -791,7 +795,7 @@ test.describe('Settings', () => {
     for (const name of ['Agent notifications', 'Approval requests sound']) {
       expect(
         (await page.getByRole('combobox', { name }).boundingBox())!.height,
-      ).toBeGreaterThanOrEqual(44);
+      ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     }
     await picker.selectOption({ label: 'Keyboard shortcuts' });
     await expect(page).toHaveURL(/view=keyboard-shortcuts/);
@@ -907,13 +911,22 @@ test.describe('Settings', () => {
     ).not.toBeVisible();
   });
 
-  test('notifications switch announces its description', async ({ page }) => {
-    await page
-      .getByRole('link', { name: 'Notifications & voice', exact: true })
-      .click();
+  test('notifications switch announces its description', async ({
+    page,
+    isMobile,
+  }) => {
+    if (isMobile) {
+      await page
+        .getByRole('combobox', { name: 'Settings section' })
+        .selectOption({ label: 'Notifications' });
+    } else {
+      await page
+        .getByRole('link', { name: 'Notifications', exact: true })
+        .click();
+    }
     const toggle = page.locator('#section-notifications [role="switch"]');
     await expect(toggle).toHaveAccessibleDescription(
-      'Turn off to unsubscribe this browser from Web Push.',
+      'Receive alerts from this Station in this browser.',
     );
   });
 });
@@ -1379,6 +1392,102 @@ async function withNavigationHistory(
   }
 }
 
+test.describe('Desktop Settings shortcuts', () => {
+  const desktop = {
+    viewport: { width: 1440, height: 900 },
+    hasTouch: false,
+    isMobile: false,
+    colorScheme: 'light',
+  } as const;
+  test.use({ ...desktop, storageState: { cookies: [], origins: [] } });
+  test('desktop sign-in opens Settings destinations and changes text size by keyboard', async ({
+    page,
+    browser,
+    baseURL,
+  }) => {
+    test.setTimeout(90_000);
+    const home = process.env.STATION_E2E_HOME;
+    if (!home || !baseURL || process.env.STATION_E2E_RUNNER !== '1')
+      throw new Error('Requires an isolated Station');
+    await pairBrowser(page, {
+      home,
+      serverPort: new URL(resolveE2EApiBase()).port,
+      uiOrigin: baseURL,
+    });
+    expect(
+      await page.evaluate(
+        () =>
+          matchMedia('(pointer: fine)').matches &&
+          navigator.maxTouchPoints === 0,
+      ),
+    ).toBe(true);
+    await expect(
+      page.getByRole('region', { name: 'Home', exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    const query = palette.getByRole('combobox', { name: 'Search commands' });
+    for (const [label, id] of [
+      ['Feature Previews', 'section-feature-previews'],
+      ['Settings: Station', 'diagnostics-bundle'],
+      ['Settings: Agent runs', 'default-model'],
+      ['Settings: This device', 'theme'],
+    ]) {
+      await page.keyboard.press('ControlOrMeta+k');
+      await expect(query).toBeFocused();
+      await query.fill(label);
+      await palette
+        .getByRole('option')
+        .filter({ has: page.getByText(label, { exact: true }) })
+        .click();
+      await expect(page.locator('#' + id)).toBeInViewport();
+    }
+    await page.keyboard.press('ControlOrMeta+k');
+    await query.fill('text size');
+    await expect(
+      palette.getByRole('option', {
+        name: /^Settings: Text size/,
+        selected: true,
+      }),
+    ).toBeVisible();
+    await query.press('Enter');
+    const group = page.getByRole('radiogroup', { name: 'Text size' });
+    const selected = group.getByRole('radio', { name: '100%' });
+    await expect(selected).toBeFocused();
+    const track = await group.boundingBox();
+    expect(track).not.toBeNull();
+    await selected.press('ArrowRight');
+    const larger = group.getByRole('radio', { name: '110%' });
+    await expect(larger).toBeChecked();
+    await expect(larger).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: 'Reset text size' }),
+    ).toBeVisible();
+    expect(await group.boundingBox()).toMatchObject({
+      x: track!.x,
+      width: track!.width,
+    });
+    const focused = group.getByText('110%', { exact: true });
+    await expect(focused).toHaveCSS('outline-style', 'solid');
+    await expect(focused).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
+    await expect(focused).toHaveCSS('outline-offset', '1px');
+    const storageState = await page.context().storageState();
+    await page.close();
+    const restored = await browser.newContext({ ...desktop, storageState });
+    try {
+      const link = await restored.newPage();
+      await link.goto('/settings?view=appearance&highlight=text-size');
+      const reopened = link.getByRole('radiogroup', { name: 'Text size' });
+      const saved = reopened.getByRole('radio', { name: '110%' });
+      await expect(saved).toBeChecked({ timeout: FIRST_RENDER_TIMEOUT_MS });
+      await expect(saved).toBeFocused();
+      await link.getByRole('button', { name: 'Reset text size' }).click();
+      await expect(reopened.getByRole('radio', { name: '100%' })).toBeChecked();
+    } finally {
+      await restored.close();
+    }
+  });
+});
+
 test.describe('Back and Forward on desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
 
@@ -1473,4 +1582,78 @@ test.describe('Back and Forward on a phone', () => {
       await expect(history).toHaveCount(0);
     });
   });
+});
+
+test('voice settings persist without downloading speech tools', async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  expect(process.env.STATION_E2E_HOME).toBeTruthy();
+  const operator = createAuthenticatedE2ERequest(request);
+  const downloads: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/media-tools/download')
+      downloads.push(request.method());
+  });
+  await page.goto('/settings?view=feature-previews');
+  const changed: string[] = [];
+  try {
+    for (const [id, label] of [
+      ['station-voice', 'Station Voice'],
+      ['local-speech', 'Local speech'],
+    ] as const) {
+      const toggle = page.getByRole('switch', {
+        name: `Enable ${label}`,
+        exact: true,
+      });
+      await expect(toggle).not.toBeChecked();
+      changed.push(id);
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+    }
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto('/settings?view=voice');
+        const rate = page.getByRole('combobox', { name: 'Playback speed' });
+        await rate.selectOption('1.25');
+        await page.reload();
+        await expect(rate).toHaveValue('1.25');
+        await page.screenshot({
+          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
+        });
+        await page
+          .getByRole('link', { name: 'Manage speech services' })
+          .click();
+        const group = page.getByRole('region', { name: 'Speech services' });
+        await expect(group.getByText('Parakeet · English')).toBeVisible();
+        await group
+          .getByRole('button', { name: 'Set up', exact: true })
+          .click();
+        await expect(group.getByLabel('Server address')).toHaveValue(
+          'http://localhost:8000',
+        );
+        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+        });
+        expect(
+          await group.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(downloads).toEqual([]);
+  } finally {
+    for (const id of changed.reverse()) {
+      const restored = await operator.put(
+        `${resolveE2EApiBase()}/api/feature-previews/${id}`,
+        { data: { enabled: false } },
+      );
+      expect.soft(restored.ok(), id).toBe(true);
+    }
+  }
 });

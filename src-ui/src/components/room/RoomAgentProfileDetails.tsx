@@ -1,6 +1,9 @@
 import { type ApiRequestScope, useAgentsQuery } from '@kontourai/station-sdk';
+import { useProjectAccess } from '@kontourai/station-sdk/project-access';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { agentRunnability } from '../agent-runnability';
+import { Button } from '../Button';
+import { ROLE_NAMES } from '../people/projectRoles';
 import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 export interface Profile {
@@ -9,6 +12,40 @@ export interface Profile {
   agentId: string;
   requestedBy?: string;
   startedBy?: string;
+  onViewWork?(): void;
+}
+
+function SetupContacts({
+  scope,
+  projectSlug,
+}: Pick<Profile, 'scope' | 'projectSlug'>) {
+  const { query } = useProjectAccess(projectSlug, scope);
+  const contacts =
+    query.isSuccess &&
+    query.isFetchedAfterMount &&
+    !query.isFetching &&
+    !query.isPaused
+      ? query.data.members.filter(
+          ({ principal, role, status }) =>
+            principal.kind === 'human' &&
+            status === 'active' &&
+            (role === 'owner' || role === 'admin'),
+        )
+      : [];
+  return (
+    <>
+      <dt>Setup help</dt>
+      <dd>
+        {contacts.length
+          ? contacts.map(({ principal, role }) => (
+              <div key={principal.id}>
+                {principal.display} · {ROLE_NAMES[role]}
+              </div>
+            ))
+          : 'Owners and Admins'}
+      </dd>
+    </>
+  );
 }
 
 export default function ProfileDetails({
@@ -17,6 +54,7 @@ export default function ProfileDetails({
   agentId,
   requestedBy,
   startedBy,
+  onViewWork,
 }: Profile) {
   // Recheck the room reader's access on every open. A cached row can
   // outlive membership, even on the same Station.
@@ -52,6 +90,7 @@ export default function ProfileDetails({
     return <Empty variant="compact" label="Agent profile unavailable" />;
 
   const readiness = agentRunnability(agent);
+  const audience = agent.audience;
   const engine = agent.engineDisplayName ?? agent.engineId;
   return (
     <div className="content-stack room-agent-profile">
@@ -76,8 +115,21 @@ export default function ProfileDetails({
             <dd>{agent.project}</dd>
             <dt>Maintainer</dt>
             <dd>Unknown</dd>
-            <dt>Project contacts</dt>
-            <dd>Owners and Admins</dd>
+            <SetupContacts scope={scope} projectSlug={projectSlug} />
+            {audience && (
+              <>
+                <dt>Agent access</dt>
+                <dd>
+                  {audience.kind === 'operator'
+                    ? 'Operator only'
+                    : audience.kind === 'project-roles'
+                      ? audience.roles
+                          .map((role) => ROLE_NAMES[role])
+                          .join(', ')
+                      : `Project permission · ${audience.permission}`}
+                </dd>
+              </>
+            )}
           </>
         )}
         {requestedBy && (
@@ -112,6 +164,11 @@ export default function ProfileDetails({
           </>
         )}
       </dl>
+      <p>
+        Availability reflects setup. Runner activity, funding and spending
+        limits are unknown.
+      </p>
+      {onViewWork && <Button onClick={onViewWork}>View work</Button>}
     </div>
   );
 }

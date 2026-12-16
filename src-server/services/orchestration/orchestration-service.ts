@@ -245,6 +245,7 @@ import { readAuthorizedUsageInvalidations } from '../../analytics/usage-invalida
 import type { UsagePricingSnapshotCapture } from '../../analytics/usage-pricing-snapshot-capture.js';
 import {
   type MemoryBrief,
+  markFreshMemoryTurn,
   pendingExternalMemoryBrief,
 } from '../../knowledge-store/memory-brief-provider.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
@@ -4209,7 +4210,6 @@ export class OrchestrationService {
     );
     if (options.eventStore) {
       this.conversationHistoryReader = new ConversationHistoryReadService({
-        readDurabilityProfile: this.durabilityProfileForProvider,
         eventStore: options.eventStore,
         ownerUserIdsFor: (authority) =>
           this.sessionAuthz.transcriptOwnerConstraint(authority).ownerUserIds ??
@@ -4226,8 +4226,7 @@ export class OrchestrationService {
           this.sessionReadModel.get(threadId),
         observeAnswerability: (threadId, provider, observedAt) =>
           this.observeAnswerability(threadId, provider, observedAt),
-        readConversationActivity: (conversationId) =>
-          this.conversationActivity?.readConversation(conversationId),
+        activityProjection: this.conversationActivity,
       });
     }
     // ConversationLineage captures `turnDeduplicator` and
@@ -9659,7 +9658,12 @@ export class OrchestrationService {
 
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
-    options: { limit: number; cursor?: string; agentSlug?: string },
+    options: {
+      limit: number;
+      cursor?: string;
+      agentSlug?: string;
+      signal?: AbortSignal;
+    },
   ): Promise<ConversationHistoryPage> {
     this.initialize();
     return this.conversationLineage.listConversationHistoryPage(
@@ -12483,7 +12487,16 @@ export class OrchestrationService {
                                       conversationId: turnInput.threadId,
                                       ...(workspace ? { workspace } : {}),
                                     });
+                                  if (
+                                    privateBrief &&
+                                    !(await privateBrief.recheck())
+                                  ) {
+                                    privateBrief.abandoned();
+                                    privateBrief = null;
+                                  }
                                 } catch {
+                                  privateBrief?.abandoned();
+                                  privateBrief = null;
                                   // Memory availability does not decide whether the turn may run.
                                 }
                               }
@@ -12582,6 +12595,18 @@ export class OrchestrationService {
                                     turnInput.displayInput ?? turnInput.input,
                                 }
                               : turnInput;
+                            if (
+                              internal?.personAuthored &&
+                              context?.userId &&
+                              !steppedAutomationTurn &&
+                              !workspace &&
+                              !internal.mcpPromptOrigin
+                            )
+                              markFreshMemoryTurn(
+                                turnInput.threadId,
+                                context.userId,
+                                submittedInput.input,
+                              );
                             const sendAdapterTurn = () =>
                               this.sendTurnToAdapter(
                                 adapter,

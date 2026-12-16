@@ -1,0 +1,47 @@
+{
+  "revision": "5a81053f100446c9ba212d94b0f022f4ed3e23d2",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the hosted readiness call in the statics job. Full source proof still requires that job, and the new deferred aggregate cannot supply proof.","inputs":[".veritas/README.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts",".github/workflows/ci.yml"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the verification lane and promotion definitions. The PR scheduling change leaves full regression, release and main qualification unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reconciled statics enforcement and documentation checks with the unarmed deferral. Confirmed full runs still require statics and local push checks retain their scope.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed delegation claim and lookup behavior against the workflow and actionlint changes. Neither touches the paired receiver, attempt ID or duplicate suppression.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Verified the trusted publisher still reads required job outcomes, rejects failures and withholds approval on deferred runs. Checkout, permissions, platform evidence and artifact verification are unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the landing sequence, full-checks override and hosted split against the push and arming job graph. Contributors still arm at their final push.","inputs":["docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the paired Station and Task-room binding instructions. The CI producer condition and its pin have no effect on controller preparation, binding or transfer.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Compared runner selection and lease placement. The producer and statics may skip before arming, but the runner labels and partition rules are unchanged.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed product-law observation and fault evidence requirements. Deferring the hosted static job changes scheduling only and grants no verification credit.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked actionlint coverage of release workflows. The new digest pins the PR artifact producer and preserves the release build and injection checks.","inputs":["docs/guides/release-rings.md","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Verified merge groups still demand full bounded evidence, the trusted base publisher and exact-plan checks. Queue concurrency, main and Nightly qualification are unchanged.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Confirmed workflow and policy ownership stays under .github and scripts. No package, directory or command routing changed.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed admission outputs, pin, aggregate shell, publisher and job-graph tests. Documented deferred statics and download, full and legacy proof rules, and the scope of the November estimate.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/ci-workflow-governance.mjs",".github/workflows/ci.yml","scripts/actionlint-gate.mjs","scripts/source-verification-policy.mjs","scripts/__tests__/source-verification-policy.test.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the Work Board pane and Home authority boundary. PR scheduling and lint producer changes grant no runtime capability or new access.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed checkout verification and package digest claims. The pinned workflow tool is separate from workspace package handling and changes no receipt or import rules.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Verified browser smoke remains in the full static job. Reference hardware verification is still a separate manual workflow.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked browser execution and the required aggregate against both job paths. Documented full proof separately from unarmed pending status and checked empty-plan handling.","inputs":["docs/testing/browser-smoke.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts",".github/workflows/ci.yml"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the code-health, heavy slot, focused testing and mutation routes. The hosted PR timing change leaves local evidence commands and escalation intact.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed server caller and fixture evidence guidance. Hosted deferral changes no local server verification, freshness or mutation rules.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed preview journeys, Gallery measurements and mutation guidance. The PR schedule leaves local UI evidence and browser assertions unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Verified the fixture fidelity and test effectiveness route is intact. The updated PR job schedule does not change fixture cleanup or failure evidence.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

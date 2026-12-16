@@ -1,0 +1,7 @@
+{
+  "revision": "e8b3eb0e9b61e89797433ba2cccf2f34962fba0a",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Confirmed the invitation link now reaches the repository guide heading from public Pages. Public hygiene admits all 20 documents, and the team proposal still has an explicit room audience and a separate work request.","inputs":["docs/user/settings.md"]}
+  ]
+}

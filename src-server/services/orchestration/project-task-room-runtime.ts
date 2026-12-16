@@ -3,7 +3,8 @@
  * this module derives the Project scope and every opaque room grant from the
  * authenticated request on each operation.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, hash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
 import type { HomeTransferClosingSeal } from '@kontourai/station-contracts/cloud-move';
 import {
@@ -25,15 +26,22 @@ import type {
   ProjectTaskRoomScope,
   TaskRoomAttachment,
 } from '@kontourai/station-contracts/project-task-room';
-import type {
-  TaskDispatchResult,
-  TaskRecord,
+import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task-room';
+import {
+  isWellFormedUnicode,
+  type TaskDispatchResult,
+  type TaskRecord,
 } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskMemoryRecord,
   TaskRecordWrite,
   TaskSummaryRevision,
 } from '@kontourai/station-contracts/task-memory';
+import {
+  isSharedResultRef,
+  type SharedResultRef,
+  TASK_ROOM_SHARED_RESULT_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
 import {
   LIVE_WORK_RECOVERY_SCHEMA_VERSION,
   type LiveWorkAuthorization,
@@ -58,6 +66,7 @@ import {
 } from '../../domain/shared-working-state-editing.js';
 import { taskRoomDocumentSeedRefusal } from '../../domain/task-room-document-capacity.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import type { TaskGraphService } from '../projects/task-graph-service.js';
 import type { TaskRoomAttachments } from '../projects/task-room-attachments.js';
 import { ProjectTaskLiveWorkHistoryAdapter } from './project-task-live-work-history-adapter.js';
 import {
@@ -76,14 +85,17 @@ import {
   PROJECT_TASK_ROOM_LIMITS,
   projectTaskRoomChannelId,
 } from './project-task-room-history.js';
-import type {
-  ReplicaAction,
-  ReplicaIntent,
-  ReplicaOutcome,
+import {
+  type ReplicaAction,
+  type ReplicaIntent,
+  type ReplicaOutcome,
+  validReplicaAction,
 } from './project-task-room-replica.js';
 import type { ProjectTaskRoomRevisionEvidencePort } from './project-task-room-revision-evidence-bridge.js';
 import type { ProjectTaskRoomWorkingState } from './project-task-room-working-state.js';
 import { createOrchestrationRunId } from './run-projection.js';
+import { sharedRoomAnswerIdentity } from './shared-room-answer-identity.js';
+import type { SharedTaskRoomTurn } from './shared-task-room-turn.js';
 import type {
   TaskMemoryStore,
   TaskRecordWriteOutcome,
@@ -97,7 +109,10 @@ type RecoverableRoomHistory = Omit<ProjectTaskRoomAuthority, 'append'> &
   Partial<
     Pick<
       ProjectTaskRoomHistory,
-      'findByProposal' | 'readSourceSeal' | 'transferReplica'
+      | 'findByProposal'
+      | 'readSourceSeal'
+      | 'transferReplica'
+      | 'readReplicaAttachment'
     >
   >;
 type BrowserCapability = 'discover' | 'history-read' | 'message-write';
@@ -187,7 +202,8 @@ interface ProjectTaskRoomRuntimeDeps {
   readonly taskGraph: Pick<
     { readTaskView(taskId: string): TaskRecord | null },
     'readTaskView'
-  >;
+  > &
+    Partial<Pick<TaskGraphService, 'transferRoom'>>;
   readonly projectForId: (
     projectId: string,
   ) => { readonly id: string; readonly slug: string } | undefined;
@@ -249,6 +265,10 @@ interface ProjectTaskRoomRuntimeDeps {
     taskId: string,
   ) => Promise<string | undefined>;
   readonly readAgentLabel?: (agentId: string) => Promise<string | undefined>;
+  readonly readSharedTaskRoomTurn?: (
+    sessionId: string,
+    turnId: string,
+  ) => SharedTaskRoomTurn | undefined;
   readonly readAgentAnswers?: (input: {
     alreadyPublished(turnId: string): Promise<boolean>;
     sessionId: string;
@@ -277,6 +297,7 @@ interface IssuedGrant {
   /** A bounded server-minted live-material authority, never a browser key. */
   readonly material?: true;
   readonly receiptId: string;
+  readonly currentSharedAnswer?: () => boolean;
   readonly currentSharedRead?: () => Promise<boolean>;
   readonly expectedTaskCreatedAt?: string;
 }
@@ -1266,6 +1287,171 @@ export class ProjectTaskRoomRuntime {
     };
   }
 
+  /** Only the canonical room record can become context for a later shared turn. */
+  async publishSharedAnswer(
+    turn: SharedTaskRoomTurn,
+    markdown: string,
+    current: () => boolean,
+  ): Promise<SharedResultRef | undefined> {
+    if (
+      !markdown ||
+      !fitsRoomAnswer(markdown) ||
+      !isWellFormedUnicode(markdown)
+    )
+      return;
+    const bound = structuredClone(turn);
+    const record = await this.#sharedAnswer(bound, current, markdown);
+    if (record?.body.kind !== 'human-message' || record.body.text !== markdown)
+      return;
+    const reference = {
+      ...bound.thread,
+      version: TASK_ROOM_SHARED_RESULT_VERSION,
+      sessionId: bound.sessionId,
+      turnId: bound.turnId,
+      sequence: record.envelope.seq,
+      proposalDigest: record.envelope.proposalDigest,
+      contentDigest: createHash('sha256').update(markdown).digest('hex'),
+    };
+    return isSharedResultRef(reference) ? reference : undefined;
+  }
+
+  async readSharedAnswer(
+    turn: SharedTaskRoomTurn,
+    current: () => boolean,
+  ): Promise<ProjectTaskRoomRecord | undefined> {
+    return this.#sharedAnswer(structuredClone(turn), current);
+  }
+
+  async #sharedAnswer(
+    turn: SharedTaskRoomTurn,
+    current: () => boolean,
+    markdown?: string,
+  ): Promise<ProjectTaskRoomRecord | undefined> {
+    const tokens: string[] = [];
+    try {
+      const { taskId, taskCreatedAt, projectId } = turn.thread;
+      const scope = this.#scope(taskId);
+      if (
+        !scope ||
+        scope.projectId !== turn.roomProjectId ||
+        (scope.projectId !== projectId &&
+          scope.projectId !== scope.projectSlug) ||
+        !this.#history.findByProposal
+      )
+        return;
+      // History deliberately collapses denied and missing lookups. A revoked
+      // read must never look like permission to start a fresh publication.
+      let revoked = false;
+      const check = () => {
+        if (this.#closed || this.#deps.hosted?.() || !current()) return false;
+        const project = this.#deps.projectForId(projectId);
+        const live = this.#scope(taskId);
+        return (
+          !!live &&
+          sameScope(scope, live) &&
+          project?.id === projectId &&
+          project.slug === scope.projectSlug &&
+          this.#deps.taskGraph.readTaskView(taskId)?.createdAt ===
+            taskCreatedAt &&
+          isDeepStrictEqual(
+            this.#deps.readSharedTaskRoomTurn?.(turn.sessionId, turn.turnId),
+            turn,
+          )
+        );
+      };
+      const authorized = () => {
+        if (revoked) return false;
+        try {
+          if (check()) return true;
+        } catch {
+          // An unavailable standing check closes this operation too.
+        }
+        revoked = true;
+        return false;
+      };
+      if (!authorized()) return;
+      const { deviceId, proposalId, correlationId, causationId } =
+        sharedRoomAnswerIdentity(turn);
+      const grant = <K extends 'discover' | 'agent-publish' | 'history-read'>(
+        capability: K,
+      ) => {
+        const issued = this.#issueAgent(
+          scope,
+          {
+            kind: 'agent',
+            agentId: turn.agentId,
+            ownerOperatorId: turn.actorId,
+            deviceId,
+            authorizationReceiptId: `shared-room:${randomUUID()}`,
+          },
+          capability,
+          taskCreatedAt,
+          authorized,
+        );
+        tokens.push(issued.opaqueToken);
+        return issued;
+      };
+      const lookup = () =>
+        this.#history.findByProposal?.({
+          grant: grant('history-read'),
+          proposalId,
+        });
+      let record = await lookup();
+      if (!authorized()) return;
+      if (!record && markdown !== undefined) {
+        const opened = await this.#history.open({ grant: grant('discover') });
+        if (
+          (opened.kind !== 'opened' && opened.kind !== 'existing') ||
+          !authorized()
+        )
+          return;
+        const result = await this.#history.append({
+          grant: grant('agent-publish'),
+          intent: {
+            proposalId,
+            correlationId,
+            causationId,
+            occurredAt: new Date().toISOString(),
+            body: { kind: 'human-message', text: markdown },
+          },
+          admitNewWrite: async () => authorized(),
+        });
+        if (result.kind === 'denied' || !authorized()) return;
+        // Recover an acknowledged commit or a lost worker response from the
+        // sequenced proposal. The append receipt hashes a different object.
+        record = await lookup();
+        if (!authorized()) return;
+        if (
+          record &&
+          (result.kind === 'committed' || result.kind === 'unavailable')
+        ) {
+          await this.#publishHistory({
+            ...scope,
+            documentId: documentIdFor(scope),
+          });
+          if (!authorized()) return;
+        }
+      }
+      if (
+        record &&
+        sameScope(scope, record.scope) &&
+        record.principal.kind === 'agent' &&
+        record.principal.agentId === turn.agentId &&
+        record.principal.ownerOperatorId === turn.actorId &&
+        record.principal.deviceId === deviceId &&
+        record.envelope.proposal.proposalId === proposalId &&
+        record.correlationId === correlationId &&
+        record.causationId === causationId &&
+        record.body.kind === 'human-message'
+      )
+        return record;
+    } catch {
+      return undefined;
+    } finally {
+      for (const token of tokens) this.#issued.delete(token);
+    }
+  }
+
   /** Publish only completed answers read from the bound Session's canonical projection. */
   async publishAgentAnswers(taskId: string, sessionId: string): Promise<void> {
     const association = await this.#lifecycleAssociation(taskId, sessionId);
@@ -1350,16 +1536,8 @@ export class ProjectTaskRoomRuntime {
         }
         // The existing text body accepts agent-publish authority. Envelope correlation
         // retains exact Session/turn identity without a new history storage format.
-        const fits = (value: string) =>
-          value.length <= PROJECT_TASK_ROOM_LIMITS.stringBytes &&
-          Buffer.byteLength(value, 'utf8') <=
-            PROJECT_TASK_ROOM_LIMITS.stringBytes &&
-          Buffer.byteLength(
-            JSON.stringify({ kind: 'human-message', text: value }),
-            'utf8',
-          ) <= PROJECT_TASK_ROOM_LIMITS.bodyBytes;
         let text = answer.text;
-        if (!fits(text)) {
+        if (!fitsRoomAnswer(text)) {
           const notice =
             '\n\n_Answer shortened for the room. Open full run for the complete answer._';
           const points = Array.from(answer.text);
@@ -1370,7 +1548,8 @@ export class ProjectTaskRoomRuntime {
           );
           while (low < high) {
             const middle = Math.ceil((low + high) / 2);
-            if (fits(points.slice(0, middle).join('') + notice)) low = middle;
+            if (fitsRoomAnswer(points.slice(0, middle).join('') + notice))
+              low = middle;
             else high = middle - 1;
           }
           text = points.slice(0, low).join('') + notice;
@@ -1696,9 +1875,13 @@ export class ProjectTaskRoomRuntime {
       channelId: string;
       request: Request;
       replica: ReplicaAction;
+      controllerDeviceId: string;
+      environmentId: string;
       current: () => boolean;
     },
   ): Promise<ReplicaOutcome> {
+    if (!validReplicaAction(input.replica)) return { kind: 'denied' };
+    const replica = structuredClone(input.replica);
     const scope = this.#scope(input.taskId);
     if (!scope || projectTaskRoomChannelId(scope) !== input.channelId)
       return { kind: 'conflict' };
@@ -1713,7 +1896,9 @@ export class ProjectTaskRoomRuntime {
       );
     };
     if (!current()) return { kind: 'denied' };
-    if (!this.#history.transferReplica) return { kind: 'unavailable' };
+    const transfer = this.#history.transferReplica?.bind(this.#history);
+    if (!transfer || !this.#deps.taskGraph.transferRoom)
+      return { kind: 'unavailable' };
     const grant = await this.#issue(
       input.taskId,
       input.request,
@@ -1721,14 +1906,43 @@ export class ProjectTaskRoomRuntime {
     );
     if (!grant) return { kind: 'denied' };
     try {
-      return await this.#history.transferReplica({
-        grant,
-        current,
-        replica: input.replica,
-        operationId: input.operationId,
-        sourceHomeRef: input.sourceHomeRef,
-        targetHomeRef: input.targetHomeRef,
-      });
+      return await this.#deps.taskGraph.transferRoom(
+        {
+          taskId: input.taskId,
+          current,
+          action: replica.action,
+          operation: hash(
+            'sha256',
+            JSON.stringify([
+              input.environmentId,
+              input.controllerDeviceId,
+              input.channelId,
+              input.operationId,
+              input.sourceHomeRef,
+              input.targetHomeRef,
+            ]),
+          ),
+        },
+        (identity) =>
+          transfer({
+            ...identity,
+            ...(this.#deps.attachments
+              ? {
+                  readLocalFile: (id: string) =>
+                    this.#deps.attachments!.read(
+                      { ...scope, taskCreatedAt: identity.taskCreatedAt },
+                      id,
+                    ),
+                }
+              : {}),
+            grant,
+            current,
+            replica,
+            operationId: input.operationId,
+            sourceHomeRef: input.sourceHomeRef,
+            targetHomeRef: input.targetHomeRef,
+          }),
+      );
     } finally {
       this.#issued.delete(grant.opaqueToken);
     }
@@ -1836,13 +2050,27 @@ export class ProjectTaskRoomRuntime {
       'history-read',
     );
     if (!grant) return { kind: 'not-found' };
-    const result = await this.#history.read({
+    let result = await this.#history.read({
       grant,
       ...(input.cursor ? { cursor: input.cursor } : {}),
       ...(input.limit === undefined ? {} : { limit: input.limit }),
     });
     if (result.kind === 'denied' || result.kind === 'not-found')
       return { kind: 'not-found' };
+    const reader = this.#issued.get(grant.opaqueToken)?.principal;
+    if (reader?.kind !== 'granted') return { kind: 'not-found' };
+    if (reader.member && result.kind === 'available') {
+      // General history and SSE use view permission and carry no publication
+      // ID. Members read shared answers only through the exact result route.
+      result = {
+        ...result,
+        records: result.records.filter(
+          (record) =>
+            record.principal.kind !== 'agent' ||
+            !record.principal.deviceId.startsWith('shared-agent:'),
+        ),
+      };
+    }
     if (input.project) {
       await this.#hydrateHistoryLabels(result);
       if ((await this.#resolveGrant(grant, 'history-read')).kind !== 'granted')
@@ -1959,10 +2187,38 @@ export class ProjectTaskRoomRuntime {
     if (!grant || !this.#deps.attachments) return undefined;
     const admission = await this.#resolveGrant(grant, 'message-write');
     if (admission.kind !== 'granted') return undefined;
-    return this.#deps.attachments.resolve(
-      { ...admission.receipt.scope, taskCreatedAt: input.taskCreatedAt },
-      input.attachments,
-    );
+    const scope = {
+      ...admission.receipt.scope,
+      taskCreatedAt: input.taskCreatedAt,
+    };
+    if (!isTaskRoomAttachments(input.attachments))
+      throw new Error('Invalid Task attachments.');
+    const files: ChatAttachmentInput[] = [];
+    for (const descriptor of input.attachments) {
+      const { id, ...metadata } = descriptor;
+      const stored =
+        this.#deps.attachments.read(scope, id) ??
+        (await this.#history.readReplicaAttachment?.({
+          grant,
+          taskCreatedAt: input.taskCreatedAt,
+          id,
+        }));
+      if (
+        !stored ||
+        stored.attachment.id !== id ||
+        stored.attachment.name !== metadata.name ||
+        stored.attachment.kind !== metadata.kind ||
+        stored.attachment.mimeType !== metadata.mimeType ||
+        stored.attachment.size !== metadata.size
+      )
+        throw new Error(
+          `${metadata.name} is unavailable. Choose the file again.`,
+        );
+      files.push({ ...metadata, dataUrl: stored.dataUrl });
+    }
+    return (await this.#resolveGrant(grant, 'message-write')).kind === 'granted'
+      ? files
+      : undefined;
   }
   async readAttachment(input: {
     taskId: string;
@@ -1980,9 +2236,16 @@ export class ProjectTaskRoomRuntime {
     if (!grant || !this.#deps.attachments) return undefined;
     const admission = await this.#resolveGrant(grant, 'history-read');
     if (admission.kind !== 'granted') return undefined;
-    return this.#deps.attachments.read(
-      { ...admission.receipt.scope, taskCreatedAt: input.taskCreatedAt },
-      input.id,
+    return (
+      this.#deps.attachments.read(
+        { ...admission.receipt.scope, taskCreatedAt: input.taskCreatedAt },
+        input.id,
+      ) ??
+      this.#history.readReplicaAttachment?.({
+        grant,
+        taskCreatedAt: input.taskCreatedAt,
+        id: input.id,
+      })
     );
   }
   // Only committed changes to public projections reach this channel. Each
@@ -3711,6 +3974,7 @@ export class ProjectTaskRoomRuntime {
     principal: Extract<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
     capability: K,
     expectedTaskCreatedAt: string,
+    currentSharedAnswer?: () => boolean,
   ): ProjectTaskRoomGrant<K> {
     const token = randomUUID();
     while (this.#issued.size >= 256)
@@ -3720,6 +3984,7 @@ export class ProjectTaskRoomRuntime {
       scope,
       principal,
       expectedTaskCreatedAt,
+      currentSharedAnswer,
       receiptId: principal.authorizationReceiptId,
     });
     return Object.freeze({
@@ -3810,11 +4075,28 @@ export class ProjectTaskRoomRuntime {
   }
 
   async #revalidateAgent(receipt: {
+    capability: ProjectTaskRoomGrantKind;
     receiptId: string;
     scope: ProjectTaskRoomScope;
     principal: ProjectTaskRoomPrincipal;
   }) {
     if (receipt.principal.kind !== 'agent') return { kind: 'denied' as const };
+    if (receipt.receiptId.startsWith('shared-room:')) {
+      // Receipts are cloned by the history owner. Match the unique in-flight
+      // grant, including its capability, without persisting a bearer token.
+      for (const issued of this.#issued.values()) {
+        if (issued.receiptId !== receipt.receiptId) continue;
+        if (
+          issued.capability === receipt.capability &&
+          sameScope(issued.scope, receipt.scope) &&
+          isDeepStrictEqual(issued.principal, receipt.principal) &&
+          issued.currentSharedAnswer?.()
+        )
+          return { kind: 'authorized' as const, principal: receipt.principal };
+        break;
+      }
+      return { kind: 'revoked' as const };
+    }
     const sessionId = agentSessionId(receipt.principal);
     const association =
       sessionId &&
@@ -4798,6 +5080,19 @@ export class ProjectTaskRoomRuntime {
       return { kind: 'revoked' };
     const currentScope = this.#scope(issued.scope.taskId);
     if (issued.principal.kind === 'agent') {
+      if (issued.currentSharedAnswer) {
+        if (!issued.currentSharedAnswer()) return { kind: 'revoked' };
+        return {
+          kind: 'granted',
+          receipt: {
+            receiptId: issued.receiptId,
+            capability: required,
+            scope: issued.scope,
+            principal: issued.principal,
+            policyRevision: this.#roomPolicyRevision(issued.scope),
+          },
+        };
+      }
       const sessionId = agentSessionId(issued.principal);
       const association =
         sessionId &&
@@ -4957,6 +5252,17 @@ function actorIdFor(
   return `human:${createHash('sha256')
     .update(`${personId}\u0000${principal.deviceId}`)
     .digest('hex')}`;
+}
+
+function fitsRoomAnswer(value: string) {
+  return (
+    value.length <= PROJECT_TASK_ROOM_LIMITS.stringBytes &&
+    Buffer.byteLength(value, 'utf8') <= PROJECT_TASK_ROOM_LIMITS.stringBytes &&
+    Buffer.byteLength(
+      JSON.stringify({ kind: 'human-message', text: value }),
+      'utf8',
+    ) <= PROJECT_TASK_ROOM_LIMITS.bodyBytes
+  );
 }
 
 function agentSessionId(

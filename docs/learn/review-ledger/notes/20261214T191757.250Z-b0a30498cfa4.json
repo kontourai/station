@@ -1,0 +1,9 @@
+{
+  "revision": "e72837dae63bdd8a2caebf78e64e10e9aac7743c",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the merged Devices view and tests. Cancel still discards a guest grant edit and restores focus. The separate MCP setup requires the preview and disappears when device access is restricted.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the merged preview registry tests and Devices view. Station in other apps remains off by default and opens the local MCP setup only for an eligible Station. The guest access changes do not grant MCP control.","inputs":["docs/user/settings.md","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts"]}
+  ]
+}

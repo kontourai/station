@@ -4,6 +4,7 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import { authenticatedFetch } from '@kontourai/station-sdk';
+import { DesktopSetupAction } from '../../components/first-run/DesktopSetupAction';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
 import { StationExtensionsAccess } from '../../components/registry/StationExtensionsAccess';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -72,6 +73,7 @@ export function StationSaved() {
       : undefined;
   return (
     <div className="station-section station-saved">
+      <DesktopSetupAction />
       <ConnectionManagerPage
         connectionLabel={connectionLabel}
         peerSetup={peerSetup}

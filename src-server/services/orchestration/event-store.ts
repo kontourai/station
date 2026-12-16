@@ -164,7 +164,6 @@ import { OPERATIONAL_EVENT_OUTBOX_MIGRATION } from '../../domain/migrations/004-
 import { REVISION_EVIDENCE_RECEIPTS_MIGRATION } from '../../domain/migrations/007-revision-evidence-receipts.js';
 import { PROJECT_TASK_ROOM_REVISION_PUBLICATION_MIGRATION } from '../../domain/migrations/008-project-task-room-revision-publication.js';
 import { ensureProjectTaskRoomRevisionAttributionColumn } from '../../domain/migrations/009-project-task-room-revision-attribution.js';
-import { CONVERSATION_SESSION_LINEAGE_MIGRATION } from '../../domain/migrations/010-conversation-session-lineage.js';
 import {
   CONVERSATION_HANDOFF_MIGRATION,
   ensureConversationHandoffContextSeedColumn,
@@ -212,6 +211,7 @@ import {
 } from '../../domain/migrations/029-worktree-output-settlements.js';
 import { USAGE_PROJECTION_CACHE_MIGRATION } from '../../domain/migrations/030-usage-projection-cache.js';
 import { ensureConversationForkContextRelationColumn } from '../../domain/migrations/031-conversation-fork-context-relation.js';
+import { SHARED_COMPUTE_GENERATIONS_MIGRATION } from '../../domain/migrations/033-shared-compute-generations.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -346,6 +346,12 @@ import {
   readConversationContextSeedPin,
 } from './conversation-handoff-module.js';
 import {
+  conversationHistoryTitleSource,
+  type HistoryQuery,
+  type HistorySelection,
+  registerHistoryTitle,
+} from './conversation-history-query.js';
+import {
   CONVERSATION_RETENTION_SCHEMA,
   ConversationRetention,
 } from './conversation-retention.js';
@@ -427,8 +433,9 @@ import {
   type ProjectTaskRoomWriteAdmissionPort,
 } from './project-task-room-history.js';
 import {
-  bindProjectTaskRoomExecution,
+  bindRoomWithContentionRetry,
   initializeProjectTaskRoomSourceSeals,
+  isSharedTaskRoomSession,
 } from './project-task-room-source-seal.js';
 import {
   createProjectTaskRoomWorkingState,
@@ -452,6 +459,7 @@ import {
 import {
   type ListingFacts,
   SessionListingReader,
+  WorkerProjectionReader,
 } from './session-listing-facts.js';
 import {
   SESSION_OWNER_ATTRIBUTION_METADATA_KEY,
@@ -480,6 +488,13 @@ import {
   type SessionWorkItemAdmissionRegistry,
 } from './session-work-item-admission.js';
 import type { SessionWorkItemCandidate } from './session-work-item-candidate.js';
+import { SharedComputeGenerations } from './shared-compute-generations.js';
+import {
+  parseSharedTaskRoomTurn,
+  readSharedTaskRoomTurn,
+  type SharedTaskRoomTurn,
+  settleSharedTaskRoomTurn,
+} from './shared-task-room-turn.js';
 import {
   createSkillExperienceSnapshots,
   type SkillExperienceSnapshots,
@@ -1256,13 +1271,6 @@ const SESSION_PROJECTION_CACHE_MAX = 2048;
 /** SQLite function: whether the exact input read would serve this row. */
 const READABLE_USER_INPUT_SQL_FUNCTION = 'station_is_readable_user_input';
 /**
- * #4266: a history title, or NULL when it is low-content
- * (`isLowContentPrompt`), so a conversation listing can prefer the first
- * title of the conversation that names something.
- */
-const MEANINGFUL_TITLE_SQL_FUNCTION = 'station_meaningful_title';
-
-/**
  * The descriptor fields of one `orchestration_events` row, in the argument
  * order `parseUserInputDescriptorFields` takes. The Session inventory listing
  * and the exact input read select exactly this, so the two cannot disagree on
@@ -1402,6 +1410,40 @@ function parseUserInputDescriptorFields(
     ...(typeof prompt === 'string' ? { prompt } : {}),
     attachments,
   };
+}
+
+function readBasisAttachment(row: Record<string, SQLOutputValue>) {
+  const {
+    attachment_key: index,
+    attachment_name: name,
+    attachment_kind: kind,
+    attachment_mime: mediaType,
+    attachment_size: size,
+  } = row;
+  if (
+    typeof index !== 'number' ||
+    !Number.isSafeInteger(index) ||
+    index < 0 ||
+    index >= CHAT_ATTACHMENT_MAX_COUNT ||
+    row.attachment_type !== 'object' ||
+    typeof kind !== 'string' ||
+    typeof name !== 'string' ||
+    typeof mediaType !== 'string' ||
+    typeof size !== 'number' ||
+    !Number.isSafeInteger(size) ||
+    size < 0
+  )
+    return null;
+  if (
+    validatePersistedChatAttachmentDescriptor({
+      kind: kind as PersistedChatAttachment['kind'],
+      name,
+      mimeType: mediaType as PersistedChatAttachment['mimeType'],
+      size,
+    })
+  )
+    return null;
+  return { name, mediaType, size };
 }
 
 /** The descriptor query never materializes a window aggregate just to count. */
@@ -2580,14 +2622,6 @@ export type ConversationHistoryTitleSource =
   | 'provider'
   | 'generated';
 
-function conversationHistoryTitleSource(
-  value: unknown,
-): ConversationHistoryTitleSource | undefined {
-  return value === 'prompt' || value === 'provider' || value === 'generated'
-    ? value
-    : undefined;
-}
-
 /** A NULL source is a pre-#4266 prompt- or start-derived title. */
 function isReplaceableTitleSource(value: unknown): boolean {
   return value === null || value === undefined || value === 'prompt';
@@ -2959,8 +2993,25 @@ export class EventStore extends SessionListingReader {
     return statement;
   }
 
+  private writeStatement(
+    slot:
+      | 'appendEventInsert'
+      | 'appendEventInsertOrIgnore'
+      | 'appendEventWriterReservation'
+      | 'appendEventHighWaterUpdate'
+      | 'eventContentInsert',
+    sql: string,
+  ) {
+    if (this.cachesDisabled) return this.db.prepare(sql);
+    this[slot] ??= this.db.prepare(sql);
+    return this[slot];
+  }
+
   private appendEventInsert?: ReturnType<EventStore['db']['prepare']>;
   private appendEventInsertOrIgnore?: ReturnType<EventStore['db']['prepare']>;
+  private appendEventWriterReservation?: ReturnType<
+    EventStore['db']['prepare']
+  >;
   private appendEventHighWaterUpdate?: ReturnType<EventStore['db']['prepare']>;
   /** Persisted with this store so issued cursors survive a Station restart. */
   private readonly declaredOutputCursorKey: Buffer;
@@ -3146,12 +3197,7 @@ export class EventStore extends SessionListingReader {
           ? 1
           : 0,
     );
-    connection.function(
-      MEANINGFUL_TITLE_SQL_FUNCTION,
-      { deterministic: true },
-      (title) =>
-        typeof title === 'string' && !isLowContentPrompt(title) ? title : null,
-    );
+    registerHistoryTitle(connection);
     // Whether an unresolved completion still stands in the transcript of the
     // listing being read (see listSessionInventoryEvents). Not deterministic:
     // the answer belongs to that read's thread and high-water mark.
@@ -3311,7 +3357,6 @@ export class EventStore extends SessionListingReader {
         .run(randomUUID(), JSON.stringify({ version: 1, generations: [] }));
       this.ensureObservedAtColumn();
       this.ensureUsageReceiptIndex();
-      this.db.exec(CONVERSATION_SESSION_LINEAGE_MIGRATION);
       this.db.exec(CONVERSATION_START_CONTEXT_MIGRATION);
       this.db.exec(CONVERSATION_FORK_CONTEXT_MIGRATION);
       ensureConversationForkContextRelationColumn(this.db);
@@ -3458,6 +3503,7 @@ export class EventStore extends SessionListingReader {
       this.sweepOrphanedEventContent();
       // #373: lifetime usage's per-thread fold cache and its watermark.
       this.db.exec(USAGE_PROJECTION_CACHE_MIGRATION);
+      this.db.exec(SHARED_COMPUTE_GENERATIONS_MIGRATION);
       this.db
         .prepare(
           `INSERT OR IGNORE INTO orchestration_stream_identity(singleton, high_water)
@@ -3844,10 +3890,9 @@ export class EventStore extends SessionListingReader {
     this.inventoryTranscriptRead = { threadId, highWater };
     let rows: SessionInventoryEventDescriptor[];
     try {
-      rows = (
-        this.db
-          .prepare(
-            `SELECT id, provider, turn_id, method, sequence,
+      rows = this.db
+        .prepare(
+          `SELECT id, provider, turn_id, method, sequence,
              json_extract(payload, '$.turnId') AS event_turn_id,
              json_extract(payload, '$.inputKind') AS input_kind,
              json_extract(payload, '$.metadata.trigger') AS turn_trigger,
@@ -3900,18 +3945,18 @@ export class EventStore extends SessionListingReader {
              )
            ORDER BY sequence ASC, id ASC
            LIMIT ?`,
-          )
-          .all(
-            threadId,
-            highWater,
-            ...methods,
-            input.continuation?.sequence ?? null,
-            input.continuation?.sequence ?? 0,
-            input.continuation?.sequence ?? 0,
-            input.continuation?.eventId ?? '',
-            limit + 1,
-          ) as any[]
-      ).map((row: any) => this.projectSessionInventoryEventRow(row));
+        )
+        .all(
+          threadId,
+          highWater,
+          ...methods,
+          input.continuation?.sequence ?? null,
+          input.continuation?.sequence ?? 0,
+          input.continuation?.sequence ?? 0,
+          input.continuation?.eventId ?? '',
+          limit + 1,
+        )
+        .map((row) => this.projectSessionInventoryEventRow(row));
     } finally {
       this.inventoryTranscriptRead = undefined;
     }
@@ -4265,6 +4310,7 @@ export class EventStore extends SessionListingReader {
     const history = createProjectTaskRoomHistory({
       databasePath: this.databasePath,
       ...input,
+      replicaFiles: this.db,
     });
     this.projectTaskRoomHistories.add(history);
     return history;
@@ -4310,7 +4356,7 @@ export class EventStore extends SessionListingReader {
       .prepare(`SELECT id, thread_id, turn_id,
       json_extract(payload, '$.metadata.${TASK_LEARNING_CONTRIBUTIONS_METADATA_KEY}') AS contributions
       FROM orchestration_events WHERE method='turn.started' AND turn_id IS NOT NULL AND json_valid(payload)
-      AND thread_id IN (SELECT session_id FROM project_task_room_execution_bindings WHERE project_id IN (${placeholders}))
+      AND thread_id IN (SELECT session_id FROM project_task_room_execution_bindings WHERE shared_scope_digest IS NULL AND project_id IN (${placeholders}))
       ORDER BY global_sequence DESC LIMIT 100`)
       .all(...projectIds) as Array<{
       id: string;
@@ -4341,7 +4387,9 @@ export class EventStore extends SessionListingReader {
   ): { projectId: string; taskId: string } | undefined {
     const row = this.db
       .prepare(
-        'SELECT project_id AS projectId,task_id AS taskId FROM project_task_room_execution_bindings WHERE session_id=?',
+        `SELECT project_id AS projectId,task_id AS taskId FROM project_task_room_execution_bindings b
+        WHERE session_id=? AND shared_scope_digest IS NULL
+        AND NOT EXISTS(SELECT 1 FROM project_task_room_shared_turns t WHERE t.session_id=b.session_id)`,
       )
       .get(sessionId) as { projectId: string; taskId: string } | undefined;
     return row ? { ...row } : undefined;
@@ -4370,38 +4418,42 @@ export class EventStore extends SessionListingReader {
     taskId: string;
     sessionId: string;
   }): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
-    const deadline = performance.now() + SQLITE_BUSY_TIMEOUT_MS;
-    let backoff = 2;
-    for (;;) {
-      let result: ReturnType<typeof bindProjectTaskRoomExecution>;
-      let priorTimeout = SQLITE_BUSY_TIMEOUT_MS;
-      try {
-        const prior = this.db.prepare('PRAGMA busy_timeout').get() as {
-          timeout?: number;
-        };
-        if (Number.isSafeInteger(prior.timeout) && prior.timeout! >= 0)
-          priorTimeout = prior.timeout!;
-        // Room workers hold their write transaction while the main thread
-        // revalidates authorization. A synchronous SQLite wait here prevents
-        // that authorization from running. Retry only lock contention, with
-        // the same total budget, and yield so the worker can finish.
-        this.db.exec('PRAGMA busy_timeout = 0');
-        result = bindProjectTaskRoomExecution(this.db, input);
-      } catch {
-        return { kind: 'unavailable' };
-      } finally {
-        try {
-          this.db.exec(`PRAGMA busy_timeout = ${priorTimeout}`);
-        } catch {}
-      }
-      if (result.kind !== 'busy') return { kind: result.kind };
-      const remaining = deadline - performance.now();
-      if (remaining <= 0) return { kind: 'unavailable' };
-      await new Promise<void>((resolve) =>
-        setTimeout(resolve, Math.min(backoff, remaining)),
-      );
-      backoff = Math.min(backoff * 2, 64);
-    }
+    return bindRoomWithContentionRetry(this.db, SQLITE_BUSY_TIMEOUT_MS, input);
+  }
+
+  async bindSharedTaskRoomTurn(
+    input: SharedTaskRoomTurn,
+    current: () => boolean,
+  ): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
+    const turn = parseSharedTaskRoomTurn(input);
+    if (!turn || typeof current !== 'function') return { kind: 'unavailable' };
+    return bindRoomWithContentionRetry(
+      this.db,
+      SQLITE_BUSY_TIMEOUT_MS,
+      {
+        projectId: turn.roomProjectId,
+        taskId: turn.thread.taskId,
+        sessionId: turn.sessionId,
+      },
+      {
+        turn,
+        current: () =>
+          turn.agent.epoch === this.eventStreamEpoch() && current() === true,
+      },
+    );
+  }
+
+  readSharedTaskRoomTurn(sessionId: string, turnId: string) {
+    return readSharedTaskRoomTurn(
+      this.db,
+      sessionId,
+      turnId,
+      this.eventStreamEpoch(),
+    );
+  }
+
+  settleSharedTaskRoomTurn(expected: SharedTaskRoomTurn): boolean {
+    return settleSharedTaskRoomTurn(this.db, expected, this.eventStreamEpoch());
   }
 
   /** Private working-state worker over this exact orchestration SQLite file. */
@@ -5166,9 +5218,7 @@ export class EventStore extends SessionListingReader {
     if (spills.length === 0) return;
     const sql = `INSERT OR IGNORE INTO orchestration_event_content
          (thread_id, digest, kind, body, bytes) VALUES (?, ?, ?, ?, ?)`;
-    const insert = this.cachesDisabled
-      ? this.db.prepare(sql)
-      : (this.eventContentInsert ??= this.db.prepare(sql));
+    const insert = this.writeStatement('eventContentInsert', sql);
     for (const spill of spills)
       insert.run(threadId, spill.digest, spill.kind, spill.body, spill.bytes);
   }
@@ -5536,9 +5586,7 @@ export class EventStore extends SessionListingReader {
       const insertSql = `${declaredOutputs.length || event.method === 'tool.completed' ? 'INSERT OR IGNORE' : 'INSERT'} INTO orchestration_events
           (id, provider, thread_id, turn_id, method, request_id, session_state, payload, created_at, observed_at, sequence, global_sequence)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
-      const insertStatement = this.cachesDisabled
-        ? this.db.prepare(insertSql)
-        : (this[insertSlot] ??= this.db.prepare(insertSql));
+      const insertStatement = this.writeStatement(insertSlot, insertSql);
       const insert = insertStatement.run(
         event.eventId,
         event.provider,
@@ -5640,9 +5688,10 @@ export class EventStore extends SessionListingReader {
       } else {
         const highWaterSql =
           'UPDATE orchestration_stream_identity SET high_water = ? WHERE singleton = 1';
-        const highWaterUpdate = this.cachesDisabled
-          ? this.db.prepare(highWaterSql)
-          : (this.appendEventHighWaterUpdate ??= this.db.prepare(highWaterSql));
+        const highWaterUpdate = this.writeStatement(
+          'appendEventHighWaterUpdate',
+          highWaterSql,
+        );
         highWaterUpdate.run(globalSequence);
         this.recordAttachmentRefs(event.threadId, persisted.blobRefs);
         recordSessionOwnership(this.db, event, globalSequence);
@@ -6021,11 +6070,10 @@ export class EventStore extends SessionListingReader {
     // A read-first savepoint cannot upgrade under a peer writer: SQLite
     // refuses that upgrade without consulting busy_timeout. Acquire the
     // writer first while leaving the cursor and savepoint lifetime unchanged.
-    this.db
-      .prepare(
-        'UPDATE orchestration_stream_identity SET high_water = high_water WHERE singleton = 1',
-      )
-      .run();
+    this.writeStatement(
+      'appendEventWriterReservation',
+      'UPDATE orchestration_stream_identity SET high_water = high_water WHERE singleton = 1',
+    ).run();
   }
 
   private openAppendEventSavepoint(): void {
@@ -6034,12 +6082,10 @@ export class EventStore extends SessionListingReader {
   }
 
   private readPersistedEventObservedAt(eventId: string): string | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT observed_at, typeof(observed_at) AS observed_at_type
+    const row = this.readStatement(
+      `SELECT observed_at, typeof(observed_at) AS observed_at_type
            FROM orchestration_events WHERE id = ?`,
-      )
-      .get(eventId) as
+    ).get(eventId) as
       | { observed_at?: unknown; observed_at_type?: unknown }
       | undefined;
     if (!row) return undefined;
@@ -7381,9 +7427,7 @@ export class EventStore extends SessionListingReader {
       commit.configuredEvent,
       commit.forkEvent,
     ]) {
-      const stored = this.listEvents(expected.threadId).find(
-        (event) => event.id === expected.eventId,
-      );
+      const stored = this.eventById(expected.threadId, expected.eventId);
       if (
         !stored ||
         nativeForkJson(stored.payload) !== nativeForkJson(expected)
@@ -7543,8 +7587,9 @@ export class EventStore extends SessionListingReader {
         return reference.state !== 'ready';
       }
       if (reference.state === 'ready') {
-        const persisted = this.listEvents(event.sourceConversationId).find(
-          (row) => row.id === event.eventId,
+        const persisted = this.eventById(
+          event.sourceConversationId,
+          event.eventId,
         );
         if (
           !persisted ||
@@ -8657,7 +8702,7 @@ export class EventStore extends SessionListingReader {
         ).all();
 
     return this.projectClaudeTranscriptNotices(
-      rows.map((row: any) => this.mapEventRow(row)),
+      rows.map((row) => this.mapEventRow(row)),
     );
   }
 
@@ -8819,9 +8864,6 @@ export class EventStore extends SessionListingReader {
    * still be scoped to a Project by its folder; the caller decides each
    * Session's scope with `stationControlScopeRefusal`, not from this.
    */
-  // Called by the Project activity route through a `Pick<EventStore>`
-  // parameter, which the dead-code audit cannot trace to this class.
-  // fallow-ignore-next-line unused-class-member
   listThreadIdsStartedIn(projectId: string | undefined): string[] {
     const rows = this.db
       .prepare(
@@ -8838,7 +8880,6 @@ export class EventStore extends SessionListingReader {
   }
 
   /** One candidate per owning conversation. The activity reader checks authority. */
-  // fallow-ignore-next-line unused-class-member
   listWorktreeStartRecords(projectId?: string) {
     const limit = 1024;
     const projectScope =
@@ -8903,7 +8944,6 @@ export class EventStore extends SessionListingReader {
   }
 
   /** Recorded directories protect the checkout containing each Session's cwd. */
-  // fallow-ignore-next-line unused-class-member
   listWorktreeCheckoutDirectories(): string[] | undefined {
     const limit = 4096;
     const folders = this.readStatement(
@@ -9109,9 +9149,6 @@ export class EventStore extends SessionListingReader {
    * turn of the previous page. One turn past `turnLimit` is read to say
    * whether older turns remain.
    */
-  // Called by the Project activity route through a `Pick<EventStore>`
-  // parameter, which the dead-code audit cannot trace to this class.
-  // fallow-ignore-next-line unused-class-member
   readTurnDigestFacts(
     threadIds: readonly string[],
     options: { beforeGlobalSequence?: number; turnLimit: number },
@@ -9340,14 +9377,14 @@ export class EventStore extends SessionListingReader {
         ...connectionFilterValues(filter),
         ...connectionFilterValues(filter),
         options.limit + 1,
-      ) as any[];
+      ) as Array<{ provider: string; thread_id: string }>;
     const costSegments = this.cumulativeCostSegmentsFor(
       rows
         .filter(
           (row) =>
             providerCostScope(row.provider) === 'engine-process-cumulative',
         )
-        .map((row) => row.thread_id as string),
+        .map((row) => row.thread_id),
     );
     return rows.map((row) => this.mapUsageReceiptEventRow(row, costSegments));
   }
@@ -9810,7 +9847,7 @@ export class EventStore extends SessionListingReader {
         ...options.ownerUserIds,
         options.tenantId ?? null,
         options.tenantId ?? null,
-      ) as any[];
+      );
     return rows.map((row) => this.mapEventRow(row));
   }
 
@@ -9862,7 +9899,7 @@ export class EventStore extends SessionListingReader {
           ORDER BY sequence ASC
           LIMIT ?`,
       )
-      .all(threadId, turnId, MAX_BASIS_DESCRIPTOR_ROWS + 1) as any[];
+      .all(threadId, turnId, MAX_BASIS_DESCRIPTOR_ROWS + 1);
     if (preflight.length > MAX_BASIS_DESCRIPTOR_ROWS)
       return { status: 'over-budget' };
     const rows = this.db
@@ -9951,7 +9988,7 @@ export class EventStore extends SessionListingReader {
         MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
         MAX_TOOL_RESULT_DESCRIPTOR_OUTPUT_BYTES,
         CHAT_ATTACHMENT_MAX_COUNT,
-      ) as any[];
+      );
     if (measuredBasisDescriptorBytes(rows) > MAX_BASIS_DESCRIPTOR_BYTES)
       return { status: 'over-budget' };
     if (rows.some((row) => row.valid_json !== 1)) return { status: 'corrupt' };
@@ -9966,6 +10003,8 @@ export class EventStore extends SessionListingReader {
         row.thread_id !== threadId ||
         row.turn_id !== turnId ||
         typeof row.method !== 'string' ||
+        typeof row.created_at !== 'string' ||
+        typeof row.sequence !== 'number' ||
         !Number.isSafeInteger(row.sequence)
       )
         return { status: 'corrupt' };
@@ -10037,7 +10076,9 @@ export class EventStore extends SessionListingReader {
               typeof row.tool_output !== 'string') ||
             (row.error_type !== null && row.error_type !== 'text') ||
             (row.error_type === 'text' && typeof row.tool_error !== 'string') ||
-            ![null, 'true', 'false'].includes(row.denied_type)
+            (row.denied_type !== null &&
+              row.denied_type !== 'true' &&
+              row.denied_type !== 'false')
           )
             return { status: 'corrupt' };
           event.tool = {
@@ -10060,40 +10101,12 @@ export class EventStore extends SessionListingReader {
         events.set(row.id, event);
       }
       if (event.input && row.attachment_key !== null) {
-        if (
-          !Number.isSafeInteger(row.attachment_key) ||
-          row.attachment_key < 0 ||
-          row.attachment_key >= CHAT_ATTACHMENT_MAX_COUNT ||
-          event.input.attachments.length >= CHAT_ATTACHMENT_MAX_COUNT ||
-          row.attachment_type !== 'object' ||
-          typeof row.attachment_kind !== 'string' ||
-          typeof row.attachment_name !== 'string' ||
-          typeof row.attachment_mime !== 'string' ||
-          !Number.isSafeInteger(row.attachment_size) ||
-          row.attachment_size < 0
-        )
+        const { attachments } = event.input;
+        if (attachments.length >= CHAT_ATTACHMENT_MAX_COUNT)
           return { status: 'corrupt' };
-        if (
-          validatePersistedChatAttachmentDescriptor({
-            kind: row.attachment_kind as PersistedChatAttachment['kind'],
-            name: row.attachment_name,
-            mimeType:
-              row.attachment_mime as PersistedChatAttachment['mimeType'],
-            size: row.attachment_size,
-          })
-        )
-          return { status: 'corrupt' };
-        (
-          event.input.attachments as Array<{
-            name: string;
-            mediaType: string;
-            size: number;
-          }>
-        ).push({
-          name: row.attachment_name,
-          mediaType: row.attachment_mime,
-          size: row.attachment_size,
-        });
+        const attachment = readBasisAttachment(row);
+        if (!attachment) return { status: 'corrupt' };
+        event.input.attachments = [...attachments, attachment];
       }
     }
     for (const event of events.values())
@@ -10193,7 +10206,7 @@ export class EventStore extends SessionListingReader {
            ORDER BY sequence DESC
            LIMIT 1`,
         )
-        .get(threadId, method) as any;
+        .get(threadId, method);
       const event = row ? this.mapEventRow(row, hydrate) : undefined;
       if (event && (!latest || event.sequence > latest.sequence)) {
         latest = event;
@@ -10657,7 +10670,7 @@ export class EventStore extends SessionListingReader {
            ORDER BY sequence DESC
            LIMIT 1`,
         )
-        .get(threadId, method, sessionState) as any;
+        .get(threadId, method, sessionState);
       return row ? this.mapEventRow(row) : undefined;
     });
     return facts.reduce<PersistedRuntimeEvent | undefined>(
@@ -10680,7 +10693,7 @@ export class EventStore extends SessionListingReader {
          ORDER BY sequence DESC
          LIMIT 1`,
       )
-      .get(threadId) as any;
+      .get(threadId);
     return row ? this.mapEventRow(row) : undefined;
   }
 
@@ -10694,17 +10707,16 @@ export class EventStore extends SessionListingReader {
     threadId: string,
     requestId: string,
   ): PersistedRuntimeEvent[] {
-    return (
-      this.db
-        .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+    return this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ?
              AND request_id = ?
            ORDER BY sequence ASC`,
-        )
-        .all(threadId, requestId) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId, requestId)
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -10736,23 +10748,22 @@ export class EventStore extends SessionListingReader {
       | undefined;
     if (!row) return { state: 'missing' };
     if (typeof row.payload !== 'string') return { state: 'oversized' };
-    return { state: 'found', event: this.mapEventRow(row as any) };
+    return { state: 'found', event: this.mapEventRow(row) };
   }
 
   listUnresolvedRequestEvents(threadId: string): PersistedRuntimeEvent[] {
-    return (
-      this.db
-        .prepare(
-          `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
+    return this.db
+      .prepare(
+        `SELECT event.id, event.provider, event.thread_id, event.turn_id, event.method, event.payload, event.created_at, event.sequence, event.global_sequence
            FROM orchestration_request_state AS current
            INNER JOIN orchestration_events AS event
              ON event.id = current.event_id
            WHERE current.thread_id = ?
              AND current.method = 'request.opened'
            ORDER BY current.sequence ASC`,
-        )
-        .all(threadId) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId)
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -11171,7 +11182,7 @@ export class EventStore extends SessionListingReader {
         threadId,
         turnId,
         ...(invocationId === undefined ? [] : [invocationId]),
-      ) as any;
+      );
     return row ? this.mapEventRow(row) : undefined;
   }
 
@@ -11435,16 +11446,15 @@ export class EventStore extends SessionListingReader {
       throw new Error('An event-method query requires at least one method');
     }
     const placeholders = methods.map(() => '?').join(', ');
-    return (
-      this.db
-        .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+    return this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND method IN (${placeholders})
            ORDER BY sequence ASC`,
-        )
-        .all(threadId, ...methods) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId, ...methods)
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -11509,17 +11519,16 @@ export class EventStore extends SessionListingReader {
       throw new Error('An event-method page limit must be between 1 and 1000');
     }
     const placeholders = methods.map(() => '?').join(', ');
-    return (
-      this.db
-        .prepare(
-          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
+    return this.db
+      .prepare(
+        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND method IN (${placeholders}) AND sequence > ?
            ORDER BY sequence ASC
            LIMIT ?`,
-        )
-        .all(threadId, ...methods, afterSequence, limit) as any[]
-    ).map((row: any) => this.mapEventRow(row));
+      )
+      .all(threadId, ...methods, afterSequence, limit)
+      .map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -11695,7 +11704,7 @@ export class EventStore extends SessionListingReader {
          WHERE thread_id = ? AND id = ?
          LIMIT 1`,
       )
-      .get(threadId, eventId) as any;
+      .get(threadId, eventId);
     return row ? this.mapEventRow(row, false).payload : undefined;
   }
 
@@ -11754,14 +11763,15 @@ export class EventStore extends SessionListingReader {
     threadId: string,
     eventId: string,
   ): PersistedRuntimeEvent | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
-         FROM orchestration_events
-         WHERE thread_id = ? AND id = ?
-         LIMIT 1`,
-      )
-      .get(threadId, eventId) as any;
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
+           FROM orchestration_events
+           WHERE thread_id = ? AND id = ? LIMIT 1`,
+        )
+        .get(threadId, eventId),
+    );
     return row ? this.mapEventRow(row) : undefined;
   }
 
@@ -12382,189 +12392,70 @@ export class EventStore extends SessionListingReader {
     }
   }
 
-  listConversationHistoryPage(options: {
-    ownerUserId: string;
-    /** Candidate owners already admitted by the personal-account read policy. */
-    ownerUserIds?: readonly string[];
-    tenantId?: string;
-    agentSlug?: string;
-    requireBound?: boolean;
-    limit: number;
-    cursor?: ConversationHistoryCursor;
-  }): ConversationHistoryPage {
-    type HistoryRow = {
-      thread_id: string;
-      conversation_id: string;
-      environment_id: string | null;
-      owner_user_id: string | null;
-      tenant_id: string | null;
-      agent_slug: string | null;
-      title: string | null;
-      title_source: string | null;
-      message_count: number;
-      created_at: string;
-      updated_at: string;
-    };
-    const readRows = (owners: readonly string[]): HistoryRow[] => {
-      const memberPredicates = [
-        owners.length === 1
-          ? 'h.owner_user_id = ?'
-          : `h.owner_user_id IN (${owners.map(() => '?').join(', ')})`,
-      ];
-      const conversationPredicates = ['row_rank = 1'];
-      const values: unknown[] = [...owners];
-      if (options.tenantId !== undefined) {
-        memberPredicates.push('h.tenant_id = ?');
-        values.push(options.tenantId);
-      }
-      if (options.agentSlug !== undefined) {
-        conversationPredicates.push('agent_slug = ?');
-        values.push(options.agentSlug);
-      }
-      if (options.requireBound)
-        conversationPredicates.push('agent_slug IS NOT NULL');
-      if (options.cursor) {
-        conversationPredicates.push(
-          '(updated_at < ? OR (updated_at = ? AND thread_id < ?))',
-        );
-        values.push(
-          options.cursor.updatedAt,
-          options.cursor.updatedAt,
-          options.cursor.threadId,
-        );
-      }
-      values.push(options.limit + 1);
-      const conversationId = 'cs.conversation_id';
-      // Environment identity is server-owned, independent of the requesting client.
-      const environmentId = `COALESCE((
-        SELECT environment_id FROM orchestration_retention
-        WHERE thread_id = h.thread_id AND archived_at IS NOT NULL
-      ), (
-        SELECT json_extract(e.payload, '$.metadata.environmentId')
-        FROM orchestration_events e
-        WHERE e.thread_id = h.thread_id
-          AND e.method IN ('session.started', 'session.configured')
-          AND json_valid(e.payload)
-          AND json_type(e.payload, '$.metadata.environmentId') = 'text'
-        ORDER BY e.sequence DESC
-        LIMIT 1
-      ), '')`;
-      const partition = `${environmentId}, ${conversationId}`;
-      return this.db
-        .prepare(
-          `WITH ranked AS (
-             SELECT h.thread_id, h.owner_user_id, h.tenant_id, h.agent_slug,
-                    ${conversationId} AS conversation_id,
-                    ${environmentId} AS environment_id,
-                    h.title,
-                    h.title_source,
-                    h.created_at,
-                    h.updated_at,
-                    ROW_NUMBER() OVER (
-                      PARTITION BY ${partition}
-                      ORDER BY h.updated_at DESC, h.thread_id DESC
-                    ) AS row_rank,
-                    SUM(h.message_count) OVER (
-                      PARTITION BY ${partition}
-                    ) AS message_count,
-                    MIN(h.created_at) OVER (
-                      PARTITION BY ${partition}
-                    ) AS conversation_created_at,
-                    FIRST_VALUE(h.title) OVER (
-                      PARTITION BY ${partition}
-                      ORDER BY h.created_at ASC, h.thread_id ASC
-                    ) AS root_title,
-                    FIRST_VALUE(h.title_source) OVER (
-                      PARTITION BY ${partition}
-                      ORDER BY h.created_at ASC, h.thread_id ASC
-                    ) AS root_title_source,
-                    -- #4266: the earliest title in the conversation that
-                    -- names something, so a root row titled "Continue"
-                    -- (written before low-content prompts were skipped, or
-                    -- whose thread never said more) yields to a later
-                    -- Session's real title. Read time, so existing rows need
-                    -- no backfill.
-                    FIRST_VALUE(h.title) OVER meaningful AS meaningful_title,
-                    FIRST_VALUE(h.title_source) OVER meaningful
-                      AS meaningful_title_source
-             FROM orchestration_conversation_history h
-             JOIN orchestration_conversation_sessions cs
-               ON cs.session_id = h.thread_id
-             WHERE ${memberPredicates.join(' AND ')}
-             WINDOW meaningful AS (
-               PARTITION BY ${partition}
-               ORDER BY ${MEANINGFUL_TITLE_SQL_FUNCTION}(h.title) IS NULL,
-                        h.created_at ASC, h.thread_id ASC
-             )
-           )
-           SELECT thread_id, conversation_id,
-                  NULLIF(environment_id, '') AS environment_id,
-                  owner_user_id, tenant_id, agent_slug,
-                  CASE
-                    WHEN ${MEANINGFUL_TITLE_SQL_FUNCTION}(meaningful_title) IS NOT NULL
-                      THEN meaningful_title
-                    ELSE COALESCE(root_title, title)
-                  END AS title,
-                  CASE
-                    WHEN ${MEANINGFUL_TITLE_SQL_FUNCTION}(meaningful_title) IS NOT NULL
-                      THEN meaningful_title_source
-                    WHEN root_title IS NOT NULL THEN root_title_source
-                    ELSE title_source
-                  END AS title_source,
-                  message_count, conversation_created_at AS created_at,
-                  updated_at
-           FROM ranked
-           WHERE ${conversationPredicates.join(' AND ')}
-           ORDER BY updated_at DESC, thread_id DESC
-           LIMIT ?`,
-        )
-        .all(...values) as HistoryRow[];
-    };
-    const owners =
-      options.tenantId === undefined && !options.requireBound
-        ? [...new Set([options.ownerUserId, ...(options.ownerUserIds ?? [])])]
-        : [options.ownerUserId];
-    const rows = readRows(owners);
-    const hasMore = rows.length > options.limit;
-    const records = rows.slice(0, options.limit).map((row) => ({
-      threadId: row.thread_id,
-      conversationId: row.conversation_id,
-      ...(row.environment_id ? { environmentId: row.environment_id } : {}),
-      ...(row.owner_user_id ? { ownerUserId: row.owner_user_id } : {}),
-      ...(row.tenant_id ? { tenantId: row.tenant_id } : {}),
-      ...(row.agent_slug ? { agentSlug: row.agent_slug } : {}),
-      title: row.title ?? 'New chat',
-      ...(row.title !== null && conversationHistoryTitleSource(row.title_source)
-        ? { titleSource: conversationHistoryTitleSource(row.title_source) }
-        : {}),
-      messageCount: row.message_count,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    }));
-    const last = records.at(-1);
-    return {
-      records,
-      hasMore,
-      ...(hasMore && last
-        ? { nextCursor: { updatedAt: last.updatedAt, threadId: last.threadId } }
-        : {}),
-    };
+  private historyWorker(signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    if (this.isClosed) throw new Error('Session inventory reader closed');
+    if (this.databasePath === ':memory:' || this.db.isTransaction)
+      return undefined;
+    this.sessionInventory ??= new SessionInventoryReader(this.databasePath);
+    return this.sessionInventory;
   }
 
-  readConversationHistoryUpgrade(): ConversationHistoryUpgrade {
+  rankConversationHistory(query: HistoryQuery, signal?: AbortSignal) {
+    return (
+      this.historyWorker(signal)?.rankHistory(query, signal) ??
+      new WorkerProjectionReader(this.db).rankHistory(query)
+    );
+  }
+
+  conversationHistoryFacts(selection: HistorySelection, signal?: AbortSignal) {
+    return (
+      this.historyWorker(signal)?.historyFacts(selection, signal) ??
+      new WorkerProjectionReader(this.db).historyFacts(
+        selection,
+        this.retention,
+      )
+    );
+  }
+
+  historyCurrent(revision: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    if (this.isClosed) throw new Error('Session inventory reader closed');
+    return inventoryRevision(this.db) === revision;
+  }
+
+  // Only cold activity seeds outlive a page. A local append already seeded
+  // by the commit observer wins. A peer append needs a fresh durable seed.
+  staleHistorySeeds(
+    activity: ReadonlyMap<string, TurnActivitySeed>,
+    cold: readonly string[],
+  ) {
+    const marks = this.projectionHighWaters(cold);
+    return cold.filter(
+      (id) =>
+        !activity.has(id) ||
+        activity.get(id)?.head?.globalSequence !== marks.get(id),
+    );
+  }
+
+  assertConversationHistoryReady() {
     const upgrade = this.db
       .prepare(
         `SELECT status FROM orchestration_conversation_history_upgrade WHERE id = 1`,
       )
       .get() as { status: string } | undefined;
+    if (upgrade?.status !== 'complete') {
+      throw new Error('Conversation history upgrade is incomplete');
+    }
+  }
+
+  readConversationHistoryUpgrade(): ConversationHistoryUpgrade {
+    this.assertConversationHistoryReady();
     const quarantined = this.db
       .prepare(
         `SELECT COUNT(*) AS count FROM orchestration_conversation_history_quarantine`,
       )
       .get() as { count: number };
-    if (upgrade?.status !== 'complete') {
-      throw new Error('Conversation history upgrade is incomplete');
-    }
     return { status: 'complete', quarantinedCount: quarantined.count };
   }
 
@@ -12644,79 +12535,6 @@ export class EventStore extends SessionListingReader {
       if (eventCount > 0) counts.set(threadId, eventCount);
     }
     return counts;
-  }
-
-  /**
-   * The engines each conversation actually ran on: distinct providers of its
-   * execution sessions, in lineage order (#4266). A handoff to another engine
-   * is a lineage session too, so it appears once that session exists; a
-   * reserved handoff whose session never started ran nothing and is absent.
-   */
-  readConversationExecutionProviders(
-    conversationIds: readonly string[],
-  ): Map<string, string[]> {
-    const unique = [...new Set(conversationIds)];
-    const providers = new Map<string, string[]>();
-    for (const chunk of this.chunkArray(unique, EVENT_STORE_BATCH_CHUNK_SIZE)) {
-      const placeholders = chunk.map(() => '?').join(', ');
-      const rows = this.db
-        .prepare(
-          `SELECT m.conversation_id AS conversationId, s.provider AS provider,
-                  m.ordinal AS ordinal
-           FROM orchestration_conversation_sessions m
-           JOIN provider_session_state s ON s.thread_id = m.session_id
-           WHERE m.conversation_id IN (${placeholders})
-           ORDER BY conversationId, ordinal`,
-        )
-        .all(...chunk) as Array<{
-        conversationId: string;
-        provider: string;
-      }>;
-      for (const row of rows) {
-        const list = providers.get(row.conversationId) ?? [];
-        if (!list.includes(row.provider)) list.push(row.provider);
-        providers.set(row.conversationId, list);
-      }
-    }
-    return providers;
-  }
-
-  /** Latest adapter-accepted model across every child Session in a lineage. */
-  readLatestAcceptedConversationModel(input: {
-    conversationId: string;
-    environmentId?: string;
-  }): string | undefined {
-    const row = this.db
-      .prepare(
-        `WITH candidates(thread_id) AS (
-           SELECT session_id FROM orchestration_conversation_sessions
-           WHERE conversation_id = ?
-         )
-         SELECT json_extract(e.payload, '$.metadata.modelSelectionReceipt.appliedModel') AS model
-         FROM orchestration_events e INDEXED BY idx_events_accepted_model
-         WHERE e.thread_id IN (SELECT thread_id FROM candidates)
-           AND e.method IN ('session.started', 'session.configured', 'turn.started')
-           AND json_valid(e.payload)
-           AND json_type(e.payload, '$.metadata.modelSelectionReceipt.appliedModel') = 'text'
-           AND COALESCE((
-             SELECT json_extract(environment_event.payload, '$.metadata.environmentId')
-             FROM orchestration_events environment_event
-             WHERE environment_event.thread_id = e.thread_id
-               AND environment_event.method IN ('session.started', 'session.configured')
-               AND json_valid(environment_event.payload)
-               AND json_type(environment_event.payload, '$.metadata.environmentId') = 'text'
-             ORDER BY environment_event.sequence DESC
-             LIMIT 1
-           ), '') = ?
-         ORDER BY e.created_at DESC, e.global_sequence DESC
-         LIMIT 1`,
-      )
-      .get(input.conversationId, input.environmentId ?? '') as
-      | { model: string }
-      | undefined;
-    return typeof row?.model === 'string' && row.model.trim()
-      ? row.model.trim()
-      : undefined;
   }
 
   /**
@@ -13024,8 +12842,8 @@ export class EventStore extends SessionListingReader {
          ORDER BY created_at DESC, sequence DESC
          LIMIT ?`,
       )
-      .all(threadId, limit) as any[];
-    return rows.map((row: any) => this.mapEventRow(row));
+      .all(threadId, limit);
+    return rows.map((row) => this.mapEventRow(row));
   }
 
   /**
@@ -13223,7 +13041,7 @@ export class EventStore extends SessionListingReader {
           rangeStart,
           before,
           SESSION_EVENT_WINDOW_MAX_EVENTS,
-        ) as any[];
+        ) as Array<{ global_sequence: number }>;
       const events: PersistedRuntimeEvent[] = [];
       let bytes = 0;
       for (const row of this.mapTranscriptRows(
@@ -13278,7 +13096,7 @@ export class EventStore extends SessionListingReader {
             oldestTurned.turnId,
             rangeStart,
             oldestTurned.globalSequence,
-          ) as any;
+          ) as { global_sequence: number } | undefined;
         if (anchor) {
           const [event] = this.mapTranscriptRows([anchor]);
           events.push(snapshotEvent(event!));
@@ -13437,7 +13255,13 @@ export class EventStore extends SessionListingReader {
                   ? [threadId, ...selectedTurnIds, cursor?.eventSequence ?? 0]
                   : []),
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
-              ) as any[]);
+              ) as Array<{
+              id: string;
+              turn_id: string | null;
+              sequence: number;
+              method: string;
+              provider: string;
+            }>);
       const rawHasMore = rows.length > SESSION_EVENT_WINDOW_MAX_EVENTS;
       const boundedRows = rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS);
       const latestContext = new Map<string, string>();
@@ -13471,20 +13295,16 @@ export class EventStore extends SessionListingReader {
             : SNAPSHOT_EVENT_MAX_SERIALIZED_BYTES,
         ),
       );
+      const toolKey = ({ turnId, payload }: PersistedRuntimeEvent) => {
+        const callId = 'toolCallId' in payload ? payload.toolCallId : undefined;
+        return `${turnId ?? ''}:${callId ?? ''}`;
+      };
       const completed = new Set(
-        raw
-          .filter((item) => item.method === 'tool.completed')
-          .map(
-            (item) =>
-              `${item.turnId ?? ''}:${(item.payload as any).toolCallId ?? ''}`,
-          ),
+        raw.filter((item) => item.method === 'tool.completed').map(toolKey),
       );
       const retained = raw.filter(
         (item) =>
-          item.method !== 'tool.progress' ||
-          !completed.has(
-            `${item.turnId ?? ''}:${(item.payload as any).toolCallId ?? ''}`,
-          ),
+          item.method !== 'tool.progress' || !completed.has(toolKey(item)),
       );
       const events: PersistedRuntimeEvent[] = [];
       let serializedBytes = 0;
@@ -13652,7 +13472,7 @@ export class EventStore extends SessionListingReader {
       const rows =
         oldest === undefined
           ? []
-          : (this.db
+          : this.db
               .prepare(
                 `SELECT id, provider, thread_id, turn_id, method, payload, created_at, observed_at, sequence, global_sequence
                  FROM orchestration_events
@@ -13667,7 +13487,7 @@ export class EventStore extends SessionListingReader {
                 upperBound,
                 rangeCursor?.afterGlobalSequence ?? 0,
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
-              ) as any[]);
+              );
       const boundedRows = rows.slice(0, SESSION_EVENT_WINDOW_MAX_EVENTS);
       const events: PersistedRuntimeEvent[] = [];
       let serializedBytes = 0;
@@ -13945,6 +13765,10 @@ export class EventStore extends SessionListingReader {
       .digest('hex');
   }
 
+  sharedComputeGenerations() {
+    return new SharedComputeGenerations(this.db, () => this.eventStreamEpoch());
+  }
+
   /** Durable identity of this database, independent of its numeric cursor. */
   streamEpoch(): string {
     const row = this.db
@@ -14036,7 +13860,14 @@ export class EventStore extends SessionListingReader {
            ORDER BY e.global_sequence ASC LIMIT ?`,
           )
           .all(afterGlobalSequence, options.limit);
-    return (rows as any[]).map((row) => ({
+    return (
+      rows as Array<{
+        thread_id: string;
+        global_sequence: number;
+        payload_bytes: number;
+        provenance_bytes: number | null;
+      }>
+    ).map((row) => ({
       threadId: row.thread_id,
       globalSequence: row.global_sequence,
       // This is exactly JSON.stringify({ event, ...(provenance && { provenance }) })
@@ -14498,7 +14329,7 @@ export class EventStore extends SessionListingReader {
          FROM provider_session_state WHERE thread_id = ?`,
       )
       .get(threadId);
-    return row ? mapPersistedSessionRow(row as any) : undefined;
+    return row ? mapPersistedSessionRow(row) : undefined;
   }
 
   /**
@@ -15103,16 +14934,15 @@ export class EventStore extends SessionListingReader {
       createdAt: row.created_at,
     });
     const readAllLineage = (): ConversationSessionLineage[] =>
-      (
-        this.db
-          .prepare(
-            `SELECT conversation_id, session_id, ordinal,
+      this.db
+        .prepare(
+          `SELECT conversation_id, session_id, ordinal,
                     predecessor_session_id, created_at
              FROM orchestration_conversation_sessions
              ORDER BY conversation_id ASC, ordinal ASC, session_id ASC`,
-          )
-          .all() as any[]
-      ).map(read);
+        )
+        .all()
+        .map(read);
     const validateLineageStructure = (
       lineages: readonly ConversationSessionLineage[],
     ): void => {
@@ -15371,15 +15201,14 @@ export class EventStore extends SessionListingReader {
           }
         },
         list: (conversationId) =>
-          (
-            this.db
-              .prepare(
-                `SELECT conversation_id, session_id, ordinal, predecessor_session_id, created_at
+          this.db
+            .prepare(
+              `SELECT conversation_id, session_id, ordinal, predecessor_session_id, created_at
                  FROM orchestration_conversation_sessions
                  WHERE conversation_id = ? ORDER BY ordinal ASC`,
-              )
-              .all(conversationId) as any[]
-          ).map(read),
+            )
+            .all(conversationId)
+            .map(read),
         findBySession: (sessionId) => {
           const row = selectBySession.get(sessionId);
           return row ? read(row) : undefined;
@@ -15563,7 +15392,7 @@ export class EventStore extends SessionListingReader {
     return createConversationHandoffModule({
       persistence: {
         listByConversation: (conversationId) =>
-          (byConversation.all(conversationId) as any[]).map(read),
+          byConversation.all(conversationId).map(read),
         reserve: (input, staged) => {
           const inbox =
             staged &&
@@ -15866,7 +15695,7 @@ export class EventStore extends SessionListingReader {
           return row ? read(row) : undefined;
         },
         listForConversation: (conversationId) =>
-          (byConversation.all(conversationId) as any[]).map(read),
+          byConversation.all(conversationId).map(read),
         update: (id, from, status, at, startCommandId) => {
           const allowed = from.map(() => '?').join(',');
           const result = this.db
@@ -16494,7 +16323,7 @@ export class EventStore extends SessionListingReader {
     );
   }
 
-  private resolveOwnedActivities(owned: ListingFacts['owned']) {
+  resolveOwnedActivities(owned: ListingFacts['owned']) {
     if (!owned.bindingDependent.size) return owned.result;
     const result = new Map(owned.result);
     for (const [root, children] of owned.bindingDependent) {
@@ -18045,7 +17874,11 @@ export class EventStore extends SessionListingReader {
         .get(conversationId, threadId)
     )
       return true;
-    if (this.readProjectTaskRoomExecutionBinding(threadId)) return true;
+    if (
+      this.readProjectTaskRoomExecutionBinding(threadId) ||
+      isSharedTaskRoomSession(this.db, threadId)
+    )
+      return true;
     if (this.listOpenRequestIdsByThreads([threadId]).get(threadId)?.length)
       return true;
     if (
@@ -19566,13 +19399,11 @@ export class EventStore extends SessionListingReader {
   }
 
   private nextSequence(threadId: string): number {
-    const row = this.db
-      .prepare(
-        `SELECT COALESCE(MAX(sequence), 0) AS max_sequence
+    const row = this.readStatement(
+      `SELECT COALESCE(MAX(sequence), 0) AS max_sequence
          FROM orchestration_events
          WHERE thread_id = ?`,
-      )
-      .get(threadId) as { max_sequence: number };
+    ).get(threadId) as { max_sequence: number };
     return row.max_sequence + 1;
   }
 
@@ -19583,12 +19414,10 @@ export class EventStore extends SessionListingReader {
    * insert or rollback leaves it unchanged.
    */
   private nextGlobalSequence(): number {
-    const row = this.db
-      .prepare(
-        `SELECT high_water AS max_sequence
+    const row = this.readStatement(
+      `SELECT high_water AS max_sequence
          FROM orchestration_stream_identity WHERE singleton = 1`,
-      )
-      .get() as { max_sequence: number };
+    ).get() as { max_sequence: number };
     return row.max_sequence + 1;
   }
 }

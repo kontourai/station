@@ -1,0 +1,13 @@
+{
+  "revision": "a0e8dfc17489ccb845ea291c500a9ab30f8f7375",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the device listing and feature preview controls. The setup disclosure now owns the origin and preview checks and loads its form on the first expansion. The device list, access requirements, per-Station pairing and revocation rules are unchanged.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the device listing and feature preview controls. The setup disclosure now owns the origin and preview checks and loads its form on the first expansion. The device list, access requirements, per-Station pairing and revocation rules are unchanged.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked pairing and multi-Station arguments against the CLI guide and settings preview. The form receives the validated origin from Devices, keeps its draft across collapse and uses the same read-only defaults and control opt-in. The mounted test exercises the deferred form, a rejected name, HTTPS profiles and preview withdrawal.","inputs":["src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked pairing and multi-Station arguments against the CLI guide and settings preview. The form receives the validated origin from Devices, keeps its draft across collapse and uses the same read-only defaults and control opt-in. The mounted test exercises the deferred form, a rejected name, HTTPS profiles and preview withdrawal.","inputs":["src-ui/src/views/station/ConversationMcpSetup.tsx"]}
+  ]
+}

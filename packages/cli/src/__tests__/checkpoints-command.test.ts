@@ -14,7 +14,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { hash, randomUUID } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -54,7 +54,10 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 /** A station home with one captured checkpoint whose object really exists. */
-function fixture(): { home: string; repo: string } {
+function fixture(threadId = 'thread-1'): { home: string; repo: string } {
+  const segment = threadId.includes(':')
+    ? `+${hash('sha256', threadId)}`
+    : threadId;
   const root = mkdtempSync(join(tmpdir(), 'station-cp-cli-'));
   scratch.push(root);
   const repo = join(root, 'repo');
@@ -79,24 +82,24 @@ function fixture(): { home: string; repo: string } {
     repo,
     'update-ref',
     '--create-reflog',
-    'STATION_CHECKPOINTS/thread-1/cp-1',
+    `STATION_CHECKPOINTS/${segment}/cp-1`,
     commit,
   );
 
   const home = join(root, 'home');
   mkdirSync(join(home, 'turn-checkpoints'), { recursive: true });
   writeFileSync(
-    join(home, 'turn-checkpoints', 'thread-1.json'),
+    join(home, 'turn-checkpoints', `${segment}.json`),
     // Shape taken from what the store actually writes (version + keyed
     // `turns` object), not from what the record type suggests — an index
     // whose shape the real writer never produces would make this test
     // green against a command that cannot read production data.
     JSON.stringify({
       version: 1,
-      threadId: 'thread-1',
+      threadId,
       turns: {
         'turn-1': {
-          threadId: 'thread-1',
+          threadId,
           turnId: 'turn-1',
           baseline: {
             status: 'captured',
@@ -143,6 +146,29 @@ describe('station checkpoints (real git, default runner)', () => {
     expect(output).toContain('thread-1');
     expect(output).toMatch(/checkpoint\(s\)/);
   }, 30_000);
+
+  it('reports and prunes encoded Session refs by the original chat id', async () => {
+    const id = 'agent:1794521333066';
+    const { home, repo } = fixture(id);
+    const segment = `+${hash('sha256', id)}`;
+    const lines: string[] = [];
+    const deps = {
+      env: { ...process.env, STATION_HOME: home },
+      stdout: (line: string) => lines.push(line),
+      stderr: (line: string) => lines.push(line),
+    };
+    await runCheckpointsCommand(['status'], deps);
+    expect(lines.join('\n')).toContain(id);
+    expect(lines.join('\n')).toContain('1 checkpoint(s)');
+    await runCheckpointsCommand(['prune', `--thread=${id}`], deps);
+    expect(lines.join('\n')).toContain('removed 1 checkpoint ref');
+    expect(existsSync(join(home, 'turn-checkpoints', `${segment}.json`))).toBe(
+      false,
+    );
+    expect(existsSync(join(repo, '.git', 'STATION_CHECKPOINTS', segment))).toBe(
+      false,
+    );
+  });
 
   it('refuses a --thread value that escapes the home directory', async () => {
     const { home } = fixture();

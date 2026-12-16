@@ -1,3 +1,5 @@
+import { openConnectionsModal } from './connectionModalEvents';
+
 export type TrayNavigationDestination =
   | 'connections'
   | 'stationOverview'
@@ -64,6 +66,10 @@ export function subscribeToTrayNavigation(
   void nativePromise
     .then((native) =>
       native.subscribeToTrayNavigation(({ destination }) => {
+        if (destination === 'desktopSetup') {
+          if (!disposed) openConnectionsModal({ mode: 'desktop-setup' });
+          return;
+        }
         if (destination === 'pairedDevices') {
           if (!disposed) openPairedDevices?.();
           return;

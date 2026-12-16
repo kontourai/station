@@ -45,6 +45,7 @@ import {
 import {
   readPnpmLockfileImporters,
   readPnpmWorkspace,
+  rootLifecycleDrift,
 } from './lib/pnpm-lockfile.mjs';
 import { assertWorkspaceDependencySatisfaction } from './lib/workspace-dependency-satisfaction.mjs';
 
@@ -90,6 +91,7 @@ function warnAboutExpiringApprovals(allowlist) {
 export function check({
   cwd = root,
   bootstrap = false,
+  frozen = false,
   allowlist = undefined,
 } = {}) {
   allowlist ??= loadPolicy();
@@ -107,6 +109,14 @@ export function check({
         nodes: readLifecycleLocks(cwd),
         importers: readLifecycleImporters(cwd),
       });
+  if (bootstrap && frozen && !findings.length) {
+    findings.push(
+      ...rootLifecycleDrift(
+        readFileSync(resolve(cwd, 'pnpm-lock.yaml'), 'utf8'),
+        allowlist.entries,
+      ),
+    );
+  }
   if (!bootstrap && existsSync(resolve(cwd, 'pnpm-lock.yaml'))) {
     const workspace = readPnpmWorkspace(cwd);
     if (
@@ -843,7 +853,11 @@ export async function install(
     // canonical driver above stays the launched executable.
     ...(invocation.argv0 !== undefined ? { argv0: invocation.argv0 } : {}),
   };
-  const allowlist = execution.check({ cwd: execution.root, bootstrap: true });
+  const allowlist = execution.check({
+    cwd: execution.root,
+    bootstrap: true,
+    frozen: !developer,
+  });
   const verified = await withDependencyInstallGuard({
     root: execution.root,
     clean: false,

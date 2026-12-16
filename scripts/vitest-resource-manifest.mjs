@@ -1139,6 +1139,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #1120: spawns the backlog gate without GITHUB_REPOSITORY to prove its
   // refusal path exits non-zero and names the remedy.
   'scripts/__tests__/backlog-priority-policy.test.ts',
+  // Desktop host installer extracts a real archive and runs its version command.
+  'scripts/__tests__/desktop-host-installer.test.ts',
   'scripts/__tests__/install-script.test.ts',
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
@@ -1850,6 +1852,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium to lay out a pane route's top-bar crumb at desktop and
   // phone width against the real cascade.
   'src-ui/src/components/header/__tests__/HeaderPaneCrumb.browser.test.tsx',
+  // Desktop setup uses Chromium to exercise native command replies and focus.
+  'src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx',
   'src-ui/src/__tests__/ImportedConversationPane.test.tsx',
   // station#4474 H1 (review round): same shape again — launches a real
   // Chromium via `@playwright/test` to measure real cascade-resolved

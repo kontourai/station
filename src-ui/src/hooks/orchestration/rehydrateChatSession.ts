@@ -133,7 +133,7 @@ export async function rehydrateChatSession(
     conversationUpdatedAt,
   );
   const latestPlanArtifact =
-    deriveLatestPlanArtifactFromMessages(normalizedMessages as any) ??
+    deriveLatestPlanArtifactFromMessages(normalizedMessages) ??
     activeChatsStore.getSnapshot()[sessionId]?.planArtifact ??
     chat.planArtifact ??
     null;

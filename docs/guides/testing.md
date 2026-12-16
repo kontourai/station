@@ -485,7 +485,8 @@ publication fails; no source job or candidate is rerun by this handling.
 
 `Repo: Superseded PR checks` runs when `PR: CI` is requested and when a
 same-repository main-target PR closes merged. The merged-close path retires
-qualified optional delivery as described below. On a new CI request, it reads the
+qualified optional delivery as described below. It accepts the queue-only
+`Cold Home first paint` job on a PR only when GitHub reports it skipped. On a new CI request, it reads the
 current same-repository PR head and cancels queued, pending or running checks for older
 heads in CI, iOS, Windows, security, Gallery and Docs kit workflows. Each
 cancellation rechecks the PR head and run attempt. The PR-head path never cancels
@@ -561,9 +562,35 @@ which read a successful push run for the exact main SHA, keep working.
 `PR: Docs kit` has no push trigger: its merge-group run is a superset of a
 push run and nothing consumes a main-push result; the next merge-group run
 checks the whole corpus, including any commit that reached main outside the
-queue. `PR: Secret scan` keeps its push trigger: it has no merge-group run,
-it is the only scan of main's own history (including bot ledger commits that
-bypass the queue), and `Main: Health` tracks its main-push result.
+queue. `PR: Secret scan` scans the history reachable from the PR merge ref
+and again from the merge queue candidate. Its main-push scan also covers
+bot ledger commits that bypass the queue. `Main: Health` tracks that result.
+
+### Verify and recover the secret scan
+
+Before requiring `Secret Scan / gitleaks` on main or changing the scanner,
+run **Tool: Secret scan controls** from Actions on the reviewed revision.
+It uses a temporary Git repository and Station's scanner configuration.
+The clean history must pass. The second scan must find the deleted synthetic
+sample in its original commit and redact it. Neither a scanner error nor a
+missing finding passes. The diagnostic has its own job name and cannot
+satisfy the production check. When updating the shared workflow pin, match
+its Gitleaks release and verify the Linux archive digest in the diagnostic.
+
+Check the production job on both the PR and the queue candidate, including
+docs-only changes. Confirm that it scanned the intended history. A missing
+job can indicate a trigger, concurrency or reusable workflow problem.
+Inspect the event, ref and job annotations before retrying. For runner or
+download failures, retry only the affected run after resolving the cause.
+If the queue dropped the PR, confirm the head and checks before requeuing.
+
+Treat a possible credential as private. Follow the [security policy](../../SECURITY.md),
+revoke or rotate exposed credentials and remove them from the affected
+history. A later deletion leaves the original commit in scope. Never paste
+a finding into a PR or relax the allowlist to unblock a merge. Keep push
+protection enabled. If a required check stops reporting, restore the
+reviewed workflow and job name, then verify both events before resuming
+normal admission.
 
 ### Scheduled workflow failures
 
@@ -623,8 +650,12 @@ an unrelated edit to the file does not postpone detection. GitHub fires
 this repository's schedules late and sparsely (largest gaps measured
 2026-10-17..11-16: 10.8 h for hourly crons, 15.8 h for six-hourly, 28.6 h for
 daily, 170 h for weekly), so the tolerance is 20 h, 20 h, 48 h and 14 days.
-Only a successful run triggered by its `schedule` closes a tracker that check opened. The
-check runs only when Main: Health runs, that is when some watched workflow
+Only a successful scheduled run can close a tracker opened for a missed
+schedule. For the [dependency audit](dependency-security.md), the overdue
+notice preserves the last failure. The recovery check verifies that the audit
+step itself succeeded and applies the usual one-day hold after a failure.
+
+The check runs only when Main: Health runs, that is when some watched workflow
 completes on `main`. Hourly `Nightly` and `Repo: Starved PR report` and every
 main push's secret scan normally trigger it many times a day; on a day when
 no watched workflow completes on `main` at all, nothing checks, and the next
@@ -687,7 +718,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`interactive-workspace-performance.yml`](../../.github/workflows/interactive-workspace-performance.yml) | Interactive Workspace Performance | **Tool: Interactive workspace performance** | manual dispatch. |
 | [`internal-testflight.yml`](../../.github/workflows/internal-testflight.yml) | Internal iOS TestFlight cohort | **Release: Internal TestFlight cohort** | manual dispatch. |
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
-| [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | issue events: opened, reopened, labeled; new comments on issues (pull-request comments skip at job level). |
+| [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
@@ -711,7 +742,8 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by tagged staging, protected release publication, manual npm publication and Stable TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
-| [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events; main pushes; manual dispatch. |
+| [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
+| [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
 | [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events (dependency review; CodeQL only when the PR changes `.github/`, otherwise reported skipped); merge queue; UTC schedule: `11 9 * * *`; manual dispatch. |
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
@@ -1140,7 +1172,7 @@ by the `PR source admission` job (`scripts/pr-source-admission.mjs`) before the
 plan, shards and statics run, because it cannot merge and that work would be
 discarded. Only the job's explicit `admitted=false` output defers: mergeability
 still being computed, an API failure or the job failing to start admit the run.
-A deferred run fails `fast-checks` with the annotation naming the conflict. The
+A conflict fails `fast-checks` with an annotation naming the conflict. The
 pre-push hook warns about the same conflict before the push, against the
 `origin/main` the checkout last fetched (`scripts/prepush-main-conflict.mjs`);
 that `main` may be stale, so the warning never refuses a push. Merge `main`
@@ -1149,19 +1181,28 @@ the conflict without a head change, use "Re-run failed jobs" on the run: the
 source-policy publisher reads each run's newest attempt, so the rerun supersedes
 the deferred verdict. Merge-queue, dispatch and push runs never evaluate it.
 
+For same-repository Dependabot PRs, source admission also reads the lockfile
+and lifecycle approvals at the event's head SHA. A confirmed root version
+mismatch fails admission before the plan, shards and statics. Review the
+[dependency change](dependency-security.md#lifecycle-scripts-are-reviewed-capabilities)
+and push the correction. If the files are unavailable, normal checks run.
+Independent workflows can still start and enforce the frozen install checks.
+
 #### Heavy checks when armed
 
 The repository variable `STATION_PR_HEAVY_CHECKS` chooses when a
-same-repository pull request runs the heavy part of `PR: CI`: the
-affected-test shards, the critical browser journeys, the `UI entry bundle
-delta` report and delivery validation. Unset or `every-push`, every push runs
-them, as before the switch existed. `when-armed` runs only the cheap part on an
-unarmed push (the plan, the `ci:fast` statics, which include lint, every
-typecheck lane and the `git diff --check` whitespace gate, and `Repository
-source scans`, which nothing else runs before landing) and the heavy part once
-the pull request is armed for auto-merge. The merge queue runs the journeys
-again in its statics; delivery validation runs only on pull requests and in
-scheduled main qualification. Merge
+same-repository pull request runs the heavy part of `PR: CI`. With the
+variable unset or set to `every-push`, every push runs the full checks.
+With `when-armed`, an unarmed push plans the tests and runs `Repository
+source scans`. The aggregate records the deferral and source verification
+stays pending. Arming runs the affected-test shards, static checks (including
+lint, typechecks and `git diff --check`), critical browser journeys, UI bundle
+report and delivery validation. The pinned actionlint download waits for
+the jobs that use it. This avoids reserving a static check slot twice when
+a contributor opens and then arms the same revision.
+
+The merge queue runs the journeys again in its static checks. Delivery
+validation runs only on pull requests and in scheduled main qualification. Merge
 groups, pushes to `main`, manual dispatches and fork pull requests always run
 everything. The `PR source admission` job decides with
 [`pr-heavy-checks-decision.mjs`](../../scripts/pr-heavy-checks-decision.mjs)
@@ -1188,20 +1229,30 @@ run's earlier decision. To roll back, set the variable to `every-push` or
 delete it; a head left pending by a cheap-only run needs one push or **Re-run
 all jobs**.
 
-The saving for `PR: CI` alone is modest: on the 2026-11-09 to 11-16 runs,
-roughly 350–480 runner-minutes a day (about 3,330 a week: 11,871 heavy minutes
+Ready same-repository PRs also defer Gallery capture, Windows and native iOS
+work under `when-armed`. An armed push, arming event, `full-checks` on the
+event or an explicit platform rerun admits them. Arming refreshes these
+workflows even under `every-push`. To request early platform feedback after
+adding the label, push or rerun each workflow as well as `PR: CI`. The
+automation app's release PR retains its exception. The merge queue still
+runs the Windows floor and classifies native iOS inputs on every candidate.
+
+With deferral enabled, source approval also requires the latest Windows
+and iOS evidence for the same PR head on a compatible base. A skipped iOS
+build needs a successful base-controlled classification explicitly confirming
+no native inputs. Platform completions can wake the publisher if CI finishes
+first. It reads both platforms again before publishing. A verified head
+from before rollout keeps its prior approval until a new admission runs.
+
+Before statics also moved to arming, the 2026-11-09 to 11-16 sample
+put the estimated saving for `PR: CI` alone at roughly 350–480 runner-minutes a day (about 3,330 a week: 11,871 heavy minutes
 before arming, less a full run for each first arm and a cheap run for each
-re-arm), about 1.6% of daily runner time. The switch is meant to be turned on
-together with the Gallery, iOS and Windows adoptions of the same decision.
-Before turning it on, with it still off: arm one pull request and confirm a
+re-arm), about 1.6% of daily runner time. Before enabling deferral, with the switch still off, arm one pull request and confirm a
 `PR armed` run appears (GitHub delivered the event), then push to that armed
 pull request and confirm its `Decide whether the heavy checks run` step prints
 `pull_request.auto_merge populated`. Under `when-armed` an arming run's step
 prints which path it took: `head already verified: cheap`, `not verified:
-heavy` or `status unreadable: heavy`. A workflow whose own required check would skip before arming
-cannot adopt the switch by itself: a `skipped` required check passes, so the
-source policy must also hold the head until that check has run (see the
-decision script's header).
+heavy` or `status unreadable: heavy`.
 
 The browser step also defers PRs confined to docs, changesets and UI or
 shared test sources. Its base-controlled classifier defaults to running.
@@ -1659,7 +1710,7 @@ Full Windows Vitest parity
 remains failing closed under issue #1420; do not add exclusions or
 `continue-on-error` to relabel that gap green.
 
-Every synthesized merge-queue candidate runs that bounded floor. On ready
+Every synthesized merge-queue candidate runs that bounded floor. On admitted ready
 PRs, the base classifier can defer the duplicate Windows work for changes
 confined to docs, changesets and TypeScript or CSS in UI components, views
 and UI tests. This requires both a negative Windows classification and a
@@ -2025,7 +2076,11 @@ resolve at the caller's workflow commit, while `inputs.source_sha` continues to
 select only the application source being qualified.
 
 `.github/workflows/gallery-pr-check.yml` runs the same capture and exact diff
-on ready (non-draft) pull requests, in the same container (#2428, #3342). It
+on admitted ready pull requests, in the same container (#2428, #3342).
+Four FIFO groups, assigned by PR number modulo four, limit PR captures
+to four runners. Another PR in that group waits. Newer events on the same
+PR still supersede obsolete work. An explicit rerun captures all screens.
+Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
 stale merge base, and `refs/pull/N/merge` moves after the event), so a PR that
@@ -2120,7 +2175,7 @@ The baseline writer refuses a capture whose screen name is
 not a slug or whose file resolves outside the gallery directory, because for a
 fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
-of screens loading the changed UI components and styles using the
+of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
 the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
 selection, a failed selector and the `full-checks` label use all screens.
@@ -2165,8 +2220,8 @@ Two consequences worth stating plainly:
 #### Combined-preview journey
 
 The [weekly workflow](../../.github/workflows/daily-driver.yml) runs the
-[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and touch-enabled
-WebKit. After dependency setup and the Connect and SDK builds, run both
+[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and WebKit, with
+touch enabled for the WebKit phone cases. After dependency setup and the Connect and SDK builds, run both
 locally or select one with `-- --browser=webkit` or `-- --browser=chromium`.
 
 ```bash
@@ -2186,11 +2241,21 @@ To repeat the default text size check and the combined preview journey, run
 `npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
 
 The product runner gives these specs exclusive use of a temporary Station.
-The first case checks phone settings with defaults. The second reads the
-current preview catalog, enables every offered switch, checks the server
-and UI, and turns on the device previews under Developer tools. After reload it visits each registered route, opens a skill by touch and
-keyboard, searches for Text size, changes it, reloads and resets it. The test restores Station switches in cleanup. Device settings
-stay in the temporary browser context.
+With defaults, the phone check selects 125% text at 320px. It measures
+the four sizes in Settings and all five groups of choices in Appearance
+against the row edges and the 44px touch minimum. The combined case
+enables every offered Station preview and checks the server and UI. It
+looks up each experimental device switch by its registry label and checks
+it again after reload. It visits each registered route, opens a skill by
+touch and keyboard, changes Text size, reloads and resets it. Cleanup
+restores the Station switches. Device settings stay in the temporary browser.
+
+Run the Settings spec with `--grep='desktop sign-in'` to check the other
+entry point. A fresh desktop browser exchanges a one-time sign-in token,
+opens four Settings destinations by command, changes Text size with the
+keyboard and restores cookies and local storage in a fresh desktop context.
+A direct link must focus the saved choice. This skips the old worker cache.
+The phone case separately reloads in place.
 
 For a new feature, exercise its own entry, failure, retry, save and return
 in both configurations. A green Settings check only covers that journey.
@@ -3131,9 +3196,9 @@ artifact of the run when `artifact-ids` is empty. `fast-checks-shard`,
 succeeded, download that exact ID into a fresh `$RUNNER_TEMP` path, require a
 regular file that is not a symbolic link, verify the SHA-256 again and only
 then extract it with `tar` into a new directory. If the producer fails, its
-consumers are skipped. On events admitted to `fast-checks`, the required
-aggregate fails when those required jobs skip; no consumer falls back to
-fetching the archive itself. `scripts/actionlint-gate.mjs` pins the producer
+consumers are skipped. On full runs, the aggregate fails if a required
+consumer skips. When an unarmed push defers both shards and statics, the
+producer skips too. No consumer falls back to fetching the archive itself. `scripts/actionlint-gate.mjs` pins the producer
 job by digest and admits exactly one reviewed download step in the statics and
 fork jobs.
 
@@ -3892,9 +3957,9 @@ files the adaptive range of 5 to 16 slices applies. It was 40
 until hosted runs showed medium plans over-split: a 145-file plan used four
 runners for two to three minutes of tests each behind ~two minutes of setup. With
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
-runner. The aggregate independently validates that the exact-head plan is empty
-and requires successful plan/statics jobs; it does not fabricate an execution
-receipt. Without that compatibility opt-in, empty plans retain the old shard path. The planner knows
+runner. On full runs the aggregate independently validates that the exact-head
+plan is empty and requires successful plan and statics jobs. It never
+fabricates an execution receipt. Without that compatibility opt-in, empty plans retain the old shard path. The planner knows
 file count, not test duration; the repository keeps no per-file durations.
 This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
@@ -3939,12 +4004,17 @@ receipt); `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
 entry CSS budget, enforced by the fresh browser startup build. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures
-pre-paint JavaScript on the exact merge-group pair. `fast-checks` requires successful plan/statics jobs.
+pre-paint JavaScript on the exact merge-group pair. On full runs,
+`fast-checks` requires successful plan and statics jobs. A
+[deferred run](#heavy-checks-when-armed) requires a successful plan and
+skipped statics and shards. It supplies no execution proof.
 The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,
 duplicate, unexpected, or outside-checkout identities cause a parser error even
-when aggregate test counts pass. An unexpected skip, cancellation, missing
+when aggregate test counts pass. If a planned group runs zero tests, including
+when every test is skipped or marked todo, the shard fails and records the
+group and reason in its receipt. An unexpected skip, cancellation, missing
 receipt, or receipt for another plan or head fails the check. A deferred
 selection (the selector's exit 3) is reported and passes only when its executed
 mapped tests pass; a real assertion or infrastructure failure is not converted
@@ -3954,8 +4024,9 @@ claiming that the PR completed global verification.
 Local `npm run ci:fast` and fork-smoke still run the whole lane unsharded.
 Transitionally, a pull request branched before the sharded lane (no
 `scripts/fast-checks-shard.mjs`) runs its whole unsharded `ci:fast` in
-`fast-checks-plan` instead, its shards skip, and `fast-checks` requires that
-job and `fast-checks-statics`; its statics therefore run twice. That path is
+`fast-checks-plan` instead, its shards skip, and on full runs
+`fast-checks` requires that job and `fast-checks-statics`. Legacy candidates
+therefore run statics twice on full runs and once on deferred runs. That path is
 removed once open pull requests have merged `main`.
 
 The `fast-checks` check, reconciled by the required `Source verification

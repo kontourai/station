@@ -159,3 +159,29 @@ described in `interactive-workspace-performance.md`; an absent target or bridge
 is `NOT_VERIFIED`, never a substitute PASS.
 
 The [revision evidence composition suite](../../src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts) and composed Task Review routes own exact plan-reference freezing. Saving alone no longer publishes an immutable revision link; the [freeze policy](../decisions/revision-evidence-freeze-policy.md) separates those outcomes.
+
+## Shared agent extension
+
+Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
+To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
+set it to an exact installed local Ollama tag for the guest suite. Use an
+isolated Station, approved compute and synthetic content. The operator API sets
+the provider, preview and roles. The operator creates the Agent in Project
+settings and checks the saved audience, connection and model. The helper
+enables **Task review** after checking its disabled state. The admin role
+also grants broader Project administration. Use disposable local accounts.
+The Playwright attachment `handoff-metrics` reports elapsed milliseconds
+and the number of decisions. Set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR`
+to an empty private directory to retain `handoff-metrics.json` and screenshots
+after the runner cleans up. Keep account and invitation details private.
+
+| Step | Required observation |
+| --- | --- |
+| Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
+| Contributor and Project admin | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
+| Operator and requester away | With both pages unloaded, the admin requests the revision. The host refuses acceptance of the old answer. Review at 390 and 1440 pixels in both themes. Enter accepts the exact second answer. A repeated submission returns the same decision. |
+| Requester returns | Open the accepted answer from the shared Task. Check its exact text, publication and approver. A demoted admin loses the visible decision and can no longer read or replay it. |
+| Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
+
+Report the model, host, actual browser locations, assistance, revision and
+outcome. This extension cannot establish unassisted setup or two human users.

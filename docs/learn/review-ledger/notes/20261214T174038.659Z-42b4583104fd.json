@@ -1,0 +1,13 @@
+{
+  "revision": "2abbdbe2c524fe71315ee275b816d949f97561e5",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the new Settings rows against the default-off registry entries, lifecycle criteria, platform availability, local data retention and separation from the shared Browser.","inputs":["docs/user/settings.md","config/feature-previews/native-attention-badge.json","config/feature-previews/linux-tray-actions.json","config/feature-previews/native-project-browser.json"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked that the additional isolated Project window exercise is opt-in. Both default real-shell proofs, startup readiness and the manual recovery lanes retain their existing invocation and order.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked that the additional isolated Project window exercise is opt-in. Both default real-shell proofs, startup readiness and the manual recovery lanes retain their existing invocation and order.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked that the additional isolated Project window exercise is opt-in. Both default real-shell proofs, startup readiness and the manual recovery lanes retain their existing invocation and order.","inputs":["scripts/run-tauri-shell-e2e.mjs"]}
+  ]
+}

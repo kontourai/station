@@ -201,6 +201,9 @@ function EmptyTranscriptStatus({
   );
 }
 
+const loadLiveChatPort = () => import('../visual-assistance/LiveChatPort');
+const loadVisualAssistance = () =>
+  import('../visual-assistance/VisualAssistance');
 // The context meter stays live. Load the panel and its queries together on demand.
 const loadConversationStats = () =>
   import('../conversation-stats/ConversationStats').then(
@@ -263,6 +266,8 @@ const loadSourceQuoteDrafts = () =>
   import('../chat/SourceQuoteDrafts').then((module) => ({
     default: module.SourceQuoteDrafts,
   }));
+
+const loadChatVoiceCall = () => import('../voice/ChatVoiceCall');
 
 // #90 D9: a live Browser session an agent in this conversation drives
 // floats over the transcript. Its own chunk, loaded only for a Project chat.
@@ -804,6 +809,7 @@ function LiveConversationBody({
   );
 
   const { settings } = useFeatureSettings();
+  const [callActive, setCallActive] = useState(false);
   const stt = useSTT();
   const stopStartingDictation = useEffectEvent(() => {
     if (stt.state === 'listening' || stt.state === 'transcribing')
@@ -812,7 +818,7 @@ function LiveConversationBody({
   useEffect(() => {
     if (sendQueuedForUploads === 'start') stopStartingDictation();
   }, [sendQueuedForUploads]);
-  const tts = useTTS();
+  const tts = useTTS(activeSession.agentSlug);
   const { getComposedContext } = useMessageContextContext();
   // A reopened conversation retains the admission decision that opened this
   // tab. Provider/model availability today cannot convert a recovery view
@@ -862,6 +868,27 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
+  const [visualTarget, setVisualTarget] = useState<string>();
+  const visualScope =
+    visibilityFlags.has('visual-assistance') &&
+    callerMayContinue &&
+    !connectionRecord?.readOnly &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host') &&
+    !recoveryOpen &&
+    !resolvingOpen &&
+    mentionRequestScope;
+  const visualKey =
+    visualScope && !busyOpen
+      ? JSON.stringify([
+          visualScope.authorityKey,
+          activeSession.id,
+          activeSession.conversationId,
+        ])
+      : undefined;
+  useEffect(() => {
+    if (visualTarget && visualTarget !== visualKey) setVisualTarget(undefined);
+  }, [visualKey, visualTarget]);
   const callerMayStartChat = callerAccess?.startChat !== false;
   const onNewChat = callerMayStartChat ? onNewChatProp : undefined;
   const windowRequests = useMemo(
@@ -1457,7 +1484,7 @@ function LiveConversationBody({
     const wasStreaming = prevStatusRef.current;
     prevStatusRef.current = isExecutionActive;
     if (!wasStreaming || isExecutionActive) return;
-    if (!settings.ttsReadbackEnabled) return;
+    if (callActive || !settings.ttsReadbackEnabled) return;
     const lastMsg = [...activeSession.messages]
       .reverse()
       .find((m) => m.role === 'assistant');
@@ -1473,6 +1500,7 @@ function LiveConversationBody({
   }, [
     isExecutionActive,
     activeSession.messages,
+    callActive,
     settings.ttsReadbackEnabled,
     tts.speak,
   ]);
@@ -2934,6 +2962,60 @@ function LiveConversationBody({
         session={activeSession}
         summary={activeOrchestrationSession}
       />
+      {visualScope &&
+        activeSession.conversationId &&
+        chatInput.canSendLiveImages &&
+        agent && (
+          <LazyBoundary
+            key={JSON.stringify([
+              visualScope.authorityKey,
+              activeSession.id,
+              activeSession.conversationId,
+              agent.slug,
+              chatInput.currentModel,
+            ])}
+            load={loadLiveChatPort}
+            pending={null}
+            componentProps={{
+              scope: visualScope,
+              sessionId: activeSession.id,
+              conversationId: activeSession.conversationId,
+              agent: agent.name,
+              agentSlug: agent.slug,
+              messages: currentTranscriptMessages,
+              busy: isExecutionActive || turnInFlight,
+              blocked: Boolean(
+                busyOpen ||
+                  chatInput.sendBlockedReason ||
+                  chatInput.input ||
+                  chatInput.quotes.length ||
+                  chatInput.attachments.length ||
+                  chatInput.attachmentStages.length ||
+                  queueEditing ||
+                  stagedAgentChange ||
+                  workspaceRefused ||
+                  unavailableWorktreeNotice ||
+                  sendQueuedForUploads ||
+                  activeSession.pendingApprovals?.length ||
+                  activeSession.skillExperienceDraft,
+              ),
+              send: chatInput.handleSend,
+              getComposedContext,
+            }}
+          />
+        )}
+      {visualKey && visualTarget === visualKey && (
+        <LazyBoundary
+          key={visualKey}
+          load={loadVisualAssistance}
+          pending={null}
+          componentProps={{
+            apiBase,
+            sessionId: activeSession.id,
+            onClose: () => setVisualTarget(undefined),
+          }}
+        />
+      )}
       {/* Commands an agent asked to run here, each waiting for its own Run. */}
       {activeSession.conversationId &&
       !activeSession.replay &&
@@ -3532,7 +3614,12 @@ function LiveConversationBody({
             secondaryActions={
               recoveryOpen || resolvingOpen || busyOpen
                 ? undefined
-                : secondaryActions
+                : visualKey && secondaryActions
+                  ? {
+                      ...secondaryActions,
+                      onOpenVisualAssistance: () => setVisualTarget(visualKey),
+                    }
+                  : secondaryActions
             }
             agentIcon={agent && <AgentIcon agent={agent} size="small" />}
             agentLabel={
@@ -3701,7 +3788,82 @@ function LiveConversationBody({
             onRestorePortableDraft={chatInput.handleRestorePortableDraft}
             updateFromInput={chatInput.updateFromInput}
             closeAll={chatInput.closeAll}
-            voiceState={stt.state}
+            voiceCall={
+              visibilityFlags.has('station-voice') &&
+              !connectionRecord?.readOnly &&
+              !activeSession.replay &&
+              activeSession.conversationId &&
+              (!station || station.routeKind === 'host') &&
+              mentionRequestScope &&
+              callerMayContinue &&
+              !recoveryOpen &&
+              !resolvingOpen &&
+              agent ? (
+                <LazyBoundary
+                  key={JSON.stringify([
+                    mentionRequestScope.authorityKey,
+                    activeSession.id,
+                    activeSession.conversationId,
+                    agent.slug,
+                  ])}
+                  load={loadChatVoiceCall}
+                  pending={null}
+                  componentProps={{
+                    agent: agent.name,
+                    agentSlug: agent.slug,
+                    busy: isExecutionActive || turnInFlight,
+                    blocked: Boolean(
+                      chatInput.input ||
+                        chatInput.quotes.length ||
+                        chatInput.attachments.length ||
+                        chatInput.attachmentStages.length ||
+                        queueEditing ||
+                        stagedAgentChange ||
+                        workspaceRefused ||
+                        unavailableWorktreeNotice ||
+                        busyWaitBlocksSend ||
+                        sendQueuedForUploads ||
+                        activeSession.pendingApprovals?.length ||
+                        stt.state === 'listening' ||
+                        stt.state === 'transcribing',
+                    ),
+                    messages: currentTranscriptMessages ?? [],
+                    onActive: setCallActive,
+                    send: async (words, signal) => {
+                      if (
+                        !mentionRequestScope.isCurrent() ||
+                        station?.isCurrent() === false
+                      )
+                        return;
+                      let accepted:
+                        | { sessionId: string; turnId: string }
+                        | undefined;
+                      await chatInput.handleSend(words, [], {
+                        startSignal: signal,
+                        ambientContext: ambientContextForSend(
+                          getComposedContext(),
+                          words,
+                        ),
+                        onAccepted: (receipt) => {
+                          if (
+                            receipt.conversationId ===
+                              activeSession.conversationId &&
+                            receipt.sessionId &&
+                            receipt.providerTurnId
+                          )
+                            accepted = {
+                              sessionId: receipt.sessionId,
+                              turnId: receipt.providerTurnId,
+                            };
+                        },
+                      });
+                      return accepted;
+                    },
+                  }}
+                />
+              ) : undefined
+            }
+            voiceState={callActive ? undefined : stt.state}
             voiceSupported={stt.supported}
             voiceUnsupportedReason={stt.unsupportedReason}
             voiceError={stt.errorMessage}

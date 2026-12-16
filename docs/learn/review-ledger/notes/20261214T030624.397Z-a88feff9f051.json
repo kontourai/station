@@ -1,0 +1,9 @@
+{
+  "revision": "efe58ede9e075ad181db3d31a8bfa28619ac7537",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the route, linked pull request provider and SDK search contract. Grouping the optional source with the other request dependencies leaves the emitted JavaScript identical. Request validation, principal checks, project filtering and conversation read authority still apply. The module map and SDK guide continue to describe the same read-only v1 endpoints.","inputs":["src-server/routes/search.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the route, linked pull request provider and SDK search contract. Grouping the optional source with the other request dependencies leaves the emitted JavaScript identical. Request validation, principal checks, project filtering and conversation read authority still apply. The module map and SDK guide continue to describe the same read-only v1 endpoints.","inputs":["src-server/routes/search.ts"]}
+  ]
+}

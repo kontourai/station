@@ -21,6 +21,7 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
 import { SkeletonBlock } from '../../components/state';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectDocumentImport } from './ProjectDocumentImport';
 
 export function ProjectKnowledgeSources({
@@ -119,7 +120,14 @@ export function ProjectKnowledgeSources({
         if (connection.current) connection.current.open = false;
       }
     } catch (cause) {
-      setError(userFacingErrorMessage(cause));
+      const failure = describeStationFailure(cause);
+      const sharingFolder = existing && folder;
+      if (sharingFolder) setChecked(undefined);
+      setError(
+        sharingFolder && failure.unexplained
+          ? 'Check the folder again before sharing.'
+          : failure.body,
+      );
     }
   }
   async function check() {

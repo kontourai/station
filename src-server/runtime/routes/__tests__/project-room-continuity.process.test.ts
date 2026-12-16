@@ -15,11 +15,12 @@ const worker = fileURLToPath(
 );
 const label = 'Project room mirror source';
 
-test.skipIf(process.platform === 'win32')(
-  'a paired standby survives lost publication acknowledgement, a source crash and a stale writer after takeover',
+test.skipIf(process.platform === 'win32').each(['standby', 'witness'] as const)(
+  'survives lost %s acknowledgement, a source crash and a stale writer after takeover',
   { timeout: 60_000 },
-  async () => {
-    const hosts = await pairedRoomHosts();
+  async (arbiter) => {
+    const witnessed = arbiter === 'witness';
+    const hosts = await pairedRoomHosts(witnessed);
     const intentId = randomUUID();
     const launch = (phase: 'first' | 'recovery') =>
       executeOwnedProcess(
@@ -32,6 +33,7 @@ test.skipIf(process.platform === 'win32')(
           hosts.sourcePath,
           intentId,
           phase,
+          arbiter,
         ],
         spawn,
         label,
@@ -56,13 +58,24 @@ test.skipIf(process.platform === 'win32')(
       });
       expect(await hosts.status()).toMatchObject({
         phase: 'ready',
-        version: 1,
+        version: witnessed ? 0 : 1,
       });
       expect(
         await run.forceTerminate({ onlyWhileLeaderUnreaped: true }),
       ).toMatchObject({ signalled: true });
       expect(await waitForSuiteSettlement(run, 5000)).toBe(true);
       expect(await run.completion).toMatchObject({ signal: 'SIGKILL' });
+      if (witnessed) {
+        hosts.restartWitness!();
+        expect(await hosts.witnessStatus!()).toMatchObject({
+          role: 'witness',
+          phase: 'ready',
+          version: 1,
+        });
+        hosts.advance();
+        await expect(hosts.target.mirror.tick()).rejects.toBeDefined();
+        await expect(hosts.target.open()).rejects.toBeDefined();
+      }
       run = launch('recovery');
       expect(await event(run)).toEqual({
         event: 'recovered',

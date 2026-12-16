@@ -46,7 +46,11 @@
 
     "packages/sdk/src/client/plugin-telemetry.ts",
 
-    "src-server/routes/operations/__tests__/telemetry-events.routes.test.ts"
+    "src-server/routes/operations/__tests__/telemetry-events.routes.test.ts",
+
+    "src-server/services/installation-analytics.ts",
+
+    "deploy/telemetry-worker/src/installation-store.ts"
   ],
 
   "checks": [

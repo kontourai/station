@@ -89,6 +89,7 @@
 
 /* ── PageSection ── */
 .page-section {
+  --page-section-inset: 1.25rem;
   scroll-margin-top: 88px;
   overflow: hidden;
   border: 1px solid var(--border-primary);
@@ -111,7 +112,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--k-space-1) var(--k-space-3);
-  padding: var(--k-space-4) var(--k-space-5);
+  padding: var(--k-space-4) var(--page-section-header-inset, var(--k-space-5));
   border-bottom: 1px solid var(--border-primary);
 }
 
@@ -184,7 +185,7 @@
 }
 
 .page-section__body {
-  padding: 1.25rem;
+  padding: var(--page-section-inset);
 }
 
 /* Inspectors already provide a frame and gutters. Keep the shared header
@@ -408,6 +409,7 @@
 
 @media (max-width: 640px) {
   .page-row {
+    --page-row-field-width: 100%;
     align-items: stretch;
     flex-direction: column;
   }

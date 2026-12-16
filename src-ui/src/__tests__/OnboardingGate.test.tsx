@@ -34,6 +34,7 @@ import { SHARING_LABELS } from '../components/UsageSharingChoices';
 import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import type { ToastOptions } from '../contexts/ToastContext';
 import type { BundledServerStatus } from '../platform/native';
+import { invokeTauri } from '../platform/native/tauriInvoke';
 
 function StationDetailsSurface() {
   useEffect(() => openStationDetails());
@@ -292,6 +293,11 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
             {pairingClientChannel ?? ''}
           </output>
           {pairingLinkError && <div role="alert">{pairingLinkError}</div>}
+          {props.onConnectStation && (
+            <button type="button" onClick={props.onConnectStation}>
+              Connect a Station
+            </button>
+          )}
           {listFooterContent}
           {onRestartInjectedConnection && (
             <button
@@ -535,6 +541,7 @@ function createStatus(overrides: Partial<SystemStatus> = {}): SystemStatus {
 
 describe('OnboardingGate', () => {
   beforeEach(() => {
+    vi.mocked(invokeTauri).mockReset();
     renderRealConnectionManager = false;
     realTelemetryDisclosure = false;
     resetUsageTelemetryDisclosureDismissal();
@@ -899,6 +906,90 @@ describe('OnboardingGate', () => {
     expect(screen.queryByText('Open Providers')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test('desktop first run and adding after skip reach the same verified local setup', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'macos',
+      isDesktop: true,
+    };
+    const setup = vi.mocked(invokeTauri);
+    setup
+      .mockResolvedValueOnce('welcome')
+      .mockResolvedValueOnce('skipped')
+      .mockRejectedValueOnce('Connect to the internet and try again.')
+      .mockResolvedValueOnce('ready');
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Set up on this computer' }),
+    ).toBeTruthy();
+    expect(setup).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+      action: 'status',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(setup).toHaveBeenLastCalledWith('desktop_setup', { action: 'skip' });
+    act(() => openConnectionsModal({ mode: 'list' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect a Station' }));
+    const install = await screen.findByRole('button', {
+      name: 'Set up on this computer',
+    });
+    fireEvent.click(install);
+    expect(
+      await screen.findByText('Connect to the internet and try again.'),
+    ).toBeTruthy();
+    expect(setup).toHaveBeenLastCalledWith('desktop_setup', {
+      action: 'install',
+    });
+    fireEvent.click(install);
+    expect(
+      await screen.findByRole('button', { name: 'Restart Station' }),
+    ).toBeTruthy();
+    expect(setup).toHaveBeenCalledTimes(4);
+  });
+
+  test('a saved desktop Station bypasses first run and remains intact when adding a local Station', async () => {
+    platformProfile = {
+      ...platformProfile,
+      isTauri: true,
+      target: 'windows',
+      isDesktop: true,
+    };
+    const remote = Object.freeze({
+      id: 'studio',
+      name: 'Studio',
+      environmentId: 'saved',
+      credentialState: 'saved',
+    });
+    connections = [remote];
+    vi.mocked(invokeTauri)
+      .mockResolvedValueOnce('welcome')
+      .mockResolvedValueOnce('ready');
+    render(
+      <OnboardingGate>
+        <div>App</div>
+      </OnboardingGate>,
+    );
+    await act(async () => {});
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => openConnectionsModal({ mode: 'desktop-setup' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Set up on this computer' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Restart Station' }),
+    ).toBeTruthy();
+    expect(connections).toEqual([remote]);
+    expect(invokeTauri).toHaveBeenCalledTimes(2);
+    expect(invokeTauri).toHaveBeenLastCalledWith('desktop_setup', {
+      action: 'install',
+    });
   });
 
   test('keeps one connection modal owner above the app shell', () => {

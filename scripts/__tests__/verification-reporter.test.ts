@@ -1825,8 +1825,7 @@ describe('verification reporter', () => {
 
   test('persists the redacted bounded prefix with a matching digest and metadata', () => {
     const workspace = root();
-    const secret = `token=${'secret-value'.repeat(50)}`;
-    const stdout = `${'x'.repeat(200)}\n${secret}`;
+    const stdout = `password="first private-tail" safe=keep ${'x'.repeat(200)}`;
     const result = persistVerificationOutput({
       root: workspace,
       requestKey,
@@ -1847,8 +1846,9 @@ describe('verification reporter', () => {
     expect(stdoutArtifact!.sha256).toBe(
       createHash('sha256').update(contents).digest('hex'),
     );
-    // Secrets never enter persisted text.
-    expect(contents).not.toContain('secret-value');
+    expect(contents).not.toMatch(/first|private-tail/);
+    expect(contents).toContain('[REDACTED]');
+    expect(contents).toContain('safe=keep');
     // The retained prefix is real content, never an omission marker.
     expect(contents).toContain('x');
     expect(contents).not.toContain('[output omitted');

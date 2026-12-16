@@ -18,6 +18,7 @@ import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { useChatInput } from '../../../hooks/useChatInput';
 import type { ChatSession } from '../../../types';
 import type { SelectableModel } from '../../../utils/modelCapabilities';
+import { useLiveChat } from '../../visual-assistance/LiveChatPort';
 import { ConversationBody } from '../ConversationBody';
 import { ConversationConnectionProvider } from '../ConversationConnectionContext';
 import { createConversationTransport } from '../conversation-transport';
@@ -47,6 +48,10 @@ vi.mock('../../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn(), dismissToast: vi.fn() }),
 }));
 vi.mock('../../../contexts/NavigationContext', () => ({
+  navigationStore: {
+    getSnapshot: () => ({ activeChat: 'tab-host' }),
+    subscribe: () => () => {},
+  },
   useNavigationActions: () => ({ navigate: vi.fn() }),
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
@@ -93,8 +98,13 @@ const workState = vi.hoisted(() => ({
 vi.mock('../../chat-dock/useConversationWorkState', () => ({
   useConversationWorkState: () => workState.current,
 }));
+const flags = vi.hoisted(() => new Set<string>());
+vi.mock('../../../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => null,
+  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set<string>(),
+  useSurfaceVisibilityFlags: () => flags,
 }));
 vi.mock('../../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
@@ -131,6 +141,7 @@ const agent: AgentData = {
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  flags.clear();
   workState.current = {
     supported: false,
     settled: {},
@@ -200,6 +211,7 @@ function Harness({
   const transport = createConversationTransport(connection);
   const chatInput: ReturnType<typeof useChatInput> = {
     textareaRef,
+    canSendLiveImages: flags.has('visual-assistance'),
     quotes: [],
     quotedDraftText: input,
     removeQuote: () => {},
@@ -416,6 +428,67 @@ test('the Chats slash model picker excludes other engines and closes after a loc
     'large',
   );
   expect(screen.queryByRole('listbox', { name: 'Suggestions' })).toBeNull();
+});
+
+function Destination({
+  scope,
+}: {
+  scope: NonNullable<typeof hostAuthority.current>;
+}) {
+  const port = useLiveChat(scope, null);
+  return <output>{port?.current.agent ?? 'No live chat'}</output>;
+}
+test('a writable host composer withdraws live pictures on access loss', async () => {
+  const connection = conversationConnection('host');
+  const scope = { ...connection.requestScope, isCurrent: connection.isCurrent };
+  hostAuthority.current = scope;
+  flags.add('visual-assistance');
+  setClientCredentialResolver(() => ({
+    origin: scope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: scope,
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input) =>
+      Response.json({
+        success: true,
+        data: String(input).endsWith('/api/agents') ? [agent] : [],
+      }),
+    ),
+  );
+  activeChatsStore.initChat('tab-host', {
+    agentSlug: agent.slug,
+    agentName: agent.name,
+    title: 'Shared chat',
+    conversationId: 'thread',
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  const tree = (denied: boolean) => (
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          denyContinue={denied}
+          sessionFacts={{ conversationId: 'thread' }}
+        />
+        <Destination scope={scope} />
+      </PreviewProvider>
+    </QueryClientProvider>
+  );
+  const view = render(tree(false));
+  await waitFor(() =>
+    expect(view.container.querySelector('output')?.textContent).toBe('Codex'),
+  );
+  view.rerender(tree(true));
+  await waitFor(() =>
+    expect(view.container.querySelector('output')?.textContent).toBe(
+      'No live chat',
+    ),
+  );
 });
 
 test('the real composer applies a narrowed connection ceiling and retains its draft without an open caller-access response', async () => {
@@ -922,6 +995,25 @@ describe('a conversation this person settled', () => {
       </QueryClientProvider>,
     );
   }
+
+  test('the host composer offers a call only with consent and available providers', async () => {
+    const first = renderSettled('host', false);
+    await screen.findByRole('textbox');
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    first.unmount();
+    flags.add('station-voice');
+    renderSettled('host', false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Talk' }));
+    expect(
+      screen
+        .getByRole('button', { name: 'Start call' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.getByText(/Choose available input/)).toBeTruthy();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+    ).toBe(false);
+  });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {
     const { container } = renderSettled('host');

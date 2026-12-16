@@ -164,9 +164,11 @@ export function AppearanceProposalCard({
         <p>
           {shown?.visual?.background
             ? 'Background image'
-            : shown
-              ? 'Custom palette'
-              : 'Appearance proposal'}
+            : shown?.visual?.landscape
+              ? 'River valley'
+              : shown
+                ? 'Custom palette'
+                : 'Appearance proposal'}
           {shown?.css ? ' · Custom CSS' : ''}
         </p>
       </div>

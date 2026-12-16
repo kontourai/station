@@ -6,12 +6,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { findFreePortOutside } from '../../scripts/lib/free-ports.mjs';
 import {
   startTauriShellFixture,
-  type TauriShellFixture,
+  type TauriShellFixtureOptions,
 } from './direct-webdriver.js';
 
 const APP_IDENTIFIER = 'io.kontourai.station.webdriver';
@@ -54,29 +52,27 @@ function removeOwnedProofKey(account: string) {
   );
 }
 
-async function main() {
-  if (process.platform !== 'darwin')
-    throw new Error('native relay keyring shell proof requires macOS');
-  const clientInstanceId = randomUUID();
-  const account = proofAccount(clientInstanceId);
-  const brokerPort = await findFreePortOutside(20_000, 8);
-  const route = {
-    name: `relay-proof-${clientInstanceId.slice(0, 8)}`,
-    endpoint: 'https://station.example',
-    brokerOrigin: `http://127.0.0.1:${brokerPort}`,
-    stationId: randomUUID(),
-    enrollmentId: randomUUID(),
-    clientInstanceId,
-  };
-  let fixture: TauriShellFixture | undefined;
+async function readProof(
+  route: NonNullable<TauriShellFixtureOptions['seedRelayRoute']>,
+) {
+  const { clientInstanceId } = route;
+  const fixture = await startTauriShellFixture({
+    seedRemoteProfile: false,
+    seedRelayRoute: route,
+    realCredentialStore: true,
+  });
   try {
-    fixture = await startTauriShellFixture({
-      seedRemoteProfile: false,
-      seedRelayRoute: route,
-      realCredentialStore: true,
-    });
     const driver = fixture.driver;
-    await driver.navigate('tauri://localhost/connections/computers');
+    await driver.waitUntil(
+      async () =>
+        driver.execute(
+          () =>
+            location.protocol === 'tauri:' &&
+            document.readyState === 'complete',
+        ),
+      { timeout: 60_000, timeoutMsg: 'Packaged WebView did not load.' },
+    );
+    await driver.navigateApp('/connections/computers');
     let prepare: string | undefined;
     await driver.waitUntil(
       async () => {
@@ -104,16 +100,23 @@ async function main() {
         timeoutMsg: 'Native keyring preparation did not reach the WebView.',
       },
     );
+    const summary = await driver.findElement(
+      'section[aria-label="Public install proof metadata"] details:first-of-type summary',
+    );
+    assert.ok(summary);
+    await driver.clickElement(summary);
     const metadata = await driver.execute(() => {
       const section = document.querySelector(
         'section[aria-label="Public install proof metadata"]',
       );
       if (!section) return null;
       return Object.fromEntries(
-        Array.from(section.querySelectorAll('dl > div')).map((entry) => [
-          entry.querySelector('dt')?.textContent?.trim() ?? '',
-          entry.querySelector('dd')?.textContent?.trim() ?? '',
-        ]),
+        Array.from(section.querySelectorAll('details[open] dl > div')).map(
+          (entry) => [
+            entry.querySelector('dt')?.textContent?.trim() ?? '',
+            entry.querySelector('dd')?.textContent?.trim() ?? '',
+          ],
+        ),
       );
     });
     assert.ok(metadata);
@@ -124,38 +127,58 @@ async function main() {
     const publicKey = JSON.parse(metadata['Public key'] ?? 'null');
     assert.equal(publicKey.kty, 'EC');
     assert.equal(publicKey.crv, 'P-256');
-    assert.equal(keyringStatus(account), 0, 'proof key not in OS keyring');
+    assert.equal(
+      keyringStatus(proofAccount(clientInstanceId)),
+      0,
+      'proof key not in OS keyring',
+    );
     const trustStatus = await driver.execute(
       () =>
         document.querySelector('.relay-route-key-approval')?.textContent ?? '',
     );
-    assert.match(trustStatus, /Station key untrusted/u);
+    assert.match(trustStatus, /Station needs confirmation/u);
     const routeStatus = await driver.execute(
       () =>
         document.querySelector(
           'section[aria-label="Saved broker routes"] .connections-computers__state',
         )?.textContent ?? '',
     );
-    assert.equal(routeStatus.trim(), 'Not connected');
-    const outputDir = resolve(
-      import.meta.dirname,
-      '../../.kontourai/tauri-shell-e2e',
-    );
-    mkdirSync(outputDir, { recursive: true });
-    writeFileSync(
-      resolve(outputDir, 'native-relay-key-prepare.png'),
-      await driver.screenshot(),
-    );
-    console.log(
-      `native relay key prepare: public proof reached the WebView and owned OS keyring; Station ${route.stationId}; source ${process.env.STATION_TAURI_E2E_SOURCE_SHA ?? 'unrecorded'}`,
-    );
+    assert.equal(routeStatus.trim(), 'Setup needed');
+    return { publicKey, thumbprint: metadata['Key thumbprint'] };
   } finally {
-    try {
-      await fixture?.stop();
-    } finally {
-      removeOwnedProofKey(account);
-    }
+    await fixture.stop();
   }
+}
+
+async function main() {
+  if (process.platform !== 'darwin')
+    throw new Error('native relay keyring shell proof requires macOS');
+  const clientInstanceId = randomUUID();
+  const account = proofAccount(clientInstanceId);
+  const brokerPort = await findFreePortOutside(20_000, 8);
+  const route = {
+    name: `relay-proof-${clientInstanceId.slice(0, 8)}`,
+    endpoint: 'https://station.example',
+    brokerOrigin: `http://127.0.0.1:${brokerPort}`,
+    stationId: randomUUID(),
+    enrollmentId: randomUUID(),
+    clientInstanceId,
+  };
+  assert.equal(
+    keyringStatus(account),
+    44,
+    'fixture proof account already exists',
+  );
+  try {
+    const prepared = await readProof(route);
+    // A fresh WebView and home must recover the same install key from macOS.
+    assert.deepEqual(await readProof(route), prepared);
+  } finally {
+    removeOwnedProofKey(account);
+  }
+  console.log(
+    'Native relay proof survived restart and the fixture key was removed.',
+  );
 }
 
 main().catch((error) => {

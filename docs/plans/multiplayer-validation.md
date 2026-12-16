@@ -40,7 +40,7 @@ shared execution, attribution and recovery pass together.
 
 ## Evidence by journey
 
-Read each row independently. The evidence column covers December 11–13,
+Read each row independently. The evidence column covers December 11–14,
 2026 source review and development builds. Check the candidate build
 again before changing release copy. **No journey here has independent
 first-time user evidence.**
@@ -53,7 +53,7 @@ first-time user evidence.**
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The guest test separately checks an unsent draft. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
-| Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). Shared Task execution is unavailable. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
+| Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). The opt-in [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) requires local Ollama. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
 | Review and approve | [Review and comment work](https://github.com/kontourai/station/issues/4137) and [shared approval plan](https://github.com/kontourai/station/issues/4139) | Bind a review to one version. Two eligible people answer a pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
 | Run ongoing work | [Project schedules](../user/automations.md#project-schedules) act for their creator | Show requester, runner, funding and tool account. Exhaust the budget and remove the creator. Work must pause or use an explicitly accepted transfer. |
@@ -178,9 +178,106 @@ It cannot measure whether two people understand the flow without coaching.
 - In a separate provider check, the Station Codex adapter completed a
   synthetic checklist request with `gpt-6-luna` in read-only mode without
   tool calls. Haiku and a free OpenCode provider hit quota limits. This
-  proves only that the tested adapter reached Luna. The shared Task
-  configuration check supports a restricted local Ollama connection and
-  no guest route dispatches a model.
+  proves only that the tested adapter reached Luna. The [shared Task preview](../guides/agent-configuration.md#inspect-shared-task-models)
+  uses a separate restricted Ollama connection.
+
+## Two-account model check on December 12, 2026
+
+At `7752e53aaa`, the [extended guest journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension)
+passed in 7.8 minutes with no retries. A Mac hosted an isolated Station.
+Linux and Windows ran separate Chromium clients with independent accounts.
+The Windows computer served its installed `qwen3.6:27b` over a private
+loopback forward for this experiment. The Station adapter still addressed
+its standard local endpoint. This setup does not qualify a remote provider
+configuration or a second Station execution runner.
+
+1. The Viewer and Commenter could not access shared compute. With the
+   preview enabled and both promoted to Contributor, the first asked about
+   the revised Brief. Both browsers read the same Friday 11 am answer.
+2. The second Contributor selected that answer and requested a change.
+   Both browsers read the revision beginning “Support confirmed” with a
+   different turn, the same original thread and the second requester.
+3. Returning the second person to Viewer removed the Agent controls and
+   answer from their open page. The first retained access. Restoring the
+   roles and disabling the preview preserved the Brief. Task withdrawal
+   then cleared both pages.
+
+The model used synthetic data. The operator API configured the Agent,
+connection, preview and roles. Browser approval used the host CLI.
+The test leaves unassisted human onboarding, restart during actual inference
+and work on an independent execution runner open.
+
+At `38ed9ad77b`, the three-computer run passed in 6.4 minutes without
+retries. The operator used **Project settings → Agents → Set up** to create
+Release editor. The test checked the saved audience and model, then both
+guests inspected the original answer and its revision. After demotion,
+the second guest retained discussion access. General room history no
+longer included “Support confirmed”. The earlier test checked only the
+answer panel and publication list and missed that exposure. A mounted
+test also checks both history readers for the original answer.
+
+This run still used the API for the preview, provider and role changes
+and the CLI for browser approval. The setup and guest controls ran in
+Chromium. A separate remount test caught a stale offer on immediate
+return. Queries now belong to one visit and recheck access on reopen.
+
+## Three-computer recheck on December 14, 2026
+
+On `425533c427` the first model request never left the guest browser.
+Five session checks returned 429. The Brief disappeared, and narrowing
+the window clipped the question. The [account limits](../guides/deployment-authentication.md)
+now allow the checks before and after protected reads while retaining the
+peer limit for pending, failed and excess attempts.
+
+At `19a0c1dde8` the same automated journey passed in 10.6 minutes without
+retries. The Mac hosted Station, Linux and Windows ran the two guest
+browsers, and the Windows computer served `qwen3.6:27b` over loopback.
+The test checked the full draft and send button at 390 and 1440 pixels.
+Both guests saw the same revision in the original thread. Demotion removed
+answer access from one browser while the other retained it. Withdrawing the
+Task cleared both views.
+
+The operator created the Agent in Settings. The test still used the API
+for roles, provider and preview, and the CLI for approval. Window widths
+do not qualify a physical phone. This run predates the audience review
+step added in [#6413](https://github.com/kontourai/station/pull/6413).
+
+## Shared answer acceptance on December 14, 2026
+
+At `d21c9ecc7f` the [extended guest journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension)
+passed in six minutes with zero retries. One isolated Mac Station served
+two local Chromium contexts with separate accounts and participating
+Devices. A private loopback forward supplied `qwen3.6:27b`. The operator
+used the API for previews, roles and the connection, the CLI for Device
+approval and Project settings to create the Agent. All content was synthetic.
+
+Both accounts saw the first answer. The operator and requester pages then
+unloaded while the host stayed online. The admin asked for a revision in
+the same conversation. The host refused the older answer. After checking
+the second answer at 390 and 1440 pixels in both themes, the admin pressed
+Enter to accept it. Repeating the submission returned the same decision.
+The requester reopened the accepted text and receipt from the original
+shared Task. Demotion removed the admin’s visible decision and blocked
+reads and replay. Withdrawal cleared both pages.
+
+The retained screenshots put 131 seconds between the initial Task sharing
+dialog and the first draft ready to send. Less than one second separated
+the requester’s view of answer one and the admin’s revision draft. The
+requester saw the accepted revision 52 seconds after viewing answer one.
+These intervals include automation and screenshots. Two requests produced
+two published answers and one decision, with no manual context copying or
+operator intervention during the handoff.
+
+The successful run cleaned up its Playwright timing attachment. The helper
+now also writes the measurements to the private evidence directory. Runs
+before and after this check stopped at model selection when the loopback
+service was unavailable. Exact pairing and submission timings remain
+unverified. SQLite reopen is covered separately by the [store test](../../src-server/services/orchestration/__tests__/task-review-store.test.ts).
+Live restart, delayed delivery, a physical phone, independent participants
+and return to a separate private conversation remain open under
+[#6396](https://github.com/kontourai/station/issues/6396). This one-host
+check does not qualify [#497](https://github.com/kontourai/station/issues/497)
+or [#3480](https://github.com/kontourai/station/issues/3480).
 
 ## Run the local checks
 
@@ -267,6 +364,22 @@ independent human use and execution on a second runner unverified.
    available. Have the other person explain what changed, what remains
    uncertain and who should act. Repeat with the host offline. Record the
    difference between closing the client and stopping the host.
+
+For the single-host [acceptance check](../reference/project-task-room-collaboration-acceptance.md),
+enable **Task review** alongside **Shared Task agents**. Use a Contributor
+and a Project admin in separate participating browsers. Leave the operator
+and Contributor pages blank while the admin refines and accepts. Time the
+setup from operator pairing through both accounts opening the agent. Time
+the revision request and visible acceptance from departure. Count manual
+context transfers, operator interventions, requests and durable decisions.
+The scripted run includes viewport changes and screenshots. Keep those
+numbers separate from unassisted human timings.
+
+Open the original shared Task again as the Contributor. Follow **Open
+accepted answer** and compare the Markdown and decision with the admin’s.
+Demote the admin and check the live view, decision read and replay. Record
+restart evidence separately. The personal coordinator requires sharing off,
+so this check cannot qualify a return to a private chat or named channel.
 
 Prioritize the first observed failure in the invitation path under
 [#4141](https://github.com/kontourai/station/issues/4141). Keep the shared
