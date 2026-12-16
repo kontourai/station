@@ -196,7 +196,9 @@
 
     "packages/connect/src/core/pairingClient.ts",
 
-    "packages/connect/src/core/pairingRequests.ts"
+    "packages/connect/src/core/pairingRequests.ts",
+
+    "packages/connect/src/core/pairingPayload.ts"
   ],
 
   "checks": [
