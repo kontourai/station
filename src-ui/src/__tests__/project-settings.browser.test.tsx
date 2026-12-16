@@ -753,6 +753,30 @@ test('invitation setup and its created link remain usable at both widths and the
             fullPage: true,
             animations: 'disabled',
           });
+          const restrict = page.getByRole('checkbox', {
+            name: 'Require a verified email address',
+          });
+          await restrict.press('Space');
+          const address = page.getByRole('textbox', { name: 'Email address' });
+          await address.waitFor();
+          await page.getByText(/A local username alone/).waitFor();
+          expect(await create.isDisabled()).toBe(true);
+          await address.fill('guest@example.test');
+          expect(await create.isEnabled()).toBe(true);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          await page.screenshot({
+            path: `${out}/restricted-${width}-${theme}.png`,
+            fullPage: true,
+            animations: 'disabled',
+          });
+          await address.clear();
+          await restrict.press('Space');
+          await address.waitFor({ state: 'detached' });
+          expect(await create.isEnabled()).toBe(true);
         }
       }
       // A medium-width pane must not strand the third step on its own.

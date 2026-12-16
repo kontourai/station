@@ -5,7 +5,7 @@ import {
   changeProjectAccess,
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { createStationInvitationProbe } from '../src-server/services/connections/tailscale-serve-exposure.js';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
@@ -21,6 +21,44 @@ import {
   stopStation,
 } from './helpers/live-station-task';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
+
+async function registerInvitee(
+  page: Page,
+  username: string,
+  width: 390 | 1440,
+) {
+  await page.setViewportSize({ width, height: 844 });
+  const create = page.getByRole('button', { name: 'Create an account' });
+  await create.click();
+  const bodySize = await create.evaluate(
+    (button) => getComputedStyle(button).fontSize,
+  );
+  const name = page.getByLabel('Username');
+  const password = page.getByLabel('Password');
+  for (const field of [name, password]) {
+    const label = await field.evaluate(
+      (input) => getComputedStyle(input.closest('label')!).fontSize,
+    );
+    expect(label).toBe(bodySize);
+    if (width === 390) {
+      const size = await field.evaluate((input) =>
+        Number.parseFloat(getComputedStyle(input).fontSize),
+      );
+      expect(size).toBeGreaterThanOrEqual(16);
+    } else await expect(field).toHaveCSS('font-size', bodySize);
+  }
+  await name.fill(username);
+  await password.fill('Guest-admin-Aa1!234567');
+  await page
+    .getByRole('button', { name: 'Create account and sign in' })
+    .click();
+  await expect(page.getByText('Signed in as')).toHaveText(
+    `Signed in as ${username}`,
+  );
+  await expect(
+    page.getByRole('button', { name: 'Accept invitation' }),
+  ).toBeEnabled();
+}
 
 test.describe
   .serial('invited-admin People and access journey (#488)', () => {
@@ -255,13 +293,50 @@ test.describe
       });
       try {
         await guest.goto(invitation);
-        await guest.getByRole('button', { name: 'Create an account' }).click();
-        await guest.getByLabel('Username').fill('guest.admin');
-        await guest.getByLabel('Password').fill('Guest-admin-Aa1!234567');
-        await guest
-          .getByRole('button', { name: 'Create account and sign in' })
-          .click();
-        await guest.getByRole('button', { name: 'Accept invitation' }).click();
+        await registerInvitee(guest, 'guest.original', 1440);
+        const accept = guest.getByRole('button', { name: 'Accept invitation' });
+        await test.step('A different account in another tab needs fresh consent', async () => {
+          const other = await guestContext.newPage();
+          await other.goto(invitation);
+          await expect(other.getByText('Signed in as')).toHaveText(
+            'Signed in as guest.original',
+          );
+          await other.getByRole('button', { name: 'Sign out' }).click();
+          await registerInvitee(other, 'guest.admin', 390);
+
+          // The original tab still shows the identity that reviewed the link.
+          await expect(guest.getByText('Signed in as')).toHaveText(
+            'Signed in as guest.original',
+          );
+          const [denied] = await Promise.all([
+            guest.waitForResponse(
+              (response) =>
+                response.request().method() === 'POST' &&
+                new URL(response.url()).pathname ===
+                  '/api/account-auth/accept-invitation',
+            ),
+            accept.click(),
+          ]);
+          expect(denied.status()).toBe(403);
+          expect(await denied.json()).toEqual({
+            error: { code: 'project_access_forbidden' },
+          });
+          const access = await getProjectAccess(
+            live.api,
+            shared.slug,
+            operatorOptions,
+          );
+          expect(access.members).toEqual(enabled.view.members);
+          expect(access.invitations.map((entry) => entry.status)).toEqual([
+            'pending',
+          ]);
+          await expect(guest.getByText(/Your account changed/)).toBeVisible();
+          await expect(guest.getByText('Signed in as')).toHaveText(
+            'Signed in as guest.admin',
+          );
+          await other.close();
+        });
+        await accept.click();
         expect(new URL(guest.url()).origin).toBe(https.alternate);
         const pairingRequest = await requestGuestBrowserAccess(guest);
 

@@ -190,11 +190,19 @@ Other callers see an explanation without disclosure of the sharing state. The ow
 chooses a role and creates a single-use invitation link. Share the link manually;
 no email is sent. The default link may be accepted by any authenticated person
 who possesses it, once, before its expiry. Cancel a pending link from that same
-section. An optional email restriction requires provider-verified contact
-evidence; a local username alone cannot satisfy it.
+section.
 
-The recipient opens the link, creates a username/password account, signs in and
-explicitly accepts the invitation. Local accounts use Better Auth's maintained
+| Invitation | How to join |
+| --- | --- |
+| Single-use link | Sign in or choose **Create an account**. A local username and password work without email. |
+| **Require a verified email address** | Use an account whose provider verified the displayed address. On a username-based Station, available external sign-in choices appear first. Use **Other sign-in methods** for an existing password or passkey. A new local username or passkey cannot verify an email address, so this link skips local registration. |
+| Signed in with a different address | Select **Sign out** and sign in with the invited account. The invitation stays open. |
+
+Choose **Accept invitation** to join. The server checks the invitation and
+verified contacts again. Signing in alone grants no membership. Browser
+approval remains a separate step.
+
+Local accounts use Better Auth's maintained
 username/password and session implementation. Passwords never enter Project
 records or SDK responses. Account subjects are opaque persisted IDs, qualified by
 this Station's issuer. Better Auth's required internal email column uses a
@@ -221,7 +229,7 @@ Invited people can use passkeys instead of, or as well as, a password
 **Member passkeys** Station-wide Feature Preview, off by default: turn it on in
 Settings → Feature previews. With it on:
 
-- **Join.** Choose **Create an account**, enter a username and select
+- **Join with an unrestricted link.** Choose **Create an account**, enter a username and select
   **Passkey**. Station checks the invitation when the passkey request starts
   and again before it creates the account.
 - **Sign in.** Choose **Passkey**. You can leave the username blank.
@@ -445,8 +453,13 @@ exact Project revision and checks the current invitation and inviter authority.
 It returns no filesystem path, member inventory or private work. Keep the token
 in the request body; never put it in an HTTP path or query string.
 
-`POST /api/account-auth/accept-invitation` accepts a single invitation token
-using the current authenticated account. Email-restricted invitations additionally
+`POST /api/account-auth/accept-invitation` takes a single invitation `token`.
+The browser also sends the displayed account’s principal ID as `expectedActor`.
+Station compares it with the authenticated account before consuming the link.
+A mismatch returns 403 and leaves the invitation pending. The page refreshes
+the account and asks the recipient to review it before choosing again.
+Native and relay clients may still send just the token. The authenticated
+account always determines membership. Email-restricted invitations additionally
 require matching verified contact evidence. When Project
 sharing is configured, its membership owner checks the current Project and
 inviter authority, then consumes the invitation with the membership write.
@@ -920,12 +933,15 @@ if the invitation is unavailable. Station clears that invitation from this tab
 and checks your current account and browser. You can also bookmark a member
 link to return directly to a shared Task.
 
-On a local username and password invitation, choose **Existing account** or
-**Create an account**. Choose **Create account** to sign in with the new
-username, or **Passkey** if offered. Check the signed-in account, Project and
+If the invitation names an email address, sign in with an account verified
+for that address. For an unrestricted link on a Station with local accounts,
+choose **Existing account** or **Create an account**. To register, choose
+**Create account** or **Passkey** if offered. Check the account, Project and
 role before choosing **Accept invitation**. If you see the wrong name, choose
-**Sign out** and use the invited account. Email verification and external
-sign-in follow the provider's own steps.
+**Sign out** and use the invited account. If your provider keeps signing you
+in as the same person, switch accounts there and reopen the invitation.
+If another tab changes the account during acceptance, check the new name
+before accepting again.
 
 If this browser needs approval, choose **Set up browser** if shown. Check
 the browser name and choose **Request access**. Share the six-digit number
@@ -1243,6 +1259,15 @@ setting does not encrypt every account field or the database as a whole;
 other stored identity material relies on the private-file access controls.
 The public descriptor exposes only the configured display choice, availability
 and Station login endpoint. It exposes no client secret or provider token.
+
+When a signed-out member follows a saved Project, Task or discussion link,
+Station keeps the destination in that tab for up to ten minutes. A matching
+return from the provider restores the selection, including after a canceled
+sign-in so the member can retry. Station sends no Project or Task selection
+to the provider. Opening a different link replaces the selection. If the tab
+cannot use session storage or the return expires, open the link again after
+signing in. The link grants no access. Station checks the signed-in account,
+approved browser and current sharing permissions again.
 
 The browser starts a declared POST login operation. Station chooses the callback
 and return destination; request-supplied redirect URLs or OAuth parameters are

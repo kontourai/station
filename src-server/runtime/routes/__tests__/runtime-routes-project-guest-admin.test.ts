@@ -4567,14 +4567,23 @@ describe('project guest administration over the production composition', () => {
       PEER_SUBJECT,
     );
     const peer = h.guestHeaders(peerPairing.credential, 'fixture_account=peer');
-    const peerAccepted = await h.request(
-      '/api/account-auth/accept-invitation',
-      peer({
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: peerToken }),
-      }),
-    );
+    const acceptAsPeer = (expectedActor: string) =>
+      h.request(
+        '/api/account-auth/accept-invitation',
+        peer({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: peerToken, expectedActor }),
+        }),
+      );
+    // The unrestricted invitation must survive a cookie change between
+    // reviewing it as the guest and submitting it with the peer's session.
+    const staleAcceptance = await acceptAsPeer(guestId);
+    expect(staleAcceptance.status).toBe(403);
+    expect(await staleAcceptance.json()).toEqual({
+      error: { code: 'project_access_forbidden' },
+    });
+    const peerAccepted = await acceptAsPeer(peerId);
     expect(peerAccepted.status, await peerAccepted.clone().text()).toBe(200);
 
     // A's captured page state: the exact scope and acting principal from a

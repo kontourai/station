@@ -1159,6 +1159,12 @@ export async function createLocalAccountProvider(
           const headers = new Headers(request.headers);
           headers.delete('Content-Length');
           headers.set('Content-Type', 'application/json');
+          // The tab keeps the destination. Only a correlation ID comes back
+          // through the provider library's Station-owned return address.
+          const signInReturn = invitation ? undefined : randomUUID();
+          const account = new URL('/account', host.publicOrigin);
+          if (signInReturn)
+            account.searchParams.set('signInReturn', signInReturn);
           const response = await auth.handler(
             new Request(`${host.publicOrigin}${host.basePath}/sign-in/social`, {
               method: 'POST',
@@ -1166,8 +1172,8 @@ export async function createLocalAccountProvider(
               signal: request.signal,
               body: JSON.stringify({
                 provider: external.id,
-                callbackURL: `${host.publicOrigin}/account`,
-                errorCallbackURL: `${host.publicOrigin}/account`,
+                callbackURL: account.href,
+                errorCallbackURL: account.href,
                 requestSignUp: !!invitation,
                 disableRedirect: true,
               }),
@@ -1200,7 +1206,7 @@ export async function createLocalAccountProvider(
           const outgoing = new Headers(response.headers);
           outgoing.delete('Content-Length');
           return new Response(
-            JSON.stringify({ data: { url: parsed.data.url } }),
+            JSON.stringify({ data: { url: parsed.data.url, signInReturn } }),
             { status: 200, headers: outgoing },
           );
         }

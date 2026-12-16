@@ -27,6 +27,14 @@ import type { LoadedDeploymentAuthentication } from '../../services/identity/dep
 import type { LoadedLocalAccounts } from '../../services/identity/local-account-runtime.js';
 import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
 
+const invitationPreview = z
+  .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+  .strict();
+const invitationAcceptance = invitationPreview.extend({
+  // Existing native and relay clients use token-only requests.
+  expectedActor: z.string().min(1).max(2048).optional(),
+});
+
 /** Narrow account endpoint owner. Loading this surface grants no personal-device API scope. */
 export function createDeploymentAuthenticationRoutes(
   authentication?: LoadedDeploymentAuthentication | LoadedLocalAccounts,
@@ -34,6 +42,7 @@ export function createDeploymentAuthenticationRoutes(
     request: Request,
     token: string,
     environment: unknown,
+    expectedActor?: string,
   ) => Promise<ProjectMembershipScope>,
   previewInvitation?: (token: string) => Promise<ProjectInvitationPreview>,
   signOutBrowserOrigins: readonly string[] = [],
@@ -236,8 +245,10 @@ export function createDeploymentAuthenticationRoutes(
   });
   const invitationOperation = async (
     c: Context,
+    schema: z.ZodType<z.infer<typeof invitationAcceptance>>,
     operation?: (
       token: string,
+      expectedActor?: string,
     ) => Promise<
       | ProjectInvitationPreview
       | { scope: ProjectMembershipScope; grantsDeviceAccess: false }
@@ -246,11 +257,8 @@ export function createDeploymentAuthenticationRoutes(
     if (!operation)
       return c.json({ error: { code: 'project_sharing_unavailable' } }, 501);
     try {
-      const body = z
-        .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
-        .strict()
-        .parse(await c.req.json());
-      return c.json({ data: await operation(body.token) });
+      const body = schema.parse(await c.req.json());
+      return c.json({ data: await operation(body.token, body.expectedActor) });
     } catch (error) {
       if (error instanceof z.ZodError || error instanceof SyntaxError)
         return c.json({ error: { code: 'invalid_invitation_request' } }, 400);
@@ -267,14 +275,20 @@ export function createDeploymentAuthenticationRoutes(
     }
   };
   app.post('/invitation-preview', (c) =>
-    invitationOperation(c, previewInvitation),
+    invitationOperation(c, invitationPreview, previewInvitation),
   );
   app.post('/accept-invitation', (c) =>
     invitationOperation(
       c,
+      invitationAcceptance,
       acceptInvitation
-        ? async (token) => ({
-            scope: await acceptInvitation(c.req.raw, token, c.env),
+        ? async (token, expectedActor) => ({
+            scope: await acceptInvitation(
+              c.req.raw,
+              token,
+              c.env,
+              expectedActor,
+            ),
             grantsDeviceAccess: false,
           })
         : undefined,

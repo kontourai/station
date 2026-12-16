@@ -208,6 +208,9 @@ export function InviteFlow({
           />
         </label>
       )}
+      {restrictEmail && (
+        <small>A local username alone can’t verify this address.</small>
+      )}
     </>
   );
   return (

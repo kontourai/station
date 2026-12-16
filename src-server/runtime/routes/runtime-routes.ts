@@ -3464,14 +3464,19 @@ export function configureRuntimeRoutes(
     createDeploymentAuthenticationRoutes(
       context.deploymentAuthentication,
       context.projectMembership && context.deploymentAuthentication
-        ? (request, token, environment) =>
+        ? (request, token, environment, expectedActor) =>
             context.projectMembership!.accept(token, {
               async current() {
                 const account =
                   await context.deploymentAuthentication!.service.authenticate(
                     request,
                   );
-                if (account.kind !== 'authenticated')
+                // An invitation page can outlive an account switch in another tab.
+                if (
+                  account.kind !== 'authenticated' ||
+                  (expectedActor !== undefined &&
+                    account.principal.id !== expectedActor)
+                )
                   throw new ProjectMembershipRefusal('forbidden');
                 let accountOwnsPerson: boolean;
                 try {

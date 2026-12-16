@@ -1,0 +1,127 @@
+{
+  "revision": "1a4834f33d56cf38b78f6dd3ab441a2afb8c8bb3",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified the browser acceptance payload and 403 recovery against the account entry flow and the production guest administration test. The same invitation survives a refused switch and needs explicit acceptance. Provider account choice stays with the external provider.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/system/deployment-authentication-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/account/AccountEntryView.tsx","src-server/services/identity/__tests__/application-session-service.test.ts","src-server/services/identity/deployment-authentication-validation.ts","src-server/services/projects/project-shared-task-service.ts"]},
+
+    {"path":"README.md","note":"The account guide adds a browser account check at invitation acceptance. Joining still requires a signed-in account, a valid invitation and separate Device approval for access. Existing setup links and entry points remain accurate.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The account guide adds a browser account check at invitation acceptance. Joining still requires a signed-in account, a valid invitation and separate Device approval for access. Existing setup links and entry points remain accurate.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The account guide adds a browser account check at invitation acceptance. Joining still requires a signed-in account, a valid invitation and separate Device approval for access. Existing setup links and entry points remain accurate.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Only Project invitation acceptance compares an optional expected actor with the authenticated principal. The guest administration fixture verifies refusal and successful retry. Route registration, Device policy, operator sign-in and step-up screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The strict preview still accepts only a token. Acceptance may also carry the browser’s expected actor. Verified that native and relay token-only requests remain supported and the endpoint grants no Device access.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The strict preview still accepts only a token. Acceptance may also carry the browser’s expected actor. Verified that native and relay token-only requests remain supported and the endpoint grants no Device access.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The strict preview still accepts only a token. Acceptance may also carry the browser’s expected actor. Verified that native and relay token-only requests remain supported and the endpoint grants no Device access.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked invitation acceptance after an account switch and sign-out. The page refreshes the session and waits for another user action. The account entry tests exercise both cases. Native credentials and Device approval are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked invitation acceptance after an account switch and sign-out. The page refreshes the session and waits for another user action. The account entry tests exercise both cases. Native credentials and Device approval are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked invitation acceptance after an account switch and sign-out. The page refreshes the session and waits for another user action. The account entry tests exercise both cases. Native credentials and Device approval are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked invitation acceptance after an account switch and sign-out. The page refreshes the session and waits for another user action. The account entry tests exercise both cases. Native credentials and Device approval are unchanged.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]}
+  ]
+}
