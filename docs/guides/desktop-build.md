@@ -212,14 +212,22 @@ stores this choice per installation. It checks at startup when the server
 confirms the private restart protocol, on enable and on **Check now**.
 Both policies download a compatible release in the background.
 
-**Ask me** waits for **Restart when idle**. The automatic option requests
-that restart after staging. In both cases the old server waits for turns to
+**Ask me** waits for you to choose a restart. The automatic option requests
+an idle restart after staging. For an idle restart the old server waits for turns to
 finish, closes admission and acknowledges shutdown on its private pipe.
 Until shutdown begins you can cancel the request. Choosing **Off** cancels
 a pending reservation and prevents further checks and restarts. A download
 already in progress can finish on disk. If the server cannot confirm the
 protocol, update it manually. The app never signals an older host to force
 an idle restart.
+
+A server that advertises restart review also offers **Restart Station
+now** for a staged update. This replaces any pending idle request. New
+turns pause while the app fetches a fresh list of running turns. The list
+must account for the server's count, including private turns. If the count
+changes, close and review again. The desktop requires native confirmation
+for that exact review. Canceling or waiting 30 seconds releases the pause.
+Neither action schedules a later restart.
 
 The [private trial commands](../../scripts/desktop-host/activation.ts) run
 under the desktop's installation lock. Before a trial, the previous host

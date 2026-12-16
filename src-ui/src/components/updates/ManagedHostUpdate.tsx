@@ -7,6 +7,8 @@ import {
   readManagedUpdate,
   requestManagedUpdate,
 } from '../../platform/native/managedUpdate';
+import { ManagedRestartReview } from '../../views/settings/ServerUpdateStageApply';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { StatusSummary } from '../StatusSummary';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -21,6 +23,8 @@ const badges: Record<
   ready: { label: 'Ready to restart', tone: 'active' },
   retry: { label: 'Restart paused', tone: 'caution' },
   waiting: { label: 'Waiting for idle', tone: 'active' },
+  'review-requested': { label: 'Checking turns', tone: 'active' },
+  reviewing: { label: 'Review restart', tone: 'caution' },
   restarting: { label: 'Restarting', tone: 'active' },
   current: { label: 'Up to date', tone: 'positive' },
   'app-first': { label: 'App update needed', tone: 'caution' },
@@ -93,15 +97,30 @@ function useManagedUpdate() {
 }
 
 export function ManagedHostUpdate({
+  apiBase,
   headingId,
   isCurrent,
 }: {
+  apiBase: string;
   headingId?: string;
   isCurrent: () => boolean;
 }) {
   const { view, failed, retry } = useManagedUpdate();
   const policyId = useId();
   const [pending, setPending] = useState(false);
+  const [requested, setRequested] = useState<number | null>(null);
+  // Only the surface that requested this review opens the dialog. A later
+  // review in another settings surface must not reopen a dismissed one.
+  useEffect(() => {
+    if (
+      view &&
+      requested !== null &&
+      view.sequence > requested &&
+      view.state !== 'review-requested' &&
+      view.state !== 'reviewing'
+    )
+      setRequested(null);
+  }, [view, requested]);
   const [rejected, setRejected] = useState(false);
   if (failed || rejected) {
     return (
@@ -126,6 +145,8 @@ export function ManagedHostUpdate({
     return <SkeletonBlock count={1} label="Reading server update state" />;
   const request = async (action: ManagedUpdateAction) => {
     if (!isCurrent() || pending) return;
+    if (action === 'review') setRequested(view.sequence);
+    if (action === 'cancel') setRequested(null);
     setPending(true);
     try {
       if (!(await requestManagedUpdate(action, view.sequence)))
@@ -139,7 +160,12 @@ export function ManagedHostUpdate({
   const disabled = view.policy === 'disabled';
   const ready = view.state === 'ready' || view.state === 'retry';
   const waiting = view.state === 'waiting';
-  const busy = ['checking', 'downloading', 'restarting'].includes(view.state);
+  const reviewing =
+    view.state === 'review-requested' || view.state === 'reviewing';
+  const busy =
+    reviewing || ['checking', 'downloading', 'restarting'].includes(view.state);
+  const canReview =
+    view.canReview === true && (ready || waiting) && !!view.version;
   const action = view.supported && !disabled && !busy && (
     <Button
       className="tap-target"
@@ -164,8 +190,38 @@ export function ManagedHostUpdate({
         current={view.current}
         target={view.state === 'rolled-back' ? null : view.version}
         badge={disabled && view.state === 'idle' ? null : badges[view.state]}
-        action={action}
+        action={canReview ? null : action}
       />
+      {canReview && action && (
+        <ActionRow
+          overflowLabel="More restart choices"
+          primary={action}
+          secondary={
+            <Button
+              className="tap-target"
+              disabled={pending}
+              onClick={() => void request('review')}
+            >
+              Restart Station now
+            </Button>
+          }
+        />
+      )}
+      {requested !== null &&
+        view.state === 'reviewing' &&
+        view.version &&
+        view.turns !== null && (
+          <ManagedRestartReview
+            key={view.sequence}
+            apiBase={apiBase}
+            isCurrent={isCurrent}
+            expected={view.turns}
+            version={view.version}
+            pending={pending}
+            onLater={() => void request('cancel')}
+            onRestartNow={() => void request('confirm')}
+          />
+        )}
       <Field
         htmlFor={policyId}
         label="Local server updates (preview)"
@@ -176,6 +232,7 @@ export function ManagedHostUpdate({
           value={view.policy}
           disabled={
             pending ||
+            reviewing ||
             view.state === 'restarting' ||
             (!view.supported && disabled)
           }

@@ -1023,6 +1023,12 @@ and wait for you to request a restart. Confirm the first time you turn it
 on. You can change it back to **Off** before a restart begins. This setting
 only affects the local server on this computer.
 
+When **Restart Station now** is available, choose it to review which turns
+would stop. Station lists conversations you can read and counts the others.
+New turns pause for up to 30 seconds. Choose **Continue** and confirm in the
+desktop prompt to interrupt those turns and restart. Closing the review or
+letting it expire cancels this restart, including any previous wait for idle.
+
 If you see **Update the Station app first**, install a compatible app before
 checking again. **Rolled back** means Station restored your previous server
 and data. It won't automatically retry that release.

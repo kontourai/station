@@ -11,6 +11,10 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ManagedUpdateView } from '../../../platform/native/managedUpdate';
 import { ManagedHostUpdate } from '../ManagedHostUpdate';
 
+const readTurns = vi.hoisted(() => vi.fn());
+vi.mock('@kontourai/station-sdk', () => ({
+  requestServerUpdateRunningTurns: readTurns,
+}));
 const native = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: native.listen }));
@@ -40,7 +44,12 @@ afterEach(cleanup);
 
 test('only native observations advance the policy, signed download and idle restart', async () => {
   let current = true;
-  const panel = render(<ManagedHostUpdate isCurrent={() => current} />);
+  const panel = render(
+    <ManagedHostUpdate
+      apiBase="https://test.invalid"
+      isCurrent={() => current}
+    />,
+  );
   const policy = await screen.findByRole('combobox', {
     name: /Local server updates/,
   });
@@ -110,7 +119,9 @@ test('a late initial read cannot undo an app-first hold and a rollback stays vis
       resolveSnapshot = resolve;
     }),
   );
-  render(<ManagedHostUpdate isCurrent={() => true} />);
+  render(
+    <ManagedHostUpdate apiBase="https://test.invalid" isCurrent={() => true} />,
+  );
   await waitFor(() => expect(native.invoke).toHaveBeenCalledOnce());
   const offer = {
     ...start,
@@ -137,11 +148,119 @@ test('a late initial read cannot undo an app-first hold and a rollback stays vis
 test('a failed subscription can be retried and an older server cannot opt in', async () => {
   native.listen.mockRejectedValueOnce(new Error('closed'));
   native.invoke.mockResolvedValue({ ...start, supported: false });
-  render(<ManagedHostUpdate isCurrent={() => true} />);
+  render(
+    <ManagedHostUpdate apiBase="https://test.invalid" isCurrent={() => true} />,
+  );
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
   expect(
     ((await screen.findByRole('combobox')) as HTMLSelectElement).disabled,
   ).toBe(true);
   expect(screen.getByText(/Update it manually/)).toBeTruthy();
   expect(native.invoke).toHaveBeenCalledOnce();
+});
+
+const staged = {
+  ...start,
+  canReview: true,
+  policy: 'ask' as const,
+  version: '0.2.1',
+  current: '0.2.0',
+  state: 'ready' as const,
+};
+
+async function review(isCurrent = () => true) {
+  native.invoke.mockResolvedValue(staged);
+  render(
+    <ManagedHostUpdate apiBase="https://test.invalid" isCurrent={isCurrent} />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Restart Station now' }),
+  );
+  await waitFor(() =>
+    expect(native.invoke).toHaveBeenLastCalledWith('managed_host_update', {
+      action: 'review',
+      sequence: 1,
+    }),
+  );
+  publish({ ...staged, sequence: 2, state: 'review-requested' });
+  expect(readTurns).not.toHaveBeenCalled();
+  publish({ ...staged, sequence: 3, state: 'reviewing', turns: 2 });
+}
+
+test('reads the current user’s turns only after admission pauses and confirms the reviewed sequence', async () => {
+  let current = true;
+  let resolve!: (data: unknown) => void;
+  readTurns.mockReturnValue(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  await review(() => current);
+  expect(readTurns).toHaveBeenCalledWith(
+    'https://test.invalid',
+    expect.any(AbortSignal),
+  );
+  const next = screen.getByRole('button', {
+    name: 'Continue',
+  }) as HTMLButtonElement;
+  expect(next.disabled).toBe(true);
+  await act(async () =>
+    resolve({
+      turns: [
+        { sessionId: 'work', title: 'Draft release notes', engine: 'claude' },
+      ],
+      hiddenCount: 1,
+    }),
+  );
+  expect(screen.getByText('Draft release notes (claude)')).toBeTruthy();
+  expect(screen.getByText('1 turn you cannot see')).toBeTruthy();
+  expect(next.disabled).toBe(false);
+  current = false;
+  fireEvent.click(next);
+  expect(native.invoke).toHaveBeenCalledTimes(2);
+  current = true;
+  fireEvent.click(next);
+  await waitFor(() =>
+    expect(native.invoke).toHaveBeenLastCalledWith('managed_host_update', {
+      action: 'confirm',
+      sequence: 3,
+    }),
+  );
+  publish({ ...staged, state: 'restarting', sequence: 4 });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test.each(['error', 'incomplete'])(
+  'blocks confirmation on %s and releases the reservation on dismissal',
+  async (failure) => {
+    if (failure === 'error') readTurns.mockRejectedValue(new Error('offline'));
+    else readTurns.mockResolvedValue({ turns: [], hiddenCount: 1 });
+    await review();
+    expect(await screen.findByText(/couldn’t verify the list/)).toBeTruthy();
+    const next = screen.getByRole('button', {
+      name: 'Continue',
+    }) as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    fireEvent.click(next);
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }));
+    await waitFor(() =>
+      expect(native.invoke).toHaveBeenLastCalledWith('managed_host_update', {
+        action: 'cancel',
+        sequence: 3,
+      }),
+    );
+    expect(native.invoke).toHaveBeenCalledTimes(3);
+  },
+);
+
+test('expiry aborts the outstanding read and closes the review without a restart', async () => {
+  readTurns.mockReturnValue(new Promise(() => {}));
+  await review();
+  expect(screen.getByRole('alertdialog')).toBeTruthy();
+  const signal = readTurns.mock.calls[0][1] as AbortSignal;
+  publish({ ...staged, sequence: 4, error: 'The restart review ended.' });
+  expect(signal.aborted).toBe(true);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(native.invoke).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('The restart review ended.')).toBeTruthy();
 });

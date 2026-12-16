@@ -172,6 +172,7 @@ export function ConnectedServerUpdates({
           {active && (
             <ManagedHostUpdate
               key={coreUpdateScopeFromContext(context)}
+              apiBase={context.apiBase}
               headingId={headingId}
               isCurrent={context.isCurrent}
             />

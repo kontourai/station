@@ -41,6 +41,7 @@ pub(super) struct View {
     turns: Option<u64>,
     error: Option<&'static str>,
     supported: bool,
+    can_review: bool,
 }
 
 #[derive(Deserialize, Debug)]
@@ -49,6 +50,8 @@ pub(super) struct Frame {
     boot: String,
     id: u64,
     state: String,
+    #[serde(default)]
+    review: bool,
     turns: Option<u64>,
 }
 
@@ -70,6 +73,9 @@ pub(super) enum Event {
 pub(super) enum Action {
     Check,
     Apply,
+    Review,
+    Confirm,
+    Cancel,
     Policy(Policy),
 }
 
@@ -193,6 +199,7 @@ impl Model {
     fn reset_pipe(&mut self, generation: u64) {
         self.generation = generation;
         self.view.supported = false;
+        self.view.can_review = false;
         self.view.turns = None;
         self.waiting = None;
         self.drain_sent = false;
@@ -200,7 +207,13 @@ impl Model {
         self.offer = None;
         if matches!(
             self.view.state,
-            "ready" | "waiting" | "checking" | "downloading" | "retry"
+            "ready"
+                | "waiting"
+                | "review-requested"
+                | "reviewing"
+                | "checking"
+                | "downloading"
+                | "retry"
         ) {
             self.view.state = "idle";
         }
@@ -276,31 +289,71 @@ impl Model {
         Ok(())
     }
 
+    fn review(&mut self, pipe: &mut impl Write) -> Result<()> {
+        if !self.view.can_review
+            || self.offer.is_none()
+            || self.view.policy == Policy::Disabled
+            || !matches!(self.view.state, "waiting" | "ready" | "retry")
+        {
+            return Err(PROTOCOL);
+        }
+        // Supersede the idle request. Its late replies cannot turn a
+        // request to list affected turns into an automatic restart.
+        self.cancel(pipe)?;
+        self.nonce += 1;
+        writeln!(pipe, "review {}", self.nonce).map_err(|_| PROTOCOL)?;
+        self.waiting = Some(self.nonce);
+        self.view.state = "review-requested";
+        self.view.error = None;
+        Ok(())
+    }
+
+    fn stop_child(&mut self, pipe: &mut impl Write, root: &Path, confirmed: bool) -> Result<()> {
+        let id = self.waiting.ok_or(PROTOCOL)?;
+        let command = match (self.view.state, confirmed) {
+            ("waiting", false) => "drain",
+            ("reviewing", true) if self.view.can_review && self.view.turns.is_some() => "confirm",
+            _ => return Err(PROTOCOL),
+        };
+        // Even if the desktop dies before the backup or the child
+        // exits abnormally, a repeat of this offer needs a person.
+        let offer = self.offer.as_ref().ok_or(PROTOCOL)?;
+        if persist(root, "attempted-offer", offer.as_bytes()).is_err() {
+            self.cancel(pipe)?;
+            return Err(SETTINGS);
+        }
+        writeln!(pipe, "{command} {id}").map_err(|_| PROTOCOL)?;
+        self.drain_sent = true;
+        self.view.state = "restarting";
+        self.view.turns = None;
+        Ok(())
+    }
+
     fn reply(&mut self, frame: &Frame, pipe: &mut impl Write, root: &Path) -> Result<()> {
         if Some(frame.id) != self.waiting || self.acknowledged {
             return Ok(());
         }
         match frame.state.as_str() {
-            "waiting" if !self.drain_sent => self.view.turns = frame.turns,
-            "reserved" if !self.drain_sent => {
-                // Even if the desktop dies before the backup or the child
-                // exits abnormally, a repeat of this offer needs a person.
-                let offer = self.offer.as_ref().ok_or(PROTOCOL)?;
-                if persist(root, "attempted-offer", offer.as_bytes()).is_err() {
+            "waiting" if self.view.state == "waiting" => self.view.turns = frame.turns,
+            "reserved" if self.view.state == "waiting" => self.stop_child(pipe, root, false)?,
+            "reviewing" if self.view.state == "review-requested" => {
+                if frame.turns.is_none() {
                     self.cancel(pipe)?;
-                    return Err(SETTINGS);
+                    return Err(PROTOCOL);
                 }
-                writeln!(pipe, "drain {}", frame.id).map_err(|_| PROTOCOL)?;
-                self.drain_sent = true;
-                self.view.state = "restarting";
-                self.view.turns = None;
+                self.view.state = "reviewing";
+                self.view.turns = frame.turns;
             }
             "draining" if self.drain_sent => self.acknowledged = true,
             "declined" | "cancelled" => {
+                let reviewing = matches!(self.view.state, "reviewing" | "review-requested");
                 self.waiting = None;
                 self.drain_sent = false;
                 self.view.state = "ready";
                 self.view.turns = None;
+                if reviewing {
+                    return Err("The restart review ended. Review running turns again to restart.");
+                }
                 return Err(PROTOCOL);
             }
             _ => {}
@@ -448,6 +501,7 @@ impl Updates {
                 }
                 if frame.state == "connected" && frame.id == 0 && !model.view.supported {
                     model.view.supported = true;
+                    model.view.can_review = frame.review;
                     if model.view.policy != Policy::Disabled && !model.preparing {
                         self.start_check(app, supervisor, model)?;
                     }
@@ -470,6 +524,11 @@ impl Updates {
             }
             Event::Command(_, Action::Check) => self.start_check(app, supervisor, model),
             Event::Command(_, Action::Apply) => model.reserve(true, pipe),
+            Event::Command(_, Action::Review) => model.review(pipe),
+            Event::Command(_, Action::Confirm) => {
+                model.stop_child(pipe, &app.state::<InstalledHost>().root, true)
+            }
+            Event::Command(_, Action::Cancel) => model.cancel(pipe),
             Event::Command(_, Action::Policy(policy)) => {
                 if model.drain_sent {
                     return Err(BUSY);
@@ -621,13 +680,16 @@ pub(super) async fn managed_host_update(
         .unwrap_or_else(|p| p.into_inner())
         .view
         .clone();
-    let request = match action.as_str() {
+    let mut request = match action.as_str() {
         "status" => return Ok(Some(view)),
         "enable" => Action::Policy(Policy::Idle),
         "ask" => Action::Policy(Policy::Ask),
         "disable" => Action::Policy(Policy::Disabled),
         "check" => Action::Check,
         "apply" => Action::Apply,
+        "review" => Action::Review,
+        "cancel" => Action::Cancel,
+        "confirm" if view.state == "reviewing" => Action::Confirm,
         _ => return Err(ERROR),
     };
     if sequence != Some(view.sequence) {
@@ -647,6 +709,36 @@ pub(super) async fn managed_host_update(
         }).await.map_err(|_| ERROR)?;
         if !approved {
             return Ok(Some(view));
+        }
+    }
+    if matches!(request, Action::Confirm) {
+        // The renderer lists only titles the connected user may see.
+        // Native confirmation uses the child's count and exact snapshot.
+        use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+        let count = view.turns.ok_or(PROTOCOL)?;
+        let message = match count {
+            0 => "The local server will restart and disconnect its clients.".to_owned(),
+            1 => "Restarting the local server can interrupt one running agent turn.".to_owned(),
+            n => {
+                format!("Restarting the local server can interrupt up to {n} running agent turns.")
+            }
+        };
+        let handle = app.clone();
+        let approved = tauri::async_runtime::spawn_blocking(move || {
+            handle
+                .dialog()
+                .message(message)
+                .title("Restart Station now?")
+                .buttons(MessageDialogButtons::OkCancelCustom(
+                    "Restart Station now".into(),
+                    "Cancel".into(),
+                ))
+                .blocking_show()
+        })
+        .await
+        .map_err(|_| ERROR)?;
+        if !approved {
+            request = Action::Cancel;
         }
     }
     let state = app.state::<DesktopServerState>();
@@ -724,6 +816,7 @@ mod tests {
             event: "desktop-restart".into(),
             id,
             state: state.into(),
+            review: false,
             turns: Some(1),
         }
     }
@@ -811,6 +904,68 @@ mod tests {
             .unwrap();
         assert_eq!(pipe, b"reserve 1\ncancel 1\n");
         assert_eq!(model.exited(Some(0)), None);
+    }
+
+    #[test]
+    fn review_supersedes_idle_and_needs_a_distinct_confirmation_and_clean_exit() {
+        let root = tempfile::tempdir().unwrap();
+        let mut model = staged(Policy::Idle);
+        let mut pipe = Vec::new();
+        model.reserve(false, &mut pipe).unwrap();
+        assert!(model.review(&mut pipe).is_err());
+        model.view.can_review = true;
+        model.review(&mut pipe).unwrap();
+        for id in [1, 2] {
+            model
+                .reply(&frame(id, "reserved"), &mut pipe, root.path())
+                .unwrap();
+        }
+        assert!(model.stop_child(&mut pipe, root.path(), true).is_err());
+        model
+            .reply(&frame(2, "reviewing"), &mut pipe, root.path())
+            .unwrap();
+        assert_eq!(model.view.turns, Some(1));
+        assert!(model.stop_child(&mut pipe, root.path(), false).is_err());
+        assert_eq!(pipe, b"reserve 1\ncancel 1\nreview 2\n");
+        model.stop_child(&mut pipe, root.path(), true).unwrap();
+        assert!(model.stop_child(&mut pipe, root.path(), true).is_err());
+        assert!(pipe.ends_with(b"confirm 2\n"));
+        model
+            .reply(&frame(2, "draining"), &mut pipe, root.path())
+            .unwrap();
+        assert_eq!(model.exited(Some(0)), Some("a".repeat(64)));
+        assert!(!model.view.can_review);
+    }
+
+    #[test]
+    fn dismissal_expiry_and_respawn_invalidate_review_without_a_shutdown_or_automatic_retry() {
+        for end in ["cancel", "declined", "respawn", "missing-count"] {
+            let root = tempfile::tempdir().unwrap();
+            let mut model = staged(Policy::Ask);
+            model.view.can_review = true;
+            let mut pipe = Vec::new();
+            model.review(&mut pipe).unwrap();
+            let mut reply = frame(1, "reviewing");
+            if end == "missing-count" {
+                reply.turns = None;
+            }
+            assert_eq!(
+                model.reply(&reply, &mut pipe, root.path()).is_err(),
+                end == "missing-count"
+            );
+            match end {
+                "cancel" => model.cancel(&mut pipe).unwrap(),
+                "declined" => assert!(model
+                    .reply(&frame(1, "declined"), &mut pipe, root.path())
+                    .is_err()),
+                "respawn" => model.reset_pipe(2),
+                _ => {}
+            }
+            assert!(model.stop_child(&mut pipe, root.path(), true).is_err());
+            assert!(!root.path().join("attempted-offer").exists());
+            assert!(pipe == b"review 1\n" || pipe == b"review 1\ncancel 1\n");
+            assert_eq!(model.exited(Some(0)), None);
+        }
     }
 
     #[test]

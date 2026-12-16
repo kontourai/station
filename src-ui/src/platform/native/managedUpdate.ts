@@ -4,6 +4,7 @@ export interface ManagedUpdateView {
   sequence: number;
   policy: 'disabled' | 'idle' | 'ask';
   supported: boolean;
+  canReview?: boolean;
   current: string | null;
   version: string | null;
   turns: number | null;
@@ -15,6 +16,8 @@ export interface ManagedUpdateView {
     | 'ready'
     | 'retry'
     | 'waiting'
+    | 'review-requested'
+    | 'reviewing'
     | 'restarting'
     | 'current'
     | 'app-first'
@@ -29,7 +32,10 @@ export type ManagedUpdateAction =
   | 'ask'
   | 'disable'
   | 'check'
-  | 'apply';
+  | 'apply'
+  | 'review'
+  | 'confirm'
+  | 'cancel';
 
 export function observeManagedUpdates(
   accept: (view: ManagedUpdateView) => void,
