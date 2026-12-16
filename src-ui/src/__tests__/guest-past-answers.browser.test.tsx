@@ -74,8 +74,10 @@ async function guestBrowser(width: number, responses: Record<string, unknown>) {
           request.method() !== 'GET' ||
           (url.pathname.startsWith(room) &&
             url.searchParams.get('share') !== shareId)
-        )
+        ) {
           unexpected.push(request.url());
+          return route.abort('failed');
+        }
         return route.fulfill({
           json: { success: true, data: routes[url.pathname] },
         });
@@ -117,6 +119,12 @@ test.each([390, 1440])(
           reference,
         },
       ],
+      [`${room}/agent-decisions/shared`]: {
+        canApprove: true,
+        accepted: [
+          { reference, approverId: 'teammate', acceptedAt: createdAt },
+        ],
+      },
       [`${room}/agent-results/session/published`]: { reference, markdown },
       [`${room}/agent-results/session/published/review`]: {
         reference,
@@ -160,6 +168,7 @@ test.each([390, 1440])(
         expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
       await page.getByText('Which time zone?').waitFor();
+      await page.getByText('Accepted by a teammate', { exact: true }).waitFor();
       await page
         .getByRole('region', { name: 'Published answer' })
         .getByText('rollout', { exact: true })
@@ -172,7 +181,7 @@ test.each([390, 1440])(
       expect(
         await page
           .getByRole('button', {
-            name: /Send|Ask agent|Refine|Resolve|Add comment/,
+            name: /Send|Ask agent|Refine|Resolve|Add comment|Accept this answer/,
           })
           .count(),
       ).toBe(0);
