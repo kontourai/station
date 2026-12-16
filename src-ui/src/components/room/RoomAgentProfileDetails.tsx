@@ -8,7 +8,7 @@ import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 
 const setupHelp = {
-  'model-connection': 'Check the model connection.',
+  'model-connection': 'Check the provider settings.',
   'engine-disabled': 'Check whether the engine is enabled.',
   'cli-missing': 'Check the engine installation.',
   'connection-broken': 'Check the engine connection.',

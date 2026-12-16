@@ -214,8 +214,13 @@ test.each([390, 1440])(
       await dialog.getByText('Agents are updating').waitFor();
       expect(await dialog.getByText('Claude Code').count()).toBe(0);
       updating = false;
+      agent.unavailableFix.kind = 'model-connection';
       await dialog.getByRole('button', { name: 'Retry' }).click();
       await dialog.getByText('Claude Code').waitFor();
+      await dialog.getByText('Check the provider settings.').waitFor();
+      expect(
+        await dialog.getByText(/private-connection|private account/).count(),
+      ).toBe(0);
       await dialog.getByText('Owners and Admins').waitFor();
       expect(await dialog.getByText(/Maria Chen/).count()).toBe(0);
       denied = true;
