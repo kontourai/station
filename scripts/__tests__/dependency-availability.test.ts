@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { gte } from 'semver';
+import { gte, satisfies } from 'semver';
 import { expect, test } from 'vitest';
 
 const require = createRequire(import.meta.url);
@@ -21,6 +21,53 @@ for (const [caller, resolveFrom] of [
       true,
     );
   });
+}
+
+const fromRuntime = createRequire(
+  new URL('../../packages/agent-runtime/package.json', import.meta.url),
+);
+const voltAgentCallers = [
+  ['Station core', createRequire(require.resolve('@voltagent/core'))],
+  ['runtime core', createRequire(fromRuntime.resolve('@voltagent/core'))],
+] as const;
+
+for (const [name, fromCaller] of [
+  ...voltAgentCallers,
+  ['CLI', createRequire(require.resolve('@voltagent/cli'))],
+] as const) {
+  test(`VoltAgent ${name} resolves patched uuid with the v4 API`, () => {
+    const uuid: { v4(): string; version(id: string): number } =
+      fromCaller('uuid');
+    const { version } = fromCaller('uuid/package.json');
+    // GHSA-w5hq-g745-h8pq also affects the initial 12 and 13 releases.
+    expect(satisfies(version, '^11.1.1 || ^12.0.1 || >=13.0.1'), version).toBe(
+      true,
+    );
+    expect(uuid.version(uuid.v4())).toBe(4);
+  });
+}
+
+const logSdk = '@opentelemetry/sdk-logs';
+for (const [name, fromCaller] of [
+  ...voltAgentCallers,
+  ['logger', createRequire(require.resolve('@voltagent/logger'))],
+] as const) {
+  const dependencies =
+    name === 'logger'
+      ? [logSdk]
+      : [
+          logSdk,
+          '@opentelemetry/exporter-logs-otlp-http',
+          '@opentelemetry/exporter-trace-otlp-http',
+          '@opentelemetry/otlp-transformer',
+        ];
+  for (const dependency of dependencies) {
+    test(`VoltAgent ${name} resolves patched OpenTelemetry core through ${dependency}`, () => {
+      const fromDependency = createRequire(fromCaller.resolve(dependency));
+      const { version } = fromDependency('@opentelemetry/core/package.json');
+      expect(gte(version, '2.8.0'), version).toBe(true);
+    });
+  }
 }
 
 test('the GitLab provider’s Engine.IO transport resolves ws patched for GHSA-37g9-w4hg-h9qr', () => {

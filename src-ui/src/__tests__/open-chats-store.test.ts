@@ -32,6 +32,45 @@ afterEach(() => {
 });
 
 describe('openChatsStore', () => {
+  test('partial remote identities cannot overwrite pending local navigation or fall through to local focus', () => {
+    const focus = vi.fn();
+    const focusRemote = vi.fn();
+    addChat('local', 1);
+    addChat('collision', 2);
+    openChatsStore.focus({ conversationId: 'local' });
+    openChatsStore.focus({
+      conversationId: 'collision',
+      sourceInstanceName: 'Remote',
+    });
+    const unregister = openChatsStore.registerNavigation({
+      focus,
+      focusRemote,
+    });
+    try {
+      openChatsStore.focus({
+        conversationId: 'collision',
+        sourceInstanceId: ' ',
+        sourceInstanceName: 'Remote',
+      });
+      openChatsStore.focus({
+        conversationId: 'collision',
+        sourceInstanceId: 'peer',
+      });
+      expect(focus.mock.calls).toEqual([[{ conversationId: 'local' }]]);
+      expect(focusRemote.mock.calls).toEqual([
+        [
+          {
+            conversationId: 'collision',
+            sourceInstanceId: 'peer',
+            sourceInstanceName: 'peer',
+          },
+        ],
+      ]);
+    } finally {
+      unregister();
+    }
+  });
+
   test.each(['current', 'aborted', 'stale'])(
     'a scoped Conversation open waiting for the phone Chat owner is %s',
     async (state) => {

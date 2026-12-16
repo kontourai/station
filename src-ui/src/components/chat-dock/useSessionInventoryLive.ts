@@ -1,5 +1,4 @@
 import type { SessionInventoryLiveItem } from '@kontourai/station-basis-pane/session-inventory-view';
-import type { AnySessionInventoryProjection } from '@kontourai/station-contracts/session-inventory';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { backgroundTasksStore } from '../../contexts/background-tasks-store';
@@ -79,26 +78,6 @@ export function useSessionInventoryLive(
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** Presentation overlay only: no rows, persistence, or cache payload mutation. */
-export function overlaySessionInventoryLive(
-  projection: AnySessionInventoryProjection,
-  live: SessionInventoryLiveOverlay,
-): AnySessionInventoryProjection {
-  const count = live.running.length + live.pendingApprovalIds.length;
-  if (!count) return projection;
-  return {
-    ...projection,
-    groups: projection.groups.map((group) =>
-      group.id === 'live-now'
-        ? {
-            ...group,
-            state: 'available' as const,
-            count: { kind: 'exact' as const, value: count },
-          }
-        : group,
-    ),
-  } as AnySessionInventoryProjection;
-}
 export function sessionInventoryLiveItems(
   live: SessionInventoryLiveOverlay,
 ): readonly SessionInventoryLiveItem[] {

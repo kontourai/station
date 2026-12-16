@@ -25,30 +25,28 @@ export function selectForkTranscriptSlice(
   branchPointTurnId?: string;
   sourceSessionId?: string;
 } | null {
-  const completed = messages
-    .map((message, index) => ({ message, index }))
-    .filter(
-      ({ message }) =>
-        message.role === 'assistant' &&
-        (options.requirePositiveTerminalEvidence
-          ? message.metadata?.answerEligible === true
-          : message.metadata?.answerEligible !== false),
-    );
-  const selected = branchPointTurnId
-    ? [...completed]
-        .reverse()
-        .find(
-          ({ message }) =>
-            message.metadata?.turnId === branchPointTurnId ||
-            message.id === branchPointTurnId,
-        )
-    : completed.at(-1);
-  if (!selected) return null;
-  return {
-    messages: messages.slice(0, selected.index + 1),
-    branchPointTurnId: selected.message.metadata?.turnId ?? selected.message.id,
-    sourceSessionId: selected.message.metadata?.sessionId,
-  };
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index]!;
+    if (message.role !== 'assistant') continue;
+    if (
+      options.requirePositiveTerminalEvidence
+        ? message.metadata?.answerEligible !== true
+        : message.metadata?.answerEligible === false
+    )
+      continue;
+    if (
+      branchPointTurnId &&
+      message.metadata?.turnId !== branchPointTurnId &&
+      message.id !== branchPointTurnId
+    )
+      continue;
+    return {
+      messages: messages.slice(0, index + 1),
+      branchPointTurnId: message.metadata?.turnId ?? message.id,
+      sourceSessionId: message.metadata?.sessionId,
+    };
+  }
+  return null;
 }
 
 /**

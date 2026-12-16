@@ -1,0 +1,23 @@
+{
+  "revision": "3856e34b7631720a0ab50fdd07d4dc3099bffcc5",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Verified that plugin initialization still resolves the Agent SDK through its own entry alongside the root SDK. Removing the chat readback adapter leaves those package boundaries intact.","inputs":["docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced start and reply dictation through useSTT. Two-composer tests verify that the pending transcript stays with the initiating composer, a stale stop cannot interrupt the next owner, and a plugin capture does not populate either draft. Closing a listening composer still stops its capture.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked the externalized Agent SDK against the shared runtime. Plugin readiness still awaits the agent and client namespaces and publishes the same modules before bundle execution.","inputs":["docs/guides/agent-development.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the shared sanitizer exposure against plugin initialization. The voice import now sits directly in the loader. DOMPurify still exposes the same callable and default API, with no change to plugin configuration or dependency resolution.","inputs":["docs/guides/dependency-security.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked registry selection, direct STT and TTS methods, and the optional voice SDK. The host cancels the retired microphone independently from playback. The SDK composition adapter and the plugin voice namespace retain their public contracts.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/VoiceProviderContext.tsx","src-ui/src/core/pluginSharedRuntime.ts","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Verified eager React, React Query and debug installation and on-demand SDK readiness. Plugin injection still awaits the voice namespace along with the other shared externals.","inputs":["docs/reference/shared.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Settings provider selection and local speech removal. The selected ID still falls back to an available provider or an empty list. Retiring the microphone cancels its dictation independently of a readback selection change.","inputs":["docs/user/settings.md","src-ui/src/contexts/VoiceProviderContext.tsx"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Followed the example through useRegisteredSTT and the shared SDK registry. It still picks the first supported provider independently of the host preference. Chat hooks no longer accept an unowned plugin transcript.","inputs":["examples/meeting-transcription/README.md","src-ui/src/core/pluginSharedRuntime.ts","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the independent provider example against the SDK entry and plugin bridge. A plugin can still compose providers with createProviderVoiceSessionAdapter and await the same voice module through shared runtime readiness.","inputs":["packages/sdk/README.md","src-ui/src/core/pluginSharedRuntime.ts"]}
+  ]
+}

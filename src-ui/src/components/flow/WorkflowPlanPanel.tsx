@@ -239,9 +239,7 @@ function extractTitle(content: string) {
 export function deriveWorkflowPlanArtifact(
   messages: ChatMessage[],
 ): WorkflowPlanArtifact | null {
-  return toWorkflowPlanArtifact(
-    deriveLatestPlanArtifactFromMessages(messages as any),
-  );
+  return toWorkflowPlanArtifact(deriveLatestPlanArtifactFromMessages(messages));
 }
 
 export function toWorkflowPlanArtifact(

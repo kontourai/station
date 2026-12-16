@@ -13,6 +13,7 @@ import {
   AutomationRequestMarker,
   useExactRequestDecision,
 } from './RequestInspectionDialog';
+import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -116,6 +117,7 @@ function ExactRequestDecisionRow({
     openApprovalConversation(openHref);
   }, [sent]);
   const { query, response, result } = decision;
+  useAttentionDraft(false, response.isPending);
   const responseReconcile = useBackgroundStatusReconciliation({
     active: response.isError && decision.current,
     resetKey: `${authority.authorityKey}:${reference.threadId}:${reference.requestId}:${reference.requestEventId}`,

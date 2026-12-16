@@ -2950,11 +2950,11 @@ function ChatMessageListComponent({
   ) => (
     <MessageBubble
       key={`${activeSession.id}-msg-${messageAnchorKey(msg)}`}
-      msg={msg as any}
+      msg={msg}
       idx={idx}
       activeSession={bubbleSession}
       showAgentProfiles={showAgentProfiles}
-      agents={agents as any}
+      agents={agents}
       chatFontSize={fontSize}
       showReasoning={showReasoning}
       showToolDetails={showToolDetails}

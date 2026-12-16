@@ -1,0 +1,19 @@
+{
+  "revision": "10c6b4f84150d43644cf11525d01850a0ad9e43b",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked the added sender scenario for lost and incorrect receipts, restart, withdrawal and deletion against the opt-in routes. Rechecked the network and shared limits on DELETE and enabled POST, the download read limit, and the session and operator checks. The fixture does not qualify a deployed receiver.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/guides/documentation.md","note":"Reviewed the fence-free fast path in the example validator. Both backtick and tilde fences still reach the renderer and the example checks still parse one JSON value and validate the documented action with its team.","inputs":["docs/guides/documentation.md","scripts/__tests__/documentation-foundations.test.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Confirmed that the new installation and distribution endpoints share the existing deploy/telemetry-worker deployment. The layout entry and link still point to that Worker.","inputs":["docs/guides/repository-layout.md","deploy/telemetry-worker/README.md"]},
+
+    {"path":"docs/reference/cedar-policy.md","note":"Compared the merged documentation test with the runtime dependency and the reference. The renderer shortcut applies only to fence discovery. The Cedar check still reads the pinned 4.15.0 version and the original page directly.","inputs":["docs/reference/cedar-policy.md","scripts/__tests__/documentation-foundations.test.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The runtime router now supplies linked pull request history to /api/search. The personal host and preview checks around /v1 and the LocalV1Gateway provider wiring are unchanged.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/contributing.md","note":"Checked the workflow and its event filter assertion. New and reopened issues, the needs:reporter label and replies by the original reporter on waiting issues still reach the reducer. The substantive reply and permission requirements are unchanged.","inputs":["docs/user/contributing.md",".github/workflows/issue-lifecycle.yml","scripts/__tests__/issue-lifecycle-workflow.test.ts"]},
+
+    {"path":"packaging/licenses/cedar/README.md","note":"Confirmed the fence detection change leaves the direct license heading and upstream tag assertions intact. Both still match the 4.15.0 package pin.","inputs":["packaging/licenses/cedar/README.md","scripts/__tests__/documentation-foundations.test.ts"]}
+  ]
+}

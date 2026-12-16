@@ -35,7 +35,7 @@ import {
   linkKey,
   useConversationPullRequestLinks,
 } from '../pull-requests/useConversationPullRequestLinks';
-import { SplitPaneCompanion } from '../SplitPaneLayout';
+import { SplitPaneCompanion } from '../SplitPaneCompanion';
 import { Empty, FilteredEmpty, SkeletonBlock, SkeletonList } from '../state';
 import { PullRequestDependencyStacks } from './PullRequestDependencyStacks';
 import { createStackSelector } from './pull-request-dependency-stacks';
