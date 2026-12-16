@@ -1,0 +1,9 @@
+{
+  "revision": "f35da1912528e5cb2982cf87ad0a4c6ed3e188b6",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the bounded readiness check and idempotent listener registration. The hostile bundle remains withheld until observer installation in the requested pane, with the same sender, origin and native transport assertions.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the bounded readiness check and idempotent listener registration. The hostile bundle remains withheld until observer installation in the requested pane, with the same sender, origin and native transport assertions.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]}
+  ]
+}

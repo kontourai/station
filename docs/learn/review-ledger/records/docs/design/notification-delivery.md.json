@@ -110,7 +110,11 @@
 
     "src-ui/src/components/notifications/NotificationHistoryRow.tsx",
 
-    "src-ui/src/components/notifications/inboxContext.tsx"
+    "src-ui/src/components/notifications/inboxContext.tsx",
+
+    "src-ui/src/platform/native/NativeShellPreviews.tsx",
+
+    "src-desktop/src/native_previews.rs"
   ],
 
   "checks": [

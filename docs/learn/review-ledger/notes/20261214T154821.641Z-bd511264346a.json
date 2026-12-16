@@ -1,0 +1,7 @@
+{
+  "revision": "871dccbefed58c7c9ae91bb19cae97cebffc87c5",
+
+  "notes": [
+    {"path":".agents/skills/tauri-v2-build/SKILL.md","note":"Reviewed the release and build instructions against the Tauri context script, shell and plugin manifests, lockfiles, native verification guide and platform proof reference. Ran the all-platform report, topic lookup, skill validator and Cargo resolution trials on disposable manifests. The trials exposed a conflict from an optional WebDriver dependency. No shell or device behavior was exercised.","inputs":[".agents/skills/tauri-v2-build/SKILL.md"]}
+  ]
+}

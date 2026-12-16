@@ -224,6 +224,24 @@
 
     "src-ui/src/views/project-page/IssueRefinement.tsx",
 
+    "src-ui/src/views/task-workspace/TrackerDelivery.tsx",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx",
+
+    "src-ui/src/components/TaskMarkdown.tsx",
+
+    "src-ui/src/components/TaskMarkdown.css",
+
+    "src-ui/src/components/LazyTaskMarkdown.tsx",
+
+    "src-ui/src/views/project-page/GitHubIssueImport.css",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.css",
+
+    "src-ui/src/__tests__/TaskRoomEditorPane.test.tsx",
+
     "src-ui/src/__tests__/TaskProposalFlow.test.tsx",
 
     "packages/contracts/src/task-graph.ts",
@@ -408,23 +426,13 @@
 
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
 
-    "src-ui/src/views/task-workspace/TrackerDelivery.tsx",
+    "src-ui/src/components/first-run/DesktopSetup.tsx",
 
-    "src-ui/src/views/task-workspace/TaskWriteBackSection.tsx",
+    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx",
 
-    "src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx",
+    "src-ui/src/views/station/StationIdentityLine.tsx",
 
-    "src-ui/src/components/TaskMarkdown.tsx",
-
-    "src-ui/src/components/TaskMarkdown.css",
-
-    "src-ui/src/components/LazyTaskMarkdown.tsx",
-
-    "src-ui/src/views/project-page/GitHubIssueImport.css",
-
-    "src-ui/src/views/task-workspace/TaskWriteBackSection.css",
-
-    "src-ui/src/__tests__/TaskRoomEditorPane.test.tsx"
+    "src-ui/src/views/station/__tests__/StationOverview.test.tsx"
   ],
 
   "checks": [

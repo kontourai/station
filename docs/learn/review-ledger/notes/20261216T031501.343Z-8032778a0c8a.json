@@ -1,0 +1,17 @@
+{
+  "revision": "bba8c0edce98d52f1981975b6785519dee4a301d",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Both Babel callers now resolve semver 6.3.2 within their declared ranges. Verified the managed install, Babel transform and workspace production closure. Only the full root audit loses this advisory. The production graph, scanner policy, runtime data collection and Play disclosures are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Both Babel callers now resolve semver 6.3.2 within their declared ranges. Verified the managed install, Babel transform and workspace production closure. Only the full root audit loses this advisory. The production graph, scanner policy, runtime data collection and Play disclosures are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Both Babel callers now resolve semver 6.3.2 within their declared ranges. Verified the managed install, Babel transform and workspace production closure. Only the full root audit loses this advisory. The production graph, scanner policy, runtime data collection and Play disclosures are unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Both Babel callers now resolve semver 6.3.2 within their declared ranges. Verified the managed install, Babel transform and workspace production closure. Only the full root audit loses this advisory. The production graph, scanner policy, runtime data collection and Play disclosures are unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Both Babel callers now resolve semver 6.3.2 within their declared ranges. Verified the managed install, Babel transform and workspace production closure. Only the full root audit loses this advisory. The production graph, scanner policy, runtime data collection and Play disclosures are unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Both Babel callers now resolve semver 6.3.2 within their declared ranges. Verified the managed install, Babel transform and workspace production closure. Only the full root audit loses this advisory. The production graph, scanner policy, runtime data collection and Play disclosures are unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

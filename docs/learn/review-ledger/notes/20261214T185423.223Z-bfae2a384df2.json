@@ -1,0 +1,7 @@
+{
+  "revision": "c23342e45a445b68177d37bbb1e2c09715ce8b6f",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Verified the personal chat fixture shows Builder as the current Agent and credits the earlier answer to Investigator. The settings guidance correctly describes the recorded turn identity.","inputs":["docs/user/settings.md","src-ui/src/__tests__/ChatMessageList.test.tsx"]}
+  ]
+}

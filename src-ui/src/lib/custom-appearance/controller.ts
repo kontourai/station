@@ -1,10 +1,10 @@
 /**
  * Applies a person's custom appearance (docs/decisions/custom-appearance.md).
  *
- * Two constructed sheets are adopted after every document sheet, so they
- * follow Station's own styles in the cascade: the palette, and the sanitized
- * CSS. The CSS sheet is disabled while a decision surface is mounted
- * (`decision-surfaces.ts`); the palette stays. Both are off in a tab opened
+ * Three constructed sheets are adopted after every document sheet, so they
+ * follow Station's own styles in the cascade: the palette, typed visuals and sanitized
+ * CSS. Both visual and CSS sheets are disabled while a decision surface is mounted
+ * (`decision-surfaces.ts`); the palette stays. All are off in a tab opened
  * with `?appearance=safe`.
  *
  * What is shown is the preview when one is running, otherwise the active
@@ -31,6 +31,11 @@ import {
   subscribeDecisionSurfaces,
 } from './decision-surfaces';
 import { customPaletteCss } from './palette-css';
+import {
+  getCustomAppearanceSnapshot,
+  publishPresentation,
+  subscribePresentation,
+} from './presentation';
 import { constructedSheetsSupported, sanitizeCustomCss } from './sanitize-css';
 import { customAppearanceVisualCss } from './visual-css';
 
@@ -56,8 +61,6 @@ const state: State = {
   css: null,
   visual: null,
 };
-const listeners = new Set<() => void>();
-let snapshot = 0;
 let bound = false;
 
 function readSafeMode(): boolean {
@@ -110,21 +113,20 @@ function render(): void {
       (s): s is CSSStyleSheet => !!s,
     ),
   ];
-  snapshot += 1;
-  for (const listener of listeners) listener();
+  notify();
 }
 
 function suspendForDecisions(): void {
   if (state.css) state.css.disabled = decisionSurfaceMounted();
   if (state.visual) state.visual.disabled = decisionSurfaceMounted();
-  snapshot += 1;
-  for (const listener of listeners) listener();
+  notify();
 }
 
 function bind(): void {
   if (bound) return;
   bound = true;
   state.safe = readSafeMode();
+  if (state.safe) notify();
   subscribeDecisionSurfaces(suspendForDecisions);
 }
 
@@ -191,34 +193,21 @@ export function endCustomAppearancePreview(): void {
   render();
 }
 
-export interface CustomAppearanceSnapshot {
-  active: CustomAppearance | null;
-  previewing: CustomAppearance | null;
-  safe: boolean;
-  /** Custom CSS is in the cascade now (not suspended, not safe mode). */
-  cssApplied: boolean;
-  suspendedForDecision: boolean;
-  version: number;
-}
+export { getCustomAppearanceSnapshot };
 
-let cachedSnapshot: CustomAppearanceSnapshot | null = null;
-export function getCustomAppearanceSnapshot(): CustomAppearanceSnapshot {
-  if (cachedSnapshot?.version !== snapshot)
-    cachedSnapshot = {
-      active: state.active?.appearance ?? null,
-      previewing: state.preview?.appearance ?? null,
-      safe: state.safe,
-      cssApplied: !!state.css && !state.css.disabled,
-      suspendedForDecision: !!state.css?.disabled || !!state.visual?.disabled,
-      version: snapshot,
-    };
-  return cachedSnapshot;
+function notify() {
+  publishPresentation({
+    active: state.active?.appearance ?? null,
+    previewing: state.preview?.appearance ?? null,
+    safe: state.safe,
+    cssApplied: !!state.css && !state.css.disabled,
+    suspendedForDecision: !!state.css?.disabled || !!state.visual?.disabled,
+  });
 }
 
 export function subscribeCustomAppearance(listener: () => void): () => void {
   bind();
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  return subscribePresentation(listener);
 }
 
 /**

@@ -40,7 +40,11 @@
 
     "src-server/routes/system/__tests__/feature-previews.routes.test.ts",
 
-    "src-server/routes/environments/peer-readiness-routes.ts"
+    "src-server/routes/environments/peer-readiness-routes.ts",
+
+    "src-desktop/src/managed_host.rs",
+
+    "src-ui/src/components/first-run/DesktopSetup.tsx"
   ],
 
   "checks": [
