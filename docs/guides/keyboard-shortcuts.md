@@ -61,10 +61,13 @@ search Task and message content. The **Chats**, **Tasks**, **Messages** and
 Tasks. Search from a Project starts there. Use **Project scope** to switch
 Projects or choose **All Projects**.
 
-Choose **Read matched message** to inspect the exact historical text. **Back
-to search** restores the selected result and scroll position. From **Messages**,
-choose **Search connected Stations** to search other Stations. With Global find
-off, choose **Search tasks and messages** in the palette to open workspace search.
+With Global find off, choose **Search tasks and messages** in the palette.
+With it on, the **Messages** filter also offers **Search connected Stations**.
+
+Select a message excerpt to read the original message. Use **Next page** and
+**Previous page** for long messages. **Retry** requests the same page again
+if a read fails. **Back to search** returns to your query and keeps the
+selected result in view if it’s still available.
 
 Use the arrow keys to move and Enter to open the highlighted item. **⌘Enter**
 (or **Ctrl+Enter**) opens an app beside the page in a dock region. For other
