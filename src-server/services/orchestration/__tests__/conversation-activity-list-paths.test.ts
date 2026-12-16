@@ -74,11 +74,15 @@ test('both service list paths report a turn with more than 1,000 events since it
       undefined,
       undefined,
     );
+    const seed = vi.spyOn(eventStore, 'listSessionProjectionEvents');
+    const tools = vi.spyOn(eventStore, 'readTurnActivitySeed');
     const page = await service.listConversationHistoryPage(authority, {
       limit: 10,
     });
     expect(page.items[0]?.hasActiveTurn).toBe(true);
     expect(page.items[0]?.activity?.openTurn?.turnId).toBe('long');
+    expect(seed).not.toHaveBeenCalled();
+    expect(tools).not.toHaveBeenCalled();
     const all = await service.listAllSessionConversations(authority);
     expect(all[0]?.hasActiveTurn).toBe(true);
   } finally {

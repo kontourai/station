@@ -141,6 +141,49 @@ host installer or background service setup. Packaging configuration tests
 cover macOS, Windows and Linux. Exercise the built app on each platform
 before making a release claim.
 
+## App-only host download preview
+
+To test local startup without putting a server in the app, apply the
+[managed host overlay](../../src-desktop/tauri.managed.conf.json) last.
+Use a separate Station home, instance and OS application data directory.
+On macOS, build the development app with
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.managed.conf.json
+```
+
+Choose one overlay. Both omit the updater, Node and the server. The
+`managed-host` build embeds a small [installer](../../scripts/desktop-host/entry.ts).
+The [native launcher](../../src-desktop/src/managed_host.rs) requests
+confirmation before the first download. It gets Node from the distribution
+in the [runtime pins](../../config/portable-server-node-runtime.json),
+checks its SHA-256 and launches the installer with a clean environment.
+Debug uses Nightly. Packaged builds follow their admitted release channel.
+
+The [installer](../../scripts/desktop-host/installer.ts) checks the signed
+rolling v2 manifest and the signed v3 companion beside the selected
+archive. Both must have the same signing key and describe the same release.
+The launcher range and minimum client protocol must allow this app.
+Station checks the archive size and digest, inspects the extracted layout
+and probes the host identity before making it active. The app then uses
+the usual home claim and sidecar startup proof. Quitting the app stops its
+own host. The preview cannot enroll an existing service.
+
+The first download needs internet access and both published manifests.
+If either is missing, retry when the release is available. A managed policy
+that blocks public downloads or requires a mirror prevents this preview
+from fetching a host. Subsequent launches can run offline with the cached
+runtime and host under `managed-host/<channel>` in the app's local data
+directory. Station rechecks the runtime digest, signed manifests, release
+history, host file contents and identity. The local file digest detects
+damage. A process with the user's full permissions can rewrite both the
+files and their local receipt.
+
+This build is for development only. Before changing release packaging,
+verify clean installation, offline restart, refusal of incompatible hosts,
+ownership conflicts and shutdown on signed builds with published releases.
+An archive exercised with fixture signing keys cannot establish that evidence.
+
 ## Packaged runtime
 
 Desktop releases include a private `station-node` executable beside the app
@@ -491,30 +534,20 @@ normal build prerequisite. See `src-desktop/icons/README.md`.
 
 ## Reviewed Tauri versions
 
-The earlier 2026-08-15 registry review is historical. The current checkout
-requests these direct versions; this list is not a claim that they remain the
-latest upstream releases:
+Check the requested Rust core, build tools and plugin versions in
+[Cargo.toml](../../src-desktop/Cargo.toml) and the JavaScript API, CLI and
+plugins in [package.json](../../package.json). For the versions a clean
+build resolves, check [Cargo.lock](../../src-desktop/Cargo.lock) and
+[pnpm-lock.yaml](../../pnpm-lock.yaml).
 
-- Rust `tauri` 2.12.1
-- Rust `tauri-build` 2.7.1
-- npm `@tauri-apps/api` `^2.12.4`
-- npm `@tauri-apps/cli` `^2.12.4`
+Keep the Rust core and JavaScript API on compatible minor releases.
+Compare each Rust plugin with its JavaScript package when updating either
+side. See [Tauri’s dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
 
-Tauri recommends keeping the JS API and Rust core on compatible minor lines;
-Station keeps the resolved pnpm and Cargo graphs in their lockfiles. The
-manifest ranges do not by themselves identify the installed npm package version. Check
-Tauri's
-[dependency update guide](https://v2.tauri.app/develop/updating-dependencies/)
-before changing either side.
-
-The Rust process, deep-link, updater, haptics, and notification plugins use
-the same minor lines as their npm packages. The notification plugin is pinned
-to Rust `=2.7.0` with npm `2.7.0`; the updater uses Rust `=2.14.0` and npm
-`2.14.0`. Matching versions satisfy the CLI version guard, while native build
-and runtime evidence remain separate.
-`tauri:context` checks the selected
-toolchain and configuration; those checks alone do not prove a packaged shell
-works.
+Run `npm run tauri:context -- --platform macos` on a Mac to check the
+toolchain and configuration. The report warns when the installed CLI and
+the pinned Rust core differ in major or minor version. Verify the packaged
+app separately on each target platform.
 
 ## Desktop Content Security Policy
 

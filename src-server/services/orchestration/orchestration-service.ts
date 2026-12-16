@@ -4213,7 +4213,6 @@ export class OrchestrationService {
     );
     if (options.eventStore) {
       this.conversationHistoryReader = new ConversationHistoryReadService({
-        readDurabilityProfile: this.durabilityProfileForProvider,
         eventStore: options.eventStore,
         ownerUserIdsFor: (authority) =>
           this.sessionAuthz.transcriptOwnerConstraint(authority).ownerUserIds ??
@@ -4230,8 +4229,7 @@ export class OrchestrationService {
           this.sessionReadModel.get(threadId),
         observeAnswerability: (threadId, provider, observedAt) =>
           this.observeAnswerability(threadId, provider, observedAt),
-        readConversationActivity: (conversationId) =>
-          this.conversationActivity?.readConversation(conversationId),
+        activityProjection: this.conversationActivity,
       });
     }
     // ConversationLineage captures `turnDeduplicator` and
@@ -9672,7 +9670,12 @@ export class OrchestrationService {
 
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
-    options: { limit: number; cursor?: string; agentSlug?: string },
+    options: {
+      limit: number;
+      cursor?: string;
+      agentSlug?: string;
+      signal?: AbortSignal;
+    },
   ): Promise<ConversationHistoryPage> {
     this.initialize();
     return this.conversationLineage.listConversationHistoryPage(

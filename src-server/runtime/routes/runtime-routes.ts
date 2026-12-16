@@ -6162,6 +6162,16 @@ export function configureRuntimeRoutes(
     '/api/search',
     createSearchRoutes(context.runtimeSearch, {
       listProjects: () => context.projectService.listProjects(),
+      linkedPullRequests: () => {
+        const feedback = pullRequestFeedback;
+        const history = context.orchestrationEventStore;
+        if (!history || !feedback?.linkedSnapshotsEnabled()) return undefined;
+        return {
+          history,
+          orchestration: context.orchestrationService,
+          snapshots: (ids) => feedback.snapshotsForConversations(ids, 'search'),
+        };
+      },
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
       usesOperatorProjectRules: async (request) =>

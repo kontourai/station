@@ -54,6 +54,8 @@
 
     "scripts/dependency-lifecycle.mjs",
 
+    "scripts/ui-bundle-delta-report.mjs",
+
     "scripts/docs-truth-gate-aggregate.mjs",
 
     "scripts/fast-checks-shard.mjs",

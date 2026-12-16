@@ -43,7 +43,7 @@ export type TurnIdentityAnchor =
   | string
   | { readonly turnId: string; readonly invocationId: string };
 
-interface LifecycleProjection {
+export interface LifecycleProjection {
   lifecycleState: SessionLifecycleState;
   previousLifecycleState?: SessionLifecycleState;
   /** See `OrchestrationSessionSummary.lifecycleChangedAt`. */
@@ -193,8 +193,10 @@ export function* projectReadTurnOutcomes(
   }
 }
 
-export function projectSessionLifecycle(options: {
-  session: ProviderSession;
+export function projectSessionLifecycle<
+  T extends Pick<ProviderSession, 'status'>,
+>(options: {
+  session: T;
   events: CanonicalRuntimeEvent[];
 }): LifecycleProjection {
   let lifecycleState = providerStatusToLifecycleState(options.session.status);

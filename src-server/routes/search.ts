@@ -8,6 +8,7 @@ import {
   localProjectIdFor,
   projectSlugFor,
 } from '../services/projects/project-local-id.js';
+import type { LinkedPullRequestSearchSource } from '../services/search/linked-pull-request-search.js';
 import type { RuntimeSearch } from '../services/search/runtime-search.js';
 import { MAX_TASK_PROJECT_REFS } from '../services/search/task-search-protocol.js';
 import { unifiedSearchReads } from '../telemetry/metrics.js';
@@ -120,6 +121,7 @@ export function createSearchRoutes(
     listProjects: () => readonly ReadableProject[];
     readableProjects: (request: Request) => Promise<readonly ReadableProject[]>;
     usesOperatorProjectRules: (request: Request) => Promise<boolean>;
+    linkedPullRequests?: () => LinkedPullRequestSearchSource | undefined;
   },
 ) {
   const app = new Hono();
@@ -199,7 +201,7 @@ export function createSearchRoutes(
                 filters: { ...request.filters, projectId: project.slug },
               }
             : request,
-          context(raw),
+          { ...context(raw), linkedPullRequests: options.linkedPullRequests },
           projectRefs,
         );
         unifiedSearchReads.add(1, {

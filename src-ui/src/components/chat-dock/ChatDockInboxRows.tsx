@@ -1,3 +1,4 @@
+import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { GitReadLocation } from '@kontourai/station-sdk';
 import {
   type CSSProperties,
@@ -86,6 +87,7 @@ import { inboxRowChips } from '../inbox-row/inbox-row-chips';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
+import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -1596,6 +1598,21 @@ export function InboxRow({
             <InboxRowChips chips={chips} />
           </>
         )}
+        {(chatList?.option || actionsOnHold) &&
+          !rowDetails &&
+          facts?.matchedPullRequest && (
+            <span
+              title={linkedPullRequestDescription(facts.matchedPullRequest)}
+            >
+              <LinkedPullRequestMark
+                link={facts.matchedPullRequest}
+                extra={(facts.pullRequests?.length ?? 1) - 1}
+              />
+              <span className="sr-only">
+                {linkedPullRequestDescription(facts.matchedPullRequest)}
+              </span>
+            </span>
+          )}
         <ComparedChatModel item={item} />
         {spokenContext && (
           <>

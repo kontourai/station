@@ -485,7 +485,8 @@ publication fails; no source job or candidate is rerun by this handling.
 
 `Repo: Superseded PR checks` runs when `PR: CI` is requested and when a
 same-repository main-target PR closes merged. The merged-close path retires
-qualified optional delivery as described below. On a new CI request, it reads the
+qualified optional delivery as described below. It accepts the queue-only
+`Cold Home first paint` job on a PR only when GitHub reports it skipped. On a new CI request, it reads the
 current same-repository PR head and cancels queued, pending or running checks for older
 heads in CI, iOS, Windows, security, Gallery and Docs kit workflows. Each
 cancellation rechecks the PR head and run attempt. The PR-head path never cancels
@@ -687,7 +688,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`interactive-workspace-performance.yml`](../../.github/workflows/interactive-workspace-performance.yml) | Interactive Workspace Performance | **Tool: Interactive workspace performance** | manual dispatch. |
 | [`internal-testflight.yml`](../../.github/workflows/internal-testflight.yml) | Internal iOS TestFlight cohort | **Release: Internal TestFlight cohort** | manual dispatch. |
 | [`ios-rust-cache-warm.yml`](../../.github/workflows/ios-rust-cache-warm.yml) | Warm iOS Rust build cache | **Nightly: iOS Rust cache** | main pushes (path filtered); UTC schedule: `23 5 * * *`; manual dispatch. |
-| [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | issue events: opened, reopened, labeled; new comments on issues (pull-request comments skip at job level). |
+| [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | main pushes (source qualification only); UTC schedule: `17 */6 * * *`; manual dispatch. |
@@ -1140,7 +1141,7 @@ by the `PR source admission` job (`scripts/pr-source-admission.mjs`) before the
 plan, shards and statics run, because it cannot merge and that work would be
 discarded. Only the job's explicit `admitted=false` output defers: mergeability
 still being computed, an API failure or the job failing to start admit the run.
-A deferred run fails `fast-checks` with the annotation naming the conflict. The
+A conflict fails `fast-checks` with an annotation naming the conflict. The
 pre-push hook warns about the same conflict before the push, against the
 `origin/main` the checkout last fetched (`scripts/prepush-main-conflict.mjs`);
 that `main` may be stale, so the warning never refuses a push. Merge `main`
@@ -1148,6 +1149,13 @@ that `main` may be stale, so the warning never refuses a push. Merge `main`
 the conflict without a head change, use "Re-run failed jobs" on the run: the
 source-policy publisher reads each run's newest attempt, so the rerun supersedes
 the deferred verdict. Merge-queue, dispatch and push runs never evaluate it.
+
+For same-repository Dependabot PRs, source admission also reads the lockfile
+and lifecycle approvals at the event's head SHA. A confirmed root version
+mismatch fails admission before the plan, shards and statics. Review the
+[dependency change](dependency-security.md#lifecycle-scripts-are-reviewed-capabilities)
+and push the correction. If the files are unavailable, normal checks run.
+Independent workflows can still start and enforce the frozen install checks.
 
 #### Heavy checks when armed
 
@@ -1188,20 +1196,30 @@ run's earlier decision. To roll back, set the variable to `every-push` or
 delete it; a head left pending by a cheap-only run needs one push or **Re-run
 all jobs**.
 
+Ready same-repository PRs also defer Gallery capture, Windows and native iOS
+work under `when-armed`. An armed push, arming event, `full-checks` on the
+event or an explicit platform rerun admits them. Arming refreshes these
+workflows even under `every-push`. To request early platform feedback after
+adding the label, push or rerun each workflow as well as `PR: CI`. The
+automation app's release PR retains its exception. The merge queue still
+runs the Windows floor and classifies native iOS inputs on every candidate.
+
+With deferral enabled, source approval also requires the latest Windows
+and iOS evidence for the same PR head on a compatible base. A skipped iOS
+build needs a successful base-controlled classification explicitly confirming
+no native inputs. Platform completions can wake the publisher if CI finishes
+first. It reads both platforms again before publishing. A verified head
+from before rollout keeps its prior approval until a new admission runs.
+
 The saving for `PR: CI` alone is modest: on the 2026-11-09 to 11-16 runs,
 roughly 350–480 runner-minutes a day (about 3,330 a week: 11,871 heavy minutes
 before arming, less a full run for each first arm and a cheap run for each
-re-arm), about 1.6% of daily runner time. The switch is meant to be turned on
-together with the Gallery, iOS and Windows adoptions of the same decision.
-Before turning it on, with it still off: arm one pull request and confirm a
+re-arm), about 1.6% of daily runner time. Before enabling deferral, with the switch still off, arm one pull request and confirm a
 `PR armed` run appears (GitHub delivered the event), then push to that armed
 pull request and confirm its `Decide whether the heavy checks run` step prints
 `pull_request.auto_merge populated`. Under `when-armed` an arming run's step
 prints which path it took: `head already verified: cheap`, `not verified:
-heavy` or `status unreadable: heavy`. A workflow whose own required check would skip before arming
-cannot adopt the switch by itself: a `skipped` required check passes, so the
-source policy must also hold the head until that check has run (see the
-decision script's header).
+heavy` or `status unreadable: heavy`.
 
 The browser step also defers PRs confined to docs, changesets and UI or
 shared test sources. Its base-controlled classifier defaults to running.
@@ -1659,7 +1677,7 @@ Full Windows Vitest parity
 remains failing closed under issue #1420; do not add exclusions or
 `continue-on-error` to relabel that gap green.
 
-Every synthesized merge-queue candidate runs that bounded floor. On ready
+Every synthesized merge-queue candidate runs that bounded floor. On admitted ready
 PRs, the base classifier can defer the duplicate Windows work for changes
 confined to docs, changesets and TypeScript or CSS in UI components, views
 and UI tests. This requires both a negative Windows classification and a
@@ -2025,7 +2043,11 @@ resolve at the caller's workflow commit, while `inputs.source_sha` continues to
 select only the application source being qualified.
 
 `.github/workflows/gallery-pr-check.yml` runs the same capture and exact diff
-on ready (non-draft) pull requests, in the same container (#2428, #3342). It
+on admitted ready pull requests, in the same container (#2428, #3342).
+Four FIFO groups, assigned by PR number modulo four, limit PR captures
+to four runners. Another PR in that group waits. Newer events on the same
+PR still supersede obsolete work. An explicit rerun captures all screens.
+Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
 stale merge base, and `refs/pull/N/merge` moves after the event), so a PR that
@@ -2120,7 +2142,7 @@ The baseline writer refuses a capture whose screen name is
 not a slug or whose file resolves outside the gallery directory, because for a
 fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
-of screens loading the changed UI components and styles using the
+of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
 the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
 selection, a failed selector and the `full-checks` label use all screens.

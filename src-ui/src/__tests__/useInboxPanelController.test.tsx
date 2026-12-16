@@ -146,6 +146,19 @@ function Harness({
               provider: 'github',
               host: 'github.com',
               repository: { owner: 'kontourai', name: 'station' },
+              ref: '42',
+              source: 'explicit',
+              observedAt: '2026-12-01T00:00:00Z',
+              status: {
+                state: 'current',
+                title: 'Earlier change',
+                pullRequestState: 'MERGED',
+              },
+            },
+            {
+              provider: 'github',
+              host: 'github.com',
+              repository: { owner: 'kontourai', name: 'station' },
               ref: '5593',
               source: 'explicit',
               observedAt: '2026-12-01T00:00:00Z',
@@ -813,6 +826,13 @@ for (const layout of ['desktop', 'mobile'] as const) {
         await user.type(screen.getByRole('searchbox'), query);
         expect(second()).toBeTruthy();
         expect(first()).toBeNull();
+        const row = second()!.closest('.inbox-row')!;
+        expect(row.querySelector('.linked-pr-mark')?.textContent).toBe(
+          '#5593+1',
+        );
+        expect(
+          row.querySelector('.linked-pr-mark')?.getAttribute('data-state'),
+        ).toBe('open');
       }
       await user.clear(screen.getByRole('searchbox'));
       await user.type(screen.getByRole('searchbox'), 'kontourai/website#5593');
@@ -1066,3 +1086,18 @@ for (const remote of [false, true]) {
     },
   );
 }
+
+test('the chat palette shows the matching pull request and preserves the other links', async () => {
+  deviceSettingsStore.merge({
+    developerToolsEnabled: true,
+    experimentalLinkedPullRequestsEnabled: true,
+  });
+  mount('palette', async () => true);
+  const input = await screen.findByRole('combobox', { name: 'Search chats' });
+  fireEvent.change(input, { target: { value: 'pins actions' } });
+  const row = await screen.findByRole('option', {
+    name: /Second selection.*#5593.*Dependabot Actions pins/i,
+  });
+  expect(row.querySelector('.linked-pr-mark')?.textContent).toBe('#5593+1');
+  expect(screen.queryByRole('option', { name: /First selection/ })).toBeNull();
+});

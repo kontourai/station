@@ -74,6 +74,8 @@
 
     "scripts/dependency-lifecycle.mjs",
 
+    "scripts/pr-source-admission.mjs",
+
     "scripts/docs-truth-gate-aggregate.mjs",
 
     "scripts/fast-checks-shard.mjs",

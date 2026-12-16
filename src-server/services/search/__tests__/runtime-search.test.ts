@@ -10,6 +10,7 @@ import {
 import {
   UNIFIED_SEARCH_V1,
   type UnifiedSearchMessagePageOutcome,
+  type UnifiedSearchResponse,
 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -21,6 +22,7 @@ import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
+import type { LinkedPullRequestSearchSource } from '../linked-pull-request-search.js';
 import { createRuntimeSearch } from '../runtime-search.js';
 
 const cleanup: Array<() => Promise<void>> = [];
@@ -35,6 +37,7 @@ async function fixture(
       readable: { id: string; slug: string }[];
       hidden: { id: string; slug: string }[];
     };
+    snapshots?: LinkedPullRequestSearchSource['snapshots'];
   } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), 'station-search-routes-'));
@@ -82,6 +85,10 @@ async function fixture(
   const app = new Hono().route(
     '/api/search',
     createSearchRoutes(search, {
+      linkedPullRequests: () =>
+        options.snapshots
+          ? { history: store, orchestration, snapshots: options.snapshots }
+          : undefined,
       readAuthorityForRequest: () => authority,
       isRequestPrincipalCurrent: () => current,
       usesOperatorProjectRules: async () => !options.memberCatalog,
@@ -167,6 +174,131 @@ const query = { version: UNIFIED_SEARCH_V1, query: 'cobalt' };
 const pageReply = async (response: Response) =>
   (await readJson<{ data: UnifiedSearchMessagePageOutcome }>(response)).data;
 describe('runtime search HTTP composition', () => {
+  test('linked PR search reads one authorized batch beyond the first inventory page and respects project and result limits', async () => {
+    const snapshots = vi.fn<LinkedPullRequestSearchSource['snapshots']>(
+      (ids) =>
+        new Map(
+          ids
+            .filter((id) => id.startsWith('associated'))
+            .map((id) => [
+              id,
+              [
+                {
+                  ref: '5593',
+                  host: 'github.com',
+                  repository: { owner: 'org', name: 'repo' },
+                  provider: 'github',
+                  source: 'task-declared',
+                  observedAt: '2026-09-03T00:00:00Z',
+                  status: {
+                    state: 'current',
+                    title: 'Pin Actions dependencies',
+                    pullRequestState: 'MERGED',
+                    checks: 'failing',
+                  },
+                },
+              ],
+            ]),
+        ),
+    );
+    const f = await fixture(false, { snapshots });
+    function record(threadId: string, projectSlug: string) {
+      f.store.upsertSession({
+        provider: 'claude',
+        threadId,
+        status: 'ready',
+        createdAt: '2026-09-03T00:00:00Z',
+        updatedAt: '2026-09-03T00:00:01Z',
+      });
+      f.message(threadId, projectSlug);
+    }
+    for (let i = 0; i < 105; i++) record('recent-' + i, 'alpha');
+    record('associated', 'alpha');
+    record('associated-other', 'alpha-site');
+    record('associated-denied', 'alpha');
+    expect(
+      f.store.listConversationHistoryPage({ ownerUserId: 'user', limit: 500 })
+        .records,
+    ).toHaveLength(108);
+    expect(f.store.readConversationProjectSlug('associated')).toBe('alpha');
+    const mayRead = f.orchestration.canUserReadConversation.bind(
+      f.orchestration,
+    );
+    vi.spyOn(f.orchestration, 'canUserReadConversation').mockImplementation(
+      (id, authority) => id !== 'associated-denied' && mayRead(id, authority),
+    );
+    const search = async (text: string, kinds = ['session']) => {
+      const response = await f.request({
+        ...query,
+        query: text,
+        filters: { kinds, projectId: 'project-alpha' },
+      });
+      expect(response.status).toBe(200);
+      return (await readJson<{ data: UnifiedSearchResponse }>(response)).data;
+    };
+    for (const text of [
+      '5593',
+      'dependencies PIN',
+      'https://github.com/org/repo/pull/5593',
+    ]) {
+      snapshots.mockClear();
+      expect(await search(text)).toMatchObject({
+        state: 'complete',
+        results: [
+          {
+            kind: 'session',
+            id: 'associated',
+            scope: { projectId: 'alpha', sessionId: 'associated' },
+            snippet: '#5593 Pin Actions dependencies · org/repo · Merged',
+            openIntent: {
+              kind: 'station-resource',
+              resourceKind: 'session',
+              resourceId: 'associated',
+            },
+          },
+        ],
+      });
+      expect(snapshots).toHaveBeenCalledOnce();
+      expect(snapshots.mock.calls[0]![0].slice(100)).toContain('associated');
+      expect(snapshots.mock.calls[0]![0]).not.toContain('associated-other');
+      expect(snapshots.mock.calls[0]![0]).not.toContain('associated-denied');
+    }
+    expect((await search('other/repo#5593')).results).toEqual([]);
+    snapshots.mockClear();
+    await search('5593', ['task', 'message']);
+    expect(snapshots).not.toHaveBeenCalled();
+    for (let i = 0; i < 9; i++) record('associated-' + i, 'alpha');
+    const window = await search('#5593');
+    expect(window.state).toBe('partial');
+    expect(window.results).toHaveLength(8);
+    snapshots.mockImplementation(() => {
+      throw new Error('snapshot read failed');
+    });
+    const partial = await search('cobalt', ['message', 'session']);
+    expect(partial.results.some((row) => row.kind === 'message')).toBe(true);
+    expect(partial.sources).toContainEqual(
+      expect.objectContaining({
+        providerId: 'station.linked-pull-requests',
+        state: 'unavailable',
+      }),
+    );
+  });
+
+  test('hosted search does not read the personal linked PR source', async () => {
+    const snapshots = vi.fn(() => new Map());
+    const f = await fixture(true, { snapshots });
+    f.hosted('alpha');
+    const response = await f.request({
+      ...query,
+      filters: { kinds: ['session'] },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: { state: 'restricted', results: [] },
+    });
+    expect(snapshots).not.toHaveBeenCalled();
+  });
+
   test('reads canonical exact message pages, never index text, and fences content changes', async () => {
     const f = await fixture();
     f.store.upsertSession({

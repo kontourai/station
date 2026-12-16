@@ -21,6 +21,7 @@ export function buildWorkSearchRow(
   projects: readonly WorkSearchProject[],
   projectScope?: string,
 ) {
+  const chat = result.kind === 'session';
   const message = result.kind === 'message';
   const project = result.scope?.projectId;
   return {
@@ -28,13 +29,13 @@ export function buildWorkSearchRow(
     title: result.title,
     detail: result.snippet,
     group: [
-      message ? 'Message' : 'Task',
+      chat ? 'Linked pull request' : message ? 'Message' : 'Task',
       project && !projectScope && workSearchProjectName(projects, project),
       result.currentness.state !== 'current' && result.currentness.state,
     ]
       .filter(Boolean)
       .join(' · '),
-    action: message ? 'Read matched message' : 'Open Task',
+    action: chat ? 'Open chat' : message ? 'Read matched message' : 'Open Task',
     exactId:
       result.openIntent.kind === 'task' ? result.openIntent.taskId : undefined,
   };
@@ -43,5 +44,6 @@ export function buildWorkSearchRow(
 export function workSearchSourceLabel(id: string) {
   if (id === 'station.tasks') return 'Tasks';
   if (id === 'station.messages') return 'Messages';
+  if (id === 'station.linked-pull-requests') return 'Linked pull requests';
   return 'Unsupported source';
 }

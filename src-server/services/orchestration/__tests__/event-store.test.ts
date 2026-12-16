@@ -3961,7 +3961,7 @@ describe('EventStore', () => {
   // archive#3557 already protects and which proves nothing about this gap (the
   // non-regression test immediately above reads the bounded projection on
   // purpose). `conversation-history-read-service.ts`'s reader is a
-  // DIFFERENT, narrower bypass — `listRecentEventsByThread(threadId, 1_000)`,
+  // DIFFERENT, narrower bypass — `historyTail` in the inventory worker,
   // a bounded 1,000-event TAIL, not the full log — safe from this specific
   // two-event-cross-turn scenario either way (1,000 events comfortably
   // covers it) but not exercised by this test; not claimed here as "full
