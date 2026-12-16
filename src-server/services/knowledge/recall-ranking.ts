@@ -355,7 +355,10 @@ export function rankMatches(
   const df = new Map<string, number>();
   for (const { seen } of matches)
     for (const term of seen) df.set(term, (df.get(term) ?? 0) + 1);
-  const average = Math.max(1, characters / count);
+  // Treat one-line notes alike. A few extra words should not cancel the
+  // advantage of matching a distinctive term in a short note.
+  const lineLength = 80;
+  const average = Math.max(lineLength, characters / count);
   return matches.filter(
     ({ seen, heading, body, measured, priced, hit, length, weak }) => {
       if (hit.score) return true;
@@ -392,7 +395,8 @@ export function rankMatches(
       }
       // BM25 with character length as a proxy for token count. Repetition
       // saturates and widely shared terms contribute less than rare ones.
-      const norm = 1.2 * (0.25 + (0.75 * length) / average);
+      const norm =
+        1.2 * (0.25 + (0.75 * Math.max(lineLength, length)) / average);
       let score = 0;
       for (const term of seen) {
         const idf = Math.log((count + 1) / ((df.get(term) ?? 0) + 0.5));

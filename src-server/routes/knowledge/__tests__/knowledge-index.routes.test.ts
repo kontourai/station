@@ -292,7 +292,7 @@ describe('knowledge-index routes', () => {
       'z-instruments',
       'Team meeting: calibrate the anemometer every autumn.',
     );
-    await add('a-rotation', 'Team meeting about status and next actions.');
+    await add('a-rotation', 'Team meeting status.');
     await add('wrong-ticket', 'ENG-874 root cause and INC-8740');
     await add(
       'right-ticket',
