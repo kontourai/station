@@ -676,7 +676,9 @@ describe('NotificationsPage', () => {
         if (inbox === 'split') {
           snoozePreviews = [{ id: 'notification-inbox', enabled: true }];
           renderPage();
-          fireEvent.click(screen.getByRole('tab', { name: 'Mentions' }));
+          fireEvent.click(
+            screen.getByRole('tab', { name: 'Mentions, needs attention' }),
+          );
           expect(markPersonRead).not.toHaveBeenCalled();
           expect(
             screen.getByText('@Ada the pricing copy is ready.'),
