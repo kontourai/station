@@ -98,6 +98,7 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  type ComponentProps,
   useCallback,
   useContext,
   useEffect,
@@ -302,7 +303,6 @@ import {
 import { ChatDockContentArea } from './ChatDockContentArea';
 import { ChatDockHeader } from './ChatDockHeader';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
-import { ChatDockMobileHeader } from './ChatDockMobileHeader';
 import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
@@ -527,6 +527,30 @@ const loadActiveWorkContextFrame = () =>
   import('./ActiveWorkContextFrame').then((module) => ({
     default: module.ActiveWorkContextFrame,
   }));
+
+const loadMobileHeader = () =>
+  import('./ChatDockMobileHeader').then((module) => ({
+    default: module.ChatDockMobileHeader,
+  }));
+
+function ChatDockMobileHeader(
+  props: ComponentProps<
+    typeof import('./ChatDockMobileHeader').ChatDockMobileHeader
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadMobileHeader}
+      pending={
+        <div
+          className="chat-dock__header chat-dock__mobile-header"
+          aria-hidden="true"
+        />
+      }
+      componentProps={props}
+    />
+  );
+}
 
 const loadChatDockSessionInventoryHost = () =>
   import('./ChatDockWorkspaceControls').then((module) => ({
