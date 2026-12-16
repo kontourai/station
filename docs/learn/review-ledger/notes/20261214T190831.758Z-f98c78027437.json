@@ -1,0 +1,7 @@
+{
+  "revision": "484cec4d428d324112d39fc22c4d952e37d989a2",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The updated Knowledge guide describes search results, context and lookup controls. These presentation changes preserve canonical store ownership, the optional derived index and the historical scope of the decision.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]}
+  ]
+}

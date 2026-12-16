@@ -1,0 +1,49 @@
+{
+  "revision": "4d29c8b1079e30746ed86748d809e3d3fd57798c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked both rail tools at 1440 and 390 pixels. The existing desktop rail reserves focus clearance. No picker, layout breakpoint, destination, walkthrough sequence, Knowledge workflow or Project permission changed.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified the Project dialog retains its Search opener while loading and after the palette mounts. The Project slug and Global find event handoff are unchanged.","inputs":["src-ui/src/views/project-page/ProjectSearch.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Project search focus return in Chromium and WebKit. The optional dialog opener does not alter queries, SDK filters, result actions, shortcut bindings or the separate Global find preview.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked Project search focus return in Chromium and WebKit. The optional dialog opener does not alter queries, SDK filters, result actions, shortcut bindings or the separate Global find preview.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Project search focus return in Chromium and WebKit. The optional dialog opener does not alter queries, SDK filters, result actions, shortcut bindings or the separate Global find preview.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked Project search focus return in Chromium and WebKit. The optional dialog opener does not alter queries, SDK filters, result actions, shortcut bindings or the separate Global find preview.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Project search focus return in Chromium and WebKit. The optional dialog opener does not alter queries, SDK filters, result actions, shortcut bindings or the separate Global find preview.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]}
+  ]
+}

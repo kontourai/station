@@ -34,6 +34,10 @@ let rootsQueryResult: {
   refetch: () => void;
 };
 
+const copy = vi.fn();
+vi.mock('../hooks/useCopyToClipboardToast', () => ({
+  useCopyToClipboardToast: () => copy,
+}));
 let scopedRecall = false;
 const createRootMutate = vi.fn();
 type ValidateRoot = ReturnType<
@@ -212,6 +216,27 @@ describe('KnowledgeStoreSection', () => {
       isError: false,
       refetch: vi.fn(),
     };
+  });
+
+  test('copying a provider command leaves connection and credential entry to the owner', () => {
+    scopedRecall = true;
+    render(<KnowledgeStoreSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect folder' }));
+    fireEvent.click(screen.getByText(/Copy from GitHub/));
+    fireEvent.change(screen.getByLabelText('Copy from'), {
+      target: { value: 'linear' },
+    });
+    expect(screen.getByText('LINEAR_API_KEY')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy command' }));
+    expect(copy).toHaveBeenCalledWith(
+      'station knowledge snapshot linear TEAM-123',
+    );
+    expect(createRootMutate).not.toHaveBeenCalled();
+    expect(validateRootMutateAsync).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Folder on this Station'), {
+      target: { value: '/notes' },
+    });
+    expect(screen.queryByLabelText('Copy from')).toBeNull();
   });
 
   test('a successful folder check without a directory identity still blocks connection', async () => {
