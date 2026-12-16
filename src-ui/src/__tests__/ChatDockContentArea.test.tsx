@@ -69,7 +69,7 @@ describe('ChatDockContentArea', () => {
     [false, 'function'],
   ])(
     'a chat whose held flag is %s hands its body a new-chat action of type %s',
-    (held, type) => {
+    async (held, type) => {
       const onNewChat = vi.fn();
       // An open chat renders inside its skill workspace, which reads
       // feature previews; the app always provides a query client.
@@ -89,7 +89,8 @@ describe('ChatDockContentArea', () => {
           </AutomationChatHeldContext.Provider>
         </QueryClientProvider>,
       );
-      expect(screen.getByText('Chat body')).toBeTruthy();
+      // The chat body loads on demand.
+      expect(await screen.findByText('Chat body')).toBeTruthy();
       expect(typeof body.props?.onNewChat).toBe(type);
     },
   );
