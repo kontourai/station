@@ -25,6 +25,7 @@ import {
   withZip,
 } from '../../packages/shared/src/installer/zip.js';
 import {
+  compareStationReleaseVersions,
   decideAgainstAcceptedRelease,
   packagedReleaseVersion,
   readPrebuiltArchiveRelease,
@@ -93,13 +94,31 @@ function verifyPair(pair: Pair, options: Installer) {
       'The signed host and client manifests do not describe the same release.',
     );
   }
+  return {
+    payload,
+    artifact,
+    minClientProtocol: client.minClientProtocol,
+    // Bind the offer to both signed payloads and the signing key, including
+    // any republish of the same version between check and stage.
+    offer: createHash('sha256')
+      .update(
+        canonicalManifestJson([assertEnvelopeShape(pair.host).keyId, client]),
+      )
+      .digest('hex'),
+  };
+}
+
+function requireCompatible(
+  { payload, minClientProtocol }: ReturnType<typeof verifyPair>,
+  options: Installer,
+) {
   const { min, max } = payload.launcherProtocol;
   if (INSTALLER_LAUNCHER_PROTOCOL < min || INSTALLER_LAUNCHER_PROTOCOL > max)
     throw new CompatibilityError(
       11,
       'This host is incompatible with the desktop launcher. Install a compatible Station app.',
     );
-  if (client.minClientProtocol > STATION_COMPAT_PROTOCOL_VERSION)
+  if (minClientProtocol > STATION_COMPAT_PROTOCOL_VERSION)
     throw new CompatibilityError(
       10,
       'Update the Station app before installing this host.',
@@ -114,7 +133,6 @@ function verifyPair(pair: Pair, options: Installer) {
     throw new Error(
       'The local release history is invalid or this host is older than an accepted release.',
     );
-  return { payload, artifact };
 }
 
 function regular(path: string, maxBytes: number) {
@@ -258,26 +276,31 @@ async function treeDigest(dir: string) {
   return hash.digest('hex');
 }
 
-async function reuse(options: Installer, active: string) {
+async function inspectInstalled(options: Installer, active: string) {
   const file = join(active, 'receipt.json');
   if (!lstatSync(active).isDirectory())
     throw new Error('Invalid local host directory.');
   regular(file, MANIFEST_MAX_BYTES * 2 + 1024);
   const receipt = JSON.parse(readFileSync(file, 'utf8'));
-  const { payload } = verifyPair(receipt, options);
+  const verified = verifyPair(receipt, options);
+  requireCompatible(verified, options);
+  const { payload } = verified;
   const dir = join(active, 'station');
   if ((await treeDigest(dir)) !== receipt.digest)
     throw new Error(
       'The installed Station host has changed. Repair the installation before starting.',
     );
   checkLayout(dir, payload, options.platform);
-  recordAcceptedRelease(options.root, options.channel, payload.version);
-  return payload.version;
+  return verified;
 }
 
 export async function acquireHost(options: Installer): Promise<string> {
   const active = join(options.root, 'active');
-  if (existsSync(active)) return reuse(options, active);
+  if (existsSync(active)) {
+    const { payload } = await inspectInstalled(options, active);
+    recordAcceptedRelease(options.root, options.channel, payload.version);
+    return payload.version;
+  }
   if (!options.allowDownload)
     throw new Error(
       'This computer’s update policy does not permit a public Station download.',
@@ -285,31 +308,128 @@ export async function acquireHost(options: Installer): Promise<string> {
   const tmp = mkdtempSync(join(options.root, '.acquire-'));
   try {
     const pair = await fetchPair(options, tmp);
-    const { payload, artifact } = verifyPair(pair, options);
-    const archive = join(tmp, artifact.name);
-    await (options.download ?? downloadCapped)(artifact.url, archive, {
-      allowTestUrls: false,
-      maxBytes: artifact.size,
-    });
-    if (
-      regular(archive, artifact.size) !== artifact.size ||
-      (await digest(archive)) !== artifact.sha256
-    )
-      throw new Error('The downloaded Station archive failed verification.');
-    const stage = mkdtempSync(join(tmp, 'release-'));
-    unpack(archive, artifact, stage);
-    const dir = join(stage, 'station');
-    const fingerprint = await treeDigest(dir);
-    checkLayout(dir, payload, options.platform);
-    sealTree(dir);
-    writeFileSync(
-      join(stage, 'receipt.json'),
-      JSON.stringify({ ...pair, digest: fingerprint }),
-      { flag: 'wx', mode: 0o600 },
-    );
+    const candidate = verifyPair(pair, options);
+    requireCompatible(candidate, options);
+    const { payload } = candidate;
+    const stage = await prepareRelease(options, tmp, pair, candidate);
     recordAcceptedRelease(options.root, options.channel, payload.version);
     renameSync(stage, active);
     return payload.version;
+  } finally {
+    removeTree(tmp);
+  }
+}
+
+async function prepareRelease(
+  options: Installer,
+  tmp: string,
+  pair: Pair,
+  { payload, artifact }: ReturnType<typeof verifyPair>,
+) {
+  const archive = join(tmp, artifact.name);
+  await (options.download ?? downloadCapped)(artifact.url, archive, {
+    allowTestUrls: false,
+    maxBytes: artifact.size,
+  });
+  if (
+    regular(archive, artifact.size) !== artifact.size ||
+    (await digest(archive)) !== artifact.sha256
+  )
+    throw new Error('The downloaded Station archive failed verification.');
+  const stage = mkdtempSync(join(tmp, 'release-'));
+  unpack(archive, artifact, stage);
+  const dir = join(stage, 'station');
+  const fingerprint = await treeDigest(dir);
+  checkLayout(dir, payload, options.platform);
+  sealTree(dir);
+  writeFileSync(
+    join(stage, 'receipt.json'),
+    JSON.stringify({ ...pair, digest: fingerprint }),
+    { flag: 'wx', mode: 0o600 },
+  );
+  return stage;
+}
+
+type HostUpdate =
+  | { state: 'current'; current: string }
+  | {
+      state: 'held';
+      current: string;
+      version: string;
+      reason: 'app-first' | 'launcher';
+      message: string;
+    }
+  | {
+      state: 'available' | 'staged';
+      current: string;
+      version: string;
+      offer: string;
+    };
+
+type UpdateRequest = { action: 'check' } | { action: 'stage'; offer: string };
+
+// Private installer protocol. The supervisor owns the lock and authorizes
+// network access. Neither operation changes the active tree or acceptance
+// mark. Only a successful activation may advance the installed version.
+export async function prepareHostUpdate(
+  options: Installer,
+  request: UpdateRequest,
+): Promise<HostUpdate> {
+  if (!options.allowDownload)
+    throw new Error('Update policy forbids downloads.');
+  const active = await inspectInstalled(options, join(options.root, 'active'));
+  const current = active.payload.version;
+  // An idle intent belongs to one downloaded release. A changed pointer
+  // or an unavailable feed cannot replace or conceal the staged host.
+  const staged = join(options.root, 'staged');
+  if (lstatSync(staged, { throwIfNoEntry: false })) {
+    const {
+      payload: { version },
+      offer,
+    } = await inspectInstalled(options, staged);
+    if (compareStationReleaseVersions(version, current) !== 1)
+      throw new Error('Staged Station release is not newer.');
+    if (request.action === 'stage' && request.offer !== offer)
+      throw new Error('Another update is already staged.');
+    return { state: 'staged', current, version, offer };
+  }
+  const tmp = mkdtempSync(join(options.root, '.update-'));
+  try {
+    const pair = await fetchPair(options, tmp);
+    const candidate = verifyPair(pair, options);
+    const {
+      payload: { version },
+      offer,
+    } = candidate;
+    if (request.action === 'stage' && offer !== request.offer)
+      throw new Error(
+        'The verified update changed. Check again before downloading.',
+      );
+    const order = compareStationReleaseVersions(version, current);
+    if (order === 0 && active.offer === offer)
+      return { state: 'current', current };
+    if (order !== 1)
+      throw new Error('Expected a newer signed Station release.');
+    try {
+      requireCompatible(candidate, options);
+    } catch (error) {
+      if (!(error instanceof CompatibilityError)) throw error;
+      return {
+        state: 'held',
+        current,
+        version,
+        reason: error.exitCode === 10 ? 'app-first' : 'launcher',
+        message:
+          error.exitCode === 10
+            ? 'Update the Station app first.'
+            : error.message,
+      };
+    }
+    if (request.action === 'check')
+      return { state: 'available', current, version, offer };
+    const stage = await prepareRelease(options, tmp, pair, candidate);
+    renameSync(stage, staged);
+    return { state: 'staged', current, version, offer };
   } finally {
     removeTree(tmp);
   }
