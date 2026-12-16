@@ -666,7 +666,7 @@ describe('GuidedConnect', () => {
 
 afterEach(() => window.history.replaceState(null, '', '/'));
 
-test('an unpaired browser opens its invitation review before the protected application mounts', () => {
+test('an unpaired browser opens its invitation review before the protected application mounts', async () => {
   const payload = encodeDevicePairingPayload({
     protocolVersion: 1,
     environmentId: 'invited-station',
@@ -683,10 +683,9 @@ test('an unpaired browser opens its invitation review before the protected appli
     encodeBrowserPairingLink({ payload, browserUrl: window.location.origin }),
   );
   render(<GuidedConnect />);
+  const review = await screen.findByTestId('connection-manager');
   const received = decodeDevicePairingPayload(
-    screen
-      .getByTestId('connection-manager')
-      .getAttribute('data-pairing-payload')!,
+    review.getAttribute('data-pairing-payload')!,
   );
   expect(received).toMatchObject({
     environmentId: 'invited-station',
