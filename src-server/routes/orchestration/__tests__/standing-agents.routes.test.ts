@@ -950,6 +950,30 @@ test('a signed event wakes only its enabled routine in the existing chat', async
     },
   });
   expect(JSON.stringify(result)).not.toContain('private diagnostic');
+  const terminal = world.store.listTurnEventsByMethods(
+    world.adapter.turns.at(-1)!.threadId,
+    'inbox-turn-2',
+    ['turn.completed'],
+    1,
+  )[0]?.payload;
+  if (terminal?.method !== 'turn.completed')
+    throw new Error('Expected a completed routine turn.');
+  const missing = vi
+    .spyOn(world.store, 'resolveCanonicalEventContent')
+    .mockReturnValueOnce({
+      ...terminal,
+      outputText: { $stationContent: 1, unavailable: 'missing' },
+    });
+  try {
+    const partial = await f.request('GET', receipt);
+    expect(partial.status).toBe(200);
+    expect(await partial.json()).toMatchObject({
+      data: { reply: '', tools: [{ name: 'read_page', status: 'error' }] },
+    });
+    expect(missing).toHaveBeenCalledWith(terminal);
+  } finally {
+    missing.mockRestore();
+  }
   expect((await f.request('GET', receipt, undefined, other)).status).toBe(404);
   expect((await f.request('GET', `${receipt}-wrong`)).status).toBe(404);
   f.home.sessionOwner = other;

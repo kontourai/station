@@ -31,10 +31,13 @@ export function readOrbitReceipt(
   )[0];
   const event =
     terminal && store.resolveCanonicalEventContent(terminal.payload);
-  let reply =
-    event?.method === 'turn.completed' ? (event.outputText ?? '') : '';
+  const output =
+    event?.method === 'turn.completed' ? event.outputText : undefined;
+  let reply = typeof output === 'string' ? output : '';
   let partial = false;
-  if (!reply.trim()) {
+  // Missing stored content is not an empty answer. Earlier text can be
+  // progress commentary, so don't substitute it for a known missing reply.
+  if (output === undefined || (typeof output === 'string' && !reply.trim())) {
     const deltas = store.listTurnEventsByMethods(
       sessionId,
       turnId,
