@@ -37,7 +37,7 @@ export function OrbitSwitcher({
     setQuery('');
   };
   const count = agents.length === 1 ? '1 agent' : `${agents.length} agents`;
-  const templateNames = new Map(
+  const templateNames = new Map<string, string>(
     templates.map((item) => [item.slug, item.name]),
   );
   const template = (row: StandingAgentRecord) =>
