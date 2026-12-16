@@ -1,4 +1,3 @@
-import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { type SideChatMenuAction, sideChatMenuCopy } from './SideChatMenuRow';
 
@@ -12,7 +11,7 @@ export function canPutInOrbit(chat: {
   conversationId?: string;
 }): boolean {
   return (
-    chat.flags.has(STANDING_AGENT_PREVIEW) &&
+    chat.flags.has('standing-agents') &&
     chat.hostConversation &&
     chat.canMutate &&
     !chat.replay &&
