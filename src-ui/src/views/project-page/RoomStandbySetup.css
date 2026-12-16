@@ -24,6 +24,10 @@
   min-height: var(--touch-target-min, var(--st-control-h-sm));
 }
 
+.room-standby .status-summary__identity {
+  flex-basis: 16em;
+}
+
 .room-standby__sync {
   display: block;
   color: var(--k-text-muted);
