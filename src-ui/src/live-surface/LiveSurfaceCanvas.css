@@ -28,6 +28,32 @@
   margin: 0;
 }
 
+.live-surface .live-surface__handoff {
+  flex: none;
+  min-height: 44px;
+  border-radius: var(--st-radius-pill);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.live-surface__handoff[data-tone="you"] {
+  color: var(--k-brand);
+}
+.live-surface__handoff[data-tone="agent"] {
+  color: var(--st-warning-ink);
+}
+.live-surface__handoff svg {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.live-surface__handoff:hover svg {
+  transform: rotate(180deg);
+}
+.live-surface__toolbar[data-assist] {
+  padding-inline: var(--k-space-3);
+}
+
+.live-surface__toolbar[data-assist] .live-surface__controller {
+  flex-basis: 8rem;
+}
+
 .live-surface__controller--agent {
   color: var(--accent-warning, var(--text-primary));
 }
@@ -361,6 +387,11 @@
   background: rgb(0 0 0 / 0.55);
   border-radius: var(--k-radius-sm);
   color: #fff;
+}
+
+.live-surface .live-surface__assist,
+.live-surface .live-surface__zoom-reset,
+.live-surface .live-surface__fullscreen {
   min-height: 44px;
   min-width: 44px;
   position: absolute;
@@ -380,9 +411,24 @@
   top: auto;
 }
 
+.live-surface .live-surface__assist,
+.live-surface .live-surface__fullscreen {
+  border-radius: var(--st-radius-pill);
+  bottom: var(--k-space-2);
+}
+.live-surface .live-surface__assist {
+  left: var(--k-space-2);
+  padding-inline: var(--k-space-4);
+}
+.live-surface__assist svg {
+  font-size: var(--st-heading);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.live-surface__assist:hover svg {
+  transform: rotate(18deg) scale(1.15);
+}
 .live-surface__fullscreen {
-  bottom: var(--k-space-1);
-  right: var(--k-space-1);
+  right: var(--k-space-2);
 }
 
 /* On a fine pointer the pane's Full screen waits for hover or focus (the
@@ -517,4 +563,28 @@
   flex: 1 1 auto;
   order: 0;
   text-align: start;
+}
+
+.live-surface__point {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--k-brand);
+  border-radius: 50%;
+  mask: repeating-conic-gradient(
+    transparent 0deg 20deg,
+    black 20deg 70deg,
+    transparent 70deg 90deg
+  );
+  box-shadow: var(--st-elev-1);
+  outline: 2px solid white;
+  outline-offset: -4px;
+  animation: point-arrival var(--motion-slow) var(--ease-out);
+}
+@keyframes point-arrival {
+  from {
+    transform: translate(-50%, -50%) scale(1.5);
+    opacity: 0;
+  }
 }

@@ -2220,8 +2220,8 @@ Two consequences worth stating plainly:
 #### Combined-preview journey
 
 The [weekly workflow](../../.github/workflows/daily-driver.yml) runs the
-[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and touch-enabled
-WebKit. After dependency setup and the Connect and SDK builds, run both
+[UI journeys](../../scripts/ui-journeys.mjs) in Chromium and WebKit, with
+touch enabled for the WebKit phone cases. After dependency setup and the Connect and SDK builds, run both
 locally or select one with `-- --browser=webkit` or `-- --browser=chromium`.
 
 ```bash
@@ -2241,11 +2241,21 @@ To repeat the default text size check and the combined preview journey, run
 `npm run test:e2e:product -- --spec=tests/settings.spec.ts --spec=tests/mobile-surface-sweep.spec.ts --grep='phone text size|combined previews'`.
 
 The product runner gives these specs exclusive use of a temporary Station.
-The first case checks phone settings with defaults. The second reads the
-current preview catalog, enables every offered switch, checks the server
-and UI, and turns on the device previews under Developer tools. After reload it visits each registered route, opens a skill by touch and
-keyboard, searches for Text size, changes it, reloads and resets it. The test restores Station switches in cleanup. Device settings
-stay in the temporary browser context.
+With defaults, the phone check selects 125% text at 320px. It measures
+the four sizes in Settings and all five groups of choices in Appearance
+against the row edges and the 44px touch minimum. The combined case
+enables every offered Station preview and checks the server and UI. It
+looks up each experimental device switch by its registry label and checks
+it again after reload. It visits each registered route, opens a skill by
+touch and keyboard, changes Text size, reloads and resets it. Cleanup
+restores the Station switches. Device settings stay in the temporary browser.
+
+Run the Settings spec with `--grep='desktop sign-in'` to check the other
+entry point. A fresh desktop browser exchanges a one-time sign-in token,
+opens four Settings destinations by command, changes Text size with the
+keyboard and restores cookies and local storage in a fresh desktop context.
+A direct link must focus the saved choice. This skips the old worker cache.
+The phone case separately reloads in place.
 
 For a new feature, exercise its own entry, failure, retry, save and return
 in both configurations. A green Settings check only covers that journey.

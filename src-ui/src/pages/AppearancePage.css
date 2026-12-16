@@ -3,10 +3,8 @@
   gap: var(--k-space-4);
 }
 
-.appearance__scope {
-  margin: 0;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+.appearance__section {
+  --page-section-header-inset: var(--page-section-inset);
 }
 
 /* Native radios carry the semantics and arrow-key behaviour; the label they
@@ -32,13 +30,9 @@
    Nightly channel sets `--k-focus` to that same accent, so the product-level
    focus color would make focus and selection identical here. `--k-text`
    rates at least 4.5:1 on every theme surface. */
-:is(
-  .appearance-mode__option,
-  .appearance-text-size__option,
-  .appearance-theme,
-  .appearance-choice,
-  .appearance-accent
-):has(.appearance__radio:focus-visible) {
+:is(.appearance-theme, .appearance-choice, .appearance-accent):has(
+  .appearance__radio:focus-visible
+) {
   outline: 2px solid var(--k-text);
   outline-offset: 3px;
 }
@@ -49,12 +43,6 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--k-space-1);
-}
-
-/* The segmented recipe is components/Segmented.css; Mode only widens its
-   options so three short words do not crowd. */
-.appearance-mode__option {
-  min-width: 4.5rem;
 }
 
 /* ── Theme gallery ── */
@@ -359,21 +347,6 @@
 }
 
 /* ── Text: size and fonts ── */
-.appearance-text-size,
-.appearance-font {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--k-space-2);
-}
-
-.appearance-text-size__option {
-  min-height: var(--touch-target-min, 0px);
-  flex-basis: auto;
-  padding-inline: var(--k-space-1);
-}
-
 .appearance-font__custom {
   display: grid;
   gap: var(--k-space-1);

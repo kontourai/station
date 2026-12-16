@@ -1,0 +1,41 @@
+{
+  "revision": "a9f93d0e6c899fef94a03d2da544e4552a53bf34",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The shared stage observer measures the pane as well as the picture while asking. Layout changes keep the same frame source, input coordinates, live eligibility and lease.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The click-through marker keeps its outline and corner brackets without a decorative shadow. Control placement, keyboard ownership and frame geometry are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The click-through marker keeps its outline and corner brackets without a decorative shadow. Control placement, keyboard ownership and frame geometry are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"A wide shallow pane places the picture beside the controls. This changes layout only. Sharing consent, recipients and the accessible Pause and End actions remain in the same component.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The chat choice still explains the four-picture limit, retention in chat and access to Agent tools. The wording change does not alter tool permissions or send behavior.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"The startup canvas uses the last family in the standard display font stack if its theme token is empty. The presentation still waits only on visibility and the existing launch handoff. The brand and motion controls are unchanged.","inputs":["src-ui/src/lib/startup-animation.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The new missing-token case checks for wordmark paint and an error-free font request. All startup tests still exercise the mounted shell, admission and motion behavior. The change adds no platform or plugin interface.","inputs":["src-ui/src/__tests__/startup-presentation.browser.test.tsx"]}
+  ]
+}
