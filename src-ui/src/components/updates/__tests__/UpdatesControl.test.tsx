@@ -846,6 +846,23 @@ test.each(
   },
 );
 
+test.each([
+  ['downloadFailed', 'App download failed'],
+  ['downloading', 'App downloading 42%'],
+  ['installing', 'Installing app update…'],
+] as const)(
+  'the sidebar describes native %s while the panel is closed',
+  async (fixture, label) => {
+    installFakeNativeUpdater(native, desktopUpdateFixture(fixture));
+    render(<UpdatesControl collapsed onNavigate={vi.fn()} />);
+    const button = await screen.findByRole('button', {
+      name: `Updates: ${label}`,
+    });
+    expect(button.title).toBe(`Updates: ${label}`);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  },
+);
+
 test('leaving desktop during subscription releases the listener without pulling a snapshot', async () => {
   let finish!: () => void;
   const stop = vi.fn();
