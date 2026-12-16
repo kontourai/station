@@ -52,6 +52,69 @@ test.each([390, 1440])(
         maxSteps: 30,
         available: false,
       };
+      const owner = {
+        kind: 'human',
+        id: 'human:test:ada',
+        display: 'Maria Chen',
+      };
+      let canManage = true;
+      await page.route('**/api/projects/client-app/access', (route) => {
+        if (!canManage)
+          return route.fulfill({ status: 403, json: { success: false } });
+        const member = {
+          principal: owner,
+          role: 'admin',
+          actions: [
+            'view',
+            'discuss',
+            'edit',
+            'execute',
+            'approve',
+            'manage-members',
+            'manage-layouts',
+          ],
+          status: 'active',
+          revision: 1,
+          grantedBy: owner,
+          updatedAt: '2026-12-01T12:00:00.000Z',
+        };
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              version: 'station.project-membership/v1',
+              actingPrincipal: owner,
+              scope: {
+                stationId: 'local',
+                localProjectId: 'project-id',
+                localProjectSlug: 'client-app',
+                portableProjectId: 'portable',
+              },
+              members: [
+                member,
+                {
+                  ...member,
+                  status: 'revoked',
+                  principal: {
+                    ...owner,
+                    id: 'human:test:old',
+                    display: 'Former admin',
+                  },
+                },
+                {
+                  ...member,
+                  principal: {
+                    kind: 'service',
+                    id: 'service:setup',
+                    display: 'Setup bot',
+                  },
+                },
+              ],
+              invitations: [],
+            },
+          },
+        });
+      });
       let updating = false;
       let denied = false;
       await page.route('**/api/agents', (route) => {
@@ -104,6 +167,12 @@ test.each([390, 1440])(
           await page.keyboard.press('Enter');
         }
         await dialog.getByText('Unavailable', { exact: true }).waitFor();
+        await dialog
+          .getByText('Maria Chen · Project admin')
+          .waitFor({ timeout: 3000 });
+        expect(await dialog.getByText(/Former admin|Setup bot/).count()).toBe(
+          0,
+        );
         expect(
           await dialog.evaluate(
             (node) =>
@@ -127,6 +196,7 @@ test.each([390, 1440])(
             .toBe(true);
       }
       expect(reads).toEqual(['GET', 'GET']);
+      canManage = false;
       updating = true;
       if (width === 390) await trigger.tap();
       else await trigger.click();
@@ -135,6 +205,8 @@ test.each([390, 1440])(
       updating = false;
       await dialog.getByRole('button', { name: 'Retry' }).click();
       await dialog.getByText('Claude Code').waitFor();
+      await dialog.getByText('Owners and Admins').waitFor();
+      expect(await dialog.getByText(/Maria Chen/).count()).toBe(0);
       await dialog.getByRole('button', { name: 'Close agent profile' }).click();
       await dialog.waitFor({ state: 'detached' });
       denied = true;
