@@ -67,6 +67,15 @@
   gap: var(--k-space-2);
   flex: 1;
 }
+.marketplaces__toolbar label {
+  flex-basis: 20rem;
+  min-width: 0;
+}
+.marketplaces__toolbar label ~ .button {
+  align-self: flex-end;
+  min-height: 44px;
+  flex-grow: 1;
+}
 .marketplaces__source {
   display: grid;
   gap: var(--k-space-3);
