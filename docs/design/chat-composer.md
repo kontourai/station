@@ -624,9 +624,10 @@ earlier ones. The source conversation is left as it was.
 
 Recovery matches the Agent handoff. The request is kept in session storage under
 one key until a definite answer, and the receiver answers a repeated key with the
-conversation it created. The dock then opens a tab bound to that Station's
-connection under the imported id. The first turn goes through the tab's own
-durable sender and relay `chat` leaf, like any paired chat message.
+conversation it created. The picker reads Projects through the peer connection
+that imports the chat. The dock binds the imported id to that same peer, even
+if this browser also has a direct Device sign-in. The first turn goes through
+the tab's durable sender and the relay `chat` leaf.
 
 With **Parallel worktree changes** enabled on the source and **Paired Station
 chats** on both Stations, choose **Review last turn’s patch**. Read the diff,

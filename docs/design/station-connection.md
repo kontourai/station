@@ -126,9 +126,9 @@ cancel old readers and cannot publish late results. Host authority change
 retires all leases, including direct leases composed under that host, and clears
 the old query namespace. It does not destroy durable drafts.
 
-The resolver chooses host for the current Station; otherwise it prefers a
-verified, usable, independently paired target Device profile, then the saved
-server peer relationship if no direct route is usable before an operation.
+For a new chat on the current Station, the resolver chooses the host.
+On another Station it prefers a verified direct Device profile. If that
+route is unavailable before starting, it uses the saved peer connection.
 A pairing offer, matching label, discovery result, or server peer credential is
 not a direct Device pairing. Browser reachability, HTTPS/CORS, native binding,
 and broker support are part of usability.
@@ -370,8 +370,10 @@ Continuing a source conversation on the paired Station is not a tunnel
 operation. The source's own `conversation-handoffs` route sends its history,
 optionally with a reviewed checkpoint patch. Review stays on the source and
 requires permission to mutate the selected Session. On confirmation,
-the receiver saves it as a new conversation; only that conversation's first
-turn then goes through the tunnel's `chat` leaf. See
+the receiver saves it as a new conversation under the paired Station's
+identity. The Project picker requests a fresh peer connection even when
+a direct Device connection is already open. The tab keeps that peer binding
+for the first turn through the tunnel's `chat` leaf and for later replies. See
 [continuing a chat on a paired Station](chat-composer.md#continuing-a-chat-on-a-paired-station).
 
 Every admitted mutation reparses its body and rejects spoofed actor,

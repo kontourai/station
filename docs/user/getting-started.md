@@ -726,9 +726,12 @@ With **Parallel worktree changes** enabled, you can also
 [share the last turn’s patch as context](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md#share-a-patch-with-a-paired-station).
 Review it for private data before including it. The other checkout stays unchanged.
 
-If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
-you added with a device sign-in can't take a chat: pair it as a Station from
-the Station menu first.
+If Station can't confirm the handoff, **Retry safely** reuses the same request.
+To move a chat, the two Stations need a task connection. If you already
+sign in directly, look for **Connect for tasks** on the saved Station.
+The receiving Station must approve the connection. The moved chat stays
+on the connection between Stations.
+New chats can still use your direct sign-in.
 
 Full access, choosing a folder, mentions, offline copies and local skill or
 workspace integrations are unavailable on a relayed chat. Turning the preview
