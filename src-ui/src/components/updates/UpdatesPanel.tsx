@@ -227,6 +227,11 @@ export function UpdatesPanel({
   const serverUpdates = (
     <ConnectedServerUpdates
       variant="updates"
+      updateAllApp={
+        open && stationUpdates && profile.isDesktop && !desktopRead.error
+          ? desktop
+          : null
+      }
       active={open}
       headingId={`${id}-server`}
       notices={noticesFor('server')}
@@ -262,6 +267,11 @@ export function UpdatesPanel({
           >
             {profile.isDesktop ? (
               <DesktopAppUpdateRow
+                managed={
+                  stationUpdates &&
+                  server.kind === 'embedded-sidecar' &&
+                  server.managedHost
+                }
                 active={open}
                 headingId={`${id}-desktop`}
                 read={desktopRead}
