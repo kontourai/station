@@ -451,6 +451,7 @@ removed, or kept for a stated reason
 | `adaptive-skill-questions` | Adaptive skill questions | [Answer visual skill questions](getting-started.md#prepare-a-visual-skill) one at a time in Guided or Alongside chat. | Grouped questions add a review step before sending. |
 | `draft-references` | Draft references | [Add Task context and visual replies to drafts](html-replies.md#draft-references) and include notes in Browser annotations. | Saved selections enter Task memory. New worktrees use disk space. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Overview, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
+| `shared-task-agents` | Shared Task agents | Let eligible contributors ask an approved agent to answer in a shared Task. | [Set up an agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models) under Project settings → Agents. The host’s local Ollama model receives the Brief and selected answers. Contributors with participating browsers can read and refine answers. |
 | `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
 | `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | Sending comments starts or queues a lead-agent turn; code review may incur provider charges. Screen capture needs a committed workspace. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
@@ -839,10 +840,15 @@ With **GitHub automation observations** on, this section lists the Automation
 sources, rules, open episodes and recent deliveries. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
-more attempt under the rule as it is now. A rule that runs in steps
-(**Automation steps** preview) lists them under **Steps**, read-only.
-Creating and editing rules uses
-`station automation`; see the [CLI reference](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#automation).
+more attempt under the rule as it is now.
+
+With **Automation steps** on, expand **Steps** to inspect a rule. For
+[team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
+to see the owner, reviewer and limits. Only the assigned reviewer can
+answer a team rule’s questions while signed in.
+
+These details are read-only. Use [`station automation`](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#automation)
+to create or edit a rule.
 
 ### Try new-issue triage on Station
 

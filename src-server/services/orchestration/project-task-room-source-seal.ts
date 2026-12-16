@@ -1,10 +1,16 @@
 import type { HomeTransferClosingSeal } from '@kontourai/station-contracts/cloud-move';
 import { isSqliteContentionError } from '../../utils/sqlite-wal.js';
+import {
+  initializeSharedTaskRoomTurns,
+  recordSharedTaskRoomTurn,
+  type SharedTaskRoomTurn,
+} from './shared-task-room-turn.js';
 
 /** Private source-side barrier. This receipt grants no target authority. */
 export type ProjectTaskRoomSourceSeal = HomeTransferClosingSeal;
 
-interface SealDatabase {
+export interface SealDatabase {
+  readonly isTransaction?: boolean;
   exec(sql: string): void;
   prepare(sql: string): {
     get(...values: string[]): unknown;
@@ -25,15 +31,17 @@ export function initializeProjectTaskRoomSourceSeals(db: SealDatabase): void {
     PRIMARY KEY(project_id,task_id)
   )`);
   db.exec(`CREATE TABLE IF NOT EXISTS project_task_room_execution_bindings (
-    session_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, task_id TEXT NOT NULL
+    session_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, task_id TEXT NOT NULL, shared_scope_digest TEXT
   ); CREATE INDEX IF NOT EXISTS idx_room_execution_bindings_scope
     ON project_task_room_execution_bindings(project_id,task_id)`);
+  initializeSharedTaskRoomTurns(db);
 }
 
 /** Server-only immutable association; metadata and slugs never create it. */
-export function bindProjectTaskRoomExecution(
+function bindProjectTaskRoomExecution(
   db: SealDatabase,
   input: { projectId: string; taskId: string; sessionId: string },
+  shared?: SharedTaskRoomTurn,
 ): { kind: 'bound' | 'conflict' | 'unavailable' | 'busy' } {
   if (
     !Object.values(input).every(
@@ -44,8 +52,20 @@ export function bindProjectTaskRoomExecution(
     )
   )
     return { kind: 'unavailable' };
+  if (db.isTransaction) return { kind: 'unavailable' };
   try {
     db.exec('BEGIN IMMEDIATE');
+    if (shared) {
+      const kind = readProjectTaskRoomSourceSeal(db, input)
+        ? 'unavailable'
+        : recordSharedTaskRoomTurn(db, shared);
+      db.exec(kind === 'bound' ? 'COMMIT' : 'ROLLBACK');
+      return { kind };
+    }
+    if (isSharedTaskRoomSession(db, input.sessionId)) {
+      db.exec('ROLLBACK');
+      return { kind: 'conflict' };
+    }
     const prior = db
       .prepare(
         'SELECT project_id,task_id FROM project_task_room_execution_bindings WHERE session_id=?',
@@ -87,25 +107,49 @@ export function bindProjectTaskRoomExecution(
   }
 }
 
-/** Called inside the existing durable provider-admission transaction. */
-export function isProjectTaskRoomExecutionSealed(
+export function isSharedTaskRoomSession(
   db: SealDatabase,
   sessionId: string,
 ): boolean {
   return Boolean(
     db
-      .prepare(`SELECT 1 FROM project_task_room_execution_bindings b
-    INNER JOIN project_task_room_source_seals s ON s.project_id=b.project_id AND s.task_id=b.task_id
-    WHERE b.session_id=?`)
-      .get(sessionId),
+      .prepare(`SELECT 1 WHERE
+    EXISTS(SELECT 1 FROM project_task_room_execution_bindings WHERE session_id=? AND shared_scope_digest IS NOT NULL)
+    OR EXISTS(SELECT 1 FROM project_task_room_shared_turns WHERE session_id=?)`)
+      .get(sessionId, sessionId),
   );
 }
 
-/** Reuses provider-boundary truth; no duplicate execution state machine. */
+/** Personal provider admission cannot claim a Session reserved for shared turns. */
+export function isProjectTaskRoomExecutionSealed(
+  db: SealDatabase,
+  sessionId: string,
+): boolean {
+  return (
+    isSharedTaskRoomSession(db, sessionId) ||
+    Boolean(
+      db
+        .prepare(`SELECT 1 FROM project_task_room_execution_bindings b
+    INNER JOIN project_task_room_source_seals s ON s.project_id=b.project_id AND s.task_id=b.task_id
+    WHERE b.session_id=?`)
+        .get(sessionId),
+    )
+  );
+}
+
+/** Shared model calls bind directly to a room and have no personal turn boundary. */
 export function hasPendingProjectTaskRoomExecution(
   db: SealDatabase,
   scope: { projectId: string; taskId: string },
 ): boolean {
+  if (
+    db
+      .prepare(`SELECT 1 FROM project_task_room_execution_bindings b
+      JOIN project_task_room_shared_turns t ON t.session_id=b.session_id
+      WHERE b.project_id=? AND b.task_id=? AND t.execution_pending IS NOT 0 LIMIT 1`)
+      .get(scope.projectId, scope.taskId)
+  )
+    return true;
   if (
     !db
       .prepare(
@@ -159,4 +203,48 @@ export function persistProjectTaskRoomSourceSeal(
   db.prepare(
     'INSERT INTO project_task_room_seal_state(project_id,task_id,working_state_digest) VALUES(?,?,?)',
   ).run(scope.projectId, scope.taskId, seal.workingStateDigest);
+}
+
+export async function bindRoomWithContentionRetry(
+  db: SealDatabase,
+  timeout: number,
+  input: { projectId: string; taskId: string; sessionId: string },
+  admission?: { turn: SharedTaskRoomTurn; current: () => boolean },
+): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
+  const deadline = performance.now() + timeout;
+  let backoff = 2;
+  for (;;) {
+    let result: ReturnType<typeof bindProjectTaskRoomExecution>;
+    let priorTimeout = timeout;
+    try {
+      const prior = db.prepare('PRAGMA busy_timeout').get() as {
+        timeout?: number;
+      };
+      if (Number.isSafeInteger(prior.timeout) && prior.timeout! >= 0)
+        priorTimeout = prior.timeout!;
+      // Room workers hold their write transaction while the main thread
+      // revalidates authorization. A synchronous SQLite wait here prevents
+      // that authorization from running. Retry only lock contention, with
+      // the same total budget, and yield so the worker can finish.
+      db.exec('PRAGMA busy_timeout = 0');
+      if ((admission && admission.current() !== true) || db.isTransaction)
+        return { kind: 'unavailable' };
+      result = bindProjectTaskRoomExecution(db, input, admission?.turn);
+      if (result.kind === 'bound' && admission && admission.current() !== true)
+        return { kind: 'unavailable' };
+    } catch {
+      return { kind: 'unavailable' };
+    } finally {
+      try {
+        db.exec(`PRAGMA busy_timeout = ${priorTimeout}`);
+      } catch {}
+    }
+    if (result.kind !== 'busy') return { kind: result.kind };
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) return { kind: 'unavailable' };
+    await new Promise<void>((resolve) =>
+      setTimeout(resolve, Math.min(backoff, remaining)),
+    );
+    backoff = Math.min(backoff * 2, 64);
+  }
 }

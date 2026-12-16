@@ -17,6 +17,7 @@ import { RoomComposer } from '../../components/room/RoomComposer';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { GuestTaskAgent } from './GuestTaskAgent';
 import { requireGuestAccount } from './guest-account-authority';
 
 function replyAccess(
@@ -41,17 +42,27 @@ function replyAccess(
   }
 }
 
-export function GuestTaskReply({
-  apiBase,
-  principalId,
-  shared,
-  onSent,
-}: {
+type ReplyProps = {
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
   onSent(): void;
-}) {
+};
+
+export function GuestTaskReply(props: ReplyProps) {
+  const { apiBase, principalId, shared } = props;
+  const id = JSON.stringify([
+    apiBase,
+    principalId,
+    shared.project,
+    shared.shareId,
+    shared.task.id,
+    shared.task.createdAt,
+  ]);
+  return <ScopedReply key={id} {...props} />;
+}
+
+function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
   const id = useId();
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState('');
@@ -175,27 +186,41 @@ export function GuestTaskReply({
     );
   return (
     <>
-      <RoomComposer
-        id={id}
-        label="Reply to this Task"
-        placeholder="Write a reply…"
-        above={
-          <StatusChip tone="positive">
-            {role && role !== 'viewer'
-              ? ROLE_NAMES[role] + ' · Can reply'
-              : 'Can reply'}
-          </StatusChip>
+      <GuestTaskAgent
+        apiBase={apiBase}
+        principalId={principalId}
+        shared={shared}
+        recheckRoom={() => void room.refetch()}
+        enabled={
+          !!role &&
+          PROJECT_MEMBER_ROLES[role].some((action) => action === 'execute') &&
+          room.isSuccess &&
+          (room.data.kind === 'opened' || room.data.kind === 'existing') &&
+          room.data.scope.taskId === shared.task.id
         }
-        value={draft}
-        onValueChange={setDraft}
-        onSend={() => void reply()}
-        canSend={!!draft.trim() && !room.isFetching}
-        pending={send.isPending}
-        readOnly={!!pendingIntent.current}
-        sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
-        inputProps={{ maxLength: 16384 }}
-        below={notice && <p role="status">{notice}</p>}
-      />
+      >
+        <RoomComposer
+          id={id}
+          label="Reply to this Task"
+          placeholder="Write a reply…"
+          above={
+            <StatusChip tone="positive">
+              {role && role !== 'viewer'
+                ? `${ROLE_NAMES[role]} · Can reply`
+                : 'Can reply'}
+            </StatusChip>
+          }
+          value={draft}
+          onValueChange={setDraft}
+          onSend={() => void reply()}
+          canSend={!!draft.trim() && !room.isFetching}
+          pending={send.isPending}
+          readOnly={!!pendingIntent.current}
+          sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
+          inputProps={{ maxLength: 16384 }}
+          below={notice && <p role="status">{notice}</p>}
+        />
+      </GuestTaskAgent>
       <DiscardModal />
     </>
   );
@@ -236,6 +261,9 @@ function useGuestRole(
         : null;
     },
     enabled: checkedAt > 0,
+    // ScopedReply remounts on account, Station or publication changes.
+    // Preserve the draft only during a recheck in the same scope.
+    placeholderData: (role) => role,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
