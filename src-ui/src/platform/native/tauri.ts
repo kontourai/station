@@ -595,6 +595,7 @@ function parseBundledServerStatus(value: unknown): BundledServerStatus | null {
     errorLogPath: (candidate.errorLogPath ?? null) as string | null,
     desktopLogPath: (candidate.desktopLogPath ?? null) as string | null,
     ownership: candidate.ownership as BundledServerOwnership,
+    ...(candidate.managedHost === true ? { managedHost: true as const } : {}),
     canRunInBackground: candidate.canRunInBackground,
     failClosed: candidate.failClosed,
     message: candidate.message,

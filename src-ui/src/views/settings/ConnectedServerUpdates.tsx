@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { StatusSummary } from '../../components/StatusSummary';
+import { ManagedHostUpdate } from '../../components/updates/ManagedHostUpdate';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import type { ConnectedServerUpdateContext } from '../../hooks/useConnectedServerUpdateContext';
 import {
@@ -165,6 +166,21 @@ export function ConnectedServerUpdates({
   // developer source disclosure below is the only path back to those facts,
   // and it fetches only while a person has it open.
   if (context.kind === 'embedded-sidecar') {
+    if (context.managedHost && context.identity && context.isCurrent()) {
+      return (
+        <div className="server-update content-stack">
+          {active && (
+            <ManagedHostUpdate
+              key={coreUpdateScopeFromContext(context)}
+              headingId={headingId}
+              isCurrent={context.isCurrent}
+            />
+          )}
+          {notices}
+          {sourceDisclosure}
+        </div>
+      );
+    }
     if (updates)
       return (
         <div className="server-update content-stack">

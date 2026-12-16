@@ -29,6 +29,7 @@ export interface ConnectedServerUpdateContext {
   connectionName: string | null;
   reachability: ServerReachability;
   kind: EstablishedServerKind;
+  managedHost?: boolean;
   identity: SystemIdentityResponse | null;
   /**
    * True once the current scope's identity request SETTLED — success OR
@@ -384,6 +385,8 @@ export function useConnectedServerUpdateContext(
     connectionName: activeStationName ?? null,
     reachability,
     kind,
+    managedHost:
+      kind === 'embedded-sidecar' && nativeStatus?.managedHost === true,
     identity,
     identitySettled,
     identityReady,

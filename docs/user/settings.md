@@ -1014,6 +1014,18 @@ The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.
 
+If you installed the server through the app-only desktop preview, open
+**Updates → Station server → Local server updates (preview)**. The setting
+starts **Off**. Choose **Restart when idle** to download signed updates and
+restart after running turns finish. Choose **Ask me** to download updates
+and wait for you to request a restart. Confirm the first time you turn it
+on. You can change it back to **Off** before a restart begins. This setting
+only affects the local server on this computer.
+
+If you see **Update the Station app first**, install a compatible app before
+checking again. **Rolled back** means Station restored your previous server
+and data. It won't automatically retry that release.
+
 Enable **Station updates preview** under **Settings → Advanced → Developer
 tools** to see the selected Station and other saved Stations together in
 **Updates** under **Other Stations**. Each row shows a version reported by a
