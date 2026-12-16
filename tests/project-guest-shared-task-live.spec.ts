@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createProject } from '@kontourai/station-sdk/client';
 import {
@@ -288,6 +288,7 @@ test.describe
       browser,
       page: operator,
     }, testInfo) => {
+      const startedAt = Date.now();
       await pairBrowser(operator, {
         root: process.cwd(),
         instance: live.instance,
@@ -1450,7 +1451,8 @@ test.describe
         if (pilotModel !== undefined) {
           if (!pilotModel.trim() || !shareId)
             throw Error('A local model and active publication are required.');
-          await exerciseGuestAgentHandoff({
+          const metrics = await exerciseGuestAgentHandoff({
+            startedAt,
             operator,
             api: live.api,
             slug: shared.slug,
@@ -1463,6 +1465,11 @@ test.describe
             operatorOptions,
             capture,
           });
+          if (evidenceDir)
+            writeFileSync(
+              join(evidenceDir, 'handoff-metrics.json'),
+              JSON.stringify(metrics),
+            );
         }
 
         // Start with visible history. The Brief tab alone hides the messages.

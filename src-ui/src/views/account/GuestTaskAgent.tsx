@@ -9,6 +9,7 @@ import {
   TASK_ROOM_SHARED_WORK_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
 import {
+  fetchSharedAnswerDecisions,
   fetchSharedTaskRoomCapabilities,
   fetchSharedTaskRoomRequests,
   fetchSharedTaskRoomResult,
@@ -35,6 +36,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { PublishedAnswer } from './GuestAgentAnswers';
+import { GuestAnswerDecision } from './GuestAnswerDecision';
 import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
 import { GuestPendingRequests } from './GuestPendingRequests';
 import type { ReviewRequest } from './GuestReviewSelection';
@@ -332,6 +334,16 @@ function AgentPanel({
         (a, b) => a.reference.sequence - b.reference.sequence,
       )
     : [];
+  const decisions = useQuery({
+    ...localQuery,
+    queryKey: ['guest-answer-decisions', id],
+    enabled: open && answers.length > 0,
+    refetchInterval: refreshMs,
+    queryFn: ({ signal }) =>
+      read(signal, (options) =>
+        fetchSharedAnswerDecisions(apiBase, task, options),
+      ),
+  });
   const keyOf = (ref: SharedResultRef) =>
     JSON.stringify([
       ref.conversationId,
@@ -342,6 +354,7 @@ function AgentPanel({
       ref.proposalDigest,
       ref.contentDigest,
     ]);
+  const review = decisions.isSuccess ? decisions.data : undefined;
   const source = answers.find(
     ({ reference }) => keyOf(reference) === selection,
   );
@@ -609,7 +622,30 @@ function AgentPanel({
             })}
           </fieldset>
         )}
+        {decisions.isError && answers.length > 0 && (
+          <Button onClick={() => void decisions.refetch()}>
+            Retry decisions
+          </Button>
+        )}
+        {review?.accepted.map((decision) => {
+          const key = keyOf(decision.reference);
+          const index = answers.findIndex(
+            (item) => keyOf(item.reference) === key,
+          );
+          if (index < 0 || key === selection) return null;
+          return (
+            <Button
+              key={key}
+              variant="ghost"
+              disabled={editor.busy}
+              onClick={() => selectAnswer(key)}
+            >
+              Open accepted answer {index + 1}
+            </Button>
+          );
+        })}
         {selected &&
+          source &&
           (answer.isSuccess ? (
             <>
               <PublishedAnswer
@@ -618,6 +654,29 @@ function AgentPanel({
                 root={root}
                 revision={versions.length > 1 ? revision : undefined}
               />
+              {review && (
+                <GuestAnswerDecision
+                  key={`decision-${selection}`}
+                  apiBase={apiBase}
+                  principalId={principalId}
+                  source={source}
+                  review={review}
+                  read={read}
+                  latest={
+                    !answers.some(
+                      ({ reference }) =>
+                        reference.conversationId === selected.conversationId &&
+                        reference.sequence > selected.sequence,
+                    )
+                  }
+                  refresh={async () => {
+                    await Promise.all([
+                      publications.refetch(),
+                      decisions.refetch(),
+                    ]);
+                  }}
+                />
+              )}
               <GuestAnswerReview
                 key={`review-${selection}`}
                 apiBase={apiBase}

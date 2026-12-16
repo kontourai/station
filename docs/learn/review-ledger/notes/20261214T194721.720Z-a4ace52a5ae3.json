@@ -1,0 +1,17 @@
+{
+  "revision": "e171ddc82670718144379736c09227b58be85d4a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the added guest review action row against the existing shared Button and wrapping layout, inventory ownership, 44px assertion and keyboard flow. The row introduces no custom control, palette, dialog or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the added guest review action row against the existing shared Button and wrapping layout, inventory ownership, 44px assertion and keyboard flow. The row introduces no custom control, palette, dialog or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the added guest review action row against the existing shared Button and wrapping layout, inventory ownership, 44px assertion and keyboard flow. The row introduces no custom control, palette, dialog or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the added guest review action row against the existing shared Button and wrapping layout, inventory ownership, 44px assertion and keyboard flow. The row introduces no custom control, palette, dialog or server behavior.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the answer details definition list with the acceptance guide. Model access, funding and checks are separate labels, with absent checks explicit. The exact approval and readback flow is unchanged.","inputs":["src-ui/src/views/account/GuestAnswerDecision.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the evidence assertion against the definition list and the opt-in procedure. It requires a visible missing-check value before keyboard acceptance and preserves the timing boundaries.","inputs":["tests/helpers/guest-agent-handoff.ts"]}
+  ]
+}

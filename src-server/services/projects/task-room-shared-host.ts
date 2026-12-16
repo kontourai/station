@@ -50,14 +50,19 @@ export function createSharedTaskHost(ports: Host) {
   function scope() {
     const epoch = generation();
     const reviewEpoch = previews.generation('task-review');
+    const reviewCurrent = () =>
+      previews.generation('task-review') === reviewEpoch &&
+      ports.review?.current() === true;
     const active = () => generation() === epoch && enabled();
     const sources: Omit<Owners, 'bridge'> = {
       ...ports,
       review: ports.review && {
         module: ports.review.module,
-        current: () =>
-          previews.generation('task-review') === reviewEpoch &&
-          ports.review?.current() === true,
+        current: reviewCurrent,
+      },
+      decisions: {
+        store: events.taskReviewStore(),
+        current: reviewCurrent,
       },
       localModels: installedSharedOllamaModels,
       enabled: active,

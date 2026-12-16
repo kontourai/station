@@ -34,6 +34,13 @@ the same publication ID on every call.
 | Dispatch | The [inbox](../../src-server/services/projects/task-room-shared-inbox.ts) claims the expected row. The [local adapter](../../src-server/runtime/frameworks/shared-ollama.ts) checks authority again after SDK preparation, before a single provider request. It sends the authored instructions and bounded text without tools, hooks, private memory, redirects, credentials or automatic retries. |
 | Publish | Station rechecks the original authority and records the final answer in the room. The reader needs current access to the same publication. The result reference binds Session, turn, sequence, proposal and content digests. Only published text enters later history. |
 
+With **Task review** also enabled, the person accepting an answer needs
+Project approve access. Station verifies the exact published Markdown and
+holds the journal lock while it checks for successors and records the
+[decision](../../src-server/services/orchestration/task-review-store.ts).
+A later answer cannot inherit or replace that decision. A new share of the
+same Task has its own history of decisions.
+
 The [generation store](../../src-server/services/orchestration/shared-compute-generations.ts)
 marks Agent and provider writes in progress before the file changes. Unfinished
 or missing generations make the selection unavailable. Changes made outside

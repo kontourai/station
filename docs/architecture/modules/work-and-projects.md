@@ -545,9 +545,10 @@ revision chips remain separate. Structured answer refs preserve Session and
 turn IDs independently, and summary revisions remain numeric at the boundary.
 
 [TaskReviewStore](../../../src-server/services/orchestration/task-review-store.ts),
-accessed through `EventStore.taskReviewStore()`, owns four append-only SQLite
+accessed through `EventStore.taskReviewStore()`, owns five append-only SQLite
 tables from [migration 023](../../../src-server/domain/migrations/023-task-review.ts).
-They hold threads, ordered events, capture metadata and shared answer bindings.
+They hold threads, ordered events, capture metadata, shared answer bindings
+and acceptance decisions.
 Each write uses one `BEGIN IMMEDIATE` transaction to recheck the person grant,
 Task and scope, enforce event transitions and limits, and deduplicate operations.
 Both the store and SQLite require a person to open a thread, comment or
@@ -582,6 +583,11 @@ On a review read, [`reviewedThreads`](../../../src-server/services/projects/task
 joins published requests to the exact source answer and selected threads.
 It derives `agentReplies` without appending a human event, resolving the
 thread or copying the answer into the review tables.
+
+A decision records the exact published answer, approving person and time.
+The Project, Task incarnation, share and conversation together permit one
+decision. The shared Task service checks both `execute` and `approve` access
+and serializes acceptance with publication in the work journal.
 
 [TaskBrowserCapture](../../../src-server/services/projects/task-browser-capture.ts)
 composes `workspace-commit-pin`, the Browser registry's `captureScreenshot`,

@@ -200,17 +200,25 @@ isolated Station, approved compute and synthetic content. The operator API sets
 the provider, roles and both previews (`shared-task-agents` and `task-review`).
 The operator [creates the Agent](../guides/agent-configuration.md#inspect-shared-task-models)
 in Project settings and checks the saved audience, connection and model.
+The helper enables **Task review** after checking its disabled state.
+Use disposable local accounts. The admin can also manage the Project.
+The Playwright attachment `handoff-metrics` reports elapsed milliseconds
+and the number of decisions. Set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR`
+to an empty private directory to retain `handoff-metrics.json` and screenshots
+after the runner cleans up. Keep account and invitation details private.
 
 | Step | Required observation |
 | --- | --- |
 | Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
-| Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
+| Writer promoted to Contributor, reviewer to Project admin | Decision reads return 404 before **Task review** is enabled. Then `canApprove` is true for the reviewer and false for the writer. Both can open **Ask agent**. The writer asks about the edited Brief. Both read the same published answer naming Friday at 11. |
 | [Quote and reply](../../tests/helpers/guest-answer-review.ts) | The writer selects the answer in **Plain text** and uses Enter on **Quote** and **Post**. The reviewer taps **Comments**, sees the same quote and note, then taps **Reply** and **Post**. The writer sees the reply. |
 | Resolve and reopen | The writer resolves with a reason. The reviewer sees the reason and reopens by touch. Both see the reopened thread. Capture both browsers at 390 and 1440 pixels without horizontal overflow. Use light mode for the writer and dark mode for the reviewer. |
 | Preview one note | In both browsers, choose **Select feedback**, select only “Begin with the exact words Support confirmed.” and open **Preview**. Check the original Agent and model spelling at both widths. Expand **Task brief and selected answer**. The preview includes the selected note and omits the reply. The writer goes back and cancels. The reviewer stays in the preview. Only one answer exists. |
-| Send feedback | Add instructions and choose **Send feedback**. Only the selected note supplies the opening words. Verify the submission contains ordinal 1 alone. Require a new acceptance and a revision starting with “Support confirmed” that omits “Pineapple”. |
-| Follow the result | Both readers see the Agent and requester on the open source thread. **View answer 2** opens the same revised answer with a new turn in the original conversation. Its comments are empty. **Answer 1** restores the original note and reply. |
-| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. After both previews are disabled, each browser reloads and receives a successful Brief snapshot for the same Project, Task and publication. It displays the saved text without **Ask agent**. |
+| Send feedback | Unload the writer and operator pages. The reviewer adds instructions and chooses **Send feedback**. Only the selected note supplies the opening words. Verify the submission contains ordinal 1 alone. Require a newly accepted request and a revision starting with “Support confirmed” that omits “Pineapple”. |
+| Follow the result | The reviewer sees the Agent and requester on the open source thread. **View answer 2** opens a new turn in the original conversation. Its comments are empty. **Answer 1** restores the original note and reply. |
+| Accept the revision | Accepting Answer 1 returns 404. Reload and check Answer 2 at 390 and 1440 pixels in both themes. Press Enter on **Accept this answer**. Repeating the submission returns the same decision. |
+| Writer returns | From the shared Task, choose **Open accepted answer 2**. Compare the exact text, publication and approver. Follow the link from the original discussion to the same revision. |
+| Roles restored | Demote the reviewer to Viewer. The answer, comments and decision disappear. Decision reads and replay return 404. The Contributor retains answer access. Disable both previews and reload both browsers. Each receives a successful Brief snapshot for the same Project, Task and publication and displays the saved text without **Ask agent**. |
 
 Separate controlled tests check boundaries the browser journey cannot establish.
 

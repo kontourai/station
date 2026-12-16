@@ -82,7 +82,9 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
 
-    "src-ui/src/views/account/GuestReviewSelection.tsx"
+    "src-ui/src/views/account/GuestReviewSelection.tsx",
+
+    "src-ui/src/views/account/GuestAnswerDecision.tsx"
   ],
 
   "checks": [
