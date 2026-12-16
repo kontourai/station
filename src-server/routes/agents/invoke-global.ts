@@ -30,6 +30,7 @@ export async function invokeGlobalPrompt(
     model?: string;
     structureModel?: string;
     system?: string;
+    visual?: { frames: string[]; check: () => void; signal: AbortSignal };
   },
 ) {
   const configurationLease = captureRuntimeConfigurationLease(ctx);
@@ -94,13 +95,15 @@ export async function invokeGlobalPrompt(
     )
   ).model;
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
-  const fastModel = (
-    await createRuntimeModelSelection(
-      {} as AgentSpec,
-      structureModelId,
-      modelOptions,
-    )
-  ).model;
+  const fastModel = payload.visual
+    ? undefined
+    : (
+        await createRuntimeModelSelection(
+          {} as AgentSpec,
+          structureModelId,
+          modelOptions,
+        )
+      ).model;
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
 
   const resolvedDefault = appConfig.systemPrompt
@@ -139,20 +142,38 @@ export async function invokeGlobalPrompt(
   });
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
 
+  const { visual } = payload;
+  if (visual) {
+    visual.check();
+    visual.signal.throwIfAborted();
+  }
+  const generate = visual
+    ? tempAgent.generateVisualAnswer?.bind(tempAgent)
+    : undefined;
+  if (visual && !generate)
+    throw new Error('This framework does not support visual questions.');
   const tempConversationId = `invoke-${Date.now()}`;
   const { value: textResult, runId } = await executeNativeInvocation(
     ctx.orchestrationEventStore.nativeInvocationStarter(),
     { kind: 'global-invoke', sourceId: 'global' },
     async () => {
-      const generated = await tempAgent.generateText(prompt, {
+      const options = {
         conversationId: tempConversationId,
         userId: INVOKE_GLOBAL_SERVICE_PRINCIPAL.id,
-      });
+      };
+      const generated =
+        visual && generate
+          ? await generate(prompt, visual.frames, {
+              ...options,
+              signal: visual.signal,
+            })
+          : await tempAgent.generateText(prompt, options);
       requireCurrentRuntimeConfiguration(ctx, configurationLease);
       return generated;
     },
   );
 
+  visual?.check();
   if (!schema) {
     return {
       success: true,

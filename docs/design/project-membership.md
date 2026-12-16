@@ -197,8 +197,9 @@ edit planning. The account-bound route inventory does not admit batch settlement
 attachments, Task memory, review or personal agent requests. The
 [Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
 has separate, publication-bound routes requiring `execute` and a participating
-browser. The member's
-revision is captured and rechecked, including on delivery. The service notifies
+browser. With **Task review** enabled, readers of those answers can also
+inspect decisions. Accepting one requires the current member’s `approve`
+permission in addition to `execute`. The member's revision is captured and rechecked, including on delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
 notifications are not durable across a process failure. A stream whose captured

@@ -395,6 +395,23 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
     );
   });
 
+  test('private chat memory requires the same grants as reading and sending the chat', () => {
+    for (const path of [
+      '/api/knowledge/memory/chat-modes',
+      '/api/knowledge/memory/chats/abc',
+    ])
+      expect(requiredPairingScope('GET', path)).toBe('orchestration:read');
+    expect(requiredPairingScope('PUT', '/api/knowledge/memory/chats/abc')).toBe(
+      'orchestration:operate',
+    );
+    expect(
+      requiredPairingScope(
+        'POST',
+        '/api/orchestration/chat/with-private-memory',
+      ),
+    ).toBe('orchestration:operate');
+  });
+
   test('a standard paired chat tier admits every attachment staging control leaf', () => {
     const standard = pairingScopePresetString('standard');
     const chatScope = requiredPairingScope('POST', '/api/orchestration/chat');
@@ -1243,6 +1260,16 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     [
       'DELETE',
       '/api/tasks/task-1/room/agent-requests/shared/operationId',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-decisions/shared',
       'orchestration:operate',
     ],
     ['POST', '/api/tasks/task-1/room/messages', 'orchestration:operate'],

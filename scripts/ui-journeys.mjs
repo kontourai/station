@@ -20,6 +20,7 @@ const cases = {
   product: {
     'tests/settings.spec.ts': [
       'phone text size choices stay separate and persist after reload',
+      'desktop sign-in opens Settings destinations and changes text size by keyboard',
     ],
     'tests/mobile-surface-sweep.spec.ts': [
       'the swept route list is exactly what the surface registry declares',

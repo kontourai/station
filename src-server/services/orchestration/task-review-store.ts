@@ -19,6 +19,12 @@ import {
   type TaskReviewResponse,
   type TaskReviewThread,
 } from '@kontourai/station-contracts/task-review';
+import {
+  isSharedAnswerAcceptance,
+  type SharedAnswerAcceptance,
+  type SharedResultRef,
+  type SharedTaskIdentity,
+} from '@kontourai/station-contracts/task-room-work';
 import type { SqliteDatabase } from './sqlite-database.js';
 
 export interface TaskReviewIncarnation {
@@ -57,7 +63,15 @@ export type TaskReviewStoredThread =
       readonly eventCount: number;
       readonly error: unknown;
     };
+type SharedReviewScope = SharedTaskIdentity & { shareId: string };
 export interface TaskReviewStore {
+  listAcceptedAnswers(scope: SharedReviewScope): SharedAnswerAcceptance[];
+  acceptSharedAnswer(
+    input: TaskReviewWriteContext &
+      SharedReviewScope & {
+        reference: SharedResultRef;
+      },
+  ): TaskReviewResponse<SharedAnswerAcceptance>;
   /** Internal lookup; writers check caller custody inside beforeCommit. */
   readThreadById(threadId: string): TaskReviewThread | undefined;
   createThread(
@@ -450,7 +464,80 @@ export function createSqliteTaskReviewStore(
     });
   const appendReviewEvent: TaskReviewStore['appendReviewEvent'] = (input) =>
     transact(input, () => append(input, input.threadId, input.event));
+  const listAcceptedAnswers = (scope: SharedReviewScope) => {
+    const rows = db
+      .prepare(`SELECT conversation_id, reference_json, approver_id, accepted_at
+      FROM task_review_shared_acceptances
+      WHERE project_id = ? AND task_id = ? AND task_created_at = ? AND share_id = ?`)
+      .all(
+        scope.projectId,
+        scope.taskId,
+        scope.taskCreatedAt,
+        scope.shareId,
+      ) as {
+      conversation_id: string;
+      reference_json: string;
+      approver_id: string;
+      accepted_at: string;
+    }[];
+    return rows.map((row) => {
+      const value = {
+        reference: JSON.parse(row.reference_json),
+        approverId: row.approver_id,
+        acceptedAt: row.accepted_at,
+      };
+      if (
+        !isSharedAnswerAcceptance(value) ||
+        value.reference.conversationId !== row.conversation_id ||
+        value.reference.projectId !== scope.projectId ||
+        value.reference.taskId !== scope.taskId ||
+        value.reference.taskCreatedAt !== scope.taskCreatedAt
+      )
+        throw new Error('Invalid shared answer decision');
+      return value;
+    });
+  };
   return {
+    listAcceptedAnswers,
+    acceptSharedAnswer: (input) =>
+      transact(input, () => {
+        const { reference, author, projectId, taskId, taskCreatedAt, shareId } =
+          input;
+        if (author.kind !== 'person' || !text(shareId, 160)) return invalid();
+        const decision = {
+          reference,
+          approverId: author.principalId,
+          acceptedAt: new Date().toISOString(),
+        };
+        if (
+          !isSharedAnswerAcceptance(decision) ||
+          reference.projectId !== projectId ||
+          reference.taskId !== taskId ||
+          reference.taskCreatedAt !== taskCreatedAt
+        )
+          return invalid();
+        const prior = listAcceptedAnswers(input).find(
+          (item) => item.reference.conversationId === reference.conversationId,
+        );
+        if (prior)
+          return prior.approverId === author.principalId &&
+            isDeepStrictEqual(prior.reference, reference)
+            ? ok(prior)
+            : conflict();
+        db.prepare(`INSERT INTO task_review_shared_acceptances
+        (project_id, task_id, task_created_at, share_id, conversation_id, reference_json, approver_id, accepted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          projectId,
+          taskId,
+          taskCreatedAt,
+          shareId,
+          reference.conversationId,
+          JSON.stringify(reference),
+          author.principalId,
+          decision.acceptedAt,
+        );
+        return ok(decision);
+      }),
     readThreadById: (threadId) => {
       const row = db
         .prepare('SELECT * FROM task_review_threads WHERE thread_id = ?')

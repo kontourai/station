@@ -26,26 +26,16 @@
 .discover__layout {
   display: grid;
   grid-template-columns: minmax(200px, 264px) minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto 1fr;
   grid-template-areas:
-    "works search"
-    "works results"
+    "facets search"
     "facets results";
   column-gap: var(--k-space-6);
   row-gap: var(--k-space-4);
   align-items: start;
 }
-.discover__layout:not(:has(.discover__facet-group--works)) {
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    "facets search"
-    "facets results";
-}
 .discover__layout > .discover__search {
   grid-area: search;
-}
-.discover__facet-group--works {
-  grid-area: works;
 }
 .discover__facets {
   grid-area: facets;
@@ -80,8 +70,6 @@ legend.discover__facet-title {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .discover__facet-list {
   display: flex;
@@ -112,11 +100,10 @@ legend.discover__facet-title {
   background: var(--k-panel);
 }
 .discover__facet[aria-pressed="true"] {
-  background: var(--k-panel-raised);
+  background: var(--st-selected);
   font-weight: 600;
 }
-.discover__facet:focus-visible,
-.discover__link:focus-visible {
+.discover__facet:focus-visible {
   outline: var(--k-focus-ring-width) solid var(--k-focus);
   outline-offset: var(--k-focus-ring-offset);
 }
@@ -124,35 +111,33 @@ legend.discover__facet-title {
   color: var(--k-text-muted);
   font-weight: normal;
 }
-.discover__facets .marketplaces__toolbar {
-  flex-direction: column;
-  align-items: stretch;
-}
-.discover__elsewhere {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  line-height: var(--k-leading-normal);
-}
-.discover__elsewhere-text {
-  margin: 0;
-}
-/* The links sit on their own row beneath the sentence. */
-.discover__elsewhere-links {
-  display: flex;
-  flex-wrap: wrap;
+.discover__facet-group--from > .cb {
+  padding-inline: var(--k-space-2);
+  min-height: 40px;
   gap: var(--k-space-3);
 }
-.discover__link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--k-action);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+.discover__elsewhere {
+  display: grid;
+  gap: var(--k-space-1);
+  padding-block-start: var(--k-space-4);
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+.discover__elsewhere .discover__facet-title {
+  margin-bottom: var(--k-space-2);
+}
+.discover__elsewhere .button {
+  justify-content: start;
+  min-height: 40px;
+  gap: var(--k-space-3);
+  color: var(--k-text);
+}
+.discover__elsewhere svg {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+  color: var(--k-text-muted);
+}
+.discover__elsewhere svg:last-child {
+  margin-inline-start: auto;
 }
 .discover__results {
   display: flex;
@@ -354,6 +339,7 @@ legend.discover__facet-title {
      apps. */
   .discover__layout {
     display: flex;
+    align-items: stretch;
     flex-direction: column;
     gap: var(--k-space-4);
   }
@@ -371,14 +357,19 @@ legend.discover__facet-title {
     min-height: 44px;
   }
   .discover__more-toggle {
+    justify-content: space-between;
     min-height: var(--touch-target-min);
   }
-  /* On a phone the Skills and Tools links are each a whole touch target. */
-  .discover__link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: var(--touch-target-min);
+  .discover__more-toggle span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .discover__more-toggle svg {
+    flex-shrink: 0;
+  }
+  .discover__more-filters .button,
+  .discover__facet-group--from > .cb {
     min-height: var(--touch-target-min);
   }
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "0f6bc7d0a3a9ded4fee2953ec6282d87e674b0f5",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Checked the regenerated KnowledgeStoreProvider topic against the automatic Project ID and access checks. Owner inspection can span Projects. The static MCP still has no live access. All 141 topics validated.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

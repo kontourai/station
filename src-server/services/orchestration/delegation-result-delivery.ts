@@ -159,13 +159,25 @@ export type DelegationResultState =
   | 'delivered'
   | 'consumed'
   | 'cancelled'
-  /** The parent no longer belongs to the owner that delegated; never sent. */
+  /** The parent, child or source no longer authorizes this delivery. */
   | 'refused'
   /** Bounded attempts ran out; `result_json.reason` says whether it may have landed. */
   | 'undeliverable';
 
 /** The most children one Station tracks; arming past it is refused, not evicted. */
 const DELEGATION_RESULT_MAX_OWNERS = 10_000;
+const MAX_SOURCE_DIGESTS = 128;
+
+function validSourceDigests(values: unknown): values is string[] {
+  return (
+    Array.isArray(values) &&
+    values.length > 0 &&
+    values.length <= MAX_SOURCE_DIGESTS &&
+    values.every(
+      (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value),
+    )
+  );
+}
 /** Settled rows and idle owners are forgotten after this long. */
 const DELEGATION_RESULT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 /** The longest child output a delivery quotes; the rest stays in the child. */
@@ -205,6 +217,11 @@ export const DELEGATION_RESULT_DELIVERY_SCHEMA = `CREATE TABLE IF NOT EXISTS del
   start_failure_reason TEXT,
   armed_at INTEGER NOT NULL,
   last_activity_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS delegation_result_knowledge (
+  child_conversation_id TEXT PRIMARY KEY,
+  source_digests TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS delegation_result_session_watches (
   watch_id TEXT PRIMARY KEY,
@@ -795,6 +812,24 @@ export function createSqliteDelegationResultStore(
          SELECT child_conversation_id FROM delegation_result_deliveries
          WHERE state IN ('pending', 'claimed'))`,
     ).run(cutoff);
+    // Manual reads can still project old events after the delivery owner
+    // expires. Keep the dependency until its conversation history is gone.
+    if (
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_schema WHERE name='orchestration_events'",
+        )
+        .get()
+    )
+      db.prepare(
+        `DELETE FROM delegation_result_knowledge WHERE updated_at < ?
+         AND NOT EXISTS (SELECT 1 FROM delegation_result_owners owner
+           WHERE owner.child_conversation_id = delegation_result_knowledge.child_conversation_id)
+         AND NOT EXISTS (SELECT 1 FROM orchestration_events event
+           WHERE event.thread_id = delegation_result_knowledge.child_conversation_id)
+         AND NOT EXISTS (SELECT 1 FROM orchestration_conversation_sessions session
+           WHERE session.conversation_id = delegation_result_knowledge.child_conversation_id)`,
+      ).run(cutoff);
     db.exec(`DELETE FROM delegation_result_pull_request_watches WHERE NOT EXISTS (
       SELECT 1 FROM delegation_result_owners WHERE child_conversation_id = watch_id
     )`);
@@ -803,7 +838,51 @@ export function createSqliteDelegationResultStore(
     )`);
   };
 
+  // A child may read a source before the dispatch receipt arms its parent.
+  // Track only registration digests. Never drop an earlier dependency to fit a new one.
+  const knowledgeReads = (id: string) => {
+    const row = db
+      .prepare(
+        'SELECT source_digests FROM delegation_result_knowledge WHERE child_conversation_id = ?',
+      )
+      .get(id) as { source_digests: string } | undefined;
+    if (!row) return [];
+    const parsed: unknown = JSON.parse(row.source_digests);
+    if (!validSourceDigests(parsed))
+      throw new Error('Invalid delegated source record.');
+    return parsed;
+  };
   return {
+    knowledgeReads,
+    rememberKnowledgeReads(id: string, digests: readonly string[]): boolean {
+      if (!id || !validSourceDigests(digests)) return false;
+      return atomically(() => {
+        const previous = knowledgeReads(id);
+        const combined = new Set([...previous, ...digests]);
+        if (combined.size > MAX_SOURCE_DIGESTS) return false;
+        if (combined.size === previous.length) return true;
+        if (!previous.length) {
+          const full = () =>
+            (
+              db
+                .prepare(
+                  'SELECT COUNT(*) AS total FROM delegation_result_knowledge',
+                )
+                .get() as { total: number }
+            ).total >= DELEGATION_RESULT_MAX_OWNERS;
+          if (full()) {
+            prune();
+            if (full()) return false;
+          }
+        }
+        db.prepare(
+          `INSERT INTO delegation_result_knowledge (child_conversation_id,source_digests,updated_at)
+           VALUES (?,?,?) ON CONFLICT(child_conversation_id) DO UPDATE SET
+           source_digests = excluded.source_digests, updated_at = excluded.updated_at`,
+        ).run(id, JSON.stringify([...combined]), now());
+        return true;
+      });
+    },
     /**
      * Record ownership once; a later arm of the same child keeps the first.
      * At the cap, expired owners are pruned first; still full is a refusal.
@@ -1724,6 +1803,13 @@ export interface DelegationResultDeliveryPorts {
   startDeadlineMs?: number;
   /** The Session's lifecycle fold events, oldest first (`ACTIVE_TURN_FOLD_METHODS`). */
   foldEvents(threadId: string): readonly SessionWaitFoldEvent[];
+  /** Reauthorize registrations a local child read before its result can leave. */
+  mayShareKnowledge?(
+    owner: DelegationResultOwner,
+    child: string,
+    parent: string,
+    digests: readonly string[],
+  ): boolean;
   mayReadPullRequestWatch?(
     owner: DelegationResultOwner,
     authorization: PullRequestWatchAuthorization,
@@ -3515,6 +3601,25 @@ export class DelegationResultDelivery {
     )
       return store.settle(row, 'refused', 'resolved');
 
+    // Run after the last asynchronous read. An unavailable check withholds the
+    // result, including a queued result being recovered after restart.
+    if (!owner.remoteEnvironmentId && row.transition !== 'pull_request') {
+      let allowed = false;
+      try {
+        const reads = store.knowledgeReads(owner.childConversationId);
+        allowed =
+          !reads.length ||
+          this.ports.mayShareKnowledge?.(
+            owner,
+            row.childSessionId,
+            threadId,
+            reads,
+          ) === true;
+      } catch {
+        // A corrupt receipt cannot establish authority.
+      }
+      if (!allowed) return store.settle(row, 'refused', 'source-access-ended');
+    }
     if (carryUntrusted)
       for (const id of new Set([owner.parentConversationId, threadId]))
         ledger.markConversation(id, Promise.resolve(true));

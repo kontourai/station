@@ -1369,6 +1369,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
   ...[
     '/api/tasks/:taskId/room/agent-requests/shared-capabilities',
     '/api/tasks/:taskId/room/agent-requests/shared',
+    '/api/tasks/:taskId/room/agent-decisions/shared',
     '/api/tasks/:taskId/room/agent-results/shared',
     '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId',
   ].flatMap((prefix) =>
@@ -4522,6 +4523,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // The personal Activity roster composes only current, visibility-filtered
     // room publications and an identity-free connected-client aggregate.
     { method: 'GET', path: '/api/live-activity' },
+    { method: 'POST', path: '/api/tasks/:taskId/room/agent-decisions/shared' },
     { method: 'POST', path: '/api/tasks/:taskId/room/agent-requests/shared' },
     {
       method: 'DELETE',
@@ -5009,6 +5011,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'POST',
       path: '/integrations/:serverId/ui/:toolName/initial-result',
     },
+    { method: 'GET', path: '/api/knowledge/memory/chat-modes' },
+    { method: 'GET', path: '/api/knowledge/memory/chats/:conversationId' },
+    { method: 'PUT', path: '/api/knowledge/memory/chats/:conversationId' },
     { method: 'POST', path: '/api/knowledge/memory/root' },
     { method: 'GET', path: '/api/knowledge/memory/erasure-preview' },
     { method: 'POST', path: '/api/knowledge/memory/proposals' },
@@ -5085,6 +5090,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // delegation: both can resolve a target Environment and run an Agent.
     // POST therefore inherits the orchestration family's operate scope.
     { method: 'POST', path: '/api/orchestration/chat' },
+    { method: 'POST', path: '/api/orchestration/chat/with-private-memory' },
     {
       method: 'GET',
       path: '/api/orchestration/pane-host/:projectSlug/catalog',

@@ -5,6 +5,7 @@ import { stationIdentityKey } from '../../lib/newChatIntent';
 import type { ProjectChatComposerDraft } from '../../lib/projectChatEvents';
 import type { StartChatArguments } from '../chat-start/startChatSelection';
 import { NewChatModal } from '../modals/NewChatModal';
+import { runSeveralModelStart } from './severalModelStart';
 
 type NewChatProps = ComponentProps<typeof NewChatModal>;
 
@@ -31,10 +32,24 @@ export function composerDraftContext(
   };
 }
 
+// The draft is already lazy. Bind its sequence runner here so starting a
+// comparison never waits for another chunk and Home never pays for the runner.
+type SequenceHandler<K extends 'onSelectSeveral' | 'onStartAnother'> = (
+  run: typeof runSeveralModelStart,
+  ...args: Parameters<NonNullable<NewChatProps[K]>>
+) => void | Promise<void>;
+
 export type DockStartComposerProps = Omit<
   NewChatProps,
-  'projectRunLocations' | 'requestAuthority' | 'startSurface' | 'draftContext'
+  | 'projectRunLocations'
+  | 'requestAuthority'
+  | 'startSurface'
+  | 'draftContext'
+  | 'onSelectSeveral'
+  | 'onStartAnother'
 > & {
+  onSelectSeveral?: SequenceHandler<'onSelectSeveral'>;
+  onStartAnother?: SequenceHandler<'onStartAnother'>;
   /** The Project a sidebar or plugin request named, with its draft. */
   newChatProjectOverride?: {
     slug: string | null;
@@ -84,7 +99,12 @@ export function DockStartComposer({
       {...props}
       startSurface
       onSelect={autopilot ? select : props.onSelect}
-      onSelectSeveral={autopilot ? undefined : props.onSelectSeveral}
+      onSelectSeveral={
+        autopilot
+          ? undefined
+          : props.onSelectSeveral?.bind(null, runSeveralModelStart)
+      }
+      onStartAnother={props.onStartAnother?.bind(null, runSeveralModelStart)}
       requestAuthority={requestAuthority}
       projectRunLocations={projectRunLocations}
       activeProjectSlug={
