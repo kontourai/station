@@ -37,7 +37,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 | --- | --- | --- |
 | Pause an automation | 2, and undiscoverable (footer clock icon, then the hidden status cell) | 3 (Automations, ⋯, Pause), or the page's Pause button |
 | See why a run failed and open it | Not possible (no run links to a chat) | 3 (Automations, the automation, Open in chat) |
-| Answer an approval | 3 to 4 (bell, Open session, chat, Allow) | 2 (bell, Allow once) |
+| Answer an approval | 3 to 4 (bell, Open session, chat, Allow) | 2 (bell, Approve once) |
 | Create an automation from a template | 4 plus typing (footer icon, template, fill a slug and 4 more fields, Create) | 3 (Automations, template, Create automation) |
 | Create one by asking | Not possible | 1 after the reply (ask in any chat, Create automation) |
 | Text: Automations, empty | 76 words, 3 sentences | 163 words, 8 sentences. More on purpose: each template now says what it does, and there are two example prompts. Chrome (title, subtitle, buttons) falls from 37 to 14 words. |
@@ -137,7 +137,7 @@ On a phone: A bottom sheet.
 
 1. **The badge counts Needs you only (2).** The server publishes the current viewer’s `needsYouCount` and `needsYouCountByProject` for the Project sidebar using the same decision-kind classification. Approvals, tool requests, questions, device requests, proposed changes, plugin proposals, gate reviews and exceptions, and pending reviews count while pending. _(new screen state; slice 4.15)_
 2. **"Needs you 2 · Open inbox" replaces the "Needs attention / Activity" tabs.** Today the bell popover, the Notifications page, the chat dock Inbox and Home's lists disagree. _(layout, copy; slice 4.15)_
-3. **Approve in place after reading the command.** The row offers Deny and Allow once for an exact, open request with complete command evidence. Expand a clipped command before allowing it. Open chat leads to the full review and any session grants. A confirmed decision keeps the bell open and collapses its row to the result. _(layout; slice 4.15)_
+3. **Approve in place after reading the command.** The row offers Deny and Approve once for an exact, open request with complete command evidence. Expand a clipped command before allowing it. Open chat leads to the full review and any session grants. A confirmed decision keeps the bell open and collapses its row to the result. _(layout; slice 4.15)_
 4. **Answer a question in place.** The inline reply component exists. _(layout; slice 4.15)_
 5. **Updates: one row per thing, with one action ("Sign in").** _(layout; slice 4.15)_
 6. **Done, with the flag "Last message may not have arrived".** It replaces a separate "Delivery unconfirmed" lane. _(new screen state; slice 4.15)_
@@ -150,7 +150,7 @@ On a phone: The same page in one column.
 1. **The page is named "Inbox".** It matches Settings › Notifications, which says "Open inbox". _(copy; slice 4.14)_
 2. **Tabs All, Needs you and Snoozed replace the three event-type chips and the From and To date pickers.** Today the page is filtered by event-type chips, which show event names, and two date pickers. _(layout; slice 4.14)_
 3. **A project filter and search.** Search keeps today's behaviour. _(layout; slice 4.14)_
-4. **Needs you rows open with the answer controls visible.** The exact approval row shows its command before Allow once. Use Open chat when the call needs fuller review. Session grants remain in chat. _(layout; slice 4.14)_
+4. **Needs you rows open with the answer controls visible.** The exact approval row shows its command before Approve once. Use Open chat when the call needs fuller review. Session grants remain in chat. _(layout; slice 4.14)_
 5. **A question is answered in the row.** _(layout; slice 4.14)_
 6. **The Updates group, with "Mark all done".** _(layout; slice 4.14)_
 7. **A readable failed chat says what failed and offers one step.** For a verified sign-in failure, a reader with sign-in permission gets the engine’s sign-in link. Shared automation notices stay generic and open Automations. Multiple runs can target one chat, so the generic notices stay separate from the failure row. _(layout; slice 4.14)_
@@ -174,7 +174,7 @@ On a phone: The same sheet.
 2. **"Mark done" replaces Settle, Dismiss from inbox, Hide from inbox and notification Dismiss. Reopen undoes it.** Today there are seven verbs for "I'm done with this". The word does not change what is recorded: Mark done settles where the person's settlement reaches the row (synced across their devices), hides a third-party Session on the host, and otherwise dismisses on this device, which is what happens while the Open and Settled preview is off and for work still running or waiting on the person, since settlement refuses those. _(copy; slice 4.13)_
 3. **One snooze list for every surface: In 1 hour, This evening, Tomorrow morning, Next week, each showing its real time.** Today there are two different snooze preset lists. _(copy; slice 4.13)_
 4. **Discard draft stays a danger item. "Discard unsent draft" and "Discard draft" become one label.** _(copy; slice 4.13)_
-5. **On the inbox page, Mark done leads the row menu (the page has no Open chat), then the snooze list, as in the dock.** Amended while building: Mark done there waits behind its Undo notice, and the "Needs you" heading stops counting a row while it waits. The bell badge keeps the server's count until the write lands; the badge is slice 4.15's. _(layout, copy; slice 4.13)_
+5. **Mark done leads the menu for eligible Inbox updates, followed by snooze choices when enabled.** The row leaves Updates while Undo is available. Pending decisions keep their own answer controls and Open chat where available. Mark done leaves the Needs you count and bell badge unchanged. _(layout, copy; slice 4.13)_
 
 ## Feature calls
 
