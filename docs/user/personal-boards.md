@@ -134,7 +134,7 @@ installed.
 Open **About** to check an installed app’s permissions and setup. If the
 app needs a model, choose **Connect a model**. Adding a Project view keeps
 your personal entry. The app controls where its records are saved.
-For example, [Meeting Notes](../guides/plugins.md#kontour-ai) lets you
+For example, [Meeting Notes](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#kontour-ai) lets you
 choose a store before saving the transcript.
 
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
