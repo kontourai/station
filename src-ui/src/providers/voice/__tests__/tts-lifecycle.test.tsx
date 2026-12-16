@@ -10,10 +10,14 @@ vi.mock('../../../hooks/useServerCapabilities', () => ({
   useServerCapabilities: () => {},
 }));
 vi.mock('../useLocalSpeechProvider', () => ({
-  useLocalSpeechProvider: () => {},
+  useLocalSpeechProvider: () => ({ stationVoice: false }),
 }));
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
-  useDeviceSettings: () => ({ sttProvider: 'mic', ttsProvider: 'speaker' }),
+  useDeviceSettings: () => ({
+    sttProvider: 'mic',
+    ttsProvider: 'speaker',
+    featureSettings: {},
+  }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: vi.fn() }),
 }));
 

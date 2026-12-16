@@ -7283,6 +7283,10 @@ Skills after a successful removal.
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
 
+A manifest can supply `tags` (up to 32 strings of 100 characters each).
+The `example` tag lets Discover separate tutorials from other apps. Listing
+and installing an item through the API are independent of this filter.
+
 A listing may carry a publisher's optional [`showcase`](../guides/plugins.md#kontour-ai)
 with a base64 WebP cover, alternative text, walkthrough steps and setup
 instructions. Discover can display it without fetching the package.

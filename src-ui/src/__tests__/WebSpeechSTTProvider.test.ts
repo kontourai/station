@@ -105,6 +105,23 @@ async function startProvider(p: Awaited<ReturnType<typeof getProvider>>) {
 // ---- Tests -----------------------------------------------------------------
 
 describe('WebSpeechSTTProvider', () => {
+  it('releases a late microphone grant without starting a canceled recording', async () => {
+    const p = await getProvider();
+    const stop = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop }] }),
+      },
+    });
+    p.startListening();
+    p.cancelListening();
+    await Promise.resolve();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(lastRec).toBeNull();
+    expect(p.state).toBe('idle');
+  });
+
   describe('initial state', () => {
     it('starts idle with empty transcript', async () => {
       const p = await getProvider();
@@ -243,7 +260,9 @@ describe('WebSpeechSTTProvider', () => {
     });
     const p = await getProvider();
     p.startListening();
+    expect(p.state).toBe('listening');
     p.stopListening();
+    expect(p.state).toBe('idle');
     await Promise.resolve();
     expect(stop).toHaveBeenCalledOnce();
     expect(lastRec).toBeNull();
@@ -283,7 +302,7 @@ describe('WebSpeechSTTProvider', () => {
 
       p.stopListening();
       vi.advanceTimersByTime(1500);
-      // Timer was cleared — state stays error (not reset to idle)
+      // Stopping after a failed capture keeps the error visible.
       expect(p.state).toBe('error');
     });
   });

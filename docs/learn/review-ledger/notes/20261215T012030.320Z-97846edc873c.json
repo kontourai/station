@@ -1,0 +1,23 @@
+{
+  "revision": "074037989d83540c1f62f95fbebf70a0d4f7b2aa",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed entry routing and lazy registration against the UI and native startup guides. Direct chat and open dock links load speech providers immediately because they can cover the Home composer. Plain Home still defers registration until paint. Theme, account entry, shared answers, plugin readiness and native recovery routing remain unchanged. WebKit opened both call widths and passed voice settings and permission retry.","inputs":["src-ui/src/main.tsx"]}
+  ]
+}

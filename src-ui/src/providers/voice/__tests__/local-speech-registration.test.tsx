@@ -129,3 +129,26 @@ test('disable and Station switch dispose the old provider including a late micro
   view.rerender(tree());
   expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
 });
+
+test('a missing saved local provider never redirects dictation to a browser service', async () => {
+  const release = voiceRegistry.registerSTT({
+    id: 'browser',
+    name: 'Online speech',
+    isSupported: true,
+    state: 'idle',
+    transcript: '',
+    subscribe: () => () => {},
+    startListening: vi.fn(),
+    stopListening: vi.fn(),
+  });
+  try {
+    state.previews = [{ id: 'local-speech', enabled: true }];
+    const view = render(tree());
+    await view.findByText(/Station \(local\) \/ station-local/);
+    state.previews = [];
+    view.rerender(tree());
+    expect(view.getByText('Online speech /')).toBeTruthy();
+  } finally {
+    release();
+  }
+});

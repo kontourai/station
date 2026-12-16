@@ -6,6 +6,14 @@ import {
   transcribeAudio,
 } from '@kontourai/station-sdk/client';
 
+import { watchSpeechEnd } from './voiceActivity';
+
+export interface BatchSpeechService {
+  id: string;
+  name: string;
+  transcribe(audio: Blob, signal: AbortSignal): Promise<string>;
+}
+
 const MAX_AUDIO_BYTES = 32 * 1024 * 1024;
 const MAX_RECORDING_MS = 60 * 60_000;
 const FAILURE_MESSAGES: Record<
@@ -29,21 +37,28 @@ interface Capture {
   recorder?: MediaRecorder;
   stream?: MediaStream;
   timer?: ReturnType<typeof setTimeout>;
+  stopWatching?: () => void;
   chunks: Blob[];
   bytes: number;
 }
 
 /** Batch dictation: recording → transcribing → one final transcript notification. */
 export class LocalSpeechSTTProvider implements STTProvider {
-  readonly id = 'station-local';
-  readonly name = 'Station (local)';
+  get id() {
+    return typeof this.service === 'string' ? 'station-local' : this.service.id;
+  }
+  get name() {
+    return typeof this.service === 'string'
+      ? 'Station (local)'
+      : this.service.name;
+  }
   private _state: STTState = 'idle';
   private _transcript = '';
   private _errorMessage: string | undefined;
   private capture: Capture | undefined;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly apiBase: string) {}
+  constructor(private readonly service: string | BatchSpeechService) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -79,7 +94,11 @@ export class LocalSpeechSTTProvider implements STTProvider {
       this.fail(undefined, this.unsupportedReason);
       return;
     }
-    if (opts?.lang && !/^en(?:-|$)/i.test(opts.lang)) {
+    if (
+      typeof this.service === 'string' &&
+      opts?.lang &&
+      !/^en(?:-|$)/i.test(opts.lang)
+    ) {
       this.fail(
         undefined,
         'Station (local) supports English only. Select an English language or another speech provider.',
@@ -93,10 +112,10 @@ export class LocalSpeechSTTProvider implements STTProvider {
     };
     this.capture = capture;
     this.setState('listening');
-    void this.record(capture);
+    void this.record(capture, opts?.continuous === false);
   }
 
-  private async record(capture: Capture): Promise<void> {
+  private async record(capture: Capture, singleTurn: boolean): Promise<void> {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (this.capture !== capture) {
@@ -135,6 +154,11 @@ export class LocalSpeechSTTProvider implements STTProvider {
         void this.transcribe(capture);
       };
       recorder.start(1000);
+      if (singleTurn) {
+        capture.stopWatching = watchSpeechEnd(stream, () => {
+          if (this.capture === capture) this.stopListening();
+        });
+      }
       capture.timer = setTimeout(
         () => this.fail(capture, FAILURE_MESSAGES['too-long']),
         MAX_RECORDING_MS,
@@ -187,6 +211,8 @@ export class LocalSpeechSTTProvider implements STTProvider {
 
   private releaseRecording(capture: Capture): void {
     clearTimeout(capture.timer);
+    capture.stopWatching?.();
+    capture.stopWatching = undefined;
     if (capture.recorder) {
       capture.recorder.ondataavailable = null;
       capture.recorder.onstop = null;
@@ -212,7 +238,20 @@ export class LocalSpeechSTTProvider implements STTProvider {
       return;
     }
     try {
-      const result = await transcribeAudio(this.apiBase, audio, {
+      if (typeof this.service !== 'string') {
+        const text = await this.service.transcribe(
+          audio,
+          capture.controller.signal,
+        );
+        if (this.capture !== capture) return;
+        this._transcript = text.trim();
+        if (!this._transcript)
+          return this.fail(capture, 'No speech was detected. Try again.');
+        this.capture = undefined;
+        this.setState('idle');
+        return;
+      }
+      const result = await transcribeAudio(this.service, audio, {
         signal: capture.controller.signal,
       });
       if (this.capture !== capture) return;
@@ -262,6 +301,13 @@ export class LocalSpeechSTTProvider implements STTProvider {
       }
     } catch (error) {
       if (this.capture !== capture) return;
+      if (typeof this.service !== 'string') {
+        this.fail(
+          capture,
+          'Speech service unavailable. Check the address, model and browser permissions.',
+        );
+        return;
+      }
       const message =
         error instanceof StationHttpError
           ? error.code === 'feature_preview_disabled'

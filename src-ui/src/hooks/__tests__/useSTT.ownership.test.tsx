@@ -150,3 +150,14 @@ describe('useSTT dictation ownership', () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 });
+
+test('a new owner cannot take over a non-cancellable recording', () => {
+  const stt = new FakeSTT();
+  provider.current = stt;
+  const seen = renderTwoComposers();
+  act(() => seen.start.startListening());
+  act(() => seen.chat.startListening());
+  act(() => stt.finish('private draft'));
+  expect(seen.start.transcript).toBe('private draft');
+  expect(seen.chat.transcript).toBe('');
+});

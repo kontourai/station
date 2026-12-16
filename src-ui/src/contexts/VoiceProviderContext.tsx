@@ -27,6 +27,10 @@ import {
 } from './DeviceSettingsContext';
 
 interface VoiceProviderContextValue {
+  stationVoice: boolean;
+  connectionId?: string;
+  connectSpeech: (dispose: () => void) => void;
+  disconnectSpeech: () => void;
   availableSTT: STTProvider[];
   availableTTS: TTSProvider[];
   activeSTT: STTProvider | null;
@@ -52,7 +56,20 @@ export function VoiceProviderContext({
 }) {
   // Fetch server capabilities and register server-backed providers
   useServerCapabilities();
-  useLocalSpeechProvider();
+  const session = React.useRef<(() => void) | undefined>(undefined);
+  const disconnectSpeech = useCallback(() => {
+    session.current?.();
+    session.current = undefined;
+  }, []);
+  const connectSpeech = useCallback(
+    (dispose: () => void) => {
+      disconnectSpeech();
+      session.current = dispose;
+    },
+    [disconnectSpeech],
+  );
+  const { stationVoice, connectionId } =
+    useLocalSpeechProvider(disconnectSpeech);
 
   // Subscribe to registry changes — re-renders when providers are added/removed
   const availableSTT = useSyncExternalStore(
@@ -83,14 +100,14 @@ export function VoiceProviderContext({
   const activeSTT = useMemo(
     () =>
       availableSTT.find((p: STTProvider) => p.id === activeSTTId) ??
-      availableSTT[0] ??
+      (activeSTTId ? null : availableSTT[0]) ??
       null,
     [availableSTT, activeSTTId],
   );
   const activeTTS = useMemo(
     () =>
       availableTTS.find((p: TTSProvider) => p.id === activeTTSId) ??
-      availableTTS[0] ??
+      (activeTTSId ? null : availableTTS[0]) ??
       null,
     [availableTTS, activeTTSId],
   );
@@ -113,6 +130,10 @@ export function VoiceProviderContext({
 
   const value = useMemo(
     () => ({
+      stationVoice,
+      connectionId,
+      connectSpeech,
+      disconnectSpeech,
       availableSTT,
       availableTTS,
       activeSTT,
@@ -121,6 +142,10 @@ export function VoiceProviderContext({
       setTTSProvider,
     }),
     [
+      stationVoice,
+      connectionId,
+      connectSpeech,
+      disconnectSpeech,
       availableSTT,
       availableTTS,
       activeSTT,

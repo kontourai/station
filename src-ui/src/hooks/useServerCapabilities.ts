@@ -25,7 +25,8 @@ function makeStubBase(cap: ProviderCapability) {
   return {
     id: cap.id,
     name: cap.name,
-    isSupported: cap.configured,
+    isSupported: false,
+    unsupportedReason: 'Install the speech plugin for this service.',
     subscribe: lm.subscribe,
   };
 }

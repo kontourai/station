@@ -20,6 +20,7 @@ import {
   useVoiceProviderContext,
 } from '../contexts/VoiceProviderContext';
 import { cancelDictation, dictationOwners } from '../providers/voice/dictation';
+import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
 
 export interface UseSTTResult {
   supported: boolean;
@@ -29,14 +30,15 @@ export interface UseSTTResult {
   transcript: string;
   startListening: (opts?: STTOptions) => void;
   stopListening: () => void;
+  cancelListening: () => void;
 }
 
 // No provider: nothing to subscribe to. Local rather than the SDK's export so
 // a start surface that offers a mic does not need the SDK's runtime module.
 const noopSubscribe = () => () => {};
 
-export function useSTT(): UseSTTResult {
-  return useSTTFor(useVoiceProviderContext().activeSTT);
+export function useSTT(token?: symbol): UseSTTResult {
+  return useSTTFor(useVoiceProviderContext().activeSTT, token);
 }
 
 /** `useSTT` for a surface that may render outside the voice provider. */
@@ -48,7 +50,8 @@ export function useOptionalSTT(): UseSTTResult | null {
 
 type ActiveSTT = ReturnType<typeof useVoiceProviderContext>['activeSTT'];
 
-function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
+function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
+  const available = useAudioAvailable(token);
   const owner = useRef<symbol>(Symbol('stt-owner')).current;
 
   const capture = useRef<ActiveSTT>(null);
@@ -63,18 +66,19 @@ function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
 
   const ownsCapture = () =>
     activeSTT !== null && dictationOwners.get(activeSTT) === owner;
-  const visibleState = () => {
-    if (!activeSTT) return 'idle';
-    if (activeSTT.state === 'error' && !dictationOwners.has(activeSTT))
-      return 'error';
-    return ownsCapture() ? activeSTT.state : 'idle';
-  };
-
-  const state = useSyncExternalStore(
+  const providerState = useSyncExternalStore(
     activeSTT?.subscribe ?? noopSubscribe,
-    visibleState,
-    visibleState,
+    () => activeSTT?.state ?? 'idle',
+    () => 'idle' as const,
   );
+  const busy =
+    !ownsCapture() &&
+    (providerState === 'listening' || providerState === 'transcribing');
+  const state =
+    ownsCapture() ||
+    (providerState === 'error' && activeSTT && !dictationOwners.has(activeSTT))
+      ? providerState
+      : 'idle';
 
   const transcript = useSyncExternalStore(
     activeSTT?.subscribe ?? noopSubscribe,
@@ -97,8 +101,12 @@ function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
   }, [activeSTT, owner, state, transcript]);
 
   return {
-    supported: activeSTT?.isSupported ?? false,
-    unsupportedReason: activeSTT?.unsupportedReason,
+    supported: available && !busy && Boolean(activeSTT?.isSupported),
+    unsupportedReason: !available
+      ? 'End the active call before dictating.'
+      : busy
+        ? 'Finish the current dictation first.'
+        : activeSTT?.unsupportedReason,
     errorMessage: state === 'error' ? activeSTT?.errorMessage : undefined,
     state,
     transcript,
@@ -106,6 +114,7 @@ function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
     // provider-neutral lifecycle API deliberately does not reinterpret.
     startListening: (opts) => {
       if (
+        !ownsAudio(token) ||
         !activeSTT ||
         activeSTT.state === 'listening' ||
         activeSTT.state === 'transcribing'
@@ -115,10 +124,13 @@ function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
       capture.current = activeSTT;
       activeSTT.startListening(opts);
     },
+    cancelListening: () => {
+      if (activeSTT && ownsCapture()) cancelDictation(activeSTT);
+    },
     stopListening: () => {
       if (!ownsCapture()) return;
       if (activeSTT?.state === 'transcribing' && activeSTT.cancelListening)
-        activeSTT.cancelListening();
+        cancelDictation(activeSTT);
       else activeSTT?.stopListening();
     },
   };

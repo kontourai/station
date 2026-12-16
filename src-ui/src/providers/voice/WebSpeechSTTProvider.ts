@@ -70,14 +70,9 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
     const SpeechRec = recognitionConstructor();
     if (!SpeechRec || !this.isSupported) return;
 
-    this._clearErrorTimer();
-    const generation = ++this._generation;
-    this._errorMessage = undefined;
-    const previous = this._rec;
-    this._rec = null;
-    previous?.abort();
-    this._transcript = '';
-    if (this._state !== 'idle') this._setState('idle');
+    this.cancelListening();
+    const generation = this._generation;
+    this._setState('listening');
 
     // WebViews require an explicit permission request before recognition.
     void navigator.mediaDevices
@@ -88,7 +83,6 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
         try {
           this.startRecognizer(new SpeechRec(), opts);
         } catch {
-          this._rec = null;
           this._setError('The microphone could not start. Try again.');
         }
       })
@@ -134,9 +128,12 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
 
   stopListening(): void {
     this._clearErrorTimer();
-    this._generation++;
+    if (!this._rec) {
+      if (this._state === 'listening') this.cancelListening();
+      return;
+    }
     // A normal stop still delivers the recognizer's final result.
-    this._rec?.stop();
+    this._rec.stop();
   }
 
   cancelListening(): void {
@@ -156,7 +153,7 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
   }
 
   private _setError(message: string): void {
-    this._clearErrorTimer();
+    this.cancelListening();
     this._errorMessage = message;
     this._setState('error');
     this._errorTimer = setTimeout(() => {
