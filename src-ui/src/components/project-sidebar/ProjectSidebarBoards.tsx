@@ -22,6 +22,7 @@ import type { DockMode } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { DashboardGlyph } from '../icons/Glyph';
+import { LayoutIcon } from '../icons/LayoutIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
@@ -665,7 +666,11 @@ export function ProjectSidebarBoards({
                   }}
                 >
                   <span aria-hidden="true" className="sidebar__board-glyph">
-                    {board.icon ?? <DashboardGlyph />}
+                    {board.plugin || board.icon ? (
+                      <LayoutIcon layout={board} size={20} />
+                    ) : (
+                      <DashboardGlyph />
+                    )}
                   </span>
                   <span className="sidebar__project-name">{board.name}</span>
                 </button>

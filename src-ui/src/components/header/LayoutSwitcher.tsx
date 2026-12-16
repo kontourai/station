@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { Button } from '../Button';
 import { ArrowDownGlyph } from '../icons/Glyph';
+import { LayoutIcon } from '../icons/LayoutIcon';
 import { describeReadFailure, Empty, ErrorState } from '../state';
 import './LayoutSwitcher.css';
 
@@ -52,7 +53,9 @@ export function LayoutSwitcher({
         onClick={() => setOpen((v) => !v)}
       >
         {current?.icon && (
-          <span className="layout-switcher__icon">{current.icon}</span>
+          <span className="layout-switcher__icon">
+            <LayoutIcon layout={current} size={18} />
+          </span>
         )}
         <span className="layout-switcher__label">{label}</span>
         <ArrowDownGlyph className="choice-caret" />
@@ -104,7 +107,7 @@ export function LayoutSwitcher({
                 }}
               >
                 <span className="menu-row__glyph" aria-hidden="true">
-                  {l.icon}
+                  {l.icon && <LayoutIcon layout={l} size={18} />}
                 </span>
                 {/* No wrapper span: `.layout-switcher__item-label` had no rule of
                     its own even before D4, and `.menu-row`'s flex line lays the

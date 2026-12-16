@@ -1,3 +1,4 @@
+import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
 import {
   type PermissionTier,
   PLUGIN_PROPOSAL_QUERY_KEY,
@@ -11,6 +12,7 @@ import {
   reloadPlugins,
   useAddProjectLayoutFromPluginMutation,
   useCreateProjectMutation,
+  usePersonalLayoutsQuery,
   usePluginChangelogQuery,
   usePluginInstallMutation,
   usePluginLifecycleProposalQuery,
@@ -23,6 +25,7 @@ import {
   usePluginsQuery,
   usePluginUpdateCheckQuery,
   usePluginUpdateMutation,
+  useProjectLayoutsQuery,
   useReloadPluginsMutation,
   useRemovePluginPaneAppsMutation,
   useRevokePluginPermissionMutation,
@@ -192,10 +195,34 @@ export function usePluginManagementViewModel() {
     ? preferredLocalSource(localSources, selectedReady.name)
     : undefined;
 
-  const { data: settingsData } = usePluginSettingsQuery(selectedReady?.name, {
+  const target = selectedReady?.layout && soleLayoutTargetProject(projects);
+  const layouts = useProjectLayoutsQuery(target?.slug ?? '', {
+    refetchOnMount: 'always',
+  });
+  const projectViews =
+    target && !layouts.isError && Array.isArray(layouts.data)
+      ? (layouts.data as LayoutMetadata[])
+          .filter((view) => view.plugin === selectedReady.name)
+          .map((view) => ({
+            slug: view.slug,
+            name: view.name,
+            open: () => setLayout(target.slug, view.slug),
+          }))
+      : [];
+  const personal = usePersonalLayoutsQuery({
+    enabled: !!plugins.length,
+    refetchInterval: 0,
+  });
+  const apps = personal.isError
+    ? []
+    : (personal.data ?? []).filter(
+        (app) => app.plugin === selectedReady?.name && !!app.plugin,
+      );
+  const settings = usePluginSettingsQuery(selectedReady?.name, {
     enabled: !!selectedReady?.hasSettings,
   });
 
+  const settingsData = settings.isError ? undefined : settings.data;
   const { data: changelogData } = usePluginChangelogQuery(selectedReady?.name, {
     enabled: !!selectedReady?.git,
   });
@@ -1117,6 +1144,10 @@ export function usePluginManagementViewModel() {
     installSource,
     isLoading,
     items,
+    apps,
+    projectViews,
+    personalApps: personal.isError ? [] : (personal.data ?? []),
+    retrySettings: settings.isError ? () => void settings.refetch() : undefined,
     layoutAssignment,
     loadingProviderDetails,
     message,

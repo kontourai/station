@@ -3506,6 +3506,9 @@ structured-output paths. An invocation receipt is not a chat Session.
 Calls the Agent tool route and unwraps its operation response. Server policy,
 tool routing and response handling still apply; this is not a policy bypass or
 a guarantee that the provider's raw wire payload is returned unchanged.
+If the tool route cannot find an active Agent, check its setup in Agents.
+An installed Agent without a model can be unavailable. The SDK does not
+repeat the tool call.
 
 ```ts
 const data = await callTool('my-agent', 'get_account', { id: '123' });
@@ -4677,7 +4680,10 @@ the older behavior and can leave prompt controls without a useful callback.
 The retained `layoutPrompts` prop is a header input, not the current layout
 manifest's field name (`skills`). An optional `identity: { name, icon? }` leads
 the bar with an app's name and icon; Station passes it on an installed app's
-own screen and hides it below 640px, where the tabs need the width.
+own screen and hides it below 640px, where the tabs need the width. The
+optional identity icon accepts a React node. Station resolves the layout
+icon string before passing it here. Use `mic` or `library` for a built-in mark,
+a symbol or emoji, or local artwork. Missing icons fall back to initials.
 
 ---
 

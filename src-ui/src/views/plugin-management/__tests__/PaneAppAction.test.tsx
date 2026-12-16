@@ -307,6 +307,19 @@ describe('Add to my apps', () => {
     expect(screen.queryByRole('button', { name: /to my apps/ })).toBeNull();
   });
 
+  test('links to the offered preview without granting access or placing an app', async () => {
+    state.previews = [{ id: 'pane-apps', enabled: false }];
+    await renderBoth();
+    fireEvent.click(
+      within(paneRow('Drops')).getByRole('button', {
+        name: 'Feature previews',
+      }),
+    );
+    expect(state.navigate).toHaveBeenCalledWith(
+      '/settings?view=feature-previews&highlight=feature-previews',
+    );
+    expect(state.addCalls).toEqual([]);
+  });
   test('an older Station that cannot add apps says to update instead', async () => {
     state.capability = { isPending: false, data: false };
     await renderBoth();
