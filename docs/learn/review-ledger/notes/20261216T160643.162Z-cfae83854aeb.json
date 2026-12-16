@@ -1,0 +1,7 @@
+{
+  "revision": "838d69b668d1af36982798dd4846c66dd025090e",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the shorter review message against the private restart protocol and desktop guide. It retains the server version, 30-second admission pause and close-to-cancel behavior. The Continue action still requires native confirmation.","inputs":["src-ui/src/views/settings/ServerUpdateStageApply.tsx"]}
+  ]
+}
