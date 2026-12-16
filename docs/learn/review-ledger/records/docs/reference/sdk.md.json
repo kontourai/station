@@ -116,6 +116,10 @@
 
     "packages/sdk/src/client/pull-request-review.ts",
 
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
+
     "packages/sdk/src/client/quote-source.ts",
 
     "packages/sdk/src/client/relay-enrollment.ts",
@@ -343,6 +347,8 @@
     "src-server/routes/schemas/schema-definitions/system.ts",
 
     "src-server/routes/search.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
 
     "src-server/routes/system/application-session-routes.ts",
 
@@ -936,11 +942,7 @@
 
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
-    "packages/sdk/src/__tests__/resourcePosture.test.ts",
-
-    "packages/sdk/src/query-domains/pullRequests.ts",
-
-    "packages/sdk/src/__tests__/pull-request-review-client.test.ts"
+    "packages/sdk/src/__tests__/resourcePosture.test.ts"
   ],
 
   "checks": [

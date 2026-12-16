@@ -382,6 +382,7 @@ type RetryFixtureOptions = {
   otherIos?:
     | 'skipped'
     | 'classifying'
+    | 'slow-then-skipped'
     | 'classifying-then-skipped'
     | 'classifying-then-building';
   failAfterClassification?: boolean;
@@ -615,9 +616,12 @@ async function retryFixture({
       otherJobReads++;
       const pending =
         otherIos === 'classifying' ||
+        (otherIos === 'slow-then-skipped' && otherJobReads < 4) ||
         (otherIos?.startsWith('classifying-then-') && otherJobReads === 1);
       const skip =
-        otherIos === 'skipped' || otherIos === 'classifying-then-skipped';
+        otherIos === 'skipped' ||
+        otherIos === 'slow-then-skipped' ||
+        otherIos === 'classifying-then-skipped';
       return {
         body: {
           total_count: 2,
@@ -1077,6 +1081,7 @@ it.each([
 
 it.each([
   { otherIos: 'classifying-then-skipped', result: 'enqueued' },
+  { otherIos: 'slow-then-skipped', result: 'enqueued' },
   { otherIos: 'classifying-then-building', result: 'ios-busy' },
   { otherIos: 'classifying', result: 'ios-classification-pending' },
   {
@@ -1085,7 +1090,7 @@ it.each([
     result: 'other-check-failed',
   },
 ] as const)(
-  'waits once for $otherIos and reports $result',
+  'bounds the wait for $otherIos and reports $result',
   async ({ result, ...options }) => {
     const api = await retryFixture(options);
     const cwd = makeTempDir('station-ios-classifier-');
@@ -1097,8 +1102,8 @@ import timers from 'node:timers/promises';
 import { syncBuiltinESMExports } from 'node:module';
 const original = timers.setTimeout;
 timers.setTimeout = (delay, ...rest) => {
-  if (delay !== 90000) return original(delay, ...rest);
-  console.log('Fixture released the 90s classifier wait');
+  if (![30000,60000,90000].includes(delay)) return original(delay, ...rest);
+  console.log('Classifier delay ' + delay);
   return Promise.resolve();
 };
 syncBuiltinESMExports();
@@ -1106,13 +1111,22 @@ syncBuiltinESMExports();
     );
     try {
       const { stdout } = await run(api, { cwd, preload, payload: api.payload });
+      const waits =
+        options.otherIos === 'classifying' ||
+        options.otherIos === 'slow-then-skipped'
+          ? [30000, 60000, 90000]
+          : [30000];
       expect(
-        stdout.match(/Fixture released the 90s classifier wait/g),
-      ).toHaveLength(1);
+        [...stdout.matchAll(/Classifier delay (\d+)/g)].map((m) =>
+          Number(m[1]),
+        ),
+      ).toEqual(waits);
       const jobReads = api.calls.filter(({ path }) =>
         path.startsWith('/actions/runs/999/jobs?'),
       );
-      expect(jobReads).toHaveLength(result === 'enqueued' ? 3 : 2);
+      expect(jobReads).toHaveLength(
+        waits.length + (result === 'enqueued' ? 2 : 1),
+      );
       expect(api.calls.filter(retryMutation)).toHaveLength(
         result === 'enqueued' ? 1 : 0,
       );

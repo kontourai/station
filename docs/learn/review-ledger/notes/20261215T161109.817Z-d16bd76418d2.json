@@ -1,0 +1,7 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Traced managed install and lockfile parsing. Direct root path mismatches stop frozen installs early, while developer updates and installed checks for hooks, nested paths and integrity stay in place.","inputs":["docs/guides/dependency-security.md","scripts/lib/pnpm-lockfile.mjs"]}
+  ]
+}

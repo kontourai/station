@@ -34,6 +34,14 @@
 
     "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
 
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "packages/contracts/src/linked-pull-request-search.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
+
     "src-server/knowledge-store/memory-brief-provider.ts",
 
     "packages/contracts/src/device-settings.ts",
@@ -57,6 +65,14 @@
     "src-ui/src/views/TaskWorkspaceView.tsx",
 
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
+
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
+    "src-server/runtime/routes/runtime-work-follow-up.ts",
+
+    "config/feature-previews/work-follow-up.json",
+
+    "src-server/services/projects/work-follow-up.ts",
 
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
 
@@ -204,7 +220,9 @@
 
     "src-ui/src/components/header/NavigationHistoryControls.tsx",
 
-    "src-server/services/pull-requests/github-feedback-observation.ts",
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/components/chat/SessionOutline.tsx",
 
     "src-ui/src/views/settings/LocalAccountsSection.tsx",
 
@@ -220,7 +238,11 @@
 
     "config/feature-previews/task-inbox-actions.json",
 
-    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts",
+
+    "src-ui/src/views/settings/InstallationAnalytics.tsx",
+
+    "config/feature-previews/installation-analytics.json"
   ],
 
   "checks": [

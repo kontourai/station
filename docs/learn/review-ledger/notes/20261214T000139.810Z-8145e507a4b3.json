@@ -1,0 +1,21 @@
+{
+  "revision": "cbcd8d75100308e4db7771d3f85c09ec547e74d1",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The owner-only handler returns allowlisted public conflict copy for 409. Unknown failures use the same generic 503 response. Read, delta and revision behavior are unchanged.","inputs":["src-server/routes/orchestration/work-follow-up.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Exercised an unreadable chat conflict and a thrown storage detail through the HTTP route. Verified 409 guidance and generic 503 bodies without private details.","inputs":["src-server/routes/orchestration/__tests__/work-follow-up.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that the finite conflict catalog preserves storage limits, ownership checks, reminder versions and notification settings. The public response never reads the exception message.","inputs":["src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that the finite conflict catalog preserves storage limits, ownership checks, reminder versions and notification settings. The public response never reads the exception message.","inputs":["src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Screenshot attachments use the runner-owned testInfo output directory. Rechecked the four light and dark, phone and desktop Work map flows.","inputs":["tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Registered Work map under product, full tier and parallelSafe. Each browser context owns its HTTP fixture and screenshot paths. The smoke contract, worker budget, other manifest assignments and live execution claims are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Registered Work map under product, full tier and parallelSafe. Each browser context owns its HTTP fixture and screenshot paths. The smoke contract, worker budget, other manifest assignments and live execution claims are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Registered Work map under product, full tier and parallelSafe. Each browser context owns its HTTP fixture and screenshot paths. The smoke contract, worker budget, other manifest assignments and live execution claims are unchanged.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

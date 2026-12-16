@@ -1115,16 +1115,15 @@ gh api repos/kontourai/station/rules/branches/main
 - **Iterate as a draft; mark it ready once, to land.** While a PR is a draft,
   and for the automation app's `changeset-release/main` PR, the heavy platform
   jobs (`build-ios-verification`, `Windows PR portable floor`, and the Gallery
-  capture) skip on PR events and report `skipped`. Marking the PR ready for
-  review runs them on its head, and every later push to the ready PR runs them
-  again, so open the PR as a draft (`gh pr create --draft`) and run
-  `gh pr ready <n> --repo kontourai/station` when you intend to land it. Let
-  the ready run's checks appear on the PR before arming auto-merge: until they
-  do, the newest check on that head is the draft's `skipped`, which GitHub
-  counts as passing, so arming at once can enqueue without the PR-level run.
-  The merge queue is the gate either way; the post-ready run is early
-  feedback. The
-  merge queue runs the Windows floor, and the iOS build when native inputs
+  capture) skip on PR events and report `skipped`. Open the PR as a draft
+  (`gh pr create --draft`) and run
+  `gh pr ready <n> --repo kontourai/station` when you intend to land it.
+  With `STATION_PR_HEAVY_CHECKS=when-armed`, ready same-repository PRs
+  wait for arming or explicit opt-in before spending platform runners.
+  GitHub accepts skipped checks, so the source policy holds the head
+  until Windows succeeds and iOS succeeds or explicitly finds no native
+  inputs. In every-push mode, let the ready checks appear before arming.
+  The merge queue runs the Windows floor, and the iOS build when native inputs
   changed, for every candidate either way; the Gallery capture runs on ready
   PRs only. Pre-landing iOS builds
   cover native inputs only; a change confined to the rest of `src-ui/` or
@@ -1152,8 +1151,9 @@ gh api repos/kontourai/station/rules/branches/main
   check or one cancelled at or after the removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
-  Convert the PR to draft to opt out. Automation can wait once for up to
-  90 seconds for another candidate's iOS classification. It skips the retry
+  Convert the PR to draft to opt out. If another candidate is still classifying
+  its iOS changes, automation checks again after 30, 60 and 90 seconds.
+  The two eligibility checks share this three-minute limit. Automation skips the retry
   for that removal if the other iOS build is active, its classification is
   still unresolved, or the app already has a queue entry. Read the report
   before requeuing manually.
@@ -1172,7 +1172,8 @@ gh api repos/kontourai/station/rules/branches/main
   armed" until the run that arming starts (`PR armed`) passes on that head;
   a push to an armed PR runs everything. Arm at your final push as before. For
   a full run before arming, add the `full-checks` label and push or use
-  **Re-run all jobs** (**Re-run failed jobs** repeats the old decision).
+  **Re-run all jobs** on CI and the platform workflows. Retrying only
+  failed jobs repeats the earlier CI admission decision.
   Unset or `every-push` (the default), every push runs everything. See
   [heavy checks when armed](testing.md#heavy-checks-when-armed).
 - **Pass no merge-method flag.** The `merge_queue` rule's `merge_method` owns
@@ -1319,7 +1320,10 @@ locally merely because `main` moved.
 
 For a same-repository UI build change, check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
-the PR head and its merge base using the two existing builds. Look for the
+two builds, the fetched tip of `main` and the PR merged into that tip.
+If the fetched tip is unavailable or does not descend from the event's base,
+the comparison uses the event's base. A merge conflict stops measurement
+before either install. Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.

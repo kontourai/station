@@ -1,0 +1,7 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Reviewed composed and conflicting Git fixtures, matching and stale approvals, and iOS delays. Two builds feed the preflight, queue proof remains authoritative, and the shared classifier wait keeps the two-retry cap.","inputs":["docs/guides/development.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs","scripts/ui-bundle-delta-report.mjs"]}
+  ]
+}

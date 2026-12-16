@@ -1316,6 +1316,24 @@ updated Tasks within the Project before work-chat, memory, summary and worktree
 enrichment. Omitting `limit` returns the complete list. The canonical store
 read remains a full read; this limit bounds enrichment and response rows.
 
+## Personal Work map
+
+The [Work map routes](../../src-server/routes/orchestration/work-follow-up.ts)
+run on personal Stations for the current human operator. Disabled preview
+requests return 404. Other callers are refused. Reads are private, no-store.
+
+- `GET /api/pull-request-feedback/work-map` returns a snapshot with items,
+  notification preferences, observation time and revision. Pass `?since=`
+  with the previous revision. A delta includes every current key in order
+  and the changed rows. Drop keys absent from the response. A response
+  without keys replaces the entire snapshot.
+- `POST /api/pull-request-feedback/work-map` accepts a strict
+  [WorkEdit](../../packages/contracts/src/work-follow-up.ts), up to 12 KiB.
+  A create requires a UUID and an accessible Task incarnation or session.
+  An exact retry reuses the record. Updates use the current history length
+  as revision. Settings carry their own revision. Invalid input returns 400
+  and a stale edit or changed source returns 409. Refetch after a write.
+
 ## Pull request facts for the Task board
 
 `GET /api/tasks/pull-request-facts?projectId=` answers
@@ -4017,6 +4035,17 @@ See the [broker README](../../packages/telemetry-broker/README.md) for the comma
 and qualification limits.
 
 ### Telemetry tiers
+
+`POST /api/usage-telemetry/installation` accepts a JSON action under
+`access:manage` from an operator or managing device. Agents and plugin panes
+cannot use it. The supported actions are `status`, `enroll`, `stop` and
+`erase`. Enrollment requires `revision: "station-installation/v1"` and
+`population` set to `external`, `internal` or `test`. A disabled or unsupported
+preview returns 404. Existing enrollments remain manageable for withdrawal
+and erasure. A consent mismatch returns 409. An unconfirmed deletion returns
+503 and leaves sending stopped. Successful replies carry status, group,
+pending and expired counts and recent day summaries, excluding secrets and
+codes. See [installation analytics](usage-telemetry.md#installation-analytics-feature-preview).
 
 `GET /api/usage-telemetry/status` uses the existing `orchestration:read` read
 scope and returns `data.publishers.kontour` and `data.publishers.operator`, each

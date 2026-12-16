@@ -106,6 +106,12 @@
 
     "src-ui/src/views/ProjectPage.tsx",
 
+    "src-ui/src/views/work-follow-up/WorkFollowUp.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkDetail.tsx",
+
+    "tests/work-follow-up.spec.ts",
+
     "src-ui/src/views/ScheduleView.css",
 
     "src-ui/src/views/learning-review/LearningSourceAction.tsx",
@@ -135,12 +141,6 @@
     "src-ui/src/components/chat-dock/ChatDockInboxRows.tsx",
 
     "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx",
-
-    "src-ui/src/components/chat/ChatWork.tsx",
-
-    "src-ui/src/components/chat-dock/chatHeaderActions.ts",
-
-    "src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx",
 
     "src-ui/src/components/chat/chat.css",
 
@@ -284,6 +284,8 @@
 
     "src-ui/src/components/chat-dock/useInboxGroups.ts",
 
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts",
+
     "src-ui/src/components/chat-dock/InboxScopeFilter.tsx",
 
     "src-ui/src/utils/inbox-dismissal-store.ts",
@@ -369,6 +371,20 @@
     "src-ui/src/views/settings/AboutYouSettings.tsx",
 
     "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
+
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/components/chat/SessionOutline.tsx",
+
+    "src-ui/src/components/chat/ConversationTimeline.tsx",
+
+    "src-ui/src/__tests__/ConversationTimeline.test.tsx",
+
+    "src-ui/src/components/chat/ChatWork.tsx",
+
+    "src-ui/src/components/chat-dock/chatHeaderActions.ts",
+
+    "src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx",
 
     "src-ui/src/components/home/found-engines.ts",
 

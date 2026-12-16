@@ -1,6 +1,8 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { type ComponentProps, type ContextType, memo } from 'react';
+import { type ComponentProps, type ContextType, memo, useRef } from 'react';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useFoldSplit } from '../../hooks/useFoldSplit';
 import type { NewChatIntent } from '../../lib/newChatIntent';
 import type { ChatSession, FileAttachment } from '../../types';
 import { ChatTurnPatchContext } from '../chat/ChatTurnPatchContext';
@@ -173,6 +175,13 @@ function ChatDockContentAreaImpl({
   onRetryConversationOpen,
   onOpenBackgroundTasks,
 }: ChatDockContentAreaProps) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const fold = useFoldSplit(bodyRef);
+  const laptop =
+    useChatWorkspacePreview().enabled &&
+    fold?.axis === 'horizontal' &&
+    fold.start >= 160 &&
+    fold.end >= 200;
   if (activeSession?.peerChat || activeSession?.peerChatInvalid)
     return (
       <LazyBoundary
@@ -253,7 +262,11 @@ function ChatDockContentAreaImpl({
         </>
       )}
       <SkillExperienceWorkspace session={activeSession}>
-        <div className="chat-dock__body">
+        <div
+          ref={bodyRef}
+          className="chat-dock__body"
+          data-laptop={laptop || undefined}
+        >
           {activeSession ? (
             <ChatDockBody
               connection={connection}
