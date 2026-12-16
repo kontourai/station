@@ -21,7 +21,9 @@ export function assertContinuityPath(path: string): void {
     if (
       !part ||
       /[:<>|"*?]|[. ]$/u.test(part) ||
-      /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(part)
+      /^(?:con|prn|aux|nul|(?:com|lpt)[1-9\u00b9\u00b2\u00b3])(?:\.|$)/i.test(
+        part,
+      )
     )
       refuse();
   }

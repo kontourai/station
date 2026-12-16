@@ -50,3 +50,14 @@ test('a pre-existing shared directory or a redirected leaf cannot receive privat
   if (process.platform !== 'win32') chmodSync(ordinary, 0o755);
   expect(() => prepareContinuityDirectory(ordinary)).toThrow();
 });
+
+test.runIf(process.platform === 'win32')(
+  'rejects superscript device numbers even when followed by a file extension',
+  () => {
+    const root = temp('continuity-devices-');
+    for (const name of ['COM¹.db', 'lpt²', 'Com³.json']) {
+      expect(() => assertContinuityPath(join(root, name))).toThrow();
+    }
+    expect(() => assertContinuityPath(join(root, 'com10.db'))).not.toThrow();
+  },
+);
