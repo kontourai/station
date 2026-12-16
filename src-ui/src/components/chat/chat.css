@@ -1080,13 +1080,6 @@
   visibility: hidden;
 }
 
-.chat-dock__reader {
-  display: contents;
-}
-.chat-dock__reader[hidden] {
-  display: none;
-}
-
 /* The status row floats over the transcript's end instead of taking a line
    of the composer: a status appearing, changing or leaving resized the
    transcript above it, and a reader pinned to the end saw every row move

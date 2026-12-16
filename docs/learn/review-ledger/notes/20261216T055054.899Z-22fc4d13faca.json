@@ -1,0 +1,73 @@
+{
+  "revision": "2261df789259964f1a21f53a4d42b61ded1f1215",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Verified the microphone, check mark, waveform and send arrow against the live composer. Hands-free still waits for confirmation. The status names the recipient and the red End control ends sharing.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/visual-assistance/LiveConversation.css","src-ui/src/components/visual-assistance/LiveConversation.tsx","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","tests/helpers/live-conversation.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the Device toolbar against the writable preview. You releases the current lease and Agent claims it. The camera opens the existing capture menu.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.css","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed Ask, the microphone and the waveform in the Browser pane. Sharing, reviewing a snapshot and giving an Agent control remain distinct choices.","inputs":["docs/guides/browser-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The Device guide identifies the current driver and its handoff control. It changes no recording, replay or permission contracts.","inputs":["docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The guide now identifies the two voice actions. Neither changes control access, Agent capabilities or replay evidence.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The guide now identifies the two voice actions. Neither changes control access, Agent capabilities or replay evidence.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/README.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the preview handoff against the lease API and the Browser host controls. The existing control path supplies the Device header. Streaming, host transport, input mapping, keyboard shortcuts, and the historical Browser host decisions remain accurate.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/README.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The Device header places handoff by the device name before the existing keyboard toolbar. Capture keeps its accessible name and menu. No lease, device discovery, transport, or shortcut change affects the glossary, historical host designs, or navigation.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Ask action, driver button and arrival animation in the shared viewer. CSS keeps the pointer in the projected layer and does not take input or change ownership.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the Ask action, driver button and arrival animation in the shared viewer. CSS keeps the pointer in the projected layer and does not take input or change ownership.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked dictation, voice consent, history, pause and end in the shared control strip. Speech, sending and the selected recipient still use the same explicit consent and existing ports.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the wrapping control strip and one-row voice mode. Motion settles and follows the global reduced-motion setting. The composer keeps the phone field size floor.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The product flow exercises both responsive layouts, the history menu and reduced motion. Controlled streams and replies establish UI behavior only.","inputs":["tests/helpers/live-conversation.ts"]}
+  ]
+}

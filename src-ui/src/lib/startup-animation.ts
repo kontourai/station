@@ -97,7 +97,7 @@ export function startStartupAnimation(
     ink = getComputedStyle(swatch).color;
     swatch.style.color = 'var(--k-line-strong)';
     track = getComputedStyle(swatch).color;
-    displayFont = styles.getPropertyValue('--k-font-display').trim();
+    displayFont = styles.getPropertyValue('--k-font-display').trim() || 'serif';
   }
 
   function loadMark() {

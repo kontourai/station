@@ -874,6 +874,18 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Only the human setup leaves. Replica traffic still needs home:transfer.
+  ...(['GET', 'POST'] as const).map(
+    (method): PairingScopeRouteRule => ({
+      id: `/api/home-authority/project-rooms/setup/:slug/:projectId:${method}:administration`,
+      method,
+      prefix: '/api/home-authority/project-rooms/setup/:slug/:projectId',
+      exact: true,
+      scope: PAIRING_SCOPE_ACCESS_MANAGE,
+      origin: 'explicit',
+      personalTokens: 'refused',
+    }),
+  ),
   {
     id: '/api/home-authority/project-rooms/status:administration',
     method: 'GET',

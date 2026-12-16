@@ -1,0 +1,21 @@
+{
+  "revision": "cad52ec26ac0069461ec57a6454f4a66caeee368",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Verified the paired import lookup maps conversation_checkpoint_missing to conflict with retryable false. Only a definitive missing receipt clears the reviewed checkpoint for this case. An uncertain delivery still retains the key. No provider start, permission or SDK replay policy changes.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/provider-failure.test.ts","packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/glossary.md","note":"Verified the paired import lookup maps conversation_checkpoint_missing to conflict with retryable false. Only a definitive missing receipt clears the reviewed checkpoint for this case. An uncertain delivery still retains the key. No provider start, permission or SDK replay policy changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the paired import lookup maps conversation_checkpoint_missing to conflict with retryable false. Only a definitive missing receipt clears the reviewed checkpoint for this case. An uncertain delivery still retains the key. No provider start, permission or SDK replay policy changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Verified the paired import lookup maps conversation_checkpoint_missing to conflict with retryable false. Only a definitive missing receipt clears the reviewed checkpoint for this case. An uncertain delivery still retains the key. No provider start, permission or SDK replay policy changes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the paired import lookup maps conversation_checkpoint_missing to conflict with retryable false. Only a definitive missing receipt clears the reviewed checkpoint for this case. An uncertain delivery still retains the key. No provider start, permission or SDK replay policy changes.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the paired import lookup maps conversation_checkpoint_missing to conflict with retryable false. Only a definitive missing receipt clears the reviewed checkpoint for this case. An uncertain delivery still retains the key. No provider start, permission or SDK replay policy changes.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the paired import lookup maps conversation_checkpoint_missing to conflict with retryable false. Only a definitive missing receipt clears the reviewed checkpoint for this case. An uncertain delivery still retains the key. No provider start, permission or SDK replay policy changes.","inputs":["packages/contracts/src/__tests__/provider-failure.test.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the paired import test now asserts the missing receipt code and HTTP 404 together. The existing matching receipt still resumes the saved import without a second turn. The orchestration flow is unchanged.","inputs":["src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts"]}
+  ]
+}

@@ -206,6 +206,9 @@ function EmptyTranscriptStatus({
   );
 }
 
+const loadLiveChatPort = () => import('../visual-assistance/LiveChatPort');
+const loadVisualAssistance = () =>
+  import('../visual-assistance/VisualAssistance');
 // The context meter stays live. Load the panel and its queries together on demand.
 const loadConversationStats = () =>
   import('../conversation-stats/ConversationStats').then(
@@ -870,6 +873,27 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
+  const [visualTarget, setVisualTarget] = useState<string>();
+  const visualScope =
+    visibilityFlags.has('visual-assistance') &&
+    callerMayContinue &&
+    !connectionRecord?.readOnly &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host') &&
+    !recoveryOpen &&
+    !resolvingOpen &&
+    mentionRequestScope;
+  const visualKey =
+    visualScope && !busyOpen
+      ? JSON.stringify([
+          visualScope.authorityKey,
+          activeSession.id,
+          activeSession.conversationId,
+        ])
+      : undefined;
+  useEffect(() => {
+    if (visualTarget && visualTarget !== visualKey) setVisualTarget(undefined);
+  }, [visualKey, visualTarget]);
   const callerMayStartChat = callerAccess?.startChat !== false;
   const onNewChat = callerMayStartChat ? onNewChatProp : undefined;
   const windowRequests = useMemo(
@@ -2951,6 +2975,60 @@ function LiveConversationBody({
         session={activeSession}
         summary={activeOrchestrationSession}
       />
+      {visualScope &&
+        activeSession.conversationId &&
+        chatInput.canSendLiveImages &&
+        agent && (
+          <LazyBoundary
+            key={JSON.stringify([
+              visualScope.authorityKey,
+              activeSession.id,
+              activeSession.conversationId,
+              agent.slug,
+              chatInput.currentModel,
+            ])}
+            load={loadLiveChatPort}
+            pending={null}
+            componentProps={{
+              scope: visualScope,
+              sessionId: activeSession.id,
+              conversationId: activeSession.conversationId,
+              agent: agent.name,
+              agentSlug: agent.slug,
+              messages: currentTranscriptMessages,
+              busy: isExecutionActive || turnInFlight,
+              blocked: Boolean(
+                busyOpen ||
+                  chatInput.sendBlockedReason ||
+                  chatInput.input ||
+                  chatInput.quotes.length ||
+                  chatInput.attachments.length ||
+                  chatInput.attachmentStages.length ||
+                  queueEditing ||
+                  stagedAgentChange ||
+                  workspaceRefused ||
+                  unavailableWorktreeNotice ||
+                  sendQueuedForUploads ||
+                  activeSession.pendingApprovals?.length ||
+                  activeSession.skillExperienceDraft,
+              ),
+              send: chatInput.handleSend,
+              getComposedContext,
+            }}
+          />
+        )}
+      {visualKey && visualTarget === visualKey && (
+        <LazyBoundary
+          key={visualKey}
+          load={loadVisualAssistance}
+          pending={null}
+          componentProps={{
+            apiBase,
+            sessionId: activeSession.id,
+            onClose: () => setVisualTarget(undefined),
+          }}
+        />
+      )}
       {/* Commands an agent asked to run here, each waiting for its own Run. */}
       {activeSession.conversationId &&
       !activeSession.replay &&
@@ -3561,7 +3639,12 @@ function LiveConversationBody({
             secondaryActions={
               recoveryOpen || resolvingOpen || busyOpen
                 ? undefined
-                : secondaryActions
+                : visualKey && secondaryActions
+                  ? {
+                      ...secondaryActions,
+                      onOpenVisualAssistance: () => setVisualTarget(visualKey),
+                    }
+                  : secondaryActions
             }
             agentIcon={agent && <AgentIcon agent={agent} size="small" />}
             agentLabel={

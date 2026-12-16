@@ -33,6 +33,7 @@ import {
   TURN_START_HELD_UNTIL_RESTART_CODE,
 } from './orchestration.js';
 import {
+  CONVERSATION_CHECKPOINT_MISSING_CODE,
   CONVERSATION_IMPORT_DELETED_CODE,
   PAIRED_STATION_REQUIRED_CODE,
   PEER_CONVERSATION_HANDOFF_ACCESS_CODE,
@@ -298,6 +299,8 @@ export const PROVIDER_FAILURE_KINDS = {
   [PAIRED_STATION_REQUIRED_CODE]: 'permission_denied',
   // The import this key saved was deleted before it started.
   [CONVERSATION_IMPORT_DELETED_CODE]: 'session_gone',
+  // A receipt lookup found no import. Sending a changed patch needs new consent.
+  [CONVERSATION_CHECKPOINT_MISSING_CODE]: 'conflict',
   [ADOPTION_ENGINE_NOT_READY_CODE]: 'unavailable',
   [FEATURE_PREVIEW_DISABLED_CODE]: 'unavailable',
   [ADOPTION_SOURCE_ACTIVE_CODE]: 'busy',

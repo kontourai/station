@@ -1,5 +1,11 @@
 import type { NavigationView } from '../../types';
 
+export const ACCOUNT_TITLES = {
+  account: 'My account',
+  usage: 'Usage & insights',
+  access: 'Access & permissions',
+};
+
 interface HeaderBreadcrumb {
   /** Set for project/layout views — the project the user is inside. */
   projectSlug?: string;
@@ -21,7 +27,10 @@ interface HeaderBreadcrumb {
 }
 
 /** Display label for a standalone section view, or null if it has none. */
-function sectionLabel(view: NavigationView): string | null {
+function sectionLabel(
+  view: NavigationView,
+  accountPreview: boolean,
+): string | null {
   const t = view.type;
   if (t.startsWith('agent')) return 'Agents';
   if (t === 'connections-computers') return 'Computers';
@@ -45,7 +54,7 @@ function sectionLabel(view: NavigationView): string | null {
     case 'appearance':
       return 'Appearance';
     case 'profile':
-      return 'Profile';
+      return accountPreview ? ACCOUNT_TITLES.account : 'Profile';
     case 'notifications':
       return 'Inbox';
     default:
@@ -120,6 +129,7 @@ function customizeItem(
 
 export function getHeaderBreadcrumb(
   view?: NavigationView,
+  accountPreview = false,
 ): HeaderBreadcrumb | null {
   if (!view) return null;
 
@@ -139,7 +149,7 @@ export function getHeaderBreadcrumb(
     case 'project-flow-console':
       return { projectSlug: view.slug };
     default: {
-      const section = sectionLabel(view);
+      const section = sectionLabel(view, accountPreview);
       return section
         ? {
             section,

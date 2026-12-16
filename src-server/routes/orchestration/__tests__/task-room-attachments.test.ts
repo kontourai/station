@@ -15,7 +15,10 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { attachmentBlobRefFor } from '../../../services/orchestration/attachment-blob-store.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { projectTaskRoomChannelId } from '../../../services/orchestration/project-task-room-history.js';
+import { replicaDigest } from '../../../services/orchestration/project-task-room-replica.js';
 import { ProjectTaskRoomRuntime } from '../../../services/orchestration/project-task-room-runtime.js';
+import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { TaskRoomAttachments } from '../../../services/projects/task-room-attachments.js';
 import { createProjectTaskRoomRoutes } from '../project-task-rooms.js';
 
@@ -365,5 +368,304 @@ test('Task attachment transport preserves history and bytes across restart and e
   } finally {
     await instance.runtime.close();
     instance.store.close();
+  }
+});
+
+function transferFixture() {
+  const projectId = 'project',
+    taskId = '9d30f683-12c8-44e7-851a-8f46bcb0061c';
+  const channelId = projectTaskRoomChannelId({
+    projectId,
+    taskId,
+    projectSlug: projectId,
+  });
+  const request = new Request('http://station');
+  const operation = {
+    operationId: 'copy-files',
+    sourceHomeRef: 'source',
+    targetHomeRef: 'target',
+    channelId,
+    taskId,
+    request,
+    controllerDeviceId: 'controller',
+    current: () => true,
+  };
+  return async function host(environmentId: string) {
+    const root = makeTempDir('task-file-transfer-');
+    const graph = new TaskGraphService(root, {
+      projectService: {
+        getProject: (slug) => ({
+          id: slug,
+          slug,
+          name: slug,
+          workingDirectory: root,
+          createdAt: '2026-09-06T00:00:00.000Z',
+          updatedAt: '2026-09-06T00:00:00.000Z',
+        }),
+      },
+    });
+    const task = await graph.createTask(
+      { projectId, title: 'Files' },
+      undefined,
+      taskId,
+    );
+    let revoked = false;
+    const database = join(root, 'events.sqlite');
+    const compose = () => {
+      const store = new EventStore(database);
+      const runtime = new ProjectTaskRoomRuntime({
+        taskGraph: graph,
+        projectForId: (id) => ({ id, slug: id }),
+        attachments: new TaskRoomAttachments(join(root, 'files')),
+        history: (authority) => store.createProjectTaskRoomHistory(authority),
+        working: store.createProjectTaskRoomWorkingState(),
+        requestAuthority: {
+          resolve: async () =>
+            revoked
+              ? { kind: 'revoked' }
+              : {
+                  kind: 'granted',
+                  operatorId: 'alice',
+                  deviceId: 'device',
+                  policyRevision: 'v1',
+                },
+        },
+      });
+      return { store, runtime };
+    };
+    let instance = compose();
+    async function close() {
+      await instance.runtime.close();
+      instance.store.close();
+    }
+    return {
+      root,
+      graph,
+      database,
+      action: { ...operation, environmentId },
+      get runtime() {
+        return instance.runtime;
+      },
+      close,
+      async restart() {
+        await close();
+        instance = compose();
+      },
+      revoke() {
+        revoked = true;
+      },
+      access: { taskId, request, taskCreatedAt: task.createdAt },
+      read(id: string, createdAt = task.createdAt) {
+        return createProjectTaskRoomRoutes(instance.runtime).request(
+          `/${taskId}/room/attachments/${id}?taskCreatedAt=${createdAt}`,
+        );
+      },
+    };
+  };
+}
+
+test.each([
+  ['history admission', 3, false],
+  ['worker precommit', 4, false],
+  ['delivery', 5, true],
+] as const)(
+  'Task reservation denied at %s preserves the graph fence only after commit',
+  async (_, deniedAt, committed) => {
+    const host = transferFixture();
+    const target = await host('target');
+    try {
+      const begin = vi.spyOn(target.graph, 'transferRoom');
+      expect(
+        await target.runtime.transferRoomReplica({
+          ...target.action,
+          replica: { action: 'reserve', scopeDigest: 'malformed' },
+        }),
+      ).toEqual({ kind: 'denied' });
+      expect(begin).not.toHaveBeenCalled();
+      const ready = await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'check' },
+      });
+      if (ready.kind !== 'ready')
+        throw new Error('Expected target to be ready');
+      // The runtime and graph first authorize the request, then the history
+      // owner checks at admission, worker precommit and result delivery.
+      let checks = 0;
+      expect(
+        await target.runtime.transferRoomReplica({
+          ...target.action,
+          current: () => ++checks < deniedAt,
+          replica: { action: 'reserve', scopeDigest: ready.scopeDigest },
+        }),
+      ).toEqual({ kind: 'denied' });
+      expect(checks).toBe(deniedAt);
+      const db = new DatabaseSync(target.database, { readOnly: true });
+      try {
+        expect(
+          db
+            .prepare('SELECT operation_id FROM project_task_room_source_seals')
+            .all(),
+        ).toEqual(
+          committed ? [{ operation_id: target.action.operationId }] : [],
+        );
+      } finally {
+        db.close();
+      }
+      const rename = target.graph.updateTaskTitle(
+        target.access.taskId,
+        'Editable',
+        target.access.taskCreatedAt,
+      );
+      if (committed)
+        await expect(rename).rejects.toThrow('locked for transfer');
+      else await expect(rename).resolves.toMatchObject({ title: 'Editable' });
+    } finally {
+      await target.close();
+    }
+  },
+);
+
+test('Task transfer binds only posted files to the approved target and verifies their bytes after restart', async () => {
+  const host = transferFixture();
+  const source = await host('source');
+  const target = await host('target');
+  try {
+    expect((await source.runtime.discover(source.access)).kind).toBe('opened');
+    const files = await source.runtime.storeAttachments({
+      ...source.access,
+      attachments: [image, { ...image, name: 'never-posted.png' }],
+    });
+    if (!files) throw new Error('Expected stored files');
+    const [file, unposted] = files;
+    expect(
+      (
+        await source.runtime.message({
+          ...source.access,
+          proposalId: 'posted',
+          text: 'See this',
+          attachments: [file],
+          expectedTaskCreatedAt: source.access.taskCreatedAt,
+        })
+      ).kind,
+    ).toBe('committed');
+    const ready = await target.runtime.transferRoomReplica({
+      ...target.action,
+      replica: { action: 'check' },
+    });
+    if (ready.kind !== 'ready') throw new Error('Expected target to be ready');
+    expect(
+      await source.runtime.transferRoomReplica({
+        ...source.action,
+        replica: { action: 'inspect', scopeDigest: ready.scopeDigest },
+      }),
+    ).toEqual(ready);
+    expect(
+      await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'reserve', scopeDigest: ready.scopeDigest },
+      }),
+    ).toEqual(ready);
+    await target.restart();
+    expect(
+      await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'check' },
+      }),
+    ).toEqual(ready);
+    const archive = await source.runtime.transferRoomReplica({
+      ...source.action,
+      replica: { action: 'export', scopeDigest: ready.scopeDigest },
+    });
+    expect(archive.kind).toBe('exported');
+    if (archive.kind !== 'exported') throw new Error('Expected a file archive');
+    expect(archive.packet).not.toContain(unposted.id);
+    expect(archive.packet).not.toContain(source.root);
+    expect(archive.packet).not.toContain('data:image');
+    await rm(join(source.root, 'files', 'blobs'), { recursive: true });
+    await source.restart();
+    expect(
+      await source.runtime.transferRoomReplica({
+        ...source.action,
+        replica: { action: 'export', scopeDigest: ready.scopeDigest },
+      }),
+    ).toEqual(archive);
+    const packet = archive.packet.replace('iVBORw0KGgo=', 'iVBORw0KGgE=');
+    expect(packet).not.toBe(archive.packet);
+    expect(
+      await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'import', packet },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect((await target.read(file.id)).status).toBe(404);
+    expect(
+      await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: { action: 'import', packet: archive.packet },
+      }),
+    ).toEqual({ kind: 'imported' });
+    expect(
+      await target.runtime.transferRoomReplica({
+        ...target.action,
+        replica: {
+          action: 'activate',
+          packetDigest: replicaDigest(archive.packet),
+        },
+      }),
+    ).toEqual({ kind: 'activated' });
+    await target.restart();
+    const response = await target.read(file.id);
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer()).toString('base64')).toBe(
+      'iVBORw0KGgo=',
+    );
+    expect((await target.read(unposted.id)).status).toBe(404);
+    expect((await target.read(file.id, 'old')).status).toBe(404);
+    expect(
+      await target.runtime.resolveAttachments({
+        ...target.access,
+        attachments: [file],
+      }),
+    ).toEqual([image]);
+    expect(
+      (
+        await target.runtime.message({
+          ...target.access,
+          proposalId: 'reuse',
+          text: 'Again',
+          attachments: [file],
+          expectedTaskCreatedAt: target.access.taskCreatedAt,
+        })
+      ).kind,
+    ).toBe('committed');
+    await expect(
+      target.runtime.resolveAttachments({
+        ...target.access,
+        attachments: [{ ...file, name: 'forged.png' }],
+      }),
+    ).rejects.toThrow();
+    const db = new DatabaseSync(target.database);
+    try {
+      db.prepare(
+        'UPDATE project_task_room_replica_files SET encoded_bytes=?',
+      ).run('iVBORw0KGgE=');
+    } finally {
+      db.close();
+    }
+    expect((await target.read(file.id)).status).toBe(404);
+    const repaired = new DatabaseSync(target.database);
+    try {
+      repaired
+        .prepare('UPDATE project_task_room_replica_files SET encoded_bytes=?')
+        .run('iVBORw0KGgo=');
+    } finally {
+      repaired.close();
+    }
+    expect((await target.read(file.id)).status).toBe(200);
+    target.revoke();
+    expect((await target.read(file.id)).status).toBe(404);
+  } finally {
+    await source.close();
+    await target.close();
   }
 });

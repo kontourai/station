@@ -55,6 +55,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['peer_conversation_handoff_pairing_required', 'permission_denied', false],
     ['paired_station_required', 'permission_denied', false],
     ['conversation_import_deleted', 'session_gone', false],
+    ['conversation_checkpoint_missing', 'conflict', false],
     ['acp-approval-takeover-failed', 'warning', false],
     ['acp-transport-closed', 'unavailable', true],
     ['acp_approval_governance_refused', 'permission_denied', false],

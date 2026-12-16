@@ -442,6 +442,7 @@ removed, or kept for a stated reason
 | `plugin-agent-engine-choice` | Plugin Agent engine choice | Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses. The install preview lets you pick another engine first. | Off by default. The choice is kept like an engine picked under Agents, so plugin updates keep it. With no engine set up, the Agent stays on Station's engine. Applies to installs from a source and from Discover. Update gives this engine only to Agents the new version adds. |
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |
 | `plugin-operational-contributions` | Plugin operational contributions | Enables operator discovery of consented Automation triggers and Standing Agent templates. Custom Chat-App delivery requires an embedding host that supplies `chatChannelAdapters`. | Catalog reads inspect installed package bytes. Custom delivery sends messages to a bound external channel. Operator UI and routes for channel binding, identity linking, and kill switches are pending. Turning the preview off stops new sends. |
+| `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
 | `browser-artifacts` | Browser artifacts | Enables Browser annotation, chat attachment, recording and network diagnostics. | Images and clips can contain page content; recording uses FFmpeg and temporary storage; network query values are redacted. |
 | `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
 | `device-access-chat-approval` | Device access requests in chat | Lets an agent ask the Station operator in chat to allow agent control of simulators and emulators. | Approval enables agent device control and installs the pinned agent-device version from npm. Requests expire after ten minutes. |
@@ -785,8 +786,11 @@ With Developer tools and this switch on, open your initials in the header or
 sidebar. **My account** shows your connected identity. **Usage & insights**
 shows recorded Station activity. **Access & permissions** shows project rights
 and the management controls available to your role. Existing Profile links open
-My account. Select **Edit appearance on this device** to choose a local name,
-initials or emoji, and the time zone for usage refresh times. Turn the switch off to return to Profile and the original menus.
+My account. Select **Edit profile on this device** to choose a local name,
+initials or emoji, and the time zone for usage refresh times. **Save profile**
+keeps those changes on this device. For fonts, colors and spacing, select
+**Appearance** under **Personal preferences**. Turn the preview off to return
+to Profile and the original menus.
 The preview loads reports on demand and stores saved layouts in this browser.
 It grants no additional permissions.
 
