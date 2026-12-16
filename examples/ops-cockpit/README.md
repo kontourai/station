@@ -1,7 +1,7 @@
 # Ops Cockpit
 
 Ops Cockpit is an opt-in Station reference layout. It shows the selected
-Station's work lanes and Standing Agents in the layout's Work lanes drill-in.
+Station's work lanes and Orbit in the layout's Work lanes drill-in.
 The wide host places that pane beside Chat. On a phone the host pushes it onto
 the layout stack and Back returns to Chat. The rail's two data hooks are
 read-only. Station owns the transcript and approval controls.
@@ -21,16 +21,15 @@ station plugin install .
 From the Station source checkout, `npm run build` uses its local CLI bootstrap.
 Review the package and grant `layout.primaryChat`
 if you want Chat centered in this layout. In **Settings → Advanced → Feature
-previews**, enable **Ops Cockpit** on the selected Station. Enable **Standing
-Agents** for the strip and **Open and Settled inbox** to see personal
+previews**, enable **Ops Cockpit** on the selected Station. Enable **Orbit** for the strip and **Open and Settled inbox** to see personal
 settlement. In a Project, choose **Add layout → Ops Cockpit**, open it, and
 select **Work lanes**. Turning Ops Cockpit off hides both inventories when the
 pane next observes the setting. Manage the layout and Chat grant through the
 ordinary Project and plugin controls.
 
 Each pill carries only metadata the Station supplied. Diff counts are
-observations and show their own timestamp. Held work and Standing Agent reads
-are marked **Last known**. Standing Agent pills show whether a home chat has started. Switch
+observations and show their own timestamp. Held work and Orbit agent reads
+are marked **Last known**. Orbit agent pills show whether a home chat has started. Switch
 Stations with the shell's Station picker to read the next Station's own
 inventory.
 

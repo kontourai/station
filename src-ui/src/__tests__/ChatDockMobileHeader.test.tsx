@@ -15,6 +15,7 @@ import {
   type ChatDockMobileExtentToggle,
   ChatDockMobileHeader,
 } from '../components/chat-dock/ChatDockMobileHeader';
+import { orbitChatCommands } from '../components/chat-dock/chatHeaderActions';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
@@ -270,6 +271,17 @@ test.each([
 );
 
 describe('mobile conversation focus', () => {
+  test('the dock phone sheet opens Orbit once and closes the menu', async () => {
+    const putInOrbit = vi.fn();
+    renderHeader({ copyActions: orbitChatCommands(putInOrbit) });
+    const sheet = await openActions();
+    fireEvent.click(
+      within(sheet).getByRole('menuitem', { name: 'Put in Orbit…' }),
+    );
+    expect(putInOrbit).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu', { name: 'Chat actions' })).toBeNull();
+  });
+
   test('the preview-off sheet keeps the main ordering and coordinator row', async () => {
     const coordinate = vi.fn();
     renderHeader({
