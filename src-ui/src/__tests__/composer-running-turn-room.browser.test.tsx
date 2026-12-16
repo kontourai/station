@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import type { Page } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -113,6 +114,25 @@ function runningTurn(
   `;
 }
 
+async function applyComposerStyles(page: Page) {
+  await page.addStyleTag({
+    content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+  });
+  // Injecting the cascade changes the draft width. Let its ResizeObserver
+  // reserve the new height before measuring the settled controls.
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished),
+    );
+  });
+}
+
 async function runningTurnGeometry(
   input: string,
   width = 390,
@@ -138,9 +158,7 @@ async function runningTurnGeometry(
     await page.waitForSelector('[data-testid="run-setup-trigger"]');
     expect(errors).toEqual([]);
     // The real cascade: the composer's container and tokens live in index.css.
-    await page.addStyleTag({
-      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
-    });
+    await applyComposerStyles(page);
     return await page.evaluate(() => {
       const mode = document.querySelector('.chat-input__send-mode');
       const send = document.querySelector('.chat-input__send-btn');
@@ -225,9 +243,7 @@ test('Autopilot and Agent & model remain reachable in a busy phone composer with
     { isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } },
   );
   try {
-    await page.addStyleTag({
-      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
-    });
+    await applyComposerStyles(page);
     const capsule = page.locator('.chat-input__capsule');
     expect((await capsule.boundingBox())!.height).toBeLessThan(88);
     const trigger = page.getByTestId('run-setup-trigger');

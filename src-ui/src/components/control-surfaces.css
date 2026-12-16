@@ -2802,7 +2802,7 @@ div.chat-input
   height: 18px;
 }
 
-/* ── Station compact phone composer (Concept A) ── */
+/* Compact phone composer */
 .chat-input[data-phone-compact] .chat-input__capsule {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -2870,12 +2870,18 @@ div.chat-input
 .chat-input[data-phone-compact] .chat-input__textarea-wrapper {
   width: auto;
   min-width: 0;
+  max-height: 100%;
 }
 
 .chat-input[data-phone-compact] .chat-input__textarea-wrapper > textarea {
-  min-height: 44px;
-  padding: var(--k-space-2) var(--k-space-1);
+  min-height: var(--touch-target-min, 44px);
+  padding-inline: var(--k-space-1);
   line-height: 1.4;
+  padding-block: max(var(--k-space-1), (var(--touch-target-min, 44px) - 1lh) / 2);
+}
+
+.chat-input[data-phone-compact] .composer-run-control .composer-choice__value {
+  display: none;
 }
 
 .chat-input[data-phone-compact] .composer-run-control {
@@ -2901,10 +2907,10 @@ div.chat-input
 }
 
 .chat-input[data-phone-compact] .chat-input__activity {
-  justify-content: space-between;
+  justify-content: flex-start;
   width: 100%;
-  gap: var(--k-space-2);
-  padding-inline: var(--k-space-1);
+  gap: var(--k-space-1);
+  padding-inline: 0;
 }
 
 .chat-input[data-phone-compact] .chat-status-pill__island[data-active] {
@@ -2950,30 +2956,26 @@ div.chat-input
   pointer-events: auto;
 }
 
-.chat-input .chat-input__whisper-controls .chat-input__stop-btn {
-  min-width: 44px;
-  min-height: 44px;
+/* Inset the visible pills while keeping the full touch target. */
+.chat-input
+  .chat-input__whisper-controls
+  :is(.chat-input__stop-btn, .chat-input__send-mode--whisper) {
+  min-width: var(--touch-target-min, 44px);
+  min-height: var(--touch-target-min, 44px);
   margin-inline: 0;
-  border: var(--k-border-thin) solid
-    color-mix(in srgb, var(--k-danger, var(--color-error)) 45%, transparent);
-  border-radius: var(--st-radius-control);
-  background: color-mix(
-    in srgb,
-    var(--k-danger, var(--color-error)) 16%,
-    var(--k-panel)
-  );
+  border: 0 solid transparent;
+  border-block-width: var(--k-space-1);
+  border-radius: var(--st-radius-pill);
+  background: color-mix(in srgb, currentColor 12%, var(--k-panel)) padding-box;
+}
+
+.chat-input .chat-input__whisper-controls .chat-input__stop-btn {
   color: var(--k-danger, var(--color-error));
 }
 
 .chat-input .chat-input__whisper-controls .chat-input__send-mode--whisper {
   width: auto;
-  min-width: 44px;
-  min-height: 44px;
   padding-inline: var(--k-space-3);
-  border: var(--k-border-thin) solid
-    color-mix(in srgb, var(--follow-up-fill) 45%, transparent);
-  border-radius: var(--st-radius-control);
-  background: color-mix(in srgb, var(--follow-up-fill) 16%, var(--k-panel));
   color: var(--follow-up-fill);
 }
 

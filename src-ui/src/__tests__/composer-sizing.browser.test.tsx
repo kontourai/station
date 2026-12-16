@@ -433,8 +433,12 @@ test('typing and viewport ticks resize a long draft without replacing the dock r
     const controlsBox = (await page
       .locator('.chat-controls-row')
       .boundingBox())!;
+    // At phone width the draft shares a row with the controls.
+    expect(draftBox.x + draftBox.width).toBeLessThanOrEqual(
+      controlsBox.x + 0.5,
+    );
     expect(draftBox.y + draftBox.height).toBeLessThanOrEqual(
-      controlsBox.y + 0.5,
+      controlsBox.y + controlsBox.height + 0.5,
     );
     await body.evaluate((node) => {
       node.style.flex = '';
