@@ -16,34 +16,22 @@
 
 ## Agent & model in the composer toolbar
 
-Reply and start composers share one bottom row inside the input box: attachment,
-voice and other tools on the left, then Agent & model immediately beside Send or
-Start on the right. If Start wraps, it stays at the trailing edge of the
-toolbar. The reply's next-turn destination notice and conversation status/resync
-action stay above the box when present.
+On phones, replies put draft actions in `+` and keep the Agent mark beside
+the draft. The field grows as text wraps and scrolls internally once it reaches
+30% of the available height, bounded between 88px and 160px. During a turn,
+typing moves Stop above the draft beside Queue or Steer and makes room for Send.
+The next-turn destination and conversation status stay above the box.
 
 When a reply composer refuses a file type, the chip shows the filename and
 **Not attached**, and the composer notice explains the refusal. The file stays
 out of the draft's uploads and outgoing message. Remove the chip to dismiss its
 reason.
 
-Agent & model is a quiet ghost pill with overlapping Agent and engine marks, a
-secondary-weight model label, and the shared caret. The Agent mark names the
-Agent, so the label spends its text on the model; without an Agent mark it reads
-Agent · model and the Agent name truncates first, but never below about eight
-characters: where that and the model do not both fit, the name is left out of the
-label rather than cut to a stub (the accessible name keeps it). A requested reasoning effort
-follows the model ("Opus · High") and truncates before it; with no effort
-requested the engine default applies and no level is named. Safety warnings stay
-on the marks, and the open panel repeats the mark on the choice that raised it. When the
-Agent now points at another engine (and its Session has not ended; see 3.1), the trigger
-adds "· Default differs" at every width, 8px after the label and with a plain space after
-the dot. The label gives way before it, and in narrow composers the label hides,
-keeping marks, the hint without its dot, and caret. The trigger’s accessible
-description names the session engine and Agent default. On phones and wider touch screens, More draft options groups Saved drafts
-and Clear message to preserve the toolbar targets. The full summary remains in the accessible name
-and hover title, and the touch target stays at least 44px. The existing setup
-owner opens above the toolbar on desktop and as a bottom sheet on phones.
+The reply trigger opens Agent & model directly. Its accessible name keeps
+the model when the phone bar only shows marks. A compact picker keeps the Agent
+rail beside search and models. Tap Effort or Run options to edit supported
+settings. Autopilot and approvals appear when available. New chats use the
+Agent & model setup panel beside Start. Touch targets stay at least 44px.
 
 ## Interaction stability and conversation continuity
 

@@ -99,6 +99,7 @@ export function AgentModelPicker({
   runtimeOptions,
   anchorRef,
   returnFocusTarget,
+  composerTextareaRef,
   initialFocus,
   loading,
   stale,
@@ -122,6 +123,7 @@ export function AgentModelPicker({
   runtimeOptions?: Record<string, unknown>;
   anchorRef: RefObject<HTMLElement | null>;
   returnFocusTarget?: HTMLElement | null;
+  composerTextareaRef?: RefObject<HTMLTextAreaElement | null>;
   initialFocus?: 'search' | 'approvals';
   loading?: boolean;
   stale?: boolean;
@@ -395,6 +397,10 @@ export function AgentModelPicker({
       ariaLabel={AGENT_MODEL_LABEL}
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget ?? anchorRef.current}
+      composerTextareaRef={composerTextareaRef}
+      preserveComposerFocus={
+        !!composerTextareaRef && initialFocus !== 'approvals'
+      }
       initialFocusRef={
         initialFocus === 'approvals' ? approvalFocusRef : searchRef
       }

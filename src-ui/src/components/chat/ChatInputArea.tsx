@@ -1716,6 +1716,7 @@ function ChatInputAreaContent({
           executionAgentId={currentExecutionAgentId}
           anchorRef={modelButtonRef}
           returnFocusTarget={modelReturnDraft.current}
+          composerTextareaRef={phoneCompact ? textareaRef : undefined}
           initialFocus={initialModelFocus}
           loading={modelsLoading}
           stale={modelsStale}

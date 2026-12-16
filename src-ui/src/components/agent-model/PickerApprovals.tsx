@@ -28,6 +28,7 @@ export function PickerApprovals({
       <Button
         ref={trigger}
         variant="secondary"
+        className="choice-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={control.approvalLabel}

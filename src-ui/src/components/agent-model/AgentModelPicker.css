@@ -13,6 +13,23 @@
   flex: none;
 }
 
+.chat-input[data-phone-compact] .agent-model-trigger__model {
+  display: none;
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger .brand-icon,
+.chat-input[data-phone-compact]
+  .agent-model-trigger:not(:hover):not([aria-expanded="true"]) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger {
+  padding-inline: var(--k-space-1);
+  justify-content: center;
+}
+
 .agent-model-trigger__safety {
   position: absolute;
   inset-block-start: 0;
