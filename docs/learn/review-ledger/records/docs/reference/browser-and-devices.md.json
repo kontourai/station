@@ -52,7 +52,17 @@
 
     "src-server/services/projects/__tests__/task-device-recording.test.ts",
 
-    "src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts"
+    "src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts",
+
+    "src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx",
+
+    "src-ui/src/platform/native/projectBrowser.ts",
+
+    "src-ui/src/platform/native/__tests__/projectBrowser.test.ts",
+
+    "src-desktop/src/project_browser.rs",
+
+    "src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift"
   ],
 
   "checks": [
