@@ -78,11 +78,11 @@ Agent/model. See the [plugin guide](../../docs/guides/plugins.md).
    score. **View source record** fetches the current full record. The
    [search route](../../src-server/routes/knowledge/knowledge-index-routes.ts)
    re-reads the record and withholds an indexed excerpt the record's current
-   body no longer contains, so after an edit the record is missing from Ask
-   until you reindex. Ask does not show the route's stale-index report. Open the
-   source to inspect its lifecycle. After changing embedding models, roots
-   built with the old model return nothing until rebuilt, as described in the
-   Knowledge guide.
+   body no longer contains. Rebuild the index after editing a record or
+   changing the embedding model. With [Scoped recall](../../docs/guides/knowledge.md#scoped-recall-preview)
+   enabled, current text matches can still appear while the index is stale.
+   Ask does not show the route's stale-index report. Open the source to inspect
+   its lifecycle.
 
 ## Capture and provenance limits
 

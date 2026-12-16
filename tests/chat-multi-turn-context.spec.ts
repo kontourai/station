@@ -272,6 +272,65 @@ test.describe('Multi-turn context retention', () => {
     });
   });
 
+  test('a chat correction needs approval before the next chat uses the replacement', async ({
+    request,
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const api = createAuthenticatedE2ERequest(request);
+    const { agentSlug, chatRequests } = await seedChat(api);
+    const topic = `binder color ${Date.now()}`;
+    const oldColor = 'Ochre-841';
+    const replacement = 'Cobalt-732';
+    await withPrivateMemory(api, async () => {
+      async function send(message: string) {
+        const draft = await homeDraft(page, agentSlug);
+        await draft
+          .getByRole('textbox', {
+            name: 'What would you like done?',
+            exact: true,
+          })
+          .fill(message);
+        await draft.getByRole('button', { name: 'Start', exact: true }).click();
+      }
+      for (const [statement, marker, action] of [
+        [`Remember that my ${topic} is ${oldColor}.`, oldColor, 'Remember'],
+        [`Actually, my ${topic} is ${replacement}.`, replacement, 'Use new'],
+      ] as const) {
+        await send(statement);
+        const toast = page
+          .getByTestId('toast-card')
+          .filter({ hasText: 'Ready for review in Your knowledge.' });
+        await toast.getByRole('button', { name: 'Review' }).click();
+        const review = page.getByRole('region', { name: 'Review memory' });
+        const item = review.getByRole('listitem').filter({ hasText: marker });
+        await item.getByRole('button', { name: 'Review', exact: true }).click();
+        if (action === 'Use new') await expect(item).toContainText(oldColor);
+        await item.getByRole('button', { name: action, exact: true }).click();
+        await expect(review.getByText('Saved.', { exact: true })).toBeVisible();
+        const question = `Which color do I use for ${topic}? Check ${action}.`;
+        await send(question);
+        const matches = () =>
+          chatRequests.filter((req) =>
+            req.messages?.some(
+              (m) => m.role === 'user' && messageText(m).includes(question),
+            ),
+          );
+        await expect.poll(() => matches().length, { timeout: 30000 }).toBe(1);
+        const sent = JSON.stringify(matches()[0]);
+        expect(sent).toContain(marker);
+        expect(sent).not.toContain(
+          action === 'Use new' ? oldColor : replacement,
+        );
+        await expect(
+          page
+            .getByRole('log', { name: 'Conversation transcript' })
+            .getByText(FIXTURE_REPLY, { exact: true }),
+        ).toBeVisible();
+      }
+    });
+  });
+
   test('a new chat applies its memory choice before the first model request', async ({
     request,
     page,

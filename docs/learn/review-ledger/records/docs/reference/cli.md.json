@@ -312,7 +312,11 @@
 
     "packages/shared/src/checkpoints.ts",
 
-    "packages/cli/src/__tests__/checkpoints-command.test.ts"
+    "packages/cli/src/__tests__/checkpoints-command.test.ts",
+
+    "packages/cli/src/commands/knowledge-snapshot.ts",
+
+    "packages/cli/src/commands/knowledge-source-readers.ts"
   ],
 
   "checks": [

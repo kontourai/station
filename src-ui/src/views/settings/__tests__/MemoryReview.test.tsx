@@ -329,6 +329,90 @@ test('the first memory can be retried without creating a second draft or decidin
   expect(writes[1]?.body).toEqual(writes[0]?.body);
 });
 
+test('a repeated routine requires review and a fresh owner read before exporting only the edited skill', async () => {
+  const routine = 'run tests before committing';
+  let eligible = true;
+  const calls = host({
+    queue: () =>
+      reply({
+        success: true,
+        data: {
+          ...QUEUE,
+          items: [
+            {
+              ...QUEUE.items[0],
+              status: 'decided',
+              proposed: {
+                ...view(
+                  'routine',
+                  routine,
+                  'Remember to run tests before committing.',
+                ),
+                property: 'Routine',
+              },
+              canDraftSkill: eligible,
+              decision: { outcome: 'accept', reviewerKind: 'human' },
+            },
+          ],
+        },
+      }),
+  });
+  const create = vi.fn((_blob: Blob) => 'blob:skill');
+  const revoke = vi.fn();
+  const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  const files: string[] = [];
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      files.push(this.download);
+    });
+  URL.createObjectURL = create;
+  URL.revokeObjectURL = revoke;
+  try {
+    mount();
+    const draft = await screen.findByRole('button', { name: 'Draft skill' });
+    fireEvent.click(draft);
+    expect(
+      ((await screen.findByLabelText('Instructions')) as HTMLTextAreaElement)
+        .value,
+    ).toBe(routine);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.click(draft);
+    fireEvent.change(await screen.findByLabelText('Instructions'), {
+      target: { value: 'Run the focused tests' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Download SKILL.md' }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(files).toEqual(['SKILL.md']);
+    const reader = new FileReader();
+    const contents = new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+    });
+    reader.readAsText(create.mock.calls[0]![0]);
+    expect(await contents).toBe(
+      '---\nname: "run-tests-before-committing"\ndescription: "Run the focused tests"\n---\n\nRun the focused tests',
+    );
+    expect(revoke).toHaveBeenCalledWith('blob:skill');
+    eligible = false;
+    fireEvent.click(draft);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Download SKILL.md' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('This routine has changed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Draft skill' })).toBeNull();
+    expect(calls.filter((call) => call.url.endsWith('/queue'))).toHaveLength(3);
+    expect(calls.every((call) => call.method === 'GET')).toBe(true);
+  } finally {
+    URL.createObjectURL = original.create;
+    URL.revokeObjectURL = original.revoke;
+    click.mockRestore();
+  }
+});
+
 const recalled = () =>
   reply({
     success: true,
