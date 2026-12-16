@@ -1,0 +1,47 @@
+{
+  "revision": "ff9ae4733866d5f6bbfa12227bf91775fb76c1ce",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Traced default source registration, source confinement, the published Project Board and starter, and install consent. In isolated macOS Station, reviewed and canceled, installed via Discover from the Git tag and separately from the staged catalog with npm offline. Verified filtering, source toggle, removal and original Board recovery. Chromium responsive checks cover emulated touch only.","inputs":["docs/guides/plugins.md","examples/registry/kontour.json","examples/registry/optional-packages.json","src-server/providers/registries/__tests__/register-manifest-registry.test.ts","src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Compared the six entries with the published catalog. Verified the release against the embedded Sigstore root and signer pin, compared all five files to the local build and installed the staged package with npm offline. The selection is packaging metadata only. Default examples and the fuller catalog retain their existing roles.","inputs":["examples/registry/README.md","examples/registry/kontour.json","examples/registry/optional-packages.json","scripts/lib/optional-plugin-packages.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Traced the desktop and portable staging callers and fresh archive probe. The selected release includes Project Board and the engineering collection is a Git listing. Verified the staging function against signed public release bytes locally. Hosted packaging and platform qualification remain separate.","inputs":["docs/guides/native-releases.md","scripts/lib/portable-server-archive.mjs","scripts/smoke-portable-server-archive.mjs","scripts/stage-desktop-server-runtime.mjs","scripts/lib/optional-plugin-packages.mjs","examples/registry/optional-packages.json"]},
+
+    {"path":"README.md","note":"Checked plugin guide links in the overview, extensibility audit, integration and getting started paths. The optional SDK layout and catalog instructions preserve existing installation, host approval, operational source and safe mode contracts.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked plugin guide links in the overview, extensibility audit, integration and getting started paths. The optional SDK layout and catalog instructions preserve existing installation, host approval, operational source and safe mode contracts.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked plugin guide links in the overview, extensibility audit, integration and getting started paths. The optional SDK layout and catalog instructions preserve existing installation, host approval, operational source and safe mode contracts.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked plugin guide links in the overview, extensibility audit, integration and getting started paths. The optional SDK layout and catalog instructions preserve existing installation, host approval, operational source and safe mode contracts.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Reviewed the new staging call after the local catalog copy. It adds a verified, inactive package to the archive. Existing release identity, platform targets, CLI bootstrap and telemetry companion assembly are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the new staging call after the local catalog copy. It adds a verified, inactive package to the archive. Existing release identity, platform targets, CLI bootstrap and telemetry companion assembly are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the new staging call after the local catalog copy. It adds a verified, inactive package to the archive. Existing release identity, platform targets, CLI bootstrap and telemetry companion assembly are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the new staging call after the local catalog copy. It adds a verified, inactive package to the archive. Existing release identity, platform targets, CLI bootstrap and telemetry companion assembly are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the new staging call after the local catalog copy. It adds a verified, inactive package to the archive. Existing release identity, platform targets, CLI bootstrap and telemetry companion assembly are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the new staging call after the local catalog copy. It adds a verified, inactive package to the archive. Existing release identity, platform targets, CLI bootstrap and telemetry companion assembly are unchanged.","inputs":["scripts/lib/portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The desktop runtime stages optional packages before the server bundle. Existing Node staging, Windows handling and Nightly promotion rules are unchanged.","inputs":["scripts/stage-desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"The desktop runtime stages optional packages before the server bundle. Existing Node staging, Windows handling and Nightly promotion rules are unchanged.","inputs":["scripts/stage-desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The fresh archive probe checks the local package and remote listings. It still uses an isolated server, platform launcher and unchanged Nightly job.","inputs":["scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"The fresh archive probe checks the local package and remote listings. It still uses an isolated server, platform launcher and unchanged Nightly job.","inputs":["scripts/smoke-portable-server-archive.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Verified portable selection includes the new staging module and examples already cover its metadata. Release rings, workflow ownership and event rules stay unchanged.","inputs":["scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/releasing.md","note":"Verified portable selection includes the new staging module and examples already cover its metadata. Release rings, workflow ownership and event rules stay unchanged.","inputs":["scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/testing.md","note":"The existing workflow coverage test now requires the optional package selection file. Its new assertion preserves the documented delivery selector.","inputs":["scripts/__tests__/portable-server-archive.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Added staging tests for local files, unexpected permissions, path, proof, signer and digest failures. Existing desktop runtime startup, resource and native dependency coverage remains unchanged.","inputs":["scripts/__tests__/server-build-portability.test.ts"]}
+  ]
+}
