@@ -240,6 +240,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/runtime/routes/__tests__/runtime-routes-task-review-engine.test.ts',
   // Small loopback responses exercise dependency stream ownership in naturally exiting children.
   'scripts/__tests__/dependency-http-availability.process.test.ts',
+  // Two real Station children (target and source) exchange room setup, copy,
+  // a timed listener outage and move over one loopback port.
+  'scripts/__tests__/room-copy-live.process.test.ts',
   'src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts',
   // Fresh Node children import VoltAgent and record which modules load.
   'src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts',
