@@ -1,0 +1,7 @@
+{
+  "revision": "003f14de04d6bd9fce8af5106b8255b592c1f56e",
+
+  "notes": [
+    {"path":"docs/guides/release-rings.md","note":"Verified the local focused command names all six files in the ordinary full qualification shards. All six passed alongside the hosted workflow contract. Packaged host, controlled receiver and provider expiry checks remain separate.","inputs":["docs/guides/release-rings.md"]}
+  ]
+}

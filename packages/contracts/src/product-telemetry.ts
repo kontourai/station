@@ -83,6 +83,7 @@ export function telemetrySendingForbidden(
 
 /** A publisher's effective resolution alongside its separately saved choice. */
 export interface TelemetryPublisherStatus extends TelemetryTierResolution {
+  installationManagement?: 'available' | 'active' | 'paused';
   userChoice?: TelemetryTier;
   confirmationTier?: TelemetryTier;
   /**
@@ -1007,3 +1008,5 @@ export interface ProductTelemetryIncidentLinkReceipt {
   id: string;
   state: 'active' | 'deleted';
 }
+
+export * from './installation-analytics.js';

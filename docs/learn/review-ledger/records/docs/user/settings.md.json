@@ -238,7 +238,11 @@
 
     "config/feature-previews/task-inbox-actions.json",
 
-    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts",
+
+    "src-ui/src/views/settings/InstallationAnalytics.tsx",
+
+    "config/feature-previews/installation-analytics.json"
   ],
 
   "checks": [
