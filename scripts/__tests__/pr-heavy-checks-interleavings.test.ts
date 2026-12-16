@@ -89,7 +89,10 @@ function world(mode: string | undefined) {
       // ci.yml: admission runs first in every same-repository source run.
       job('PR source admission', 'success'),
       job('fast-checks plan', done ? 'success' : null),
-      job('fast-checks statics', done ? 'success' : null),
+      job(
+        'fast-checks statics',
+        run.kind === 'cheap' ? 'skipped' : done ? 'success' : null,
+      ),
       job('Fork pull-request smoke', 'skipped'),
       job(
         'fast-checks',

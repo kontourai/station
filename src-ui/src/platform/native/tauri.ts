@@ -1,3 +1,4 @@
+import commands from './nativeCommandContract.json';
 import { readNativeCommandError } from './nativeCommandError';
 import { validateNativeShareText } from './share';
 import { parseNativeImageList } from './share-image';
@@ -781,7 +782,7 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
   > {
     try {
       const report = parseCapabilityReport(
-        await this.bridge.invoke<unknown>('native_capability_report'),
+        await this.bridge.invoke<unknown>(commands.capabilities.name),
       );
       if (!report) {
         this.invalidateCapabilityReport();
@@ -1192,7 +1193,9 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
 
   async openExternalLink(url: string): Promise<boolean> {
     try {
-      await this.bridge.invoke<unknown>('open_external_link', { url });
+      await this.bridge.invoke<unknown>(commands.externalLink.name, {
+        [commands.externalLink.keys[0]]: url,
+      });
       return true;
     } catch {
       return false;

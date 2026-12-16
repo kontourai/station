@@ -142,6 +142,8 @@
 
     "src-ui/src/views/station/__tests__/StationDevices.test.tsx",
 
+    "src-server/services/projects/task-room-shared-admission.ts",
+
     "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
 
     "patches/better-auth-1.7.15.patch",

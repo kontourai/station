@@ -182,7 +182,13 @@
 
     "src-ui/src/platform/native/stationProfileStorage.ts",
 
-    "src-desktop/src/windows_path_trust.rs"
+    "src-desktop/src/windows_path_trust.rs",
+
+    "src-desktop/src/ipc_contract.rs",
+
+    "src-ui/src/platform/native/nativeCommandContract.json",
+
+    "tests/tauri-shell/native-shell-previews.e2e.ts"
   ],
 
   "checks": [

@@ -1,0 +1,15 @@
+{
+  "revision": "b8e68c50103b7e44eb7f4b9469cc3ff0fe8d8d29",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Reviewed capture, recovery and the deployment access documentation. Removing an unused inferred type leaves the strict schema, original session and paired Device checks, admission and lifetime unchanged.","inputs":["src-server/services/identity/shared-task-standing.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the two mutually exclusive recovery choices against the guest acceptance path. Waiting requests allow withdrawal. Unconfirmed submissions allow same-key retry only after status loads. The labelled answer skeleton carries the same wait without implying completion.","inputs":["src-ui/src/views/account/GuestTaskAgent.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the preview, configuration guide, Agent identity and default selection, efficiency guidance and guest acceptance criteria with both empty states. Connect Ollama and Set up a local model keep the existing Connections link, reload action and approval checks. No additional Agent or compute authority is granted.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the preview, configuration guide, Agent identity and default selection, efficiency guidance and guest acceptance criteria with both empty states. Connect Ollama and Set up a local model keep the existing Connections link, reload action and approval checks. No additional Agent or compute authority is granted.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the preview, configuration guide, Agent identity and default selection, efficiency guidance and guest acceptance criteria with both empty states. Connect Ollama and Set up a local model keep the existing Connections link, reload action and approval checks. No additional Agent or compute authority is granted.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]}
+  ]
+}

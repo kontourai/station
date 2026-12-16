@@ -88,7 +88,31 @@
 
     "src-ui/src/components/room/RoomComposer.tsx",
 
-    "src-ui/src/workspace-panes/TaskRoomBriefPreview.tsx"
+    "src-ui/src/workspace-panes/TaskRoomBriefPreview.tsx",
+
+    "src-server/services/projects/task-room-shared-reservation.ts",
+
+    "src-server/services/projects/__tests__/task-room-shared-reservation.test.ts",
+
+    "src-server/services/projects/task-room-shared-placement.ts",
+
+    "src-server/services/projects/__tests__/task-room-shared-placement.test.ts",
+
+    "src-server/services/projects/task-room-shared-host.ts",
+
+    "src-server/services/projects/task-room-shared-admission.ts",
+
+    "src-server/services/projects/task-room-shared-service.ts",
+
+    "src-server/services/projects/task-room-shared-inbox.ts",
+
+    "src-server/runtime/frameworks/shared-ollama.ts",
+
+    "src-server/services/orchestration/shared-compute-generations.ts",
+
+    "src-server/services/orchestration/shared-task-room-turn.ts",
+
+    "src-ui/src/views/account/GuestPendingRequests.tsx"
   ],
 
   "checks": [
