@@ -115,6 +115,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 
 import { SessionDetailAttention } from '../components/session-detail/SessionDetailAttention';
@@ -379,6 +380,30 @@ function questionCard(): HTMLElement {
 }
 
 describe('Notifications inbox: a paired-Station input question (bound answers)', () => {
+  test('switching inbox views asks before discarding a paired answer', () => {
+    snoozePreviews.push({ id: 'notification-inbox', enabled: true });
+    try {
+      attention = { items: [peerQuestion()], pendingCount: 1 };
+      renderPage();
+      const answer = screen.getByLabelText('Answer on the paired Station');
+      fireEvent.change(answer, { target: { value: 'Use staging' } });
+      const activity = screen.getByRole('tab', { name: 'Activity' });
+      fireEvent.click(activity);
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(
+        screen.getByLabelText('Answer on the paired Station'),
+      ).toHaveProperty('value', 'Use staging');
+      fireEvent.click(activity);
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(
+        screen.queryByLabelText('Answer on the paired Station'),
+      ).toBeNull();
+      expect(continueTask).not.toHaveBeenCalled();
+    } finally {
+      snoozePreviews.length = 0;
+    }
+  });
+
   test('the answer posts to continue bound to exactly that request', async () => {
     attention = { items: [peerQuestion()], pendingCount: 1 };
     renderPage();
