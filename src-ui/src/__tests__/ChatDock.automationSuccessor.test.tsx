@@ -352,8 +352,11 @@ async function renderAfterHoldRead(): Promise<AreaProps> {
 }
 
 const PREVIEW_STATES = [
-  ['on', ['github-automation-new-items', 'continue-in-project']],
-  ['off', ['continue-in-project']],
+  [
+    'on',
+    ['github-automation-new-items', 'continue-in-project', 'standing-agents'],
+  ],
+  ['off', ['continue-in-project', 'standing-agents']],
 ] as const;
 
 describe('a chat of a Task an automation started', () => {
@@ -378,6 +381,7 @@ describe('a chat of a Task an automation started', () => {
       const labels = await moreMenuLabels();
       expect(labels).toContain(`New Task from this${REASON}`);
       expect(labels).toContain(`Save to Project…${REASON}`);
+      expect(labels).toContain(`Put in Orbit…${REASON}`);
       // The chip beside the title says why.
       expect(
         (await screen.findByTestId('automation-chat-chip')).getAttribute(
@@ -404,6 +408,7 @@ describe('a chat of a Task an automation started', () => {
       expect(labels.some((label) => label.includes('Save to Project'))).toBe(
         true,
       );
+      expect(labels).not.toContain(`Put in Orbit…${REASON}`);
       expect(screen.queryByTestId('automation-chat-chip')).toBeNull();
     },
   );

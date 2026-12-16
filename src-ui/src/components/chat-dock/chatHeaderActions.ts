@@ -22,7 +22,24 @@ export function canPutInOrbit(chat: {
 }
 
 /** Shared by the dock, its phone sheet and the Chat workspace menu. */
-export function orbitChatCommands(onSelect?: () => void): DockMoreAction[] {
+export function orbitChatCommands(
+  onSelect?: () => void,
+  /**
+   * #5869: a held chat (one an automation rule started) keeps its messages,
+   * so the row is listed disabled with this reason.
+   */
+  heldReason?: string,
+): DockMoreAction[] {
+  if (heldReason)
+    return [
+      {
+        key: 'put-in-orbit',
+        label: 'Put in Orbit…',
+        disabled: true,
+        disabledReason: heldReason,
+        onSelect: () => {},
+      },
+    ];
   return onSelect
     ? [{ key: 'put-in-orbit', label: 'Put in Orbit…', onSelect }]
     : [];
