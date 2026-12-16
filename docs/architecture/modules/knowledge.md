@@ -72,6 +72,15 @@ The folder adapter checks the selected directory identity at registration
 and each read. It projects ordinary text files into read-only records.
 [Scoped recall](../../../src-server/services/knowledge/local-recall.ts) can
 search them without sending their contents to a vector or graph index.
+The [search route](../../../src-server/routes/knowledge/knowledge-index-routes.ts)
+validates each root and registration pair before retrieval. The
+[ranker](../../../src-server/services/knowledge/recall-ranking.ts) limits link
+signals to matching records in the same registration. For eligible queries it
+combines local and indexed ranks by root and record ID. Folder reads use up to
+eight handles per batch, reserving bytes in scan order.
+[CLI snapshots](../../../packages/cli/src/commands/knowledge-snapshot.ts)
+produce ordinary local text. The registry has no remote credentials or
+upstream permission signal for those files.
 Settings keeps private memory and conversation history separate. The Settings catalog calls this row `personal`; it uses the
 operator-owned root registry through the Knowledge API. Root removal clears
 the cached adapter. File storage registers newly allocated root IDs
@@ -105,6 +114,12 @@ can propose a memory or correction through the memory route.
 also handles explicit single-line requests from fresh foreground Normal
 chats. It verifies the recorded owner and direct chat again after provider
 acceptance, then checks the pending proposal before returning a receipt.
+[Intent recognition](../../../src-server/knowledge-store/chat-memory-intent.ts)
+handles a bounded set of personal statements. [Draft resolution](../../../src-server/knowledge-store/memory-draft.ts)
+checks a correction against one current personal fact under the decision lock.
+A repeated approved routine is tied to its review decision. The
+[skill editor](../../../src-ui/src/views/settings/MemorySkillDraft.tsx)
+checks eligibility again before exporting the local file.
 [`ChatMemoryPolicy`](../../../src-server/knowledge-store/chat-memory-policy.ts)
 binds settings to owner and conversation across engine changes. A restricted
 first send saves its choice before dispatch. Attributed proposals require
@@ -198,8 +213,9 @@ identity-scoped search admits only that generation, and a table from before gene
 is reported as unknown and replaced on its next write. The search route checks root
 access, re-reads each record, returns an excerpt only while the record's current body
 still contains it, refills withheld hits from further down the ranking (up to 1,000), and
-reports readable stale roots and withheld records beside the results. It does not check
-lifecycle state, so a retired record with an unchanged body is still returned.
+reports readable stale roots and withheld records beside the results.
+Scoped recall excludes retired and expired records. With the preview off, an
+unchanged retired record can still appear in indexed results.
 
 **Follow the code.** [Index
 implementation](../../../src-server/knowledge-index/sqlite-vec-index-provider.ts), [HTTP

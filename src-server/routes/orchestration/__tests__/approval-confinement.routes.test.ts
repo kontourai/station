@@ -947,6 +947,115 @@ describe('#2493: who may start a session unconfined', () => {
     ).toHaveLength(1);
   });
 
+  async function learningFixture() {
+    const f = await memoryFixture();
+    let nextTurn = 0;
+    const send = async (message: string) => {
+      const reply = await f.request(f.headers, '/api/orchestration/chat', {
+        clientTurnId: `learning-${++nextTurn}`,
+        message,
+        target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+      });
+      expect(reply.status, reply.text).toBe(200);
+      return reply.body.data.privateMemory;
+    };
+    const root = async () => (await f.manager.findRoot(f.owner, () => {}))!;
+    const queue = async () =>
+      (await f.review.queue(f.owner, await root(), () => {})).items;
+    const decide = async (outcome: 'accept' | 'reject') => {
+      const pending = (await queue()).filter(
+        (item) => item.status === 'pending',
+      );
+      expect(pending).toHaveLength(1);
+      await f.review.decide(
+        f.owner,
+        await root(),
+        () => {},
+        pending[0]!.itemId,
+        { outcome },
+        'human',
+      );
+    };
+    return {
+      send,
+      queue,
+      decide,
+      brief: async () =>
+        (await f.review.brief(f.owner, await root(), () => {})).text,
+    };
+  }
+
+  test('a chat correction must name a current personal fact and waits for review', async () => {
+    const f = await learningFixture();
+    const first = 'Please remember that my timezone is UTC. ';
+    expect(await f.send(first)).toBe('pending-review');
+    expect(await f.send('Actually, my timezone is CET.')).toBeUndefined();
+    expect(await f.queue()).toMatchObject([
+      {
+        proposed: {
+          property: 'timezone',
+          value: 'UTC',
+          source: { excerpt: first },
+        },
+      },
+    ]);
+    await f.decide('accept');
+    expect(await f.send('Actually, my timezone is utc.')).toBeUndefined();
+    expect(await f.send('Actually, my timezone is now CET.')).toBe(
+      'pending-review',
+    );
+    expect(await f.send('Update my timezone to EST')).toBeUndefined();
+    expect(
+      (await f.queue()).find((item) => item.status === 'pending'),
+    ).toMatchObject({
+      current: { value: 'UTC' },
+      proposed: { value: 'CET' },
+    });
+    expect(await f.brief()).toContain('UTC');
+    expect(await f.brief()).not.toContain('CET');
+    await f.decide('reject');
+    expect(await f.brief()).toContain('UTC');
+    expect(await f.send('Update my timezone to EST')).toBe('pending-review');
+    await f.decide('accept');
+    expect(await f.brief()).toContain('EST');
+    expect(await f.brief()).not.toContain('UTC');
+  });
+
+  test('only a repeat after owner confirmation offers a routine for skill review', async () => {
+    const f = await learningFixture();
+    expect(await f.send('Remember to run tests before committing.')).toBe(
+      'pending-review',
+    );
+    expect(
+      await f.send('From now on, run tests before committing'),
+    ).toBeUndefined();
+    await f.decide('accept');
+    const [routine] = await f.queue();
+    expect(routine?.proposed).toMatchObject({
+      property: 'Routine',
+      value: 'run tests before committing',
+    });
+    expect(routine?.canDraftSkill).toBeUndefined();
+    expect(
+      await f.send('From now on, run tests before committing'),
+    ).toBeUndefined();
+    expect(await f.queue()).toMatchObject([{ canDraftSkill: true }]);
+    for (const preference of ['short replies', 'metric units']) {
+      expect(await f.send(`Remember I prefer ${preference}`)).toBe(
+        'pending-review',
+      );
+      await f.decide('accept');
+      expect(
+        await f.send(`Remember that I prefer ${preference}.`),
+      ).toBeUndefined();
+      expect(await f.brief()).toContain(preference);
+    }
+    expect(await f.queue()).toHaveLength(3);
+    expect(
+      (await f.queue()).filter((entry) => entry.canDraftSkill),
+    ).toHaveLength(1);
+  });
+
   test('a replay cannot capture a turn from a read-only chat after returning to normal', async () => {
     const f = await memoryFixture();
     const { headers } = f;
@@ -984,6 +1093,29 @@ describe('#2493: who may start a session unconfined', () => {
     f.memory.enabled = true;
     for (const message of [
       'Please remember this',
+      'Remember that my password is red.',
+      'Remember that my API key is blue.',
+      'Remember my PIN is 1234.',
+      'Remember my OTP is 000000.',
+      'Remember my PIN_code is 1234',
+      'Remember my door code is 1234',
+      'Remember I prefer concise replies, but don’t put this in memory.',
+      'Remember I prefer concise answers only in this thread.',
+      'Remember to prioritize this task for the next hour.',
+      'Remember my sign-in code is 456789.',
+      'Remember: backup code = 456789',
+      'From now on, do not save anything about me.',
+      'Remember that my timezone is CET but only for today.',
+      'From now on, stop recording my messages.',
+      'Remember: language = French for this chat',
+      'Remember to use my token every time',
+      'Remember I prefer short replies for this chat',
+      'Remember to run tests. My name is Alice.',
+      'From now on, can you help?',
+      'Actually, my timezone is CET.',
+      'I prefer short replies.',
+      '> Remember I prefer short replies.',
+      'Remember to run tests\nthen commit.',
       `> ${body.message}`,
       `${body.message}\nmore text`,
       `Remember: token = ghp_${'a'.repeat(36)}`,

@@ -30,21 +30,21 @@ export default function WorkspaceSearchPalette({
   query,
   onQueryChange,
   onClose,
-  returnFocusTarget,
   onCommands,
   projectId: initialProject,
   initialFilter = 'All',
+  returnFocusTarget,
   find,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
   onClose: () => void;
-  returnFocusTarget?: HTMLElement | null;
   /** Return to the command palette; omitted where search was not opened from it. */
   onCommands?: () => void;
   /** The Project slug to scope Tasks and messages to. */
   projectId?: string;
   initialFilter?: FindFilter;
+  returnFocusTarget?: HTMLElement;
   find?: GlobalFindShell;
 }) {
   const [projectId, setProjectId] = useState(initialProject);
@@ -57,6 +57,11 @@ export default function WorkspaceSearchPalette({
       filter === 'Commands' ||
       query.trimStart().startsWith('>'));
   const scope = useHostRequestAuthorityScope();
+  const trimmed = query.trim();
+  // A single digit is a PR number only in scopes that include linked chats.
+  const singleRef = linkedSearch && /^[1-9]$/.test(trimmed);
+  const searchText = singleRef ? `#${trimmed}` : trimmed;
+  const searchesStation = !shellOnly && searchText.length >= 2;
   const [debounced, setDebounced] = useState('');
   const [active, setActive] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -73,9 +78,9 @@ export default function WorkspaceSearchPalette({
     setOpening(false);
   };
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(query.trim()), 200);
+    const timer = window.setTimeout(() => setDebounced(searchText), 200);
     return () => window.clearTimeout(timer);
-  }, [query]);
+  }, [searchText]);
   useEffect(() => {
     if (!scope?.isCurrent()) flight.current?.abort();
     return () => {
@@ -86,12 +91,10 @@ export default function WorkspaceSearchPalette({
     if (selected && (selected.scope !== scope || !selected.scope.isCurrent()))
       setSelected(null);
   }, [scope, selected]);
-  // Keep the two-character work-search minimum for Tasks and messages.
-  const singleRef = linkedSearch && /^[1-9]$/.test(debounced);
   const request = useMemo<UnifiedSearchRequest>(
     () => ({
       version: UNIFIED_SEARCH_V1,
-      query: singleRef ? `#${debounced}` : debounced,
+      query: debounced,
       filters: {
         kinds:
           filter === 'Tasks'
@@ -108,19 +111,12 @@ export default function WorkspaceSearchPalette({
     }),
     [debounced, projectId, filter, linkedSearch, singleRef],
   );
+  const settled = searchesStation && searchText === debounced;
   const search = useUnifiedSearchQuery(request, {
     requestScope: scope,
-    enabled:
-      !shellOnly &&
-      (!selected || !!find) &&
-      query.trim() === debounced &&
-      request.query.length >= 2,
+    enabled: settled && (!selected || !!find),
   });
-  const ready =
-    !shellOnly &&
-    scope?.isCurrent() &&
-    query.trim() === debounced &&
-    request.query.length >= 2;
+  const ready = settled && scope?.isCurrent();
   const rows = ready
     ? (search.data?.results ?? []).filter((row) => {
         if (row.kind !== 'session')
@@ -313,6 +309,8 @@ export default function WorkspaceSearchPalette({
           setNotice(null);
           setFilter(next);
         }}
+        pullRequestSearch={linkedSearch}
+        searchesStation={searchesStation}
         ready={!!ready}
         search={search}
         rows={rows}
@@ -325,17 +323,26 @@ export default function WorkspaceSearchPalette({
       />
     );
   if (inspector) return inspector;
+  const scopeLabel =
+    initialFilter === 'Tasks'
+      ? 'Search Tasks'
+      : initialFilter === 'Messages'
+        ? 'Search chat messages'
+        : undefined;
   return (
     <Dialog
-      title={projectId ? 'Search Project' : 'Search this Station'}
+      title={
+        projectId ? 'Search Project' : (scopeLabel ?? 'Search this Station')
+      }
       returnFocusTarget={returnFocusTarget}
+      panelClassName="workspace-search"
       initialFocusRef={inputRef}
       initialFocusPolicy="always"
       closeLabel="Close search"
       onClose={onClose}
       size="lg"
       subtitle={
-        initialFilter === 'Messages'
+        initialFilter !== 'All'
           ? undefined
           : linkedSearch
             ? 'Tasks, messages and linked pull requests'
@@ -357,15 +364,16 @@ export default function WorkspaceSearchPalette({
     >
       <input
         ref={inputRef}
+        className="global-find__field"
         type="text"
         aria-label={
           projectId
             ? "Search this Project's work"
-            : "Search this Station's work"
+            : (scopeLabel ?? "Search this Station's work")
         }
         placeholder={
-          initialFilter === 'Messages'
-            ? 'Search messages…'
+          scopeLabel
+            ? `${scopeLabel}…`
             : linkedSearch
               ? 'Search work or a pull request…'
               : 'Search tasks and messages…'
@@ -381,50 +389,59 @@ export default function WorkspaceSearchPalette({
         }
         onChange={(event) => changeQuery(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          if (isComposingKeyEvent(event)) return;
+          if (
+            rows.length &&
+            (event.key === 'ArrowDown' || event.key === 'ArrowUp')
+          ) {
             event.preventDefault();
-            setActive((value) =>
-              rows.length
-                ? (value + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
-                  rows.length
-                : 0,
-            );
+            const next =
+              (active + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) %
+              rows.length;
+            setActive(next);
+            document
+              .getElementById(`workspace-result-${next}`)
+              ?.scrollIntoView?.({ block: 'nearest' });
           }
-          if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
+          if (event.key === 'Enter') {
             event.preventDefault();
             const row = rows[Math.min(active, rows.length - 1)];
             if (row) void activate(row.openIntent);
           }
         }}
       />
+      {searchText.length === 1 && (
+        <p role="status">Enter at least 2 characters.</p>
+      )}
       {notice && <p role="status">{notice}</p>}
       {!scope?.isCurrent() ? (
         <ErrorState
           title="Search unavailable"
           description="Sign in to this Station to search its work."
         />
-      ) : search.isError ? (
+      ) : ready && (search.isError || search.data?.state === 'unavailable') ? (
         <ErrorState
           title="Search unavailable"
-          description="Couldn't search this Station. Update Station or reconnect, then try again."
+          action={<Button onClick={() => void search.refetch()}>Retry</Button>}
         />
-      ) : search.isFetching || opening ? (
+      ) : (ready && search.isFetching) || opening ? (
         <SkeletonBlock
           count={1}
           label={opening ? 'Opening result' : 'Searching this Station'}
         />
       ) : null}
       {ready &&
-        search.data?.sources.map((source) => (
-          <p role="status" key={source.providerId}>
-            {searchSourceLabel(source.providerId)}: {source.state}
-            {source.state === 'partial' ? ' (first results only)' : ''}
-          </p>
-        ))}
+        search.data?.sources
+          .filter((source) => !scopeLabel || source.state !== 'available')
+          .map((source) => (
+            <p role="status" key={source.providerId}>
+              {searchSourceLabel(source.providerId)}: {source.state}
+              {source.state === 'partial' ? ' (first results only)' : ''}
+            </p>
+          ))}
       {ready &&
         !search.isFetching &&
         rows.length === 0 &&
-        query.trim().length >= 2 &&
         !search.isError &&
         search.data?.state === 'complete' && (
           <Empty
@@ -438,12 +455,14 @@ export default function WorkspaceSearchPalette({
         )}
       <div
         id="workspace-search-results"
+        className="command-palette__results global-find__results"
         role="listbox"
         aria-label="Workspace search results"
       >
         {rows.map((row, index) => (
           <Button
-            variant="secondary"
+            variant="ghost"
+            className="command-palette__option"
             tabIndex={-1}
             role="option"
             aria-selected={index === Math.min(active, rows.length - 1)}
@@ -452,12 +471,29 @@ export default function WorkspaceSearchPalette({
             disabled={opening}
             onClick={() => void activate(row.openIntent)}
           >
-            {row.title} · {searchSourceLabel(row.providerId)}
-            {row.scope?.projectId ? ` · Project ${row.scope.projectId}` : ''}
-            {row.snippet && <span>{row.snippet}</span>}
-            {row.currentness.state !== 'current' && (
-              <span>{row.currentness.state}</span>
-            )}
+            <span className="command-palette__option-label">
+              <strong>{row.title}</strong>
+              {!scopeLabel && (
+                <small className="global-find__context">
+                  {searchSourceLabel(row.providerId)}
+                </small>
+              )}
+              {row.scope?.projectId && (
+                <small className="global-find__context">
+                  Project {row.scope.projectId}
+                </small>
+              )}
+              {row.currentness.state !== 'current' && (
+                <small className="global-find__context">
+                  {row.currentness.state}
+                </small>
+              )}
+              {row.snippet && (
+                <span className="command-palette__option-detail">
+                  {row.snippet}
+                </span>
+              )}
+            </span>
           </Button>
         ))}
       </div>

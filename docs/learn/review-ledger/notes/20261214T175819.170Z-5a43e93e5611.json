@@ -1,0 +1,103 @@
+{
+  "revision": "d63e7c56d52a6c5e65fe200c2b86cf379aa039f1",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the quickstart and CLI link. Snapshot is optional and does not change installation, authentication or startup.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Live reads and rank fusion preserve canonical records and revalidate indexed excerpts. An imported file does not create another authority.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"The additional help line documents knowledge snapshots only. Skill commands, previews and examples are unchanged.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked CLI dispatch, search scope validation, draft handoff and Settings. They still use existing command, route, SDK and provider boundaries.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/orchestration/orchestration.ts","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced snapshot readers, private capture and search through knowledge owners. Workspace targets use the existing search resolver.","inputs":["docs/architecture/module-map.md","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/search/WorkspaceSearchPalette.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The accepted-turn hook recognizes additional requests. Composer controls and dispatch still own sending. Visual replies load only for their transcript blocks.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The snapshot command does not change the triage grammar, destinations or examples.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Distinguished the dated index-only design from current optional direct and hybrid reads. Store authority, migration and indexing requirements are intact.","inputs":["docs/design/knowledge-foundation.md","packages/cli/src/commands/knowledge.ts","packages/contracts/src/knowledge-store.ts","packages/sdk/src/client/knowledge.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked SDK callers. Optional registration lists extend index search without changing the shared recall component, its adapter or cache lifecycle.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The API updates cover knowledge search and memory receipts only. Terminal transport and lifecycle are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"New catalog and review fields keep the existing meanings of knowledge store, agent and project.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/guides/agent-configuration.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"The additional help line documents knowledge snapshots only. Skill commands, previews and examples are unchanged.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified Knowledge offers file search, Tasks and Chat messages under the preview. Account credentials and connection repair stay separate.","inputs":["docs/guides/connections.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked published entry points and clients. The snapshot operation is local, registration pins are optional, and existing transport and permission requirements remain.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The workspace picker reuses existing search navigation and preserves the global shortcut and result keyboard controls.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Traced picker defaults, selection changes, fallback reports, folder checks, local snapshot limits, chat intent, approved corrections and reviewed skill downloads. The retrieval benchmark measures synthetic excerpts only.","inputs":["docs/guides/knowledge.md","packages/contracts/src/knowledge-store.ts","packages/sdk/src/client/knowledge.ts","src-server/knowledge-store/memory-review.ts","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/services/knowledge/local-recall.ts","src-ui/src/__tests__/KnowledgeStoreSection.test.tsx","src-ui/src/__tests__/memory-sources.browser.test.tsx","src-ui/src/components/KnowledgeSourceSearch.tsx","src-ui/src/views/KnowledgeSearchPanel.tsx","src-ui/src/views/settings/KnowledgeStoreSection.tsx","tests/knowledge-onboarding-smoke.spec.ts","src-server/knowledge-store/chat-memory-intent.ts","src-server/knowledge-store/memory-draft.ts","src-server/services/knowledge/recall-ranking.ts","src-ui/src/views/settings/MemorySkillDraft.tsx","src-ui/src/views/settings/KnowledgeSnapshot.tsx","src-ui/src/components/chat/ContextInjectionDisclosure.tsx","packages/cli/src/commands/knowledge-snapshot.ts","packages/cli/src/commands/knowledge-source-readers.ts","scripts/knowledge-retrieval-bench.ts","scripts/knowledge-retrieval-kiro.py","tests/chat-multi-turn-context.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Knowledge search choices do not alter Station linking, account authority or machine roles.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Verified the snapshot catalog and optional search registration arrays leave graph endpoints, adapters and existing index evidence unchanged.","inputs":["docs/guides/repository-knowledge-graph.md","packages/contracts/src/knowledge-store.ts","packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The new search options are outside the repository graph walkthrough and do not change its setup or captures.","inputs":["docs/learn/walkthroughs.md","packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked ordered registration pairs, limits, index-only and hybrid outcomes, explicit empty selections, accepted direct-chat turns and queue eligibility against handlers.","inputs":["docs/reference/api.md","packages/cli/src/commands/surfaces.ts","src-server/routes/orchestration/orchestration.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/knowledge-store/chat-memory-intent.ts","src-server/knowledge-store/memory-review.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Matched snapshot usage, reference and output arguments against help, dispatch, preview gate and local readers. No implicit registration or sync.","inputs":["docs/reference/cli.md","packages/cli/src/commands/surfaces.ts","packages/cli/src/help.ts","packages/cli/src/commands/knowledge-snapshot.ts","packages/cli/src/commands/knowledge-source-readers.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/reference/config.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the knowledge-store catalog and optional canDraftSkill flag in the exported contract modules. Receipt semantics still require a pending proposal.","inputs":["docs/reference/contracts.md","packages/contracts/src/knowledge-store.ts","src-server/routes/orchestration/orchestration.ts","packages/contracts/src/knowledge-memory.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Matched array registration options and fallback fields to the typed query client and server. Workspace search still resolves targets separately.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/knowledge.ts","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/search/WorkspaceSearchPalette.tsx","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked regenerated content against the knowledge guide and references. The documentation tool interface is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["docs/user/workspace-checkpoints.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The library still reads its selected root via existing APIs. Settings adds a snapshot helper without changing registration or library permissions.","inputs":["examples/knowledge-library/README.md","packages/sdk/src/client/knowledge.ts","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the example Ask request against the unpinned route with and without a model and clarified how the preview changes that path.","inputs":["examples/meeting-notes/README.md","packages/sdk/src/client/knowledge.ts","src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Verified help and reference describe the new knowledge action. CLI installation, global options and authentication flow stay the same.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/help.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Catalog and queue fields stay in the existing plain contract subpaths. Package ownership and export guidance are unchanged.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the accepted direct-chat path. Only candidate selection moved to the private memory parser. Dispatch, session authority, event transport and runtime behavior cited here are unchanged.","inputs":["packages/monument/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked typed optional fields in the existing client. No new transport, barrel or generated client workflow is required.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The optional search options affect file retrieval. The repository graph capture uses unchanged graph reads and presentation.","inputs":["docs/learn/media/repository-knowledge.png","packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The optional search options affect file retrieval. The repository graph capture uses unchanged graph reads and presentation.","inputs":["docs/learn/media/repository-knowledge-narrow.png","packages/sdk/src/client/knowledge.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"The transcript lazily loads the same published page component. Frame authority, action validation and markup handling are unchanged.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

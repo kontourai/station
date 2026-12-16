@@ -116,6 +116,10 @@ export function memoryClaimView(
 
 export function memoryReviewQueue(
   snapshot: MemoryReviewProjection,
+  skills?: {
+    repeated: Readonly<Record<string, string>>;
+    current: ReadonlySet<string>;
+  },
 ): MemoryQueue {
   const byId = new Map(snapshot.claims.map((entry) => [entry.claim.id, entry]));
   const items: MemoryQueueItem[] = [];
@@ -198,6 +202,12 @@ export function memoryReviewQueue(
             reviewedAt: standing.spec.reviewedAt ?? '',
           }
         : null,
+      ...(standing &&
+      skills &&
+      skills.repeated[entry.itemName] === standing.metadata.name &&
+      skills.current.has(entry.claim.id)
+        ? { canDraftSkill: true as const }
+        : {}),
       annotations,
     });
   }
