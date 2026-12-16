@@ -569,7 +569,7 @@ test('automatic speech reads only a reply completed in the same host chat', () =
   const chat = (
     route: 'host' | 'direct' | 'relay',
     sending: boolean,
-    text: string,
+    text?: string,
     id = 'same-tab',
   ) => (
     <QueryClientProvider client={client}>
@@ -581,23 +581,46 @@ test('automatic speech reads only a reply completed in the same host chat', () =
             status: sending ? 'sending' : 'idle',
             orchestrationTurnOpen: sending,
             messages: [
-              { id: 'answer', role: 'assistant', content: text, timestamp: 1 },
+              {
+                id: 'prior',
+                role: 'assistant',
+                content: 'Previous answer',
+                timestamp: 0,
+              },
+              {
+                id: 'request',
+                role: 'user',
+                content: 'Next question',
+                timestamp: 1,
+              },
+              ...(text
+                ? [
+                    {
+                      id: 'answer',
+                      role: 'assistant' as const,
+                      content: text,
+                      timestamp: 2,
+                    },
+                  ]
+                : []),
             ],
           }}
         />
       </PreviewProvider>
     </QueryClientProvider>
   );
-  const view = render(chat('host', true, 'Local reply'));
+  const view = render(chat('host', true));
   view.rerender(chat('host', false, 'Local reply'));
   expect(speak).toHaveBeenCalledExactlyOnceWith('Local reply');
   speak.mockClear();
-  view.rerender(chat('host', true, 'Still sending'));
+  view.rerender(chat('host', true));
+  view.rerender(chat('host', false));
+  view.rerender(chat('host', true));
   view.rerender(chat('host', false, 'Another chat', 'other-tab'));
   for (const route of ['direct', 'relay'] as const) {
-    view.rerender(chat(route, true, 'Peer reply'));
+    view.rerender(chat(route, true));
     view.rerender(chat(route, false, 'Peer reply'));
-    view.rerender(chat(route, true, 'Next turn'));
+    view.rerender(chat(route, true));
     view.rerender(chat('host', false, 'Earlier reply'));
   }
   expect(speak).not.toHaveBeenCalled();

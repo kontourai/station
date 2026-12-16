@@ -1478,10 +1478,16 @@ function LiveConversationBody({
       mentionRequestScope?.isCurrent() === false
     )
       return;
+    // A stopped or refused send must not replay the preceding answer.
     const lastMsg = [...activeSession.messages]
       .reverse()
-      .find((m) => m.role === 'assistant');
-    if (!lastMsg) return;
+      .find((m) => m.role !== 'system' || m.sendFailure);
+    if (
+      lastMsg?.role !== 'assistant' ||
+      lastMsg.ephemeral ||
+      lastMsg.answerEligible === false
+    )
+      return;
     const text =
       lastMsg.contentParts
         ?.filter((p) => p.type === 'text')
