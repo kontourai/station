@@ -6,12 +6,30 @@ Every engine keeps its own behavior and tool loop. Station supplies the
 Project context, records the activity, and connects the workflows you
 configure.
 
+## Running on your computer
+
+You can use Station on one computer without enabling remote access. Your
+choice of model still matters. A hosted model sends requests to its provider.
+For offline work, install a local engine and model first and choose tools
+that work offline.
+
+Today, isolation varies by engine, operating system and approval mode.
+An approval prompt alone cannot prevent an agent running as you from
+reading files you can read, including Station credentials.
+
+The planned local setup requires operating system isolation by default,
+even if you use Station only while the app is open. An agent may need
+permission to use files outside your project. If isolation is unavailable,
+you’ll be able to choose a supported engine or explicitly trust the agent
+to run with your access. Only do this for software you trust with your
+account. This protection is still being developed.
+
 ## Built-in engines
 
 Station recognizes these engines by name. Open **Customize → Engines** to see
-which ones it found on this computer, and choose **Add engine** for the rest,
-each with its install command. Finding an engine never starts it or signs you
-in.
+which ones it found on this computer. Choose **Add engine** for setup
+options. When an install command is available for your platform, review it
+before running it. Finding an engine does not sign you in.
 
 | Engine | Runs through | Where it comes from |
 | --- | --- | --- |

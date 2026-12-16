@@ -78,6 +78,7 @@ interface HomeTransferRoomBindingService {
   resolveTransferOwners(
     principal: RuntimeAuthenticatedRequestPrincipal,
     operationId: string,
+    purpose?: 'activation',
   ): Promise<HomeTransferOwnerResolutionResult>;
 }
 
@@ -638,7 +639,7 @@ export function createHomeTransferRoomBindingService(
       }
     },
 
-    async resolveTransferOwners(rawPrincipal, rawOperationId) {
+    async resolveTransferOwners(rawPrincipal, rawOperationId, purpose) {
       const principal = Object.freeze(structuredClone(rawPrincipal));
       const operationId = rawOperationId;
       if (!identifier(operationId)) return { kind: 'conflict' };
@@ -684,7 +685,9 @@ export function createHomeTransferRoomBindingService(
         if (exact.kind !== 'stored') return exact;
         if (JSON.stringify(exact.value) !== JSON.stringify(transfer))
           return { kind: 'conflict' };
-        if (transfer.phase === 'committed') {
+        if (purpose === 'activation' && transfer.phase !== 'committed')
+          return { kind: 'conflict' };
+        if (transfer.phase === 'committed' && !purpose) {
           if (!participantsCurrent()) return { kind: 'denied' };
           return Object.freeze({
             kind: 'committed-operation' as const,

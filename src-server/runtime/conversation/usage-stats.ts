@@ -62,17 +62,6 @@ function getUsageOutputTokens(usage: UsageLike): number | undefined {
   return usage.completionTokens ?? usage.outputTokens;
 }
 
-export function getUsageTotalTokens(usage: UsageLike): number | undefined {
-  const inputTokens = getUsageInputTokens(usage);
-  const outputTokens = getUsageOutputTokens(usage);
-  return (
-    usage.totalTokens ??
-    (inputTokens !== undefined || outputTokens !== undefined
-      ? (inputTokens ?? 0) + (outputTokens ?? 0)
-      : undefined)
-  );
-}
-
 function estimateMessageTextTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }

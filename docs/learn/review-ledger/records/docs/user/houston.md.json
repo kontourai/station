@@ -1,0 +1,39 @@
+{
+  "path": "docs/user/houston.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Coordinator designation, tool delivery, wake budgets, recovery, working picture and preview withdrawal.",
+
+  "limits": "No live engine or phone was used. Timers and delivery failures were exercised in local fixtures.",
+
+  "sources": [
+    "src-ui/src/components/home/HomeCoordinatorCard.tsx",
+
+    "src-ui/src/lib/productNames.ts",
+
+    "src-server/routes/orchestration/coordinator.ts",
+
+    "src-server/services/orchestration/coordinator-session.ts",
+
+    "src-ui/src/__tests__/Coordinator.test.tsx",
+
+    "src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts",
+
+    "packages/contracts/src/coordinator.ts",
+
+    "src-server/routes/orchestration/__tests__/coordinator.routes.test.ts",
+
+    "src-server/services/orchestration/__tests__/coordinator-session.test.ts",
+
+    "src-server/services/orchestration/__tests__/coordinator-tools-successor.test.ts"
+  ],
+
+  "checks": [
+    "Traced the preview and off-state withdrawal route. Ran the coordinator UI, routes and wake-dispatch suites.",
+
+    "Checked the wake constants, persisted retry and picture state, deletion and preview-off handling. Ran coordinator UI, routes, wake dispatch, session and tool successor suites. The off state withdraws coordinator behavior only."
+  ]
+}

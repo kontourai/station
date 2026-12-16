@@ -1,0 +1,31 @@
+{
+  "revision": "78b10c481b4888dfaf609916ab64dd7d2d75299e",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the pre-push invocation and worktree probe. Veritas still owns the same standards, evidence requirements and hosted readiness.","inputs":[".veritas/README.md",".githooks/pre-push","scripts/__tests__/prepush-typecheck.test.ts"]},
+
+    {"path":"AGENTS.md","note":"The hook retains its checks and exit rules. gate:for still explains each scope before an edit and now shows possible Home imports.","inputs":["AGENTS.md",".githooks/pre-push","scripts/gate-for.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"CI health now reports repeat-entry timing and observed first failures. The verification and promotion owners are unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Verified gate:for still composes the Veritas plan and the existing selectors without executing the evidence checks.","inputs":["docs/guides/code-hygiene.md","scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked all three scoped commands against the hook table. Their names, order, findings and refusal policy still match after moving slot admission inside each command.","inputs":["docs/guides/code-quality.md",".githooks/pre-push","docs/guides/testing.md","scripts/__tests__/prepush-typecheck.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The pre-push commands retain the documented transfer baseline, scoped checks and normal Git push procedure. Source graph hints do not change the first-paint measurement.","inputs":["docs/guides/development.md",".githooks/pre-push"]},
+
+    {"path":"docs/guides/testing.md","note":"Updated slot admission, CI health reporting and agent triage guidance. Checked the gate commands, timing denominator, failure grouping and source graph limitations against their implementations.","inputs":["docs/guides/testing.md",".githooks/pre-push","scripts/__tests__/ci-health.test.ts","scripts/__tests__/prepush-typecheck.test.ts","scripts/check-prepush-orchestration-transfer.mjs","scripts/check-prepush-static-gates.mjs","scripts/ci-health.mjs"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Plugin validator inputs and enumeration remain in the same static suite. Applicable pushes still acquire a slot and run the complete suite.","inputs":["docs/reference/agent-plugins.md",".githooks/pre-push","scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"All heavy work still uses the host-wide limit, including direct scoped script invocations. Scope discovery alone runs ahead of admission.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Reviewed native evidence guidance. The extra gate:for import path output is advisory and does not replace native verification.","inputs":["src-desktop/AGENTS.md","scripts/gate-for.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked server verification and fixture guidance. Transfer inputs and server evidence requirements are unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The static path hint complements the existing Home measurement and Gallery evidence instructions. Neither visual proof nor runtime measurement is replaced.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Verified the existing evidence and fixture requirements. Slot admission changes local waiting, with no change to required tests or receipts.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

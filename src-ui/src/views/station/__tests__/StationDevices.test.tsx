@@ -18,10 +18,14 @@ const state = vi.hoisted(() => ({
   fetch: vi.fn(),
   isMobile: false,
   hostLocal: true,
+  preview: false,
   managedLimit: undefined as unknown,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'conversation-mcp', enabled: state.preview }],
+  }),
   useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
   usePairedDevicesQuery: () => ({
     data: state.devices,
@@ -96,6 +100,7 @@ import {
   PAIRING_SCOPE_PRESETS,
 } from '@kontourai/station-contracts/environment-security';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
+import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationDevices } from '../StationDevices';
 
 const READ_ONLY = PAIRING_SCOPE_PRESETS['read-only'].join(' ');
@@ -175,6 +180,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.isMobile = false;
   state.hostLocal = true;
+  state.preview = false;
   state.managedLimit = undefined;
   state.peopleReadable = true;
   state.thisDeviceId = undefined;
@@ -194,6 +200,122 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('Devices with access', () => {
+  it.each([false, true])(
+    'opens host pairing from Connect (mobile %s)',
+    (isMobile) => {
+      state.isMobile = isMobile;
+      consumePendingConnectionsModal();
+      renderDevices();
+      const connect = screen.getByRole('button', {
+        name: PAIRING_LABELS.connectDevice,
+      });
+      expect(connect.textContent).toBe('Connect');
+      fireEvent.click(connect);
+      expect(consumePendingConnectionsModal()).toMatchObject({
+        mode: 'pair-host',
+      });
+    },
+  );
+
+  it.each([false, true])(
+    'keeps the account visible and edits one device field at a time (mobile %s)',
+    (isMobile) => {
+      state.isMobile = isMobile;
+      state.devices = [
+        device({ principalBinding: { kind: 'account', displayName: 'Sam' } }),
+      ];
+      renderDevices();
+      const rename = { name: 'Rename Windows · Chrome' };
+      const access = { name: 'Change access for Windows · Chrome' };
+      fireEvent.click(screen.getByRole('button', rename));
+      const draft = screen.getByRole('textbox', {
+        name: 'New name for Windows · Chrome',
+      });
+      expect(document.activeElement).toBe(draft);
+      expect(screen.getByText('Account: Sam')).toBeTruthy();
+      expect(screen.queryByRole('button', access)).toBeNull();
+      fireEvent.change(draft, { target: { value: 'Discard me' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(document.activeElement).toBe(screen.getByRole('button', rename));
+      fireEvent.click(screen.getByRole('button', rename));
+      expect(screen.getByRole('textbox')).toHaveProperty(
+        'value',
+        'Windows · Chrome',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', access));
+      expect(screen.queryByRole('button', rename)).toBeNull();
+      expect(screen.getByText('Account: Sam')).toBeTruthy();
+      expect(state.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserves drafts and the original save precondition when a resize changes the layout', async () => {
+    const client = new QueryClient();
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <StationDevices />
+      </QueryClientProvider>
+    );
+    state.devices = [device({ scope: READ_ONLY })];
+    state.fetch.mockResolvedValueOnce(ok({}));
+    const { rerender } = render(page());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rename Windows · Chrome' }),
+    );
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Office computer' },
+    });
+    state.isMobile = true;
+    rerender(page());
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('textbox')).toHaveProperty(
+      'value',
+      'Office computer',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Change access for Windows · Chrome',
+      }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: /^Delegation/ }));
+    state.devices = [device({ scope: STANDARD })];
+    state.isMobile = false;
+    rerender(page());
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
+      'checked',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+    await waitFor(() => expect(state.fetch).toHaveBeenCalledOnce());
+    expect(JSON.parse(state.fetch.mock.calls[0]![1].body)).toEqual({
+      scope: [...PAIRING_SCOPE_PRESETS.delegation],
+      expectedScope: READ_ONLY,
+    });
+  });
+
+  it('opens MCP setup from Devices only when the preview and device access are enabled', async () => {
+    const view = renderDevices();
+    const setup = { name: /Use Station in another app/ };
+    expect(screen.queryByRole('button', setup)).toBeNull();
+    state.preview = true;
+    const refresh = () =>
+      view.rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <StationDevices />
+        </QueryClientProvider>,
+      );
+    refresh();
+    fireEvent.click(await screen.findByRole('button', setup));
+    expect(await screen.findByLabelText('Connection name')).toBeTruthy();
+    state.managedLimit = true;
+    refresh();
+    expect(screen.queryByRole('button', setup)).toBeNull();
+    expect(screen.queryByLabelText('Connection name')).toBeNull();
+  });
+
   it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {
     renderDevices();
     const table = screen.getByRole('table');
@@ -721,6 +843,50 @@ describe('Devices with access', () => {
     });
 
     it.each([false, true])(
+      'Cancel discards the guest grant edit and returns focus without a write (mobile %s)',
+      (mobile) => {
+        state.isMobile = mobile;
+        state.devices = [
+          device({
+            scope: READ_ONLY,
+            principalBinding: { kind: 'account', displayName: 'Sam' },
+          }),
+        ];
+        renderDevices();
+        const trigger = { name: 'Change access for Windows · Chrome' };
+        fireEvent.click(screen.getByRole('button', trigger));
+        expect(screen.queryByRole('button', trigger)).toBeNull();
+        const read = screen.getByRole('radio', {
+          name: /^Read-only.*without replying/,
+        });
+        expect(document.activeElement).toBe(read);
+        fireEvent.click(
+          screen.getByRole('radio', {
+            name: /Participate in shared Projects.*every shared Project/,
+          }),
+        );
+        const save = screen.getByRole('button', { name: 'Save access' });
+        expect(save.textContent).toBe('Save');
+        expect(save).toHaveProperty('disabled', false);
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Cancel access change' }),
+        );
+        expect(screen.queryByRole('group', { name: /Access for/ })).toBeNull();
+        expect(document.activeElement).toBe(
+          screen.getByRole('button', trigger),
+        );
+        fireEvent.click(screen.getByRole('button', trigger));
+        expect(
+          screen.getByRole('radio', { name: /^Read-only/ }),
+        ).toHaveProperty('checked', true);
+        expect(
+          screen.getByRole('button', { name: 'Save access' }),
+        ).toHaveProperty('disabled', true);
+        expect(state.fetch).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([false, true])(
       'shows the saved participation grant in the list and editor (mobile %s)',
       (mobile) => {
         state.isMobile = mobile;
@@ -745,7 +911,9 @@ describe('Devices with access', () => {
         ).toHaveProperty('checked', true);
         expect(screen.queryByRole('radio', { name: /^Delegation/ })).toBeNull();
         expect(
-          screen.getByRole('radio', { name: /^Standard.*separate checks/ }),
+          screen.getByRole('radio', {
+            name: /^Standard.*Guest accounts still can’t open a terminal/,
+          }),
         ).toHaveProperty('checked', false);
         expect(
           screen.getByRole('button', { name: 'Save access' }),

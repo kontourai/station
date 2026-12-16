@@ -62,6 +62,7 @@ import {
   MUSE_CHILD_ALL_TOOLS_FAILED_PREFIX,
   MUSE_EXEC_CHILD_WORK_NOT_REPORTED_REASON,
 } from '../adapters/muse-serve-child-work.js';
+import { MuseServeConnection } from '../adapters/muse-serve-rpc.js';
 import {
   MUSE_SERVE_REQUIRED_SURFACE,
   type MuseSchemaCommandRunner,
@@ -83,6 +84,27 @@ import {
   replayMuseServeCapture,
   type SentFrame,
 } from './muse-serve-replay.js';
+
+test('serve discards entire oversized frames and decodes split UTF-8 notifications', () => {
+  const host = new FakeMuseServeHost();
+  const onNotification = vi.fn();
+  const onProtocolNoise = vi.fn();
+  new MuseServeConnection(host, {
+    onNotification,
+    onProtocolNoise,
+    onClose: vi.fn(),
+  });
+  const padding = ' '.repeat(4 * 1024 * 1024 + 1);
+  const ignored = '{"method":"discard"}\n';
+  host.stdout.emit('data', padding);
+  host.stdout.emit('data', ignored + padding + ignored);
+  const frame = Buffer.from('{"method":"update","params":{"text":"☃"}}\n');
+  const split = frame.indexOf('☃') + 1;
+  host.stdout.emit('data', frame.subarray(0, split));
+  host.stdout.emit('data', frame.subarray(split));
+  expect(onNotification.mock.calls).toEqual([['update', { text: '☃' }]]);
+  expect(onProtocolNoise).toHaveBeenCalledTimes(2);
+});
 
 const THREAD = 'thread-muse-serve';
 const CHILD = '00000000-0000-7000-8000-000000000023';

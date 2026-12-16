@@ -129,7 +129,10 @@ const authenticatedRequestPrincipals = new WeakMap<
 >();
 const boundLocalOperator = new WeakMap<Request, boolean>();
 const boundOwner = new WeakMap<Request, boolean>();
-const boundLocalGrantMintedOperator = new WeakMap<Request, boolean>();
+const boundDesktopApprovals = new WeakMap<
+  Request,
+  { credential: string; mintKind: CredentialMintKind }
+>();
 export function setRuntimeAuthenticatedRequestPrincipal(
   request: Request,
   principal: RuntimeAuthenticatedRequestPrincipal,
@@ -800,10 +803,14 @@ export function bindRuntimeLocalOperator(
   // pre-#3677 record (locality with no recorded kind) all bind false —
   // their credentials exist in, or are reachable from, JS contexts where
   // same-origin plugin code runs, so they must not be able to APPROVE.
-  boundLocalGrantMintedOperator.set(
-    request,
-    local && principal?.mintKind === 'local-grant',
-  );
+  if (local && principal?.mintKind === 'local-grant') {
+    boundDesktopApprovals.set(request, {
+      credential: principal.credential,
+      mintKind: principal.mintKind,
+    });
+  } else {
+    boundDesktopApprovals.delete(request);
+  }
   return local;
 }
 
@@ -881,7 +888,26 @@ export function isBoundRuntimeOwner(request: Request): boolean {
  * the same {@link bindRuntimeLocalOperator} write; absent means refuse.
  */
 export function isBoundLocalGrantMintedOperator(request: Request): boolean {
-  return boundLocalGrantMintedOperator.get(request) === true;
+  return boundDesktopApprovals.has(request);
+}
+
+/** Recheck desktop custody after asynchronous work. The caller still checks the required scope. */
+export function isCurrentDesktopOperator(
+  request: Request,
+  security: {
+    credentialMintKind(credential: string): CredentialMintKind | undefined;
+  },
+): boolean {
+  const bound = boundDesktopApprovals.get(request);
+  const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+  return (
+    !!bound &&
+    principal?.authority === 'device-credential' &&
+    principal.locality === 'home-possession' &&
+    principal.credential === bound.credential &&
+    principal.mintKind === bound.mintKind &&
+    security.credentialMintKind(principal.credential) === bound.mintKind
+  );
 }
 
 /**
@@ -1007,6 +1033,19 @@ export class RuntimeAuthFailureLimiter {
     return Math.max(1, Math.ceil((entry.expiresAt - now) / 1_000));
   }
 
+  /** Reserve before an asynchronous check. Only the owner of that attempt
+   * can refund it, once, without affecting a later window for the peer. */
+  reserveAttempt(key: string): () => void {
+    this.recordFailure(key);
+    const reserved = this.#entries.get(key);
+    let released = false;
+    return () => {
+      if (released || !reserved || this.#entries.get(key) !== reserved) return;
+      released = true;
+      if (--reserved.count === 0) this.#entries.delete(key);
+    };
+  }
+
   recordFailure(key: string): void {
     const now = this.#now();
     this.#prune(now);
@@ -1072,6 +1111,7 @@ const STREAMING_MUTATION_PREFIXES: readonly string[] = [
   // createOrchestrationRoutes mounted at /api/orchestration — foreground chat
   // and its continuation, both of which stream model output back.
   '/api/orchestration/chat',
+  '/api/orchestration/chat/with-private-memory',
   '/api/orchestration/chat/:conversationId/continue',
 ];
 

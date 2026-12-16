@@ -50,10 +50,11 @@ The dated Coding sections below retain their original implementation limits.
 The current `resolveLayoutChatPlacement` returns `center` for the built-in
 Coding layout on every device, including phones and bottom-only tablets.
 The workbench owns Chat and suspends the ambient Chat surface; crossing 768px
-does not transfer Chat between those two owners. The wide presentation is
-selected by the 1280px viewport query outside the shared mobile predicate.
-Short coarse-pointer viewports retain the single-tool mobile presentation. Below it,
-tools are drill-ins; at or above it, the existing side/lower panels apply.
+does not transfer Chat between those two owners. Outside the shared mobile
+predicate, side and lower panels start at 1280px. The Chat workspace preview
+also enables them in [Book](../guides/responsive-ui.md#foldable-displays)
+when both sides have room and no side regions are visible. Short touch
+viewports keep one tool at a time.
 This source contract does not renew browser or native geometry qualification.
 
 Checkout file links in Coding's conversation open in the Coding workbench
@@ -1952,7 +1953,7 @@ session and its saved draft are.
 **#3040 and #3051, the next slice of the coding-layout revamp (#3039).
 Amends the stack above for a viewport at or past 1280px: the drill-in page
 becomes a side panel, the Terminal a lower panel, and both are remembered
-per conversation.** Below the fold nothing above changes.
+per conversation.** The Chat workspace Book exception is described above.
 
 - **The fold is a viewport query, 1280px**
   (`CODING_WIDE_MEDIA_QUERY`, [codingPanels.ts](../../src-ui/src/components/coding-layout/codingPanels.ts)).
@@ -1965,8 +1966,9 @@ per conversation.** Below the fold nothing above changes.
   A query rather than a measurement of the workbench because the layout host
   and the workbench must agree on it (the host decides where the Terminal
   renders by it) and a measured fold would move as the panels it governs
-  open. It applies only where the centre has Chat: a bottom-only device at
-  any width keeps the drill-in, as does every viewport below the fold.
+  open. It applies only where the centre has Chat. In Book the same host and
+  workbench use the shared workspace geometry. The crease replaces the
+  separator while the tool is open, preserving the saved panel width.
 - **The side panel is the same `?pane=`, written in place.** A rail pick
   past the fold calls `updateParams` (a `replaceState`), never
   `setActiveWorkspacePane` (a push): opening, switching and closing a tool
@@ -2263,7 +2265,9 @@ grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
 
 The header names the conversation and shows the visible conversation’s
 changed-file count. Changes opens the file list. **More → Details** shows
-the workspace, branch, model, approvals, work and Usage. While a subagent is
+the workspace, branch, model, approvals, work and Usage. In Chats, **More →
+Work** opens the inspector’s Work tab for editable local chats. On phones,
+choosing a message takes the reader back to the transcript. While a subagent is
 open on desktop, a breadcrumb takes the title’s place and leads back to the
 parent. Phones use the dock’s phone header for the child.
 

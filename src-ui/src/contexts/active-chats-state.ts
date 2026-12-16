@@ -708,6 +708,8 @@ export type ChatUIState = {
    * settings. Not persisted, like the reports above.
    */
   approvalTakeoverFailed?: boolean;
+  /** Private memory requested on a new chat, consumed when it is recorded. */
+  initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
   /**
    * #2436: a pick the server has not received yet (see
    * `ApprovalPostureState`, utils/approvalMode.ts). Persisted: an offline
@@ -715,6 +717,7 @@ export type ChatUIState = {
    */
   queuedApprovalMode?: ApprovalMode;
   startAutopilot?: import('../lib/newChatIntent').StartAutopilot;
+  startWorkspaceMode?: import('@kontourai/station-contracts/workspace-isolation').WorkspaceIsolationMode;
   queuedApprovalDefaultNamespace?: string;
   /**
    * #2436: the latest server-recorded posture decision this client has
@@ -921,6 +924,7 @@ export type ChatReplayState = {
 };
 
 export type ActiveChatMetadata = {
+  initialChatMemoryMode?: ChatUIState['initialChatMemoryMode'];
   stationBinding?: ChatStationBindingV1;
   stationBindingInvalid?: boolean;
   stationBindingLegacy?: unknown;
@@ -1007,6 +1011,8 @@ export type PersistedActiveChat = {
   requestedModel?: string | null;
   requestedModelSource?: EffectiveModelSource;
   requestedProviderOptions?: Record<string, unknown>;
+  startWorkspaceMode?: ChatUIState['startWorkspaceMode'];
+  initialChatMemoryMode?: ChatUIState['initialChatMemoryMode'];
   /** See ChatUIState.queuedApprovalMode (#2436). */
   queuedApprovalMode?: ApprovalMode;
   queuedApprovalDefaultNamespace?: string;
@@ -1338,6 +1344,12 @@ export function hydrateActiveChats(
         (!stationBinding && session.peerChat !== undefined && !peerChat),
       conversationId: text(session.conversationId),
       currentSessionId: text(session.currentSessionId),
+      ...(!session.conversationId &&
+      !session.currentSessionId &&
+      (session.initialChatMemoryMode === 'read-only' ||
+        session.initialChatMemoryMode === 'temporary')
+        ? { initialChatMemoryMode: session.initialChatMemoryMode }
+        : {}),
       conversationOpenPending: typeof session.conversationId === 'string',
       createdAt:
         typeof session.createdAt === 'number' ? session.createdAt : undefined,
@@ -1361,6 +1373,10 @@ export function hydrateActiveChats(
       requestedProviderOptions: withoutLegacyApprovalMode(
         plainRecordOrUndefined(session.requestedProviderOptions),
       ),
+      ...(session.startWorkspaceMode === 'shared' ||
+      session.startWorkspaceMode === 'worktree'
+        ? { startWorkspaceMode: session.startWorkspaceMode }
+        : {}),
       ...(() => {
         const queued = isApprovalMode(session.queuedApprovalMode)
           ? session.queuedApprovalMode
@@ -1601,6 +1617,12 @@ export function serializeActiveChats(
       requestedModel: chat.requestedModel,
       requestedModelSource: chat.requestedModelSource,
       requestedProviderOptions: chat.requestedProviderOptions,
+      startWorkspaceMode: chat.startWorkspaceMode,
+      ...(chat.initialChatMemoryMode &&
+      !chat.conversationId &&
+      !chat.currentSessionId
+        ? { initialChatMemoryMode: chat.initialChatMemoryMode }
+        : {}),
       // #2436: a queued pick survives a reload and rides the next send; the
       // folded posture is a cache of the server's record, ordered by its
       // sequence, so a newer recorded event replaces it.
@@ -1852,6 +1874,8 @@ export function mergeChatUpdates(
     'requestedProviderOptions' in nextUpdates ||
     'taskShaping' in nextUpdates ||
     'sentFromApp' in nextUpdates ||
+    'startWorkspaceMode' in nextUpdates ||
+    'initialChatMemoryMode' in nextUpdates ||
     'queuedApprovalMode' in nextUpdates ||
     'approvalPosture' in nextUpdates ||
     'defaultModel' in nextUpdates ||
@@ -1991,6 +2015,7 @@ export function assignConversationIdState(
     ...chat,
     ...(title ? { title } : {}),
     conversationId,
+    ...(chat.initialChatMemoryMode ? { initialChatMemoryMode: undefined } : {}),
     // #2309: a record describes one conversation; see `mergeChatUpdates`.
     ...(chat.conversationActivity &&
     chat.conversationActivity.conversationId !== conversationId

@@ -10,6 +10,7 @@ const root = resolve(import.meta.dirname, '..');
 export function tauriShellBinaryCandidates(
   projectRoot,
   platform = process.platform,
+  packaged = false,
 ) {
   const target = join(projectRoot, 'src-desktop', 'target', 'debug');
   if (platform === 'darwin') {
@@ -32,9 +33,10 @@ export function tauriShellBinaryCandidates(
         'MacOS',
         'Station Tauri Shell E2E',
       ),
-      join(target, 'station'),
+      ...(packaged ? [] : [join(target, 'station')]),
     ];
   }
+  if (packaged) return [];
   if (platform === 'win32') return [join(target, 'station.exe')];
   return [join(target, 'station')];
 }
@@ -83,6 +85,11 @@ function buildHarness(laneName) {
 
 export const SHELL_E2E_LANES = [
   {
+    name: 'native-shell-previews',
+    spec: 'tests/tauri-shell/native-shell-previews.e2e.ts',
+    manual: true,
+  },
+  {
     name: 'native-nearby-discovery',
     spec: 'tests/tauri-shell/native-nearby-discovery.e2e.ts',
     manual: true,
@@ -102,6 +109,11 @@ export const SHELL_E2E_LANES = [
     // addition — it needs a built shell binary and boots the whole app.
     name: 'device-pane',
     spec: 'tests/tauri-shell/device-pane.e2e.ts',
+  },
+  {
+    name: 'native-relay-key-prepare',
+    spec: 'tests/tauri-shell/native-relay-key-approval.e2e.ts',
+    manual: true,
   },
   {
     // Explicit macOS/keyring lane: uses an isolated real Keychain account,
@@ -137,21 +149,41 @@ export const SHELL_E2E_LANES = [
   },
 ];
 
+function resolveShellBinary(requested, build) {
+  const packaged = requested === 'native-relay-key-prepare';
+  const candidates = tauriShellBinaryCandidates(
+    root,
+    process.platform,
+    packaged,
+  );
+  const explicit = process.env.STATION_TAURI_E2E_BINARY;
+  if (
+    packaged &&
+    (candidates.length === 0 ||
+      (explicit && !candidates.includes(resolve(explicit))))
+  ) {
+    throw new Error(
+      'Native key recovery requires this worktree’s packaged macOS WebDriver app.',
+    );
+  }
+  if (build) buildHarness(requested);
+  const binary =
+    explicit ?? candidates.find((candidate) => existsSync(candidate));
+  if (!binary || !existsSync(binary)) {
+    throw new Error(
+      `Tauri shell E2E binary not found. Run npm run test:tauri-shell:build. Checked: ${candidates.join(', ')}`,
+    );
+  }
+  return binary;
+}
+
 function main() {
   const requested = process.argv
     .slice(2)
     .find((argument) => argument.startsWith('--lane='))
     ?.slice('--lane='.length);
-  if (process.argv.slice(2).includes('--build')) buildHarness(requested);
-  const explicit = process.env.STATION_TAURI_E2E_BINARY;
-  const binary =
-    explicit ??
-    tauriShellBinaryCandidates(root).find((candidate) => existsSync(candidate));
-  if (!binary || !existsSync(binary)) {
-    throw new Error(
-      `Tauri shell E2E binary not found. Run npm run test:tauri-shell:build or set STATION_TAURI_E2E_BINARY. Checked: ${tauriShellBinaryCandidates(root).join(', ')}`,
-    );
-  }
+  const build = process.argv.slice(2).includes('--build');
+  const binary = resolveShellBinary(requested, build);
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], {
     cwd: root,
     encoding: 'utf8',

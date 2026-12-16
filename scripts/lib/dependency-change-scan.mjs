@@ -394,6 +394,82 @@ export function directImporterTests({
   return importers;
 }
 
+// TypeScript returns forward slashes even when node:path uses backslashes.
+function portablePath(path) {
+  return path.replaceAll('\\', '/');
+}
+
+function uiResolver(root) {
+  const options = {
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    baseUrl: resolve(root, 'src-ui/src'),
+    paths: { '@/*': ['*'] },
+  };
+  const cache = ts.createModuleResolutionCache(root, (name) => name, options);
+  return (fileName, absolute) => {
+    const resolved = ts.resolveModuleName(
+      fileName,
+      absolute,
+      options,
+      ts.sys,
+      cache,
+    ).resolvedModule?.resolvedFileName;
+    return resolved && portablePath(resolved);
+  };
+}
+
+function uiImports(absolute, resolveUi) {
+  const source = readFileSync(absolute, 'utf8');
+  return ts
+    .preProcessFile(source, true, true)
+    .importedFiles.filter(({ fileName }) => /^(?:\.\.?|@)\//.test(fileName))
+    .map(({ fileName }) => resolveUi(fileName, absolute))
+    .filter(Boolean);
+}
+
+// Browser harnesses compile inline source from the repository root. Vite
+// sees a string, so add the literal entry and one intermediate module (#6113).
+// Keep these edges supplemental: ordinary related discovery still runs.
+export function browserFixtureEdges(root, paths) {
+  const components = new Map(
+    paths
+      .filter((path) => /^src-ui\/src\/components\/.*\.tsx?$/.test(path))
+      .map((path) => [portablePath(resolve(root, path)), path]),
+  );
+  if (!components.size) return [];
+  const resolveUi = uiResolver(root);
+  const uiRoot = `${portablePath(resolve(root, 'src-ui/src'))}/`;
+  const fixture = resolve(root, 'fixture.tsx');
+  const entryImports = new Map();
+  const edges = [];
+  for (const test of listSuiteFiles(root, ['src-ui/src'])) {
+    if (!/\.browser\.test\.tsx?$/.test(test)) continue;
+    const source = readFileSync(resolve(root, test), 'utf8');
+    const matches = new Set();
+    for (const [, spec] of source.matchAll(
+      /\b(?:from\s*|import\s*(?:\(\s*)?)['"](\.\/src-ui\/src\/[\w./-]+)['"]/g,
+    )) {
+      const entry = resolveUi(spec, fixture);
+      if (!entry?.startsWith(uiRoot)) continue;
+      if (!entryImports.has(entry))
+        entryImports.set(entry, [entry, ...uiImports(entry, resolveUi)]);
+      for (const file of entryImports.get(entry)) {
+        const path = components.get(file);
+        if (path) matches.add(path);
+      }
+    }
+    for (const pattern of matches)
+      edges.push({
+        pattern,
+        supplemental: true,
+        tests: [test],
+        reason:
+          'Browser fixture imports this component directly or through its entry module',
+      });
+  }
+  return edges;
+}
+
 /**
  * Direct imports of changed component files in UI suites. This bounded
  * fallback uses the UI's relative and @/ source resolution only.
@@ -402,35 +478,16 @@ export function directImporterTests({
  * @returns {{path: string, reasons: string[]}[]}
  */
 export function directUiComponentImporterTests(root, paths) {
-  const components = new Map(paths.map((path) => [resolve(root, path), path]));
+  const components = new Map(
+    paths.map((path) => [portablePath(resolve(root, path)), path]),
+  );
   if (!components.size) return [];
-  const baseUrl = resolve(root, 'src-ui/src');
-  const options = {
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    baseUrl,
-    paths: { '@/*': ['*'] },
-  };
-  const cache = ts.createModuleResolutionCache(root, (name) => name, options);
+  const resolveUi = uiResolver(root);
   const tests = [];
   for (const path of listSuiteFiles(root, ['src-ui/src'])) {
     const absolute = resolve(root, path);
-    const source = readFileSync(absolute, 'utf8');
     const matches = new Set();
-    for (const { fileName } of ts.preProcessFile(source, true, true)
-      .importedFiles) {
-      if (
-        !fileName.startsWith('./') &&
-        !fileName.startsWith('../') &&
-        !fileName.startsWith('@/')
-      )
-        continue;
-      const resolved = ts.resolveModuleName(
-        fileName,
-        absolute,
-        options,
-        ts.sys,
-        cache,
-      ).resolvedModule?.resolvedFileName;
+    for (const resolved of uiImports(absolute, resolveUi)) {
       const component = components.get(resolved);
       if (component) matches.add(component);
     }

@@ -1,0 +1,39 @@
+{
+  "revision": "e66f7cce2e0a67bc8bb7f5bbeaf3d3cd028fe150",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the Engine.IO client floor change from 6.6.6 to 6.6.9. Workspace membership, package selection, install and runner rules, and delegation, transfer and pane permissions are unchanged. The dated dependency table records the earlier advisory.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the GitLab provider transport resolution. Engine.IO 6.6.9 uses the existing ws 8.23.2 and drops the older nested copy. No new service, destination, telemetry SDK or data collection is introduced, and the advisory policy is unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the GitLab provider transport resolution. Engine.IO 6.6.9 uses the existing ws 8.23.2 and drops the older nested copy. No new service, destination, telemetry SDK or data collection is introduced, and the advisory policy is unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the GitLab provider transport resolution. Engine.IO 6.6.9 uses the existing ws 8.23.2 and drops the older nested copy. No new service, destination, telemetry SDK or data collection is introduced, and the advisory policy is unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the GitLab provider transport resolution. Engine.IO 6.6.9 uses the existing ws 8.23.2 and drops the older nested copy. No new service, destination, telemetry SDK or data collection is introduced, and the advisory policy is unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the GitLab provider transport resolution. Engine.IO 6.6.9 uses the existing ws 8.23.2 and drops the older nested copy. No new service, destination, telemetry SDK or data collection is introduced, and the advisory policy is unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the GitLab provider transport resolution. Engine.IO 6.6.9 uses the existing ws 8.23.2 and drops the older nested copy. No new service, destination, telemetry SDK or data collection is introduced, and the advisory policy is unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Verified the new installed-resolution check fails on the original 8.21.3 transport and passes on 8.23.2. It adds no endpoint or release assurance claim and preserves the documented parser and integrity controls.","inputs":["scripts/__tests__/dependency-availability.test.ts"]}
+  ]
+}

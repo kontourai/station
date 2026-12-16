@@ -11,3 +11,32 @@
     var(--k-space-4)
   ) !important;
 }
+
+/* The centered panel already sits inside the phone overlay's safe area. */
+.modal-overlay[data-sheet]
+  :is(.dialog-prompt, .review-run-modal)
+  > .station-dialog__footer.responsive-surface-actions {
+  padding-bottom: max(0px, var(--safe-bottom, 0px));
+}
+
+/* Keep the scrim full width while the dialog fits the unobstructed side. */
+.responsive-surface-overlay[data-fold-split="vertical"]
+  > .responsive-surface-panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Centered dialogs stay above a laptop hinge, clear of the keyboard.
+   Bottom sheets and anchored popovers have their own positioning. */
+.responsive-surface-overlay[data-fold-split="horizontal"]:not(
+  [data-anchored],
+  .responsive-sheet
+) {
+  padding-bottom: calc(var(--fold-split-end) + var(--fold-split-gap));
+  > .responsive-surface-panel {
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}

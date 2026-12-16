@@ -390,6 +390,7 @@
     "registry": [
       "src-ui/src/views/apps/AppsView.tsx",
       "src-ui/src/views/apps/DiscoverView.tsx",
+      "src-ui/src/views/apps/AppShowcase.tsx",
       "src-ui/src/views/apps/AppsLoadFailure.tsx"
     ],
     "connections": [
@@ -449,7 +450,10 @@
     "command-palette-empty": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-navigation": ["src-ui/src/views/AgentsView.tsx"],
     "motion-reduced-schedule-loading": ["src-ui/src/views/ScheduleView.tsx"],
-    "motion-reduced-schedule-modal": ["src-ui/src/views/ScheduleView.tsx"],
+    "motion-reduced-schedule-modal": [
+      "src-ui/src/views/ScheduleView.tsx",
+      "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
+    ],
     "motion-reduced-notification": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-mobile-chat": [
       "src-ui/src/views/HomeView.tsx",
@@ -470,7 +474,10 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/modals/NewProjectModal.tsx"
     ],
-    "overlay-add-job-modal": ["src-ui/src/views/ScheduleView.tsx"],
+    "overlay-add-job-modal": [
+      "src-ui/src/views/ScheduleView.tsx",
+      "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
+    ],
     "overlay-confirm-dialog": ["src-ui/src/views/ScheduleView.tsx"],
     "overlay-mobile-sheet": [
       "src-ui/src/views/HomeView.tsx",
@@ -496,8 +503,16 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
-    "overlay-toast": ["src-ui/src/views/HomeView.tsx"],
-    "overlay-toast-action": ["src-ui/src/views/HomeView.tsx"],
+    "overlay-toast": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.css"
+    ],
+    "overlay-toast-action": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.css"
+    ],
     "mobile-chat-dock-header-320": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"

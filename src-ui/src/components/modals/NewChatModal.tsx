@@ -1,7 +1,9 @@
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import './TaskChatStart.css';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import type { InstalledSkillExperienceV1 } from '@kontourai/station-contracts/skill-experience';
 import {
@@ -36,6 +38,7 @@ import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsCon
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import {
   resolveStartContextFromProjectSlug,
+  useStartWorkspaceChoice,
   useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
@@ -132,6 +135,7 @@ import {
   type CodingChatContextDraft,
   composeStartMessage,
 } from '../coding-layout/chatContextDraft';
+import { LazyBoundary } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
@@ -195,6 +199,7 @@ const StartPickerMenus = React.lazy(() =>
 /** Re-exported for callers that imported it from here before it moved. */
 export { ContextPickerOptions };
 
+const loadChatMemory = () => import('../chat-dock/ChatMemoryDialog');
 const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
 const START_ANOTHER_SHORTCUT = 'chat.startAnother';
 const UNCONFIRMED_START_REASON =
@@ -219,12 +224,16 @@ function startTailFor(
     files,
     ambientContext,
     approval,
+    workspaceMode,
+    memoryMode,
   }: {
     experience?: SkillExperienceDraft;
     send: boolean;
     files?: File[];
     ambientContext?: string;
     approval?: ApprovalMode;
+    workspaceMode?: WorkspaceIsolationMode;
+    memoryMode?: InitialChatMemoryMode;
   },
 ) {
   const tail: [
@@ -236,6 +245,9 @@ function startTailFor(
     files?: File[],
     ambientContext?: string,
     approval?: ApprovalMode,
+    autopilot?: import('../../lib/newChatIntent').StartAutopilot,
+    workspaceMode?: WorkspaceIsolationMode,
+    memoryMode?: InitialChatMemoryMode,
   ] =
     choice?.environmentId === 'current'
       ? [
@@ -260,6 +272,8 @@ function startTailFor(
   if (files?.length) tail[5] = files;
   if (ambientContext) tail[6] = ambientContext;
   if (approval) tail[7] = approval;
+  if (workspaceMode) tail[9] = workspaceMode;
+  if (memoryMode) tail[10] = memoryMode;
   return tail;
 }
 
@@ -359,6 +373,8 @@ interface NewChatModalProps {
    * collapsed dock keeps it mounted but hidden; it then holds no Back entry.
    */
   historyActive?: boolean;
+  /** A layout's default draft stays interactive but has no view to go back to. */
+  holdBackEntry?: boolean;
   canFocusDraft?: () => boolean;
   returnFocusOverride?: React.RefObject<HTMLElement[] | null>;
   /** The draft came back from a setup journey: show it again. */
@@ -398,6 +414,7 @@ export function NewChatModal({
   projectIconBySlug,
   projectRunLocations,
   historyActive = true,
+  holdBackEntry = true,
   canFocusDraft,
   returnFocusOverride,
   onReturnFromSetup,
@@ -867,10 +884,43 @@ export function NewChatModal({
       environmentId,
       selectedProject?.defaultEnvironment,
     );
+  const [memoryMode, setMemoryMode] = useState<InitialChatMemoryMode>();
+  const [memoryTrigger, setMemoryTrigger] = useState<HTMLElement>();
+  const memoryAvailable =
+    previewFlags.has('private-memory') &&
+    requestAuthority?.isCurrent() &&
+    !shaping &&
+    !experience &&
+    stationIdForEnvironment(startEnvironmentId) === 'current';
+  const memoryBlocked =
+    memoryMode && !memoryAvailable
+      ? 'Choose a chat on this Station or reset private memory.'
+      : undefined;
+  const workspaceEnabled = previewFlags.has('start-workspace-choice');
+  const workspace = useStartWorkspaceChoice(
+    JSON.stringify([namespace, selectedContext]),
+    workspaceEnabled,
+    selectionModel.projectChatDefaults,
+    startSelection?.context === selectedContext
+      ? startSelection?.workspaceMode
+      : undefined,
+  );
+  const workspaceModeFor = (environmentId: string | undefined) =>
+    !targetStart.active &&
+    !shaping &&
+    !experience &&
+    stationIdForEnvironment(environmentId) === 'current'
+      ? workspaceEnabled
+        ? workspace.mode
+        : startSelection?.context === selectedContext
+          ? startSelection.workspaceMode
+          : undefined
+      : undefined;
   const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
     worktreeBaseNoteForStation(
       selectionModel.projectChatDefaults,
       stationIdForEnvironment(environmentId),
+      workspaceModeFor(environmentId),
     );
 
   const approvalSources = {
@@ -909,6 +959,7 @@ export function NewChatModal({
           : undefined,
       ),
     clearDraft: () => {
+      setMemoryMode(undefined);
       setPrompt('');
       setStartFiles([]);
       setSelectedDraftContextIds([]);
@@ -944,6 +995,16 @@ export function NewChatModal({
     // the new chat's composer to review, as an Agent-row start always did.
     const sendInitialMessage =
       composer && Boolean(prompt.trim()) && !experience;
+    if (
+      memoryMode &&
+      (memoryBlocked ||
+        stationIdForEnvironment(choice?.environmentId) !== 'current')
+    ) {
+      setSelectFeedback(
+        'Choose a chat on this Station or reset private memory.',
+      );
+      return;
+    }
     if (options.another && (!startAnotherOffered || !canStart)) return;
     if (composer && addedModels.length && !sendInitialMessage) return;
     if (
@@ -1233,6 +1294,8 @@ export function NewChatModal({
             files: startFiles,
             ambientContext,
             approval: approvalPick,
+            memoryMode,
+            workspaceMode: workspaceModeFor(choice?.environmentId),
           }),
         );
         const startSequence =
@@ -1275,6 +1338,10 @@ export function NewChatModal({
                         send: true,
                         ambientContext,
                         approval: approvalPick,
+                        memoryMode,
+                        workspaceMode: workspaceModeFor(
+                          modelChoice.environmentId,
+                        ),
                       }),
                       engine
                         ? defaultEffectiveModelForAgent(engine)
@@ -1674,6 +1741,11 @@ export function NewChatModal({
   );
   useEffect(() => {
     if (!handoff || handoffRan.current || !showStart) return;
+    if (handoff.kind === 'memory') {
+      handoffRan.current = true;
+      if (promptRef.current) setMemoryTrigger(promptRef.current);
+      return;
+    }
     if (handoff.kind === 'skills') {
       handoffRan.current = true;
       setSkillsOpen(true);
@@ -1753,13 +1825,19 @@ export function NewChatModal({
         };
   const draftChoice = draftAgent && start.modelChoiceFor(draftAgent);
   const worktreeBase = selectionModel.projectChatDefaults?.worktreeBase;
+  const workspaceMode = workspaceModeFor(startEnvironmentId);
+  const availability = workspaceEnabled
+    ? selectionModel.projectChatDefaults?.workspaceChoice
+    : undefined;
   const severalModelsOffered = Boolean(
     onSelectSeveral &&
       draftAgent &&
       agentChip.status === 'ready' &&
       selectedProject &&
-      worktreeBase !== undefined &&
-      worktreeBase !== 'no-commits' &&
+      (availability
+        ? (workspaceMode ?? availability.defaultMode) === 'worktree' &&
+          availability.worktreeBase === 'commit'
+        : worktreeBase !== undefined && worktreeBase !== 'no-commits') &&
       stationIdForEnvironment(startEnvironmentId) === 'current' &&
       !startFiles.length &&
       !sanitizeChatInput(prompt).trimStart().startsWith('/') &&
@@ -1851,6 +1929,7 @@ export function NewChatModal({
     selectionModel.refetchProjectChatDefaults,
   );
   const canStart =
+    !memoryBlocked &&
     !worktreeBaseNote &&
     unconfirmedPrompt !== prompt &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
@@ -2013,7 +2092,7 @@ export function NewChatModal({
     return (
       <NewChatDraftSurface
         ariaLabel="New chat"
-        historyActive={historyActive}
+        historyActive={historyActive && holdBackEntry}
         returnFocusOverride={returnFocusOverride}
         startedRef={startedRef}
         onClose={closeChatRequest}
@@ -2136,7 +2215,7 @@ export function NewChatModal({
       // it covered the dock; the plain draft focuses on desktop only (the
       // effect above), so a phone keyboard waits for a tap.
       initialFocusRef={taskShaping ? promptRef : undefined}
-      historyActive={historyActive}
+      historyActive={historyActive && holdBackEntry}
       returnFocusOverride={returnFocusOverride}
       startedRef={startedRef}
       onDropFiles={
@@ -2384,6 +2463,22 @@ export function NewChatModal({
         )}
       </div>
 
+      {showStart && memoryTrigger && memoryAvailable && requestAuthority && (
+        <LazyBoundary
+          load={loadChatMemory}
+          componentProps={{
+            authority: requestAuthority,
+            returnFocusTarget: memoryTrigger,
+            draft: {
+              mode: memoryMode ?? 'normal',
+              onPick: (choice) =>
+                setMemoryMode(choice === 'normal' ? undefined : choice),
+            },
+            onClose: () => setMemoryTrigger(undefined),
+          }}
+          pending={null}
+        />
+      )}
       {showStart ? (
         <>
           <div className="chat-start__body new-chat-draft__body">
@@ -2557,6 +2652,14 @@ export function NewChatModal({
           </div>
           <StartComposer
             layout="draft"
+            workspace={
+              !targetStart.active &&
+              !shaping &&
+              !experience &&
+              stationIdForEnvironment(startEnvironmentId) === 'current'
+                ? workspace.control
+                : undefined
+            }
             heading={shaping ? 'Shape a Task' : undefined}
             compact={taskShaping}
             placeholder={shaping ? 'Describe the idea…' : undefined}
@@ -2644,7 +2747,23 @@ export function NewChatModal({
             onOpenProject={(trigger) =>
               setChipMenu({ kind: 'project', trigger })
             }
+            memory={
+              memoryMode
+                ? { mode: memoryMode, onRemove: () => setMemoryMode(undefined) }
+                : undefined
+            }
             overflowActions={[
+              ...(memoryAvailable
+                ? [
+                    {
+                      key: 'private-memory',
+                      label: 'Private memory',
+                      haspopup: 'dialog' as const,
+                      onSelect: (trigger: HTMLElement) =>
+                        setMemoryTrigger(trigger),
+                    },
+                  ]
+                : []),
               ...(startAnotherOffered && isMobile
                 ? [
                     {
@@ -2692,6 +2811,7 @@ export function NewChatModal({
             }
             canStart={canStart}
             startUnavailableReason={
+              memoryBlocked ??
               worktreeBaseNote ??
               (unconfirmedPrompt === prompt
                 ? UNCONFIRMED_START_REASON

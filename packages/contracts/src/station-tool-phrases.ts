@@ -430,13 +430,13 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     'Published',
     'Publishing',
     'Publish',
-    fixed('a visual reply'),
+    fixed('an interactive HTML page'),
   ),
   html_preview: entry(
     'Previewed',
     'Previewing',
     'Preview',
-    fixed('a visual reply'),
+    fixed('a static PNG'),
   ),
 
   // Automations and check-backs

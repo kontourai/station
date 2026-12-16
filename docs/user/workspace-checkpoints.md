@@ -22,10 +22,13 @@ expand a turn’s changed-file list and choose **Diff** to compare its two check
 With **Chat workspace** also enabled, choose **Open turn patch** to open
 the patch in Changes. Use the line’s comment marker to open its thread.
 **Comment and attach** adds feedback to the next message. Remove it in
-the composer to send the message without that comment.
+the composer to send the message without that comment. A comment can show
+**Sent** even when the chat has switched Agents since the reviewed turn.
 
-To follow one file with **Chat workspace** on, choose **More → Jump to a turn…
-→ Files**. Expand a path for the requests and replies in order. Station reads
+To follow one file with **Chat workspace** on, open **More → Work** in Chats
+or **More → Jump to a turn… → Files**. Expand a path for the requests and
+replies in order. Work marks the last observed change as added (A), modified
+(M), renamed (R) or deleted (D). Station reads
 one checkpoint list per execution session in the loaded turns. A missing
 checkpoint leaves a gap. A file can change between checkpoints for reasons
 outside the chat.
@@ -54,6 +57,16 @@ of the exact filesystem state immediately before or after the turn. Review the
 restore preview rather than assuming it undoes precisely that turn's edits.
 The capture-timing contract is tracked in
 [#2737](https://github.com/kontourai/station/issues/2737).
+
+## Share a patch with a paired Station
+
+With **Paired Station chats** and **Parallel worktree changes** enabled, choose
+a paired destination for the chat and select **Review last turn’s patch**.
+Check the diff for sensitive content, then select **Include patch as context**
+to send it with the chat. Leave it unchecked to send just the conversation.
+Both snapshots must be available. Station can refuse large or sensitive diffs.
+
+The next turn can read the patch. The other Station’s files stay unchanged.
 
 ## Review and restore from the CLI
 

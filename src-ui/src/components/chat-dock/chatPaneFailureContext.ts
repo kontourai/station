@@ -11,8 +11,7 @@ import type { WorkspacePaneFailureContext } from '../../workspace-panes/Workspac
  * pane reopens it (`useChatDockActiveChatSync`). So when the crash is specific
  * to that conversation, a plain retry reopens the same conversation and
  * crashes again; closing it is the recovery a retry cannot give. The pane then
- * opens on its "No chat open" state (the chat list is one tap away in its
- * header), which is why the action is named for what it does.
+ * returns to New chat on desktop or the Chats list on a phone.
  *
  * The host calls this once, when the pane fails, and keeps the result: the
  * conversation id is captured here, so if another chat is opened elsewhere

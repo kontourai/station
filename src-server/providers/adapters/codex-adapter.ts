@@ -250,6 +250,7 @@ interface CodexAdapterOptions {
   }) => Promise<
     import('../../runtime/mcp/station-control-in-process.js').CodexBoundToolServer
   >;
+  resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   resolveMcpOAuth?: EngineMcpOAuthResolver;
   processFactory?: (
     appHomeEnv?: Record<string, string>,
@@ -2771,6 +2772,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           offeredNames,
           () =>
             record.activeTurnId &&
+            record.activeTurnId !== record.terminalPublishedForTurnId &&
             !record.cancelledBoundTurns?.has(record.activeTurnId)
               ? record.activeTurnId
               : undefined,
@@ -2816,6 +2818,7 @@ export class CodexAdapter implements ProviderAdapterShape {
             (current) => {
               if (boundTools.expired())
                 throw new Error('bound-tool-session-restart-required');
+              record.activeBoundRequests?.set(rpcKey, call);
               return this.approveBoundTool(
                 record,
                 call.turnId,
@@ -3464,6 +3467,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         stationControlMcpUrl,
         stationKnowledgeMcpUrl,
         oauthTokens,
+        await this.options.resolvePluginGateways?.(input),
       );
     // Codex re-lists a server's tools after `load_tool_family` only with this
     // feature on (`npm run qualify:tool-disclosure`). It rides the same
@@ -3931,7 +3935,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       return { outcome: 'target-mismatch', activeTurnId } as const;
     }
     this.rememberCancelledTurn(record, activeTurnId);
-    this.cancelBoundToolApprovals(record, activeTurnId);
+    this.transport.cancelBoundToolApprovals(record, { turnId: activeTurnId });
     const targetTurnId = turnId ?? activeTurnId;
 
     // #2486: Codex has no per-child stop that leaves the parent's turn
@@ -4280,29 +4284,9 @@ export class CodexAdapter implements ProviderAdapterShape {
     });
   }
 
-  private cancelBoundToolApprovals(
-    record: CodexSessionRecord,
-    turnId?: string,
-  ): void {
-    for (const [requestId, pending] of record.boundToolApprovals ?? []) {
-      if (turnId && pending.turnId !== turnId) continue;
-      record.boundToolApprovals!.delete(requestId);
-      pending.resolve(false);
-      this.transport.publish({
-        eventId: crypto.randomUUID(),
-        provider: 'codex',
-        threadId: record.externalThreadId,
-        createdAt: this.now().toISOString(),
-        requestId,
-        method: 'request.resolved',
-        status: 'cancelled',
-      });
-    }
-  }
-
   /** Settle open approvals so no answer can land after cancellation (#2316). */
   private cancelPendingApprovals(record: CodexSessionRecord): void {
-    this.cancelBoundToolApprovals(record);
+    this.transport.cancelBoundToolApprovals(record);
     for (const [requestId, pending] of record.pendingApprovals) {
       const outcome = resolveApprovalOutcome(
         pending.method,
@@ -4339,8 +4323,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         record.boundChannelClosed ||
         record.boundChannelCurrent?.() !== true
       ) {
-        record.boundToolApprovals!.delete(requestId);
-        bound.resolve(false);
+        this.transport.cancelBoundToolApprovals(record, { requestId });
         throw new Error('This Codex approval request is not open.');
       }
       record.boundToolApprovals!.delete(requestId);
@@ -4438,7 +4421,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       if (record.activeTurnId) {
         this.rememberCancelledTurn(record, record.activeTurnId);
       }
-      this.cancelBoundToolApprovals(record);
+      this.transport.cancelBoundToolApprovals(record);
     }
     await this.transport.stopSession(threadId, () => this.now().toISOString());
     // archive#1195: best-effort — a session that stops cleanly no longer

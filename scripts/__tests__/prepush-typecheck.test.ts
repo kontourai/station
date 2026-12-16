@@ -179,10 +179,8 @@ require(${JSON.stringify(probe)})(gate);
         join(bin, 'node'),
         `#!${process.execPath}
 const { spawnSync } = require('node:child_process');
-// The hook runs heavy gates through the slot runner; its admission is
-// covered in prepush-pure-merge.test.ts, so this probe records the gate.
-const raw = process.argv.slice(2);
-const args = raw[0] === 'scripts/heavy-check-slot.mjs' ? raw.slice(2) : raw;
+// The gate scripts own admission, covered in prepush-pure-merge.test.ts.
+const args = process.argv.slice(2);
 const gates = ['prepush-main-conflict.mjs', 'check-prepush-push-range.mjs', 'check-prepush-docs-freshness.mjs', 'check-prepush-orchestration-transfer.mjs', 'check-prepush-static-gates.mjs', 'check-prepush-sdk-barrel.mjs', 'commit-message-gate.mjs'];
 if (gates.some(gate => args[0] === 'scripts/' + gate)) {
   require(${JSON.stringify(probe)})(args[0]);

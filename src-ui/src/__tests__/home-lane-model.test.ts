@@ -43,6 +43,31 @@ function item(
   };
 }
 
+it('places each family at its first highest-priority member and keeps snoozed children independent', () => {
+  const rows = ['a1', 'alone', 'b1', 'a2', 'sleep', 'a', 'b'].map((id) =>
+    item({ id, lifecycleLabel: id.length === 1 ? 'Recent' : 'Running' }),
+  );
+  const workFacts = new Map(
+    ['a1', 'a2', 'b1', 'sleep'].map((id) => [
+      id,
+      { runRootId: id === 'b1' ? 'b' : 'a' },
+    ]),
+  );
+  const grouped = partitionHomeWorkItems({
+    items: rows,
+    now: 100,
+    workFacts,
+    snoozedUntil: new Map([['sleep', 200]]),
+  });
+  expect(grouped.running.map((row) => row.id)).toEqual(['a', 'alone', 'b']);
+  expect(grouped.childrenById.get('a')?.map((row) => row.id)).toEqual([
+    'a1',
+    'a2',
+  ]);
+  expect(grouped.snoozed.map((row) => row.id)).toEqual(['sleep']);
+  expect(grouped.idle).toEqual([]);
+});
+
 describe('ready local delegation completion', () => {
   it('shares an unread result across both shelves and returns a read result to open work', () => {
     const now = 24 * 60 * 60 * 1000;

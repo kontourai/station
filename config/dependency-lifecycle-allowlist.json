@@ -27,6 +27,38 @@
     {
       "scope": "root",
       "lock": "pnpm-lock.yaml",
+      "path": "node_modules/autoevals",
+      "name": "autoevals",
+      "version": "0.6.2",
+      "integrity": "sha512-XbHPYBfTpcq5OUlTAKCG0FUSdRtmqHAhfpeTkOzOHrcyPRD1EJ3seOI6PVv6TCOXVpGW81kWFj48uzz9RJH7zQ==",
+      "hooks": [
+        {
+          "name": "preinstall",
+          "command": "node -e \"const userAgent = process.env.npm_config_user_agent || ''; if (process.env.INIT_CWD === process.cwd() && !userAgent.includes('pnpm/')) { console.error('Use pnpm in this repo.'); process.exit(1); }\""
+        }
+      ],
+      "decision": "deny",
+      "owner": "station-security",
+      "reason": "The package manager check is for contributors to autoevals. VoltAgent can load its published scorers without running it.",
+      "platform": { "os": [], "cpu": [] },
+      "artifact": {
+        "path": "jsdist/index.js",
+        "capability": "@voltagent/scorers",
+        "proof": "no-build-fallback"
+      },
+      "purl": "pkg:npm/autoevals@0.6.2",
+      "reviewedAt": "2026-12-16",
+      "expiresAt": "2027-03-15",
+      "recheck": "dependency refresh, advisory, or platform build change",
+      "triggers": [
+        "dependency refresh",
+        "autoevals advisory",
+        "VoltAgent scorers change"
+      ]
+    },
+    {
+      "scope": "root",
+      "lock": "pnpm-lock.yaml",
       "path": "node_modules/bundle-require/node_modules/esbuild",
       "name": "esbuild",
       "version": "0.25.12",

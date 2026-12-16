@@ -61,6 +61,7 @@ import {
   RoomAgentActivity,
   type RoomAgentPhase,
 } from '../../components/room/RoomAgentActivity';
+import { RoomAgentProfile } from '../../components/room/RoomAgentProfile';
 import {
   RoomAttachmentList,
   type RoomAttachmentSource,
@@ -100,6 +101,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageActions';
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
   RoomCoordinatorBar,
@@ -115,6 +117,8 @@ import {
 } from './ProjectRoomChannels';
 import { ProjectWaitingOnYouDot } from './ProjectWaitingOnYouDot';
 import { useProjectSearch } from './project-room-navigation';
+import { RoomFollow } from './RoomFollow';
+import { RoomStandbySetup } from './RoomStandbySetup';
 
 export interface ProjectRoomProps {
   slug: string;
@@ -619,7 +623,9 @@ function ProjectRoomSession({
   const composer = useRef<HTMLTextAreaElement>(null);
   const section = useRef<HTMLElement>(null);
   const compact = useIsMobile();
+  const profiles = useSurfaceVisibilityFlags().has('task-collaboration');
   const room = useProjectRoom(requestScope, slug, projectId, channelId);
+  const [standbyReserved, setStandbyReserved] = useState(false);
   const channels = useProjectRoomChannels(requestScope, slug, projectId);
   // #5063: `#general` (the default channel) has the Project's coordinator.
   const coordinatorOn = useRoomCoordinatorEnabled(channelId === undefined);
@@ -1285,28 +1291,43 @@ function ProjectRoomSession({
         <Button onClick={room.recover}>Check access</Button>
       </section>
     );
-  if (room.unprovisioned)
+  // A refresh after takeover clears the original 404 while the room loads.
+  const unopened =
+    room.unprovisioned || (standbyReserved && room.discovery.isPending);
+  const standbySetup = variant === 'full' && (
+    <RoomStandbySetup
+      requestScope={requestScope}
+      slug={slug}
+      projectId={projectId}
+      empty={unopened}
+      onReservedChange={setStandbyReserved}
+    />
+  );
+  if (unopened)
     return (
       <section className={roomClass} aria-label="Project room">
         {channelHeader()}
-        {room.initialize.isError && (
+        {standbySetup}
+        {!standbyReserved && room.initialize.isError && (
           <p role="alert">
             Opening was not confirmed. Check access, then try again.
           </p>
         )}
-        <Empty
-          variant="compact"
-          label="The room has not been opened yet."
-          action={
-            <Button
-              pending={room.initialize.isPending}
-              pendingLabel="Open room"
-              onClick={() => room.initialize.mutate()}
-            >
-              Open room
-            </Button>
-          }
-        />
+        {!standbyReserved && (
+          <Empty
+            variant="compact"
+            label="The room has not been opened yet."
+            action={
+              <Button
+                pending={room.initialize.isPending}
+                pendingLabel="Open room"
+                onClick={() => room.initialize.mutate()}
+              >
+                Open room
+              </Button>
+            }
+          />
+        )}
       </section>
     );
   // The Project is not on this Station (#4855): not an outage, so no retry.
@@ -1317,6 +1338,28 @@ function ProjectRoomSession({
         <Empty variant="compact" label="This Project isn't on this Station." />
       </section>
     );
+  const followControl = view && variant === 'full' && !room.stopped && (
+    <RoomFollow
+      key="room-follow"
+      lastSeq={room.lastSeq}
+      view={view}
+      requestScope={requestScope}
+      channelId={channelId}
+      threadId={threadRoot}
+      busy={
+        !!(
+          proposal ||
+          noteDraft ||
+          editing ||
+          trackedRequest ||
+          room.send.isPending ||
+          room.note.isPending ||
+          files.files.length ||
+          !PROJECT_DRAFT_CODEC.isEmpty(draft)
+        )
+      }
+    />
+  );
   if (room.discovery.isError)
     return (
       <section className={roomClass} aria-label="Project room">
@@ -1324,8 +1367,17 @@ function ProjectRoomSession({
         <ErrorState
           variant="compact"
           title="Room unavailable. Check your connection and Project access."
-          action={<Button onClick={room.recover}>Retry</Button>}
+          action={
+            <Button
+              onClick={
+                view ? () => void room.discovery.refetch() : room.recover
+              }
+            >
+              Retry
+            </Button>
+          }
         />
+        {followControl}
       </section>
     );
   if (!view)
@@ -1575,6 +1627,15 @@ function ProjectRoomSession({
       ).values(),
     ];
     const name = message.actor.displayName;
+    const request =
+      profiles && message.actor.kind === 'agent' && !message.deletedAt
+        ? room.agents.find(
+            (item) =>
+              item.state === 'published' &&
+              item.publishedMessageId === message.messageId &&
+              item.agentId === message.actor.id,
+          )
+        : undefined;
     const reactions = reactionViews(message);
     const showReactions = (anchor: HTMLElement) =>
       openPopover(setReactionsFor, message.messageId, anchor);
@@ -1597,6 +1658,17 @@ function ProjectRoomSession({
         id: message.actor.id,
         label: name,
         agent: message.actor.kind === 'agent',
+        avatar: request && (
+          <RoomAgentProfile
+            name={name}
+            scope={requestScope}
+            projectSlug={slug}
+            agentId={request.agentId}
+            requestedBy={
+              memberNames.get(request.actor.id) ?? request.actor.displayName
+            }
+          />
+        ),
       },
       at: message.createdAt,
       reply: !inThread && !!message.replyTo,
@@ -1624,6 +1696,15 @@ function ProjectRoomSession({
               <RoomCoordinatorCard
                 messageId={message.messageId}
                 ports={coordinatorPorts}
+                answer={room.agents.find(
+                  (request) =>
+                    request.state === 'published' &&
+                    request.actor.id === me.id &&
+                    request.publishedMessageId === message.messageId &&
+                    request.agentId === message.actor.id,
+                )}
+                answerText={message.text}
+                agentName={name}
               />
             )}
         </>
@@ -1944,6 +2025,8 @@ function ProjectRoomSession({
           )}
         </header>
       )}
+      {standbySetup}
+      {followControl}
       {room.streamError && (
         <p role="status" className="project-room__notice">
           Live updates are interrupted.{' '}

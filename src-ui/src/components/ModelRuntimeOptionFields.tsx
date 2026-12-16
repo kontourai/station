@@ -13,6 +13,7 @@ export function ModelRuntimeOptionFields({
   effortPresentation = 'select',
   agentEngineScoped = false,
   section = 'all',
+  effortSource,
   onRuntimeOptionChange,
 }: {
   /** Unique per mount — two pickers on one page must not share input ids. */
@@ -26,6 +27,7 @@ export function ModelRuntimeOptionFields({
   effortPresentation?: 'select' | 'choices';
   agentEngineScoped?: boolean;
   section?: 'all' | 'options' | 'speed';
+  effortSource?: string;
   onRuntimeOptionChange: (
     key: string,
     value: string | number | boolean | null | undefined,
@@ -87,7 +89,13 @@ export function ModelRuntimeOptionFields({
               showEffortDescription ? `${effortGroup}-description` : undefined
             }
           >
-            <legend>{agentEngineScoped ? 'Effort' : 'Thinking effort'}</legend>
+            <legend>
+              {effortSource
+                ? `Effort · from ${effortSource}`
+                : agentEngineScoped
+                  ? 'Effort'
+                  : 'Thinking effort'}
+            </legend>
             {effortChoices.map((option) => (
               <label key={option}>
                 <input

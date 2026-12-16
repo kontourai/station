@@ -189,12 +189,10 @@ describe('the three engine cards', () => {
   test('Station’s own engine needs nothing installed, and says a key goes in a secure field', () => {
     const { onConnectProvider, onInstall } = mount();
     expect(
-      screen.getByText(
-        /Nothing to install\. Connect a provider you already pay for/,
-      ),
+      screen.getByText(/Nothing to install\..*local model in Ollama/),
     ).toBeTruthy();
     expect(
-      screen.getByText('You’ll paste a key in a secure field'),
+      screen.getByText('If a key is needed, enter it in a secure field'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Connect a provider' }));
     expect(onConnectProvider).toHaveBeenCalledTimes(1);
@@ -261,7 +259,6 @@ describe('the three engine cards', () => {
         within(card).getByText(/Install it on Studio Mac\. Engines run there/),
       ).toBeTruthy();
     }
-    // With no command to show, the line that says what the install needs stays.
     statusWith([
       ['claude', undefined],
       ['codex', undefined],
@@ -269,9 +266,11 @@ describe('the three engine cards', () => {
     cleanup();
     mount();
     expect(
-      screen.getByText('Installs on Studio Mac with one command'),
-    ).toBeTruthy();
-    expect(screen.getByText('Needs Node.js on Studio Mac')).toBeTruthy();
+      screen.getAllByText(
+        'Station can’t offer this install on Studio Mac right now.',
+      ),
+    ).toHaveLength(2);
+    expect(screen.queryByText(/with one command|Needs Node.js/)).toBeNull();
   });
 
   test('before the host says whose install this is, Install is inert: nothing opens, and no command flashes by', () => {
@@ -386,6 +385,7 @@ describe('the three engine cards', () => {
       name: 'Install Claude Code',
     }) as HTMLButtonElement;
     expect(claude.disabled).toBe(true);
+    expect(screen.queryByText(/Installs with one command/)).toBeNull();
     expect(claude.getAttribute('aria-describedby')).toBeTruthy();
     expect(
       screen.getByText(

@@ -1,8 +1,13 @@
-# Agent Communication Protocol (ACP) Guide
+# Agent Client Protocol (ACP) guide
 
-ACP is a **connection method** for [External agents](../glossary.md) — it lets Station drive an external agent app (like `kiro-cli`) as a subprocess over stdio, the same way it drives Claude Code or Codex over their native SDKs. ACP is not a separate agent type; it is just *how* Station is wired to that Agent app connection.
+Station uses the Agent Client Protocol (ACP) to run external engines such as
+Kiro CLI. Station starts the engine as a subprocess and exchanges messages
+over standard input and output. An [Agent](agent-configuration.md) selects
+the engine through its saved connection.
 
-This guide is for developers who want to connect their own external engine to Station.
+For the built-in choices, see [Supported engines](../user/engines.md).
+This guide explains how to connect an engine and how Station runs a chat
+through it.
 
 ---
 
@@ -100,28 +105,25 @@ command makes it unavailable on the first check.
 
 ## What is ACP?
 
-Station is a UI and session-management layer. It handles conversations, memory, tool approval, and streaming responses. ACP is the protocol that lets an external engine plug into all of that as an Agent app connection.
+An ACP engine runs its own agent loop. Station manages the conversation,
+routes approval requests and streams updates to the UI. Each saved engine
+connection has one [default Agent](#agent-list). Session modes are choices
+on that connection.
 
-When an ACP connection is active, Station:
-- Spawns the external engine process (or connects to one)
-- Translates ACP protocol events into Station's canonical runtime event contract
-- Exposes each connection as one External agent in the agent registry
-- Proxies tool calls, file system access, and terminal execution through the bridge
-- Persists orchestration session/turn events through the same pipeline every
-  other provider uses (see [docs/reference/session-api.md](../reference/session-api.md))
-  — not the retired `.station/agents/` conversation-record path (see
-  [ACP adapter cutover](../adr/0008-drive-acp-through-the-canonical-adapter-seam.md))
+During a chat, Station’s [ACP adapter](../../src-server/providers/adapters/acp-adapter.ts)
+starts an [engine process](../../src-server/services/acp/acp-process.ts) for
+the thread, handles supported file and terminal requests through the bridge,
+and translates engine updates into Station runtime events. The orchestration
+event store keeps the [Session history](../reference/session-api.md).
 
-The external engine only needs to implement the [Agent Client Protocol SDK](https://github.com/agentclientprotocol/sdk). For a chat turn it never talks to Station's HTTP API directly.
+The engine needs to speak ACP v1 over standard input and output. Station uses
+the [TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk)
+on its side of the connection. The engine can use its own implementation.
 
-One deliberate exception exists, and only for a runtime that opts into it by
-advertising `mcpCapabilities.http` at `initialize`: Station may hand that
-runtime a `type: 'http'` MCP server entry pointing at Station's own
-loopback `station-control` MCP endpoint, which the runtime then connects to
-itself. See
-[Station-control over HTTP MCP](#station-control-over-http-mcp) below — it is
-one named, credentialed, loopback-only endpoint, not general access to
-Station's API.
+ACP messages do not require access to Station’s HTTP API. If the engine
+advertises `mcpCapabilities.http` during `initialize`, Station can also supply
+a credentialed loopback endpoint for [Station Control over HTTP MCP](#station-control-over-http-mcp).
+The engine connects to that endpoint as an MCP client.
 
 ---
 
@@ -172,7 +174,9 @@ process using the ACP SDK. Supported protocol updates become canonical events
 for shared chat rendering. The publication path can reject or coalesce updates;
 persisted history is not a recording of every raw protocol emission.
 
-The connection-management substrate — `ACPProbe`, `ACPProcess`, `createACPBridgeClient`, and `ACPManager`'s probe-backed status/lifecycle tracking — is unchanged from before this cutover and is reused directly by the adapter. It is what backs the Connections Hub (`/acp/status`, `/acp/connections`, `/acp/registry`) and periodic availability probing; it is unrelated to how a chat turn is executed.
+[Availability probes](#connection-lifecycle-connections-hub) use their own
+short-lived `ACPProcess`. A successful probe updates connection status.
+The chat adapter starts its own process for the thread.
 
 ---
 
@@ -287,11 +291,11 @@ See `src-server/providers/adapters/acp-adapter.ts` and
 
 Independently of any chat session, each configured connection that is added and turned on, while Station's ACP switch is on, is periodically probed for availability by spawning a short-lived subprocess, completing `initialize` and opening a session to read its modes and config options, then tearing it down. This is what backs the Connections Hub UI and `GET /acp/status`, and is unaffected by chat activity. A connection that is turned off, or saved after a failed first add and so not registered, is not probed at boot, on a registry reload or by the periodic sweep, and the sweep reads the saved ACP switch before every round and starts nothing while it is off. Under a [managed policy](managed-policy.md#engines) that does not allow ACP engines, or that stops agents added from the public ACP registry, `ACPProcess.start()` refuses before anything is spawned, so the probe, a session and sign-in start nothing.
 
-The probe does not leave a new stored session behind on each run (#3411). Agents that persist sessions would otherwise collect one per probe, about 240 a day per connection. If the agent advertises `session/delete`, the probe deletes its session after reading it. Otherwise, if it advertises `session/resume` or `loadSession`, the background sweep reattaches to the session the probe created earlier.
+When the engine supports session deletion or reattachment, Station limits how many probe sessions accumulate in the engine’s store (#3411). Otherwise an engine that persists sessions can collect about 240 a day per connection. If the agent advertises `session/delete`, the probe deletes its session after reading it. Otherwise, if it advertises `session/resume` or `loadSession`, the background sweep reattaches to the session the probe created earlier.
 
 A reattached session can answer from its own stored state rather than the agent's current defaults. Grok Build, for example, reports the model and reasoning effort saved in the session. The probe therefore mints a fresh session, and reattaches to that one from then on, in four cases: every user-initiated probe (Reconnect, a connection edit, a provider change), a change in the agent name or version reported at `initialize`, a retained session six hours old, and a Station restart or connection re-registration. A changed default can therefore show up to six hours late unless the user presses Reconnect.
 
-Stored sessions now grow by a few a day per connection instead of one per probe. Reattaching still writes to the agent's store: Grok appends about 670 bytes to the session's update log per resume, roughly 160 KB a day per connection, compared with about 30 MB a day before. An agent that advertises none of these methods still gets a new session on every probe, and Station logs a warning once per connection. `session/close` is not used, because it frees runtime resources and does not remove the stored session. Station does not delete sessions that leaked before this change; remove them with the agent's own tooling. The owner is `src-server/services/acp/acp-probe-session.ts`.
+With reattachment, a connection typically adds a few stored sessions a day. Reattaching can still write to the engine’s store. Grok appends about 670 bytes to the session's update log per resume, roughly 160 KB a day per connection, compared with about 30 MB a day before. An agent that advertises none of these methods still gets a new session on every probe, and Station logs a warning once per connection. `session/close` is not used, because it frees runtime resources and does not remove the stored session. Station does not delete sessions that leaked before this change; remove them with the agent's own tooling. The owner is `src-server/services/acp/acp-probe-session.ts`.
 
 With `STATION_EXTERNAL_ACP_SESSIONS=1`, a successful probe of an engine that advertises `sessionCapabilities.list` also calls `session/list` on the process it already runs, before tearing it down, so the inbox can list sessions the engine ran outside Station ([AcpSessionListSource](../../src-server/providers/sessions/acp-session-list-source.ts)). The read is bounded (`ACP_SESSION_LISTING_BOUNDS`: four pages, 256 sessions, and the probe's remaining handshake budget; a background probe gives it at least two seconds, while a probe someone is waiting on gives it no extra time). A page with more than 256 entries is refused unread. The read never fails the probe: an agent that refuses it, as signed-out Cursor Agent does with `Authentication required`, records a failed listing. Sessions in the probe's own managed workspace folder are left out, and so are the session ids the probe minted, which it remembers in a private file under Station home so a restart does not turn them into external sessions; as are engines Station reads from their own stores (Grok, OpenCode). Only the id, folder and last-activity time are kept. Station does not call `session/load` to read messages, because loading resumes the session inside the agent; these sessions are list-only and cannot be continued. Captured answers from Antigravity 1.5.8, Factory Droid 0.190.0, Hermes 0.17.0, Cursor Agent and Kiro CLI 3.3.0 (which advertises no listing) are the test fixtures ([frames](../../src-server/services/acp/__tests__/fixtures/acp-session-list-frames.jsonl)). The owner is `src-server/services/acp/acp-session-listing.ts`.
 

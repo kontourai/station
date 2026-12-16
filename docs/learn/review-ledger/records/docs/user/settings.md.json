@@ -5,9 +5,9 @@
 
   "state": "source-reviewed",
 
-  "summary": "User page for the Feature previews, Developer tools, Shared answers and Device hosts settings sections, traced from the settings page and catalog definitions to the feature-preview registry/route, the developer-tools device setting, and the device-host panel and store.",
+  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent and GitHub automation rule details.",
 
-  "limits": "Source evidence only; the rendered Settings UI and a live device host were not exercised. The listed preview reflects the registry bindings at this revision.",
+  "limits": "Source and component evidence. No physical foldable, live device host, provider, shared deployment or packaged telemetry sender was used.",
 
   "sources": [
     "src-ui/src/views/settings/settings-pages.ts",
@@ -19,6 +19,34 @@
     "src-server/routes/system/feature-previews.ts",
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
+
+    "config/feature-previews/native-attention-badge.json",
+
+    "config/feature-previews/linux-tray-actions.json",
+
+    "config/feature-previews/native-project-browser.json",
+
+    "docs/user/html-replies.md",
+
+    "src-ui/src/components/task-references/TaskReferenceMenu.tsx",
+
+    "src-ui/src/components/task-references/TaskReferences.tsx",
+
+    "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx",
+
+    "config/feature-previews/adaptive-skill-questions.json",
+
+    "src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts",
+
+    "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
+
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "packages/contracts/src/linked-pull-request-search.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
 
     "src-server/knowledge-store/memory-brief-provider.ts",
 
@@ -44,6 +72,14 @@
 
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
 
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
+    "src-server/runtime/routes/runtime-work-follow-up.ts",
+
+    "config/feature-previews/work-follow-up.json",
+
+    "src-server/services/projects/work-follow-up.ts",
+
     "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
 
     "tests/task-review.spec.ts",
@@ -59,6 +95,10 @@
     "src-ui/src/components/chat/SessionGoalControl.tsx",
 
     "src-server/services/automation/github-poll.ts",
+
+    "src-server/routes/orchestration/github-issue-import.ts",
+
+    "src-server/services/automation/automation-config-validation.ts",
 
     "packages/agent-runtime/src/turn-retention.ts",
 
@@ -162,6 +202,12 @@
 
     "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
 
+    "src-ui/src/views/station/ConversationMcpAccess.tsx",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
+    "packages/cli/src/commands/conversation-mcp.ts",
+
     "src-server/services/plugins/plugin-operational-contributions.ts",
 
     "src-server/services/chat-apps/chat-app-core.ts",
@@ -184,10 +230,56 @@
 
     "src-ui/src/contexts/station-history.ts",
 
-    "src-ui/src/components/header/NavigationHistoryControls.tsx"
+    "src-ui/src/components/header/NavigationHistoryControls.tsx",
+
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/components/chat/SessionOutline.tsx",
+
+    "config/feature-previews/shared-task-agents.json",
+
+    "src-server/services/projects/task-room-shared-host.ts",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
+
+    "src-ui/src/views/settings/LocalAccountsSection.tsx",
+
+    "src-ui/src/views/settings/AccountSharingSection.tsx",
+
+    "src-ui/src/views/settings/AccountSignInMethods.tsx",
+
+    "src-ui/src/components/room/RoomAgentProfile.tsx",
+
+    "src-ui/src/__tests__/room-agent-profile.browser.test.tsx",
+
+    "src-ui/src/components/room/RoomAgentProfileDetails.tsx",
+
+    "src-ui/src/components/chat/ChatMessageList.tsx",
+
+    "src-ui/src/components/chat/MessageBubble.tsx",
+
+    "src-ui/src/__tests__/ChatMessageList.test.tsx",
+
+    "src-ui/src/components/room/AgentProfileTrigger.tsx",
+
+    "config/feature-previews/task-inbox-actions.json",
+
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts",
+
+    "src-ui/src/views/settings/InstallationAnalytics.tsx",
+
+    "config/feature-previews/installation-analytics.json",
+
+    "src-ui/src/views/settings/AutomationsSection.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"
   ],
 
   "checks": [
-    "Checked section placement, labels, defaults, persistence scope, operator gating and host limit against source."
+    "Checked section placement, labels, defaults, persistence scope, operator gating and host limit against source.",
+
+    "Matched the Advanced settings route and Team and steps disclosure to AutomationsSection. Verified the stepped rule validator requires different human principals, a deployment reviewer and no automatic completion on recovery.",
+
+    "Rechecked the merged preview table, separate enrollment action, personal history search scope and Team and steps disclosure."
   ]
 }

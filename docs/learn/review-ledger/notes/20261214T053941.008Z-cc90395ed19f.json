@@ -1,0 +1,19 @@
+{
+  "revision": "ff96acde21cc4da35bbbdb2f5719cf5f6ee0a711",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the card against the Inbox and session API descriptions. It still passes the same attention kind to the same category label map. Only the import changed. Request references, the Inspect request action, agent identity and failed Session details are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the card against the Inbox and session API descriptions. It still passes the same attention kind to the same category label map. Only the import changed. Request references, the Inspect request action, agent identity and failed Session details are unchanged.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the Notifications page and history filters with the guides and inspected the request still and video. The Review pending label still leads to Inspect request, with Deny and Approve once available in the dialog. The label helper moved beside its existing map. Filters, saved actions, snooze timing and the request decision path are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Compared the Notifications page and history filters with the guides and inspected the request still and video. The Review pending label still leads to Inspect request, with Deny and Approve once available in the dialog. The label helper moved beside its existing map. Filters, saved actions, snooze timing and the request decision path are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Compared the Notifications page and history filters with the guides and inspected the request still and video. The Review pending label still leads to Inspect request, with Deny and Approve once available in the dialog. The label helper moved beside its existing map. Filters, saved actions, snooze timing and the request decision path are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the Notifications page and history filters with the guides and inspected the request still and video. The Review pending label still leads to Inspect request, with Deny and Approve once available in the dialog. The label helper moved beside its existing map. Filters, saved actions, snooze timing and the request decision path are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the Notifications page and history filters with the guides and inspected the request still and video. The Review pending label still leads to Inspect request, with Deny and Approve once available in the dialog. The label helper moved beside its existing map. Filters, saved actions, snooze timing and the request decision path are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]}
+  ]
+}

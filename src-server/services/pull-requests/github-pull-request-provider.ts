@@ -4,6 +4,7 @@ import type {
   PullRequestAvailability,
   PullRequestBranchMergeability,
   PullRequestCapabilities,
+  PullRequestCheckQuery,
   PullRequestListQuery,
   PullRequestMergeInput,
   PullRequestMergeMethod,
@@ -14,13 +15,19 @@ import type {
   PullRequestRepositoryIdentityContext,
   PullRequestResult,
   PullRequestReviewInput,
+  PullRequestReviewPart,
   PullRequestWriteAdmission,
 } from '@kontourai/station-contracts/pull-request-provider';
 import { execGitContextCommand } from '../../utils/git-exec.js';
+import {
+  GitHubJobLog,
+  readGitHubCheckDetails,
+} from './github-check-details.js';
 import { readGitHubFeedbackObservation } from './github-feedback-observation.js';
 import { readGitHubPullRequestsByHead } from './github-pull-requests-by-head.js';
 import { isConfiguredGitLabHost } from './gitlab-pull-request-provider.js';
 import {
+  checksFromObservation,
   readPullRequestReview,
   writePullRequestReview,
 } from './pull-request-review.js';
@@ -31,7 +38,7 @@ type PullRequestProviderRequestContext =
 
 /**
  * gh runs in a fresh empty directory, never the checkout (#2363): every
- * call names `--repo`, and `pr create` names `--head`, so gh has nothing to
+ * repository read names its target, and `pr create` names `--head`, so gh has nothing to
  * read from a Project folder, whose config a member can write.
  */
 const defaultGitHubTransport = (
@@ -132,6 +139,11 @@ class ForgeReadCache {
     private readonly ttlMs: number,
     private readonly now: () => number,
   ) {}
+  inFlight<T>(key: string): Promise<T> | undefined {
+    const entry = this.entries.get(key);
+    if (entry && entry.settledAt === undefined)
+      return entry.promise as Promise<T>;
+  }
   read<T>(
     key: string,
     repository: string,
@@ -429,6 +441,7 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
   }
   private readonly now: () => number;
   private readonly readMergeQueue: () => boolean;
+  private readonly jobLog = new GitHubJobLog();
   private readonly reads: ForgeReadCache;
   /**
    * Status reads for the Task board: one in-flight `gh pr view` per pull
@@ -637,10 +650,82 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
     const detail = await this.getPullRequest(context, outcome.resolvedRef);
     return detail.available ? detail : { ...outcome.result };
   }
-  async getReviewSnapshot(c: PullRequestRepositoryContext, ref: string) {
+  private checkObservation(c: PullRequestRepositoryContext, ref: string) {
+    const repository = this.repositoryKey(c);
+    const key = `${repository}#${ref}`;
+    // A full feedback read can serve a pane. A pane-only read can never
+    // stand in for an agent's review threads.
+    return (
+      this.reads.inFlight<
+        Awaited<ReturnType<typeof readGitHubFeedbackObservation>>
+      >(`feedback ${key}`) ??
+      this.reads.read(
+        `checks ${key}`,
+        repository,
+        () =>
+          readGitHubFeedbackObservation(
+            (args) => this.gh(args, c),
+            {
+              provider: this.id,
+              host: this.getHost(c),
+              repository: {
+                owner: c.repository.owner,
+                name: c.repository.name,
+              },
+              ref,
+            },
+            undefined,
+            'checks',
+          ),
+        () => false,
+      )
+    );
+  }
+  async getCheckDetails(
+    c: PullRequestRepositoryContext,
+    ref: string,
+    query: PullRequestCheckQuery,
+  ) {
+    const availability = await this.getAvailability(c);
+    if (!availability.available) return availability;
+    const observed = await this.checkObservation(c, ref);
+    if (
+      observed.state !== 'observed' ||
+      observed.observation.headSha !== query.headSha
+    )
+      return unavailable('Refresh checks to verify the current commit.');
+    try {
+      const data = await readGitHubCheckDetails(
+        observed.observation,
+        query,
+        this.jobLog,
+        (args) => this.gh(args, c),
+      );
+      return { ...availability, data };
+    } catch {
+      return unavailable('Job details unavailable. Open this check on GitHub.');
+    }
+  }
+  async getReviewSnapshot(
+    c: PullRequestRepositoryContext,
+    ref: string,
+    part?: PullRequestReviewPart,
+  ) {
     const availability = await this.getAvailability(c);
     if (!availability.available) return { ...availability, available: false };
     try {
+      if (part === 'checks') {
+        const observed = await this.checkObservation(c, ref);
+        if (observed.state === 'observed')
+          return {
+            ...availability,
+            data: checksFromObservation(observed.observation),
+          };
+        if (observed.state === 'unavailable' && observed.cause !== 'error')
+          return { ...availability, available: false, reason: observed.reason };
+        // Older Enterprise schemas can reject the check query. The CLI's
+        // rollup still verifies the head against the REST pull request.
+      }
       const data = await readPullRequestReview(
         'github',
         this.getHost(c),
@@ -648,6 +733,7 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
         ref,
         (args) => this.gh(args, c),
         normalizeGitHubPullRequest,
+        part,
       );
       return { ...availability, data };
     } catch (error) {
@@ -838,6 +924,36 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
       GITHUB_PULL_REQUEST_DETAIL_FIELDS,
     ]);
   }
+  /** Use the host's bounded, signed-in transport. The published observer
+   * validates the base repository, canonical URL, number and merge facts. */
+  async observeMergeByIdentity(
+    context: PullRequestRepositoryIdentityContext,
+    ref: string,
+  ): ReturnType<NonNullable<IPullRequestProvider['observeMergeByIdentity']>> {
+    const { observeChange, supportsChangeObservation } = await import(
+      '@kontourai/flow-agents'
+    );
+    const target = {
+      provider: this.id,
+      host: context.host,
+      repository: context.repository,
+      ref,
+    };
+    if (!supportsChangeObservation(target)) return { state: 'unsupported' };
+    const result = await observeChange(target, async ({ path }) => {
+      const { stdout } = await this.gh(
+        ['api', '--hostname', 'github.com', '--method', 'GET', path],
+        context,
+      );
+      return JSON.parse(stdout);
+    });
+    if (result.state !== 'merged') return { state: result.state };
+    // GitHub's provider-native id in Station is the observed PR number.
+    return {
+      state: 'merged',
+      identity: { ...result.identity, nativeId: result.identity.ref },
+    };
+  }
   getPullRequestByIdentity(
     c: PullRequestRepositoryIdentityContext,
     ref: string,
@@ -854,12 +970,20 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
   }
   /** Agent feedback's one read per pull request (github-feedback-observation.ts). */
   getFeedbackObservation(c: PullRequestRepositoryIdentityContext, ref: string) {
-    return readGitHubFeedbackObservation((args) => this.gh(args, c), {
-      provider: this.id,
-      host: c.host,
-      repository: c.repository,
-      ref,
-    });
+    const repository =
+      `${c.host}/${c.repository.owner}/${c.repository.name}`.toLowerCase();
+    return this.reads.read(
+      `feedback ${repository}#${ref}`,
+      repository,
+      () =>
+        readGitHubFeedbackObservation((args) => this.gh(args, c), {
+          provider: this.id,
+          host: c.host,
+          repository: c.repository,
+          ref,
+        }),
+      () => false,
+    );
   }
   /** Agent feedback's Task-branch discovery (github-pull-requests-by-head.ts). */
   findOpenPullRequestsByHead(

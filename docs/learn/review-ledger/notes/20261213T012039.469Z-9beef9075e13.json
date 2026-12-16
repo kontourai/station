@@ -1,0 +1,31 @@
+{
+  "revision": "d330ba62c07449507c76eef5d759f1046595635d",
+
+  "notes": [
+    {"path":"README.md","note":"The optional invitation setup link still resolves to the operator flow. The additional preview shortcut changes no default or membership grant.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"SettingsView mounts LocalAccountsSection in System. The same AccountSharingSection now mounts inside that account section. Authentication and permission owners remain in the identity module.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the System catalog, SettingsView and regenerated registry. The sign-in row retains local-accounts and Station scope. Showing the preview uses the existing confirmed write, separate from the restart request.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"AccountControls still requires operator reads and confirmation for account changes. Its key includes Station and authority. The new method list only reads the public descriptor after a local administration read.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/LocalAccountsSection.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the settings catalog, preview row and sign-in instructions. Only the project-sharing-setting entry gets a setup shortcut. Agent configuration, working sources and supervision remain independent.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced Show setup through PreviewRow, the sharing query, supervisor confirmation and the local descriptor. Chromium checked the private, draft, cancel and deployment-controlled flows with local password, passkey and optional provider choices. No hosted identity qualification.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Project sharing setting stays off by default and the existing preview gate still protects both routes. Show setup enables that preview only. Review and the separate restart confirmation still apply.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The adapter guide adds the System shortcut for the built-in provider. It preserves the startup-only contract, configured origin, optional provider setup, and separate access decisions.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the System catalog entry and scoped preview control against campaign navigation and visual review guidance. The search target is unchanged. Desktop and narrow Chromium checks do not establish physical device coverage.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Compared the regenerated registry and SettingsView with the System row table. The local-accounts target is unchanged and now contains both configuration and administration. Verified the highlight target in Chromium.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"SettingsView moves only the sharing control under the Accounts catalog target. No telemetry setting, defaults, event shape, precedence or delivery code changed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The linked deployment guide still covers optional sharing. The new setup shortcut enables a preview, leaving acceptance and browser approval separate. Solo work remains account-free.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the sign-in path against the catalog, shared preview row, operator confirmation and account descriptor. The focused Settings suites passed 210 tests. Isolated Chromium checked keyboard and touch at 390 and 1440 pixels in both saved themes, including an unavailable issuer. No external service or physical device claim.","inputs":["docs/user/settings.md","src-ui/src/views/settings/FeaturePreviewsSection.tsx","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/LocalAccountsSection.tsx","src-ui/src/views/settings/AccountSharingSection.tsx","src-ui/src/views/settings/AccountSignInMethods.tsx"]}
+  ]
+}

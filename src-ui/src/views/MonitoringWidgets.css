@@ -341,30 +341,11 @@
   gap: 0.5rem;
 }
 
-.filter-badge-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  font-size: var(--st-meta);
+.active-filters-inline .filter-badge-inline {
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  color: var(--text-primary);
-}
-
-.filter-badge-inline button {
-  background: none;
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: var(--st-heading);
-  line-height: 1;
-  padding: 0;
-  margin-left: 0.25rem;
-}
-
-.filter-badge-inline button:hover {
-  color: var(--text-primary);
 }
 
 /* ── Sidebar ── */
@@ -689,21 +670,17 @@
   flex: 1;
 }
 
-.search-input {
+.search-wrapper .search-input {
   width: 100%;
-  padding: 0.5rem 1rem;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-primary);
-  border-radius: 4px;
-  color: var(--text-primary);
-  font-size: var(--st-prose);
-}
-
-.search-input::placeholder {
-  color: var(--text-secondary);
+  padding-inline-end: calc(
+    var(--touch-target-min, var(--st-control-h)) +
+    var(--k-space-2)
+  );
 }
 
 .search-clear {
+  min-height: var(--touch-target-min, 0px);
+  min-width: var(--touch-target-min, 0px);
   position: absolute;
   right: 0.5rem;
   top: 50%;

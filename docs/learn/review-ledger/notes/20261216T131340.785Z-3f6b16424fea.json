@@ -1,0 +1,7 @@
+{
+  "revision": "45be72c6762b5874d4e1c3701686e5c88a03938c",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked Search sources against the panel and its Chromium test at 320, 390, 550 and 1440 px. The selected source stays readable and Add note shares the search row. Source selection, Text and Text + model, expanded citations and note destinations still match the guide.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/memory-sources.browser.test.tsx","src-ui/src/components/KnowledgeSourceSearch.css","src-ui/src/views/KnowledgeSearchPanel.tsx"]}
+  ]
+}

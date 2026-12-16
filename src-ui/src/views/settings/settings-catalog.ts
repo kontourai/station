@@ -418,8 +418,19 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'local-accounts',
     title: 'Accounts and sign-in',
     section: 'system',
-    help: 'Manage who can sign in to this Station when local accounts are enabled.',
-    keywords: ['local accounts', 'sign-in', 'login', 'account administration'],
+    help: 'Set up sign-in for invited people and manage their accounts.',
+    keywords: [
+      'local accounts',
+      'sign-in',
+      'login',
+      'account administration',
+      'username and password',
+      'social login',
+      'passkey',
+      'OpenID Connect',
+      'OIDC',
+      'Project sharing',
+    ],
   },
   {
     id: 'backup-restore',
@@ -452,6 +463,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['developer', 'logs', 'telemetry', 'debug', 'advanced'],
 
     configKeys: ['developerToolsEnabled'],
+  },
+  {
+    id: 'experimental-account',
+    title: 'Account and usage preview',
+    section: 'developer-tools',
+    conditional: 'developer',
+    configKeys: ['experimentalAccountEnabled', 'accountDisplay'],
   },
   {
     id: 'experimental-flow',
@@ -1047,24 +1065,32 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
     configKeys: ['confirmConversationDelete'],
   },
-  // The theme and accent controls moved to the Appearance page. These two rows
-  // stay, as links there, so Settings search, the palette's Settings targets
-  // and recorded `highlight=theme` / `highlight=accent-color` links still land
-  // on a row that answers them. Each row's `configKeys` is only the key that
-  // row itself writes (Theme's mode toggle, the custom accent). "Use default"
-  // already reset only a row's first account key, so this changes what the
-  // rows claim (scope, search corpus, the key-to-row lookup), not what the
-  // button does. The color-theme keys are found through `searchKeywords`;
-  // nothing looks them up by key (only Station registry rows call
-  // `settingsCatalogEntryForConfigKey`), and they are reset on the Appearance
-  // page by choosing Station.
+  // Theme and accent keep their recorded deep links. Only keys written
+  // by each row belong in configKeys. Other Appearance choices are searchable.
   {
     id: 'theme',
     title: 'Theme',
     section: 'appearance',
     configKeys: ['theme'],
     keywords: ['mode', 'dark', 'light', 'system', 'catppuccin'],
-    searchKeywords: ['color theme', 'flavor', 'palette', 'appearance'],
+    searchKeywords: [
+      'color theme',
+      'flavor',
+      'palette',
+      'appearance',
+      'interface font',
+      'code font',
+      'density',
+      'dark mode',
+      'light mode',
+    ],
+  },
+  {
+    id: 'text-size',
+    title: 'Text size',
+    section: 'appearance',
+    configKeys: ['textSize'],
+    searchKeywords: ['font size', 'larger text', 'smaller text'],
   },
   {
     id: 'haptic-feedback',
@@ -1107,6 +1133,14 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'notifications',
     configKeys: ['featureSettings'],
     keywords: ['inbox alerts'],
+    searchKeywords: [
+      'quiet hours',
+      'do not disturb',
+      'notification sounds',
+      'agent notifications',
+      'hide content',
+      'lock screen',
+    ],
   },
   {
     id: 'speech-to-text',

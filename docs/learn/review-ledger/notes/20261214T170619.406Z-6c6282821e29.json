@@ -1,0 +1,9 @@
+{
+  "revision": "29ca053d9add38c99f7e5060bbd6723f4ea1f342",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the minimized controls and automatic conversation flow against both guides. Manual review expands for confirmation and automatic turns stay minimized.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked the minimized controls and automatic conversation flow against both guides. Manual review expands for confirmation and automatic turns stay minimized.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]}
+  ]
+}

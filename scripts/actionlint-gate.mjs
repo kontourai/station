@@ -902,6 +902,7 @@ const MERGE_QUEUE_WORKFLOWS = new Set([
   '.github/workflows/build-ios.yml',
   '.github/workflows/ci.yml',
   '.github/workflows/merge-queue-regression.yml',
+  SECRET_SCAN_WORKFLOW,
   '.github/workflows/security-analysis.yml',
   '.github/workflows/windows-pr-verification.yml',
 ]);
@@ -962,11 +963,6 @@ function isExactPortableServerArchiveUpload(file, jobId, step) {
   );
 }
 const MERGE_QUEUE_REGRESSION_AGGREGATE_JOB = 'merge-queue-regression';
-const MERGE_QUEUE_REGRESSION_AGGREGATE_RUN = `echo "$NEEDS" | jq -r 'to_entries[] | "\\(.key): \\(.value.result)"'
-echo "Bounded integration only; full qualification runs on main and before release"
-echo "$NEEDS" | jq -e '.["fast-checks"].result == "success" and .diff.result == "success" and .["fast-checks-plan"].result == "success" and .["fast-checks-plan"].outputs["integration-ready"] == "true"' > /dev/null
-`;
-
 /**
  * docs-kit.yml's one job: the reviewed org docs gate (see
  * REVIEWED_DOCS_GATE_REUSABLE_WORKFLOW_SHA). A reusable call has no steps and
@@ -991,22 +987,17 @@ function isExactDocsGateCall(file, jobId, job) {
   );
 }
 
-/**
- * The merge-queue regression aggregate reads only its needed jobs' results. It
- * checks out nothing and runs no repository code, so it is the one job in a
- * base-controlled workflow allowed to omit the candidate checkout; any other
- * shape (an action, a second step, a different command) loses the exemption.
- */
+// The queue aggregate shares its runner with the exact-source publisher.
+// Pin the entire job, including the merge-only guard, jq verdict, trusted
+// base checkout, concurrency group, token scope and immutable queue head.
 function isExactMergeQueueRegressionAggregate(file, jobId, job) {
-  const steps = job?.steps ?? [];
   return (
     file === MERGE_QUEUE_REGRESSION_WORKFLOW &&
     jobId === MERGE_QUEUE_REGRESSION_AGGREGATE_JOB &&
-    steps.length === 1 &&
-    steps[0]?.uses === undefined &&
-    hasExactKeys(steps[0]?.env, ['NEEDS']) &&
-    steps[0].env.NEEDS === `\${{ toJSON(needs) }}` &&
-    steps[0]?.run === MERGE_QUEUE_REGRESSION_AGGREGATE_RUN
+    matchesPolicyDigest(
+      job,
+      '2e71e43cb06915143f18bcbcd89889d4e91a483f7a37c4ce98e045140ea2714a',
+    )
   );
 }
 
@@ -1855,6 +1846,7 @@ function ciCredentialFindings(file, jobs) {
       if (jobId === 'delivery-plan' && isExactDeliveryPlanner(job))
         return false;
       if (jobId === 'pr-admission' && isExactPrAdmission(job)) return false;
+      if (isExactMergeQueueRegressionAggregate(file, jobId, job)) return false;
       if (
         jobId === UI_FIRST_PAINT_JOB &&
         matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)
@@ -2548,9 +2540,15 @@ function hasExactPullRequestSecretScanWorkflow(file, document) {
       'jobs',
     ]) &&
     document.name === 'PR: Secret scan' &&
-    hasExactKeys(document.on, ['push', 'pull_request', 'workflow_dispatch']) &&
+    hasExactKeys(document.on, [
+      'push',
+      'pull_request',
+      MERGE_GROUP,
+      'workflow_dispatch',
+    ]) &&
     hasExactMainBranchTrigger(document.on.push) &&
     hasExactMainBranchTrigger(document.on.pull_request) &&
+    hasExactMergeGroupTrigger(document) &&
     document.on.workflow_dispatch === null &&
     hasOnlyReadContentsPermission(document.permissions) &&
     hasExactKeys(document.concurrency, ['group', 'cancel-in-progress']) &&
@@ -2603,9 +2601,10 @@ function mergeQueueWorkflowFindings(file, document) {
   // Synthetic runner-policy fixtures intentionally omit the workflow trigger
   // surface. Enforce this contract only on a candidate-routing document; the
   // real workflow corpus and trigger-deletion mutations all retain
-  // pull_request_target and therefore remain covered.
+  // pull_request_target or pull_request and therefore remain covered.
   if (
     !workflowHasTrigger(document, PULL_REQUEST_TARGET) &&
+    !workflowHasTrigger(document, 'pull_request') &&
     !workflowHasTrigger(document, MERGE_GROUP)
   )
     return [];
@@ -2827,6 +2826,10 @@ function fastChecksShardingFindings(file, jobs) {
         FAST_CHECKS_SHARD_ZSH_STEP,
         CHANGED_SET_CHROMIUM_STEP,
         {
+          name: 'Check queue before setup',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        {
           name: 'Stop rejected queue work',
           run: 'node scripts/check-queue-failure.mjs',
         },
@@ -2892,7 +2895,7 @@ function isExactPrAdmission(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    '1c6c94dfe464450c34c9af833fd0fa936e310dceaf6929b1bc031ff7bf6786b1'
+    'd6c81b813d562dd4ff7ab6b6063721aa472641df1226fb71f006e5921409bd41'
   );
 }
 
@@ -2913,7 +2916,7 @@ function isExactActionlintArtifactProducer(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'a196af019371800fd200274758c681aa4c6024d83ecdb7712b439b1c7a207fc3'
+    '56a9d7161b901f02de9bb36ac5248bb6b2c1a69edb2e705caace2a2a5ae3ea6b'
   );
 }
 
@@ -2951,8 +2954,8 @@ function actionlintArtifactFindings(file, jobs) {
 }
 
 /**
- * The reviewed `source-policy` caller: source-changing PR events and merge
- * groups (published in-run on the queue head), `statuses: write` only for the
+ * The reviewed `source-policy` caller: source-changing PR events only.
+ * The job delegates `statuses: write` to the
  * local callee, which reads policy from the base.
  */
 function isExactSourcePolicyCall(job) {
@@ -2961,7 +2964,14 @@ function isExactSourcePolicyCall(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'c3924e2de65bdb7325e9111176df50ce40ad47371a70bdfcfd3a51d02a948963'
+    '089dd9c3f189d5e87a042e74b3af338c3cec7d78cd1628ee739930c37dafa5a2'
+  );
+}
+
+function isExactSourcePublisher(file, jobId, job) {
+  return (
+    (jobId === 'source-policy' && isExactSourcePolicyCall(job)) ||
+    isExactMergeQueueRegressionAggregate(file, jobId, job)
   );
 }
 
@@ -3012,7 +3022,7 @@ function primaryCiRouterFindings(file, document) {
     if (
       job?.permissions !== undefined &&
       !hasOnlyReadContentsPermission(job.permissions) &&
-      !(jobId === 'source-policy' && isExactSourcePolicyCall(job)) &&
+      !isExactSourcePublisher(file, jobId, job) &&
       !(jobId === 'pr-admission' && isExactPrAdmission(job)) &&
       !(
         jobId === UI_FIRST_PAINT_JOB &&
@@ -3319,7 +3329,15 @@ function primaryCiRouterFindings(file, document) {
           run: 'classifier="$RUNNER_TEMP/feedback.mjs"\nif git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&\n   result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&\n   [[ "$result" == \'relevant=false\' ]]; then\n  echo \'Deferring duplicate feedback to the merge queue\'\n  echo \'relevant=false\' >> "$GITHUB_OUTPUT"\nfi\n',
         },
         {
+          name: 'Check queue before setup',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        {
           name: 'Stop rejected queue work',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        {
+          name: 'Check queue before statics',
           run: 'node scripts/check-queue-failure.mjs',
         },
         { name: 'Run fast CI lane', run: 'npm run ci:fast' },
@@ -3452,7 +3470,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '0015fb13d8585349eb2a55c9d37533927d88c1188574954ae83945cf137fb047'
+      'dcce2d313f1e34522fb90f961d0feb8ed0678fa6764d9587c14c2186259b5f19'
       ? []
       : [
           {
@@ -3977,7 +3995,9 @@ export function legacyActionlintSources(workflows) {
           : file === '.github/workflows/landing-automation.yml' &&
               jobId === 'dequeue'
             ? 'landing-dequeue'
-            : undefined;
+            : file === GALLERY_PR_WORKFLOW && jobId === 'gallery-diff'
+              ? `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}`
+              : undefined;
       if (group) {
         const concurrency = job?.concurrency;
         if (

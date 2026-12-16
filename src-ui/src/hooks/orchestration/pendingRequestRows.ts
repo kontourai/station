@@ -21,7 +21,7 @@ import type { ChatMessage } from '../../types';
 /** One card for the pending-approvals strip: the transcript's own part shape. */
 export type PendingApprovalRequest = NonNullable<
   ChatMessage['contentParts']
->[number];
+>[number] & { inputTurnId?: string };
 
 type RequestOpened = Extract<
   CanonicalRuntimeEvent,
@@ -155,6 +155,13 @@ export function unansweredApprovalRequests(
     const { toolName, toolInput } = toolRequestFromPayload(request.payload);
     const inputRequest = inputRequestFromRequestEvent(request);
     const inputRequestUrl = inputRequestUrlFromRequestEvent(request);
+    // Some engines carry the turn only in the request parameters. This
+    // hint selects a presentation, never a response target.
+    const inputTurnId =
+      request.turnId ??
+      (typeof request.payload?.turnId === 'string'
+        ? request.payload.turnId
+        : undefined);
     // docs/design/event-content-spill.md: a request that names its call
     // only by id (a Codex file change) is approved over that call's
     // arguments, which may be stored out of line; the card shows and loads
@@ -188,6 +195,11 @@ export function unansweredApprovalRequests(
       approvalId: request.requestId,
       requestKind: isInputRequestEvent(request) ? 'input' : 'approval',
       ...(inputRequest ? { inputRequest } : {}),
+      ...(inputRequest &&
+      inputTurnId &&
+      !isSubagentApprovalRequest(request.payload)
+        ? { inputTurnId }
+        : {}),
       ...(inputRequestUrl ? { inputRequestUrl } : {}),
       approvalThreadId: request.threadId,
       approvalEventId: request.eventId,

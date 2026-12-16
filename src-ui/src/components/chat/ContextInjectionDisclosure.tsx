@@ -3,6 +3,10 @@ import type {
   TurnProvenanceStationInstructions,
 } from '@kontourai/station-contracts/turn-provenance-context';
 import { useId, useState } from 'react';
+import { useNavigationOptional } from '../../contexts/NavigationContext';
+import { ActionRow } from '../ActionRow';
+import { Button } from '../Button';
+import { FolderGlyph, LockGlyph } from '../icons/Glyph';
 import './ContextInjectionDisclosure.css';
 
 interface ContextBlock {
@@ -31,7 +35,7 @@ function contextBlocks(record: TurnProvenanceContextInjection): ContextBlock[] {
     const { entries, approxTokens } = record.projectMemory;
     blocks.push({
       kind: 'Project memory',
-      detail: `${entries} ${entries === 1 ? 'note' : 'notes'}, as background`,
+      detail: `${entries} ${entries === 1 ? 'note title' : 'note titles'}, as background`,
       approxTokens,
     });
   }
@@ -146,6 +150,7 @@ export function ContextInjectionDisclosure({
   contextInjection,
 }: ContextInjectionDisclosureProps) {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigationOptional()?.navigate;
   const detailsId = useId();
   const blocks = contextBlocks(contextInjection);
 
@@ -184,6 +189,16 @@ export function ContextInjectionDisclosure({
         <span>
           Added context · {count} {count === 1 ? 'item' : 'items'}
         </span>
+        {contextInjection.memoryBrief && (
+          <span role="img" title="Private memory" aria-label="Private memory">
+            <LockGlyph />
+          </span>
+        )}
+        {contextInjection.knowledge && (
+          <span role="img" title="Project sources" aria-label="Project sources">
+            <FolderGlyph />
+          </span>
+        )}
         <span aria-hidden="true" className="context-injection__chevron">
           {open ? '⌄' : '›'}
         </span>
@@ -216,6 +231,35 @@ export function ContextInjectionDisclosure({
               </div>
             ))}
           </dl>
+          {navigate && (
+            <ActionRow
+              label="Context controls"
+              overflowLabel="More context controls"
+              primaryFirst
+              primary={
+                contextInjection.memoryBrief && (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    onClick={() => navigate('/settings', { view: 'knowledge' })}
+                  >
+                    Manage memories
+                  </Button>
+                )
+              }
+              secondary={
+                contextInjection.knowledge && (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    onClick={() => navigate('/customize/knowledge')}
+                  >
+                    Search sources
+                  </Button>
+                )
+              }
+            />
+          )}
           {/* Two caveats, and the second matters more: without it a reader
               takes "N blocks" for everything Station sent the model. The
               record covers only what Station composed for this turn — the

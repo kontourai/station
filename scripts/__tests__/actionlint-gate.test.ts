@@ -23,6 +23,24 @@ import {
   WINDOWS_PR_EVIDENCE_UPLOAD_ACTION,
 } from '../actionlint-gate.mjs';
 
+test('only adapts the reviewed Gallery capture queue for legacy actionlint', () => {
+  const entry = readWorkflowDocuments().find(
+    ({ file }) => file === '.github/workflows/gallery-pr-check.yml',
+  );
+  if (!entry) throw new Error('Missing Gallery workflow');
+  expect(legacyActionlintSources([entry])[0].source).not.toContain(
+    'queue: max',
+  );
+  const copy = structuredClone(entry);
+  const doc = copy.document as {
+    jobs: Record<string, { concurrency: { group: string } }>;
+  };
+  doc.jobs['gallery-diff'].concurrency.group = 'one-group-per-pr';
+  expect(() => legacyActionlintSources([copy])).toThrow(
+    /Unreviewed FIFO job gallery-diff/,
+  );
+});
+
 type ParsedWorkflowStep = {
   name?: unknown;
   run?: unknown;
@@ -1584,7 +1602,6 @@ describe('persistent runner policy', () => {
           const classify = (job.steps as Step[]).find(
             (candidate) => candidate.id === 'classify',
           );
-          // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
           if (classify)
             classify.env = { ...classify.env, GH_TOKEN: '${{ github.token }}' };
         },
@@ -2944,6 +2961,7 @@ describe('persistent runner policy', () => {
 
   test.each([
     '.github/workflows/ci.yml',
+    '.github/workflows/secret-scan.yml',
     '.github/workflows/security-analysis.yml',
     '.github/workflows/windows-pr-verification.yml',
     '.github/workflows/build-ios.yml',
@@ -4609,6 +4627,12 @@ describe('merge-queue regression workflow policy', () => {
   }
 
   test.each([
+    [
+      'an aggregate publishing with candidate code',
+      (steps: Array<Record<string, unknown>>) => {
+        steps[1].with = { ref: 'HEAD' };
+      },
+    ],
     [
       'an aggregate that runs an action',
       (steps: Array<Record<string, unknown>>) =>

@@ -405,9 +405,14 @@ preview retains the store and withholds it from Knowledge reads.
 Review, recall and the session brief read under the same rule and delivery-time
 recheck.
 
-Only the signed-in person, working directly on their Station, can promote a
-memory. A decision sent through an agent tool call, Station's internal token or a
-delegated device is saved as a note and changes nothing. Station works out who is
+The operator at the host may submit a private draft. An
+[explicit request in a chat](../../src-server/knowledge-store/chat-memory-capture.ts)
+also requires current permission to submit a proposal. Station checks the
+recorded owner, chat mode and scope on a fresh provider invocation and again
+after the matching acceptance. A replay cannot collect a message sent while
+capture was off. The text still goes to the engine as part of the chat. Only the operator in
+person or a qualifying owner device can promote a memory. Decisions from
+agents, the internal token or a delegated device have no promotion authority. Station works out who is
 reviewing from the request; a request body that names a reviewer is refused.
 
 The brief holds only memory a person confirmed, and it is sent to the chat's model
@@ -418,6 +423,35 @@ caller, named thread) may say who owns a session; the browser proxy carries the
 same token but cannot. A conversation is briefed once, when its first message
 reaches the model; a refused or replayed message does not use it up. A restart
 can brief a long-running conversation once more.
+
+For a Project-qualified or file-anchored memory, automatic delivery and
+pitfall warnings also require the Project ID recorded at confirmation,
+the same ID on the Session and current permission to view that Project.
+A slug alone cannot establish the match. The owner can still inspect those
+memories in their private brief.
+
+Task room execution bindings and Project channel request records limit
+registered Knowledge tools to the recorded Project even when Scoped
+recall is off. The chat policy checks the session and its conversation.
+It refuses private briefs, pitfall warnings and proposals attributed to a
+room or a Standing Agent home with a saved channel binding. The home
+can use only its recorded Project’s registered sources. A personal home
+has no registered sources while bound. Station rechecks the audience
+before returning records. Pausing the gateway leaves the binding in place.
+
+A Discord binding continues the existing conversation. Channel readers
+can see replies influenced by home history, routine notes, provider
+context or other tools. Use a dedicated chat for that audience.
+
+A [chat preference](../../src-server/knowledge-store/chat-memory-policy.ts)
+is keyed by owner and durable conversation. The restricted first-send route
+requires a local, person-authored message. Older hosts cannot silently discard
+the choice by accepting a normal first send. Temporary mode blocks new private
+briefs, private-root reads from that agent and private pitfall warnings.
+Read-only and temporary modes refuse proposals attributed to the chat. These
+checks use Station's recorded session identity and submitted source references.
+They do not inspect the provenance of manually retyped notes, delete the chat,
+clear context already delivered to a provider or confine independent tools.
 
 When the default-off experimental S3 flag is enabled, separate Knowledge leaves
 admit current Project readers to source metadata, a bounded selected-prefix page
@@ -1087,6 +1121,19 @@ real Station conversation, agent or engine and so inject text into that conversa
 or into what an agent reads about it; the station-control monitoring tool
 also labels producer rows as external, unverified data. Paired credentials with
 `orchestration:operate` keep their existing access to the ingest leaves.
+
+[Project room standby setup](../guides/home-transfer-controller.md#start-from-the-project-room)
+requires the operator credential or a current desktop local grant with
+`access:manage` on each host. A launcher browser or paired Device cannot
+approve a copy. Setup uses an existing `home:transfer` grant. It never creates
+or expands one. The protocol rechecks the remote Station identity over HTTPS
+(IP loopback is allowed for local tests) before transmitting the initial
+shared key to the approved receiver. Both hosts retain that key outside their
+Station homes. The approval expires after five minutes. Enrolled copies and
+writer fences survive a restart. Setup creates a passive copy. Only an explicit
+move after a fresh acknowledgement and a durable source seal allows activation.
+Separate message authentication domains isolate this protocol from automatic
+failover.
 
 The pairing UI offers two presets when creating an offer: **Read-only**
 (`orchestration:read` alone) and **Standard** (`orchestration:read
@@ -2609,8 +2656,10 @@ flow and per-connection "Request access" alike. What it costs is
 **same-machine pairing**, whichever address that browser dials: a second
 browser or a native shell on the host itself must be approved by something
 holding a credential — `station environment access approve <id>`, which reads
-the operator credential from the Station home. `DevicePairingPanel` prints that
-command on the 403.
+the operator credential from the Station home. The personal pairing panel can
+show the host command. Invited guests see the matching number. The operator
+reviews the [account-bound request](../guides/operator-passkeys.md#change-device-access-from-the-browser)
+separately in Devices.
 
 That case is not a regression a smarter check could avoid. Two processes on one
 machine are byte-identical to the operator and to an adversary holding an SSH

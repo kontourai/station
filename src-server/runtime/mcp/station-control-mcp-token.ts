@@ -11,12 +11,12 @@
  * session stop, and otherwise bounded by `DEFAULT_TTL_MS` below (12 hours)
  * — presented to the station-control HTTP/SSE MCP endpoint instead.
  *
- * "Per-session" bounds the token's LIFETIME, not its AUTHORITY: a live token
- * opens the whole station-control tool surface (`station-control-mcp-route.ts`
- * reads the verified entry's tenant context and does not scope by the
- * minting session id). Inherited from archive#1195 and unchanged here.
+ * Installed plugin gateways use a separate purpose for each server and
+ * accept only header credentials. Their tool ceiling, live policy and
+ * active turn checks are enforced by plugin-tool-gateway.ts. A gateway
+ * token cannot authenticate to Station Control or Station Knowledge.
  *
- * Runtime delivery uses ONE token with TWO delivery channels — the same credential, differing only in
+ * Station Control supports two delivery channels, differing only in
  * where the engine is willing to carry it (`station-control-mcp-route.ts`
  * accepts either):
  *
@@ -65,6 +65,7 @@ export type StationMcpCredentialPurpose =
   | 'codex-control'
   | 'coordinator-control'
   | 'coordinator-knowledge'
+  | `plugin-tools:${string}`
   | `oauth-proxy:${string}`;
 
 /** Default lifetime — 12 hours: generous enough for a long-running Codex or
@@ -169,7 +170,7 @@ interface StationControlMcpTokenEntry {
 
 const tokensByDigest = new Map<string, StationControlMcpTokenEntry>();
 // Reverse index so `revokeStationControlMcpToken` doesn't need to scan every
-// live entry. Each session holds one live token per built-in API server.
+// live entry. Each session holds one live token per credential purpose.
 const digestBySession = new Map<
   string,
   Map<StationMcpCredentialPurpose, string>
@@ -290,7 +291,8 @@ export function verifyStationControlMcpToken(
   const verified = verifyStationControlMcpTokenEntry(candidate);
   if (!verified) return undefined;
   if (
-    verified.serverId.startsWith('oauth-proxy:') &&
+    (verified.serverId.startsWith('oauth-proxy:') ||
+      verified.serverId.startsWith('plugin-tools:')) &&
     options.serverId !== verified.serverId
   )
     return undefined;

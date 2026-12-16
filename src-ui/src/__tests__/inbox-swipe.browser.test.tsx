@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import {
   type CDPSession,
   expect as expectBrowser,
+  type Locator,
   type Page,
 } from '@playwright/test';
 import type { Plugin } from 'esbuild';
@@ -17,6 +18,7 @@ const fixture = `
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {ChatDockInboxPanel} from './src-ui/src/components/chat-dock/ChatDockInboxPanel';
+  import {ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
   import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
   import {useListRefresh} from './src-ui/src/components/refresh/ListRefresh';
   import {deviceSettingsStore} from './src-ui/src/lib/device-settings-store';
@@ -45,12 +47,12 @@ const fixture = `
     return <MobileInboxPanel {...props} updating={updating} refresh={refresh} />;
   }
   let root;
-  window.mount = (preview, mobile) => {
+  window.mount = (preview, mobile, desktopGestures) => {
     root?.unmount();
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
-    deviceSettingsStore.set('developerToolsEnabled', preview);
-    deviceSettingsStore.set('experimentalSheetGesturesEnabled', preview);
+    deviceSettingsStore.set('developerToolsEnabled', mobile ? !preview : true);
+    deviceSettingsStore.set('experimentalSheetGesturesEnabled', mobile ? !preview : desktopGestures);
     document.body.dataset.theme = document.documentElement.dataset.theme;
     window.opens = 0; window.closes = 0; window.inboxRefreshes = 0;
     const props = { agents:[{slug:'codex',name:'Codex',engineId:'codex'},{slug:'claude',name:'Claude',engineId:'claude'}], projectIconBySlug:new Map([['station',${JSON.stringify(projectArtwork)}]]), activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>window.opens++, onOpenConversation:()=>{window.opens++;return true}, onOpenSession:()=>window.opens++, onCloseChat:()=>window.closes++ };
@@ -58,7 +60,7 @@ const fixture = `
     // Dismissal Undo is a toast action (#4377), so the host renders toasts.
     root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
       <NotificationContainer/>
-      {mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()}  onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} onOpenHistory={()=>{}} /></div>}
+      <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}>{mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} maxWidth={340} onOpenHistory={()=>{}} /></div>}</ChatWorkspacePreviewContext.Provider>
     </ToastProvider></NavigationProvider></QueryClientProvider>);
   };
 `;
@@ -115,13 +117,22 @@ const scopeStub: Plugin = {
   },
 };
 
+function chatRow(
+  scope: Page | Locator,
+  name: string | RegExp = /\bReview the inbox\b/,
+) {
+  return scope
+    .locator('.inbox-row__open')
+    .and(scope.getByRole('button', { name }));
+}
+
 async function swipe(
   cdp: CDPSession,
   page: Page,
   dx: number,
   dy = 0,
   {
-    name = /^Review the inbox\b/,
+    name = /\bReview the inbox\b/,
     during,
     cancel = false,
   }: {
@@ -130,10 +141,10 @@ async function swipe(
     cancel?: boolean;
   } = {},
 ) {
-  const row = page.getByRole('button', {
-    name,
-    exact: true,
-  });
+  const row =
+    typeof name === 'string'
+      ? page.getByRole('button', { name, exact: true })
+      : chatRow(page, name);
   const box = await row.boundingBox();
   if (!box) throw new Error('Inbox row did not render');
   const x = Math.max(box.x + 30, Math.min(box.x + box.width - 30, 230));
@@ -155,18 +166,27 @@ async function swipe(
   });
 }
 
-async function mount(page: Page, preview: boolean, mobile = true) {
+async function mount(
+  page: Page,
+  preview: boolean,
+  mobile = true,
+  desktopGestures = true,
+) {
   await page.evaluate(
-    ({ preview, mobile }) => {
+    ({ preview, mobile, desktopGestures }) => {
       (
         window as unknown as {
-          mount: (preview: boolean, mobile: boolean) => void;
+          mount: (
+            preview: boolean,
+            mobile: boolean,
+            desktopGestures: boolean,
+          ) => void;
         }
-      ).mount(preview, mobile);
+      ).mount(preview, mobile, desktopGestures);
     },
-    { preview, mobile },
+    { preview, mobile, desktopGestures },
   );
-  await page.getByRole('button', { name: /^Review the inbox\b/ }).waitFor();
+  await chatRow(page).waitFor();
 }
 
 test('Inbox pulls and its menu join one refresh while keeping rows usable', async () => {
@@ -192,7 +212,7 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     await mount(page, true);
     const cdp = await page.context().newCDPSession(page);
     const inbox = page.getByRole('region', { name: 'Chats', exact: true });
-    const row = inbox.getByRole('button', { name: /^Review the inbox\b/ });
+    const row = chatRow(inbox);
     const cue = inbox.locator('.list-refresh__pull');
     const rowTravel = async () =>
       ((await row.boundingBox())?.y ?? rowTop) - rowTop;
@@ -343,9 +363,7 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await mount(page, true);
-    const row = page.getByRole('button', {
-      name: /^Review the inbox\b/,
-    });
+    const row = chatRow(page);
     const resting = await row.boundingBox();
     if (!resting) throw new Error('Inbox row did not render');
     await swipe(cdp, page, -90, 0, {
@@ -396,16 +414,14 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await rail
       .getByRole('button', { name: 'Mark Review the inbox done' })
       .click();
-    await page
-      .getByRole('button', { name: /^Review the inbox\b/ })
-      .waitFor({ state: 'hidden' });
+    await chatRow(page).waitFor({ state: 'hidden' });
     expect(
       await page.evaluate(
         () => (window as unknown as { closes: number }).closes,
       ),
     ).toBe(0);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
-    await page.getByRole('button', { name: /^Review the inbox\b/ }).waitFor();
+    await chatRow(page).waitFor();
 
     await swipe(cdp, page, -90);
     await rail
@@ -434,29 +450,24 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
       .click();
     await page.getByRole('menuitem', { name: /^In 1 hour/ }).click();
     await expectBrowser(
-      page.getByRole('button', { name: /^Plan the next release\b/ }),
+      chatRow(page, /\bPlan the next release\b/),
     ).toBeFocused();
     await page.getByRole('button', { name: 'Snoozed · 1' }).click();
     expect(
-      await page
-        .getByRole('region', { name: /Snoozed/ })
-        .getByRole('button', { name: /^Review the inbox\b/ })
-        .count(),
+      await chatRow(page.getByRole('region', { name: /Snoozed/ })).count(),
     ).toBe(1);
 
     await mount(page, true);
     await swipe(cdp, page, -90);
     await swipe(cdp, page, -90, 0, {
-      name: /^Plan the next release\b/,
+      name: /\bPlan the next release\b/,
     });
     expect(await page.locator('.inbox-row--swiped').count()).toBe(1);
     expect(
-      await page
-        .locator('.inbox-row--swiped')
-        .getByRole('button', {
-          name: /^Plan the next release\b/,
-        })
-        .count(),
+      await chatRow(
+        page.locator('.inbox-row--swiped'),
+        /\bPlan the next release\b/,
+      ).count(),
     ).toBe(1);
     await page.getByRole('button', { name: 'Search chats' }).focus();
     await expect
@@ -495,9 +506,7 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await mount(page, false);
     await swipe(cdp, page, -90);
     expect(await page.locator('.inbox-row__swipe-actions').count()).toBe(0);
-    await page
-      .getByRole('button', { name: /^Review the inbox/ })
-      .click({ button: 'right' });
+    await chatRow(page).click({ button: 'right' });
     await page.getByRole('button', { name: 'Details', exact: true }).click();
     const detailsPanel = page.getByRole('dialog', {
       name: 'Details for Review the inbox',
@@ -522,12 +531,10 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await page.getByRole('button', { name: 'Search chats' }).click();
     await page.getByRole('searchbox').fill('Review the inbox');
     await page.getByRole('region', { name: /Marked done/ }).waitFor();
-    await page
-      .getByRole('button', { name: /^Review the inbox/ })
-      .click({ button: 'right' });
+    await chatRow(page).click({ button: 'right' });
     await page.getByRole('button', { name: 'Details', exact: true }).click();
     await page.getByRole('button', { name: 'Reopen', exact: true }).click();
-    await page.getByRole('button', { name: /^Review the inbox\b/ }).waitFor();
+    await chatRow(page).waitFor();
 
     const artifacts = resolve('.surface/inbox-dismiss-swipe');
     await mkdir(artifacts, { recursive: true });
@@ -570,11 +577,7 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
                 getComputedStyle(el.closest('.inbox-row__actions')!).opacity,
             ),
           ).toBe('0');
-          await page
-            .getByRole('button', {
-              name: /^Review the inbox\b/,
-            })
-            .hover();
+          await chatRow(page).hover();
           await dismiss.waitFor({ state: 'visible' });
           expect(
             await dismiss.evaluate(
@@ -934,3 +937,314 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
     await browser.close();
   }
 }, 30_000);
+
+test('desktop compact Inbox swipe follows the desktop gesture toggle', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(
+    fixture,
+    [scopeStub],
+    {
+      viewport: { width: 1440, height: 900 },
+    },
+  );
+  try {
+    const styles = await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await styles.evaluate((style) => document.head.prepend(style));
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await mount(page, true, false, false);
+    await swipe(cdp, page, -90);
+    expect(await page.locator('.inbox-row__swipe-actions').count()).toBe(0);
+    await mount(page, true, false, true);
+    await swipe(cdp, page, -90);
+    const tray = page.locator('.inbox-row__swipe-actions').first();
+    await expectBrowser(tray).toBeVisible();
+    await expectBrowser(
+      tray.getByRole('button', { name: /Snooze/ }),
+    ).toBeVisible();
+    await expectBrowser(
+      tray.getByRole('button', { name: /done/i }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+const taskFixture = `
+  import React from 'react';
+  import {createRoot} from 'react-dom/client';
+  import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {_setApiBase} from '@kontourai/station-sdk';
+  import {applyTextSize} from './src-ui/src/lib/font-preferences';
+  window.compact = () => {
+    applyTextSize(document.documentElement, 125);
+    document.documentElement.dataset.density = 'compact';
+  };
+  import {ConversationWorkStateProvider} from './src-ui/src/components/chat-dock/useConversationWorkState';
+  import {AuthorityPersistenceContext} from './src-ui/src/contexts/AuthorityPersistenceContext';
+  import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {ChatDockInboxPanel} from './src-ui/src/components/chat-dock/ChatDockInboxPanel';
+  import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
+  import {useInboxNeedsYouCount} from './src-ui/src/components/chat-dock/useInboxGroups';
+  import {buildHomeWorkItems} from './src-ui/src/views/home/home-view-model';
+  import {buildWorkFacts} from './src-ui/src/views/home/work-facts';
+  _setApiBase(location.origin);
+  const root = createRoot(document.getElementById('root'));
+  const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const now = Date.now();
+  const createdAt = '2026-12-12T00:00:00Z';
+  function Inbox({mobile, at, count}) {
+    const task = {id:'triage', projectId:'Station', title:'Review the release plan and choose a runner', status:'in_progress', openQuestionCount:count, createdAt, updatedAt:createdAt};
+    const tasks = [task, {...task,id:'check',title:'Verify the published tag',status:'blocked',openQuestionCount:0,pullRequestWatchHold:{at, pullRequest:'acme/app#7',checks:['Release build']}},
+      {...task, id:'review',title:'Inspect the proposed fix',status:'review',openQuestionCount:0}];
+    const items = buildHomeWorkItems({tasks, agents:[],sessions:[],chats:{}});
+    const workFacts = buildWorkFacts({items,tasks});
+    const total = useInboxNeedsYouCount(items, now, workFacts);
+    const props = { now, workFacts, authority:window.fixtureRequestScope, activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>{}, onOpenConversation:()=>{}, onOpenSession:()=>{}, onCloseChat:()=>{} };
+    return <>
+      <output hidden data-testid="needs-count">{total}</output>
+      {mobile ? <MobileInboxPanel {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} />
+        : <div style={{width:350}}><ChatDockInboxPanel {...props} items={items} maxWidth={350} onOpenHistory={()=>{}} /></div>}
+    </>;
+  }
+  window.mountTasks = ({mobile,enabled=true,at=createdAt,namespace='home',count=2}) => {
+    window.fixtureRequestScope = {apiBase:location.origin, authorityKey:namespace, isCurrent:()=>true};
+    client.setQueryData(['feature-previews','default'], [{id:'task-inbox-actions',enabled},{id:'task-review',enabled}]);
+    root.render(<QueryClientProvider client={client}><NavigationProvider>
+      <AuthorityPersistenceContext.Provider value={{namespace,status:'verified'}}>
+        <ConversationWorkStateProvider><Inbox mobile={mobile} at={at} count={count}/></ConversationWorkStateProvider>
+      </AuthorityPersistenceContext.Provider>
+    </NavigationProvider></QueryClientProvider>);
+  };
+`;
+
+test.each([false, true])(
+  'Task Inbox navigation preserves requests and reviews only the observed check failure (mobile %s)',
+  async (mobile) => {
+    const { page, browser, errors } = await scrollBrowserFixture(
+      taskFixture,
+      [scopeStub],
+      {
+        viewport: { width: mobile ? 390 : 1440, height: 900 },
+        hasTouch: mobile,
+        isMobile: mobile,
+      },
+    );
+    try {
+      const css = [
+        'src-ui/src/index.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/components/chat/chat.css',
+      ]
+        .map((path) => resolveCssImports(resolve(path)))
+        .join('\n');
+      await page.addStyleTag({
+        content: `${css}\n#root {display:flex; flex-direction:column; height:100dvh;}`,
+      });
+      const mountTasks = (
+        props: {
+          enabled?: boolean;
+          namespace?: string;
+          at?: string;
+          count?: number;
+        } = {},
+      ) =>
+        page.evaluate((options) => Reflect.get(window, 'mountTasks')(options), {
+          mobile,
+          ...props,
+        });
+      let reads = 0;
+      const artifact = { kind: 'plan', id: 'plan', revision: 'v2' };
+      await page.route('**/api/tasks/review/review', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              taskId: 'review',
+              taskCreatedAt: '2026-12-12T00:00:00Z',
+              items: [
+                { kind: 'plan', id: 'plan', status: 'available', artifact },
+              ],
+              threads: [
+                { status: 'unavailable', threadId: 'hidden', ordinal: 1 },
+                {
+                  status: 'available',
+                  state: 'resolved',
+                  baseState: 'resolved',
+                  threadId: 'closed',
+                  ordinal: 2,
+                  artifact,
+                  openingEvent: { body: 'Already resolved' },
+                },
+                {
+                  status: 'available',
+                  state: 'open',
+                  baseState: 'open',
+                  threadId: 'pending',
+                  ordinal: 3,
+                  eventCount: 2,
+                  artifact,
+                  openingEvent: { body: 'Check the release date' },
+                },
+              ],
+            },
+          },
+        }),
+      );
+      await page.route('**/api/tasks/triage/room/memory', (route) => {
+        reads++;
+        if (reads === 1)
+          return route.fulfill({ status: 403, json: { success: false } });
+        const record = {
+          taskId: 'triage',
+          state: 'open',
+          kind: 'question',
+          version: 3,
+        };
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              taskId: 'triage',
+              records: [
+                {
+                  ...record,
+                  key: 'old',
+                  state: 'answered',
+                  text: 'Already answered',
+                },
+                { ...record, key: 'scope', text: 'Ship the CLI?' },
+                {
+                  ...record,
+                  key: 'budget',
+                  text: 'Which runner should we use?',
+                },
+              ],
+            },
+          },
+        });
+      });
+      const button = (name: string) =>
+        page.getByRole('button', { name, exact: true });
+      const count = page.getByTestId('needs-count');
+      await mountTasks({ enabled: false });
+      await expectBrowser(button('2 open questions')).toBeVisible();
+      await expectBrowser(button('Mark reviewed')).toHaveCount(0);
+      await mountTasks();
+      await expectBrowser(button('View questions')).toBeVisible();
+      await expectBrowser(count).toHaveText('3');
+      expect(reads).toBe(0);
+      const out = resolve('.kontourai/task-inbox');
+      await mkdir(out, { recursive: true });
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value;
+          document.body.dataset.theme = value;
+        }, theme);
+        await page.screenshot({
+          animations: 'disabled',
+          path: resolve(out, `${mobile ? 'phone' : 'desktop'}-${theme}.png`),
+        });
+        const details = page.locator('.inbox-row--task-attention').first();
+        const placement = await details.evaluate((row) => {
+          const rect = (selector: string) =>
+            row.querySelector(selector)!.getBoundingClientRect();
+          return {
+            projectFirst:
+              rect('.inbox-row__project').top < rect('.inbox-row__title').top,
+            trailing: rect('.tag').left > rect('.inbox-row__project').right,
+            overflow: row.scrollWidth - row.clientWidth,
+            targets: [...row.querySelectorAll('.action-row > button')].map(
+              (b) => b.getBoundingClientRect().height,
+            ),
+          };
+        });
+        expect(placement).toMatchObject({
+          projectFirst: true,
+          trailing: true,
+          overflow: 0,
+        });
+        expect(placement.targets).toHaveLength(2);
+        if (mobile)
+          expect(Math.min(...placement.targets)).toBeGreaterThanOrEqual(44);
+      }
+      await page.evaluate(() => Reflect.get(window, 'compact')());
+      const overflows = await page
+        .locator('.inbox-row--task-attention')
+        .evaluateAll(
+          (rows) =>
+            rows.filter((row) => row.scrollWidth > row.clientWidth).length,
+        );
+      expect(overflows).toBe(0);
+      if (mobile) {
+        const cdp = await page.context().newCDPSession(page);
+        await swipe(cdp, page, -140, 0, {
+          name: 'Open task Review the release plan and choose a runner',
+        });
+        const tray = page.locator('.inbox-row__swipe-actions');
+        await expectBrowser(tray.getByText('Snooze')).toBeVisible();
+        expect(reads).toBe(0);
+        await tray.getByText('View questions').tap();
+      } else await button('View questions').press('Enter');
+      await expectBrowser(button('Try again')).toBeVisible();
+      await expectBrowser(count).toHaveText('3');
+      await button('Try again').click();
+      await expectBrowser(page.getByText('Already answered')).toHaveCount(0);
+      const reply = page
+        .getByRole('listitem')
+        .filter({ hasText: 'Which runner' })
+        .getByRole('button', { name: 'Reply' });
+      await reply.press('Enter');
+      const url = new URL(page.url());
+      expect(url.pathname).toBe('/tasks/triage');
+      expect(url.searchParams.get('taskView')).toBe('plan');
+      expect(url.searchParams.get('taskQuestion')).toBe(
+        JSON.stringify(['2026-12-12T00:00:00Z', 'budget', 3]),
+      );
+      await expectBrowser(count).toHaveText('3');
+      await button('View reviews').press('Enter');
+      await expectBrowser(
+        page.getByText('Check the release date'),
+      ).toBeVisible();
+      await expectBrowser(page.getByText('Already resolved')).toHaveCount(0);
+      await button('Open thread #3').press('Enter');
+      const review = new URL(page.url());
+      expect(review.pathname).toBe('/tasks/review');
+      expect(review.searchParams.get('taskQuestion')).toBeNull();
+      expect(review.searchParams.get('reviewItem')).toBe('plan');
+      expect(review.searchParams.get('inboxReview')).toBe(
+        JSON.stringify(['2026-12-12T00:00:00Z', 'pending', 2]),
+      );
+      expect(new URL(page.url()).searchParams.get('taskView')).toBe('review');
+      await expectBrowser(count).toHaveText('3');
+      await button('Mark reviewed').press('Enter');
+      await expectBrowser(count).toHaveText('2');
+      await expectBrowser(button('Mark reviewed')).toHaveCount(0);
+      await mountTasks({ enabled: false });
+      await expectBrowser(count).toHaveText('3');
+      await mountTasks();
+      await expectBrowser(count).toHaveText('2');
+      await button('View questions').click();
+      await expectBrowser(page.getByText('Ship the CLI?')).toBeVisible();
+      await mountTasks({ namespace: 'away' });
+      await expectBrowser(page.getByText('Ship the CLI?')).toHaveCount(0);
+      await expectBrowser(count).toHaveText('3');
+      await mountTasks();
+      await expectBrowser(count).toHaveText('2');
+      await mountTasks({ at: '2026-12-14T00:00:00Z' });
+      await expectBrowser(button('Mark reviewed')).toBeVisible();
+      await expectBrowser(count).toHaveText('3');
+      await button('Snooze Inspect the proposed fix').click();
+      await page.getByRole('menuitem', { name: /In 1 hour/ }).click();
+      await expectBrowser(count).toHaveText('2');
+      await mountTasks({ count: 0, at: '2026-12-14T00:00:00Z' });
+      await expectBrowser(count).toHaveText('1');
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);

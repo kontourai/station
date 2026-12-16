@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "product-workshop",
+  "version": "1.0.0",
+  "description": "Optional visual skill for exploring, building and checking product ideas.",
+  "extensions": {
+    "io.kontourai.station": {
+      "schemaVersion": "1.0",
+      "experiences": [
+        {
+          "version": "1.0",
+          "id": "product-workshop",
+          "source": "./io.kontourai.station/experiences/product-workshop.json"
+        }
+      ]
+    }
+  }
+}

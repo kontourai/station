@@ -14,6 +14,7 @@ import { LazyMarkdown } from '../chat/LazyMarkdown';
 import { LoadFullContent } from '../chat/LoadFullContent';
 import { StatusChip } from '../StatusChip';
 import { Empty } from '../state';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 
 type WorkflowPlanStepStatus = 'completed' | 'in_progress' | 'pending';
@@ -238,9 +239,7 @@ function extractTitle(content: string) {
 export function deriveWorkflowPlanArtifact(
   messages: ChatMessage[],
 ): WorkflowPlanArtifact | null {
-  return toWorkflowPlanArtifact(
-    deriveLatestPlanArtifactFromMessages(messages as any),
-  );
+  return toWorkflowPlanArtifact(deriveLatestPlanArtifactFromMessages(messages));
 }
 
 export function toWorkflowPlanArtifact(
@@ -530,11 +529,15 @@ function WorkflowPlanPanelView({
             <div
               className={`workflow-plan-panel__runtime-state workflow-plan-panel__runtime-state--${runtime.tone}`}
             >
-              <span
-                className={`workflow-plan-panel__runtime-dot${
-                  runtime.live ? ' workflow-plan-panel__runtime-dot--live' : ''
-                }`}
-                aria-hidden="true"
+              <LiveStatusGlyph
+                kind={
+                  runtime.tone === 'live'
+                    ? 'working'
+                    : runtime.tone === 'attention'
+                      ? 'needs-you'
+                      : 'idle'
+                }
+                animate={runtime.tone === 'live'}
               />
               <span>{runtime.label}</span>
             </div>

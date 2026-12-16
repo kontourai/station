@@ -83,6 +83,7 @@ import { publicIdentityAgentSetView } from '../../services/agents/runtime-agent-
 import { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { createGuardianConversationReader } from '../../services/approvals/guardian-conversation.js';
+import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { ConsoleBridgeService } from '../../services/evidence/console-bridge-service.js';
@@ -203,6 +204,14 @@ export interface InitializeRuntimeDeps {
   resolveProjectToolServers?: (
     input: import('@kontourai/station-contracts/provider').ProviderSessionStartInput,
   ) => Promise<readonly string[]>;
+  pluginGatewaySource?: (
+    slug: string,
+    id: string,
+  ) => Promise<
+    | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
+    | undefined
+  >;
+  resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   /** `codex-bound-browser-device-tools` Feature Preview, read per Session start. */
   codexBoundToolsEnabled?: () => boolean;
   /** #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted`, read per Session start. */
@@ -517,6 +526,7 @@ export async function initializeRuntime(
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
+    resolvePluginGateways: deps.resolvePluginGateways,
     resolvePreToolPolicy: deps.resolveAcpPreToolPolicy,
     agentTerminals: deps.acpAgentTerminals,
     // archive#1684: the wire-safe substitution for the built-in
@@ -693,6 +703,7 @@ export async function initializeRuntime(
   const resolveSessionAgent = createSessionAgentResolver({
     validateProjectTools: deps.validateProjectTools,
     resolveProjectToolServers: deps.resolveProjectToolServers,
+    pluginGatewaySource: deps.pluginGatewaySource,
     codexBoundToolsEnabled: deps.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: deps.codexToolFamiliesAdmitted,
     loadAgentSpec: loadSessionAgentSpec,
@@ -767,7 +778,12 @@ export async function initializeRuntime(
   const nativeForkStoredReadDomain = createRuntimeNativeForkReadAdmissionDomain(
     deps.environmentSecurityService,
   );
+  const turnPatchComments = new TurnPatchComments(
+    configLoader.getProjectHomeDir(),
+  );
   const orchestrationService = new OrchestrationService({
+    deleteSessionPatchComments: (scope) =>
+      turnPatchComments.deleteSession(scope),
     recoverDurableTurn: (input) => durableOwner.recover(input),
     ...(deps.preToolPolicyReplaced
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }

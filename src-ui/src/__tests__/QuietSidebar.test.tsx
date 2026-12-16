@@ -56,6 +56,8 @@ const state = vi.hoisted(() => ({
   /** The Station's durable namespace (`useAuthorityPersistence`). */
   namespace: 'station-a' as string | null,
 }));
+const useAgentsQuery = vi.hoisted(() => vi.fn(() => ({ data: [] })));
+const useSkillsQuery = vi.hoisted(() => vi.fn(() => ({ data: [] })));
 const navigate = vi.hoisted(() => vi.fn());
 const setProject = vi.hoisted(() => vi.fn());
 const setDockState = vi.hoisted(() => vi.fn());
@@ -153,10 +155,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginsQuery: () => ({ data: [] }),
   useAddProjectLayoutFromPluginMutation: () => ({ mutate: () => {} }),
   usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
-  // The Customize dot's reads, in the shapes the server returns
-  // (`useCustomizeGroups` over `useConnectionSectionSignals`).
-  useAgentsQuery: () => ({ data: [] }),
-  useSkillsQuery: () => ({ data: [] }),
+  useAgentsQuery,
+  useSkillsQuery,
+  // The Customize dot's shared connection signals.
   useModelConnectionsQuery: () => ({ data: [] }),
   useEngineConnectionsQuery: () => ({ data: state.engines }),
   useIntegrationsQuery: () => ({ data: state.tools }),
@@ -234,6 +235,8 @@ beforeEach(() => {
   state.knowledge = undefined;
   state.isMobile = false;
   state.namespace = 'station-a';
+  useAgentsQuery.mockClear();
+  useSkillsQuery.mockClear();
   navigate.mockClear();
   setProject.mockClear();
   setDockState.mockClear();
@@ -369,7 +372,7 @@ describe('the quiet sidebar', () => {
     expect(document.querySelector('.sidebar__quiet-dot')).toBeNull();
   });
 
-  test('Customize carries a dot when an item inside needs attention, and says so', async () => {
+  test('Customize announces a failure without reading agent or skill counts', async () => {
     state.engines = [
       engine('codex', 'Codex', {
         status: 'error',
@@ -381,6 +384,8 @@ describe('the quiet sidebar', () => {
       name: 'Customize, needs attention',
     });
     expect(customize.querySelector('.sidebar__quiet-dot')).not.toBeNull();
+    expect(useAgentsQuery).not.toHaveBeenCalled();
+    expect(useSkillsQuery).not.toHaveBeenCalled();
     // The words are for assistive technology; the row still reads Customize.
     expect(customize.querySelector('.sidebar__project-name')?.textContent).toBe(
       'Customize',
@@ -511,7 +516,7 @@ describe('the quiet sidebar', () => {
     });
     expect(customize.querySelector('.sidebar__quiet-dot')).not.toBeNull();
     // The Apps library's labelled button does not fit the icon column.
-    expect(screen.queryByRole('button', { name: 'Browse apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
     // No utilities popover: Customize and Settings are on the rail itself.
     expect(
       screen.queryByRole('button', { name: 'Sidebar utilities' }),
@@ -565,7 +570,7 @@ describe('the quiet sidebar', () => {
     state.previews = [{ id: 'apps-library', enabled: true }];
     state.boards = [{ id: 'b1', slug: 'daily-brief', name: 'Daily brief' }];
     renderSidebar();
-    const browse = await screen.findByRole('button', { name: 'Browse apps' });
+    const browse = await screen.findByRole('button', { name: 'Your apps' });
     const discover = await screen.findByRole('button', { name: 'Discover' });
     expect(
       browse.compareDocumentPosition(screen.getByText('Daily brief')) &
@@ -580,13 +585,13 @@ describe('the quiet sidebar', () => {
   test('without the Apps library preview there is no launcher, only Discover', async () => {
     renderSidebar();
     await screen.findByRole('button', { name: 'Discover' });
-    expect(screen.queryByRole('button', { name: 'Browse apps' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
   });
 
-  test('closing Apps after New Board returns focus to the Browse apps launcher', async () => {
+  test('closing Apps after New Board returns focus to the Your apps launcher', async () => {
     state.previews = [{ id: 'apps-library', enabled: true }];
     renderSidebar();
-    const browse = await screen.findByRole('button', { name: 'Browse apps' });
+    const browse = await screen.findByRole('button', { name: 'Your apps' });
     (await settingsRow()).focus();
     fireEvent.click(browse);
     const library = await screen.findByRole('dialog', { name: 'Apps' });

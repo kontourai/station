@@ -1353,6 +1353,14 @@ async function openMobileChatsFromHeader(page: Page): Promise<void> {
     .click();
 }
 
+function desktopChatsRecovery(page: Page) {
+  const inbox = page.getByRole('complementary', { name: 'Chats' });
+  const refreshError = inbox.getByText("Couldn't refresh your chats", {
+    exact: true,
+  });
+  return { inbox, refreshError };
+}
+
 /** Real ChatDock wiring: failed reads recover once, with pending responses held. */
 async function verifyConversationRecovery(page: Page): Promise<void> {
   const testInfo = test.info();
@@ -1361,6 +1369,11 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
     name: 'Status unavailable — resync this conversation',
     exact: true,
   });
+  const recovery = page.locator('.conversation-open-recovery');
+  await expect(recovery).toBeVisible();
+  await expect(
+    recovery.getByRole('button', { name: 'Retry', exact: true }),
+  ).toHaveCount(0);
   const box = await resync.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -1505,12 +1518,7 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         path: testInfo.outputPath(`resync-pending-${width}.png`),
       });
       releaseOpen();
-      await expect(
-        page.getByText(
-          "Station couldn't confirm Mismatch demo chat can continue.",
-          { exact: true },
-        ),
-      ).toBeHidden();
+      await expect(recovery).toBeHidden();
       await expect(pending).toBeHidden();
       expect(openReads).toBe(1);
       const historyNotice = page.getByRole('alert').filter({
@@ -1619,10 +1627,8 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         },
       );
       try {
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeVisible();
-        const inbox = page.getByRole('complementary', { name: 'Chats' });
+        const { inbox, refreshError } = desktopChatsRecovery(page);
+        await expect(refreshError).toBeVisible();
         // The failed read's Retry is the inbox's refresh (#5029).
         await inbox.getByRole('button', { name: 'Retry', exact: true }).click();
         const refreshing = inbox.getByRole('button', {
@@ -1632,18 +1638,17 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
         await expect(refreshing).toBeVisible();
         await expect(refreshing).toBeDisabled();
         await expect.poll(() => inventoryReads).toBe(1);
-        // Each attempt reaches the real disabled Retry and must fail
-        // actionability for that reason, without issuing another read.
+        // A locator click waits for enablement. Send pointer presses to the
+        // disabled control while the response is held, then count real reads.
         for (let i = 0; i < 5; i++) {
-          await expect(refreshing.click({ timeout: 200 })).rejects.toThrow(
-            /not enabled/,
-          );
+          await expect(refreshing).toBeDisabled();
+          await refreshing.hover();
+          await page.mouse.down();
+          await page.mouse.up();
         }
         expect(inventoryReads).toBe(1);
         releaseInventory();
-        await expect(
-          page.getByText('Couldn’t refresh the chats.', { exact: true }),
-        ).toBeHidden();
+        await expect(refreshError).toBeHidden();
         // A healthy list offers no refresh control at all.
         await expect(inbox.getByRole('button', { name: /^Retry/ })).toHaveCount(
           0,
@@ -1841,21 +1846,16 @@ function overlayDockProjectMismatchHooks(
           }),
         ).toBeVisible();
         if ((page.viewportSize()?.width ?? 0) > 600) {
+          const { inbox, refreshError } = desktopChatsRecovery(page);
           await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', {
-                name: 'Browse all conversations',
-                exact: true,
-              }),
+            inbox.getByRole('button', {
+              name: 'Browse all conversations',
+              exact: true,
+            }),
           ).toBeVisible();
+          await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
-            page.getByText('Couldn’t refresh the chats.', { exact: true }),
-          ).toBeVisible({ timeout: 15_000 });
-          await expect(
-            page
-              .getByRole('complementary', { name: 'Chats' })
-              .getByRole('button', { name: 'Retry', exact: true }),
+            inbox.getByRole('button', { name: 'Retry', exact: true }),
           ).toBeVisible();
         }
         return;
@@ -3305,13 +3305,33 @@ function pullRequestWatchScreens(): Screen[] {
               )
             ).ok(),
           ).toBe(true);
+          // Repository discovery requires one unambiguous forge identity.
+          // A contributor's checkout can have no remote or several unrelated ones.
+          const workingDirectory = test.info().outputPath(projectSlug);
+          mkdirSync(workingDirectory, { recursive: true });
+          const gitOptions = {
+            cwd: workingDirectory,
+            windowsHide: true,
+            timeout: 5000,
+          };
+          execFileSyncBounded('git', ['init', '-q', '-b', 'main'], gitOptions);
+          execFileSyncBounded(
+            'git',
+            [
+              'config',
+              '--local',
+              'remote.origin.url',
+              'https://github.com/acme/widgets.git',
+            ],
+            gitOptions,
+          );
           const project = await projectFixture.request.post(
             `${resolveE2EApiBase()}/api/projects`,
             {
               data: {
                 name: projectSlug,
                 slug: projectSlug,
-                workingDirectory: process.cwd(),
+                workingDirectory,
               },
             },
           );
@@ -3563,11 +3583,41 @@ function taskCapabilityScreens(): Screen[] {
             readingPosition,
           );
           if (viewport.width === MOBILE.width) {
-            for (const width of [390, 393]) {
+            // The five default tabs should fit without a horizontal swipe.
+            for (const width of [320, 390, 393]) {
+              await page.setViewportSize({ width, height: viewport.height });
+              expect(
+                await tabs.evaluate(
+                  (strip) => strip.scrollWidth - strip.clientWidth,
+                ),
+              ).toBe(0);
+              await visibleWithinStrip();
+            }
+            await page.setViewportSize(viewport);
+          }
+          await previewRequested;
+          await expect(tabs.getByRole('tab', { name: 'Review' })).toHaveCount(
+            0,
+          );
+          releasePreview();
+          const review = tabs.getByRole('tab', { name: 'Review' });
+          await expect(review).toBeVisible();
+          await expect(details).toHaveAttribute('aria-selected', 'true');
+          await visibleWithinStrip();
+          if (viewport.width === MOBILE.width) {
+            // Review adds a sixth tab. Exercise focus and touch only with
+            // real overflow so a missing scroll cannot pass unnoticed.
+            const overflowWidths = [320, 330];
+            for (const width of overflowWidths) {
               await page.setViewportSize({ width, height: viewport.height });
               await tabs.evaluate((strip) => {
                 strip.scrollLeft = 0;
               });
+              expect(
+                await tabs.evaluate(
+                  (strip) => strip.scrollWidth - strip.clientWidth,
+                ),
+              ).toBeGreaterThan(0);
               writeFileSync(
                 join(
                   GALLERY_DIR,
@@ -3614,7 +3664,7 @@ function taskCapabilityScreens(): Screen[] {
               await cdp.send('Emulation.setTouchEmulationEnabled', {
                 enabled: true,
               });
-              for (const width of [390, 393]) {
+              for (const width of overflowWidths) {
                 await page.setViewportSize({ width, height: viewport.height });
                 const box = await tabs.boundingBox();
                 expect(box).not.toBeNull();
@@ -3661,15 +3711,6 @@ function taskCapabilityScreens(): Screen[] {
             if (touchFailure) throw touchFailure;
             await page.setViewportSize(viewport);
           }
-          await previewRequested;
-          await expect(tabs.getByRole('tab', { name: 'Review' })).toHaveCount(
-            0,
-          );
-          releasePreview();
-          const review = tabs.getByRole('tab', { name: 'Review' });
-          await expect(review).toBeVisible();
-          await expect(details).toHaveAttribute('aria-selected', 'true');
-          await visibleWithinStrip();
           await tabs.getByRole('tab', { name: 'Conversation' }).click();
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
@@ -3866,7 +3907,7 @@ function appsLibraryScreens(details = false): Screen[] {
               .getByRole('button', { name: 'Toggle menu', exact: true })
               .click();
           await page
-            .getByRole('button', { name: 'Browse apps', exact: true })
+            .getByRole('button', { name: 'Your apps', exact: true })
             .click();
           const library = page.getByRole('dialog', {
             name: 'Apps',
@@ -4575,6 +4616,18 @@ function overlaps(
   );
 }
 
+async function waitForRoomDialogHistory(page: Page) {
+  // A dialog can disappear before its cleanup Back commits.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) => window.history.state?.[key] ?? null,
+        DIALOG_HISTORY_KEY,
+      ),
+    )
+    .toBeNull();
+}
+
 function roomConversationScreens(): Screen[] {
   return ROOM_SCENES.flatMap(({ scene, room }) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -4588,7 +4641,7 @@ function roomConversationScreens(): Screen[] {
           | undefined;
         let cleanupTask: (() => Promise<void>) | undefined;
         let restoreHandshake: (() => Promise<void>) | undefined;
-        let closeChannelDialogs: (() => Promise<void>) | undefined;
+        let closeRoomDialogs: (() => Promise<void>) | undefined;
         const screen: Screen = {
           name: `room-${room === 'task' ? 'task-' : ''}${scene}-${theme}-${width}`,
           title: `${room === 'task' ? 'Task' : 'Project'} room, ${scene} — ${theme}, ${viewport.width}px`,
@@ -4645,7 +4698,7 @@ function roomConversationScreens(): Screen[] {
               await expect(page).toHaveURL(
                 (url) => url.pathname === `/projects/${slug}`,
               );
-              closeChannelDialogs = async () => {
+              closeRoomDialogs = async () => {
                 for (const name of [
                   'Close channels',
                   'Close channel options',
@@ -4659,15 +4712,7 @@ function roomConversationScreens(): Screen[] {
                     await expect(close).toBeHidden();
                   }
                 }
-                // A drawer can disappear before its cleanup Back commits.
-                await expect
-                  .poll(() =>
-                    page.evaluate(
-                      (key) => window.history.state?.[key] ?? null,
-                      DIALOG_HISTORY_KEY,
-                    ),
-                  )
-                  .toBeNull();
+                await waitForRoomDialogHistory(page);
               };
             }
             await page.evaluate(
@@ -5101,6 +5146,13 @@ function roomConversationScreens(): Screen[] {
               }
               const picker = page.getByRole('dialog', { name: 'Add reaction' });
               await expect(picker).toBeVisible();
+              closeRoomDialogs = async () => {
+                await picker
+                  .getByRole('button', { name: 'Close reactions', exact: true })
+                  .click({ timeout: 5000 });
+                await expect(picker).toBeHidden();
+                await waitForRoomDialogHistory(page);
+              };
               await expect(
                 picker.getByRole('heading', { name: 'Recent' }),
               ).toBeVisible();
@@ -5297,18 +5349,18 @@ function roomConversationScreens(): Screen[] {
             await expectSeparateFaces();
           },
           async afterAudit() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             await close?.();
           },
           async cleanup() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             if (close) {
               // A failed capture still has its original error. Record a
               // secondary dialog cleanup failure with the test artifacts.
               await close().catch((error: unknown) =>
-                test.info().attach('Channel dialog cleanup failure', {
+                test.info().attach('Room dialog cleanup failure', {
                   body: String(error),
                   contentType: 'text/plain',
                 }),
@@ -5603,6 +5655,21 @@ function channelNavigationScreens(): Screen[] {
             });
             if (scene === 'conversation' || scene === 'thread') {
               await expect(room).toBeVisible();
+              if (phone) {
+                const field = room.getByRole('textbox', {
+                  name:
+                    scene === 'thread'
+                      ? 'Reply in thread'
+                      : 'Message the project',
+                  exact: true,
+                });
+                await expect(field).toBeVisible();
+                expect(
+                  await field.evaluate((el) =>
+                    parseFloat(getComputedStyle(el).fontSize),
+                  ),
+                ).toBeGreaterThanOrEqual(16);
+              }
               if (scene === 'conversation') {
                 await expect(
                   room.getByText('New checkout screens are up for review.'),
@@ -6220,9 +6287,12 @@ function childChatScreens(): Screen[] {
             theme,
           );
           const dock = page.locator('#chat-dock');
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          const breadcrumb = dock.getByRole('navigation', {
+            name: 'Chat breadcrumb',
+          });
+          await expect(breadcrumb).toBeVisible({
+            timeout: APP_SHELL_READY_TIMEOUT_MS,
+          });
           await expect(
             dock.getByText(
               'The navigation keeps the parent draft and header controls available.',
@@ -6239,18 +6309,18 @@ function childChatScreens(): Screen[] {
           await expect(page, 'child Back retains the parent URL').toHaveURL(
             beforeBack,
           );
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeHidden();
+          await expect(breadcrumb).toBeHidden();
           await expect(
             dock.getByText('The review is ready.', { exact: true }),
           ).toBeVisible();
-          // A full navigation: the same splash wait and breadcrumb budget as
-          // this screen's first load, not the 5 s default.
-          await gotoAppShell(page, reopen.toString());
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          // Both ways back to the parent require a full app boot on reopen.
+          const reopenChild = async () => {
+            await gotoAppShell(page, reopen.toString());
+            await expect(breadcrumb).toBeVisible({
+              timeout: APP_SHELL_READY_TIMEOUT_MS,
+            });
+          };
+          await reopenChild();
           // Real pointer actions prove the way back survives header
           // clipping: ‹ on a phone, the long ancestor crumb on a wider bar.
           for (const name of viewport.width < 600
@@ -6258,9 +6328,10 @@ function childChatScreens(): Screen[] {
             : [
                 'Plan the change across the workspace and review every navigation boundary',
               ]) {
-            const control = dock
-              .getByRole('navigation', { name: 'Chat breadcrumb' })
-              .getByRole('button', { name, exact: true });
+            const control = breadcrumb.getByRole('button', {
+              name,
+              exact: true,
+            });
             await expect(control).toBeVisible();
             const box = (await control.boundingBox())!;
             expect(box.width).toBeGreaterThanOrEqual(44);
@@ -6278,16 +6349,11 @@ function childChatScreens(): Screen[] {
               `${name} is hit-testable at its center`,
             ).toBe(true);
             await control.click();
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeHidden();
+            await expect(breadcrumb).toBeHidden();
             await expect(
               dock.getByText('The review is ready.', { exact: true }),
             ).toBeVisible();
-            await page.goto(reopen.toString());
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeVisible();
+            await reopenChild();
           }
           if (viewport.width < 600)
             await dock
@@ -6312,9 +6378,7 @@ function childChatScreens(): Screen[] {
               'The implementation preserves the parent conversation.',
             ),
           ).toBeVisible();
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toContainText(
+          await expect(breadcrumb).toContainText(
             'Plan the change across the workspace and review every navigation boundary',
           );
           // The child's instruction history was read for this final document
@@ -9516,6 +9580,11 @@ const SCREENS: Screen[] = [
             await expect(
               draft.getByRole('textbox', { name: 'What would you like done?' }),
             ).toBeVisible();
+            // The actions can be visible even when the short dock clips
+            // the setup card's bottom edge.
+            await expect(
+              draft.getByRole('region', { name: 'Set up an engine' }),
+            ).toBeInViewport({ ratio: 1 });
             const setup = draft.getByTestId('run-setup-trigger');
             const markBox = (await setup
               .locator('.composer-choice__icon')
@@ -10155,6 +10224,7 @@ const SCREENS: Screen[] = [
         hasText: 'Toast with an action',
       });
       await expect(toast).toBeVisible({ timeout: 10_000 });
+      await expect(toast).not.toHaveAttribute('role', 'button');
       await expect(toast.getByRole('button', { name: 'View' })).toBeVisible();
     },
   },

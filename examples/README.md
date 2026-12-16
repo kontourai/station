@@ -4,6 +4,11 @@ These examples are developer-facing fixtures, not marketing demos. Each one
 names the contract it exercises and the verification boundary it can actually
 prove.
 
+For the released Product Workshop, Engineering Toolkit and Knowledge Library,
+use the [public plugin repository](https://github.com/kontourai/station-plugins).
+The copies below support Station development and contract tests. The
+[release catalog](registry/README.md) points to separately reviewed versions.
+
 ## Start Here
 
 | Example | Focus |
@@ -11,6 +16,7 @@ prove.
 | [Headless Agent](headless-agent/README.md) | Agent execution and observation without a Pane or plug-in manifest |
 | [Portable Author Kit](portable-author-kit/README.md) | Agent Plugins Skill plus Station Agent; no package dependencies |
 | [Visual Skill Experience](visual-skill-experience/README.md) | Portable Skill with validated visual definition and canonical Session integration |
+| [Product workshop](product-workshop/README.md) | A visual skill with optional focus choices for interviews, prototypes, planning and verification |
 | [Rich Skill Experience](rich-skill-experience/README.md) | Isolated self-rendering pane with source-bound questions and stage preparation |
 | [Matt Pocock engineering collection (Station-curated)](matt-pocock-engineering/README.md) | Pinned attributed interview, specification and ticket workflows; model/tool/publication prerequisites remain explicit |
 | [Independent onboarding review](visual-project-inspection/README.md) | Original declarative project inspection through the public contract, without a core allowlist |
@@ -55,6 +61,7 @@ prove.
 | Example | Focus |
 | --- | --- |
 | [MCP UI Demo](mcp-ui-demo/README.md) | Sandboxed MCP App resource |
+| [Freefall guidance](freefall/README.md) | Optional Mac desktop guidance over MCP with a separate Python setup and test |
 | [Station Sessions MCP](station-sessions-mcp/README.md) | Authenticated read-only session snapshot with distinct empty and unavailable states |
 | [Self-Configuring Agent](self-configuring-agent/README.md) | Agent-authored configuration pattern |
 | [Example Registry](registry/README.md) | Reproducible local registry manifest |

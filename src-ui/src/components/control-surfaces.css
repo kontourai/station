@@ -1037,6 +1037,51 @@
    The class is DOUBLED so this beats index.css's single-class base rule on
    specificity rather than on which sheet the bundler emitted last. */
 @media (max-width: 768px), (pointer: coarse) {
+  /* Mobile Safari zooms the whole page when an editable control below 16px
+     receives focus. Keep browser/user pinch zoom enabled and prevent only
+     that focus-triggered jump. Attribute/not selectors intentionally outrank
+     compact component classes without an !important override. */
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
+    font-size: max(var(--st-field-floor), var(--st-heading));
+  }
+
+  /* Chat text size is user-configurable from 10–24px. Preserve larger choices
+     while applying the iOS focus floor on touch screens. */
+  :root .chat-input textarea {
+    font-size: max(
+      var(--st-field-floor),
+      var(--composer-font-size, var(--st-prose))
+    );
+  }
+
+  .app-toolbar__region-btn {
+    width: 44px;
+    height: 44px;
+  }
+  /* Touch targets: shared toolbar controls must clear 44x44px on touch screens. */
+  .app-toolbar__icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    /* station#1401: the 44px above is a floor, so glyph-only controls stay
+       touchable regardless of their padding. The vertical 6px -> 4px is
+       inert for the same reason `min-height` floors it, and the dock's own
+       connection chip overrides padding entirely (`index.css`,
+       `.chat-dock__mobile-conn`). */
+    padding: 4px 6px;
+  }
   .message-delivery--inline
     :is(
       .message-delivery__action,
@@ -1434,15 +1479,7 @@
      breakpoint from 382 to 374. The font-size half stayed deleted: it only
      shrinks the glyph, which is a visible cost with nothing to show for it.
      So this block's two declarations are still correctly gone, and the row
-     they described is 8px narrower than when they were written.
-
-     This rule is the block's live one: its base sits EARLIER in this sheet,
-     so it wins the tie. A finger needs the same 44px floor the composer
-     controls get; the glyph does not grow. */
-  .app-toolbar__region-btn {
-    width: 44px;
-    height: 44px;
-  }
+     they described is 8px narrower than when they were written. */
 
   /* The footer is a column now, so the narrow-screen decision that these
      controls sit at the reading edge is expressed on the cross axis. It was
@@ -2202,17 +2239,6 @@
   .app-toolbar__overflow-btn.app-toolbar__overflow-btn {
     display: flex;
   }
-  /* Touch targets: shared toolbar controls must clear 44x44px on mobile. */
-  .app-toolbar__icon-btn {
-    min-width: 44px;
-    min-height: 44px;
-    /* station#1401: the 44px above is a floor, so glyph-only controls stay
-       touchable regardless of their padding. The vertical 6px -> 4px is
-       inert for the same reason `min-height` floors it, and the dock's own
-       connection chip overrides padding entirely (`index.css`,
-       `.chat-dock__mobile-conn`). */
-    padding: 4px 6px;
-  }
   /* A phone's chip is the dot and the chevron: the name and the state are in
      its accessible name, and holding the chip reveals the name. */
   .app-toolbar__conn {
@@ -2259,11 +2285,6 @@
     max-height: none;
   }
 
-  .chat-settings-modal {
-    min-width: unset;
-    width: 90vw;
-  }
-
   .chat-dock__header-actions button {
     padding: 6px 8px;
     font-size: var(--k-text-sm);
@@ -2271,12 +2292,6 @@
 
   .chat-input textarea {
     min-height: 40px;
-    /* Prevents iOS zoom on focus, and keeps a larger chat size: the same size
-       index.css gives this textarea, so load order cannot change it. */
-    font-size: max(
-      var(--st-field-floor),
-      var(--composer-font-size, var(--st-prose))
-    );
   }
 
   /* The row's only gap declaration at this breakpoint — the `--space-1` copy
@@ -2513,6 +2528,16 @@
 }
 
 @container (max-width: 640px) {
+  .chat-input[data-touch] .chat-input__send-btn:not([data-submit-action]) {
+    width: 44px;
+    min-width: 44px;
+    padding-inline: 0;
+  }
+  .chat-input[data-touch]
+    .chat-input__send-btn:not([data-submit-action])
+    .chat-input__send-label {
+    display: none;
+  }
   /* A long model label can reserve a full line before Send is placed. */
   .chat-input
     .chat-controls-row:has(> .autopilot-chip):has(

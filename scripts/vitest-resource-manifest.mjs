@@ -1139,6 +1139,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #1120: spawns the backlog gate without GITHUB_REPOSITORY to prove its
   // refusal path exits non-zero and names the remedy.
   'scripts/__tests__/backlog-priority-policy.test.ts',
+  // Desktop host installer extracts a real archive and runs its version command.
+  'scripts/__tests__/desktop-host-installer.test.ts',
   'scripts/__tests__/install-script.test.ts',
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
@@ -1740,6 +1742,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // wall-clock bounds chosen on a quiet host.
   'src-server/services/ssh/__tests__/openssh-reachability.process.test.ts',
   'src-server/services/orchestration/__tests__/planned-home-transfer-store.process.test.ts',
+  'src-server/services/projects/__tests__/project-room-writer.process.test.ts',
+  // Real source process crash and paired loopback standby promotion.
+  'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
@@ -1759,6 +1764,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // station#2928: executes vite.config.ts (including its git child probe)
   // and a real Vite middleware server against a per-suite temporary cache.
   'src-ui/src/__tests__/vite-sdk-client-alias.test.ts',
+  // Production Vite/HTTP/encoded-stream Capture matrix owns one Chromium.
+  'src-ui/src/__tests__/BrowserDeviceCapture.browser.test.tsx',
   // station#3513: launches a real Chromium —
   // launches a real Chromium via `@playwright/test` to measure real cascade-
   // resolved layout at phone viewports.
@@ -1846,6 +1853,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium to lay out a pane route's top-bar crumb at desktop and
   // phone width against the real cascade.
   'src-ui/src/components/header/__tests__/HeaderPaneCrumb.browser.test.tsx',
+  // Desktop setup uses Chromium to exercise native command replies and focus.
+  'src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx',
   'src-ui/src/__tests__/ImportedConversationPane.test.tsx',
   // station#4474 H1 (review round): same shape again — launches a real
   // Chromium via `@playwright/test` to measure real cascade-resolved
@@ -1863,6 +1872,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/RouteViewReadiness.adapterScreens.test.tsx',
   // Real Chromium verification of Web Push Settings with controlled VAPID responses.
   'src-ui/src/__tests__/browser-push-settings.browser.test.tsx',
+  'src-ui/src/__tests__/notification-settings.browser.test.tsx',
   // Real React remount in Chromium isolates a possible renderer livelock.
   'src-ui/src/__tests__/LazyBoundary.browser.test.tsx',
   // #1536 B2: same shape again — launches a real Chromium via

@@ -5,6 +5,7 @@ import {
   useRegistrySkillReviewQuery,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { skillDetailPath } from '../../app-shell/skill-routes';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
 import { Dialog } from '../../components/Dialog';
@@ -83,9 +84,7 @@ export function BrowseSkills() {
           <Button
             variant="primary"
             onClick={() =>
-              navigate(
-                `/skills/${encodeURIComponent(selected.catalog?.itemId ?? selected.id)}`,
-              )
+              navigate(skillDetailPath(selected.catalog?.itemId ?? selected.id))
             }
           >
             Open

@@ -7,11 +7,10 @@ import {
   type StationStateScope,
   stationStateKey,
 } from '../connections/station-state';
-import { migratePeerChatState } from '../lib/peer-chat';
-import { migrateSnoozeKey } from '../utils/activity-snooze-store';
+import { migrateSnoozeKeys } from '../utils/activity-snooze-store';
 import { newerConversationActivity } from '../utils/conversation-activity';
-import { migrateInboxDismissal } from '../utils/inbox-dismissal-store';
-import { migrateInboxPin } from '../utils/inbox-pin-store';
+import { migrateInboxDismissals } from '../utils/inbox-dismissal-store';
+import { migrateInboxPins } from '../utils/inbox-pin-store';
 import { log } from '../utils/logger';
 import { derivePlanArtifactFromStreamingState } from '../utils/planArtifacts';
 import {
@@ -331,7 +330,10 @@ export class ActiveChatsStore {
       );
     const original = this.chats[sessionId];
     if (!original?.peerChat || original.stationBinding) return;
-    const { outboundDispatch } = await import('../lib/outboundQueue');
+    const [{ outboundDispatch }, { migratePeerChatState }] = await Promise.all([
+      import('../lib/outboundQueue'),
+      import('../lib/peer-chat-migration'),
+    ]);
     const updates = await migratePeerChatState(sessionId, original, connection);
     const latest = this.chats[sessionId];
     if (
@@ -444,12 +446,15 @@ export class ActiveChatsStore {
       chatBelongsToStation(this.chats[sessionId], station)
     )
       return sessionId;
-    return Object.entries(this.chats).find(
-      ([, chat]) =>
-        chatBelongsToStation(chat, station) &&
+    // Live ownership can read storage. Check it only for matching IDs.
+    return Object.keys(this.chats).find((key) => {
+      const chat = this.chats[key];
+      return (
         (chat.currentSessionId === sessionId ||
-          chat.conversationId === sessionId),
-    )?.[0];
+          chat.conversationId === sessionId) &&
+        chatBelongsToStation(chat, station)
+      );
+    });
   }
 
   /** A stream carries its owner through delayed handlers and callbacks. */
@@ -541,8 +546,8 @@ export class ActiveChatsStore {
     let changed = false;
     for (const [key, chat] of Object.entries(this.chats)) {
       if (
-        !chatBelongsToStation(chat, station) ||
-        chat.conversationId !== activity.conversationId
+        chat.conversationId !== activity.conversationId ||
+        !chatBelongsToStation(chat, station)
       )
         continue;
       const { chat: next } = mergeChatUpdates(chat, {
@@ -661,8 +666,7 @@ export class ActiveChatsStore {
     station?: StationStateScope,
   ) {
     const targetSessionId =
-      this.chats[sessionId] &&
-      (!station || chatBelongsToStation(this.chats[sessionId], station))
+      !station && this.chats[sessionId]
         ? sessionId
         : this.getChatKeyForExecutionSession(sessionId, station);
     const current = targetSessionId ? this.chats[targetSessionId] : undefined;
@@ -951,9 +955,10 @@ export class ActiveChatsStore {
     try {
       const oldKey = conversationStateKey(chat.stationBinding, sessionId);
       const newKey = conversationStateKey(chat.stationBinding, conversationId);
-      migrateSnoozeKey(oldKey, newKey, this.now());
-      migrateInboxPin(oldKey, newKey);
-      migrateInboxDismissal(oldKey, newKey);
+      const pairs = [[oldKey, newKey]] as const;
+      migrateSnoozeKeys(pairs, this.now());
+      migrateInboxPins(pairs);
+      migrateInboxDismissals(pairs);
     } catch {
       /* ignore — snooze migration is a convenience, never load-bearing for
        * chat state itself. */

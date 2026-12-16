@@ -26,7 +26,6 @@ import {
 import { PROJECT_TASK_ROOM_HISTORY_MIGRATION } from '../../domain/migrations/005-project-task-room-history.js';
 import { PROJECT_TASK_ROOM_ATTACHMENTS_MIGRATION } from '../../domain/migrations/023-project-task-room-attachments.js';
 import { PROJECT_TASK_ROOM_MEMBERS_MIGRATION } from '../../domain/migrations/028-project-task-room-members.js';
-import { SharedWorkingState } from '../../domain/shared-working-state.js';
 import { applyWalJournalMode } from '../../utils/sqlite-wal.js';
 import { measureBoundedJson, plainDataObject } from './bounded-json.js';
 import {
@@ -35,6 +34,24 @@ import {
   type ProjectTaskRoomAppendReceiptRow,
   parseDurableProjectTaskRoomAppendReceipt,
 } from './project-task-room-append-receipt.js';
+import {
+  exportReplica,
+  isReplicaReservation,
+  matchesReplica,
+  REPLICA_BYTES,
+  type ReplicaAction,
+  receiveReplica,
+  recordReplica,
+  replicaDigest,
+  replicaReceipt,
+  replicaScopeDigest,
+  roomWorkingStateDigest,
+  validReplicaAction,
+} from './project-task-room-replica.js';
+import {
+  fileFields,
+  installReplicaFiles,
+} from './project-task-room-replica-files.js';
 import {
   hasPendingProjectTaskRoomExecution,
   initializeProjectTaskRoomSourceSeals,
@@ -127,6 +144,10 @@ type Request =
     }
   | {
       type: 'seal-source';
+      replica?: ReplicaAction;
+      taskCreatedAt?: string;
+      taskDigest?: string;
+      capturedFiles?: string;
       scope: ProjectTaskRoomScope;
       channelId: string;
       policyRevision: string;
@@ -370,6 +391,34 @@ function validCursor(value: unknown): value is ProjectTaskRoomCursor {
 }
 function validRequest(value: unknown): value is Request {
   if (
+    plainDataObject(value) &&
+    value.type === 'seal-source' &&
+    Object.hasOwn(value, 'replica')
+  ) {
+    const { replica, taskCreatedAt, taskDigest, capturedFiles, ...intent } =
+      value;
+    if (
+      capturedFiles !== undefined &&
+      (!taskCreatedAt ||
+        typeof capturedFiles !== 'string' ||
+        Buffer.byteLength(capturedFiles) > REPLICA_BYTES ||
+        !plainDataObject(replica) ||
+        (replica.action !== 'export' && replica.action !== 'inspect'))
+    )
+      return false;
+    if (taskCreatedAt !== undefined || taskDigest !== undefined) {
+      if (
+        typeof taskCreatedAt !== 'string' ||
+        !taskCreatedAt.length ||
+        taskCreatedAt.length > 256 ||
+        typeof taskDigest !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(taskDigest)
+      )
+        return false;
+    }
+    return validReplicaAction(replica) && validRequest(intent);
+  }
+  if (
     !measureBoundedJson(value, {
       maxBytes: 48 * 1024,
       maxDepth: 12,
@@ -603,88 +652,21 @@ async function open(
   }
 }
 
-/** Validate and bind all document snapshots while the caller holds the room transaction. */
-function roomWorkingStateDigest(
-  scope: ProjectTaskRoomScope,
-): string | undefined {
-  const digest = createHash('sha256').update(
-    'station-room-seal-documents/v1\0',
-  );
-  digest.update(JSON.stringify([scope.projectId, scope.taskId]));
-  if (
-    !db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_task_room_working_states'",
-      )
-      .get()
-  )
-    return digest.digest('hex');
-  const size = db
-    .prepare(`SELECT count(*) AS count,
-    coalesce(max(length(CAST(snapshot_json AS BLOB))),0) AS largest,
-    coalesce(max(length(CAST(document_id AS BLOB))),0) AS idBytes,
-    coalesce(max(length(CAST(revision AS BLOB))),0) AS revisionBytes,
-    coalesce(max(length(CAST(compaction_floor AS BLOB))),0) AS floorBytes
-    FROM project_task_room_working_states WHERE project_id=? AND task_id=?`)
-    .get(scope.projectId, scope.taskId) as {
-    count: number;
-    largest: number;
-    idBytes: number;
-    revisionBytes: number;
-    floorBytes: number;
-  };
-  if (
-    size.count > 128 ||
-    size.largest > 512 * 1024 ||
-    size.idBytes > 1024 ||
-    size.revisionBytes > 1024 ||
-    size.floorBytes > 1024
-  )
-    return undefined;
-  for (const raw of db
-    .prepare(`SELECT document_id,snapshot_json,revision,compaction_floor
-    FROM project_task_room_working_states WHERE project_id=? AND task_id=? ORDER BY document_id`)
-    .iterate(scope.projectId, scope.taskId)) {
-    const row = raw as {
-      document_id: string;
-      snapshot_json: string;
-      revision: string;
-      compaction_floor: string;
-    };
-    const state = new SharedWorkingState({
-      scope: {
-        projectId: scope.projectId,
-        taskId: scope.taskId,
-        documentId: row.document_id,
-      },
-      snapshot: JSON.parse(row.snapshot_json),
-    });
-    const snapshot = state.snapshot();
-    if (
-      snapshot.revision !== row.revision ||
-      typeof row.compaction_floor !== 'string' ||
-      row.compaction_floor.length === 0 ||
-      snapshot.deferred.length
-    )
-      return undefined;
-    // Length-framed JSON binds the exact accepted source bytes, not just a caller's revision label.
-    digest.update(
-      JSON.stringify([
-        row.document_id,
-        row.revision,
-        row.compaction_floor,
-        row.snapshot_json,
-      ]),
-    );
-  }
-  return digest.digest('hex');
-}
-
 function inspectSourceSeal(
   request: Extract<Request, { type: 'read-source-seal' }>,
 ) {
   db.exec('BEGIN');
   try {
+    const row = readProjectTaskRoomSourceSeal(db, request.scope) as
+      | {
+          operationId: unknown;
+          sourceHomeRef: unknown;
+          targetHomeRef: unknown;
+          checkpointJson: unknown;
+          workingStateDigest: unknown;
+        }
+      | undefined;
+    if (isReplicaReservation(row)) return { kind: 'unsealed' };
     const room = head(request.scope);
     if (
       !room ||
@@ -698,15 +680,6 @@ function inspectSourceSeal(
       )
       .iterate(room.channel_id, room.epoch) as IterableIterator<Row>;
     if (!validateHistory(room, all)) return { kind: 'unavailable' };
-    const row = readProjectTaskRoomSourceSeal(db, request.scope) as
-      | {
-          operationId: unknown;
-          sourceHomeRef: unknown;
-          targetHomeRef: unknown;
-          checkpointJson: unknown;
-          workingStateDigest: unknown;
-        }
-      | undefined;
     if (!row) return { kind: 'unsealed' };
     if (
       ![row.operationId, row.sourceHomeRef, row.targetHomeRef].every(
@@ -718,11 +691,38 @@ function inspectSourceSeal(
     )
       return { kind: 'unavailable' };
     const sealedCheckpoint = JSON.parse(row.checkpointJson);
+    const receipt = replicaReceipt(db, request.scope);
+    let digest = roomWorkingStateDigest(db, request.scope);
+    if (receipt && digest) {
+      if (
+        receipt.operation_id !== row.operationId ||
+        receipt.source_home_ref !== row.sourceHomeRef ||
+        receipt.target_home_ref !== row.targetHomeRef ||
+        receipt.packet_digest !== row.workingStateDigest
+      )
+        return { kind: 'unavailable' };
+      digest = replicaDigest(
+        exportReplica(
+          db,
+          {
+            scope: request.scope,
+            channelId: request.channelId,
+            policyRevision: room.policy_revision,
+            operationId: receipt.operation_id,
+            sourceHomeRef: receipt.source_home_ref,
+            targetHomeRef: receipt.target_home_ref,
+            taskCreatedAt: receipt.task_created_at ?? undefined,
+            taskDigest: receipt.task_digest ?? undefined,
+          },
+          digest,
+        ),
+      );
+    }
     if (
       canonical(sealedCheckpoint) !== canonical(checkpoint(room)) ||
       typeof row.workingStateDigest !== 'string' ||
       !/^[a-f0-9]{64}$/.test(row.workingStateDigest) ||
-      row.workingStateDigest !== roomWorkingStateDigest(request.scope)
+      row.workingStateDigest !== digest
     )
       return { kind: 'unavailable' };
     return {
@@ -745,7 +745,58 @@ async function sealSource(
   requestId: number,
 ) {
   db.exec('BEGIN IMMEDIATE');
+  let freshArchive = false;
   try {
+    const replica = request.replica;
+    if (
+      replica &&
+      'scopeDigest' in replica &&
+      replicaScopeDigest(request) !== replica.scopeDigest
+    ) {
+      db.exec('ROLLBACK');
+      return { kind: 'conflict' };
+    }
+    if (
+      replica &&
+      replica.action !== 'export' &&
+      replica.action !== 'inspect'
+    ) {
+      freshArchive =
+        replica.action === 'import' && !replicaReceipt(db, request.scope);
+      const result = receiveReplica(db, request, replica, () => {
+        const current = head(request.scope);
+        if (
+          !current ||
+          current.channel_id !== request.channelId ||
+          current.project_slug !== request.scope.projectSlug ||
+          current.policy_revision !== request.policyRevision ||
+          current.head_seq > init.maxIdentities ||
+          current.head_seq - current.retained_anchor_seq > init.retentionRecords
+        )
+          return;
+        const rows = db
+          .prepare(
+            'SELECT * FROM project_task_room_records WHERE channel_id=? ORDER BY seq',
+          )
+          .iterate(request.channelId) as IterableIterator<Row>;
+        return validateHistory(current, rows) ? checkpoint(current) : undefined;
+      });
+      freshArchive = false;
+      if (
+        result.kind !== 'ready' &&
+        result.kind !== 'imported' &&
+        result.kind !== 'activated'
+      ) {
+        db.exec('ROLLBACK');
+        return result;
+      }
+      const admission = await authorizeCommit(
+        requestId,
+        request.authorizationId,
+      );
+      db.exec(admission === 'admitted' ? 'COMMIT' : 'ROLLBACK');
+      return admission === 'admitted' ? result : rolledBackTransfer(admission);
+    }
     const room = head(request.scope);
     if (
       !room ||
@@ -754,7 +805,7 @@ async function sealSource(
       room.policy_revision !== request.policyRevision
     ) {
       db.exec('ROLLBACK');
-      return { kind: 'denied' };
+      return rolledBackTransfer('denied');
     }
     const authorization = await authorizeCommit(
       requestId,
@@ -762,7 +813,7 @@ async function sealSource(
     );
     if (authorization !== 'admitted') {
       db.exec('ROLLBACK');
-      return refused(authorization);
+      return rolledBackTransfer(authorization);
     }
     const all = db
       .prepare(
@@ -782,8 +833,26 @@ async function sealSource(
           workingStateDigest: string | null;
         }
       | undefined;
+    const receipt = replicaReceipt(db, request.scope);
+    // Activation removes the old barrier, never the receipt. A copied or
+    // legacy seal cannot authorize a new export under the opposite role.
+    if (
+      (receipt &&
+        (!existing ||
+          receipt.role !== 'source' ||
+          !matchesReplica(receipt, request))) ||
+      (replica && existing && !receipt) ||
+      isReplicaReservation(existing)
+    ) {
+      db.exec('ROLLBACK');
+      return { kind: 'conflict' };
+    }
     if (existing) {
-      const documentDigest = roomWorkingStateDigest(request.scope);
+      const documentDigest = roomWorkingStateDigest(db, request.scope);
+      const packet =
+        replica && documentDigest
+          ? exportReplica(db, request, documentDigest)
+          : undefined;
       db.exec('ROLLBACK');
       if (
         existing.operationId !== request.operationId ||
@@ -795,9 +864,14 @@ async function sealSource(
       if (
         canonical(priorCheckpoint) !== canonical(checkpoint(room)) ||
         !documentDigest ||
-        existing.workingStateDigest !== documentDigest
+        existing.workingStateDigest !==
+          (packet ? replicaDigest(packet) : documentDigest) ||
+        (receipt && receipt.packet_digest !== existing.workingStateDigest)
       )
         return { kind: 'unavailable' };
+      if (packet && replica?.action === 'inspect')
+        return { kind: 'ready', scopeDigest: replica.scopeDigest };
+      if (packet) return { kind: 'exported', packet };
       return {
         kind: 'sealed',
         seal: {
@@ -844,10 +918,10 @@ async function sealSource(
       db.exec('ROLLBACK');
       return { kind: 'execution-pending' };
     }
-    const workingStateDigest = roomWorkingStateDigest(request.scope);
+    const workingStateDigest = roomWorkingStateDigest(db, request.scope);
     if (!workingStateDigest) {
       db.exec('ROLLBACK');
-      return { kind: 'unavailable' };
+      return { kind: replica ? 'conflict' : 'unavailable' };
     }
     const seal = {
       workingStateDigest,
@@ -856,15 +930,63 @@ async function sealSource(
       targetHomeRef: request.targetHomeRef,
       checkpoint: checkpoint(room),
     };
+    freshArchive =
+      replica?.action === 'export' || replica?.action === 'inspect';
+    if (request.capturedFiles) {
+      const files: unknown = JSON.parse(request.capturedFiles);
+      if (!Array.isArray(files)) throw new Error('Invalid captured files');
+      if (files.length) {
+        db.exec(installReplicaFiles);
+        const insert = db.prepare(
+          `INSERT INTO project_task_room_replica_files(project_id,task_id,${fileFields}) VALUES(?,?,?,?,?,?)`,
+        );
+        for (const row of files) {
+          if (
+            !Array.isArray(row) ||
+            row.length !== 4 ||
+            !row.every((v) => typeof v === 'string')
+          )
+            throw new Error('Invalid captured file');
+          insert.run(request.scope.projectId, request.scope.taskId, ...row);
+        }
+      }
+    }
+    const packet = replica
+      ? exportReplica(db, request, workingStateDigest)
+      : undefined;
+    freshArchive = false;
+    if (packet) {
+      const current = await authorizeCommit(requestId, request.authorizationId);
+      if (current !== 'admitted') {
+        db.exec('ROLLBACK');
+        return rolledBackTransfer(current);
+      }
+    }
+    if (packet && replica?.action === 'inspect') {
+      db.exec('ROLLBACK');
+      return { kind: 'ready', scopeDigest: replica.scopeDigest };
+    }
+    if (packet) {
+      recordReplica(db, request, 'source', packet);
+      seal.workingStateDigest = replicaDigest(packet);
+    }
     persistProjectTaskRoomSourceSeal(db, request.scope, seal);
     db.exec('COMMIT');
-    return { kind: 'sealed', seal };
+    return packet ? { kind: 'exported', packet } : { kind: 'sealed', seal };
   } catch {
     try {
       db.exec('ROLLBACK');
+      if (freshArchive) return { kind: 'conflict' };
     } catch {}
     return { kind: 'unavailable' };
   }
+}
+
+// Internal worker proof. Never mark delivery refusals or a failed rollback.
+function rolledBackTransfer(disposition: CommitDisposition) {
+  return disposition === 'denied'
+    ? { kind: 'denied', rolledBack: true }
+    : { kind: 'unavailable' };
 }
 
 type CommitPhase = 'authorize' | 'admit-new-write';

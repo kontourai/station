@@ -1190,6 +1190,7 @@ function claudeArtifactsSpawnEnv(enabled: boolean): ClaudeArtifactsSpawnEnv {
 }
 
 export interface ClaudeAdapterOptions {
+  resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   resolveMcpOAuth?: EngineMcpOAuthResolver;
   resolveSourceHome?: (
     affinity: ProviderSessionSourceAffinity,
@@ -2102,6 +2103,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           usageAccountKey,
           connectionLaunch?.route,
           undefined,
+          await this.options.resolvePluginGateways?.(input),
           oauthTokens,
           artifactsEnv,
           stationDocs,
@@ -2128,6 +2130,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         usageAccountKey,
         connectionLaunch?.route,
         seatbelt.confined,
+        await this.options.resolvePluginGateways?.(input),
         oauthTokens,
         artifactsEnv,
       );
@@ -2654,6 +2657,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           undefined,
           connectionLaunch?.route,
           undefined,
+          await this.options.resolvePluginGateways?.(input),
           oauthTokens,
           artifactsEnv,
         );
@@ -2671,6 +2675,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         undefined,
         connectionLaunch?.route,
         undefined,
+        await this.options.resolvePluginGateways?.(input),
         oauthTokens,
         artifactsEnv,
       );
@@ -2797,6 +2802,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     usageAccountKey?: string,
     modelRoute?: ReturnType<typeof engineProxyLaunch>['route'],
     seatbelt?: SeatbeltStart,
+    gateways?: import('../../services/plugins/plugin-tool-gateway.js').PluginGatewayAuth,
     oauthTokens?: ReadonlyMap<string, string>,
     artifactsEnv: ClaudeArtifactsSpawnEnv = claudeArtifactsSpawnEnv(false),
     stationDocs?: ClaudeSessionRecord['stationDocs'],
@@ -2854,7 +2860,11 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         )
       : undefined;
     const appHome: 'profile' | 'global' = appHomeEnv ? 'profile' : 'global';
-    const toolServers = this.resolveAgentToolServers(input, oauthTokens);
+    const toolServers = this.resolveAgentToolServers(
+      input,
+      gateways,
+      oauthTokens,
+    );
     if (stationDocs && toolServers.mcpServers?.[stationDocs.config.name]) {
       toolServers.mcpServers[stationDocs.config.name] = stationDocs.config;
     }
@@ -4598,10 +4608,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   }
 
   /**
-   * #2540: why this engine must not be parked seconds after a finished turn,
-   * beyond the open tasks {@link hasOpenEngineWork} reports. Consulted only
-   * by the finished-session park; the idle, recovery and relaunch parks never
-   * read it, so a stale answer here can cost memory but never recovery.
+   * #2540: why this engine must stay warm beyond the open tasks
+   * {@link hasOpenEngineWork} reports. Only the finished-session park and
+   * warm chat limit consult it. A stale answer can cost memory but never
+   * block recovery, relaunch or ordinary idle expiry.
    *
    * What it rests on (the `openEngineWork: 'complete'` claim):
    * - every task the engine registers is a task frame: agents, shells,
@@ -5121,6 +5131,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
    */
   private resolveAgentToolServers(
     input: ProviderSessionStartInput,
+    gateways?: import('../../services/plugins/plugin-tool-gateway.js').PluginGatewayAuth,
     oauthTokens?: ReadonlyMap<string, string>,
   ): {
     mcpServers?: Record<string, McpServerConfig>;
@@ -5211,6 +5222,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           : {}),
       },
       oauthTokens,
+      gateways,
     );
     const undelivered: CapabilityUndelivered[] = skipped.map(
       (skip: ClaudeToolServerSkip) => ({

@@ -40,7 +40,7 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import { UserIcon } from '../icons/UserIcon';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { agentAccentStyle } from './agent-message/agentSenderAccent';
 import {
@@ -81,7 +81,7 @@ import {
 } from './message-bubble/visibleContent';
 import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
-import { TaskProposalCard } from './TaskProposalCard';
+import { TaskProposalDetails } from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import './chat.css';
@@ -103,6 +103,16 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadConnectedAnswerBasisAffordance = () =>
   import('./ConnectedAnswerBasisAffordance').then((module) => ({
     default: module.ConnectedAnswerBasisAffordance,
+  }));
+
+const loadAgentProfile = () =>
+  import('../room/AgentProfileTrigger').then(({ AgentProfileTrigger }) => ({
+    default: AgentProfileTrigger,
+  }));
+
+const loadTaskProposalCard = () =>
+  import('./TaskProposalCard').then(({ TaskProposalCard }) => ({
+    default: TaskProposalCard,
   }));
 
 const loadTurnActionsMenu = () => import('./TurnActionsMenu');
@@ -130,6 +140,7 @@ const loadShareAnswerButton = () =>
  * churns per token would have defeated the memo just as thoroughly.
  */
 export interface MessageBubbleSession {
+  followUpEnabled?: boolean;
   id: string;
   agentSlug: string;
   /**
@@ -212,6 +223,7 @@ interface MessageBubbleProps {
   msg: ChatMessage;
   idx: number;
   activeSession: MessageBubbleSession;
+  showAgentProfiles?: boolean;
   agents: AgentData[];
   chatFontSize: number;
   showReasoning: boolean;
@@ -270,6 +282,7 @@ function MessageBubbleComponent({
   msg,
   idx,
   activeSession,
+  showAgentProfiles,
   agents,
   chatFontSize,
   showReasoning,
@@ -603,6 +616,15 @@ function MessageBubbleComponent({
     stationCheckBack || stationMemoryContinuation || stationRestartContinuation;
   // An in-place engine rewind hid this turn from the engine; the row stays.
   const rewound = msg.rewound === true;
+  const profileScope =
+    showAgentProfiles &&
+    !sender &&
+    isAssistant &&
+    !rowIsLiveTurn &&
+    !replaying &&
+    connection?.requestScope?.isCurrent()
+      ? connection.requestScope
+      : undefined;
   const avatarContent = sender ? (
     <span className="agent-incoming__avatar" aria-hidden="true">
       <InboxGlyph />
@@ -896,22 +918,25 @@ function MessageBubbleComponent({
   // by the answer's opening words (or, wordless, its settle time), so a
   // screen reader's list of buttons is not a column of identical "Basis".
   const basisLabels = answerBasisLabels(textContent, settledAt);
+  const answerTurnId = msg.turnId;
+  const answerReady =
+    answerTurnId &&
+    answerSessionId &&
+    msg.answerEligible === true &&
+    (!isLastMessage || !activeSession.isThinking);
   const basisChip =
     !connection?.record &&
     isAssistant &&
-    msg.turnId &&
-    answerSessionId &&
-    msg.answerEligible === true &&
+    answerReady &&
     turnCompletedNormally(msg) &&
-    hasAnswerText(msg) &&
-    (!isLastMessage || !activeSession.isThinking) ? (
+    hasAnswerText(msg) ? (
       <LazyBoundary
         load={loadConnectedAnswerBasisAffordance}
         componentProps={{
           projectSlug: activeSession.projectSlug,
           chatStoreId: activeSession.id,
           sessionId: answerSessionId,
-          turnId: msg.turnId,
+          turnId: answerTurnId,
           answerName: basisLabels.answer,
         }}
         pending={null}
@@ -936,10 +961,7 @@ function MessageBubbleComponent({
   const showSignatureActions = chatWorkspace && showReplySignature;
   const turnActions = (
     <>
-      {((msg.turnId &&
-        answerSessionId &&
-        msg.answerEligible === true &&
-        (!isLastMessage || !activeSession.isThinking)) ||
+      {(answerReady ||
         (!chatWorkspace &&
           ((turnForkSource && onForkFromTurn) || regenerate)) ||
         showSignatureActions ||
@@ -949,14 +971,13 @@ function MessageBubbleComponent({
           load={loadTurnActionsMenu}
           componentProps={{
             taskTarget:
-              hostTaskActions &&
-              msg.turnId &&
-              answerSessionId &&
-              msg.answerEligible === true &&
-              (!isLastMessage || !activeSession.isThinking)
+              hostTaskActions && answerReady
                 ? {
                     sessionId: answerSessionId,
-                    turnId: msg.turnId,
+                    followUpMessageId: activeSession.followUpEnabled
+                      ? msg.id
+                      : undefined,
+                    turnId: answerTurnId,
                     excerpt: textContent,
                     projectId: activeSession.projectSlug,
                   }
@@ -965,6 +986,11 @@ function MessageBubbleComponent({
               !isMobile || showSignatureActions ? turnForkSource : undefined,
             onForkFromTurn:
               !isMobile || showSignatureActions ? onForkFromTurn : undefined,
+            readAgent: rowAgentSlug,
+            readText:
+              hostTaskActions && isAssistant && !rowIsLiveTurn
+                ? textContent
+                : undefined,
             onRegenerate: regenerate,
             customizeSignature: showSignatureActions,
             provenance:
@@ -1217,10 +1243,43 @@ function MessageBubbleComponent({
         <BranchGlyph />
       </Button>
     ) : null;
+  const profileName = msg.agentDisplayName ?? registeredRowAgent?.name;
+  const profileAvatar =
+    profileScope && msg.agentSlug && activeSession.projectSlug ? (
+      <LazyBoundary
+        load={loadAgentProfile}
+        key={JSON.stringify([
+          profileScope.authorityKey,
+          activeSession.projectSlug,
+          msg.agentSlug,
+        ])}
+        componentProps={{
+          scope: profileScope,
+          projectSlug: activeSession.projectSlug,
+          agentId: msg.agentSlug,
+          name: profileName ?? msg.agentSlug,
+          children: avatarContent,
+        }}
+        pending={avatarContent}
+        unavailable={(retry) => (
+          <Button
+            variant="ghost"
+            className="message-details__copy"
+            aria-label={`Retry loading profile for ${profileName ?? msg.agentSlug}`}
+            title="Retry loading agent profile"
+            onClick={retry}
+          >
+            {avatarContent}
+          </Button>
+        )}
+        shareAcrossMounts
+      />
+    ) : null;
   // An answer's copy and ⋯ share one quiet row with the turn's settle time;
   // the user's bubble keeps its controls beside it.
   const mobileDetails = isAssistant ? (
     <div className="message-meta">
+      {profileAvatar}
       {inlineCopy}
       {inlineBranch}
       {details}
@@ -1296,7 +1355,9 @@ function MessageBubbleComponent({
       style={sender ? agentAccentStyle(sender) : undefined}
     >
       {!isMobile && !plainAnswer && (
-        <div className="message-row__avatar">{avatarContent}</div>
+        <div className="message-row__avatar">
+          {profileAvatar ?? avatarContent}
+        </div>
       )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the right-click is a pointer shortcut to the bubble's own ⋯, which is the keyboard path to the same menu. */}
       <div
@@ -1436,12 +1497,26 @@ function MessageBubbleComponent({
             />
           </HostImagesContext.Provider>
           {taskProposal && msg.turnId && answerSessionId && (
-            <TaskProposalCard
-              proposal={taskProposal}
-              sessionId={answerSessionId}
-              conversationId={activeSession.conversationId}
-              turnId={msg.turnId}
-              projectId={activeSession.projectSlug}
+            <LazyBoundary
+              load={loadTaskProposalCard}
+              shareAcrossMounts
+              componentProps={{
+                proposal: taskProposal,
+                sessionId: answerSessionId,
+                conversationId: activeSession.conversationId,
+                turnId: msg.turnId,
+                projectId: activeSession.projectSlug,
+              }}
+              pending={<TaskProposalDetails proposal={taskProposal} />}
+              unavailable={(retry) => (
+                <>
+                  <TaskProposalDetails proposal={taskProposal} />
+                  <LazyBoundaryError
+                    surface={{ id: 'task-proposal', label: 'Task proposal' }}
+                    onRetry={retry}
+                  />
+                </>
+              )}
             />
           )}
         </div>
@@ -1524,6 +1599,7 @@ function MessageBubbleComponent({
               : undefined
           }
         >
+          {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
           {isAssistant &&
             textContent &&

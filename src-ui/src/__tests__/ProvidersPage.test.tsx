@@ -61,6 +61,7 @@ const refetchEngines = vi.fn();
 const navigate = vi.fn();
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useModelConnectionsQuery: () => ({
     data: state.models,
     isLoading: state.models === undefined && !state.modelsError,

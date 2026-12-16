@@ -72,7 +72,10 @@ import { createProjectRoomRuntime } from '../../services/projects/project-room-s
 import { ReadMarkerService } from '../../services/read-markers/read-marker-service.js';
 import { FileReadMarkerStore } from '../../services/read-markers/read-marker-store.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
-import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
+import {
+  EnvironmentSecurityService,
+  HOST_STATION_COMPATIBILITY,
+} from '../../services/ssh/environment-security-service.js';
 import {
   resolveStationCapabilityFlags,
   STATION_CAPABILITY_FLAGS,
@@ -161,7 +164,11 @@ const CONSUMED_FLAGS: Record<
                 },
               }
             : {
+                schemaVersion: 1,
                 environmentId: 'receiver',
+                authentication: { scheme: 'bearer', protocolVersion: 1 },
+                transports: { http: 1, sse: 1, websocket: 1 },
+                compatibility: HOST_STATION_COMPATIBILITY,
                 capabilities: { delegationLocalConversationV1: true },
               },
         ),
@@ -219,7 +226,11 @@ const CONSUMED_FLAGS: Record<
               },
             )
           : Response.json({
+              schemaVersion: 1,
               environmentId: 'receiver',
+              authentication: { scheme: 'bearer', protocolVersion: 1 },
+              transports: { http: 1, sse: 1, websocket: 1 },
+              compatibility: HOST_STATION_COMPATIBILITY,
               capabilities: { conversationStationHandoff: true },
             }),
       );
@@ -237,6 +248,7 @@ const CONSUMED_FLAGS: Record<
           : { select: (branches) => branches.enabled() },
         handoff: {
           readSource: async () => ({
+            isCurrent: () => true,
             agentSlug: 'helper',
             title: 'Plan',
             messages: [
@@ -258,6 +270,63 @@ const CONSUMED_FLAGS: Record<
     } finally {
       fetch.mockRestore();
     }
+  },
+  conversationStationCheckpoint: async ({ hosted }) => {
+    const peer = {
+      environmentId: 'receiver',
+      apiBase: 'https://receiver.test',
+      credential: 'peer-credential-for-test',
+      scope: 'orchestration:read orchestration:operate',
+      label: 'Receiver',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const peers = { get: () => peer };
+    const patch = 'diff --git a/file b/file\n@@ -1 +1 @@\n-before\n+after\n';
+    const app = createPeerChatRoutes({
+      peers,
+      remote: createRemoteStationForwarder({
+        peers,
+        ssh: { list: () => [], connect: vi.fn() },
+      }),
+      current: () => true,
+      owner: () => true,
+      preview: hosted
+        ? undefined
+        : { select: (branches) => branches.enabled() },
+      handoff: {
+        readSource: async () => ({
+          agentSlug: 'helper',
+          title: 'Plan',
+          isCurrent: () => true,
+          messages: [
+            { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+          ],
+          completedTurn: {
+            threadId: 's1',
+            turnId: 't1',
+            checkpoint: [{ sessionId: 's1', sequence: 2 }],
+          },
+        }),
+        patchPreview: { select: (branches) => branches.enabled() },
+        readPatch: async () => ({
+          patch,
+          revision: 'a'.repeat(64),
+          current: () => true,
+        }),
+      },
+    });
+    const reply = await app.request('/receiver/conversation-handoffs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reviewKey: 'inspect',
+        conversationId: 'one',
+        targetAgent: 'helper',
+      }),
+    });
+    const body = (await reply.json()) as { data?: { patch?: string } };
+    return reply.status === 200 && body.data?.patch === patch;
   },
   delegationLocalConversationV1: async (deployment) => {
     let submitted = false;
@@ -1569,6 +1638,7 @@ describe('consumed capability flags match what their routes serve', () => {
     delegationLocalConversationV1: { personal: true, hosted: false },
     delegationAttemptSettlement: { personal: true, hosted: false },
     conversationStationHandoff: { personal: true, hosted: false },
+    conversationStationCheckpoint: { personal: true, hosted: false },
     childWorkSteering: { personal: true, hosted: true },
     privateMemoryReview: { personal: true, hosted: false },
     privateOperationalOutcomes: { personal: true, hosted: true },

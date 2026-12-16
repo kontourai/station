@@ -1,0 +1,37 @@
+{
+  "path": "docs/reference/local-v1-gateway.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Loopback model discovery, text generation, cancellation and limits, plus session-scoped LSP commands and process lifetime.",
+
+  "limits": "No live model billing, external client interoperability or cross-platform language server qualification.",
+
+  "sources": [
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/routes/inference/local-v1-gateway.ts",
+
+    "src-server/services/inference/local-v1-gateway.ts",
+
+    "src-server/services/inference/local-v1-wire.ts",
+
+    "src-server/runtime/tools/lsp-tools.ts",
+
+    "src-server/services/lsp/lsp-pool-service.ts",
+
+    "src-server/services/lsp/lsp-stdio.ts",
+
+    "src-server/routes/inference/__tests__/local-v1-gateway.routes.test.ts",
+
+    "src-server/services/inference/__tests__/local-v1-wire.test.ts",
+
+    "src-server/services/lsp/__tests__/lsp-pool-service.test.ts"
+  ],
+
+  "checks": [
+    "Matched preview dispatch, request limits, cancellation and text wire formats to the gateway. Checked workspace matching, stdio bounds and idle shutdown against the LSP tools and ran gateway route, wire and pool tests."
+  ]
+}

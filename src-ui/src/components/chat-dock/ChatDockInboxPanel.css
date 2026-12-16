@@ -429,3 +429,30 @@
   inline-size: var(--k-space-3);
   block-size: var(--k-space-3);
 }
+
+/* Keep Details in the row's last column, beside the title and facts. */
+.chat-dock-inbox[data-coarse-pointer] .chat-row.inbox-row--has-actions {
+  grid-template-columns: minmax(0, 1fr) fit-content(60%) auto;
+}
+.chat-dock-inbox[data-coarse-pointer]
+  .chat-row.inbox-row--has-actions
+  > .inbox-row__open {
+  grid-column-end: 3;
+}
+.chat-dock-inbox[data-coarse-pointer] .chat-row > .inbox-row__actions {
+  grid-area: 1 / 3;
+  margin-inline-end: var(--k-space-1);
+}
+.chat-dock-inbox[data-coarse-pointer] .chat-dock-inbox__scope--inline {
+  max-width: 7rem;
+}
+
+.chat-dock-inbox[data-coarse-pointer] .chat-row.is-current {
+  background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
+  border-inline-start: 3px solid var(--k-action);
+}
+.chat-dock-inbox[data-coarse-pointer] .chat-row.is-current > .inbox-row__open {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}

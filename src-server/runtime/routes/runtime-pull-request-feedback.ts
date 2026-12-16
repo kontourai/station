@@ -22,7 +22,11 @@ import {
   pullRequestFeedbackSends,
 } from '@kontourai/station-contracts/pull-request-feedback';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
-import type { ProjectPullRequestWatchSettings } from '@kontourai/station-contracts/pull-request-watch';
+import {
+  type ProjectPullRequestWatchSettings,
+  type PullRequestWaitOptions,
+  type PullRequestWaitResult,
+} from '@kontourai/station-contracts/pull-request-watch';
 import type { IndependentReviewRequest } from '@kontourai/station-contracts/review-evidence';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { isSessionLifecycleStateStopped } from '@kontourai/station-contracts/session-lifecycle';
@@ -162,7 +166,7 @@ export interface PullRequestFeedbackRuntimeDeps {
   hosted: boolean;
   coordination?: Pick<
     DelegationResultDelivery,
-    'watchPullRequest' | 'watchedPullRequests' | 'observePullRequest'
+    'startPullRequestWatch' | 'watchedPullRequests' | 'observePullRequest'
   >;
   featurePreviews: FeaturePreviewRegistry;
   eventStore: EventStore | undefined;
@@ -259,8 +263,25 @@ export interface PullRequestFeedbackRuntime {
       Parameters<DelegationResultDelivery['watchPullRequest']>[0],
       'taskId' | 'childConversationId'
     >,
-  ): { id: string; status: 'armed' | 'already-armed' | 'capacity' } | undefined;
+    options?: PullRequestWaitOptions,
+  ): Promise<PullRequestWaitResult | undefined>;
   mayReadStatusWatch(sourceConversationId: string, prKey: string): boolean;
+  workSnapshots(
+    links: PullRequestLinkIdentity[],
+  ): Map<string, LinkedPullRequestSnapshot>;
+  workLinks(): {
+    conversationId: string;
+    taskId: string;
+    taskCreatedAt: string;
+    identity: PullRequestLinkIdentity;
+    derivedAt: string;
+  }[];
+  activeFeedback(): {
+    key: string;
+    chat: string;
+    since: string;
+    state: 'watching' | 'paused' | 'unavailable';
+  }[];
   linkedSnapshotsEnabled(): boolean;
   /**
    * Every pull request linked to the chat now: what a person linked or kept
@@ -271,6 +292,7 @@ export interface PullRequestFeedbackRuntime {
   recordedMerged(prKey: string): boolean;
   snapshotsForConversations(
     ids: readonly string[],
+    purpose?: 'inventory' | 'search',
   ): ReadonlyMap<string, ConversationPullRequestLinkObservation[]>;
   /**
    * A kept pull request's feedback for the Task board, as this request may
@@ -627,7 +649,7 @@ export function composePullRequestFeedbackRuntime(
   const snapshotFor = (identity: PullRequestLinkIdentity) =>
     enabled() ? snapshots.get(identity) : undefined;
   const snapshotsForConversations: PullRequestFeedbackRuntime['snapshotsForConversations'] =
-    (ids) => {
+    (ids, purpose = 'inventory') => {
       const result = new Map<
         string,
         ConversationPullRequestLinkObservation[]
@@ -644,6 +666,7 @@ export function composePullRequestFeedbackRuntime(
           if (group) group.push(keep);
           else keepsBySession.set(sessionId, [keep]);
         }
+        const linksByChat = new Map<string, ConversationPullRequestLink[]>();
         for (const [id, sessions] of sessionIds) {
           const linked = [
             ...sessions.flatMap((sessionId) => explicit.get(sessionId) ?? []),
@@ -657,13 +680,31 @@ export function composePullRequestFeedbackRuntime(
             ),
             ...(taskBranches?.derivedLinks(id) ?? []),
           ];
+          if (linked.length) linksByChat.set(id, linked);
+        }
+        // Search reads persisted observations in one batch. Only inventory
+        // should enroll visible links in the forge refresh scheduler.
+        const saved =
+          purpose === 'search' && linksByChat.size
+            ? holder
+                .forRead()
+                ?.workMapSnapshots(
+                  [...linksByChat.values()].flatMap((links) =>
+                    links.map(pullRequestFeedbackKey),
+                  ),
+                )
+            : undefined;
+        for (const [id, linked] of linksByChat) {
           const seen = new Set<string>();
           const observations =
             linked.flatMap<ConversationPullRequestLinkObservation>((link) => {
               const key = pullRequestFeedbackKey(link);
               if (seen.has(key)) return [];
               seen.add(key);
-              const snapshot = snapshotFor(link);
+              const snapshot =
+                purpose === 'search'
+                  ? snapshots.peek(link, saved?.get(key))
+                  : snapshotFor(link);
               if (!snapshot?.observedAt)
                 return [
                   {
@@ -686,6 +727,7 @@ export function composePullRequestFeedbackRuntime(
           if (observations.length) result.set(id, observations);
         }
       } catch (error) {
+        if (purpose === 'search') throw error;
         deps.logger.warn('Linked pull request snapshots unavailable', {
           error: error instanceof Error ? error.message : String(error),
         });
@@ -1000,7 +1042,13 @@ export function composePullRequestFeedbackRuntime(
       linkedNow(sourceConversationId).some(
         (link) => pullRequestFeedbackKey(link) === prKey,
       ),
-    subscribeStatus(sourceConversationId, projectId, ref, owner) {
+    async subscribeStatus(
+      sourceConversationId,
+      projectId,
+      ref,
+      owner,
+      options,
+    ) {
       if (!enabled() || !deps.coordination) return undefined;
       const matching = new Map(
         linkedNow(sourceConversationId)
@@ -1011,9 +1059,20 @@ export function composePullRequestFeedbackRuntime(
       const entry = matching.entries().next().value;
       if (!entry) return undefined;
       const [prKey, { host, provider, repository }] = entry;
+      if (
+        !deps
+          .providers()
+          .some(
+            (candidate) =>
+              candidate.id === provider &&
+              candidate.canServeHost(host) &&
+              candidate.getFeedbackObservation,
+          )
+      )
+        return undefined;
       holder.forWrite();
       const id = `pr-watch:${JSON.stringify([owner.parentConversationId, prKey])}`;
-      const status = deps.coordination.watchPullRequest(
+      return deps.coordination.startPullRequestWatch(
         {
           ...owner,
           childConversationId: id,
@@ -1021,9 +1080,9 @@ export function composePullRequestFeedbackRuntime(
         },
         prKey,
         { host, provider, repository, ref },
-        { sourceConversationId, projectId },
+        { sourceConversationId, projectId, ...options },
+        () => poller.baseline({ host, provider, repository, ref }),
       );
-      return { id, status };
     },
     routeArgs: [
       ownership,
@@ -1060,6 +1119,36 @@ export function composePullRequestFeedbackRuntime(
     snapshotFor,
     snapshotsForConversations,
     linkedSnapshotsEnabled: enabled,
+    workLinks: () =>
+      enabled() && taskBranches ? (holder.forRead()?.workMapLinks() ?? []) : [],
+    workSnapshots: (links) => {
+      if (!enabled()) return new Map();
+      const result =
+        holder.forRead()?.workMapSnapshots(links.map(pullRequestFeedbackKey)) ??
+        new Map<string, LinkedPullRequestSnapshot>();
+      for (const link of links) {
+        const key = pullRequestFeedbackKey(link);
+        const fresh = snapshots.peek(link, result.get(key));
+        if (fresh) result.set(key, fresh);
+      }
+      return result;
+    },
+    activeFeedback: () =>
+      enabled()
+        ? (holder.forRead()?.allClaims() ?? []).flatMap((claim) =>
+            claim.condition?.state === 'closed' ||
+            !pullRequestFeedbackActive(claim.settings, headReviewEnabled())
+              ? []
+              : [
+                  {
+                    key: claim.prKey,
+                    chat: claim.conversationId,
+                    since: claim.enabledAt,
+                    state: claim.condition?.state ?? 'watching',
+                  },
+                ],
+          )
+        : [],
     linkedPullRequests: linkedNow,
     recordedMerged: (prKey) =>
       holder.forRead()?.observation(prKey)?.observation.state === 'MERGED',

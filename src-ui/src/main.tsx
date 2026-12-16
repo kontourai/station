@@ -1,8 +1,9 @@
 import { useConnections } from '@kontourai/station-connect';
 import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer-share';
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
-import React, { lazy } from 'react';
+import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { afterHomeStartPaint } from './app-shell/after-home-paint';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
@@ -13,7 +14,6 @@ import { installPluginSharedRuntime } from './core/pluginSharedRuntime';
 import { installVisualViewportInset } from './hooks/useMobileVisualViewport';
 import { installAndroidSafeArea } from './platform/androidSafeArea';
 import { clientOriginSurfaceForProfile } from './platform/client-origin-surface';
-import { installFoldGeometry } from './platform/fold/foldSources';
 import { hasTauriRuntime } from './platform/native';
 import { DesktopWindowShortcuts } from './platform/native/DesktopWindowShortcuts';
 import { NativeRelayEntryBoundary } from './platform/native/NativeRelayEntryBoundary';
@@ -38,9 +38,28 @@ installAndroidSafeArea();
 // The visible-viewport bottom inset, on the document element, so every fixed
 // surface reads one value instead of the one its own subtree happens to carry.
 installVisualViewportInset();
-// A foldable display's crease (iOS shell plugin, else CSS Viewport Segments),
-// published once for every layout that has to keep text off it.
-installFoldGeometry();
+// A flat browser can acquire a second segment without resizing. Load the
+// platform readers once, when the shell or a segmented window needs them.
+function startFoldReader() {
+  const viewport = (window as Window & { viewport?: { segments?: DOMRect[] } })
+    .viewport;
+  if (!hasTauriRuntime() && viewport?.segments?.length !== 2) return;
+  document.removeEventListener('DOMContentLoaded', startFoldReader);
+  window.removeEventListener('resize', startFoldReader);
+  document.removeEventListener('visibilitychange', startFoldReader);
+  folded.removeEventListener('change', startFoldReader);
+  void import('./platform/fold/foldSources')
+    .then(({ installFoldGeometry }) => installFoldGeometry())
+    .catch((error) => console.warn('Fold geometry unavailable', error));
+}
+const folded = window.matchMedia(
+  '(device-posture: folded), (horizontal-viewport-segments: 2), (vertical-viewport-segments: 2)',
+);
+document.addEventListener('DOMContentLoaded', startFoldReader, { once: true });
+window.addEventListener('resize', startFoldReader);
+document.addEventListener('visibilitychange', startFoldReader);
+folded.addEventListener('change', startFoldReader);
+startFoldReader();
 
 import App from './App';
 import { NativeConnectionStartup } from './components/NativeConnectionStartup';
@@ -148,20 +167,24 @@ const loadMobileConnectionStartup = async () => {
   };
 };
 
-// Voice providers subscribe through VoiceProviderContext, so they can load off
-// the startup bundle and notify the mounted tree when registration completes.
-void import('./providers/voice/index');
-
-/**
- * The shared-answer permalink page (archive#1423) is lazy so none of it — nor
- * its CSS — lands in the entry chunk every operator loads. Only the one-line
- * predicate below is paid on first paint.
- */
-const SharedAnswerView = lazy(() =>
-  import('./views/share/SharedAnswerView').then((module) => ({
-    default: module.SharedAnswerView,
-  })),
-);
+// Only defer for the Home composer. A chat link can open over Home
+// without painting that composer, so it needs its providers on arrival.
+const registerVoice = () => void import('./providers/voice/index');
+const entryQuery = new URLSearchParams(window.location.search);
+if (
+  ['/', '/home'].includes(window.location.pathname) &&
+  !entryQuery.has('chat') &&
+  entryQuery.get('dock') !== 'open'
+) {
+  const timer = window.setTimeout(() => {
+    unsubscribe();
+    registerVoice();
+  }, 30000);
+  const unsubscribe = afterHomeStartPaint(() => {
+    window.clearTimeout(timer);
+    registerVoice();
+  });
+} else registerVoice();
 
 // The recovery boundary mounts this bootstrap under the authority query
 // client only after plugin admission. Keep its client bundle off first paint.
@@ -199,17 +222,9 @@ function ShellRecovery({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * A share holder is not this Station's operator, so their page is mounted
- * ABOVE the whole provider tree rather than inside it.
- *
- * The share page stays outside the operator provider tree because a share
- * holder must not enter connection-recovery or operator chrome, and because
- * `PersistQueryClientProvider` writes fetched data into the browser's IndexedDB.
- * Mounting it inside would leave a persisted slice of someone else's Station
- * in a stranger's browser. The share page fetches once, holds nothing, and
- * stores nothing.
- */
+// Account entry and shared answers both open outside operator recovery and
+// the persisted query cache. The reader keeps the answer in page memory and
+// checks access again when another share link opens in the same tab.
 const isAccountPath = ['/account', '/account/join', '/account/reset'].includes(
   window.location.pathname.replace(/\/$/, ''),
 );
@@ -278,15 +293,6 @@ const bootstrapQueryClient = new QueryClient({
     queries: stationQueryDefaults(),
     mutations: stationMutationDefaults(),
   },
-});
-
-// Debug: Track all hash changes globally with more detail
-let lastHash = window.location.hash;
-window.addEventListener('hashchange', () => {
-  const newHash = window.location.hash;
-  if (newHash === '' && lastHash !== '') {
-  }
-  lastHash = newHash;
 });
 
 // Base resolution is the connect store's job: ApiBaseProvider seeds the
@@ -373,31 +379,18 @@ function renderApp(): void {
     );
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
-    isAccountPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+    <React.StrictMode>
+      <StartupHandoff />
+      <NativeRendererMountCommit />
+      {isAccountPath ? (
         <LazyBoundary
           load={loadAccountEntry}
           componentProps={{ apiBase: window.location.origin }}
           pending={<SkeletonBlock label="Loading sign-in" />}
         />
-      </React.StrictMode>
-    ) : isSharedAnswerPath ? (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
-        {/* The boundary is eager (it must exist to catch the page's own chunk
-          failing to load) and carries no stylesheet, so the entry cost is a
-          few hundred bytes rather than the share page's CSS. */}
-        <SharedAnswerBoundary>
-          <SharedAnswerView />
-        </SharedAnswerBoundary>
-      </React.StrictMode>
-    ) : (
-      <React.StrictMode>
-        <StartupHandoff />
-        <NativeRendererMountCommit />
+      ) : isSharedAnswerPath ? (
+        <SharedAnswerBoundary />
+      ) : (
         <PlatformBootstrap>
           <KeyboardShortcutsProvider>
             <WebOfflineShell />
@@ -516,8 +509,8 @@ function renderApp(): void {
           </KeyboardShortcutsProvider>
           <WindowsDesktopCaption />
         </PlatformBootstrap>
-      </React.StrictMode>
-    ),
+      )}
+    </React.StrictMode>,
   );
 }
 

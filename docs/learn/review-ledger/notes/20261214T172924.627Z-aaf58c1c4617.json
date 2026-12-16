@@ -1,0 +1,35 @@
+{
+  "revision": "aea94a1e9080417a8c1c485ec70cc6fda709c604",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed separate Overview, Anonymous reports, Explorer and Methodology navigation, group and window scopes, public weekly selection, cutoffs and snapshot availability against both served scripts.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/src/insights-explorer.ts","deploy/telemetry-worker/src/insights-page.ts","deploy/telemetry-worker/src/installation-page.ts","deploy/telemetry-worker/test/pages.test.ts","packages/telemetry-broker/src/public-dashboard.ts","packages/telemetry-broker/src/dashboard-layout.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Reviewed public week selection, fixed per-card thresholds and lazy distribution fallback for deployments without a snapshot route.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/src/public-dashboard.ts","packages/telemetry-broker/src/dashboard-layout.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the dashboards against anonymous UTC arrival totals and opt-in activity days. Weekly counts, adjustable periods, consent and delivery limits remain distinct.","inputs":["docs/reference/usage-telemetry.md","deploy/telemetry-worker/src/insights-explorer.ts","deploy/telemetry-worker/src/insights-page.ts","deploy/telemetry-worker/src/installation-page.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Preview navigation and saved links preserve the single dimension query and authenticated aggregate scope.","inputs":["deploy/telemetry-worker/src/insights-explorer.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Preview navigation and saved links preserve the single dimension query and authenticated aggregate scope.","inputs":["deploy/telemetry-worker/src/insights-explorer.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed same-origin session reads, optional Explorer, separate archive, coverage and methodology links.","inputs":["deploy/telemetry-worker/src/insights-page.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed same-origin session reads, optional Explorer, separate archive, coverage and methodology links.","inputs":["deploy/telemetry-worker/src/insights-page.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Compared closed activity and arrival days, group filters, daily sums, fixed weekly metrics, eligibility and turn outcomes with receiver data.","inputs":["deploy/telemetry-worker/src/installation-page.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared closed activity and arrival days, group filters, daily sums, fixed weekly metrics, eligibility and turn outcomes with receiver data.","inputs":["deploy/telemetry-worker/src/installation-page.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked served-page coverage of navigation, archived and closed totals, linked group selection, saved views and quiet publications.","inputs":["deploy/telemetry-worker/test/pages.test.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked the selected week, noise masks, publication coverage, chart filters and independent on-demand download data.","inputs":["packages/telemetry-broker/src/public-dashboard.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Checked the selected week, noise masks, publication coverage, chart filters and independent on-demand download data.","inputs":["packages/telemetry-broker/src/public-dashboard.ts"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Current dashboard controls describe implemented views. The design still calls out separate upgrade producers and release qualification.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"The optional deployment and monitoring guides still describe the published data, coverage limits and standalone weekly endpoint correctly.","inputs":["packages/telemetry-broker/README.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The optional deployment and monitoring guides still describe the published data, coverage limits and standalone weekly endpoint correctly.","inputs":["packages/telemetry-broker/README.md"]}
+  ]
+}

@@ -395,3 +395,43 @@ test('bounds inactive transcripts by recency while retaining open chats and moun
       conversationsStore.forgetConversation('assistant', id);
   }
 });
+
+test('large inactive transcripts share a size budget without displacing a mounted reader', async () => {
+  const read = (id: string, size: number) => {
+    fetchMessages.mockResolvedValueOnce([
+      {
+        role: 'assistant',
+        content: '',
+        contentParts: [{ type: 'tool-invocation', result: 'x'.repeat(size) }],
+      },
+    ]);
+    return conversationsStore.fetchMessages('', 'assistant', id);
+  };
+  const retained = (id: string) =>
+    conversationsStore.getSnapshot().messages[`messages:assistant:${id}`]
+      ?.length;
+  const mib = 1024 * 1024;
+  try {
+    const release = conversationsStore.retainMessages('assistant', 'reader');
+    try {
+      expect(await read('reader', 5 * mib)).toBe(true);
+      expect(await read('old', 2 * mib)).toBe(true);
+      expect(retained('old')).toBe(1);
+      expect(await read('recent', 3 * mib)).toBe(true);
+      expect(retained('reader')).toBe(1);
+      expect(retained('old')).toBeUndefined();
+      expect(retained('recent')).toBe(1);
+    } finally {
+      release();
+    }
+    expect(retained('reader')).toBeUndefined();
+    expect(retained('recent')).toBe(1);
+    expect(await read('recent', 1024)).toBe(true);
+    expect(await read('old', 2 * mib)).toBe(true);
+    expect(retained('recent')).toBe(1);
+    expect(retained('old')).toBe(1);
+  } finally {
+    for (const id of ['reader', 'old', 'recent'])
+      conversationsStore.forgetConversation('assistant', id);
+  }
+});

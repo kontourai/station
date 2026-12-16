@@ -92,7 +92,7 @@ ineligible for reuse.
 ### Install the app
 
 For a first try, use the [Nightly desktop downloads](docs/user/getting-started.md#nightly-desktop-downloads)
-for macOS Apple silicon or Windows x64. Download the installer for your computer,
+for macOS Apple silicon, Windows x64 or Linux x64. Download the installer for your computer,
 open it, and launch Station. Nightly is a testing channel; see the linked guide
 for signing and platform limitations.
 
@@ -209,8 +209,11 @@ Tasks, Project Room messages and files shared in those rooms.
   browser approved. New browsers start read-only.
 - **Reply** — give them the Commenter role and enable **Participate in shared
   Projects** for their browser. They can then choose **Check reply access**.
-- **Run agents or edit Tasks** — these actions are unavailable from the guest
-  view. Review and member presence include Feature Previews.
+- **Ask an agent** — with [Shared Task agents](docs/user/settings.md#feature-previews)
+  enabled, Contributors with participating browsers can ask an approved local
+  agent to revise a published answer. With Task review also enabled, a Project
+  admin can accept one exact answer per conversation. Guest Brief editing
+  remains unavailable.
 
 Use [device pairing](docs/user/getting-started.md#connect-your-phone) to
 continue your own work on another device.

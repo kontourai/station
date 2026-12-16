@@ -15,6 +15,24 @@ phone. Each step links to the section that explains it in full.
 [Install Nightly](#install-nightly) on the computer that will run Station.
 Open the app or the single-use sign-in link the installer prints.
 
+If the desktop app shows **Welcome to Station**, choose where to work.
+
+- **Set up on this computer** downloads and verifies Station after you
+  confirm. You need an internet connection for this step. Save your work
+  and choose **Restart Station**, or choose **Later** and reopen the app
+  when you're ready. Your local Station runs while the app is open and
+  stops when you quit.
+- **Connect to a Station** uses an address, sign-in link or pairing code.
+- **Skip for now** leaves the app open without installing a local Station.
+  To return, choose **Set up on this computer** in the tray or under
+  **Settings → General**. If Settings opens on Overview, look under
+  **Your Stations**.
+
+This screen is available in desktop builds with the local setup preview.
+To change **Local setup preview on this device**, open setup from Settings
+or the tray. You can also choose **Manage Station → Stations you can open**
+from the Station menu and select **Set up on this computer**.
+
 ### 2. Connect an agent
 
 On Home, Station lists the coding engines it found on this computer. Choose
@@ -47,8 +65,9 @@ does, and what it leaves to you.
 ### 5. Ask an agent inside the Task
 
 In the Task room, write a message, choose **Ask an agent** and pick an agent.
-Its answer arrives in the same room with the Task brief attached, and the
-**Work chats** tab shows each agent conversation.
+Choose **Preview brief** to see the saved text the request will include.
+If it changes before you send, choose **Use updated brief** or **Leave out brief**.
+Then send. The answer appears in the room and **Work chats** lists the conversations.
 
 ### 6. Answer from your phone
 
@@ -145,7 +164,9 @@ Existing installations retain their choice and previously imported history.
 
 ## Inspect what a chat used
 
-Choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
+**More → Work** in Chats for a chat you can edit on this Station.
+Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
@@ -202,11 +223,11 @@ replies, continue chats, and review work. Start on your computer:
    HTTPS addresses to switch to. Under the QR code it says which phone app the
    code opens (**Opens Station** or **Opens Station Nightly**); **Change**
    picks the other one. A Nightly computer, and a browser on a Nightly
-   Station, start on Station Nightly. **Connect a device** on the Station page
-   (**Station menu → Manage Station → Devices with access**) opens the same
-   screen. Any of your own paired devices with full access can do this, not
-   only the computer. If your organization's policy allows only this computer
-   to connect, these are turned off and say so.
+   Station, start on Station Nightly. **Station menu → Manage Station →
+   Devices with access → Connect** opens the same screen.
+   Any of your own paired devices with full access can do this. If your
+   organization's policy allows only this computer to connect, these are
+   turned off and say so.
 3. On the phone, scan the QR code with the **Camera** app and tap the Station
    link it shows. The Station app opens and asks you to confirm. A new phone's
    welcome screen explains these steps first, then offers **Enter a pairing
@@ -401,7 +422,7 @@ the signed portable release rings used by the installer below.
 | --- | --- | --- |
 | Run from source | macOS, Linux | You want the current `main` branch and are comfortable with a Node.js checkout. Follow the [developer guide](https://github.com/kontourai/station/blob/main/docs/guides/development.md#local-runtime). |
 | Nightly server install | macOS, Linux, Windows (x64) | You want the newest signed `main` build as a local server you open in a browser. Use the one-line [Nightly install](#install-nightly). |
-| Nightly desktop build | macOS (Apple silicon), Windows (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
+| Nightly desktop build | macOS (Apple silicon), Windows (x64), Linux (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
 
 When a signed Stable portable release is available,
 [Install Or Upgrade](#install-or-upgrade) is the macOS/Linux installer path.
@@ -469,6 +490,13 @@ after a failed upload until the next build, can briefly find nothing):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-macos-aarch64.dmg`
 - Windows (x64):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-windows-x86_64-setup.exe`
+- Ubuntu or Debian (x64) uses the [DEB package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.deb).
+- Fedora and other RPM distributions (x64) use the [RPM package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.rpm).
+- For a portable Linux download (x64), get the [AppImage](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.AppImage).
+  Make it executable with `chmod +x station-nightly-linux-x86_64.AppImage` and run it.
+
+To update a DEB or RPM installation, install the newer package.
+The AppImage uses the signed in-app updater.
 
 The release also carries the same builds under versioned names
 (`station-<version>-…`), and versioned downloads of earlier builds; older
@@ -685,16 +713,21 @@ Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
 
-To move a chat you already have to a paired Station, choose **Agent** in
-**Run settings** and select that Station; the dialog becomes **Continue
-elsewhere**. Pick its engine and
-one of its Projects, then **Continue on <Station>**. A new chat opens there,
-and its Agent gets this chat's messages as context. The new chat shows messages
-from the handoff on; this chat keeps the earlier ones. Its first message is your
-draft or a short catch-up request. Files are not copied: the picker lists uncommitted changes and unpushed
-commits that stay on this machine, so commit and push first if you need them.
-The original chat stays here. If Station can't confirm the move, **Retry
-safely** reuses the same request and never creates a second chat. A Station
+To continue an existing chat on a paired Station, wait for its reply and
+any queued messages to finish. Choose **Agent** in **Run settings** and select
+the other Station. In **Continue elsewhere**, pick an engine and Project,
+then choose **Continue on <Station>**. If the chat changes during the check,
+review the latest reply and try again.
+
+The new chat starts with a text copy of recent messages. Its first request
+is your draft or a short catch-up request. The original chat, files and
+provider credentials stay here. The picker lists uncommitted changes and
+unpushed commits. Commit and push first if you need them on the other machine.
+With **Parallel worktree changes** enabled, you can also
+[share the last turn’s patch as context](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md#share-a-patch-with-a-paired-station).
+Review it for private data before including it. The other checkout stays unchanged.
+
+If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
 you added with a device sign-in can't take a chat: pair it as a Station from
 the Station menu first.
 
@@ -735,7 +768,47 @@ review, ready to land or merged pull requests. Task headers and the Project's
 Tasks section summarize their linked and kept pull requests. The
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
-pull request's number, URL or title.
+pull request's number, URL or title. Chats filters the loaded list. Use
+Search to include older local chats, or Search Project to limit results to one
+Project. When several pull requests are linked, the matching one appears first.
+
+On a personal Station, enable **Work map** in
+[Feature previews](settings.md#feature-previews). In a Project's Overview,
+open **Work map** and select a Task to see its subtasks. Choose **Open room**
+for the conversation or **Plan** for decisions and the brief. On narrow screens use
+**Back to list** to return to the same filters. A Task's Overview also offers
+the map with that Task selected.
+
+Choose **Graph** to trace the selected item. Follow a parent or subtask to
+refocus the graph, open a linked conversation, or select a PR to review it
+when the review pane is available. Tracker and knowledge links find related
+work. A private follow-up stays with its author when they open the shared room.
+
+In chat History, **Outline** jumps between nearby user turns. **Timing** shows
+the selected turn and its recorded tool calls on a common time scale. The
+offset below each duration is measured from the turn start. Select a call to
+seek its recorded result, or its start if the result is missing. Unknown
+durations include calls without a confirmed end. These are replay timestamps,
+so they can include delivery delays.
+
+- Choose **All work** and group by **Tracker item** to see references alongside
+  ready GitHub issues from the Project's configured board. **Start Task**
+  opens the active Task for that issue in this Project or creates one. If another
+  Project has the open Task, Station tells you and leaves you on the map.
+  If Station can’t copy the description and comments, it warns you and opens
+  the new Task. Follow the issue link there to read the original. Browsing
+  creates no Tasks.
+  A Jira or Linear URL is a reference only. Station does not sync those boards.
+- Choose **Pull requests** and group by repository or PR stack. The map uses
+  local observations. Refresh reads Station again. Open the PR for a current
+  review when status is unavailable or old.
+- Choose **Keep follow-up** on an eligible completed answer or **Add follow-up**
+  in the map. Review the next action before saving. The owner and resume text
+  are private notes. They neither assign work nor send a message.
+- In **Notifications**, open **Work map** for **Needs attention** across
+  Projects. Choose **Notifications** inside the map to opt into alerts or a
+  daily summary. Completed reminders remain in activity. Open the item under
+  **All work** to edit or reopen one.
 
 The Project conversation list shows its channels and Task rooms. If one of those
 lists is temporarily unavailable, retry that list from the Project page.
@@ -786,9 +859,12 @@ refused at **Start** with the message kept, so you can choose another.
 Project settings keeps workspace details and chat defaults together. Use
 **Save** to apply workspace, identity, model, new-chat, execution, Agent, and
 tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. Background refreshes preserve
-unsaved edits. Clearing the working directory removes the configured folder;
-a Project that requires worktree isolation still needs a valid Git directory.
+have their own actions, which apply immediately. With the
+[Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
+**Create agent** saves a separate Project Agent immediately and leaves your
+default Agent unchanged. Background refreshes preserve unsaved edits.
+Clearing the working directory removes the configured folder. A Project
+that requires worktree isolation still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
 back on its own so you can start the chat in a separate folder.
 
@@ -838,13 +914,19 @@ for the same Project.
 Setup from Home continues in the chat dock. When you choose **Connect**,
 **Set up**, **Edit agent**, or **Use a visual skill** on Home, your message,
 project, Agent and Model move into the chat dock's composer, which opens the
-setup page or the skills list; Home says your draft moved. If you then close
-that draft or cancel the setup return, the message comes back to Home as you
-left it in the dock. If Home's text box is empty, it goes straight back in.
-If you have typed something new meanwhile, Home keeps your new text and offers
-**Restore your earlier draft** (which swaps the two, so neither is lost) or
-**Discard it**. A draft waiting to come back survives reloading the page,
-but not closing the tab.
+setup page or the skills list; Home says your draft moved. Closing that draft
+or cancelling the setup return brings its edited message back without
+overwriting newer Home text. A waiting draft offers **Restore your earlier
+draft** (a swap, so neither message is lost) or **Discard it**. In personal
+Home, that return stays with the verified Station and access it came from,
+even if it arrives after you switch. Waiting drafts can survive a reload when
+tab storage is available and you return with the same access. They do not
+survive closing the tab, and blocked or failed storage can prevent reload
+recovery. If Station cannot verify your
+access, waiting drafts stay only in that Home view and may be lost when you
+leave or reload. Older drafts saved without their original context remain
+untouched but are not restored: signing in does not establish who wrote them,
+and there is no recovery control for them yet.
 **Enable** prepares an Agent in place on either surface.
 
 Context handed to a new chat, such as a prepared request from a plugin page,
@@ -877,7 +959,14 @@ once the chat has an answer. Project chats can offer **Turn into Task**.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back.
 
-In **Jump to a turn…**, choose **First new message** to return to the
+In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
+file or pull request to inspect it or keep it in a Task. Choose **Before
+handoff** for earlier outputs. Open a file under **Changed files** to see
+its turns. Select a tool outcome or a message count to find the related
+turn. With only part of the history open, **4+** means at least four
+and a dash means none are visible yet.
+
+In **Work** or **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
@@ -893,7 +982,10 @@ a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
 and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Setup** shows the chat's agent, model and account,
+sections on this device. **Project remote base** shows how many commits the
+checkout is ahead of and behind the repository's locally recorded `origin`
+default branch. The comparison is unavailable when Station cannot resolve that
+branch in the Project repository. **Setup** shows the chat's agent, model and account,
 and offers quick controls for reasoning and tool details. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
@@ -998,8 +1090,8 @@ with **Discover apps**. Each card shows once. Recent work shows this
 Station's saved conversations under **Earlier in Station**. Read-only
 conversations discovered from other tools appear under **From other apps**.
 
-On a new Station, Home is the whole first run: there is no wizard, setup card or
-tour. Under the message field it lists the coding engines Station found on the
+Once you connect to a new Station, you start on Home. Under the message
+field it lists the coding engines Station found on the
 computer it runs on, each with the one step it needs. An engine that is installed
 but signed out says so and has a **Sign in** button. For Claude Code and Codex it
 starts the engine's own sign-in on that computer: approve it in your browser (for
@@ -1012,11 +1104,15 @@ found but has not connected (for Claude Code or Codex it opens the Add page for
 that engine, which goes on to its sign-in). Claude Code and Codex also show the
 share of the week's allowance left, when your provider reports it. An engine whose sign-in
 Station cannot check says **Sign-in not checked** and is never shown as signed
-in. When every engine found is turned off and there is nothing to add, Home says to
-turn one on. Nothing found is changed until you choose its step.
+in. Station changes nothing until you choose a step.
 
-With nothing installed, Home asks for the one choice first, under **Pick what
-will do the work**: three cards, **Claude Code**, **Codex** and **Station's own
+If your provider can already run a chat and the engines listed are off or
+waiting to be added, Home says **Ready to chat**. Type a message and choose
+**Start**. You can add an engine later. If nothing can run and every engine
+listed is off, Home asks you to turn one on.
+
+With no engine installed and no way to start a chat, Home shows **Pick what
+will do the work** above three cards, **Claude Code**, **Codex** and **Station's own
 engine**, with none picked for you. **Start** waits, and says so beside it:
 "Choose an engine above to start". The message you type stays in the field.
 **Install Claude Code** and **Install Codex** open a dialog on Home (a sheet
@@ -1081,12 +1177,11 @@ in the sheet. **Use** on an engine whose sign-in Station cannot check starts
 with it instead, without a sign-in; a chat that fails says why. **Cancel** closes
 the sheet, stops the sign-in and leaves your message where it was.
 
-**Add a project** and **Connect something else** go on from there. **Change
-default** is a third link, shown only once Station has recorded a default for new
-chats and at least one Agent can be chosen. It opens the same "New chats start
-on" choice as Customize, right under the links; picking an Agent saves it, and
-if that Agent runs on one of the listed engines the **Default for new chats** tag moves
-to its row. A default with no listed row to carry the tag (Station's own
+Use **Add a project** or **Connect something else** to continue setup.
+Below these links, **Change default** appears once Station has saved a default
+and you have at least one Agent to choose from. It opens the same **New chats
+start on** picker as Customize. Choosing an Agent saves it and moves the
+**Default for new chats** tag to its engine’s row. A default with no listed row to carry the tag (Station's own
 assistant, for example) is named under the links instead as "New chats start on"
 and its name, with ", which can't start right now" when it cannot start. While the
 list is loading or could not be read, Home says nothing about the default.
@@ -1109,9 +1204,14 @@ is not set up is skipped for the next one that is, so a new chat never opens on
 an Agent that cannot start. An Agent you pick from the menu in this tab stays
 visible with its setup action.
 
-Escape, Back, or opening another chat closes the draft; collapsing the dock
-keeps it. On a phone the draft opens full screen; closing it, or starting the
-chat, returns the dock to its earlier size. Drop files anywhere on the draft to attach them. **New chat**
+On a computer, an empty chat pane opens straight to **New chat**. In a
+full-screen layout such as Coding, Escape keeps that starting draft in place.
+In the dock, Escape folds the empty dock back to its toolbar.
+
+If you opened a draft yourself, Escape or Back closes it. Opening another
+chat leaves the draft, and collapsing the dock keeps it. On a phone the
+draft opens full screen. Closing it restores the previous dock size.
+Starting the chat keeps it full screen. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
 the dock’s chat list.
 
@@ -1172,6 +1272,19 @@ conversations. Hover an agent icon to read its name. To browse
 chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
 
+With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
+Project first and explain what needs your attention. Choose **View questions**
+to load the open questions, then **Reply** or **Review choices** to go to that
+question in **Plan**. With **Task review** on, choose **View reviews** to
+open a specific thread or the Task's **Review** tab. Otherwise, **Review**
+opens the Task overview. Opening a request leaves it in **Needs you** until
+the Task reports a change.
+
+Choose **Snooze** to come back later. On a phone, swipe left for the same
+buttons. **Mark reviewed** hides the current failed pull request checks on
+this device. A new failure brings the Task back. Neither action changes the
+Task's status or history.
+
 Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,
 This evening, Tomorrow morning, Next week, each with the time it ends; **Wake
@@ -1190,8 +1303,8 @@ Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 one row selected, choose **Details** to see its metadata and actions. With
 the preview on, you can copy its ID from the tray. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
-**Actions for Chats**. With **Swipe actions preview** enabled in Settings → Advanced →
-Developer tools, swipe left to reveal labelled actions; the row follows your
+**Actions for Chats**. With **Chat workspace** enabled in Settings → Advanced →
+Feature previews, swipe left to reveal Snooze and Mark done. The row follows your
 finger and snaps open when released. Only one row's actions stay revealed.
 **Snooze** opens duration choices, and **Mark done** puts the conversation away.
 Swiping itself never runs an action. Mark done leaves running work and history intact.
@@ -1209,8 +1322,16 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-If this browser cannot save Snooze, the choice still holds for the current
-page session. Saved snoozes update other open tabs of this browser.
+To bring a chat back early, open **Recent work → Snoozed** on Home and
+choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
+inbox** on, the change follows your Station chat across devices. An approval,
+question, failure or stop also wakes the chat. If you lose connection, your
+choice takes effect here and syncs when you reconnect. A newer choice on
+Station wins.
+
+Tasks, third-party sessions and chats from another Station stay local.
+Other tabs of this browser share local snoozes. If the browser cannot save a
+choice, it still holds for this page session.
 
 **Discard draft** deletes an unstarted server Draft across devices. It first
 offers **Undo** for eight seconds and announces **Draft will be discarded**.
@@ -1309,12 +1430,22 @@ ordinary composer, assign files to the named roles when shown, and send
 explicitly to start. Stations that expose inventory without execution support
 show previews and refuse starts.
 
-Guided mode keeps the preparation or recorded stage above the conversation.
+Guided mode keeps preparation above the conversation. After starting, select
+the skill title to see its inputs, expected outputs, history and stage actions.
 Alongside chat places it beside the conversation on wide screens and above it
 on phones. Chat mode keeps the same conversation with a compact skill header.
 Questions, approvals, transcript, artifacts and Stop keep their ordinary
 conversation controls when switching modes. Declared outputs are expectations;
 actual results appear when the Agent produces them.
+
+With **Adaptive skill questions** enabled in Settings → Advanced → Feature
+previews, Guided and Alongside chat show eligible questions one at a time.
+On a phone, choose **Answer** to open the question. For a group, **Next**
+checks the current answer. **Back** lets you change it. **Review** shows
+the whole editable group. Only **Send** sends the answers. A single question
+needs no review step. Switch to Chat for the full form without losing your
+draft. Private questions and tool requests keep their usual controls.
+If the Agent asks in plain text, reply in chat.
 
 The prepared selection, scalar inputs and inert composer file-role choices
 persist with the selected Station's scoped chat draft. Reload restores a bounded
@@ -1659,6 +1790,48 @@ is created until acceptance.
 
 To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 
+### Bring an issue into your backlog
+
+On a personal Station, enable **GitHub issue import** in **Settings → Advanced →
+Feature previews**. Open a local **Project → Tasks → Import issue**. The
+Station operator can browse open issues from the Project’s GitHub origin
+using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.
+
+Search by words, issue number, or a plain GitHub issue URL. Try `label:P1` or
+**Assigned to me**. **Save search** keeps the query on this device for this
+Project and account. Choose a result to review its description.
+
+- **Add to backlog** creates a Task with the issue link, description excerpt
+  and recent comments. It starts no agent. **Open Task** returns to work
+  already linked to that issue.
+- **Discuss in chat** opens an editable draft. Keep the opening line to
+  remember the issue in this chat. When you send the draft, the agent
+  checks the issue and Project, recommends a next step and explains why.
+  It can ask a question, check for duplicates, suggest a first slice or
+  recommend dropping the idea. Supply the details if it cannot read the link.
+- **Customize how the agent helps** lets you change those instructions,
+  remove them or add your own. You can reuse short, text-only saved prompts.
+  **Save for this Project** keeps your choices for this account on this device.
+  To undo them, choose **Restore defaults** and save again.
+- Review the goal, checklist and first step. If the proposal omits the
+  original issue or names a different one, choose whether to link the original
+  or create without a link. Ask for a correction if the brief itself is wrong.
+  Only **Create Task** accepts a proposal. One open Task can use the issue
+  as its primary source.
+- To keep a second link, choose **Attach as a reference to an existing Task**.
+  This leaves the Task’s primary issue unchanged.
+
+For another tracker, paste a plain HTTPS link without a query or fragment.
+You can attach it or prepare a draft. Add the issue details yourself.
+Station does not fetch or sync Linear or Jira through this preview.
+
+Import leaves GitHub unchanged. The separate **Task tracker follow-ups**
+preview can bring new comments and check results into the Task brief.
+For multiple proposed Tasks, the [Project coordinator](settings.md#coordinator-in-general)
+can also review a list of work with you in `#general`.
+
+### Work with a linked Task
+
 On a Project's Tasks board, a GitHub issue offers **Start Task**. It copies the
 issue's description and latest comments into a new Task and links back to the
 issue; if the issue already has an open Task, Station opens that Task instead.
@@ -1676,8 +1849,8 @@ returns you to the latest. **Load earlier messages** appears above the visible
 history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
-with **Retry** and **Open run**. The Brief is shared with agent requests unless
-you turn off **Brief attached**. Saved answers appear in Results, with their
+with **Retry** and **Open run**. The latest saved brief is included by default.
+Clear **Include brief** to leave it out of a new request. Saved answers appear in Results, with their
 source and evidence available through **Answer details**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
@@ -1685,15 +1858,16 @@ Existing guided starter links keep their focused title entry and dispatch receip
 shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
-When a Session reports a plan (ACP engines do), its row in the inbox and on
-Home, and the Tasks board card and Project task row of a Task it runs, show
-**Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
-Session's latest turn, refreshed every few seconds while the Session is
-running or needs you, or while the Task is in progress or blocked.
+When an Agent reports a plan, a full-size local Session row on Home shows
+**Agent plan 3/5** and a thin bar. A running Task also shows progress on its
+board card and Project task row. Home refreshes the plan every few seconds
+while the Session is running or needs you. **Earlier turn** means the latest
+available plan predates the current turn.
+
 **Canceled** or **Failed** follows the count when a turn ends with steps open.
-**Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
-turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
-Station, or on done and canceled Tasks. The count is agent-reported: it never
+**Needs you** appears when the Session is waiting for input or approval.
+Home skips Drafts, one-line **Earlier** rows and rows from another Station.
+Without a plan there is no bar. The count comes from the Agent and never
 marks a Task done or satisfies a gate.
 
 Task status alone does not establish that work passed a gate. Read the run and
@@ -1915,8 +2089,8 @@ folder. Use **Retry worktree sizes** to recheck an unknown or unmeasured folder.
 A running turn pauses measurement, and the open list checks again after the
 turn ends.
 From the list you can open a chat or discard its worktree. Other linked
-checkouts leave out Project
-folders and checkouts where chats run directly. For paths with
+checkouts leave out Project folders, checkouts where chats run directly,
+and checkouts assigned to Tasks that have yet to start. For paths with
 [safe command characters](https://github.com/kontourai/station/blob/main/docs/reference/api.md#kept-project-worktrees), the
 personal Station's owner can copy a Git command to run on the Station computer.
 
@@ -2228,14 +2402,25 @@ permission has recorded request evidence, its row offers **Approve once** and
 **Deny**; **Details** shows the full request first. Both answer that exact
 request version, once. A review request with recorded evidence offers
 **Inspect request** instead, where **Request identity** shows its exact record.
+
+With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
+Notifications opens on **Needs attention**. Select a row to review it beside
+the list. On a phone, use **Back to list** to return. **All** includes your
+mentions and activity. Choose **Group by Project** to keep related rows
+together. Opening a mention in its room marks it read.
+
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
 while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it. A failed run represents its related
-failure notification, so Mark done on the page clears both.
+during that window also cancels it.
 
-In the bell panel, tap a notification to open its destination. **Mark done**
-is visible on failed sessions, and in **⋯** on approvals. The panel stays open: the
+If a chat fails again in a new Session, its row shows the latest cause and
+how many times the chat failed. For a usage or rate limit, it shows the reset
+time when the provider reports one. **Mark done** clears the related failure
+notifications together.
+
+In the bell panel, tap a notification to open its destination. Find **Mark done**
+in **⋯** on failed sessions and approvals. The panel stays open. The
 row collapses in place to "Marked done" with an **Undo** button, and the same
 notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
 **⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available

@@ -100,9 +100,10 @@ jobs:
       - name: Resolve fast-checks shard slice
         run: '${FAST_CHECKS_SLICE_RUN}'
       - name: Run fast-checks shard
+        id: run-shard
         run: '${FAST_CHECKS_SHARD_RUN}'
       - name: Upload fast-checks shard receipt
-        if: always()
+        if: always() && steps.run-shard.outcome != 'skipped'
         uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
@@ -126,11 +127,19 @@ jobs:
     steps:
       - name: Download and verify pinned actionlint
         run: echo fixture
+  ui-bundle-delta:
+    outputs:
+      regression: \${{ steps.delta.outputs.regression }}
+    steps:
+      - id: delta
+        run: node scripts/ui-bundle-delta-report.mjs
   fast-checks:
-    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics]
+    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]
     if: ${REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION}
     steps:
       - name: Require every fast-checks part job to succeed
+        env:
+          NEEDS: \${{ toJSON(needs) }}
         run: ${block(FAST_CHECKS_PART_RESULTS_RUN, 10)}
       - name: Verify fast-checks shard receipts
         id: verify
@@ -393,7 +402,7 @@ describe('primary CI workflow governance', () => {
     expect(classify?.['runs-on']).toBe('ubuntu-22.04');
     expect(fastChecks?.if).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub expression syntax is literal workflow data.
-      "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}",
+      "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}",
     );
     expect(fastChecks?.['runs-on']).toBe('ubuntu-24.04');
     // The fence is the gate's constant, not a second literal (#2577: this pin
@@ -803,9 +812,15 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'an aggregator that does not wait for the shards',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics]',
-      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]',
+      'needs: [classify, pr-admission, fast-checks-plan, fast-checks-statics, ui-bundle-delta]',
       'Required fast-checks must not depend on optional or manual completion jobs.',
+    ],
+    [
+      'a disconnected first-paint signal',
+      'steps.delta.outputs.regression',
+      'steps.delta.outputs.unrelated',
+      'Required fast-checks must fail unless every part job succeeded and every shard receipt verifies.',
     ],
     [
       'a part-result check that accepts any result',
@@ -899,7 +914,7 @@ describe('the required fast-checks aggregator cannot pass over a missing part (#
     ],
     [
       'a receipt uploaded only on success',
-      '        if: always()\n        uses: actions/upload-artifact@v7',
+      "        if: always() && steps.run-shard.outcome != 'skipped'\n        uses: actions/upload-artifact@v7",
       '        uses: actions/upload-artifact@v7',
       'fast-checks-shard must run its slice unconditionally and always upload its receipt.',
     ],

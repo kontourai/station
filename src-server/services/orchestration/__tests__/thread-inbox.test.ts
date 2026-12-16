@@ -68,6 +68,7 @@ import { ACTIVE_TURN_FOLD_METHODS } from '../session-lifecycle-service.js';
 import { evaluateSessionWait } from '../session-turn-wait.js';
 import { TURN_DEDUP_MAX_ENTRIES } from '../station-turn-dedup-bindings.js';
 import {
+  createSqliteThreadInboxStore,
   inboxTurnDispatchOrigin,
   ThreadInboxDelivery,
   type ThreadInboxDeliveryPorts,
@@ -510,14 +511,80 @@ describe('thread inbox (#3568)', () => {
     ).toBe(false);
   });
 
+  test('a competing edit after the idle check begins needs a fresh placement decision', async () => {
+    const file = path();
+    let edit: (() => void) | undefined;
+    const world = boot(file, {
+      retryDelaysMs: [],
+      coordinatorBusy: () => {
+        edit?.();
+        return false;
+      },
+    });
+    await startSession(world);
+    await world.inbox.idle();
+    const store = world.store.threadInboxStore();
+    const created = store.submit({
+      conversationId: THREAD,
+      clientTurnId: 'editing',
+      payload,
+      now: 1,
+    });
+    if (created.kind !== 'accepted')
+      throw new Error('Expected a queued request.');
+    const second = new DatabaseSync(file);
+    try {
+      const other = createSqliteThreadInboxStore(second);
+      const revised = { ...payload, message: 'Revised while waiting' };
+      const observed: string[] = [];
+      world.store.observeCommits({
+        inboxChanged: () => observed.push(other.list(THREAD)[0]!.state),
+      });
+      edit = () => {
+        edit = undefined;
+        other.edit(created.entry, revised, created.entry.updatedAt);
+      };
+      world.inbox.nudge(THREAD);
+      await world.inbox.idle();
+      expect(store.read(THREAD, 'editing')).toMatchObject({
+        state: 'queued',
+        digest: created.entry.digest,
+        updatedAt: created.entry.updatedAt,
+        payload: JSON.stringify(revised),
+      });
+      expect(
+        store.refuseQueued(created.entry, { reasonCode: 'old' }, 2),
+      ).toEqual({ kind: 'stale' });
+      expect(observed).toEqual([]);
+      expect(sends).toEqual([]);
+      world.inbox.nudge(THREAD);
+      await world.inbox.idle();
+      expect(observed).toEqual(['placing', 'placed']);
+      expect(sends).toEqual([revised.message]);
+    } finally {
+      second.close();
+    }
+  });
+
   test('moves adjacent queued messages and rejects a stale repeat', async () => {
     const world = boot(path());
     await runningFirstTurn(world);
     queueFollowUp(world, 'first');
     queueFollowUp(world, 'second');
+    const store = world.store.threadInboxStore();
+    const beforeMove = store.list(THREAD);
+    expect(beforeMove.map((row) => row.key)).toEqual(['first', 'second']);
     expect(world.inbox.moveQueued(THREAD, 'second', 'first', 'up', OWNER)).toBe(
       true,
     );
+    for (const row of beforeMove) {
+      expect(store.claimExpected(row, THREAD, Date.now())).toEqual({
+        kind: 'stale',
+      });
+      expect(
+        store.refuseQueued(row, { reasonCode: 'old' }, Date.now()),
+      ).toEqual({ kind: 'stale' });
+    }
     expect(world.inbox.moveQueued(THREAD, 'second', 'first', 'up', OWNER)).toBe(
       false,
     );
@@ -1558,23 +1625,86 @@ describe('thread inbox (#3568)', () => {
     },
   );
 
-  test('cancelling steer S during fidelity resolution cannot steer following F', async () => {
-    let resolveFidelity!: (value: 'native') => void;
-    const fidelity = new Promise<'native'>((resolve) => {
-      resolveFidelity = resolve;
+  test.each(['native', 'none'] as const)(
+    'cancelling a steer during %s fidelity resolution never claims its successor',
+    async (result) => {
+      let resolveFidelity!: (value: typeof result) => void;
+      const fidelity = new Promise<typeof result>((resolve) => {
+        resolveFidelity = resolve;
+      });
+      const steer = vi.fn(async () => ({
+        outcome: 'steered',
+        turnId: 'turn-1',
+      }));
+      let observed!: () => void;
+      const reading = new Promise<void>((resolve) => {
+        observed = resolve;
+      });
+      const world = boot(path(), {
+        steerFidelity: () => {
+          observed();
+          return fidelity;
+        },
+        inspectSteer: () => undefined,
+        steer,
+      });
+      await runningFirstTurn(world);
+      world.inbox.submitSteer({
+        conversationId: THREAD,
+        clientTurnId: 'S',
+        payload,
+        expectedHead: world.inbox.currentHead(THREAD),
+      });
+      await reading;
+      world.inbox.cancel(THREAD, 'S', OWNER);
+      queueFollowUp(world, 'F');
+      const changes = vi.fn();
+      world.store.observeCommits({ inboxChanged: changes });
+      resolveFidelity(result);
+      await world.inbox.idle();
+      expect(changes).not.toHaveBeenCalled();
+      expect(steer).not.toHaveBeenCalled();
+      expect(world.inbox.list(THREAD)).toContainEqual(
+        expect.objectContaining({
+          clientTurnId: 'F',
+          state: 'queued',
+          kind: 'follow-up',
+        }),
+      );
+    },
+  );
+
+  test('an unsupported steer goes directly from queued to refused', async () => {
+    const world = boot(path(), { steerFidelity: () => 'none' });
+    await runningFirstTurn(world);
+    const observed: string[] = [];
+    const store = world.store.threadInboxStore();
+    world.store.observeCommits({
+      inboxChanged: () => observed.push(store.list(THREAD)[0]!.state),
     });
-    const steer = vi.fn(async () => ({ outcome: 'steered', turnId: 'turn-1' }));
-    let observed!: () => void;
-    const reading = new Promise<void>((resolve) => {
-      observed = resolve;
+    world.inbox.submitSteer({
+      conversationId: THREAD,
+      clientTurnId: 'unsupported',
+      payload,
+      expectedHead: world.inbox.currentHead(THREAD),
+    });
+    await world.inbox.idle();
+    expect(observed).toEqual(['queued', 'refused']);
+    expect(store.read(THREAD, 'unsupported')?.placement).toBeNull();
+    expect(world.inbox.list(THREAD)).toMatchObject([
+      { state: 'refused', reasonCode: 'unsupported-engine' },
+    ]);
+  });
+
+  test('a post-tool steer withdrawn during the capability check leaves the next request untouched', async () => {
+    const check = vi.fn(() => {
+      world.store.threadInboxStore().cancel(THREAD, 'S', Date.now());
+      return true;
     });
     const world = boot(path(), {
-      steerFidelity: () => {
-        observed();
-        return fidelity;
-      },
-      inspectSteer: () => undefined,
-      steer,
+      postToolMaySteer: check,
+      steerFidelity: () => 'emulated',
+      retryDelaysMs: [],
     });
     await runningFirstTurn(world);
     world.inbox.submitSteer({
@@ -1583,19 +1713,20 @@ describe('thread inbox (#3568)', () => {
       payload,
       expectedHead: world.inbox.currentHead(THREAD),
     });
-    await reading;
-    world.inbox.cancel(THREAD, 'S', OWNER);
     queueFollowUp(world, 'F');
-    resolveFidelity('native');
     await world.inbox.idle();
-    expect(steer).not.toHaveBeenCalled();
-    expect(world.inbox.list(THREAD)).toContainEqual(
-      expect.objectContaining({
-        clientTurnId: 'F',
-        state: 'queued',
-        kind: 'follow-up',
-      }),
-    );
+    const store = world.store.threadInboxStore();
+    const before = store.read(THREAD, 'F');
+    expect(before?.state).toBe('queued');
+    const changes = vi.fn();
+    world.store.observeCommits({ inboxChanged: changes });
+    const capture = vi.fn();
+    deliverPostToolInbox(THREAD, 'turn-1', capture);
+    expect(check).toHaveBeenCalledOnce();
+    expect(capture).not.toHaveBeenCalled();
+    expect(changes).toHaveBeenCalledOnce();
+    expect(store.read(THREAD, 'S')?.state).toBe('cancelled');
+    expect(store.read(THREAD, 'F')).toEqual(before);
   });
 
   test.each([
@@ -1780,8 +1911,8 @@ describe('thread inbox (#3568)', () => {
       };
       world = boot(file, ports, (store) => ({
         ...store,
-        claimNext: (...args) => {
-          if (point === 'after-claim') store.claimNext(...args);
+        claimExpected: (...args) => {
+          if (point === 'after-claim') store.claimExpected(...args);
           throw new Error('power lost at handoff claim');
         },
       }));

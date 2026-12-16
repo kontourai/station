@@ -7,6 +7,7 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { useAccountPreview } from '../../../hooks/useAccountPreview';
 import { useDeveloperFeatures } from '../../../hooks/useDeveloperFeatures';
 import { useInboxRowActionsPreview } from '../../../hooks/useInboxRowActionsPreview';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
@@ -14,6 +15,7 @@ import { DeveloperFeatures } from '../DeveloperFeatures';
 
 const previewKeys = [
   'experimentalFlowEnabled',
+  'experimentalAccountEnabled',
   'experimentalReadinessEnabled',
   'experimentalTrustEnabled',
   'experimentalSheetGesturesEnabled',
@@ -29,10 +31,11 @@ afterEach(() => {
 
 function PreviewStatus() {
   const features = useDeveloperFeatures();
+  const account = useAccountPreview();
   const inboxRowActions = useInboxRowActionsPreview();
   return (
     <output>
-      {Object.entries({ ...features, inboxRowActions })
+      {Object.entries({ ...features, inboxRowActions, account })
         .filter(([, enabled]) => enabled)
         .map(([name]) => name)
         .join(',') || 'none'}
@@ -80,6 +83,14 @@ test('Developer tools reveals off-by-default independent opt-ins; disabling it w
   fireEvent.click(inboxRowActions);
   expect(screen.getByRole('status').textContent).toBe(
     'flow,readiness,trust,sheetGestures,inboxRowActions',
+  );
+  const account = screen.getByRole('switch', {
+    name: 'Account and usage preview',
+  });
+  expect(account.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(account);
+  expect(screen.getByRole('status').textContent).toContain(
+    'inboxRowActions,account',
   );
   act(() => deviceSettingsStore.set('developerToolsEnabled', false));
   expect(screen.queryByRole('switch')).toBeNull();

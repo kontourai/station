@@ -766,8 +766,7 @@ test('file drops follow the pane’s attachment owner: none without an active ch
 
   navigationStore.navigate('/', { chat: 'chat-a' });
   renderPane('pulse');
-  await act(async () => {});
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(dragFileOverPane(), 'the active chat’s pane refused a file').toBe(
     true,
   );
@@ -809,7 +808,7 @@ test('the docked start composer defaults to the bound Project, never the foreign
   openForeignChatInPulseBoundDock();
   await act(async () => {});
   expect(screen.queryByRole('button', { name: /^New chats:/ })).toBeNull();
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   // The Chats list mounts lazily; wait for it rather than racing it.
   await screen.findByRole('complementary', { name: 'Chats' });
   clickDockedNewChat();
@@ -880,7 +879,7 @@ test('a changed future Project binding preserves the active chat and supplies th
   expect(updateChat).toHaveBeenCalledTimes(writesBefore);
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
   expect(pickerProps).toHaveLength(0);
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(createChatSession).not.toHaveBeenCalled();
   clickDockedNewChat();
   await screen.findByRole('region', { name: 'New chat picker' });
@@ -968,8 +967,7 @@ test('the open pane records the chat on screen as viewed (#4266)', async () => {
   openChatA();
   navigationStore.navigate('/', { chat: 'chat-a' });
   renderPane('pulse');
-  await act(async () => {});
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: true });
 });
 
@@ -982,6 +980,17 @@ test('a phone opens its dock at the inbox without adding a modal layer', async (
   expect(inbox.closest('.chat-dock__workspace')).not.toBeNull();
   expect(screen.queryByRole('dialog', { name: 'Chats and tasks' })).toBeNull();
   expect(screen.getByRole('button', { name: /^Pulse chat\b/ })).toBeTruthy();
+});
+
+test('Escape in Chats never reveals a blank phone reader without a conversation', async () => {
+  dockProbe.mobile = true;
+  navigationStore.navigate('/', { dock: 'open' });
+  renderDockedPane();
+  const inbox = await screen.findByRole('region', { name: 'Chats' });
+  fireEvent.keyDown(inbox, { key: 'Escape' });
+  expect(screen.getByRole('region', { name: 'Chats' })).toBeTruthy();
+  expect(within(inbox).getByRole('button', { name: 'New chat' })).toBeTruthy();
+  expect(createChatSession).not.toHaveBeenCalled();
 });
 
 test.each(['header', 'browser'] as const)(
@@ -1109,7 +1118,7 @@ test('closing a linked phone reader after a fragment does not replay the opening
     await flushHistory();
     expect(window.location.href).toBe(`${linkedUrl}#anything`);
     const mac = /mac/i.test(navigator.platform);
-    fireEvent.keyDown(document.body, { key: 'x', metaKey: mac, ctrlKey: !mac });
+    fireEvent.keyDown(document.body, { key: 'w', metaKey: mac, ctrlKey: !mac });
     await waitFor(() =>
       expect(
         new URLSearchParams(window.location.search).get('surface'),
@@ -1254,7 +1263,7 @@ test('a route-selected Agent does not hide other Agents’ chats from the dock (
   await act(async () => {});
 
   // `chat-a` belongs to `assistant`; the dock still shows it as the active chat.
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   expect(
     document.querySelector('.chat-dock__active-identity-agent')?.textContent,
   ).toBe('Assistant');
@@ -1836,8 +1845,7 @@ test('New chat opens as a draft in the dock body, expanding a collapsed dock; fo
   dockProbe.sessions = [chatSession('chat-a')];
   navigationStore.navigate('/', { chat: 'chat-a' });
   renderDockedPane();
-  await act(async () => {});
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
+  await screen.findByTestId('active-chat-body');
   // Collapse it. The region model owns visibility; navigation mirrors it.
   act(() => regionModel!.setRegion('bottom', { visible: false }));
   expect(regionModel!.regions.bottom.visible).toBe(false);
@@ -2030,10 +2038,8 @@ test('a cold ?chat= hydrating under an open draft does not dismiss it', async ()
   // Re-render the dock so it reads the hydrated tab list.
   act(() => regionModel!.setRegion('bottom', { maximized: true }));
   act(() => navigationStore.updateParams({ probe: '1' }));
-  await act(async () => {});
-  await act(async () => {});
   // It did hydrate: the chat is mounted under the draft.
-  expect(screen.queryByTestId('active-chat-body')).not.toBeNull();
+  await screen.findByTestId('active-chat-body');
 
   expect(onClosed).not.toHaveBeenCalled();
   expect(screen.getByRole('region', { name: 'New chat picker' })).toBeTruthy();
@@ -2905,8 +2911,8 @@ test('a phone draft left for another chat keeps the dock open on that chat', asy
   );
   await act(async () => {});
   expect(regionModel!.regions.bottom.visible).toBe(true);
-  expect(screen.getByTestId('active-chat-body')).toBeTruthy();
-  expect(screen.getByTestId('active-chat-body').closest('[hidden]')).toBeNull();
+  const body = await screen.findByTestId('active-chat-body');
+  expect(body.closest('[hidden]')).toBeNull();
 });
 
 // Start navigates to its new chat while the draft still holds its Back entry;
@@ -2993,10 +2999,7 @@ test('an open dock with no chat shows its New chat draft and starts nothing unti
   renderDockedPane();
   await act(async () => {});
   await screen.findByRole('region', { name: 'New chat picker' });
-  // The pane under the draft is hidden, not an empty card on screen.
-  expect(
-    screen.queryByText('No chat open')?.closest('[hidden]') ?? null,
-  ).not.toBeNull();
+  expect(screen.queryByText('No chat open')).toBeNull();
   expect(createChatSession).not.toHaveBeenCalled();
 
   act(() => {
@@ -3029,24 +3032,38 @@ test('dismissing the dock’s own draft folds the dock to its toolbar and it sta
   expect(createChatSession).not.toHaveBeenCalled();
 });
 
-test('a phone and a full-screen pane keep their own no-chat state', async () => {
+test('a phone keeps its Chats list and a hidden layout does not open a draft', async () => {
   dockProbe.mobile = true;
   navigationStore.navigate('/', { dock: 'open' });
   renderDockedPane();
   await act(async () => {});
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
   cleanup();
-
   dockProbe.mobile = false;
-  renderInProviders(
-    <ChatWorkspacePane
-      placement="fullscreen"
-      projectSlug="pulse"
-      layoutSlug="coding"
-    />,
-  );
+  renderPane('pulse', false);
   await act(async () => {});
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
+});
+
+test('an idle Coding pane opens its Project draft and never folds the ambient dock', async () => {
+  navigationStore.navigate('/', { dock: 'open' });
+  renderPane('pulse');
+  await screen.findByRole('region', { name: 'New chat picker' });
+  expect(pickerProps.at(-1)!.activeProjectSlug).toBe('pulse');
+  expect(pickerProps.at(-1)!.historyActive).toBe(true);
+  expect(pickerProps.at(-1)!.holdBackEntry).toBe(false);
+  expect(screen.queryByText('No chat open')).toBeNull();
+  act(() => pickerProps.at(-1)!.onClose());
+  expect(navigationStore.getSnapshot().isDockOpen).toBe(true);
+  expect(screen.getByRole('region', { name: 'New chat picker' })).toBeTruthy();
+  expect(createChatSession).not.toHaveBeenCalled();
+});
+
+test('the same draft owns setup when the catalog is empty', async () => {
+  dockProbe.agents = [];
+  renderPane('pulse');
+  await screen.findByRole('region', { name: 'New chat picker' });
+  expect(createChatSession).not.toHaveBeenCalled();
 });
 
 test('a Project-requested draft over the dock’s own draft dismisses as a requested one', async () => {

@@ -1,14 +1,19 @@
+import { hash } from 'node:crypto';
 import { isAuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import { CHAT_ATTACHMENT_MAX_BYTES } from '@kontourai/station-contracts/chat-attachment';
 import {
   CLIENT_PROTOCOL_HEADER,
+  PUBLIC_STATION_HANDSHAKE_PATH,
+  parsePublicStationHandshake,
   STATION_COMPAT_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
 import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
+import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
+  CONVERSATION_CHECKPOINT_MISSING_CODE,
   CONVERSATION_IMPORT_DELETED_CODE,
   type ConversationImportRequestV1,
   PAIRED_STATION_REQUIRED_CODE,
@@ -26,6 +31,7 @@ import type { ConversationMessage } from '@kontourai/station-shared/conversation
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
+import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   boundCarriedMessages,
@@ -33,17 +39,47 @@ import {
   peerConversationHandoffRequestSchema,
 } from '../../services/peers/peer-conversation-handoff.js';
 import type { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
+import {
+  checkpointDigest,
+  portablePatch,
+} from '../../services/peers/peer-handoff-checkpoint.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import {
   fetchRemoteStationBytes,
   RELAYED_RESPONSE_HEADER,
   type RemoteStationForwarder,
+  type RemoteStationTarget,
   streamRemoteStation,
 } from '../../services/remote-stations/remote-station-forwarder.js';
 import {
   classifyPeerChatOperation,
   transformPeerChatBody,
 } from './peer-chat-policy.js';
+
+// Verify the public handshake before presenting a peer credential on any chat path.
+async function readPeerHandshake(
+  target: RemoteStationTarget,
+  signal: AbortSignal,
+  current: () => boolean,
+) {
+  const response = await fetchRemoteStationBytes(
+    `${target.apiBase}${PUBLIC_STATION_HANDSHAKE_PATH}`,
+    { signal },
+    target.requestOptions.timeoutMs,
+    current,
+    64 * 1024,
+  );
+  const identity = response.ok
+    ? parsePublicStationHandshake(await response.json().catch(() => null))
+    : undefined;
+  return {
+    status: response.status,
+    identity:
+      identity?.environmentId === target.environmentId && current()
+        ? identity
+        : undefined,
+  };
+}
 
 export function createPeerChatRoutes(deps: {
   peers: Pick<PeerCredentialStore, 'get'>;
@@ -54,15 +90,33 @@ export function createPeerChatRoutes(deps: {
   previewGeneration?: () => number;
   /** Continuing a conversation on a paired Station; absent, the route is not served. */
   handoff?: {
+    patchPreview?: FeaturePreviewSelector;
+    readPatch?: (
+      c: Context,
+      turn: { threadId: string; turnId: string },
+    ) => Promise<
+      | {
+          patch: string;
+          revision: string;
+          current: () => boolean;
+        }
+      | undefined
+    >;
     /** The history the caller may read, as `readConversationCarriedHistory` reads it. */
     readSource: (
       c: Context,
       conversationId: string,
     ) => Promise<
       | {
+          completedTurn?: {
+            threadId: string;
+            turnId: string;
+            checkpoint: readonly { sessionId: string; sequence: number }[];
+          };
           agentSlug: string;
           title: string;
           messages: readonly ConversationMessage[];
+          isCurrent: () => boolean;
         }
       | undefined
     >;
@@ -116,6 +170,20 @@ export function createPeerChatRoutes(deps: {
     if (!parsed.success)
       return c.json({ success: false, error: 'Invalid handoff request' }, 400);
     const body = parsed.data;
+    if (
+      ('reviewKey' in body || body.checkpointDigest) &&
+      handoff.patchPreview?.select({
+        enabled: () => true,
+        disabled: () => false,
+      }) !== true
+    )
+      return c.json(
+        new FeaturePreviewDisabledError(
+          'parallel-worktree',
+          'Parallel worktree changes',
+        ).refusal,
+        404,
+      );
     const id = c.req.param('environmentId')!;
     const peer = deps.peers.get(id);
     if (!peer)
@@ -139,6 +207,15 @@ export function createPeerChatRoutes(deps: {
     };
     // Reading this Station's own chat fails here, definitely and before any
     // contact with the paired Station: never as "could not reach" it.
+    const busy = () =>
+      c.json(
+        {
+          success: false,
+          code: CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
+          error: 'Wait for this chat to finish, then retry.',
+        },
+        409,
+      );
     let source: Awaited<ReturnType<typeof handoff.readSource>>;
     try {
       source = await handoff.readSource(c, body.conversationId);
@@ -147,6 +224,7 @@ export function createPeerChatRoutes(deps: {
         error && typeof error === 'object' && 'code' in error
           ? (error as { code?: unknown }).code
           : undefined;
+      if (code === CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE) return busy();
       return c.json(
         {
           success: false,
@@ -178,6 +256,64 @@ export function createPeerChatRoutes(deps: {
           },
           409,
         );
+      const review = 'reviewKey' in body;
+      const expected = review ? undefined : body.checkpointDigest;
+      const transfer: ConversationImportRequestV1 = {
+        version: 1,
+        idempotencyKey: review ? body.reviewKey : body.idempotencyKey,
+        source: {
+          conversationId: body.conversationId,
+          title: source.title.slice(0, 500),
+          agent: source.agentSlug,
+        },
+        ...(body.projectSlug ? { projectSlug: body.projectSlug } : {}),
+        ...carried,
+      };
+      let patchCurrent: (() => boolean) | undefined;
+      if (review || expected) {
+        const turn = source.completedTurn;
+        const observed =
+          turn &&
+          (await handoff
+            .readPatch?.(c, {
+              threadId: turn.threadId,
+              turnId: turn.turnId,
+            })
+            .catch(() => undefined));
+        if (observed && portablePatch(observed.patch)) {
+          const { patch } = observed;
+          const revision = hash(
+            'sha256',
+            JSON.stringify([
+              id,
+              peer.apiBase,
+              peer.updatedAt,
+              turn,
+              observed.revision,
+            ]),
+          );
+          const digest = checkpointDigest(transfer, revision, patch);
+          if (!current() || !observed.current() || !source.isCurrent())
+            return busy();
+          if (review) {
+            c.header('Cache-Control', 'private, no-store');
+            return c.json({ success: true, data: { digest, patch } });
+          }
+          if (digest === expected) {
+            transfer.checkpoint = { digest, revision, patch };
+            patchCurrent = observed.current;
+          }
+        }
+        if (review)
+          return c.json(
+            {
+              success: false,
+              error: 'No shareable patch for the last completed turn.',
+            },
+            409,
+          );
+      }
+
       const target = await deps.remote.resolve(id);
       if (
         target.kind !== 'peer' ||
@@ -191,22 +327,12 @@ export function createPeerChatRoutes(deps: {
           { success: false, error: 'Reconnect to the paired Station.' },
           409,
         );
-      const handshake = await fetchRemoteStationBytes(
-        `${target.apiBase}/.well-known/station/v1`,
-        { headers: target.requestOptions.headers, signal: request.signal },
-        target.requestOptions.timeoutMs,
+      const { identity } = await readPeerHandshake(
+        target,
+        request.signal,
         current,
-        64 * 1024,
       );
-      const identity: unknown = await handshake.json().catch(() => null);
-      if (
-        !handshake.ok ||
-        !identity ||
-        typeof identity !== 'object' ||
-        !('environmentId' in identity) ||
-        identity.environmentId !== id ||
-        !current()
-      )
+      if (!identity)
         return c.json(
           {
             success: false,
@@ -215,13 +341,18 @@ export function createPeerChatRoutes(deps: {
           },
           409,
         );
-      const flags =
-        'capabilities' in identity &&
-        identity.capabilities &&
-        typeof identity.capabilities === 'object'
-          ? (identity.capabilities as Record<string, unknown>)
-          : {};
-      if (flags.conversationStationHandoff !== true)
+      if (
+        identity.compatibility.minClientProtocol >
+        STATION_COMPAT_PROTOCOL_VERSION
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Update this Station to continue chats there.',
+          },
+          409,
+        );
+      if (identity.capabilities?.conversationStationHandoff !== true)
         return c.json(
           {
             success: false,
@@ -229,17 +360,33 @@ export function createPeerChatRoutes(deps: {
           },
           409,
         );
-      const encoded = encodeImportRequest({
-        version: 1,
-        idempotencyKey: body.idempotencyKey,
-        source: {
-          conversationId: body.conversationId,
-          title: source.title.slice(0, 500),
-          agent: source.agentSlug,
-        },
-        ...(body.projectSlug ? { projectSlug: body.projectSlug } : {}),
-        ...carried,
-      } satisfies ConversationImportRequestV1);
+      if (
+        expected &&
+        identity.capabilities.conversationStationCheckpoint !== true
+      )
+        return c.json(
+          {
+            success: false,
+            error:
+              'Update the paired Station and enable Paired Station chats there to include patches.',
+          },
+          409,
+        );
+      // If the reviewed source has changed, a key may still name an accepted
+      // import. Ask only for its receipt, without transmitting new history.
+      const encoded =
+        expected && !transfer.checkpoint
+          ? JSON.stringify({
+              version: 1,
+              idempotencyKey: transfer.idempotencyKey,
+              source: {
+                conversationId: body.conversationId,
+                agent: source.agentSlug,
+              },
+              projectSlug: body.projectSlug,
+              lookupCheckpointDigest: expected,
+            })
+          : encodeImportRequest(transfer);
       if (encoded === null)
         return c.json(
           {
@@ -260,6 +407,8 @@ export function createPeerChatRoutes(deps: {
           { success: false, error: 'Station access changed.' },
           409,
         );
+      if (!source.isCurrent() || (patchCurrent && !patchCurrent()))
+        return busy();
       forwarded = true;
       const response = await fetchRemoteStationBytes(
         `${target.apiBase}/agents/${encodeURIComponent(body.targetAgent)}/conversation-imports`,
@@ -290,7 +439,11 @@ export function createPeerChatRoutes(deps: {
             { environmentId: id },
           )
         : null;
-      if (receipt && replyRecord.success === true)
+      if (
+        receipt &&
+        receipt.checkpointDigest === expected &&
+        replyRecord.success === true
+      )
         return c.json({ success: true, data: receipt });
       // Any 4xx carrying the Station envelope is that Station's own refusal,
       // whether a route's `{success:false}` or a middleware's `{error:{code}}`
@@ -306,6 +459,20 @@ export function createPeerChatRoutes(deps: {
       // The paired Station's own text is not relayed: it may name its
       // internals, and its copy is not this Station's to show. Its machine
       // code says which of three reasons applies.
+      if (
+        expected &&
+        !transfer.checkpoint &&
+        response.status === 404 &&
+        replyRecord.code === CONVERSATION_CHECKPOINT_MISSING_CODE
+      )
+        return c.json(
+          {
+            success: false,
+            code: CONVERSATION_CHECKPOINT_MISSING_CODE,
+            error: 'Review the latest patch again or continue without it.',
+          },
+          409,
+        );
       const pairingRequired =
         response.status === 403 &&
         replyRecord.code === PAIRED_STATION_REQUIRED_CODE;
@@ -476,27 +643,13 @@ export function createPeerChatRoutes(deps: {
           },
           424,
         );
-      const handshake = await fetchRemoteStationBytes(
-        `${target.apiBase}/.well-known/station/v1`,
-        {
-          headers: target.requestOptions.headers,
-          signal: request.signal,
-        },
-        target.requestOptions.timeoutMs,
+      const { identity, status } = await readPeerHandshake(
+        target,
+        request.signal,
         current,
-        64 * 1024,
       );
-      if (handshake.status === 401 || handshake.status === 403)
-        return refuseTarget(handshake.status);
-      const identity: unknown = await handshake.json();
-      if (
-        !handshake.ok ||
-        !identity ||
-        typeof identity !== 'object' ||
-        !('environmentId' in identity) ||
-        identity.environmentId !== id ||
-        !current()
-      )
+      if (status === 401 || status === 403) return refuseTarget(status);
+      if (!identity)
         return c.json(
           {
             success: false,
@@ -505,15 +658,8 @@ export function createPeerChatRoutes(deps: {
           },
           409,
         );
-      const flags =
-        'capabilities' in identity &&
-        identity.capabilities &&
-        typeof identity.capabilities === 'object'
-          ? identity.capabilities
-          : {};
       const localConversation =
-        'delegationLocalConversationV1' in flags &&
-        flags.delegationLocalConversationV1 === true;
+        identity.capabilities?.delegationLocalConversationV1 === true;
       if (descriptor) {
         const authorityReply = await fetchRemoteStationBytes(
           `${target.apiBase}/api/auth/authority`,

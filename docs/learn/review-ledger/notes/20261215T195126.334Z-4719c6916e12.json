@@ -1,0 +1,23 @@
+{
+  "revision": "6f4dd5eade77bb9cba41ce7b399a5653ba87807f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced schedule checking, scan ownership and successful recovery through the Main Health scripts and their stateful workflow tests. Documented audit step evidence and the existing one-day hold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the shared tracker and policy owner against the advisory workflow and Main Health. The late schedule retains the last failure, manual runs cannot clear it, and the scheduled audit step must succeed. No changes to scan or exception policy.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the reporting, overdue and successful run paths with the real workflow scripts. Kept single issue ownership and documented the required audit step, recovery and reporting limits in the security guide.","inputs":[".github/workflows/main-health.yml"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the missed schedule recovery correction against downstream verification guidance. No change to commands, runner selection, operating procedures outside audit recovery, or product behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the missed schedule recovery correction against downstream verification guidance. No change to commands, runner selection, operating procedures outside audit recovery, or product behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the missed schedule recovery correction against downstream verification guidance. No change to commands, runner selection, operating procedures outside audit recovery, or product behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the missed schedule recovery correction against downstream verification guidance. No change to commands, runner selection, operating procedures outside audit recovery, or product behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the missed schedule recovery correction against downstream verification guidance. No change to commands, runner selection, operating procedures outside audit recovery, or product behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the missed schedule recovery correction against downstream verification guidance. No change to commands, runner selection, operating procedures outside audit recovery, or product behavior.","inputs":["docs/guides/testing.md"]}
+  ]
+}

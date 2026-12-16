@@ -280,6 +280,41 @@ test('terminal ticket mint requires at least terminal observe and refuses person
 });
 
 describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () => {
+  test('keeps only the operator setup leaves outside the paired replica protocol', () => {
+    const path = '/api/home-authority/project-rooms/setup/studio/project';
+    for (const method of ['GET', 'POST']) {
+      expect(matchPairingScopeRule(method, path)).toMatchObject({
+        scope: 'access:manage',
+        personalTokens: 'refused',
+      });
+      expect(requiredPairingScope(method, `${path}/child`)).toBe(
+        'home:transfer',
+      );
+    }
+    expect(requiredPairingScope('DELETE', path)).toBe('home:transfer');
+    expect(
+      requiredPairingScope('POST', '/api/home-authority/project-rooms/standby'),
+    ).toBe('home:transfer');
+  });
+
+  test('separates replica approval from paired participation', () => {
+    expect(
+      requiredPairingScope(
+        'POST',
+        '/api/home-authority/rooms/task/replica-approval',
+      ),
+    ).toBe('access:manage');
+    for (const path of [
+      'rooms/task/replica-import',
+      'rooms/task/replica-activate',
+      'transfers/operation/activate',
+    ]) {
+      expect(requiredPairingScope('POST', `/api/home-authority/${path}`)).toBe(
+        'home:transfer',
+      );
+    }
+  });
+
   test('reserves the entire home-authority family for explicit home-transfer grants', () => {
     const transferScope = pairingScopePresetString('home-transfer');
 
@@ -378,6 +413,23 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
     expect(requiredPairingScope('GET', '/acp/connections/unregistered')).toBe(
       'orchestration:read',
     );
+  });
+
+  test('private chat memory requires the same grants as reading and sending the chat', () => {
+    for (const path of [
+      '/api/knowledge/memory/chat-modes',
+      '/api/knowledge/memory/chats/abc',
+    ])
+      expect(requiredPairingScope('GET', path)).toBe('orchestration:read');
+    expect(requiredPairingScope('PUT', '/api/knowledge/memory/chats/abc')).toBe(
+      'orchestration:operate',
+    );
+    expect(
+      requiredPairingScope(
+        'POST',
+        '/api/orchestration/chat/with-private-memory',
+      ),
+    ).toBe('orchestration:operate');
   });
 
   test('a standard paired chat tier admits every attachment staging control leaf', () => {
@@ -928,6 +980,45 @@ describe('external surface capability table (station#2000)', () => {
     );
   });
 
+  test('startup coverage agrees with live classification across HTTP rule families', () => {
+    const routes = EXTERNAL_SURFACE_CAPABILITY_TABLE.filter(
+      (rule) => rule.transport === 'http',
+    ).flatMap(({ method, prefix }) => {
+      const concrete = prefix.replace(/:[^/]+/g, 'example');
+      return [
+        prefix,
+        concrete,
+        `${concrete}/extra`,
+        concrete.replace('/api/', '/api//'),
+      ].map((path) => ({ method: method === '*' ? 'GET' : method, path }));
+    });
+    const expected = new Set<string>();
+    for (const { method, path } of routes) {
+      if (!requiredExternalSurfaceCapability('http', method, path)) {
+        expected.add(`${method} ${path}`);
+      }
+    }
+    expect(findUnclassifiedRuntimeHttpRoutes(routes)).toEqual(
+      [...expected].sort(),
+    );
+  });
+
+  test('checks every ALL method and keeps consent-only routes out of HTTP coverage', () => {
+    expect(
+      findUnclassifiedRuntimeHttpRoutes([
+        { method: 'all', path: '/.well-known/station/v1/pairing/request' },
+        { method: 'POST', path: '/consent/:id/decide' },
+      ]),
+    ).toEqual([
+      'DELETE /.well-known/station/v1/pairing/request',
+      'GET /.well-known/station/v1/pairing/request',
+      'HEAD /.well-known/station/v1/pairing/request',
+      'PATCH /.well-known/station/v1/pairing/request',
+      'POST /consent/:id/decide',
+      'PUT /.well-known/station/v1/pairing/request',
+    ]);
+  });
+
   test('fails closed for an unclassified registered method/path', () => {
     const app = new Hono();
     app.get('/api/system/liveness', () => new Response());
@@ -1155,6 +1246,52 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     ['GET', '/api/tasks/task-1/room/history', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/document', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/events', 'orchestration:read'],
+    ['GET', '/api/tasks/task-1/room/agent-requests', 'orchestration:read'],
+    [
+      'HEAD',
+      '/api/tasks/task-1/room/agent-results/sessionId/turnId',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-requests/shared-capabilities',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-requests/shared',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-results/shared',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-results/sessionId/turnId',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-requests/shared',
+      'orchestration:operate',
+    ],
+    [
+      'DELETE',
+      '/api/tasks/task-1/room/agent-requests/shared/operationId',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
     ['POST', '/api/tasks/task-1/room/messages', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/live', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/edit-plan', 'orchestration:operate'],
@@ -1490,6 +1627,17 @@ describe('pairing-route-scopes: table-driven lookups', () => {
       });
       expect(requiredPairingScope(method, path)).toBe(scope);
     }
+  });
+
+  test('the runtime Work map requires separate read and write scopes', () => {
+    const routes = scanRegisteredLeafRoutes(RUNTIME_ROUTES_PATH)
+      .filter(({ path }) => path === '/api/pull-request-feedback/work-map')
+      .sort((a, b) => a.method.localeCompare(b.method))
+      .map(({ method, path }) => [method, requiredPairingScope(method, path)]);
+    expect(routes).toEqual([
+      ['GET', 'orchestration:read'],
+      ['POST', 'access:manage'],
+    ]);
   });
 
   test('full runtime leaf completeness includes every conversation handoff route', () => {

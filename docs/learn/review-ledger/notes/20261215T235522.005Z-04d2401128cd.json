@@ -1,0 +1,7 @@
+{
+  "revision": "fb9939958578c65c5773219d56511e3cca49f663",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Reconciled the managed host and Tauri upgrade guidance. Checked both overlays against build.rs and the desktop package tests, matched the Cargo and pnpm pins with the Tauri context report, and traced the managed Quit registry path to startup's supervisor. The managed-host Rust suite exercises the private Node layout and records the bridge read. Signed installations and tray interactions remain separate checks.","inputs":["docs/guides/desktop-build.md"]}
+  ]
+}

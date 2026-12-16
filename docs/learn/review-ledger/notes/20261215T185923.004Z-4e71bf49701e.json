@@ -1,0 +1,11 @@
+{
+  "revision": "bd14aa01cee923e1892f551839ee6a606e5a1c65",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Automation rule schema, Settings component, signed-in reviewer route and answer ledger. Optional team responsibility requires steps and different people. Team and steps shows the owner, reviewer and limits. Only the named reviewer can answer. The ordinary issue triage example remains unassigned.","inputs":["docs/user/settings.md","src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the linked Settings catalog and the two rule disclosures. Team and steps appears under the existing Automation steps preview. The labels and link to team assignment add no preview or access grant.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Settings link and the GitHub automation budget guidance. Read-only team assignments expose existing limits. Viewing steps does not start a turn or grant dispatch authority.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]}
+  ]
+}

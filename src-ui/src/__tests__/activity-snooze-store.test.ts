@@ -17,6 +17,17 @@ afterEach(() => {
 });
 
 describe('snooze persistence', () => {
+  it('migrates own keys including reserved names and ignores inherited keys', () => {
+    store.writeSnooze('draft', NOW + 100, NOW, 'person');
+    const writes = vi.spyOn(Storage.prototype, 'setItem');
+    store.migrateSnoozeKeys([['constructor', 'other']], NOW, 'person');
+    expect(writes).not.toHaveBeenCalled();
+    store.migrateSnoozeKeys([['draft', '__proto__']], NOW, 'person');
+    expect(store.readSnoozes(NOW, 'person')).toEqual({
+      ['__proto__']: NOW + 100,
+    });
+  });
+
   it('keeps a failed write visible to subscribers alongside existing snoozes', () => {
     store.writeSnooze('existing', NOW + 100, NOW, 'person-a');
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -57,7 +68,7 @@ describe('snooze persistence', () => {
       });
 
     store.clearSnooze('remove', NOW, 'person');
-    store.migrateSnoozeKey('draft', 'conversation', NOW, 'person');
+    store.migrateSnoozeKeys([['draft', 'conversation']], NOW, 'person');
     expect(store.readSnoozes(NOW, 'person')).toEqual({
       conversation: NOW + 200,
     });

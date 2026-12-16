@@ -31,13 +31,14 @@ export interface ChatActionsInput {
   browseTurns?: () => void;
   sideChat?: SideChatMenuAction;
   history?: () => void;
-  /** Rows the coordinator hook supplies (one-shot commands). */
-  coordinator?: readonly DockMoreAction[];
+  /** Commands shared with the dock menu and mobile action sheet. */
+  chatCommands?: readonly DockMoreAction[];
   turnIntoTask?: { shaping: boolean; onSelect: () => void };
   saveToProject?: () => void;
   /** Station tools from chat: attach Station tools to this chat's Agent. */
   stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
+    work?: boolean;
     /** The lazily loaded host has registered; until then the row is disabled. */
     ready: boolean;
     open: boolean;
@@ -220,14 +221,18 @@ export function buildChatActions(
       onSelect: input.stationTools.onSelect,
     });
   }
-  for (const action of input.coordinator ?? []) {
+  for (const action of input.chatCommands ?? []) {
     rows.push({ ...action, group: 'chat' });
   }
   if (inventory) {
     rows.push({
       key: 'session-inventory',
       group: 'chat',
-      label: inventory.ready ? 'Chat inventory' : 'Loading chat inventory',
+      label: inventory.work
+        ? 'Work'
+        : inventory.ready
+          ? 'Chat inventory'
+          : 'Loading chat inventory',
       haspopup: 'dialog',
       expanded: inventory.open,
       disabled: !inventory.ready,

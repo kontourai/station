@@ -4,15 +4,13 @@
 
 /**
  * #4003 Task memory panel: the real panel and the real SDK hooks, served by
- * the real Task memory store (`createSqliteTaskMemoryStore` over migration
- * 020 in an in-memory SQLite database) behind a stand-in for the person's
+ * an in-memory EventStore behind a stand-in for the person's
  * `/api/tasks/:taskId/room/memory` routes that answers with the routes' own
  * outcome mapping (`task-memory-http.ts`). The routes
  * and their authority are proved in `runtime-routes-task-memory-engine.test.ts`;
  * this proves what a person sees, the edit and its conflict path, and that
  * Answer writes the answer.
  */
-import { DatabaseSync } from 'node:sqlite';
 import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
   TASK_MEMORY_LIMITS,
@@ -29,15 +27,14 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { TASK_MEMORY_MIGRATION } from '../../../src-server/domain/migrations/020-task-memory';
 import {
   taskRecordResponse,
   taskRecordWriteSchema,
   taskSummaryResponse,
 } from '../../../src-server/routes/orchestration/task-memory-http';
-import { createSqliteTaskMemoryStore } from '../../../src-server/services/orchestration/task-memory-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { TaskMemoryPanel } from '../views/task-workspace/TaskMemoryPanel';
+import { openTaskMemory } from './fixtures/task-memory';
 
 const previewFlags = vi.hoisted(() => ({
   on: new Set(['task-answer-handoff', 'automation-steps']),
@@ -56,8 +53,7 @@ const PERSON = { kind: 'person', principalId: 'human:local:operator' } as const;
 const LEAD = { kind: 'session', sessionId: 'session-lead-0123456789' } as const;
 
 let legacyHost = false;
-let db: DatabaseSync;
-let store: ReturnType<typeof createSqliteTaskMemoryStore>;
+let store: ReturnType<typeof openTaskMemory>;
 let requests: Array<{ method: string; path: string; body?: unknown }>;
 
 const write = (author: typeof PERSON | typeof LEAD) => ({
@@ -67,9 +63,7 @@ const write = (author: typeof PERSON | typeof LEAD) => ({
 });
 
 beforeEach(() => {
-  db = new DatabaseSync(':memory:');
-  db.exec(TASK_MEMORY_MIGRATION);
-  store = createSqliteTaskMemoryStore(db);
+  store = openTaskMemory();
   legacyHost = false;
   requests = [];
   _setApiBase(BASE);
@@ -135,7 +129,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   updateParams.mockReset();
-  db.close();
 });
 
 /** How the answer route replies in the current test (#5869). */
@@ -347,6 +340,60 @@ describe('Task memory panel', () => {
     ).toBe(true);
     expect(requests.some((r) => r.method === 'PUT')).toBe(false);
   });
+
+  test.each([
+    [TASK.taskCreatedAt, 1, true],
+    [TASK.taskCreatedAt, 2, false],
+    ['2026-10-01T00:00:00.000Z', 1, false],
+  ] as const)(
+    'Inbox link for Task created %s and question v%i focuses only its exact open request',
+    async (createdAt, version, current) => {
+      for (const key of ['scope', 'budget'])
+        store.writeRecord({
+          ...write(LEAD),
+          write: {
+            kind: 'question',
+            key,
+            text: key === 'scope' ? 'Ship the CLI?' : 'Raise the budget?',
+          },
+        });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TaskMemoryPanel
+            taskId={TASK.taskId}
+            target={{
+              createdAt: TASK.taskCreatedAt,
+              question: JSON.stringify([createdAt, 'scope', version]),
+            }}
+          />
+        </QueryClientProvider>,
+      );
+      const request = (await screen.findByText('Ship the CLI?')).closest('li');
+      if (current) {
+        await waitFor(() => expect(document.activeElement).toBe(request));
+        if (!request) throw new Error('Missing open question');
+        fireEvent.click(
+          within(request).getByRole('button', { name: 'Answer' }),
+        );
+        fireEvent.change(within(request).getByRole('textbox'), {
+          target: { value: 'Yes' },
+        });
+        fireEvent.click(
+          within(request).getByRole('button', { name: 'Send answer' }),
+        );
+        await screen.findByText('Answer: Yes');
+        expect(
+          store.listOpenQuestions(TASK).map(({ record }) => record.key),
+        ).toEqual(['budget']);
+      } else {
+        await screen.findByText(/That question changed or closed/);
+        expect(document.activeElement?.closest('li')).toBeNull();
+        expect(requests.some((request) => request.method !== 'GET')).toBe(
+          false,
+        );
+      }
+    },
+  );
 
   test('Answer writes the answer, and the question leaves the open list', async () => {
     store.writeRecord({

@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
+import { StringDecoder } from 'node:string_decoder';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
+import { createNdjsonLineSplitter } from '../../utils/ndjson-lines.js';
 
 /**
  * #2452: the stdio JSON-RPC connection to one `muse serve` (MSP) host.
@@ -47,13 +49,7 @@ export interface MuseServeSpawnResult {
   release?: () => void;
 }
 
-/**
- * Cap on one unterminated stdout line. The largest observed MSP frames are
- * `approval/requested` (multi-stage subjects) and a completed `workflow` item
- * carrying its reconciliation message, both well under 64 KiB; a partial line
- * past this is a host writing without newlines, and is dropped rather than
- * growing memory without bound.
- */
+// The largest observed MSP frames (approvals and completed workflows) fit under 64 KiB.
 const MUSE_SERVE_LINE_MAX_CHARS = 4 * 1024 * 1024;
 
 /** Bound on the stderr tail kept for a host-exit diagnosis. */
@@ -107,7 +103,7 @@ export interface MuseServeConnectionHandlers {
     params: Record<string, unknown>,
   ): Record<string, unknown> | undefined;
   onClose(info: MuseServeCloseInfo): void;
-  /** A line that was not a JSON-RPC frame, or an overflowed partial line. */
+  /** A malformed JSON-RPC frame or an oversized line. */
   onProtocolNoise?(detail: string): void;
 }
 
@@ -141,7 +137,6 @@ export function museUuidV7(
 export class MuseServeConnection {
   private nextId = 1;
   private readonly pending = new Map<number, PendingRequest>();
-  private buffer = '';
   private stderrTail = '';
   private closed = false;
   private closeReported = false;
@@ -150,11 +145,15 @@ export class MuseServeConnection {
     private readonly process: MuseServeProcessLike,
     private readonly handlers: MuseServeConnectionHandlers,
   ) {
-    process.stdout.on('data', (chunk: Buffer | string) => {
-      this.handleStdout(typeof chunk === 'string' ? chunk : chunk.toString());
+    const stdout = createNdjsonLineSplitter((line) => this.handleLine(line), {
+      maxChars: MUSE_SERVE_LINE_MAX_CHARS,
+      onOverflow: () =>
+        this.handlers.onProtocolNoise?.('stdout line exceeded the frame cap'),
     });
+    process.stdout.on('data', stdout.write);
+    const stderr = new StringDecoder('utf8');
     process.stderr.on('data', (chunk: Buffer | string) => {
-      const text = typeof chunk === 'string' ? chunk : chunk.toString();
+      const text = typeof chunk === 'string' ? chunk : stderr.write(chunk);
       this.stderrTail = (this.stderrTail + text).slice(
         -MUSE_SERVE_STDERR_TAIL_MAX_CHARS,
       );
@@ -247,19 +246,6 @@ export class MuseServeConnection {
       stderrTail: this.stderrTail,
       ...(info.error ? { error: info.error } : {}),
     });
-  }
-
-  private handleStdout(chunk: string): void {
-    const combined = this.buffer + chunk;
-    const parts = combined.split('\n');
-    const remainder = parts.pop() ?? '';
-    if (remainder.length > MUSE_SERVE_LINE_MAX_CHARS) {
-      this.buffer = '';
-      this.handlers.onProtocolNoise?.('stdout line exceeded the frame cap');
-    } else {
-      this.buffer = remainder;
-    }
-    for (const line of parts) this.handleLine(line);
   }
 
   private handleLine(line: string): void {

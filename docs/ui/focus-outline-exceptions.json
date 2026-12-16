@@ -87,21 +87,6 @@
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
     {
-      "path": "src-ui/src/components/modals/ImportSkillsModal.css",
-      "selector": ".import-modal__desc-input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/components/modals/ImportSkillsModal.css",
-      "selector": ".import-modal__name-input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/components/modals/PromptModal.css",
-      "selector": ".prompt-modal__input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
       "path": "src-ui/src/index.css",
       "selector": ".chat-dock__resize-handle:hover, .chat-dock__resize-handle:focus-visible",
       "reason": "Custom resize grip remains visible for keyboard focus."
@@ -169,11 +154,6 @@
     {
       "path": "src-ui/src/views/ScheduleView.css",
       "selector": ".schedule__field input, .schedule__field textarea, .schedule__field select",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/views/SettingsView.css",
-      "selector": ".settings__field input:focus, .settings__field textarea:focus, .settings__field select:focus, .voice-provider-section__select:focus",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
     {

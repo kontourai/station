@@ -31,18 +31,37 @@ afterAll(() => {
   else Reflect.deleteProperty(navigator, 'platform');
 });
 
+const nativeSite = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  target: 'web',
+  enabled: false,
+  current: true,
+}));
+vi.mock('../../../platform/PlatformProfileContext', () => ({
+  usePlatformProfile: () => ({
+    isTauri: nativeSite.target !== 'web',
+    target: nativeSite.target,
+  }),
+}));
+vi.mock('../../../platform/native/tauriInvoke', () => ({
+  invokeTauri: nativeSite.invoke,
+}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
     authorityKey: 'fixture',
-    isCurrent: () => true,
+    draftRecoveryKey: 'station-one',
+    isCurrent: () => nativeSite.current,
   }),
 }));
 const preview = vi.hoisted(() => ({ enabled: true }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
-    new Set(preview.enabled ? ['browser-experience'] : []),
+    new Set([
+      ...(preview.enabled ? ['browser-experience'] : []),
+      ...(nativeSite.enabled ? ['native-project-browser'] : []),
+    ]),
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
@@ -132,12 +151,16 @@ function sessionView(
   };
 }
 
-type Route = (init: RequestInit & { url: string }) =>
+type RouteReply =
   | Response
+  | Promise<Response>
   | {
       status?: number;
       body: unknown;
     };
+type Route = (
+  init: RequestInit & { url: string },
+) => RouteReply | Promise<RouteReply>;
 
 /** A fake Station: routes are `METHOD path` → response. */
 function fakeStation(routes: Record<string, Route>) {
@@ -154,7 +177,7 @@ function fakeStation(routes: Record<string, Route>) {
       return new Response(JSON.stringify({ success: false, code: 'nope' }), {
         status: 599,
       });
-    const answer = route({
+    const answer = await route({
       ...init,
       url: String(input),
     });
@@ -223,6 +246,8 @@ function renderPane(
 afterEach(() => {
   cleanup();
   canvasState.report = undefined;
+  Object.assign(nativeSite, { target: 'web', enabled: false, current: true });
+  nativeSite.invoke.mockReset();
   preview.enabled = true;
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -278,6 +303,28 @@ async function runRegisteredCommand(id: string) {
 }
 
 describe('BrowserPane honest states', () => {
+  test('Capture is discoverable and annotation setup opens the preview settings without enabling anything', async () => {
+    const navigate = vi.spyOn(navigationStore, 'navigate');
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    fireEvent.click(screen.getByRole('button', { name: 'Capture page' }));
+    const menu = screen.getByRole('menu', { name: 'Capture page' });
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Screenshot' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: /Set up annotation/ }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/settings', {
+      view: 'advanced',
+      highlight: 'feature-previews',
+    });
+    expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
+  });
+
   test('the driver chip loads the latest twenty session actions', async () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({
       seq: i + 1,
@@ -452,7 +499,7 @@ describe('BrowserPane honest states', () => {
           calls.filter((call) => call.path.endsWith('/screenshot')),
         ).toHaveLength(1),
       );
-      expect(await screen.findByText(/Screenshot taken/)).toBeTruthy();
+      expect(await screen.findByText(/Screenshot ready/)).toBeTruthy();
     },
   );
 
@@ -491,7 +538,7 @@ describe('BrowserPane honest states', () => {
     },
   );
 
-  test('tab shortcuts consume their chords without acting when the preview is off', async () => {
+  test('tab opening chords stay reserved and Close tab falls through when the preview is off', async () => {
     preview.enabled = false;
     const station = fakeStation({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
@@ -533,7 +580,7 @@ describe('BrowserPane honest states', () => {
         cancelable: true,
       });
       tab.dispatchEvent(event);
-      expect(event.defaultPrevented).toBe(true);
+      expect(event.defaultPrevented).toBe(key !== 'w');
     }
     expect(station.calls.some((call) => call.method !== 'GET')).toBe(false);
   });
@@ -708,7 +755,9 @@ describe('BrowserPane honest states', () => {
     act(() => tab.focus());
     fireEvent.keyDown(tab, { key: 'w', ctrlKey: true, bubbles: true });
     fireEvent.keyDown(tab, { key: 'w', metaKey: true, bubbles: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await screen.findByText('This session was closed');
+    act(() => tab.focus());
     fireEvent.keyDown(tab, {
       key: 'T',
       ctrlKey: true,
@@ -997,6 +1046,8 @@ describe('BrowserPane address bar', () => {
     await waitFor(() => expect(currentIds).toEqual([OTHER, SESSION]));
     expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'Close Second page' }));
+    expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
     await waitFor(() => expect(currentIds).toEqual([SESSION]));
     expect(station.calls.filter((call) => call.method !== 'GET')).toEqual([
       {
@@ -1055,6 +1106,53 @@ describe('BrowserPane address bar', () => {
       url: 'file:///etc/passwd',
       generation: 1,
     });
+  });
+
+  test('an older navigation keeps the next address draft and keyboard focus', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`POST /api/browser/sessions/${SESSION}/navigate`]: async () => {
+        await pending;
+        return {
+          body: {
+            success: true,
+            data: {
+              session: sessionView({ url: 'https://example.com/first' }),
+            },
+          },
+        };
+      },
+    });
+    const address = (await screen.findByLabelText(
+      'Address',
+    )) as HTMLInputElement;
+    await waitFor(() => expect(address.disabled).toBe(false));
+    act(() => address.focus());
+    fireEvent.change(address, {
+      target: { value: 'https://example.com/first' },
+    });
+    fireEvent.submit(address.closest('form')!);
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path.endsWith('/navigate')),
+      ).toHaveLength(1),
+    );
+    act(() => address.focus());
+    fireEvent.change(address, {
+      target: { value: 'https://example.com/next' },
+    });
+    await act(async () => finish());
+    await waitFor(() => expect(address.getAttribute('aria-busy')).toBeNull());
+    expect(address.value).toBe('https://example.com/next');
+    expect(document.activeElement).toBe(address);
+    expect(
+      calls.filter((call) => call.path.endsWith('/navigate')),
+    ).toHaveLength(1);
   });
 
   test('a successful navigation updates the address; a load error is reported', async () => {
@@ -1313,7 +1411,7 @@ describe('BrowserPane session list (D6)', () => {
       ),
     ).toBeTruthy();
     expect(
-      within(agent).getByRole('button', { name: 'Show all 9 kept entries' }),
+      within(agent).getByRole('button', { name: 'Show full history' }),
     ).toBeTruthy();
     expect(within(items[0]!).getByText('Showing in this pane.')).toBeTruthy();
     fireEvent.click(
@@ -1764,7 +1862,7 @@ describe('BrowserPane wave 2 fix round', () => {
     });
     await chooseFromMenu('Sessions');
     const show = await screen.findByRole('button', {
-      name: 'Show all 12 kept entries',
+      name: 'Show full history',
     });
     expect(calls.some((c) => c.path === `/api/browser/sessions/${OTHER}`)).toBe(
       false,
@@ -1774,6 +1872,171 @@ describe('BrowserPane wave 2 fix round', () => {
       name: 'Full history of https://example.com/',
     });
     expect(within(full).getAllByRole('listitem')).toHaveLength(12);
+  });
+
+  test('a failed full-history read keeps Retry focused while pending and recovers in Sessions', async () => {
+    let failing = true;
+    let finishRetry!: (response: Response) => void;
+    const pendingRetry = new Promise<Response>((resolve) => {
+      finishRetry = resolve;
+    });
+    let retryResponse: Response | Promise<Response> = pendingRetry;
+    const entries = [1, 2].map((seq) => ({
+      seq,
+      at: '2026-09-22T12:00:00.000Z',
+      kind: 'navigated',
+      actor: { kind: 'operator' as const },
+      url: `https://example.com/${seq}`,
+    }));
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      'GET /api/browser/sessions?projectSlug=alpha': ok([
+        sessionView({
+          browserSessionId: OTHER,
+          history: {
+            entries: entries.slice(-1),
+            total: 2,
+            omittedFromSummary: 1,
+          },
+        }),
+      ]),
+      [`GET /api/browser/sessions/${OTHER}`]: () =>
+        failing ? refuse(500, 'internal')() : retryResponse,
+    });
+    await chooseFromMenu('Sessions');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show full history' }),
+    );
+    const error = await screen.findByRole('alert');
+    expect(
+      within(error).getByText('The full history could not be read'),
+    ).toBeTruthy();
+    const retry = within(error).getByRole('button', { name: 'Try again' });
+    retry.focus();
+    failing = false;
+    fireEvent.click(retry);
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === `/api/browser/sessions/${OTHER}`),
+      ).toHaveLength(2),
+    );
+    try {
+      expect(retry.isConnected).toBe(true);
+      expect(document.activeElement).toBe(retry);
+      expect(retry.getAttribute('aria-busy')).toBe('true');
+      expect(retry).toHaveProperty('disabled', false);
+      await act(async () => fireEvent.click(retry));
+      expect(
+        calls.filter((call) => call.path === `/api/browser/sessions/${OTHER}`),
+      ).toHaveLength(2);
+    } finally {
+      await act(async () =>
+        finishRetry(
+          new Response(
+            JSON.stringify({ success: false, code: 'access-denied' }),
+            { status: 403 },
+          ),
+        ),
+      );
+    }
+    expect(
+      await screen.findByText(
+        'You do not have access to this browser session.',
+      ),
+    ).toBeTruthy();
+    expect(retry.isConnected).toBe(true);
+    expect(document.activeElement).toBe(retry);
+    expect(retry.getAttribute('aria-busy')).toBe('false');
+    expect(retry.getAttribute('aria-disabled')).toBe('false');
+    retryResponse = new Response(
+      JSON.stringify({
+        success: true,
+        data: sessionView({
+          browserSessionId: OTHER,
+          history: { entries, total: 2 },
+        }),
+      }),
+    );
+    fireEvent.click(retry);
+    const history = await screen.findByRole('list', {
+      name: 'Full history of https://example.com/',
+    });
+    expect(within(history).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.queryByText('The full history could not be read')).toBeNull();
+    expect(
+      calls.filter((call) => call.path === `/api/browser/sessions/${OTHER}`),
+    ).toHaveLength(3);
+  });
+
+  test('a failed session list keeps Retry focused while pending and recovers in place', async () => {
+    let failing = true;
+    let finishRetry!: (response: Response) => void;
+    const pendingRetry = new Promise<Response>((resolve) => {
+      finishRetry = resolve;
+    });
+    let retryResponse: Response | Promise<Response> = pendingRetry;
+    const { calls } = renderPane(
+      {
+        'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+        'GET /api/browser/projects/alpha/local-targets': ok([]),
+        'GET /api/browser/sessions?projectSlug=alpha': () =>
+          failing ? refuse(500, 'internal')() : retryResponse,
+      },
+      { kind: 'new' },
+    );
+    const sessions = await screen.findByRole('region', { name: 'Sessions' });
+    const error = await within(sessions).findByRole('alert');
+    expect(
+      within(error).getByText('Browser sessions could not be listed'),
+    ).toBeTruthy();
+    const retry = within(error).getByRole('button', { name: 'Try again' });
+    retry.focus();
+    failing = false;
+    fireEvent.click(retry);
+    const sessionReads = () =>
+      calls.filter(
+        (call) => call.path === '/api/browser/sessions?projectSlug=alpha',
+      ).length;
+    await waitFor(() => expect(sessionReads()).toBe(2));
+    try {
+      expect(retry.isConnected).toBe(true);
+      expect(document.activeElement).toBe(retry);
+      expect(retry.getAttribute('aria-busy')).toBe('true');
+      expect(retry).toHaveProperty('disabled', false);
+      await act(async () => fireEvent.click(retry));
+      expect(sessionReads()).toBe(2);
+    } finally {
+      await act(async () =>
+        finishRetry(
+          new Response(
+            JSON.stringify({ success: false, code: 'access-denied' }),
+            { status: 403 },
+          ),
+        ),
+      );
+    }
+    expect(
+      await screen.findByText(
+        'You do not have access to this browser session.',
+      ),
+    ).toBeTruthy();
+    expect(retry.isConnected).toBe(true);
+    expect(document.activeElement).toBe(retry);
+    expect(retry.getAttribute('aria-busy')).toBe('false');
+    expect(retry.getAttribute('aria-disabled')).toBe('false');
+    retryResponse = new Response(
+      JSON.stringify({ success: true, data: [sessionView()] }),
+    );
+    fireEvent.click(retry);
+    expect(
+      await screen.findByRole('button', { name: 'Open https://example.com/' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Browser sessions could not be listed'),
+    ).toBeNull();
+    expect(screen.getByLabelText('Address')).toBeTruthy();
+    expect(sessionReads()).toBe(3);
   });
 
   test('a pane opened from the Add-pane grid asks for a page, then attaches (D3)', async () => {
@@ -1929,7 +2192,7 @@ describe('BrowserPane delta-review nits', () => {
     });
     await chooseFromMenu('Sessions');
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Show all 2 kept entries' }),
+      await screen.findByRole('button', { name: 'Show full history' }),
     );
     expect(
       await screen.findByText(
@@ -2230,7 +2493,7 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
     expect(within(list).queryByText('Fit to this pane')).toBeNull();
   });
 
-  test('on a coarse pointer the ⋯ menu shows no keyboard shortcut hints', async () => {
+  test('on a coarse pointer Capture and ⋯ show no keyboard shortcut hints', async () => {
     const coarse = (matches: boolean) =>
       Object.defineProperty(window, 'matchMedia', {
         configurable: true,
@@ -2253,20 +2516,29 @@ describe('BrowserPane on a phone-width pane (Duo audit)', () => {
         });
         await screen.findByTestId('live-canvas');
         fireEvent.click(
+          await screen.findByRole('button', { name: 'Capture page' }),
+        );
+        const capture = await screen.findByRole('menu', {
+          name: 'Capture page',
+        });
+        const shot = within(capture).getByRole('menuitem', {
+          name: /^Screenshot/,
+        });
+        // Fine pointer: the chord is shown and announced; touch: neither.
+        expect(within(capture).queryByText('Ctrl+Shift+S') !== null).toBe(
+          !touch,
+        );
+        expect(shot.getAttribute('aria-keyshortcuts')).toBe(
+          touch ? null : 'Control+Shift+S',
+        );
+        fireEvent.keyDown(document, { key: 'Escape' });
+        fireEvent.click(
           await screen.findByRole('button', { name: 'More browser actions' }),
         );
         const menu = await screen.findByRole('menu', {
           name: 'More browser actions',
         });
-        const shot = within(menu).getByRole('menuitem', {
-          name: /^Screenshot/,
-        });
-        // Fine pointer: the chord is shown and announced; touch: neither.
-        expect(within(menu).queryByText('Ctrl+Shift+S') !== null).toBe(!touch);
         expect(within(menu).queryByText('Ctrl+Shift+R') !== null).toBe(!touch);
-        expect(shot.getAttribute('aria-keyshortcuts')).toBe(
-          touch ? null : 'Control+Shift+S',
-        );
         cleanup();
       }
     } finally {
@@ -2367,4 +2639,122 @@ test('two panes share one browser viewer and transfer it on unmount', async () =
   expect(
     screen.queryByText('This Browser is shown in another view'),
   ).toBeNull();
+});
+
+describe('Project browser in the live pane', () => {
+  function sitePane(target = 'macos', own = true, enabled = true) {
+    Object.assign(nativeSite, { target, enabled });
+    nativeSite.invoke.mockResolvedValue(null);
+    const access = {
+      projectId: 'p-alpha',
+      role: 'operator',
+      operator: true,
+      canDrive: true,
+      principalKey: own ? 'operator' : 'other',
+      browser: 'ready',
+    };
+    const record = sessionView({
+      url: 'https://example.com/private?token=secret#anchor',
+    });
+    const view = renderPane({
+      'GET /api/browser/projects/alpha/access': ok(access),
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(record),
+    });
+    return { access, record, view };
+  }
+
+  test('opens only the confirmed origin and closes the separate window when the pane leaves', async () => {
+    const { view } = sitePane();
+    await screen.findByTestId('live-canvas');
+    await chooseFromMenu('Open site separately…');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Open site on this device?',
+    });
+    expect(dialog.textContent).toContain('https://example.com');
+    expect(dialog.textContent).not.toContain('secret');
+    expect(nativeSite.invoke).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open site' }));
+    const target = {
+      origin: 'https://example.com',
+      station: 'station-one',
+      projectId: 'p-alpha',
+      principalKey: 'operator',
+    };
+    await waitFor(() =>
+      expect(nativeSite.invoke).toHaveBeenCalledWith(
+        'station_project_browser',
+        { request: { ...target, action: 'open' } },
+      ),
+    );
+    view.unmount();
+    expect(nativeSite.invoke).toHaveBeenLastCalledWith(
+      'station_project_browser',
+      { request: { ...target, action: 'close' } },
+    );
+  });
+
+  test.each(['access', 'origin', 'account'])(
+    'rechecks %s before invoking the host',
+    async (kind) => {
+      const { access, record } = sitePane();
+      await screen.findByTestId('live-canvas');
+      await chooseFromMenu('Open site separately…');
+      if (kind === 'access') access.canDrive = false;
+      if (kind === 'origin') record.url = 'https://other.example/';
+      if (kind === 'account') nativeSite.current = false;
+      fireEvent.click(await screen.findByRole('button', { name: 'Open site' }));
+      if (kind !== 'account')
+        await screen.findByText(/page or your access changed/);
+      else
+        await waitFor(() =>
+          expect(
+            screen.queryByRole('button', { name: 'Open site' }),
+          ).toBeNull(),
+        );
+      expect(nativeSite.invoke).not.toHaveBeenCalled();
+    },
+  );
+
+  test('clearing data requires its own confirmation and targets the current profile', async () => {
+    sitePane('windows');
+    await screen.findByTestId('live-canvas');
+    await chooseFromMenu('Clear local site data…');
+    expect(nativeSite.invoke).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear data' }));
+    await screen.findByText('Local site data cleared.');
+    expect(nativeSite.invoke).toHaveBeenCalledWith('station_project_browser', {
+      request: {
+        action: 'forget',
+        origin: 'https://example.com',
+        station: 'station-one',
+        projectId: 'p-alpha',
+        principalKey: 'operator',
+      },
+    });
+  });
+
+  test.each([
+    ['macos', true, false],
+    ['ios', false, true],
+    ['android', true, true],
+    ['web', true, true],
+    ['linux', true, true],
+  ] as const)(
+    'menu eligibility on %s with ownership %s and flag %s',
+    async (target, own, enabled) => {
+      sitePane(target, own, enabled);
+      await screen.findByTestId('live-canvas');
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^More browser actions/ }),
+      );
+      const menu = within(
+        await screen.findByRole('menu', { name: /^More browser actions/ }),
+      );
+      expect(!!menu.queryByText('Open site separately…')).toBe(
+        target === 'linux',
+      );
+      expect(menu.queryByText('Clear local site data…')).toBeNull();
+      expect(nativeSite.invoke).not.toHaveBeenCalled();
+    },
+  );
 });

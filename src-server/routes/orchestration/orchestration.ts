@@ -57,6 +57,7 @@ import {
   environmentId,
   executionProfileAgentId,
 } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from '@kontourai/station-contracts/managed-policy-engines';
 import type {
   OrchestrationEngineStartWaitFrame,
@@ -132,6 +133,11 @@ import {
   ORCHESTRATION_STREAM_REPLAY_MAX_SERIALIZED_BYTES,
   ORCHESTRATION_STREAM_RESUME_GAP_THRESHOLD,
 } from '../../constants.js';
+import {
+  managedSettingRefusalBody,
+  withoutLockedNoOps,
+} from '../../domain/managed-settings.js';
+import type { ChatMemoryTurn } from '../../knowledge-store/chat-memory-capture.js';
 import { PROVIDER_PROVEN_FINISH_REASONS } from '../../providers/finish-reason-authority.js';
 import { providerFailure } from '../../providers/provider-failure.js';
 import type {
@@ -257,7 +263,6 @@ import type {
   PeerDelegationRecovery,
   PeerDispatchAttempt,
   PeerDispatchRequest,
-  PeerDispatchReservation,
 } from '../../services/orchestration/peer-delegation-recovery.js';
 import type { SessionInventoryAppReadModule } from '../../services/orchestration/session-inventory-app-read-module.js';
 import type { SessionInventoryModule } from '../../services/orchestration/session-inventory-module.js';
@@ -309,6 +314,7 @@ import {
 } from '../../telemetry/metrics.js';
 import {
   type DelegatedTaskInterruptResult,
+  type DelegateTaskInput,
   matchFollowUpTargetBinding,
   PEER_DELEGATION_ATTEMPT_INDETERMINATE_MESSAGE,
   PeerDelegationAttemptDuplicateError,
@@ -1361,13 +1367,23 @@ function requireForegroundBody(
   requireMessageOrAttachment(value, ctx);
 }
 
+const composerMessageSchema = foregroundMessageObjectSchema.extend({
+  startWorkspaceMode: z.enum(['shared', 'worktree']).optional(),
+});
+
 // #3568: only POST /chat (and its /background sibling, which never queues)
 // takes `whenBusy`. An older Station strips the unknown key and refuses a busy
 // send as it always did, so the client keeps holding the message.
-export const foregroundMessageSchema = foregroundMessageObjectSchema
+export const foregroundMessageSchema = composerMessageSchema
   .extend({
     whenBusy: z.literal('queue').optional(),
     clientObservation: z.unknown().optional(),
+  })
+  .superRefine(requireForegroundBody);
+// A distinct route prevents an older host from silently stripping a privacy choice.
+const initialMemoryMessageSchema = composerMessageSchema
+  .extend({
+    initialChatMemoryMode: z.enum(['read-only', 'temporary']),
   })
   .superRefine(requireForegroundBody);
 const delegatedForegroundMessageSchema = foregroundMessageObjectSchema
@@ -1665,7 +1681,7 @@ interface DelegateTaskRequest {
   clientTurnId?: string;
   createRequestIntent?: unknown;
   delegationAttemptId?: string;
-  peerAttemptRecovery?: PeerDispatchReservation;
+  peerAttemptRecovery?: DelegateTaskInput['peerAttemptRecovery'];
   /**
    * #485: the verified delegation-kind device grant behind the CURRENT
    * request, resolved by the runtime from the middleware-owned principal
@@ -1676,6 +1692,8 @@ interface DelegateTaskRequest {
 }
 
 interface ForegroundMessageRequest extends CoordinatorForegroundTurnContext {
+  initialChatMemoryMode?: InitialChatMemoryMode;
+  initializeChatMemory?: (id: string) => void;
   /** #4827: see `ForegroundMessageInput.personAuthored`. */
   personAuthored?: true;
   skillExperience?: SkillExperienceStartInputV1;
@@ -2471,9 +2489,16 @@ export function createOrchestrationRoutes(
     executeForegroundMessage?: (
       input: ForegroundMessageRequest,
     ) => Promise<unknown>;
+    initializeChatMemory?: (
+      context: Context,
+      owner: string,
+      id: string,
+      mode: InitialChatMemoryMode,
+    ) => void;
     withPrivateMemoryBrief?: (
       context: Context,
       send: () => Promise<unknown>,
+      turn?: ChatMemoryTurn,
     ) => Promise<unknown>;
     /**
      * #2601: the delegation context a dispatch stamps on the session it
@@ -2506,6 +2531,7 @@ export function createOrchestrationRoutes(
       binding: AttachmentTurnBinding,
     ) => void;
     stagedHandoffEnabled?: () => boolean;
+    startWorkspaceChoice?: FeaturePreviewSelector;
     handoffConversation?: (
       input: ConversationHandoffRequest,
     ) => Promise<unknown>;
@@ -2530,6 +2556,7 @@ export function createOrchestrationRoutes(
       input: z.infer<typeof delegationOptionsSchema>,
     ) => Promise<unknown>;
     listDelegatedTasks?: (input: DelegatedTaskListRequest) => Promise<unknown>;
+    mayReadDelegatedResult?: (c: Context, snapshot: unknown) => boolean;
     observeDelegatedTask?: (
       input: DelegatedTaskReferenceRequest,
     ) => Promise<unknown>;
@@ -3108,6 +3135,7 @@ export function createOrchestrationRoutes(
     startDelegatedTaskActivityRefresh(resolveActorPrincipal(deps, c).userId);
     const data = await orchestrationService.listSessionReadModel(authority, {
       purpose: 'session-list',
+      signal: c.req.raw.signal,
       ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
     });
     return c.json({ success: true, data });
@@ -3346,12 +3374,17 @@ export function createOrchestrationRoutes(
         delegation: claimedDelegation,
         delegationAttestation,
         clientObservation: rawObservation,
+        startWorkspaceMode,
         ...body
       } = getBody(c) as z.infer<typeof foregroundMessageObjectSchema> & {
         delegation?: z.infer<typeof agentDelegationContextSchema>;
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        startWorkspaceMode?: z.infer<
+          typeof foregroundMessageSchema
+        >['startWorkspaceMode'];
+        initialChatMemoryMode?: InitialChatMemoryMode;
         clientObservation?: unknown;
       };
       if (!body.clientTurnId)
@@ -3363,6 +3396,51 @@ export function createOrchestrationRoutes(
           },
           400,
         );
+      const workspace = body.target.workspace;
+      if (startWorkspaceMode) {
+        if (
+          !deps.startWorkspaceChoice?.select({
+            enabled: () => true,
+            disabled: () => false,
+          })
+        ) {
+          return c.json(
+            new FeaturePreviewDisabledError(
+              'start-workspace-choice',
+              'Chat workspace choice',
+            ).refusal,
+            404,
+          );
+        }
+        if (
+          !route.composer ||
+          claimedDelegation ||
+          body.whenBusy ||
+          body.target.environment?.kind !== 'current' ||
+          workspace?.kind !== 'project' ||
+          workspace.cwd !== undefined ||
+          !personCredentialRequest(
+            c.req.raw,
+            deps.resolveInboundDeviceKind?.(c),
+          )
+        ) {
+          return c.json(
+            {
+              success: false,
+              error:
+                'Workspace choices require a personal foreground Project start on this Station, without a custom folder or queue.',
+            },
+            400,
+          );
+        }
+        const { refused } = withoutLockedNoOps({
+          defaultWorkspaceIsolation: startWorkspaceMode,
+        });
+        if (refused) return c.json(managedSettingRefusalBody(refused), 403);
+        Object.assign(workspace, {
+          workspaceIsolation: { mode: startWorkspaceMode },
+        });
+      }
       let verifiedMcpPromptOrigin:
         | import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin
         | undefined;
@@ -3672,6 +3750,25 @@ export function createOrchestrationRoutes(
         // Only the join wait a same-key retry may spend; never the send.
         joinWaitSignal: c.req.raw.signal,
       } as ForegroundMessageRequest;
+      if (body.initialChatMemoryMode) {
+        const mode = body.initialChatMemoryMode;
+        const initialize = deps.initializeChatMemory;
+        if (
+          !initialize ||
+          !foregroundRequest.personAuthored ||
+          resolvedTarget.environment.kind !== 'current'
+        )
+          return c.json(
+            {
+              success: false,
+              error:
+                'Private memory requires a new personal chat on this Station.',
+            },
+            403,
+          );
+        foregroundRequest.initializeChatMemory = (id) =>
+          initialize(c, userId, id, mode);
+      }
       // Not a delegation or an automatic background send.
       const reopenForSender = () => {
         if (
@@ -3688,30 +3785,57 @@ export function createOrchestrationRoutes(
           );
       };
       const markPatchCommentsSent = async (
-        threadId: string,
+        conversationId: string,
+        acceptingSessionId: string,
         clientTurnId: string,
       ) => {
+        const review = deps.turnPatchComments;
         if (
           !foregroundRequest.personAuthored ||
           resolvedTarget.environment.kind !== 'current' ||
-          !deps.turnPatchComments ||
+          !review ||
           !body.message.includes('Patch comment ')
         )
           return;
         try {
-          if (!mayReviewTurnPatch(c, threadId)) return;
-          deps.turnPatchComments.requirePreview();
+          if (!mayReviewTurnPatch(c, acceptingSessionId)) return;
+          review.requirePreview();
+          const members =
+            orchestrationService.conversationSessionIds(conversationId);
+          if (!members.includes(acceptingSessionId)) return;
           const tenantId = getTenantRequestContext(c.req.raw)?.tenantId ?? null;
-          await deps.turnPatchComments.store.markSent(
-            { tenantId, threadId },
-            userId,
-            body.message,
-            clientTurnId,
-          );
+          for (const threadId of members) {
+            if (!mayReviewTurnPatch(c, threadId)) continue;
+            const isAuthorized = () => {
+              const currentMembers =
+                orchestrationService.conversationSessionIds(conversationId);
+              return (
+                currentMembers.includes(acceptingSessionId) &&
+                currentMembers.includes(threadId) &&
+                mayReviewTurnPatch(c, acceptingSessionId) &&
+                (threadId === acceptingSessionId ||
+                  mayReviewTurnPatch(c, threadId))
+              );
+            };
+            await review.store
+              .markSent(
+                { tenantId, threadId },
+                userId,
+                body.message,
+                clientTurnId,
+                isAuthorized,
+              )
+              .catch((error: unknown) => {
+                deps.logger.warn?.('Could not update sent patch comments', {
+                  threadId,
+                  error: errorMessage(error),
+                });
+              });
+          }
         } catch (error) {
           if (error instanceof FeaturePreviewDisabledError) return;
           deps.logger.warn?.('Could not update sent patch comments', {
-            threadId,
+            threadId: acceptingSessionId,
             error: errorMessage(error),
           });
         }
@@ -3734,7 +3858,7 @@ export function createOrchestrationRoutes(
       // and whom placement would accept (`submit` refuses anyone else); any
       // other send goes on to the dispatch, which answers it as before.
       const followUp =
-        deps.threadInbox && !clientObservation
+        deps.threadInbox && !clientObservation && !body.initialChatMemoryMode
           ? inboxFollowUpOf(body, {
               delegated: Boolean(claimedDelegation || delegation),
               remote: resolvedTarget.environment.kind !== 'current',
@@ -3884,7 +4008,11 @@ export function createOrchestrationRoutes(
           }
           if (submitted.outcome === 'queued') {
             reopenForSender();
-            await markPatchCommentsSent(reviewSessionId, followUp.clientTurnId);
+            await markPatchCommentsSent(
+              followUp.conversationId,
+              reviewSessionId,
+              followUp.clientTurnId,
+            );
           }
           return queuedFollowUpResponse(c, submitted, followUp);
         };
@@ -3918,6 +4046,9 @@ export function createOrchestrationRoutes(
           forwarded: resolvedTarget.environment.kind !== 'current',
         });
       reopenForSender();
+      // Keep the notice on this response only. A retry gets the durable chat
+      // handle, even if the owner has already decided the proposal.
+      let pendingMemory = false;
       const data = await runForegroundCreateClaim(
         deps.delegationAttemptClaimStore?.createRequests,
         foregroundRequest,
@@ -3927,7 +4058,22 @@ export function createOrchestrationRoutes(
           const send = () =>
             deps.executeForegroundMessage!(request as ForegroundMessageRequest);
           return foregroundRequest.personAuthored && deps.withPrivateMemoryBrief
-            ? deps.withPrivateMemoryBrief(c, send)
+            ? deps.withPrivateMemoryBrief(
+                c,
+                send,
+                resolvedTarget.environment.kind === 'current' &&
+                  !resolvedTarget.workspace &&
+                  !body.initialChatMemoryMode &&
+                  !body.expectedInputRequest
+                  ? {
+                      message: request.message,
+                      conversationId: request.conversationId,
+                      onPending: () => {
+                        pendingMemory = true;
+                      },
+                    }
+                  : undefined,
+              )
             : send();
         },
         async (id) => orchestrationService.hasSessionStartRecord(id),
@@ -3945,7 +4091,11 @@ export function createOrchestrationRoutes(
         body.clientTurnId &&
         data.conversationId === body.conversationId
       )
-        await markPatchCommentsSent(data.sessionId, body.clientTurnId);
+        await markPatchCommentsSent(
+          data.conversationId,
+          data.sessionId,
+          body.clientTurnId,
+        );
       // archive#1897 logging slice 3: bind conversationId/agentSlug/userId
       // on the handle THIS dispatch actually resolved (never the request
       // body's optional `conversationId`, which is absent for a brand-new
@@ -3964,7 +4114,12 @@ export function createOrchestrationRoutes(
           hasAttachments: Boolean(body.attachments?.length),
         });
       }
-      return c.json({ success: true, data });
+      return c.json({
+        success: true,
+        data: pendingMemory
+          ? { ...data, privateMemory: 'pending-review' }
+          : data,
+      });
     } catch (failure) {
       let error = failure;
       const ceilingFailure = managedApprovalCeilingFailure(c, error);
@@ -4176,6 +4331,11 @@ export function createOrchestrationRoutes(
   };
   app.post('/chat', validate(foregroundMessageSchema), (c) =>
     handleForegroundMessage(c, { composer: true }),
+  );
+  app.post(
+    '/chat/with-private-memory',
+    validate(initialMemoryMessageSchema),
+    (c) => handleForegroundMessage(c, { composer: true }),
   );
   app.post('/chat/delegated', validate(delegatedForegroundMessageSchema), (c) =>
     handleForegroundMessage(c),
@@ -5418,8 +5578,15 @@ export function createOrchestrationRoutes(
         body.target.environment?.kind === 'saved'
           ? body.target.environment.id
           : undefined;
+      const managedPreparation =
+        body.target.workspace?.kind === 'project-portable-prepared' &&
+        body.attemptId === undefined;
       const canRecoverPeer =
         !!senderRequest &&
+        (!managedPreparation ||
+          (authority?.kind === 'caller' &&
+            authority.boundOperator &&
+            stationControlRequestCurrent(c.req.raw))) &&
         !roomRequest &&
         !body.attemptId &&
         portableIntent &&
@@ -5434,11 +5601,7 @@ export function createOrchestrationRoutes(
         (existingAttempt || deps.peerDelegationRecoveryEnabled?.());
       // A prepared receiver must claim an attempt before checking the source.
       // A verified sender may reserve that id on behalf of its calling Task.
-      if (
-        body.target.workspace?.kind === 'project-portable-prepared' &&
-        body.attemptId === undefined &&
-        !shouldRecoverPeer
-      )
+      if (managedPreparation && !shouldRecoverPeer)
         return c.json(
           {
             success: false,
@@ -5452,6 +5615,7 @@ export function createOrchestrationRoutes(
       const peerAttemptRecovery: DelegateTaskRequest['peerAttemptRecovery'] =
         shouldRecoverPeer && senderRequest
           ? {
+              ...(existingAttempt ? { existingAttempt } : {}),
               reserve(binding) {
                 if (!peerRecovery)
                   throw new Error(
@@ -5598,7 +5762,11 @@ export function createOrchestrationRoutes(
                 authorizeReceiverExecution,
                 inboundDeviceKind: deps.resolveInboundDeviceKind?.(c),
                 isRequestAuthorityCurrent: () =>
-                  deps.isRequestPrincipalCurrent?.(c.req.raw) ?? false,
+                  deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+                  (!managedPreparation ||
+                    (stationControlRequestCurrent(c.req.raw) &&
+                      (!!existingAttempt ||
+                        deps.peerDelegationRecoveryEnabled?.() === true))),
               }
             : {}),
         });
@@ -6458,6 +6626,16 @@ export function createOrchestrationRoutes(
     }
   });
 
+  // A denied local result must not look like a missing endpoint. Older
+  // clients retry a 404 against the legacy Session API.
+  const refuseDelegatedResult = (c: Context, data: unknown) =>
+    deps.mayReadDelegatedResult?.(c, data) === false
+      ? c.json(
+          { success: false, error: 'Delegated result is unavailable.' },
+          403,
+        )
+      : undefined;
+
   app.get('/delegations/:taskId', async (c) => {
     if (!deps.observeDelegatedTask) {
       return c.json(
@@ -6541,6 +6719,8 @@ export function createOrchestrationRoutes(
       });
       if (settlementAttemptId && !attemptCallerCurrent())
         return refusesSettlement();
+      const refused = refuseDelegatedResult(c, data);
+      if (refused) return refused;
       // #3158: the parent read its own child at rest; that result is not
       // delivered to it again. Background observations do not consume it.
       if (!parsed.data.includeSettlement)
@@ -6622,6 +6802,8 @@ export function createOrchestrationRoutes(
         taskId: param(c, 'taskId'),
         userId: resolveActorPrincipal(deps, c).userId,
       });
+      const refused = refuseDelegatedResult(c, data);
+      if (refused) return refused;
       return c.json({ success: true, data });
     } catch (error) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
@@ -7319,7 +7501,8 @@ export function createOrchestrationRoutes(
         identity.userId,
         identity.tenant,
       ) &&
-      orchestrationService.canUserReadSession(threadId, readAuthorityFor(c))
+      orchestrationService.canUserReadSession(threadId, readAuthorityFor(c)) &&
+      orchestrationService.hasPersistedSession(threadId)
     );
   };
   const missingTurnPatchSession = (c: Context) =>

@@ -17,6 +17,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
 default = []
+# Preview bundle for connecting to remote Stations without a local runtime.
+remote-client = []
+# Preview of app-owned local setup using the signed portable host.
+managed-host = []
 # Test-only embedded WebDriver. Release workflows never enable this feature;
 # a static boundary test pins that absence and the registration cfg below.
 webdriver = ["dep:tauri-plugin-wdio-webdriver"]
@@ -26,13 +30,15 @@ native-devtools = ["tauri/devtools"]
 appimage-runtime = []
 
 [build-dependencies]
-tauri-build = { version = "=2.7.1", features = [] }
-tauri-plugin = { version = "=2.7.1", features = ["build"] }
+json-patch = "5"
+tauri-utils = "=2.11.1"
+tauri-build = { version = "=2.8.1", features = [] }
+tauri-plugin = { version = "=2.8.1", features = ["build"] }
 serde_json = "1"
 plist = "=1.10.0"
 
 [dependencies]
-tauri = { version = "=2.12.1", features = ["tray-icon", "image-png"] }
+tauri = { version = "=2.13.1", features = ["tray-icon", "image-png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # rustls, because native requests reach the Station over HTTPS — a
@@ -47,12 +53,12 @@ dunce = "1"
 # dependency table, not the desktop-only one below: web push cannot reach the
 # native shell (Android WebView has no PushManager), so mobile is the whole
 # reason this is here (#910).
-tauri-plugin-notification = "=2.8.0"
+tauri-plugin-notification = "=2.8.1"
 # Mobile haptic feedback (station#1954). Official Tauri plugin — listed in the
 # shared table so capability ACL generation can resolve `haptics:*` permissions
 # on every target; `lib.rs` only `.plugin()`-inits it under `cfg(mobile)`.
 tauri-plugin-haptics = "=2.4.1"
-tauri-plugin-deep-link = "=2.6.1"
+tauri-plugin-deep-link = "=2.6.3"
 # `log` is the standard facade; the desktop shell has never emitted through it
 # before (#1899). Commodity crate, so a loose version like the other
 # non-Tauri-plugin dependencies above.
@@ -61,7 +67,7 @@ log = "0.4"
 # for a double-clicked .app with no terminal), stdout preserved for terminal
 # launches, and mobile support (android/ios "full" per its own platform
 # metadata) so this stays in the shared table rather than a desktop-only one.
-tauri-plugin-log = "=2.9.1"
+tauri-plugin-log = "=2.10.2"
 # Mirrors tauri's own (desktop-target) app_log_dir() resolution — home_dir()/
 # data_local_dir() — so the log-directory writability pre-check in run() can
 # run before an AppHandle exists (already resolved transitively by tauri
@@ -75,11 +81,12 @@ ring = "=0.17.14"
 zeroize = "=1.9.0"
 hpke = { version = "=0.13.0", default-features = false, features = ["alloc", "p256"] }
 serde_jcs = "=0.2.0"
-tauri-plugin-dialog = "=2.7.3"
+tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-opener = "=2.5.5"
 tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
+chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 # Self-update (#575). Desktop-only, matching this plugin's own supported
 # platforms (Windows, Linux, macOS). Registration is conditional at runtime
 # on the build carrying a usable `plugins.updater` config — see
@@ -93,7 +100,7 @@ tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 # functionally inert plugin, which is honest-inertness policy, not a second
 # crash guard.
 notify-rust = "=4.18.0"
-tauri-plugin-updater = "=2.14.0"
+tauri-plugin-updater = "=2.14.1"
 # The updater plugin's own HTTP client, named only for its redirect policy
 # (#4522): under a managed mirror, `configure_client` confines every hop to
 # the mirror's origin. Same version and no features of its own, so it is the
@@ -109,10 +116,10 @@ tauri-plugin-process = "=2.4.0"
 # matters beyond tidiness: on Windows/Linux a pairing deep link launches a NEW
 # process, and without this forwarding the URL lands in a doomed secondary
 # instead of the running app (the claim guards the sidecar slot, not the app).
-tauri-plugin-single-instance = { version = "=2.4.4", features = ["deep-link"] }
+tauri-plugin-single-instance = { version = "=2.5.5", features = ["deep-link"] }
 # Loopback-only embedded WebDriver for the real-shell E2E harness. Optional and
 # feature-gated so production artifacts do not carry an automation server.
-tauri-plugin-wdio-webdriver = { version = "=1.5.1", optional = true }
+tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 
 # The maintained Keyring 4 ecosystem moved its application API into
 # `keyring-core`; the `keyring` crate itself is now a sample/CLI crate and
@@ -135,7 +142,7 @@ security-framework = "=3.7.0"
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-native-keyring-store = "=1.1.0"
 # Browser Preview isolates its external page from the local caption webview.
-tauri = { version = "=2.12.1", features = ["unstable"] }
+tauri = { version = "=2.13.1", features = ["unstable"] }
 windows-sys = { version = "=0.61.2", features = [
   "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security",
   "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader",
@@ -144,6 +151,8 @@ windows-sys = { version = "=0.61.2", features = [
 ] }
 
 [target."cfg(target_os = \"linux\")".dependencies]
+# StatusNotifierItem provides native tooltip and activation events.
+tauri = { version = "=2.13.1", features = ["linux-ksni", "unstable"] }
 zbus-secret-service-keyring-store = { version = "=1.0.1", features = ["crypto-rust"] }
 
 [target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
@@ -167,6 +176,7 @@ jni = "0.21"
 ndk-context = "0.1"
 
 [target."cfg(target_os = \"ios\")".dependencies]
+tauri-plugin-station-project-browser = { path = "plugins/project-browser" }
 # Hinge geometry and posture for foldable iPhones (iOS 27.1+), read by the
 # WebView's fold store (src-ui/src/platform/fold). iOS-only: Android and
 # desktop WebViews use the CSS Viewport Segments API where they have it.
@@ -183,7 +193,7 @@ libc = "0.2"
 tempfile = "3"
 # The mock runtime lets unit tests inspect the actual native menu item built by
 # tray code without adding test machinery to release artifacts.
-tauri = { version = "=2.12.1", features = ["test"] }
+tauri = { version = "=2.13.1", features = ["test"] }
 
 # Release builds ship one native library per platform, and the Android APK is
 # almost entirely that library. With the default profile the nightly carried a

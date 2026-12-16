@@ -11,8 +11,9 @@ for the implementation contract.
 Add **Station Knowledge** in an agent’s Tools tab to read and capture records.
 The Station role includes it by default. This small MCP contains
 `list_knowledge_roots`, `list_knowledge_records`, `get_knowledge_record`,
-`add_knowledge_record`, and `search_knowledge`. Search needs an embedding
-connection; listing and reading records do not.
+`add_knowledge_record`, and `search_knowledge`. Search normally needs an embedding
+connection. [Scoped recall](#scoped-recall-preview) adds direct text search.
+Listing and reading records work without embeddings.
 The default-off [S3 feature](#experimental-read-only-s3-prefixes) adds
 `list_project_s3_sources`, `list_project_s3_objects` and `read_project_s3_object`
 when enabled.
@@ -39,7 +40,8 @@ Older Station versions cannot read a registry containing this new policy.
 
 Claude receives an in-process server. Codex and ACP receive separate,
 short-lived Knowledge credentials for the local HTTP endpoint; ACP requires
-observed HTTP MCP support. Native agents use a local HTTP connection only
+observed HTTP MCP support. Codex receives the selected built-in tools and
+their transport together at thread setup. Native agents use a local HTTP connection only
 inside an active, authorized turn. Credentials are scoped to the session and
 server, and session stop revokes them. HTTP custody does not claim bound
 session attribution; capture records its assurance and omits a session ID
@@ -49,6 +51,183 @@ existing support limits, including ACP’s refusal of individual selections.
 The [data tool registrations](../../src-server/tools/station-knowledge-tools.ts)
 and [native caller bridge](../../src-server/runtime/mcp/station-knowledge-native-tools.ts)
 own these paths.
+
+## Scoped recall preview
+
+Turn on **Scoped recall** in Settings → Advanced → Feature previews.
+Open **Customize → Knowledge**. To add your first file source, choose
+**Connect a source** to open **Your knowledge**. Create the recommended
+store for personal notes or connect a folder you already use.
+
+Start in **Search sources** with a name, a question or a ticket number.
+Station selects all searchable file sources when there are two to 100.
+Choose a single source to narrow the results. Switch to **Tasks** or
+**Chat messages** to carry your query into workspace search. These choices
+keep conversations and work items separate from your file results.
+
+**Text** reads current records directly. **Text + model** sends the query
+to the configured embedding model and combines current text with indexed
+matches. Live folders stay out of the index. If the model is unavailable
+or the index is empty, look for the text-only notice. The results reflect
+your access. A particular agent can have narrower access.
+
+Scan the highlighted matches. Expand a result for the full excerpt,
+**Source IDs** and **Copy citation**. An empty or outdated index can
+miss records. Try **Text** on a file store or
+run `./station knowledge reindex --root <id>`. After reconnecting a source,
+choose **Refresh** and select it again. The file picker excludes conversation
+records, author-private roots and older stores without registration IDs.
+A changed selection clears the previous results.
+
+You can also search a file store directly from **Your knowledge** or an
+expanded Project knowledge store.
+
+In **Customize → Knowledge** or **Your knowledge**, choose a default personal
+file store. Use **Add note** to type a note or
+select a Markdown or text file up to 64 KiB. Review and edit the copy before
+saving. Station switches to **Text** and looks up the saved record ID
+immediately, even if the index has not caught up. The original stays unchanged and later edits do not sync. This
+is a searchable reference for agents with access. It does not add a rule
+to future conversations.
+
+The preview also narrows the Knowledge tools. Project agents can list, read,
+search and capture only in stores attached to their recorded Project ID, subject
+to the existing permissions. Start a new chat if the old one only has a slug.
+Agents without a Project can use permitted personal roots. The operator's own
+source list stays unchanged. This restriction covers the registered store tools
+and Project S3 reads. It does not isolate shell tools, external providers,
+earlier transcripts or other context delivered to the model.
+
+**Delegated work.** A local child agent receives no personal brief or personal
+sources. With Scoped recall on, it can use registered sources in its verified
+Project. Before sending findings to the parent, Station checks that both
+sessions still belong to the same person and Project, that they have access,
+and that the same sources are still connected. A disconnected source or a
+disabled preview blocks the result, even after restart. Reconnecting the same
+folder creates a new registration. Start fresh work to use it.
+
+This check covers automatic local delivery and the parent agent’s
+`get_task` and `get_task_events` reads. It uses
+[registration fingerprints](../../src-server/services/knowledge/delegated-knowledge.ts)
+for the sources included in the child’s tool responses. For experimental S3
+sources it checks the local connection, without contacting AWS again. It
+cannot recall text already delivered or control shell access, remote agents
+or other tools.
+
+**Project and Task rooms.** Room agents use the Project recorded for the
+session, including in named Project channels. They cannot read your
+personal sources through Knowledge, receive a private memory brief or
+contribute room messages to private memory, even with Scoped recall off.
+
+When a Task is done, choose **Promote…** on a decision or dead end. Edit
+the lesson, check the Project and destination, then choose **Promote**.
+If a store disconnects or changes, the editor keeps your words and asks
+you to choose again. A read-only folder cannot receive lessons. Create a
+writable store in the Project first. Agents can find the published text
+through direct search.
+
+**Standing Agents.** Give the agent its own instructions and memory notes.
+Each routine keeps a separate checkpoint. When you
+[bind a Discord channel](discord-gateway.md#bind-a-standing-agent), the
+home chat and its routines stop using personal Knowledge sources and
+private memory. Only the home's recorded Project can supply registered
+sources. A personal home has none while bound. Earlier messages and
+agent notes can still influence replies. Use a dedicated home chat for
+a shared channel.
+
+Without embeddings, the CLI and agent search use text matching on current
+default-file records, Obsidian Kit records and connected notes folders. An exact ID or alias ranks ahead of
+title and body matches. Direct searches exclude retired and expired records.
+They examine up to 1,000 records using up to 16 distinct query terms, with
+a 1,024-character query limit and no metadata filters. When you search one
+default or Obsidian Kit store by record ID, Station reserves a place for
+that ID even in a larger library. It reads each candidate file at most once.
+Skipped sources and a reached limit mean results are partial. Conversation history and author-private
+records have separate access paths. Plain Markdown in an Obsidian vault
+does not automatically become a Kit record.
+
+With a search model, eligible unfiltered agent and CLI queries combine
+direct Kit matches with indexed matches. The two rankings vote once per
+record. Exact text IDs and aliases come first. Direct matches can use
+tags, word proximity and links within a source. Try “latest release”
+to favor newer updates among equally strong matches. The scan shares
+its record budget across sources, so narrow a partial search and try again.
+
+A folder-only search stays local. Mixed searches send the query to the
+model. Filters and queries longer than 1,024 characters skip direct reads.
+If only the index can search a source, text fallback cannot include it.
+Turning off the preview hides connected folders, keeps their registrations
+and restores the original tool scope and embedding requirement.
+See the [rollout and evidence plan](../plans/memory-and-sources.md).
+
+### Search a live folder or Obsidian vault
+
+With **Scoped recall** on, choose a folder on the Station host. The folder
+can coexist with a store for saved notes. Choose a dedicated notes folder.
+People with access will see future edits and new files in its subfolders.
+
+| Who should find the notes? | Where to connect |
+| --- | --- |
+| You and your personal agents | **Settings → Your knowledge → Markdown folders → Connect folder**. Check the folder, then choose **Connect read only**. |
+| Project members and agents with access to that Project | **Project settings → Sources → Connect an existing library on this Station**. Select **Markdown folder · read only**, check the source, then choose **Share folder**. |
+
+Search for a distinctive phrase in the folder row. Expand a result for its
+relative path and citation. A citation follows edits at the same path.
+Renaming a file changes its ID. A missing or replaced folder requires a new
+connection. **Disconnect** leaves the files in place. Earlier messages can
+still contain excerpts.
+
+Station reads UTF-8 `.md`, `.markdown` and `.txt` files up to 64 KiB each.
+Each folder read stops at 8 MiB or 1,000 files and uses the directory scan's
+entry, depth and local `.gitignore` rules. Hidden entries, links and build
+folders are excluded. Partial results can indicate an unreadable file or
+a scan limit. Narrow the folder or fix the files and search again.
+
+Station checks the folder identity on each read, including after restart.
+It refuses the user home itself and any folder containing or inside Station
+data. The folder adapter never writes files or sends file bodies for indexing.
+Agents can receive matching text through Knowledge tools. A read-only
+connection does not restrict shell access or other tools. Connecting the
+same folder separately to a Project shares those notes with that Project.
+Each registration has its own audience and disconnect action. Disabling
+the preview blocks future folder reads. An open chat may retain its existing
+tools and previous results.
+
+### Copy one item from another system
+
+In **Settings → Your knowledge → Connect folder**, expand **Copy from
+GitHub, Notion or another source**. Pick a source and copy the example.
+Replace the reference and run it on the Station machine. The CLI creates
+a new folder in your home directory. If you choose `--out` instead,
+use a new folder outside any shared or connected directory.
+
+```sh
+station knowledge snapshot github OWNER/REPO/123
+```
+
+| Source | Reference | Environment on the CLI machine |
+| --- | --- | --- |
+| `github` | `OWNER/REPO/123` for the issue title and body | `GITHUB_TOKEN` for private issues |
+| `notion` | Page UUID, with or without hyphens | `NOTION_TOKEN` with access to the page |
+| `drive` | Google Doc ID for a plain text export | `GOOGLE_DRIVE_TOKEN` OAuth access token |
+| `confluence` | `CLOUD_ID/PAGE_ID` for Cloud page text | `CONFLUENCE_TOKEN` OAuth access token |
+| `linear` | Issue key or ID | `LINEAR_API_KEY` personal key |
+| `qdrant` | `COLLECTION/POINT_ID` for the point’s `payload.text` | `STATION_SNAPSHOT_QDRANT_URL`, optional `QDRANT_API_KEY` |
+| `mcp` | One resource URI without credentials, query or fragment | `STATION_SNAPSHOT_MCP_URL`, optional `STATION_SNAPSHOT_MCP_TOKEN` |
+| `json` | Path to a UTF-8 file such as `{"title":"Handbook","text":"Doors open at nine."}` | No token |
+
+Use a trusted HTTPS endpoint or local loopback for Qdrant and MCP.
+MCP requires Streamable HTTP with JSON responses, protocol 2025-06-18
+and one text result for the exact URI. The CLI reads the resource without
+calling tools. It refuses redirects, responses above 1 MiB and copies
+above 64 KiB including the source label and timestamp. Comments,
+attachments, rich embeds and other pages are outside this copy.
+
+Review the text file for sensitive information. Choose the printed folder,
+check it and **Connect read only**. The command never registers a source.
+The local copy remains after disconnect or loss of upstream access.
+To refresh it, make a fresh copy in a new directory, review it and
+replace the connection. Delete old files yourself when appropriate.
 
 ## Two layers: store vs. index
 
@@ -197,6 +376,11 @@ root through `POST /api/knowledge/memory/root`. Disabling the preview hides the
 root and refuses memory operations; saved records and proposals remain on disk.
 Project membership and delegation do not grant access to this root.
 
+On Windows, Corpus can recover interrupted private memory writes when Station
+restarts while Windows keeps running. Corpus flushes files, but Node.js cannot
+flush directories on Windows. Recovery after a power loss or an operating
+system crash is not guaranteed.
+
 `POST /api/knowledge/memory/proposals` stages a candidate with an opaque
 `requestKey`, and `GET /api/knowledge/memory/proposals` is the explicit proposal
 query. Reusing a key for different input is refused. Pending proposals are not
@@ -212,18 +396,82 @@ Proposals submitted through this route are attributed to the operator; Corpus
 refuses that same person as an approver. Corpus permits the proposer to reject a
 proposal, but rejection retains its content. Proposal content remains in the
 store until erased through a separately authorized flow.
-With the preview enabled, **Your knowledge** lists proposals for lookup and
-can look up a record or proposal by ID. The preview identifies the target; affected claims are
+With the preview enabled, open **Your knowledge → Look up a memory or
+proposal by ID**. Choose a proposal or enter an ID. The preview identifies
+the target. Affected claims are
 unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
 Corpus provides a cascade preview, but Station does not show it yet.
 Erasure remains unavailable until index cleanup and recovery are fenced
 ([#4593](https://github.com/kontourai/station/issues/4593)).
 
+### Choose what a chat remembers
+
+On a personal Station with **Private memory** on, choose **More start
+options → Private memory** before you start a chat. The composer shows your
+selection. Remove it to return to Normal. In an existing chat, choose
+**More → Private memory**. Choose **Manage memories** to review or correct
+what you’ve saved. Save any change to the chat mode first. Your choice
+follows the conversation when you change engines or restart Station.
+
+| Choice | Use confirmed private memories | Allow new private memories from this chat |
+| --- | --- | --- |
+| Normal | Yes | Yes |
+| Don’t remember this chat | Yes | No |
+| Temporary | No | No |
+
+All three keep chat history. The choice applies to future private memory
+requests. It cannot withdraw context already sent to an engine. Project
+instructions, Task state, ordinary sources, shell access and the engine's own
+history are separate. You can still write a memory yourself in Settings.
+
+If Station cannot confirm delivery of the first message, it checks the
+original send. After confirmed non-delivery, **Retry** keeps the same
+choice and message key. A host that cannot use the choice cannot start the
+chat with it.
+
 ### Review, recall and brief
 
-With the preview on, **Settings → Your knowledge → Your
-saved memories** does three things with what your agents have
-learned about you and your work:
+In **Settings → Your knowledge → Your saved memories**, choose **Add
+memory**, enter a topic and a statement, and choose **Send for review**.
+Open **Review** and choose **Remember** or **Don’t save**. Station uses
+your words as evidence and creates your private store on the first draft.
+
+In a **Normal** direct chat on your personal Station, you can also send
+one line such as `Remember that my timezone is UTC.`, `Remember I prefer
+short answers.` or `Remember to run tests before committing.` You can
+also use `Remember: Writing style = I prefer short answers.` Station
+sends the message to the agent as usual. After the agent accepts the turn,
+Station can queue your exact words for review. When **Ready for review**
+appears, choose **Review** or open **Your saved memories** later. Choose
+**Remember** to approve it. An agent reply alone cannot confirm a save.
+
+This works for a fresh message typed by the host operator. It skips Project,
+Task, delegated and Standing Agent work, quoted text, messages with recognized
+credentials and duplicate facts. The preview does not scan chat history
+or schedule background extraction.
+
+Say `Actually, my timezone is CET.` to propose a correction to one current
+personal fact. If the topic is missing or ambiguous, use **Correct** in
+Settings. Repeating an approved routine in a fresh message can offer
+**Draft skill** in **Your saved memories**. Review the name and instructions
+before choosing **Download SKILL.md**. The file is a separate copy.
+Downloading it neither installs the skill nor shares it with other people.
+
+On an answer with a recorded context receipt, the lock indicates private
+memory and the folder indicates project sources. Expand **Added context**
+to see what Station included.
+**Manage memories** opens your current settings. **Search sources** opens
+Knowledge. The receipt describes the material Station supplied on that
+turn. Search shows what you can access now. Neither proves which passage
+influenced the answer.
+
+To replace something, search for it and choose **Correct**. Edit the
+statement, send it for review, then compare the two versions. **Keep
+current** leaves the old version active. **Use new** changes what future
+briefings include. Both versions remain searchable with links to each
+other. Only the current reviewed version offers **Correct**.
+
+For memories from other sources:
 
 - **You check the doubtful ones.** Station asks you only when a new memory
   disagrees with an older one, replaces something Station remembers, came from a
@@ -240,11 +488,14 @@ learned about you and your work:
   The external session must have a recorded owner that matches your signed-in
   identity. Station labels the brief as background. It leaves out unreviewed,
   rejected, superseded, inferred and hidden claims. The entry budget is 6 KB.
-  Disabling the preview stops future delivery.
+  Before sending the first turn, Station checks your access again and
+  compares the brief with the current reviewed entries. If access changed,
+  the preview is off or the entries changed, your message goes ahead
+  without the reserved brief. Earlier turns remain in the engine’s history.
 
-Only you, signed in at this Station, can approve a memory. If an agent or another
-device tries, Station saves it as a note and the memory keeps waiting for you. A
-replacement reaches new chats only after you confirm it. The exact list of who
+Only the owner at the host or on a qualifying paired device can confirm a
+memory. An agent’s review is recorded as a note and the memory keeps
+waiting for you. A replacement reaches new chats only after you confirm it. The exact list of who
 counts is in the [threat model](../security/remote-access-threat-model.md).
 
 How it works, for integrators:
@@ -262,8 +513,15 @@ Claims arrive as Corpus create proposals whose body is the Knowledge Kit's
 distilled-claim envelope (category `memory.claim`). Station reads that claim,
 checks it against its own content-addressed id, and compares it with the claims
 proposed before it. When two disagree, the earlier one stays searchable and the
-later one goes to you. Station does not distil sessions or schedule distillation
-in this preview.
+later one goes to you. An explicit chat request retains its source Session
+and turn so you can distinguish it from a note typed in Settings.
+
+**Project memories.** A memory with a `projectSlug` qualifier or a workspace
+file anchor stays in that Project. Station records the Project ID when you
+confirm it. Only chats with that recorded ID and current access receive the
+memory or its file warnings automatically. A new Project with the same slug
+doesn’t inherit it. Older confirmations without an ID remain available in
+your private search and brief. Confirm them again to use them in Project chats.
 
 **Workspace file anchors.** When confirming or correcting a memory, the owner
 can pass `fileAnchors` with a Project slug and up to four workspace-relative paths
@@ -278,7 +536,7 @@ check. After checking the files, submit a new acceptance or correction with
 updated anchors.
 
 **Pitfalls at tool use.** In a Station-engine Project session, a confirmed
-`pitfall` or `rule` claim with the same `projectSlug` qualifier can pause a
+`pitfall` or `rule` claim with a matching Project ID and `projectSlug` qualifier can pause a
 matching tool call once per session. Write an exact shell command in backticks,
 or write a tool pattern such as `tool:read_file` in backticks. The agent sees a
 short warning to check the workspace before reissuing the call. The warning uses
@@ -307,8 +565,8 @@ Known limits:
   several people could see is therefore queued too: you decide it, and it still
   shows in search meanwhile. The envelope's own record of its source is ignored,
   because it cannot be checked. Real source custody is the Surface work above.
-- **Replacements aren't checked.** Search shows what a memory replaces, but
-  Station doesn't yet confirm that the replacement is valid.
+- **Corrections.** Owner-written replacements must target a current reviewed
+  claim. An external producer’s proposed link alone cannot confirm a correction.
 - **External engines.** Station attaches the brief to the model input for a new
   local session. The typed message, Station's replay input and repository files
   exclude the brief. Station redacts known credential formats before delivery.
@@ -322,6 +580,32 @@ Known limits:
   `/memory-marker`; [flow-agents#1611](https://github.com/kontourai/flow-agents/issues/1611)),
   and Station takes the brief's markers from `/memory-marker`. It still decodes
   envelopes, compiles the brief and matches recall with its own code.
+
+### Compare retrieval on synthetic notes
+
+Run `node --import tsx scripts/knowledge-retrieval-bench.ts` from a development
+checkout. It creates a temporary home, reads the [same questions and notes](../../scripts/fixtures/knowledge-retrieval.json)
+through a real folder registration, and checks each returned citation against
+the record. To compare with KiroCrew, use its Python environment with an
+isolated home and pass the resulting JSON to the same scorer.
+
+```sh
+work=$(mktemp -d)
+HOME="$work" python3 -IB scripts/knowledge-retrieval-kiro.py > "$work/kiro.json"
+node --import tsx scripts/knowledge-retrieval-bench.ts "$work/kiro.json"
+```
+
+Pass `--holdout` as the first argument to both scripts for a second set
+of notes and questions, including non-English text, similar identifiers
+and unanswerable questions that share words with the notes.
+
+The [scorer](../../scripts/knowledge-retrieval-bench.ts) reports which
+questions found the right note first or in the top five, which excerpts
+contain the expected evidence, and how often an unanswerable question got
+results. Latency includes Station’s live folder checks. The
+[KiroCrew adapter](../../scripts/knowledge-retrieval-kiro.py) searches an
+already populated temporary database. Neither run measures model answers,
+access isolation, review effort or performance on your library.
 
 ### Measuring whether review is worth it
 
@@ -543,16 +827,24 @@ Scope it to one root with `--root`, same flag as `reindex`:
 
 Each result names the matched record's root, title, category, score, and a text excerpt — the same
 `POST /api/knowledge/index/search` route the Ask tab (below) and the `search_knowledge` station-control
-MCP tool both call. The route re-reads each record through its adapter and
-returns the current title/category with the indexed excerpt and score.
+MCP tool both call. With [Scoped recall](#scoped-recall-preview) and no
+embedder, the CLI reports a local text search on standard error and warns
+when sources were skipped or the record limit was reached.
+
+For an indexed search, the route re-reads each record through its adapter
+and returns the current title and category with the indexed excerpt and score.
+The following rules apply to indexed hits.
 
 - A missing or inaccessible record is omitted.
 - An excerpt is returned only while the re-read record's body still contains it
   as a chunk. A title or category edit keeps the hit; a body edit that removes
   the indexed text withholds it. Withheld records are counted in
-  `index.staleRecords`, and the CLI warns about them. Reindex to search them again.
-- A retired record is still returned while its body is unchanged; the route
-  does not check lifecycle status. Open the source record for its lifecycle.
+  `index.staleRecords`, and the CLI warns about them. Reindex for current
+  semantic matches. Live text results can include the edited version.
+- With Scoped recall on, Station excludes retired and expired records from
+  indexed results too. With the preview off, an indexed excerpt can still
+  match an unchanged record after retirement or expiry. Open the source
+  record to check its status.
 - Hits the caller may not read, and withheld hits, do not shrink the answer.
   The route reads further down the ranking, up to 1,000 hits, until it has
   `topK` results. If it stops at that bound first, `index.scanLimitReached` is
@@ -599,7 +891,7 @@ Station user actually gets a knowledge store in the first place, without reading
 
 **Your knowledge** in Settings is an operator-managed personal store on
 the connected Station. Settings search and the published registry identify
-this row as personal. The card displays the first ordinary personal root
+this row as personal. The card displays the first ordinary personal store alongside connected [Markdown folders](#search-a-live-folder-or-obsidian-vault)
 returned by the server. It skips author-private memory roots and the read-only
 `root:conversations` root. The registry permits multiple personal roots, and
 the card keeps using the first eligible one. Agent access still depends on
@@ -614,9 +906,9 @@ location to `{dataDir}/knowledge/personal` (typically `<STATION_HOME>/knowledge/
 built-in Kit default-store adapter. Once it exists, the section shows its location, display name, and
 adapter instead of the create action.
 
-**Connecting an existing Obsidian vault.** Instead of creating a fresh store, you can connect a vault
-you already keep in Obsidian, via the "Connect an existing Obsidian vault instead" affordance (only
-offered while there is no personal knowledge store yet — this form stops offering creation once it finds a personal root). Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
+**Connecting an Obsidian Kit store.** For ordinary notes, use [Markdown folders](#search-a-live-folder-or-obsidian-vault). For a writable Kit store, connect a vault
+you already keep in Obsidian, via **Connect a writable Obsidian store** (with Scoped recall off, **Connect an existing Obsidian vault instead**). This is only
+offered until you have a writable personal store. Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
 checks that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
 or an empty directory with no `.obsidian/` marker — is shown as a named error with the real reason
@@ -814,15 +1106,14 @@ with a temporary model and no approval hooks cannot receive Project additions;
 a Project with no additions keeps the existing recovery behavior.
 
 Knowledge MCP access retains the session owner's store permissions. Adding it
-because a Project store exists does not restrict it exclusively to that Project;
-other stores remain accessible only if the owner is allowed to use them. Project
-MCP choices are delivery defaults, not new approval or credential grants.
+because a Project store exists does not itself confine access. With Scoped recall off,
+ordinary agents retain the owner’s store permissions. Delegated children have
+no Knowledge tool access until Scoped recall is enabled. Project MCP choices are delivery defaults, not new approval or credential grants.
 `list_knowledge_roots` returns each Project store's durable Project ID and, when
 the verified session has a recorded Project identity, marks matching stores
 with `isCurrentProject`. The current Project ID and slug accompany that marker.
 For a question about this Project, use its marked store rather than a similarly
-named policy from another accessible Project. This is source orientation, not
-read confinement. Legacy sessions without a recorded Project ID receive no
+named policy from another accessible Project. The marker is a hint. The [Scoped recall preview](#scoped-recall-preview) separately enforces Project scope. Legacy sessions without a recorded Project ID receive no
 current-Project hint. A caller revoked during hint resolution receives a refusal
 instead of the already-read roots.
 
@@ -1017,15 +1308,12 @@ you want the exact wording behind an excerpt, follow its source link — every e
 back to the Kit record it came from (`examples/meeting-notes/src/AskPane.tsx`, backed by
 `POST /api/knowledge/index/search`, `src-server/routes/knowledge/knowledge-index-routes.ts`).
 
-**The no-embedding-connection state.** Search embeds your query text before it can match anything,
-so it needs an embedding-capable provider configured (the same requirement
-`./station knowledge reindex`/`migrate` already have, described earlier in this guide). If none is
-configured, Ask shows an honest "No embedding model configured" state with a direct link to
-`Customize → Providers` — never a silent empty-results screen. Once you configure one, existing
-records still need an index before they are searchable. Run
-`./station knowledge reindex` after capturing, compiling, or editing records.
-The current route composition has no record-change subscriber that automatically
-updates this index.
+**Search without a model.** [Scoped recall](#scoped-recall-preview) can
+return direct matches from eligible file sources. With the preview off and no
+embedding connection, Ask shows “No embedding model configured” and links to
+**Customize → Providers**. For semantic matches, run
+`./station knowledge reindex` after capturing, compiling or editing records.
+The index does not rebuild automatically.
 
 ## Where Knowledge Kit comes from
 
@@ -1153,9 +1441,51 @@ Those require their own configured service or device observation.
 
 ## Reviewed learning lifecycle
 
-Project Sources also offers the **Learning lifecycle review** preview. It uses
-Knowledge Kit's public lifecycle API rather than interpreting a raw record's
-`active` status as approved guidance. Sources, evaluation, decision, activation,
+With **Learning lifecycle review** enabled, open a done Task and find
+**Lessons for the Project**. Choose **Review as learning** on a standing
+decision or dead end. **Promote** writes a separate raw knowledge record.
+
+Edit the title and instructions, describe the expected effect and choose
+**Review proposal**. Check the Task, record key, version, source revision and
+destination Project. Remove private details before choosing **Propose to owner**.
+Only the Station operator can review proposals. If the source changes, close
+the draft and start again from the current record.
+
+Leave **Publish to Project members on activation** off for operator-only
+briefs. This also applies to earlier proposals without an audience choice.
+To publish a standing Task lesson, select it before **Review proposal**.
+Include the decision, alternatives and checks in the edited instructions.
+Members will see the title and instructions exactly as written. Remove any
+private text, including details copied from the original Task. Rated responses
+can only be used for operator guidance.
+
+In **Project settings → Sources → Learning review**, evaluate and approve the
+proposal. Choose **activate**, check the Project and audience again, then
+choose **Publish to Project members**. For operator guidance the button reads
+**Activate for Task briefs**. Publication grants no access. A member needs
+current access to the Project and the shared source Task.
+
+In a later Task, open **Plan → Read Project lessons**. Members on the Project
+page can open a shared item under **Shared work** and look under **Project
+lessons**. Native relay connections do not support Project lessons.
+Choose a title to read the listed revision. Match the lesson ID and
+revision to the citation in a Task brief. The reader shows the source Task,
+record type, version, source digest, author and publisher. An Agent author
+appears as **Agent session**. The original Task memory and transcript stay
+private. The reader does not generate an answer or verify the stated checks.
+
+To correct a lesson, publish a new proposal and choose **supersede** on the
+old lesson with the new revision. The replacement lists prior revisions the
+reader can still trace. To withdraw a lesson, choose **retire** and give a
+reason. Retired and superseded wording leaves the reader and future briefs.
+A changed source needs fresh review. Inspect recorded contributions in Learning
+review for earlier Task turns. Coverage is limited to 100 recent turns and
+does not count every reader or prove the lesson influenced an answer.
+The [sharing guide](deployment-authentication.md#invite-and-manage-people-from-a-project)
+explains how Task access affects delivery.
+
+Knowledge Kit's public lifecycle API tracks review. A raw record marked
+`active` still needs review before it can become approved guidance. Sources, evaluation, decision, activation,
 effects and retirement retain distinct owner receipts. See
 [bounded agent work](agent-efficiency.md#review-and-use-a-learning) for the
 operator flow, current consumer and platform limits.

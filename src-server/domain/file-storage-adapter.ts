@@ -69,6 +69,7 @@ import {
   type StoredFileRevision,
 } from './project-file-transactions.js';
 import { parseProjectPortableIdentity } from './project-identity-record.js';
+import type { SharedComputePublication } from './shared-compute-publication.js';
 import {
   assertSafeLayoutPathSegment,
   type ConversationRecord,
@@ -116,12 +117,19 @@ const OWNED_LAYOUT_ORDER_MAX_BYTES = 64 * 1024;
  */
 const OWNED_LAYOUT_IMMUTABLE_FIELDS = ['id', 'createdAt'] as const;
 
+// Keep legacy omissions distinct from explicit empty arrays without serializing
+// the distinction through the provider API or writing it back to disk.
+export const MISSING_PROVIDER_CAPABILITIES = Symbol(
+  'missing provider capabilities',
+);
+
 export class FileStorageAdapter implements IStorageAdapter {
   readonly #transactions: ProjectFileTransactions;
 
   constructor(
     private readonly projectHomeDir: string,
     faults?: ProjectFileTransactionFaults,
+    private readonly sharedComputePublication?: SharedComputePublication,
   ) {
     this.#transactions = new ProjectFileTransactions(
       projectHomeDir,
@@ -743,7 +751,11 @@ export class FileStorageAdapter implements IStorageAdapter {
       }),
     ).map((provider) =>
       provider.capabilities == null
-        ? { ...provider, capabilities: [] }
+        ? {
+            ...provider,
+            capabilities: [],
+            [MISSING_PROVIDER_CAPABILITIES]: true,
+          }
         : provider,
     );
   }
@@ -761,20 +773,7 @@ export class FileStorageAdapter implements IStorageAdapter {
   async saveProviderConnection(
     config: ProviderConnectionConfig,
   ): Promise<void> {
-    await mutateJsonFile<unknown>(
-      this.providersPath,
-      [],
-      (value) => {
-        const providers = this.validateProviders(value);
-        const index = providers.findIndex(
-          (provider) => provider.id === config.id,
-        );
-        if (index >= 0) providers[index] = config;
-        else providers.push(config);
-        return this.validateProviders(providers);
-      },
-      { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
-    );
+    await this.updateProviderConnection(config.id, () => config);
   }
 
   async updateProviderConnection(
@@ -783,6 +782,21 @@ export class FileStorageAdapter implements IStorageAdapter {
       current: ProviderConnectionConfig | undefined,
     ) => ProviderConnectionConfig | undefined,
   ): Promise<boolean> {
+    return this.mutateProvider(id, update);
+  }
+
+  async deleteProviderConnection(id: string): Promise<void> {
+    await this.mutateProvider(id, 'delete');
+  }
+
+  private async mutateProvider(
+    id: string,
+    update:
+      | 'delete'
+      | ((
+          current: ProviderConnectionConfig | undefined,
+        ) => ProviderConnectionConfig | undefined),
+  ): Promise<boolean> {
     let written = false;
     await mutateJsonFile<unknown>(
       this.providersPath,
@@ -790,34 +804,44 @@ export class FileStorageAdapter implements IStorageAdapter {
       (value) => {
         const providers = this.validateProviders(value);
         const index = providers.findIndex((provider) => provider.id === id);
-        const next = update(index >= 0 ? providers[index] : undefined);
-        // Nothing to store: the same list is published, byte for byte.
-        if (!next) return providers;
-        if (index >= 0) providers[index] = next;
-        else providers.push(next);
+        if (update === 'delete') {
+          if (index < 0)
+            throw new Error(`Provider connection '${id}' not found`);
+          providers.splice(index, 1);
+        } else {
+          // An updater may edit its input and then decline the write.
+          const next = update(
+            index < 0 ? undefined : structuredClone(providers[index]),
+          );
+          if (!next) return providers;
+          if (next.id !== id)
+            throw new Error(
+              'Provider connection identity changed during update.',
+            );
+          if (index < 0) providers.push(next);
+          else providers[index] = next;
+        }
         written = true;
         return this.validateProviders(providers);
       },
-      { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
+      {
+        maxBytes: 2 * 1024 * 1024,
+        label: 'provider config',
+        beginPublication: (serialized) => {
+          if (!written || !this.sharedComputePublication) return;
+          const matches = this.validateProviders(JSON.parse(serialized)).filter(
+            (provider) => provider.id === id,
+          );
+          if (matches.length !== (update === 'delete' ? 0 : 1))
+            throw new Error(
+              'Provider connection identity changed before publication.',
+            );
+          const finish = this.sharedComputePublication.begin('provider', id);
+          return () => finish(matches[0] ?? null);
+        },
+      },
     );
     return written;
-  }
-
-  async deleteProviderConnection(id: string): Promise<void> {
-    await mutateJsonFile<unknown>(
-      this.providersPath,
-      [],
-      (value) => {
-        const providers = this.validateProviders(value);
-        const index = providers.findIndex((provider) => provider.id === id);
-        if (index < 0) {
-          throw new Error(`Provider connection '${id}' not found`);
-        }
-        providers.splice(index, 1);
-        return providers;
-      },
-      { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
-    );
   }
 
   // Knowledge store roots (K2) — root METADATA only (id/scope/adapterId/storeRoot

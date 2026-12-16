@@ -13,8 +13,10 @@ export function selectGalleryScreens(paths) {
   const inputs = paths.filter(
     (path) => classifyGalleryChangedPaths([path]).relevant,
   );
-  if (!inputs.length || !inputs.every(isGalleryUiPath)) return null;
-  const coverage = galleryCoverage({ changedPaths: inputs });
+  const options = { includeHelpers: true };
+  if (!inputs.length || !inputs.every((path) => isGalleryUiPath(path, options)))
+    return null;
+  const coverage = galleryCoverage({ changedPaths: inputs, ...options });
   if (
     !coverage ||
     coverage.screens === 'all' ||
@@ -32,4 +34,8 @@ if (invokedDirectly(import.meta.url)) {
     throw new Error('Expected the composed base SHA');
   const screens = selectGalleryScreens(changedPathsSince(base));
   if (screens) console.log(screens.join(','));
+  else
+    console.error(
+      'Full Gallery required: the changed inputs do not map to a strict screen subset.',
+    );
 }

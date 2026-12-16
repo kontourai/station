@@ -47,21 +47,23 @@ import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
-  attentionKindLabel,
   explainSessionFailure,
   isAcknowledgeableAttentionItem,
   isApprovalLivePending,
-  isPeerHostedAttentionItem,
-  peerAttentionElsewhereText,
-  peerRequestDecision,
-  sessionFailedIdentity,
 } from '../../utils/attention';
 import {
   isPlainLeftClick,
   navigateToAttentionTarget,
   openThenAcknowledge,
 } from '../../utils/attentionOpen';
+import { attentionKindLabel } from '../../utils/notificationLabels';
 import { formatNotificationTime } from '../../utils/notifications';
+import {
+  isPeerHostedAttentionItem,
+  peerAttentionElsewhereText,
+  peerRequestDecision,
+} from '../../utils/peerAttention';
+import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
@@ -83,6 +85,7 @@ import { SkeletonList } from '../state';
 import { AccessRequestReview } from './AccessRequestReview';
 import { ExactRequestInline } from './ExactRequestInline';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+import { useAttentionDraft } from './useAttentionDraft';
 import './AttentionCard.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { useProposedChangeDecision } from '../review/proposedChangeDecision';
@@ -90,6 +93,7 @@ import {
   ACKNOWLEDGE_ATTENTION_ACTION,
   DISMISS_NOTIFICATION_ACTION,
 } from './notificationRowActions';
+import { SessionFailureFacts } from './SessionFailureFacts';
 
 /** Recorded on a decision taken from the inbox. See `proposedChangeDecision`. */
 const INBOX_DECISION_SURFACE = 'notifications';
@@ -111,6 +115,7 @@ export function AttentionCard({
   context = [],
   menuItems,
   onMarkDone,
+  markDoneAvailable = true,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -130,6 +135,7 @@ export function AttentionCard({
    * writes at once.
    */
   onMarkDone?: (item: AttentionItem) => void;
+  markDoneAvailable?: boolean;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const openOnly =
@@ -145,31 +151,32 @@ export function AttentionCard({
   const dismissNotification = useDismissNotificationMutation();
   // #1536 D8: a standing notice is not dismissible, and archive#3779: the
   // labels come from the shared action model.
-  const dismissItems: RowMenuItem[] = !menuMode
-    ? []
-    : item.kind === 'approval'
-      ? [
-          {
-            id: 'dismiss',
-            label: DISMISS_NOTIFICATION_ACTION.label,
-            disabled: dismissNotification.isPending,
-            onSelect: () =>
-              onMarkDone
-                ? onMarkDone(item)
-                : dismissNotification.mutate(item.source.notificationId),
-          },
-        ]
-      : isAcknowledgeableAttentionItem(item)
+  const dismissItems: RowMenuItem[] =
+    !menuMode || !markDoneAvailable
+      ? []
+      : item.kind === 'approval'
         ? [
             {
               id: 'dismiss',
-              label: ACKNOWLEDGE_ATTENTION_ACTION.label,
-              disabled: acknowledge.isPending,
+              label: DISMISS_NOTIFICATION_ACTION.label,
+              disabled: dismissNotification.isPending,
               onSelect: () =>
-                onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
+                onMarkDone
+                  ? onMarkDone(item)
+                  : dismissNotification.mutate(item.source.notificationId),
             },
           ]
-        : [];
+        : isAcknowledgeableAttentionItem(item)
+          ? [
+              {
+                id: 'dismiss',
+                label: ACKNOWLEDGE_ATTENTION_ACTION.label,
+                disabled: acknowledge.isPending,
+                onSelect: () =>
+                  onMarkDone ? onMarkDone(item) : acknowledge.mutate(item.id),
+              },
+            ]
+          : [];
   useEffect(() => {
     if (focused) cardRef.current?.focus();
   }, [focused]);
@@ -269,6 +276,7 @@ function SessionFailedDetail({
       >
         {cause}
       </div>
+      <SessionFailureFacts item={item} className="attention-item__detail" />
       {details && (
         <details className="attention-item__raw" data-testid="attention-raw">
           <summary>Details</summary>
@@ -657,6 +665,7 @@ function ProposedChangeActions({
 }) {
   useDecisionSurface('proposed-change');
   const decision = useProposedChangeDecision(INBOX_DECISION_SURFACE);
+  useAttentionDraft(false, decision.pending);
   return (
     <>
       <div className="notice-actions">
@@ -723,6 +732,7 @@ function ApprovalActions({
 }) {
   const mutation = useNotificationActionMutation();
   const dismissMutation = useDismissNotificationMutation();
+  useAttentionDraft(false, mutation.isPending);
   const livePending = isApprovalLivePending(item);
   useDecisionSurface('attention-approval-actions', livePending);
   // archive#3779: measured — this does NOT delete. `DELETE /notifications/:id`
@@ -840,7 +850,17 @@ function PeerHostedAction({
       {decision.kind === 'decide' ? (
         <PeerRequestDecisionActions reference={decision.reference} />
       ) : decision.kind === 'answer' ? (
-        <PeerInputAnswer reference={decision.reference} itemId={item.id} />
+        <PeerInputAnswer
+          key={JSON.stringify([
+            decision.reference.environmentId,
+            decision.reference.taskId,
+            decision.reference.threadId,
+            decision.reference.requestId,
+            decision.reference.requestEventId,
+          ])}
+          reference={decision.reference}
+          itemId={item.id}
+        />
       ) : (
         <div
           className="attention-item__detail"
@@ -885,6 +905,7 @@ function PeerRequestDecisionActions({
       ]);
     },
   });
+  useAttentionDraft(false, mutation.isPending);
   return (
     <>
       <div className="notice-actions">
@@ -951,6 +972,7 @@ function PeerInputAnswer({
       ]);
     },
   });
+  useAttentionDraft(Boolean(answer), mutation.isPending);
   return (
     <>
       <form

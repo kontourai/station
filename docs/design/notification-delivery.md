@@ -65,6 +65,13 @@ available management actions. The row menu offers the same snooze choices and
 dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
 dismissals offer **Undo** before Station saves them.
 
+When a chat fails across several Sessions, the bell and Notifications page
+show one failure row for its current Session and count the failures together.
+If the chat moves on successfully, the earlier failures leave Needs attention.
+When the provider reports a quota or rate limit with a reset time, the row
+shows that time in the reader's time zone. **Mark done** also dismisses the
+matching failed-turn notifications for the Sessions the row represents.
+
 The bell and the Notifications page share the same context line. It names
 the agent, Project and chat when Station has them, using the Agent and Project
 icons when available. A title that already names the chat appears once.
@@ -1176,6 +1183,15 @@ wake-from-cold can be verified without a sender — see
   first version asserted against a closed port, where connection-refused
   short-circuits before TLS is negotiated — it passed with no TLS backend at
   all. It now runs against a live local listener.
+
+## Native status indicators
+
+The [native status previews](../../src-ui/src/platform/native/NativeShellPreviews.tsx)
+run only in the main shell. On iOS, the app icon mirrors the bell's pending
+total including the Undo window. It needs existing badge permission and a
+running client. It adds no background delivery or permission prompt. On Linux,
+tray activation opens Station and the tooltip shows the local access request
+count. Neither preview sends notification content to the tray or icon.
 
 ## Desktop local access review
 

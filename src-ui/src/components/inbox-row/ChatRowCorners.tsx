@@ -1,3 +1,4 @@
+import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
 import type { ReactNode } from 'react';
 import type { IdentityMarks as WorkIdentity } from '../../utils/identity-marks';
@@ -7,9 +8,8 @@ import type { WorkFacts } from '../../views/home/work-facts';
 import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import { InboxLinkedPullRequest } from '../chat-dock/InboxLinkedPullRequest';
 import { BranchGlyph, MonitorGlyph, PeopleGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
-import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
-import { ChatRowBrowserTabs, ChatRowIssues } from './ChatRowInventoryMarks';
 import { IdentityMarks } from './IdentityMarks';
 import {
   InboxRowChips,
@@ -19,6 +19,9 @@ import {
 import type { InboxRowChip } from './inbox-row-chips';
 import { WorkRunDuration } from './WorkRunDuration';
 import './ChatRowCorners.css';
+
+// Keep opt-in issue and browser reads out of Home's initial bundle.
+const loadInventoryMarks = () => import('./ChatRowInventoryMarks');
 
 export function ChatRowCorners({
   item,
@@ -169,6 +172,7 @@ export function ChatRowFacts({
   const links = details.pullRequests ? facts?.pullRequests : undefined;
   const primary = links?.[0];
   const pullRequestLabel = primary && linkedPullRequestDescription(primary);
+  const browserProject = details.browserTabs ? item.projectSlug : undefined;
   const threadId =
     facts?.hostDetails !== false &&
     !facts?.station &&
@@ -206,15 +210,26 @@ export function ChatRowFacts({
             <LinkedPullRequestMark link={primary} extra={links.length - 1} />
           </span>
         ))}
-      {details.issues && threadId && <ChatRowIssues threadId={threadId} />}
-      {details.browserTabs && item.projectSlug && threadId && (
-        <ChatRowBrowserTabs
-          projectSlug={item.projectSlug}
-          threadIds={[
+      {threadId && (details.issues || browserProject) && (
+        <LazyBoundary
+          load={loadInventoryMarks}
+          pending={null}
+          unavailable={() => null}
+          shareAcrossMounts
+          componentProps={{
             threadId,
-            item.conversationId,
-            ...(item.orchestrationThreadIds ?? []),
-          ]}
+            issues: details.issues,
+            browser: browserProject
+              ? {
+                  projectSlug: browserProject,
+                  threadIds: [
+                    threadId,
+                    item.conversationId,
+                    ...(item.orchestrationThreadIds ?? []),
+                  ],
+                }
+              : undefined,
+          }}
         />
       )}
       {details.engine && identity.marks.length > 0 && (

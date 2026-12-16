@@ -4,7 +4,8 @@
  * Rebuilds of session-backed roots require the local operator and run through
  * the Station indexer; searches recheck the caller before releasing records.
  *
- * Search admits only chunks embedded by the current embedder's generation
+ * Read-only Markdown folders are always searched live. For indexed roots,
+ * search admits only chunks embedded by the current embedder's generation
  * (#2727) and reports readable roots indexed under another one. It returns a
  * cached excerpt only while the re-read record still contains it as a chunk
  * (#2728); a withheld excerpt is counted, never shown. Hits the caller cannot
@@ -16,10 +17,11 @@ import type {
   IEmbeddingProvider,
   KnowledgeIndexProvider,
 } from '@kontourai/station-contracts/knowledge-index';
-import type {
-  KitRecord,
-  KnowledgeStoreProvider,
-  KnowledgeStoreRoot,
+import {
+  type KitRecord,
+  type KnowledgeStoreProvider,
+  type KnowledgeStoreRoot,
+  MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { Hono } from 'hono';
@@ -32,6 +34,17 @@ import {
   SESSION_BACKED_BUILD_FORBIDDEN_ERROR,
 } from '../../knowledge-store/session-backed-roots.js';
 import { chunkKnowledgeText } from '../../services/knowledge/knowledge-storage.js';
+import {
+  canReadDirectly,
+  isCurrentKnowledgeRecord,
+  localRecall,
+  mergeRecallHits,
+} from '../../services/knowledge/local-recall.js';
+import {
+  fuseRecallHits,
+  matchesRecallTickets,
+  recallQuery,
+} from '../../services/knowledge/recall-ranking.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { projectKnowledgePersistenceError } from './knowledge-persistence-errors.js';
 import { MEMORY_PREVIEW_DISABLED } from './memory-routes.js';
@@ -40,6 +53,7 @@ interface KnowledgeIndexRouteDeps {
   store: KnowledgeStoreProvider;
   previewDisabledForRoot?: (rootId: string) => boolean;
   indexProvider: KnowledgeIndexProvider;
+  scopedRecallEnabled?: () => boolean;
   /** Station home dir — the root both pre-index trees and K2 store roots hang off
    * (`migratePreIndexKnowledge`'s `dataDir`). */
   dataDir: string;
@@ -108,6 +122,8 @@ function isPlausibleRootId(value: unknown): value is string {
 }
 
 interface SearchIndexBody {
+  localRegistrationId?: unknown;
+  indexedRegistrationId?: unknown;
   query?: unknown;
   topK?: unknown;
   rootIds?: unknown;
@@ -136,7 +152,9 @@ interface KnowledgeSearchIndexReport {
   }>;
   /** Readable records whose indexed excerpt is no longer in the record. */
   staleRecords: number;
-  /** The scan stopped at `MAX_SEARCH_SCAN` before finding `topK` results. */
+  skippedRoots?: string[];
+  incompleteRoots?: string[];
+  /** Either the text scan or the index refill reached its limit. */
   scanLimitReached: boolean;
 }
 
@@ -147,6 +165,22 @@ const MAX_SEARCH_SCAN = 1000;
 
 function isPlausibleRootIdArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((v) => isPlausibleRootId(v));
+}
+
+// Pair registrations before consulting the registry. Its enumeration order
+// need not match the source order in the request.
+function registrationPins(rootIds: string[] | undefined, input: unknown) {
+  const ids = Array.isArray(input) ? input : [input];
+  if (
+    !rootIds?.length ||
+    rootIds.length > 100 ||
+    rootIds.length !== ids.length ||
+    new Set(rootIds).size !== rootIds.length ||
+    !isPlausibleRootIdArray(ids) ||
+    ids.some((id) => !id.trim())
+  )
+    return null;
+  return new Map(rootIds.map((id, i) => [id, ids[i]]));
 }
 
 function isPlainFilterObject(value: unknown): value is Record<string, unknown> {
@@ -222,6 +256,14 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           snapshots.set(rootId, root);
         } else {
           const root = await deps.store.getRoot(rootId);
+          if (root?.adapterId === MARKDOWN_FOLDER_ADAPTER_ID) {
+            if (requestedRootId)
+              return c.json(
+                { success: false, error: 'Knowledge root cannot be indexed.' },
+                400,
+              );
+            continue;
+          }
           if (root?.readPolicy !== undefined) {
             if (requestedRootId)
               return c.json(
@@ -369,14 +411,8 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
     }
   });
 
-  // POST /index/search — body: { query: string, topK?: number, rootIds?: string[],
-  // filter?: Record<string, unknown> }. Embeds `query` via `deps.getEmbedder()`
-  // (re-resolved fresh per request — module doc's capture-by-value trap), searches
-  // the K3 index, then re-resolves each hit's `KitRecord` before returning it (see
-  // module doc). A hit whose root/record no longer resolves is dropped from the
-  // response individually — a resolution failure for one hit never fails the whole
-  // search (same partial-failure honesty convention as `/index/rebuild`'s per-root
-  // report, applied per-hit here).
+  // Indexed searches embed the query, then re-read each matching record.
+  // Live folders take a separate, bounded text path even on a connected host.
   app.post('/index/search', async (c) => {
     try {
       const body = (await c.req.json().catch(() => ({}))) as SearchIndexBody;
@@ -408,10 +444,36 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
 
       if (rootIds?.some((id) => deps.previewDisabledForRoot?.(id)))
         return c.json(MEMORY_PREVIEW_DISABLED, 404);
-      const embedder = deps.getEmbedder();
-      if (!embedder)
-        return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
-
+      const scoped = deps.scopedRecallEnabled?.() === true;
+      const local = body.localRegistrationId !== undefined;
+      const requestedHybrid = Array.isArray(body.indexedRegistrationId);
+      const indexed =
+        !requestedHybrid && body.indexedRegistrationId !== undefined;
+      const pinned = local || indexed || requestedHybrid;
+      if (pinned && !scoped)
+        return c.json(
+          {
+            success: false,
+            code: 'feature_preview_disabled',
+            previewId: 'scoped-recall',
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
+            error:
+              'Enable Scoped recall in Settings → Advanced → Feature previews.',
+          },
+          404,
+        );
+      const pins = pinned
+        ? registrationPins(
+            rootIds,
+            local ? body.localRegistrationId : body.indexedRegistrationId,
+          )
+        : null;
+      if (pinned && (!pins || (local && (indexed || requestedHybrid))))
+        return c.json(
+          { success: false, error: 'Choose matching registered sources.' },
+          400,
+        );
       let filter: Record<string, unknown> | undefined;
       if (body.filter !== undefined) {
         if (!isPlainFilterObject(body.filter)) {
@@ -419,29 +481,204 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         }
         filter = body.filter;
       }
+      const localError =
+        filter && Object.keys(filter).length > 0
+          ? 'Local search does not support filters.'
+          : body.query.length > 1024
+            ? 'Use at most 1,024 characters for local search.'
+            : undefined;
 
-      const [vector] = await embedder.embed([body.query]);
-      const embeddingIdentity = knowledgeEmbeddingIdentity(embedder);
-
+      if (requestedHybrid && localError)
+        return c.json({ success: false, error: localError }, 400);
+      // SQLite treats [] like an omitted filter. An explicit empty
+      // selection must never reach the model or become a global search.
+      const emptySearch = () =>
+        c.json({
+          success: true,
+          data: [],
+          index: {
+            ...(scoped && { mode: 'local', skippedRoots: [] }),
+            staleRoots: [],
+            staleRecords: 0,
+            scanLimitReached: false,
+          },
+        });
+      if (rootIds?.length === 0) return emptySearch();
+      let embedder = scoped ? null : deps.getEmbedder();
+      let folders: KnowledgeStoreRoot[] = [];
+      const query = body.query;
       const rootReadable = new Map<string, boolean>();
       const visibleRoots = new Map<string, KnowledgeStoreRoot>();
       const mayReadRoot = async (rootId: string): Promise<boolean> => {
-        if (!deps.mayReadHitRoot) return true;
+        if (scoped) {
+          const root = visibleRoots.get(rootId);
+          return !!root && root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID;
+        }
         let readable = rootReadable.get(rootId);
         if (readable === undefined) {
           const root = await deps.store.getRoot(rootId);
           // An unregistered root decides nothing: fail closed.
-          readable = !!root && (await deps.mayReadHitRoot(c.req.raw, root));
+          readable =
+            !!root &&
+            root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID &&
+            (!deps.mayReadHitRoot ||
+              (await deps.mayReadHitRoot(c.req.raw, root)));
           if (readable && root) visibleRoots.set(rootId, root);
           rootReadable.set(rootId, readable);
         }
         return readable;
       };
 
+      if (!scoped && embedder && rootIds?.length) {
+        // A client can retain a folder selection across preview changes.
+        // Treat disabled folders exactly like absent roots, without sending
+        // a folder-only query to the model or widening it to the whole index.
+        const requested = new Set(rootIds);
+        rootIds = (await deps.store.listRoots())
+          .filter(
+            (root) =>
+              requested.has(root.id) &&
+              root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID,
+          )
+          .map((root) => root.id);
+        if (!rootIds.length) return emptySearch();
+      }
+      const direct = async (report?: {
+        semanticUnavailable?: true;
+        emptyIndex?: true;
+        staleRoots?: KnowledgeSearchIndexReport['staleRoots'];
+      }) => {
+        const roots = [...visibleRoots.values()];
+        if (localError)
+          return c.json({ success: false, error: localError }, 400);
+        const result = await localRecall(
+          deps.store,
+          roots,
+          query,
+          topK,
+          c.req.raw.signal,
+        ).catch(() => null);
+        if (
+          !result ||
+          !deps.scopedRecallEnabled?.() ||
+          ((folders.length || pinned) &&
+            roots.length === result.index.skippedRoots.length)
+        )
+          return c.json(
+            {
+              success: false,
+              error: 'Local search is unavailable. Check the selected sources.',
+            },
+            503,
+          );
+        const response = c.json({
+          success: true,
+          data: result.data,
+          index: { ...result.index, ...report },
+        });
+        return deps.guardReadResponse
+          ? deps.guardReadResponse(c.req.raw, roots, response)
+          : response;
+      };
+      if (scoped) {
+        const requested = rootIds ? new Set(rootIds) : undefined;
+        for (const root of await deps.store.listRoots()) {
+          if (requested && !requested.has(root.id)) continue;
+          if (deps.previewDisabledForRoot?.(root.id)) continue;
+          if (
+            !deps.mayReadHitRoot ||
+            (await deps.mayReadHitRoot(c.req.raw, root))
+          )
+            visibleRoots.set(root.id, root);
+        }
+        const roots = [...visibleRoots.values()];
+        if (
+          pins &&
+          (roots.length !== pins.size ||
+            roots.some(
+              (root) =>
+                pins.get(root.id) !== root.registrationId ||
+                root.readPolicy ||
+                root.adapterId === 'conversation-store' ||
+                (requestedHybrid && !canReadDirectly(root)),
+            ))
+        )
+          return c.json(
+            {
+              success: false,
+              error: 'Source changed or unavailable. Refresh your sources.',
+            },
+            409,
+          );
+        folders = roots.filter(
+          (root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID,
+        );
+        if (indexed && folders.length)
+          return c.json(
+            { success: false, error: 'Use text search for a Markdown folder.' },
+            400,
+          );
+        rootIds = roots
+          .filter((root) => root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID)
+          .map((root) => root.id);
+        // sqlite-vec treats an empty root list as an unfiltered search. Never
+        // send a folder-only query to the embedding connection.
+        if (!local && rootIds.length) embedder = deps.getEmbedder();
+        if (indexed && !embedder)
+          return c.json(
+            {
+              success: false,
+              error: 'Choose a search model to use the index.',
+            },
+            503,
+          );
+        if (!embedder)
+          return direct(
+            requestedHybrid && rootIds.length
+              ? { semanticUnavailable: true }
+              : undefined,
+          );
+      }
+      if (!embedder)
+        return c.json({ success: false, error: NO_EMBEDDER_ERROR }, 400);
+      // Agent and CLI searches use both rankings when the current host can
+      // lease direct reads. Filters and explicit index requests stay strict.
+      const directRoots = [...visibleRoots.values()].filter(canReadDirectly);
+      const hybrid =
+        requestedHybrid ||
+        (scoped &&
+          !pinned &&
+          !localError &&
+          !!deps.store.withRootRevision &&
+          directRoots.some(
+            (root) => root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID,
+          ));
+      const generations = await deps.indexProvider.generations?.(rootIds);
+      if (hybrid && generations?.length === 0)
+        return direct({ emptyIndex: true });
+      if (indexed && generations?.length === 0) {
+        const response = c.json({
+          success: true,
+          data: [],
+          index: {
+            mode: 'indexed',
+            emptyIndex: true,
+            staleRoots: [],
+            staleRecords: 0,
+            scanLimitReached: false,
+          },
+        });
+        return deps.guardReadResponse
+          ? deps.guardReadResponse(
+              c.req.raw,
+              [...visibleRoots.values()],
+              response,
+            )
+          : response;
+      }
+      const embeddingIdentity = knowledgeEmbeddingIdentity(embedder);
       const staleRoots: KnowledgeSearchIndexReport['staleRoots'] = [];
-      for (const generation of (await deps.indexProvider.generations?.(
-        rootIds,
-      )) ?? []) {
+      for (const generation of generations ?? []) {
         if (generation.embeddingIdentity === embeddingIdentity) continue;
         if (staleRoots.some((stale) => stale.rootId === generation.rootId)) {
           continue;
@@ -458,6 +695,34 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         });
       }
 
+      // A model swap can change vector width, making even an empty lookup
+      // against the old table invalid. Preserve live hits without embedding.
+      if (
+        hybrid &&
+        generations &&
+        !generations.some(
+          (generation) => generation.embeddingIdentity === embeddingIdentity,
+        )
+      )
+        return direct({ staleRoots });
+
+      c.req.raw.signal.throwIfAborted();
+      let vector: number[];
+      try {
+        [vector] = await embedder.embed([query]);
+        if (
+          hybrid &&
+          (!vector ||
+            vector.length !== embedder.dimensions() ||
+            !vector.every(Number.isFinite))
+        )
+          return direct({ semanticUnavailable: true, staleRoots });
+      } catch (error) {
+        // Only the optional model may fail over. Authorization, cancellation,
+        // index reads and record verification still fail closed.
+        if (!hybrid || c.req.raw.signal.aborted) throw error;
+        return direct({ semanticUnavailable: true, staleRoots });
+      }
       const resolvedAdapters = new Map<
         string,
         Awaited<ReturnType<KnowledgeStoreProvider['adapterFor']>>
@@ -468,6 +733,8 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         { record: KitRecord; chunks: Set<string> } | null
       >();
       const staleRecordKeys = new Set<string>();
+      const scopedQuery = hybrid ? recallQuery(query) : undefined;
+      const foundRecords = new Set<string>();
       const results: KnowledgeSearchResult[] = [];
       let scanned = 0;
       let fetchK = topK;
@@ -506,12 +773,21 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           }
           if (!current) continue; // K3's "never treat a hit as the record" rule — module doc.
           const { record } = current;
+          if (scoped && !isCurrentKnowledgeRecord(record)) continue;
           // The excerpt is current only while the record still produces it.
           if (!current.chunks.has(hit.text)) {
             staleRecordKeys.add(recordKey);
             continue;
           }
 
+          if (scopedQuery) {
+            if (
+              foundRecords.has(recordKey) ||
+              !matchesRecallTickets(scopedQuery, record, hit.text)
+            )
+              continue;
+            foundRecords.add(recordKey);
+          }
           results.push({
             recordId: hit.recordId,
             rootId: hit.rootId,
@@ -534,7 +810,46 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         staleRecords: staleRecordKeys.size,
         scanLimitReached,
       };
-      const response = c.json({ success: true, data: results, index });
+      let data = results;
+      if (hybrid || folders.length) {
+        // A filter belongs to the index. Never return an unfiltered file hit.
+        if (localError) {
+          index.skippedRoots = folders.map((root) => root.id);
+        } else {
+          const batch = await localRecall(
+            deps.store,
+            hybrid ? directRoots : folders,
+            query,
+            topK,
+            c.req.raw.signal,
+          );
+          index.scanLimitReached ||= batch.index.scanLimitReached;
+          index.skippedRoots = batch.index.skippedRoots;
+          index.incompleteRoots = batch.index.incompleteRoots;
+          data = hybrid
+            ? fuseRecallHits(
+                results.filter(
+                  (hit) => !batch.index.skippedRoots.includes(hit.rootId),
+                ),
+                batch.data,
+                topK,
+              )
+            : mergeRecallHits(results, batch.data, topK);
+        }
+      }
+      if (scoped && !deps.scopedRecallEnabled?.())
+        return c.json(
+          { success: false, error: 'Scoped recall is no longer available.' },
+          409,
+        );
+      const response = c.json({
+        success: true,
+        data,
+        index:
+          indexed || hybrid
+            ? { ...index, mode: hybrid ? 'hybrid' : 'indexed' }
+            : index,
+      });
       return deps.guardReadResponse
         ? deps.guardReadResponse(
             c.req.raw,

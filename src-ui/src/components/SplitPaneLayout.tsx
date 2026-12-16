@@ -21,7 +21,6 @@ import {
 } from '../lib/startup-presentation';
 import { activatable } from '../utils/activatable';
 import { Button } from './Button';
-import { Dialog } from './Dialog';
 import { DetailPaneContext } from './detail-pane-context';
 import { DocumentGlyph } from './icons/Glyph';
 import {
@@ -81,16 +80,7 @@ export interface SplitPaneItem {
   icon?: React.ReactNode;
   /** Small inline marker rendered next to the name (e.g. an agent-type badge). */
   badge?: React.ReactNode;
-  /**
-   * Row-level content rendered OUTSIDE the row button, on its trailing edge.
-   *
-   * Outside, because `badge`/`icon` render inside a `<button>` and a button
-   * may not contain interactive content — a control here (the Sessions list's
-   * project-filter pill, archive#3027) has to be a sibling of the row button,
-   * not a descendant. A row without this prop renders exactly the markup it
-   * always did; the flex wrapper only appears when there is something to put
-   * in it.
-   */
+  /** An independent action outside the title button's stretched hit area. */
   trailing?: React.ReactNode;
   swipeAction?: { label: string; onSelect: () => void };
   /**
@@ -434,7 +424,7 @@ function SwipeableSplitPaneRow({
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget
-          .querySelector<HTMLButtonElement>('.split-pane__item')
+          .querySelector<HTMLButtonElement>('.split-pane__item-name-text')
           ?.focus();
         close();
       }}
@@ -1465,11 +1455,6 @@ export function SplitPaneLayout({
                 const groupExpanded = group ? isGroupExpanded(group) : true;
                 const itemKey = `item:${item.id}`;
                 const selected = selectedId === item.id;
-                // The row's name is its name. Icons (initials, brand marks),
-                // badges and the subtitle used to concatenate into it
-                // ("RPSLOW refactor… Delegated task · Running · 1m ago");
-                // badge and subtitle are its description instead.
-                const nameId = `${rowIdPrefix}-${i}-name`;
                 const badgeId = `${rowIdPrefix}-${i}-badge`;
                 const subtitleId = `${rowIdPrefix}-${i}-subtitle`;
                 const describedBy =
@@ -1480,49 +1465,44 @@ export function SplitPaneLayout({
                     .filter(Boolean)
                     .join(' ') || undefined;
                 const row = (
-                  <button
+                  <div
                     key={`row:${item.id}`}
-                    ref={(node) => {
-                      if (node) itemButtonRefs.current.set(item.id, node);
-                      else itemButtonRefs.current.delete(item.id);
-                    }}
-                    type="button"
                     className={`split-pane__item${selected ? ' split-pane__item--selected' : ''}`}
-                    onClick={() => selectItem(item.id)}
-                    tabIndex={itemKey === tabStopKey ? 0 : -1}
-                    aria-current={selected ? 'true' : undefined}
-                    aria-labelledby={nameId}
-                    aria-describedby={describedBy}
-                    data-split-pane-nav={itemKey}
-                    data-split-pane-line={
-                      item.trailing || item.swipeAction ? undefined : itemKey
-                    }
-                    {...(item.onDragStart
-                      ? {
-                          draggable: true,
-                          onDragStart: item.onDragStart,
-                          onDragEnd: item.onDragEnd,
-                        }
-                      : {})}
                   >
                     {item.icon && (
-                      <div className="split-pane__item-icon">{item.icon}</div>
+                      <div className="split-pane__item-icon" aria-hidden="true">
+                        {item.icon}
+                      </div>
                     )}
                     <div className="split-pane__item-text">
-                      {/* #1582 D10: the name and the badge are separate boxes.
-                          Rendered as one `text-overflow: ellipsis` run they
-                          shared a single truncation, so a status pill's length
-                          decided where the NAME was cut — the Agents rail
-                          printed "Station…" at its default width. The badge
-                          gives way first (see the shrink rule in the CSS), so
-                          the name keeps the row's remaining width. */}
                       <div className="split-pane__item-name">
-                        <span
-                          id={nameId}
+                        <button
+                          ref={(node) => {
+                            if (node) itemButtonRefs.current.set(item.id, node);
+                            else itemButtonRefs.current.delete(item.id);
+                          }}
+                          type="button"
                           className="split-pane__item-name-text"
+                          onClick={() => selectItem(item.id)}
+                          tabIndex={itemKey === tabStopKey ? 0 : -1}
+                          aria-current={selected ? 'true' : undefined}
+                          aria-describedby={describedBy}
+                          data-split-pane-nav={itemKey}
+                          data-split-pane-line={
+                            item.trailing || item.swipeAction
+                              ? undefined
+                              : itemKey
+                          }
+                          {...(item.onDragStart
+                            ? {
+                                draggable: true,
+                                onDragStart: item.onDragStart,
+                                onDragEnd: item.onDragEnd,
+                              }
+                            : {})}
                         >
                           {item.name}
-                        </span>
+                        </button>
                         {item.badge ? (
                           <span
                             id={badgeId}
@@ -1541,7 +1521,7 @@ export function SplitPaneLayout({
                         </div>
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
                 const rowContent = item.trailing ? (
                   <div
@@ -1693,79 +1673,6 @@ export function SplitPaneLayout({
             ? createPortal(detailContents, detailPortalRootRef.current)
             : null}
       </div>
-    </div>
-  );
-}
-
-/** A supporting rail on desktop, or a focused detail sheet on a phone. */
-export function SplitPaneCompanion({
-  children,
-  companion,
-  sheet,
-  inspection,
-  className,
-}: {
-  children?: React.ReactNode;
-  companion?: React.ReactNode;
-  /**
-   * The companion on a phone. `page` fills the screen instead of rising as a
-   * sheet (a room's thread, #4795); Back still closes it.
-   */
-  sheet?: {
-    label: string;
-    onDismiss(): void;
-    page?: boolean;
-    historyMode?: React.ComponentProps<typeof Dialog>['historyMode'];
-  };
-  className?: string;
-  /** A local supporting inspection slot; its content marks itself with data-companion-content. */
-  inspection?: {
-    containerFit: boolean;
-    rootRef?: React.Ref<HTMLDivElement>;
-    supportRef?: React.Ref<HTMLDivElement>;
-  };
-}) {
-  const mobile = useIsMobile();
-  if (inspection)
-    return (
-      <div
-        ref={inspection.rootRef}
-        className={`split-pane-companion split-pane-companion--inspection${inspection.containerFit ? ' split-pane-companion--container-fit' : ''}${className ? ` ${className}` : ''}`}
-      >
-        <div
-          className="split-pane-companion__support"
-          ref={inspection.supportRef}
-        >
-          {companion}
-        </div>
-        <div className="split-pane-companion__main">{children}</div>
-      </div>
-    );
-  return (
-    <div
-      className={`split-pane-companion${sheet ? ' split-pane-companion--detail' : ''}`}
-    >
-      <div className="split-pane-companion__main">{children}</div>
-      {companion &&
-        (mobile ? (
-          sheet ? (
-            <Dialog
-              title={sheet.label}
-              closeLabel={`Close ${sheet.label.toLowerCase()}`}
-              onClose={sheet.onDismiss}
-              historyMode={sheet.historyMode}
-              size="lg"
-              panelClassName={`split-pane-companion__sheet${sheet.page ? ' split-pane-companion__page' : ''}`}
-              overlayClassName={
-                sheet.page ? 'split-pane-companion__page-overlay' : undefined
-              }
-            >
-              {companion}
-            </Dialog>
-          ) : null
-        ) : (
-          <div className="split-pane-companion__aside">{companion}</div>
-        ))}
     </div>
   );
 }

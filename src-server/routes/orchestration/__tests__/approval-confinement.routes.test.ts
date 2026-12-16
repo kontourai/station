@@ -42,6 +42,16 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { confinementProvidersForTests } from '../../../__test-utils__/confinement-providers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import {
+  type ChatMemoryTurn,
+  prepareChatMemoryCapture,
+} from '../../../knowledge-store/chat-memory-capture.js';
+import { ChatMemoryPolicy } from '../../../knowledge-store/chat-memory-policy.js';
+import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
+import { withMemoryBriefRequest } from '../../../knowledge-store/memory-brief-provider.js';
+import { MemoryReviewService } from '../../../knowledge-store/memory-review.js';
+import { MemoryRootManager } from '../../../knowledge-store/memory-root.js';
 import type {
   ProviderAdapterMetadata,
   ProviderAdapterShape,
@@ -166,11 +176,14 @@ class RecordingEngine implements ProviderAdapterShape {
         createdAt: now,
         method,
         sessionId: input.threadId,
-        metadata: { ...input.metadata },
+        // Like the real adapters, preserve the working directory for a
+        // Project follow-up whose composer omits the workspace.
+        metadata: { ...input.metadata, cwd: input.cwd },
       } as CanonicalRuntimeEvent);
     const session: ProviderSession = {
       provider: this.provider,
       threadId: input.threadId,
+      cwd: input.cwd,
       status: 'ready',
       createdAt: now,
       updatedAt: now,
@@ -312,6 +325,17 @@ async function fixture(
 ) {
   vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
   const root = makeTempDir('station-confinement-');
+  const chatMemory = new ChatMemoryPolicy(root, (id) => id);
+  const initializeChatMemory = vi.fn(
+    (
+      _context: unknown,
+      owner: string,
+      id: string,
+      mode: 'read-only' | 'temporary',
+    ) => {
+      chatMemory.initialize(owner, id, mode);
+    },
+  );
   const projectRecord: ProjectConfig | undefined = project
     ? {
         id: 'project-alpha',
@@ -426,6 +450,20 @@ async function fixture(
   const readAuthority = (userId: string) =>
     sessionReadAuthorityFromRequest(userId, undefined, undefined);
 
+  const memory = {
+    enabled: false,
+    standing: false,
+  };
+  const persistence = new FileStorageAdapter(root);
+  const manager = new MemoryRootManager(
+    new KnowledgeStoreProvider(persistence),
+    persistence,
+    root,
+    () => memory.enabled,
+    chatMemory,
+  );
+  const review = new MemoryReviewService({ manager, home: root });
+  const owner = readAuthority('operator');
   const app = new Hono();
   configureRuntimeHttp({
     app: app as never,
@@ -462,6 +500,34 @@ async function fixture(
       eventBus,
       logger: { debug: vi.fn() },
       getUserId: () => 'operator',
+      initializeChatMemory,
+      withPrivateMemoryBrief: (
+        c: { req: { raw: Request } },
+        send: () => Promise<unknown>,
+        turn?: ChatMemoryTurn,
+      ) =>
+        withMemoryBriefRequest(
+          async () => null,
+          send,
+          turn &&
+            prepareChatMemoryCapture(
+              {
+                enabled: () => memory.enabled,
+                security,
+                manager,
+                review,
+                chatMemory,
+                service,
+                store,
+                ownsConversation: (id, chat) =>
+                  service.sessionRecordedOwnerId(chat) === id,
+                standingHome: () => memory.standing,
+              },
+              c.req.raw,
+              owner,
+              turn,
+            ),
+        ),
       resolveAgentDispatchActor: createAgentDispatchActorResolver(),
       executeForegroundMessage: (input: { userId: string }) =>
         executeExecutionTargetMessage(
@@ -568,6 +634,12 @@ async function fixture(
 
   return {
     root,
+    chatMemory,
+    memory,
+    manager,
+    review,
+    owner,
+    initializeChatMemory,
     chatDefaults,
     operator,
     pair,
@@ -796,6 +868,378 @@ describe('#2493: who may start a session unconfined', () => {
     // An external sender drives it: it must never act (or elevate) as the
     // operator.
     expect(f.service.resolveSessionActingPrincipal(sessionId)).toBeUndefined();
+  });
+
+  async function memoryFixture(project?: Partial<ProjectConfig>) {
+    const f = await fixture({ station: 'auto' }, true, project);
+    vi.stubEnv('STATION_HOME', f.root);
+    f.memory.enabled = true;
+    f.claude.completeTurns = true;
+    return {
+      ...f,
+      headers: {
+        ...f.bearer(f.operator.credential),
+        'x-station-client-origin': '1;web',
+      },
+    };
+  }
+
+  test('an accepted explicit chat request proposes once, and only owner review puts it in the brief', async () => {
+    const f = await memoryFixture();
+    const { headers } = f;
+    const body = {
+      clientTurnId: 'remember-once',
+      message: 'Remember: release day = Friday',
+      target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+    };
+    const send = () => f.request(headers, '/api/orchestration/chat', body);
+    const first = await send();
+    expect(first.status, first.text).toBe(200);
+    expect(first.body.data.privateMemory).toBe('pending-review');
+    const replay = await send();
+    expect(replay.status, replay.text).toBe(200);
+    expect(replay.body.data).not.toHaveProperty('privateMemory');
+    expect(f.claude.turns).toHaveLength(1);
+    const root = await f.manager.findRoot(f.owner, () => {});
+    expect(root).toBeTruthy();
+    const proposals = await f.manager.listProposals(f.owner, root!, () => {});
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0]?.candidate.provenance).toMatchObject({
+      session_id: first.body.data.sessionId,
+      source_refs: [
+        expect.objectContaining({
+          transcript_ref: first.body.data.providerTurnId,
+        }),
+      ],
+    });
+    const queue = await f.review.queue(f.owner, root!, () => {});
+    expect(queue.items).toMatchObject([
+      {
+        status: 'pending',
+        proposed: {
+          property: 'release day',
+          value: 'Friday',
+          source: { excerpt: body.message },
+        },
+      },
+    ]);
+    const brief = () => f.review.brief(f.owner, root!, () => {});
+    expect((await brief()).text).toBeNull();
+    await f.review.decide(
+      f.owner,
+      root!,
+      () => {},
+      queue.items[0]!.itemId,
+      { outcome: 'accept' },
+      'human',
+    );
+    expect((await brief()).text).toContain('Friday');
+    const duplicate = await f.request(headers, '/api/orchestration/chat', {
+      ...body,
+      clientTurnId: 'different-request-same-topic',
+      message: 'Remember: release day = Tuesday',
+    });
+    expect(duplicate.status, duplicate.text).toBe(200);
+    expect(duplicate.body.data).not.toHaveProperty('privateMemory');
+    expect((await brief()).text).toContain('Friday');
+    expect(
+      await f.manager.listProposals(f.owner, root!, () => {}),
+    ).toHaveLength(1);
+  });
+
+  async function learningFixture() {
+    const f = await memoryFixture();
+    let nextTurn = 0;
+    const send = async (message: string) => {
+      const reply = await f.request(f.headers, '/api/orchestration/chat', {
+        clientTurnId: `learning-${++nextTurn}`,
+        message,
+        target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+      });
+      expect(reply.status, reply.text).toBe(200);
+      return reply.body.data.privateMemory;
+    };
+    const root = async () => (await f.manager.findRoot(f.owner, () => {}))!;
+    const queue = async () =>
+      (await f.review.queue(f.owner, await root(), () => {})).items;
+    const decide = async (outcome: 'accept' | 'reject') => {
+      const pending = (await queue()).filter(
+        (item) => item.status === 'pending',
+      );
+      expect(pending).toHaveLength(1);
+      await f.review.decide(
+        f.owner,
+        await root(),
+        () => {},
+        pending[0]!.itemId,
+        { outcome },
+        'human',
+      );
+    };
+    return {
+      send,
+      queue,
+      decide,
+      brief: async () =>
+        (await f.review.brief(f.owner, await root(), () => {})).text,
+    };
+  }
+
+  test('a chat correction must name a current personal fact and waits for review', async () => {
+    const f = await learningFixture();
+    const first = 'Please remember that my timezone is UTC. ';
+    expect(await f.send(first)).toBe('pending-review');
+    expect(await f.send('Actually, my timezone is CET.')).toBeUndefined();
+    expect(await f.queue()).toMatchObject([
+      {
+        proposed: {
+          property: 'timezone',
+          value: 'UTC',
+          source: { excerpt: first },
+        },
+      },
+    ]);
+    await f.decide('accept');
+    expect(await f.send('Actually, my timezone is utc.')).toBeUndefined();
+    expect(await f.send('Actually, my timezone is now CET.')).toBe(
+      'pending-review',
+    );
+    expect(await f.send('Update my timezone to EST')).toBeUndefined();
+    expect(
+      (await f.queue()).find((item) => item.status === 'pending'),
+    ).toMatchObject({
+      current: { value: 'UTC' },
+      proposed: { value: 'CET' },
+    });
+    expect(await f.brief()).toContain('UTC');
+    expect(await f.brief()).not.toContain('CET');
+    await f.decide('reject');
+    expect(await f.brief()).toContain('UTC');
+    expect(await f.send('Update my timezone to EST')).toBe('pending-review');
+    await f.decide('accept');
+    expect(await f.brief()).toContain('EST');
+    expect(await f.brief()).not.toContain('UTC');
+  });
+
+  test('only a repeat after owner confirmation offers a routine for skill review', async () => {
+    const f = await learningFixture();
+    expect(await f.send('Remember to run tests before committing.')).toBe(
+      'pending-review',
+    );
+    expect(
+      await f.send('From now on, run tests before committing'),
+    ).toBeUndefined();
+    await f.decide('accept');
+    const [routine] = await f.queue();
+    expect(routine?.proposed).toMatchObject({
+      property: 'Routine',
+      value: 'run tests before committing',
+    });
+    expect(routine?.canDraftSkill).toBeUndefined();
+    expect(
+      await f.send('From now on, run tests before committing'),
+    ).toBeUndefined();
+    expect(await f.queue()).toMatchObject([{ canDraftSkill: true }]);
+    for (const preference of ['short replies', 'metric units']) {
+      expect(await f.send(`Remember I prefer ${preference}`)).toBe(
+        'pending-review',
+      );
+      await f.decide('accept');
+      expect(
+        await f.send(`Remember that I prefer ${preference}.`),
+      ).toBeUndefined();
+      expect(await f.brief()).toContain(preference);
+    }
+    expect(await f.queue()).toHaveLength(3);
+    expect(
+      (await f.queue()).filter((entry) => entry.canDraftSkill),
+    ).toHaveLength(1);
+  });
+
+  test('a replay cannot capture a turn from a read-only chat after returning to normal', async () => {
+    const f = await memoryFixture();
+    const { headers } = f;
+    const { conversationId } = await f.chat(headers, 'claude-agent');
+    const send = () =>
+      f.request(headers, '/api/orchestration/chat', {
+        conversationId,
+        clientTurnId: 'already-delivered',
+        message: 'Remember: language = French',
+        target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+      });
+    f.chatMemory.set(f.owner.userId, conversationId, 'read-only');
+    const first = await send();
+    expect(first.status, first.text).toBe(200);
+    f.chatMemory.set(f.owner.userId, conversationId, 'normal');
+    const retry = await send();
+    expect(retry.status, retry.text).toBe(200);
+    expect(first.body.data).not.toHaveProperty('privateMemory');
+    expect(retry.body.data).not.toHaveProperty('privateMemory');
+    expect(f.claude.turns).toHaveLength(2);
+    expect(await f.manager.findRoot(f.owner, () => {})).toBeNull();
+  });
+
+  test('ordinary prose, internal sends, disabled previews, standing homes and temporary chats leave no private proposals', async () => {
+    const f = await memoryFixture();
+    f.memory.enabled = false;
+    const { headers } = f;
+    const path = '/api/orchestration/chat';
+    const body = {
+      message: 'Remember: language = French',
+      target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+    };
+    const disabled = await f.request(headers, path, body);
+    expect(disabled.status, disabled.text).toBe(200);
+    f.memory.enabled = true;
+    for (const message of [
+      'Please remember this',
+      'Remember that my password is red.',
+      'Remember that my API key is blue.',
+      'Remember my PIN is 1234.',
+      'Remember my OTP is 000000.',
+      'Remember my PIN_code is 1234',
+      'Remember my door code is 1234',
+      'Remember I prefer concise replies, but don’t put this in memory.',
+      'Remember I prefer concise answers only in this thread.',
+      'Remember to prioritize this task for the next hour.',
+      'Remember my sign-in code is 456789.',
+      'Remember: backup code = 456789',
+      'From now on, do not save anything about me.',
+      'Remember that my timezone is CET but only for today.',
+      'From now on, stop recording my messages.',
+      'Remember: language = French for this chat',
+      'Remember to use my token every time',
+      'Remember I prefer short replies for this chat',
+      'Remember to run tests. My name is Alice.',
+      'From now on, can you help?',
+      'Actually, my timezone is CET.',
+      'I prefer short replies.',
+      '> Remember I prefer short replies.',
+      'Remember to run tests\nthen commit.',
+      `> ${body.message}`,
+      `${body.message}\nmore text`,
+      `Remember: token = ghp_${'a'.repeat(36)}`,
+    ]) {
+      const reply = await f.request(headers, path, { ...body, message });
+      expect(reply.status, reply.text).toBe(200);
+    }
+    const [internal, env] = f.internal(true);
+    const tool = await f.request(
+      { ...internal, 'x-station-client-origin': '1;web' },
+      path,
+      { ...body, personAuthored: true },
+      env,
+    );
+    expect(tool.status, tool.text).toBe(200);
+    f.memory.standing = true;
+    const standing = await f.request(headers, path, body);
+    expect(standing.status, standing.text).toBe(200);
+    f.memory.standing = false;
+    const temporary = await f.request(headers, `${path}/with-private-memory`, {
+      ...body,
+      initialChatMemoryMode: 'temporary',
+    });
+    expect(temporary.status, temporary.text).toBe(200);
+    expect(await f.manager.findRoot(f.owner, () => {})).toBeNull();
+  });
+
+  test('a Project follow-up cannot become private memory by omitting the workspace target', async () => {
+    const f = await memoryFixture({ defaultApprovalMode: 'ask' });
+    const { headers } = f;
+    const path = '/api/orchestration/chat';
+    const target = { environment: { kind: 'current' }, agent: 'claude-agent' };
+    const first = await f.request(headers, path, {
+      message: 'Remember: release = Friday',
+      target: {
+        ...target,
+        workspace: { kind: 'project', projectSlug: 'alpha' },
+      },
+    });
+    expect(first.status, first.text).toBe(200);
+    expect(
+      f.store.readConversationProjectScope(first.body.data.sessionId)
+        ?.projectSlug,
+    ).toBe('alpha');
+    expect(f.store.readSessionByThread(first.body.data.sessionId)?.cwd).toEqual(
+      expect.any(String),
+    );
+    const second = await f.request(headers, path, {
+      conversationId: first.body.data.conversationId,
+      message: 'Remember: database = postgres',
+      target,
+    });
+    expect(second.status, second.text).toBe(200);
+    expect(f.claude.turns).toHaveLength(2);
+    expect(await f.manager.findRoot(f.owner, () => {})).toBeNull();
+  });
+
+  test('switching to temporary before the provider accepts preserves the chat and drops the proposal', async () => {
+    const f = await memoryFixture();
+    const send = f.claude.sendTurn.bind(f.claude);
+    vi.spyOn(f.claude, 'sendTurn').mockImplementationOnce(async (input) => {
+      f.chatMemory.set(f.owner.userId, input.threadId, 'temporary');
+      return send(input);
+    });
+    const reply = await f.request(f.headers, '/api/orchestration/chat', {
+      message: 'Remember: language = French',
+      target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+    });
+    expect(reply.status, reply.text).toBe(200);
+    expect(reply.body.data).not.toHaveProperty('privateMemory');
+    expect(f.claude.turns).toHaveLength(1);
+    expect(await f.manager.findRoot(f.owner, () => {})).toBeNull();
+  });
+
+  test('after a fresh dispatch a provider refusal cannot propose the requested memory', async () => {
+    const f = await memoryFixture();
+    const adapter = vi
+      .spyOn(f.claude, 'sendTurn')
+      .mockRejectedValueOnce(new Error('provider refused'));
+    const reply = await f.request(f.headers, '/api/orchestration/chat', {
+      message: 'Remember: language = French',
+      target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+    });
+    expect(adapter).toHaveBeenCalledOnce();
+    expect(reply.status).toBeGreaterThanOrEqual(400);
+    expect(await f.manager.findRoot(f.owner, () => {})).toBeNull();
+  });
+
+  test('the first person-authored turn carries the private mode only to the new local chat', async () => {
+    const f = await fixture();
+    const headers = f.bearer(f.operator.credential);
+    const path = '/api/orchestration/chat/with-private-memory';
+    const body = {
+      message: 'go',
+      target: { environment: { kind: 'current' }, agent: 'claude-agent' },
+      initialChatMemoryMode: 'temporary',
+    };
+    const unreported = await f.request(headers, path, body);
+    expect(unreported.status, unreported.text).toBe(403);
+    expect(f.initializeChatMemory).not.toHaveBeenCalled();
+    const composer = { ...headers, 'x-station-client-origin': '1;web' };
+    const reply = await f.request(composer, path, body);
+    expect(reply.status, reply.text).toBe(200);
+    const id = reply.body.data.conversationId;
+    const owner = f.service.sessionRecordedOwnerId(id);
+    expect(owner).toBeTruthy();
+    expect(f.initializeChatMemory).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      owner,
+      id,
+      'temporary',
+    );
+    expect(f.chatMemory.allowsRead(owner!, id)).toBe(false);
+    expect(f.claude.turns).toHaveLength(1);
+    expect(f.claude.turns[0]).not.toHaveProperty('initialChatMemoryMode');
+    const override = await f.request(composer, path, {
+      ...body,
+      conversationId: id,
+      initialChatMemoryMode: 'read-only',
+    });
+    expect(override.status, override.text).not.toBe(200);
+    expect(f.initializeChatMemory).toHaveBeenCalledTimes(1);
+    expect(f.claude.turns).toHaveLength(1);
+    expect(f.chatMemory.allowsRead(owner!, id)).toBe(false);
   });
 
   test('a caller-supplied confinement, stamp or grant in the body is ignored', async () => {

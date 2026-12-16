@@ -19,6 +19,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { checkLiveConversation } from './helpers/live-conversation';
 import {
   documentFitsViewportWidth,
   FIRST_RENDER_TIMEOUT_MS,
@@ -169,11 +170,13 @@ test.describe('Device pane', () => {
     });
 
     await expect(
-      pane.getByText('Set up devices to start a simulator', { exact: true }),
+      pane.getByText('Set up a simulator or emulator', { exact: true }),
       'an unconfigured Station must say it is unconfigured',
     ).toBeVisible();
     await expect(
-      pane.getByText(/Choose Set up devices, or set Device helper URL/),
+      pane.getByText(
+        'Connect an iOS simulator or Android emulator on this computer or a device host.',
+      ),
     ).toBeVisible();
     // The way out is the managed hub's setup wizard (#1970).
     await expect(
@@ -336,6 +339,28 @@ async function seedDrawerRoutes(page: Page): Promise<void> {
     return rejectUnexpectedFixtureRequest(route);
   });
 }
+
+test.describe('Live view conversation', () => {
+  test.use({ serviceWorkers: 'block' });
+  for (const width of [390, 1440])
+    for (const theme of ['dark', 'light'] as const) {
+      test(`Device at ${width} in ${theme}`, async ({ page }) => {
+        await seedDrawerRoutes(page);
+        await checkLiveConversation(
+          page,
+          OPEN_SESSION.surfaceId,
+          async () => {
+            await page.goto('/?surface=device');
+            await page
+              .getByRole('button', { name: `Open ${IOS_NAME}` })
+              .click();
+          },
+          theme,
+          width,
+        );
+      });
+    }
+});
 
 test.describe('Device Tools drawer at 390x844', () => {
   test.use({

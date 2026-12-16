@@ -395,6 +395,7 @@ describe('client/knowledge', () => {
     const index = {
       staleRoots: [{ rootId: 'root:personal', reason: 'embedding-changed' }],
       staleRecords: 1,
+      incompleteRoots: ['root:notes'],
       scanLimitReached: false,
     };
     vi.mocked(fetch).mockResolvedValueOnce({
@@ -412,6 +413,39 @@ describe('client/knowledge', () => {
     await expect(
       searchKnowledgeIndexWithReport('http://example.test', { query: 'q' }),
     ).resolves.toEqual({ results: [], index: null });
+  });
+
+  it('preserves registration order and reports when a combined search fell back to text', async () => {
+    const index = {
+      mode: 'local',
+      semanticUnavailable: true,
+      staleRoots: [],
+      staleRecords: 0,
+      skippedRoots: ['root:notes'],
+      scanLimitReached: false,
+    };
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: true, data: [], index }),
+    } as Response);
+    await expect(
+      searchKnowledgeIndexWithReport('http://example.test', {
+        query: 'roadmap',
+        rootIds: ['root:personal', 'root:notes'],
+        indexedRegistrationId: ['z-pin', 'a-pin'],
+      }),
+    ).resolves.toEqual({ results: [], index });
+    expect(fetch).toHaveBeenCalledWith(
+      'http://example.test/api/knowledge/index/search',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          query: 'roadmap',
+          rootIds: ['root:personal', 'root:notes'],
+          indexedRegistrationId: ['z-pin', 'a-pin'],
+        }),
+      }),
+    );
   });
 
   it('searchKnowledgeIndex posts to /api/knowledge/index/search and returns resolved excerpt hits', async () => {

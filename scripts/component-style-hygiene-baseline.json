@@ -47,19 +47,6 @@
       "bespoke-dialog:div": 1,
       "bespoke-action:\"auth-badge-modal__confirm\"": 1
     },
-    "packages/sdk/src/components/AutoSelectModal.css": {
-      "legacy-token:--bg-primary": 1,
-      "legacy-token:--border-primary": 6,
-      "legacy-token:--bg-secondary": 2,
-      "legacy-token:--text-primary": 3,
-      "legacy-token:--accent-primary": 3,
-      "legacy-token:--text-on-accent": 3,
-      "legacy-token:--text-muted": 2,
-      "legacy-token:--text-secondary": 1
-    },
-    "packages/sdk/src/components/AutoSelectModal.tsx": {
-      "bespoke-dialog:div": 1
-    },
     "packages/sdk/src/components/FullScreen.css": {
       "legacy-token:--bg-primary": 1,
       "legacy-token:--text-secondary": 3,
@@ -1909,20 +1896,19 @@
       "legacy-token:--font-sans": 4,
       "legacy-token:--accent-primary": 20,
       "legacy-token:--text-on-accent": 3,
-      "legacy-token:--text-secondary": 17,
+      "legacy-token:--text-secondary": 16,
       "legacy-token:--error-bg": 1,
       "legacy-token:--error-border": 1,
       "legacy-token:--error-text": 11,
       "legacy-token:--bg-secondary": 4,
       "legacy-token:--success-text": 4,
       "legacy-token:--warning-text": 5,
-      "legacy-token:--text-muted": 15,
+      "legacy-token:--text-muted": 14,
       "legacy-token:--bg-primary": 6,
-      "legacy-token:--font-mono": 8,
+      "legacy-token:--font-mono": 7,
       "legacy-token:--radius-md": 1
     },
     "src-ui/src/views/SettingsView.tsx": {
-      "raw-select:select": 3,
       "retired-button:variant=\"link\"": 1,
       "literal-alert:PageCallout": 1
     },
@@ -2509,11 +2495,7 @@
       "raw-select:select": 1
     },
     "src-ui/src/views/settings/NotificationDeliverySettings.tsx": {
-      "raw-select:select": 2,
       "literal-alert:div": 1
-    },
-    "src-ui/src/views/settings/NotificationSoundSettings.tsx": {
-      "raw-select:select": 1
     },
     "src-ui/src/views/settings/OfflineReadingSection.tsx": {
       "literal-alert:p": 1
@@ -2552,9 +2534,6 @@
       "retired-button:variant=\"link\"": 5,
       "literal-alert:p": 3
     },
-    "src-ui/src/views/settings/SystemSection.tsx": {
-      "raw-select:select": 1
-    },
     "src-ui/src/views/settings/TelemetryDelivery.tsx": {
       "alert-with-action:p": 1,
       "literal-alert:p": 3
@@ -2562,9 +2541,6 @@
     "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
       "raw-select:select": 1,
       "literal-alert:PageCallout": 1
-    },
-    "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
-      "raw-select:select": 2
     },
     "src-ui/src/views/settings/registry-row.tsx": {
       "raw-select:select": 1

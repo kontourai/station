@@ -3,6 +3,7 @@ import {
   LIVE_SURFACE_INPUT_MAX_EVENTS,
   LIVE_SURFACE_TEXT_MAX_LENGTH,
   type LiveSurfaceAgentAction,
+  type LiveSurfaceAgentActivity,
   type LiveSurfaceCodec,
   type LiveSurfaceControlLease,
   type LiveSurfaceFrameHeader,
@@ -166,6 +167,10 @@ export interface UseLiveSurfaceResult {
   producerStatus: LiveSurfaceProducerStatus;
   inputNotice: LiveSurfaceInputNotice;
   agentAction: { action: LiveSurfaceAgentAction; expiresAt: number } | null;
+  agentActivity: {
+    activity: LiveSurfaceAgentActivity;
+    expiresAt: number;
+  } | null;
   /** The codec of the last frame this viewer received, or null before one. */
   activeCodec: LiveSurfaceCodec | null;
   /** Stop asking for H.264 for this target and reconnect for images. */
@@ -251,6 +256,7 @@ function streamUrl(
   projectSlug: string | undefined,
   agentActionsEnabled: boolean,
   h264: boolean,
+  agentActionsVersion: 1 | 2,
   fold = false,
 ): string {
   const query = new URLSearchParams();
@@ -259,7 +265,8 @@ function streamUrl(
     if (value !== undefined) query.set(key, String(Math.round(value)));
   }
   if (projectSlug) query.set('projectSlug', projectSlug);
-  if (agentActionsEnabled) query.set('agentActions', '1');
+  if (agentActionsEnabled)
+    query.set('agentActions', String(agentActionsVersion));
   if (h264) query.set('codec', 'h264');
   if (fold) query.set('fold', '1');
   const suffix = query.size > 0 ? `?${query}` : '';
@@ -353,12 +360,27 @@ export function useLiveSurface(
     expiresAt: number;
   } | null>(null);
   const agentActionSequence = useRef(0);
+  const [agentActivity, setAgentActivity] = useState<{
+    activity: LiveSurfaceAgentActivity;
+    expiresAt: number;
+  } | null>(null);
+  const agentActivitySequence = useRef(0);
   // Reset transient action state when the viewed surface or capability changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: both values define the reset boundary.
   useEffect(() => {
     agentActionSequence.current = 0;
     setAgentAction(null);
-  }, [surfaceId, agentActionsEnabled]);
+    setAgentActivity(null);
+    agentActivitySequence.current = 0;
+  }, [apiBase, surfaceId, projectSlug, agentActionsEnabled]);
+  useEffect(() => {
+    if (!agentActivity) return;
+    const timer = setTimeout(
+      () => setAgentActivity(null),
+      Math.max(0, agentActivity.expiresAt - nowRef.current()),
+    );
+    return () => clearTimeout(timer);
+  }, [agentActivity]);
   const [retryToken, setRetryToken] = useState(0);
   const [activeCodec, setActiveCodec] = useState<LiveSurfaceCodec | null>(null);
   /** Bumped when a decline must reconnect at once (it re-runs the stream). */
@@ -432,6 +454,7 @@ export function useLiveSurface(
     let attempt = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let stopped = false;
+    let agentActionsVersion: 1 | 2 = 2;
     /** Each connection asks again whether H.264 is still wanted. */
     const askH264 = () => acceptH264 && !liveSurfaceH264Declines.has(targetKey);
     const askFold = () => acceptFold && !liveSurfaceFoldDeclines.has(targetKey);
@@ -443,6 +466,7 @@ export function useLiveSurface(
         projectSlug,
         agentActionsEnabled,
         h264,
+        agentActionsVersion,
         fold,
       );
 
@@ -500,7 +524,10 @@ export function useLiveSurface(
         return;
       }
       if (stopped || generation !== targetGenerationRef.current) return;
-      if (response.status === 400 && (h264 || fold)) {
+      if (
+        response.status === 400 &&
+        (h264 || fold || (agentActionsEnabled && agentActionsVersion === 2))
+      ) {
         // A refusal of the codec itself declines H.264 for this target: the
         // host names the refused key (`field: 'codec'`). A host older than
         // `?codec=` refuses it as an unknown key but names nothing, so an
@@ -518,11 +545,16 @@ export function useLiveSurface(
           envelope?.code === 'invalid-request' ? envelope.field : null;
         const declineCodec =
           h264 && (refused === 'codec' || refused === undefined);
+        const declineActivity =
+          agentActionsEnabled &&
+          agentActionsVersion === 2 &&
+          (refused === 'agentActions' || refused === undefined);
         const declineFold =
           fold &&
           (refused === 'fold' ||
             refused === 'unknown' ||
             refused === undefined);
+        if (declineActivity) agentActionsVersion = 1;
         if (declineFold) declineFoldFor(targetKey);
         if (declineCodec) declineH264For(targetKey);
         if (!declineFold && !declineCodec) scheduleReconnect();
@@ -554,6 +586,24 @@ export function useLiveSurface(
             attempt = 0;
             setStatus('live');
             if (record.kind === 'state') {
+              const activity = record.state.agentActivity;
+              const latestActivity = activity?.events.at(-1);
+              if (
+                agentActionsEnabled &&
+                activity &&
+                latestActivity &&
+                latestActivity.seq > agentActivitySequence.current
+              ) {
+                agentActivitySequence.current = latestActivity.seq;
+                if (Math.max(0, activity.now - latestActivity.at) < 2500)
+                  setAgentActivity({
+                    activity: latestActivity,
+                    expiresAt:
+                      receivedAt +
+                      2500 -
+                      Math.max(0, activity.now - latestActivity.at),
+                  });
+              }
               const actions = record.state.agentActions;
               const latest = actions?.events.at(-1);
               if (
@@ -1075,6 +1125,7 @@ export function useLiveSurface(
     producerStatus,
     inputNotice,
     agentAction,
+    agentActivity,
     activeCodec,
     declineH264,
     sendInput,

@@ -153,6 +153,108 @@ This is the read boundary for a Session’s messages and exact answer/input/resu
 principal and Session checks adjacent to publication. Its selected-row reader
 uses scoped SDK queries; bodies stay outside inventory descriptors. Other inventories remain with their owning modules. Conversation replay carries stored attachment references; the attachment route fetches retained bytes on demand. Large runtime event content is stored out of line in `orchestration_event_content` and the event keeps a typed reference ([event content spill](../../design/event-content-spill.md)); readers that owe exact content opt in to `EventStore.resolveEventContent` or join the table in SQL, and the session content route serves a body on demand under the window read's authority. The request content-binding route returns the server's single definition of what an allow must load (the request and its bound `tool.started` events) and the digest the gate expects. Internal binding and lifecycle readers select their event methods, and inbox existence gates use an authorized session point read. Lifetime usage keeps each session's fold in the event store (`orchestration_usage_projection_cache`) and refolds only sessions with events past a durable `global_sequence` watermark; delete and update triggers drop a session's fold whichever connection edits its events, and a missing, other-version or ahead-of-store watermark, or **Rebuild usage**, refolds every session (#373). Token, cost, activity, attribution and relay-mirror rules still belong to the shared usage fold. These caches hold read results, never authorization. The message-list route maps `not-found` to an empty list; exact-answer routes use non-disclosing refusals. The focused real contract is `src-server/services/orchestration/__tests__/session-query-module.test.ts`. **Do not reintroduce:** route-local authorization plus event replay, or expose the event store as a query Interface.
 
+### Reading the Session inventory
+
+Session and Agent run lists share a [read-only SQLite worker](../../../src-server/services/orchestration/session-inventory-worker.ts).
+The worker reads the inventory, durable owners and revision in one
+transaction and closes the connection before replying. It uses the same
+ownership predicate and ordering as a single Session read. Ownerless rows
+remain invisible to users. Archived and live-only Sessions use the store's
+regular lookup. The inventory's owner facts stay private to that listing.
+Changes to `provider_session_state` and insertion, modification or deletion
+of `session.started` or `session.configured` events advance the revision in
+the same transaction, including changes from a second connection. Each caller checks the revision on the writer before
+using a result. A stale result triggers another read. The service still
+applies its own live permissions and filters.
+
+The service selects readable threads before sending projection work to
+the worker. The [shared projection reader](../../../src-server/services/orchestration/session-projection-reader.ts)
+folds the requested facts and counts events in one read transaction.
+After each asynchronous read, the service checks Session visibility and
+permissions again. The owning connection checks the latest event sequence
+for each selected thread. Only changed threads need another projection.
+The request can reuse raw inventory rows while their revision still matches.
+
+Session lists also read [listing facts](../../../src-server/services/orchestration/session-listing-facts.ts)
+in the projection transaction. These include conversation lineage and first
+prompts, draft and receipt state, open requests, child history needed for
+cold reconstruction, owned activity, pending cascade stops and wake-ups.
+A receipt or schedule can change without appending an event. Each listing
+therefore takes a new snapshot even if every projection is cached. The
+service rechecks the selection, inventory revision and event sequences
+before applying the result. It resolves local adapter bindings at delivery.
+Agent run lists skip the extra queries.
+
+[Conversation history](../../../src-server/services/orchestration/conversation-history-read-service.ts)
+uses the same worker. It first [ranks rows](../../../src-server/services/orchestration/conversation-history-query.ts)
+by owner, tenant, Environment and conversation. The service hydrates the
+persisted Session once per row, checks live access and selects the readable
+conversations. The worker then reads provider and model history, owned work
+and the latest 1,000 events per selected Session, including archived tails.
+It runs the [same lifecycle and model fold](../../../src-server/services/orchestration/session-summary-facts.ts)
+as full summaries. Only summary fields and activity observations return.
+History skips lifetime event counts and workspace folder classification.
+
+A cold activity projection follows the whole conversation so a long turn
+can remain active even after its start leaves the tail. The writer checks
+each cold Session's latest sequence before installing that observation.
+Only stale observations need another read. The service observes live
+answerability, yields between rows and rechecks access before delivery.
+Changes to history membership, owner, tenant, Agent binding or Session
+lineage advance the inventory revision. A changed revision or personal
+owner set discards the page. Ordinary message counts can advance during
+the read. [History tests](../../../src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts)
+cover these races, cursor order, archived reads and cancellation.
+
+The [queue](../../../src-server/services/orchestration/session-inventory-reader.ts)
+admits 64 consumers. Identical inventory and projection-only requests can
+share a read. Listing facts and history reads belong to a single request. Aborting one request
+leaves the others active. The last cancellation, a ten-second active read
+timeout or closing the store stops the worker. A failed read propagates to
+the caller. The next read can start a new worker.
+
+In-memory databases and operations inside an existing transaction use
+the owning connection. The serving thread retains indexed freshness
+checks, attachment hydration, live authorization, initialization of the
+schedule store and writes. Retention decisions still use a transaction on
+the owning connection.
+
+### Upgrading the orchestration database
+
+Both startup and a direct EventStore open call
+[upgradeOrchestrationSchema](../../../src-server/domain/migrations/003-orchestration-events.ts).
+For a new, bounded SQLite change, append an entry to the
+[ordered registry](../../../src-server/domain/migrations/orchestration-upgrades.ts).
+Use the next consecutive version, a unique name and one statement per entry
+in `statements`. Leave released entries intact. A correction gets another
+version. Earlier migration filenames have overlapping numbers and do not
+determine execution order.
+
+The [runner](../../../src-server/domain/migrations/sqlite-upgrades.ts) takes
+the SQLite writer lock before checking `station_schema_upgrades`. Each row
+records the version, name, SHA-256 of the ordered SQL and application time.
+An existing database without a ledger starts at the original idempotent
+schema. Pending changes and their records commit together. A failure rolls
+them back so reopening retries the same steps. A gap, changed digest or
+unknown newer version stops startup. Use a compatible Station build or
+restore a verified backup. Deleting history can replay data changes.
+Both open paths check the inventory revision row and trigger definitions
+before commit. A missing or changed trigger also stops startup.
+
+The registry runs before the remaining legacy column checks and resumable
+projection backfills. Depend only on the base schema and earlier registry
+entries. Keep long backfills in bounded batches with durable progress.
+For an incompatible layout or a move across files, use the
+[home schema migration](../../../packages/shared/src/station-home-schema.ts)
+and its backup and recovery protocol. A release predating this ledger
+cannot enforce its version checks. Keep old readers working through the
+rollback window before removing any old representation.
+
+[Upgrade tests](../../../src-server/domain/__tests__/sqlite-upgrades.test.ts)
+exercise both open paths, a competing writer, a failed multi-step upgrade
+and a restart. Add a fixture with pre-upgrade data and assert the new
+reader's result for every new step.
+
 ## SessionMessageDelivery
 
 An agent that messages another Session must not deliver twice when it retries,
@@ -946,6 +1048,21 @@ conversation here. The sending side is the
 [peer chat routes](../../../src-server/routes/environments/peer-chat-routes.ts)'
 `conversation-handoffs` leaf, which reads history through
 `ConversationLineage.readConversationCarriedMessages`.
+The [source check](../../../src-server/services/orchestration/conversation-station-handoff.ts)
+requires a settled Session eligible for another turn. Pending sends, uncertain
+provider starts and queued follow-ups hold the handoff. The source checks the
+destination's public handshake without a credential, then rechecks read access,
+the ordered Session IDs and each Session's event sequence before sending the
+copy. A new turn invalidates the copy even if it finished during the handshake.
+The original conversation remains independent. The destination starts a new
+provider Session only when the client sends the first message.
+
+A [reviewed patch](../../design/chat-composer.md#continuing-a-chat-on-a-paired-station)
+can accompany the saved text. The source reads the latest completed turn's
+checkpoint pair with the caller's Session authority. The receiver stores
+quoted context for the first turn. An Agent that already reads history from
+Station memory still receives that extra context once. No native Session
+or Git state is imported.
 
 Native-fork persistence has a separate, fail-closed recovery boundary. Its
 [private SQLite intent](../../../src-server/services/orchestration/event-store.ts)
@@ -1074,10 +1191,28 @@ task. The park is the idle park
 with that grace as its threshold, so every refusal above still applies under
 the lifecycle lock. An engine event after the settle restarts the grace. A
 delegator's follow-up or a queued inbox entry starts a turn, which the park
-never stops, and that turn's own settle decides again. A refused park is left
-to the sweep, which never reads `earlyParkRefusal`. Everything else, a
-person's chat included, keeps the ordinary threshold.
-`idleSessionParkAfterMs: 0` turns both parks off.
+never stops, and that turn's own settle decides again. A refusal leaves the
+engine for the idle sweep.
+
+On a personal Station, the five-minute sweep keeps the four most recently
+active eligible chats warm until ordinary idle expiry (30 minutes) or memory
+recycling. It can park older chats after two minutes without activity. A
+burst of replies can therefore leave more than four engines running. The
+next message in a parked chat pays the cost of restarting Claude.
+
+Only persisted Claude Sessions whose latest sent turn was interactive qualify.
+Station excludes delegated children and Task-bound Sessions. It requires a
+cursor the adapter recognizes, the same complete work reporting and
+`earlyParkRefusal` check as a finished run, and no pending provider or
+inbox follow-up. Before stopping each engine, the sweep checks activity and
+eligibility again under the Session lifecycle lock. The
+[parking tests](../../../src-server/services/orchestration/__tests__/finished-session-parking.test.ts)
+exercise selection and in-place resume.
+
+An explicit `idleSessionParkAfterMs` disables the warm chat limit. Zero
+also disables the idle sweep and finished-session park. Ordinary idle expiry,
+memory recycling and recovery keep their existing checks.
+
 `isSessionLifecycleStateAtRest` answers "is this session doing anything";
 `sessionLifecycleOutcome` is the one lifecycle-to-outcome mapping.
 
@@ -1263,9 +1398,12 @@ has answered, is not continued. An Automation's run is never continued or
 replayed: the scheduler records a run whose owner died after invocation as
 `indeterminate` (`reconcileDeadClaims` in
 [`scheduler-ledger.ts`](../../../src-server/services/scheduling/scheduler-ledger.ts)),
-while a turn that run had already queued on the conversation inbox is still
-placed at the next start. `isStationRestartContinuationTurn` marks that turn **Continued after
-restart** in the transcript. Evidence for the continuation:
+while an already queued turn can still reach the conversation inbox at
+the next start. Standing Agent routines also require the original active
+scheduler claim, current home access and matching instructions and notes.
+The inbox refuses a routine whose claim has settled.
+`isStationRestartContinuationTurn` marks a continued Task or delegation
+turn **Continued after restart** in the transcript. Evidence for the continuation:
 `restart-continuation.test.ts` (real service, inbox and production start port
 across two restarts) and `MessageBubble.stationRestartContinuation.test.tsx`. Evidence: `turn-dispatch-origin.test.ts` (real service and event
 store, early engine start), `client-origin-propagation.test.ts`,
@@ -1856,7 +1994,12 @@ binds each comment to a Session, turn, observed checkpoint pair, file, diff side
 and line. Creation rechecks the current principal and Session authority before
 saving the authenticated author. The composer carries the comment as removable
 context. The local foreground send records the outgoing request key on the
-author's comment after accepting the message or queuing it in the Session inbox.
+author's matching comments after accepting the message or queuing it in the
+conversation inbox. It checks each Session in persisted lineage independently,
+including earlier Sessions after a handoff, and rechecks membership and
+authority while holding the comment store lock. After Session deletion commits,
+cleanup takes the same lock and removes the Session's comment file and recovery
+copy for its tenant. A refused deletion preserves both.
 
 **Restore boundary.** `CheckpointRestoreService.preview` binds a short-lived
 preview to the caller, Session/turn/phase, checkpoint identity, and current

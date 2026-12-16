@@ -196,7 +196,21 @@
 
     "src-ui/src/components/inbox-row/ChatRowCorners.tsx",
 
-    "src-ui/src/components/inbox-row/ChatRowDetails.tsx"
+    "src-ui/src/components/inbox-row/ChatRowDetails.tsx",
+
+    "packages/shared/src/dialog-surface.ts",
+
+    "packages/shared/src/dialog-surface.css",
+
+    "packages/sdk/src/components/PackageDialog.tsx",
+
+    "scripts/lib/literal-dialog-ratchet.mjs",
+
+    "src-ui/src/components/SplitPaneCompanion.tsx",
+
+    "src-ui/src/components/SplitPaneLayout.tsx",
+
+    "src-ui/src/components/SplitPaneLayout.css"
   ],
 
   "checks": [

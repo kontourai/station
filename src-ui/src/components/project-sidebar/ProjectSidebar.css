@@ -1,4 +1,5 @@
 .sidebar {
+  --sidebar-icon-slot: 22px;
   /* The resize edge is positioned against the sidebar. */
   position: relative;
   flex-shrink: 0;
@@ -64,6 +65,26 @@
    clears them too. */
 :root.is-desktop-mac .sidebar__header {
   padding-left: 78px;
+  padding-right: var(--k-space-2);
+}
+
+:root.is-desktop-mac .sidebar__home-button {
+  gap: var(--k-space-1);
+}
+
+:root.is-desktop-mac .sidebar__logo {
+  width: var(--st-icon-lg);
+  height: var(--st-icon-lg);
+}
+
+/* The traffic lights leave little room for the channel at larger text sizes. */
+:root.is-desktop-mac .sidebar__brand-name {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+:root.is-desktop-mac .sidebar__brand-name > .tag {
+  padding-inline: var(--k-space-1);
 }
 
 :root.is-desktop-mac .sidebar--collapsed .sidebar__header {
@@ -92,15 +113,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--st-prose);
-  font-weight: 600;
+  font-size: var(--st-body);
+  font-weight: var(--st-w-strong);
   color: var(--text-primary);
 }
 
-/* `display` is declared here rather than inline so the collapsed rail's
-   `display: none` on the brand block can win: an inline style on a
-   descendant of a hidden ancestor is harmless, but an inline style on the
-   block itself is what leaked the wordmark into the 48px rail (#1795). */
+.sidebar__brand-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sidebar__brand-name > .tag {
   color: var(--k-brand);
   text-transform: capitalize;
@@ -278,9 +300,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 var(--sidebar-icon-slot);
+  width: var(--sidebar-icon-slot);
+  height: var(--sidebar-icon-slot);
   color: var(--k-text-muted);
 }
 
@@ -458,11 +480,6 @@
   .chat-sidebar-toolbar,
   .chat-sidebar-group__new {
     --touch-target-min: 44px;
-  }
-
-  .sidebar__project-row-main:has(.chat-sidebar-group__new) {
-    --chat-sidebar-idle-action-position: static;
-    --chat-sidebar-idle-action-opacity: 1;
   }
 
   .chat-sidebar-toolbar__search kbd {
@@ -659,8 +676,11 @@
   display: contents;
 }
 
-/* A destination is the shared NavRow (components/NavRow.css); only the rail's
-   collapsed form is the sidebar's own. */
+/* NavRow renders a bare icon. Center it in the same column as Home and Projects. */
+.sidebar:not(.sidebar--collapsed) .sidebar__nav-btn > svg:first-child {
+  margin-inline: calc((var(--sidebar-icon-slot) - var(--st-icon)) / 2);
+}
+
 .sidebar__nav-btn--pending {
   color: var(--st-text);
 }
@@ -695,9 +715,9 @@
 
 .sidebar__nav-icon {
   display: inline-flex;
-  width: 22px;
+  width: var(--sidebar-icon-slot);
   height: var(--k-space-4);
-  flex: 0 0 22px;
+  flex: 0 0 var(--sidebar-icon-slot);
   align-items: center;
   justify-content: center;
 }

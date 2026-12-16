@@ -106,6 +106,20 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+.conversation-handoff-dialog:has(.conversation-handoff-dialog__checkpoint) {
+  max-height: calc(100dvh - 32px);
+}
+.conversation-handoff-dialog__checkpoint {
+  min-width: 0;
+  display: grid;
+  gap: var(--k-space-2);
+}
+.conversation-handoff-dialog__checkpoint textarea {
+  width: 100%;
+  font-family: var(--k-font-mono);
+  max-height: min(30dvh, 14rem);
+  resize: vertical;
+}
 .conversation-handoff-dialog__precondition {
   margin: 0;
   color: var(--k-text-muted);

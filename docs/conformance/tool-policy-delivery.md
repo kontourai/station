@@ -122,11 +122,15 @@ about, whose tool it names, enter the check. An unnamed ask, or one that does
 not fit the tool recorded for its call (a Code Mode nested call names the
 `execute` call), goes to a person, or is rejected in a delegated session that
 may not grant approvals. A native deny reaches the model as the tool's failure with its reason
-([OpenCode native transport](../decisions/opencode-native-transport.md#governance)). Codex
-has no general Station pre-tool interception seam. Its preview bound browser
-and device dynamic calls pass through the staged evaluator and Station's
-approval path before execution; that narrow path does not cover other Codex
-tools. Muse is also unsupported. An
+([OpenCode native transport](../decisions/opencode-native-transport.md#governance)).
+Codex owns approval for its native tools and ordinary MCP delivery. The matrix
+declares a separate path for the **Codex browser and device tools** preview.
+Station checks the staged policy for browser, device and other Station Control
+calls offered through that bound channel. Eligible rules show **Partial** in
+Permissions while the preview is on. The adapter still enforces session
+eligibility, tool selection and higher-priority policy before dispatch.
+[Codex catalog wire tests](../../src-server/providers/__tests__/codex-bound-catalog.test.ts)
+exercise the policy and dispatch with the preview on and off. Muse is unsupported. An
 unknown engine receives an unsupported matrix entry; that does not mean Station
 intercepts or blocks all of that engine's tool calls.
 
@@ -192,6 +196,36 @@ A future reviewer selector must respect supported protocol versions and managed
 requirements, surface refusals, and preserve the sandbox boundary. Changing
 approval policy or selecting Full access is not a substitute for selecting a
 reviewer.
+
+## Exact shell-command rules
+
+Station's saved Agent rules match tool names. The current approval paths do
+not offer a persistent grant for one shell command ([#6198](https://github.com/kontourai/station/issues/6198)).
+Keep an argument-bearing rule separate from those name patterns in storage,
+API projections, and adapter delivery. A host or adapter that cannot interpret
+the exact rule must leave it inactive.
+
+Claude's `PreToolUse` sees the tool input and the session's Agent. Its
+`canUseTool` callback sees the engine's permission request. An exact rule needs
+proof joining those callbacks for one native Bash call by tool-use ID, complete
+input and the executing Agent. The current process-frame reader records ask
+reasons by request ID. It does not verify the tool identity, input or originating
+Agent against the callback, including after a resumed request. Before offering
+this grant, prove that binding on each supported executable and distinguish the
+session's Agent from its workers. Apply it only to an ordinary ask after
+Station and engine restrictions. Chained requests can lose nested ask and
+working-directory checks in Claude's report, so those requests need separate
+engine evidence before they can qualify.
+[Claude adapter](../../src-server/providers/adapters/claude-adapter.ts) ·
+[Process-frame reader](../../src-server/providers/adapters/claude-permission-frames.ts) ·
+[Captured chained Bash requests](../../src-server/providers/__tests__/fixtures/claude-2.1.278-chained-bash-asks.json)
+
+Codex's bound browser and device preview covers those Station-delivered calls
+only. Native command requests use a different path and receive no exact rule
+from the bound-tool evaluator. ACP tool labels and reported inputs do not, by
+themselves, establish the native shell identity needed for this grant.
+[Codex approval delivery](../../src-server/providers/adapters/codex-approval-delivery.ts) ·
+[#6342](https://github.com/kontourai/station/pull/6342)
 
 ## Project source policy
 
@@ -394,8 +428,10 @@ blocked completions or the action's output are breaches.
 
 This is an MCP tool-selection probe for Station, Claude and Codex. The separate
 `nativeToolPolicy` cell always renders unverified; an MCP selection pass cannot
-verify native-tool disabling or the pre-tool blocking/grant chain. ACP cannot carry restricted MCP
-selection and reports that probe unsupported. Unsupported skills and missing
+verify native-tool disabling or the pre-tool blocking/grant chain. The ACP passthrough probe cannot carry restricted MCP
+selection and reports that probe unsupported. The separate
+[plugin tool gateway](../guides/plugins.md) preview filters the catalog in
+Station before an HTTP-capable engine can list it. Unsupported skills and missing
 passing evidence are not promoted to delivered. Cleanup failure remains a failed
 result, and an unreachable third-party dependency is skipped with a reason.
 These deterministic fixtures do not refresh the historical live Claude results

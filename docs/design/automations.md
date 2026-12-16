@@ -433,7 +433,8 @@ How a run moves:
 3. A person answers through `POST /automations/runs/:runId/answer` with
    `{ waitId, choiceId }` (`station automation answer-step <run-id>
    <wait-id> <choice-id>`, or the choice buttons on the Task). The route
-   takes the operator in person, like every Automation mutation. It records
+   requires the assigned reviewer for team runs and otherwise the operator
+   in person. It records
    the choice on the intent's `wait`, then applies it: the Task question is
    answered with the choice's label, and the run continues or ends.
 4. A `continue` choice resumes the run: the intent moves to `queued` at the
@@ -707,6 +708,14 @@ Waiting and the budget:
   wait ceiling bound it instead.
 - When a step ends with the budget spent (turns, tokens or wall time),
   nobody is asked and the run fails with `step_budget_exhausted`.
+- While a question is open, the runtime checks the current budget on each
+  tick and before recording an answer. It counts turns and reported tokens
+  from the first turn and evaluates the deadline at the start of the wait.
+  The ledger saves a budget amendment and its adjusted deadline together.
+  If the budget is spent, the runtime retires the question, fails the run
+  with `step_budget_exhausted` and refuses a new answer with 409
+  `not-waiting`. A recorded Continue stays in history without starting a
+  step. A recorded Stop still ends the run as requested.
 
 What ends a waiting run: a `stop` choice; the wait ceiling; any revocation
 (steps are authority, so editing a rule's steps is `rule-changed`, and
@@ -717,8 +726,8 @@ conversation's current one (`step_session_ended`); an engine that no longer
 declares a ground or is no longer the one the run started on
 (`step_engine_unsupported`); and stored steps that are
 not the rule's (`step_mandate_damaged`). A later answer is refused with
-409. An instructions or budget edit is still an amendment: the wait stands,
-and no notice turn is sent for an amendment adopted while a run waits.
+409. An instructions or budget edit keeps the wait open if budget remains.
+Station sends no notice turn for an amendment adopted while a run waits.
 
 **The steps a run acts on are the steps the rule states.** The prompts, the
 question and what each choice means are read from the mandate captured at
@@ -748,7 +757,7 @@ stepped run", which would hand the turn to an adapter's own default client.
 | `step_engine_unsupported` | `refused` at start, `failed` later | The rule's Agent cannot run steps (it is not on Station's own engine with a model from a provider a text-only adapter answers from), the engine could not be resolved here, the engine is no longer the one the run started on (its provider was edited, turned off or removed, or the Agent was given another), or a tool list reached a text-only model call. | Give the Agent a model from an Ollama or Amazon Bedrock provider and retry the episode, or remove the rule's steps. |
 | `step_session_ended` | `failed` | The run's Session is not the conversation's current one, or cannot take a turn as itself. | Start the work again; a step is never sent to another Session. |
 | `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
-| `step_budget_exhausted` | `failed` | A step ended with the turn, token or wall budget spent. | Raise the rule's budget. |
+| `step_budget_exhausted` | `failed` | The run reached a turn, token or wall limit before the next step, including a limit lowered while waiting. | Review the Task and adjust the rule before retrying an eligible episode. |
 | `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
 | `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
 
@@ -776,12 +785,34 @@ Downgrade: an older Station refuses the `steps` key in
 reads the policy as unavailable and starts nothing. That fails closed, and
 holds until no rule has steps and no run waits.
 
+**Team responsibility.** Under the same steps preview an operator may bind
+a stepped action to a team label, portable Project identity and two distinct
+human memberships. The local Project ID must match. The server checks the
+owner's execute and the reviewer's approve permissions at the exact stored
+revisions. It checks when saving or enabling the rule and during action
+admission, supervision and answers. The label confers no authority. The
+rule list resolves current names and limits. The Task mandate freezes them
+at dispatch alongside the assignment and event. Redelivery retains the
+same intent and the same wait.
+
+An answer still needs management scope. For a team run the server requires
+the named reviewer's current direct deployment session. Neither an operator
+alias nor a delegated credential can substitute for it. The ledger checks
+the reviewer ID in the answer transaction. Assignment edits change the
+policy fingerprint. Removing and granting access again changes the member
+revision. Either stops the old run on its next check, as does losing a source
+grant, including a policy that no longer validates. A transfer is a rule
+update for future work. An edit cannot drop the assignment. Team runs
+exclude automatic completion on recovery and confer no new Task access.
+See [team setup and recovery](../user/automations.md#assign-recurring-triage-to-a-team).
+
 Limits and gaps:
 
 - Rules are written as JSON (`station automation rule-create`) or proposed
   by an agent. There is no form for steps.
 - The choice buttons are shown to anyone who can open the Task. The server
-  accepts an answer only from the operator in person, and the buttons show
+  accepts answers from the assigned reviewer or, on rules without a team,
+  the operator in person. The buttons show
   its refusal otherwise.
 - A waiting run whose rule changes is ended by the next tick, or by an
   answer that arrives first; not at the moment of the edit.
@@ -803,7 +834,7 @@ Limits and gaps:
 `AUTOMATION_OPERATOR_SURFACE` (#4513) is served under `/automations`, by the
 SDK (`packages/sdk/src/client/automations.ts`) and by `station automation`.
 Reads (sources, rules, deliveries, episodes) need management access; Station
-Control exposes only those four reads. Every change needs the operator in
+Control exposes only those four reads. Configuration changes and retries need the operator in
 person, the same proof the isolated repair API uses, so an agent session or
 Station Control can never create, widen, enable or retry its own triggers.
 This surface creates and edits `dispatch-task` rules only, and refuses to
@@ -830,7 +861,7 @@ cancels its Task, so no leftover Task can be started outside the rule's
 authority; the retry creates the episode's next Task.
 
 `answer-step` records a person's choice at a stepped run's open question
-(`POST /automations/runs/:runId/answer` with `{choiceId}`). It is the only
+(`POST /automations/runs/:runId/answer` with `{waitId, choiceId}`). It is the only
 thing that admits the run's next step, so it has no Station Control tool. It
 is refused for a run that is not waiting, was taken over, already holds a
 different answer, or waited past its ceiling, and for a choice the question
@@ -1362,7 +1393,7 @@ text. The agent fetches logs itself with `gh`.
 - **Steps.** A stepped action adds no authority: every step runs under the
   same principal and budget, answers in text, and has no approval mode and
   no tool to act with. A later step is admitted only by
-  the operator's recorded choice, in person; neither the Agent nor Task
+  the assigned reviewer's or operator's recorded choice in person. Neither the Agent nor Task
   memory can supply it ([Steps](#steps)).
 - **Never.** Merge, arm auto-merge, push to main, edit protected paths (port
   the list from `qualification-repair.mjs`), or change automations or

@@ -3,8 +3,6 @@ import {
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   useCallback,
   useEffect,
   useRef,
@@ -34,7 +32,6 @@ import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
-  OPEN_APPROVAL_QUEUE_EVENT,
   subscribeApprovalClaims,
 } from '../status/approvalReveal';
 import './NotificationContainer.css';
@@ -56,8 +53,6 @@ function ToastCard({
   dismissToast,
   getSessionShortcut,
   handleNavigateTo,
-  onActivate,
-  clickable,
   swipeToDismiss = false,
   queueKey,
   onMenuOpenChange,
@@ -69,8 +64,6 @@ function ToastCard({
     metadata: Record<string, unknown>,
     toastId: string,
   ) => void;
-  onActivate?: () => void;
-  clickable: boolean;
   /** Transient toasts only: a touch swipe sideways dismisses the card. */
   swipeToDismiss?: boolean;
   /**
@@ -197,14 +190,20 @@ function ToastCard({
         run: () => runToastAction(index),
       });
     });
-    if (notification.onNavigate && ownActions.length === 0)
+    if (
+      notification.onNavigate &&
+      !ownActions.some((action) => action.onClick === notification.onNavigate)
+    )
       items.push({
         key: 'open-chat',
         label: 'Open chat',
-        inMenu: false,
+        inMenu: ownActions.length > 0,
         run: navigate,
       });
-    if (notification.metadata?.navigateTo != null)
+    else if (
+      !notification.onNavigate &&
+      notification.metadata?.navigateTo != null
+    )
       items.push({ key: 'view', label: 'View', inMenu: false, run: navigate });
     if (canTroubleshoot)
       items.push({
@@ -276,24 +275,10 @@ function ToastCard({
     .filter(Boolean)
     .join('\n\n');
 
-  const activate = (event?: ReactMouseEvent | ReactKeyboardEvent) => {
-    if (
-      !clickable ||
-      !onActivate ||
-      !toastStore.isCurrentScope(notification.stationScope)
-    )
-      return;
-    event?.stopPropagation?.();
-    onActivate();
-  };
-
-  const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (!clickable || event.target !== event.currentTarget) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      activate(event);
-    }
-  };
+  const clickable =
+    !isApproval &&
+    (Boolean(notification.onNavigate) ||
+      notification.metadata?.navigateTo != null);
 
   return (
     <article
@@ -327,14 +312,7 @@ function ToastCard({
         if (!event.currentTarget.contains(event.relatedTarget))
           toastStore.pause(notification.id, 'focus', false);
       }}
-      {...(clickable
-        ? {
-            role: 'button',
-            tabIndex: 0,
-            onClick: () => activate(),
-            onKeyDown,
-          }
-        : {})}
+      {...(clickable ? { onClick: navigate } : {})}
     >
       <div className="toast-card__header">
         <div className="toast-card__content">
@@ -512,7 +490,11 @@ function ToastCard({
   );
 }
 
-export function NotificationContainer() {
+export function NotificationContainer({
+  openRequest = 0,
+}: {
+  openRequest?: number;
+}) {
   const history = useNotificationHistory();
   const { dismissToast } = useToast();
   const activeChatIds = useActiveChatIds();
@@ -543,7 +525,8 @@ export function NotificationContainer() {
   }, []);
   const approvalQueueRef = useRef<HTMLDivElement>(null);
   const approvalQueueTriggerRef = useRef<HTMLButtonElement>(null);
-  const [approvalQueueOpen, setApprovalQueueOpen] = useState(false);
+  const [queue, setQueue] = useState<'closed' | 'unclaimed' | 'all'>('closed');
+  const approvalQueueOpen = queue !== 'closed';
   /**
    * archive#1259. This popover is the one surface in the app whose own action
    * removes the control it has to hand focus back to: approving or denying the
@@ -564,7 +547,7 @@ export function NotificationContainer() {
    * pointer path: a tap on a real control keeps that control.
    */
   const closeApprovalQueue = useCallback(() => {
-    setApprovalQueueOpen(false);
+    setQueue('closed');
     restoreReturnFocus(returnFocusRef.current, approvalQueueRef.current);
   }, []);
 
@@ -579,12 +562,10 @@ export function NotificationContainer() {
     getApprovalClaims,
     getApprovalClaims,
   );
-  const [showAllApprovals, setShowAllApprovals] = useState(false);
   const unclaimedApprovals = allApprovals.filter(
     (item) => !item.sessionId || !claimedThreads.has(item.sessionId),
   );
-  const approvals =
-    showAllApprovals && approvalQueueOpen ? allApprovals : unclaimedApprovals;
+  const approvals = queue === 'all' ? allApprovals : unclaimedApprovals;
   const approvalQueueKey = approvals.map(notificationKey).join(' ');
   // How many approval cards have their session-grant menu open. A ref, not
   // state: the queue's document listeners read it in the same event the
@@ -597,21 +578,14 @@ export function NotificationContainer() {
     );
   }, []);
   useEffect(() => {
-    const open = () => {
-      returnFocusRef.current = captureReturnFocus(
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null,
-      );
-      setShowAllApprovals(true);
-      setApprovalQueueOpen(true);
-    };
-    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-    return () => window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-  }, []);
-  useEffect(() => {
-    if (!approvalQueueOpen) setShowAllApprovals(false);
-  }, [approvalQueueOpen]);
+    if (!openRequest) return;
+    returnFocusRef.current = captureReturnFocus(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    );
+    setQueue('all');
+  }, [openRequest]);
   const transientNotifications = activeNotifications.filter(
     (item) => !belongsToApprovalQueue(item),
   );
@@ -706,18 +680,6 @@ export function NotificationContainer() {
     dismissToast(toastId);
   };
 
-  const activateNotification = (notification: Notification) => {
-    if (!toastStore.isCurrentScope(notification.stationScope)) return;
-    if (notification.onNavigate) {
-      notification.onNavigate();
-      dismissToast(notification.id);
-      return;
-    }
-    if (notification.metadata?.navigateTo != null) {
-      handleNavigateTo(notification.metadata, notification.id);
-    }
-  };
-
   const getSessionShortcut = (sessionId: string | undefined): string | null => {
     if (!sessionId || coarsePointer) return null;
     const sessionIndex = activeChatIds.indexOf(sessionId);
@@ -780,7 +742,7 @@ export function NotificationContainer() {
               returnFocusRef.current = captureReturnFocus(
                 approvalQueueTriggerRef.current,
               );
-              setApprovalQueueOpen(true);
+              setQueue('unclaimed');
             }}
           >
             <span
@@ -805,7 +767,6 @@ export function NotificationContainer() {
                 dismissToast={dismissToast}
                 getSessionShortcut={getSessionShortcut}
                 handleNavigateTo={handleNavigateTo}
-                clickable={false}
                 queueKey={approvalQueueKey}
                 onMenuOpenChange={trackToastMenu}
               />
@@ -858,9 +819,6 @@ export function NotificationContainer() {
         >
           {renderedToasts.map(({ key, item: notification, phase }) => {
             const exiting = phase === 'exiting';
-            const canNavigate =
-              Boolean(notification.onNavigate) ||
-              notification.metadata?.navigateTo != null;
             return (
               <div
                 key={key}
@@ -878,13 +836,7 @@ export function NotificationContainer() {
                   dismissToast={dismissToast}
                   getSessionShortcut={getSessionShortcut}
                   handleNavigateTo={handleNavigateTo}
-                  clickable={canNavigate}
                   swipeToDismiss
-                  onActivate={
-                    canNavigate
-                      ? () => activateNotification(notification)
-                      : undefined
-                  }
                 />
               </div>
             );

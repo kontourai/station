@@ -8,6 +8,24 @@
  * host reports them.
  */
 
+/** Controls private memory for one chat. The chat transcript is kept in all modes. */
+export const CHAT_MEMORY_MODES = ['normal', 'read-only', 'temporary'] as const;
+export type ChatMemoryMode = (typeof CHAT_MEMORY_MODES)[number];
+
+/** Normal starts use the ordinary send route and carry no memory override. */
+export type InitialChatMemoryMode = Exclude<ChatMemoryMode, 'normal'>;
+
+/** Both the update body and the confirmed setting for a recorded chat. */
+export interface ChatMemorySettings {
+  mode: ChatMemoryMode;
+}
+
+/** An explicit statement for review. A correction inherits its subject and topic on the host. */
+export interface MemoryDraftRequest {
+  requestKey: string;
+  draft: { topic: string; value: string } | { replaces: string; value: string };
+}
+
 /** Why a change needs a person. One entry per routing rule that fired. */
 export type MemoryRoutingReason =
   | 'contested-by-accumulation'
@@ -75,6 +93,8 @@ export interface MemoryQueueItem {
   } | null;
   /** Decisions by an agent or rule: shown, never promoting. */
   annotations: number;
+  /** The owner repeated this routine after reviewing it. Export still requires consent. */
+  canDraftSkill?: true;
 }
 
 export interface MemoryQueue {
@@ -114,6 +134,8 @@ export interface MemoryClaimRef {
 }
 
 export interface MemoryRecallEntry extends MemoryClaimView {
+  /** This host can stage a correction to this current, reviewed claim. */
+  canCorrect?: boolean;
   fileWarnings?: string[];
   review: {
     label: MemoryReviewLabel;

@@ -97,12 +97,15 @@ name: "PR: Gallery"
 # needs a runner on merge groups.
 #
 # The capture also skips on PR events while a PR is a draft, and for the
-# automation app's same-repository release PR; `ready_for_review` and later
-# pushes to a non-draft PR capture.
+# automation app's same-repository release PR. Ready PRs follow the
+# arming policy below.
+# In when-armed mode a same-repo ready PR waits for arming, full-checks
+# or an explicit rerun. Required platforms are verified by the source
+# publisher. Arming refreshes the PR run even in every-push mode.
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, auto_merge_enabled]
   merge_group:
     branches: [main]
     types: [checks_requested]
@@ -117,11 +120,12 @@ concurrency:
 jobs:
   classify:
     name: Classify gallery inputs
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request_target' && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     outputs:
       relevant: ${{ steps.relevance.outputs.relevant }}
+      slot: ${{ steps.slot.outputs.slot }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,6 +133,12 @@ jobs:
           fetch-depth: 0
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+      - id: slot
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          echo "slot=$((PR_NUMBER % 4))" >> "$GITHUB_OUTPUT"
       - id: relevance
         name: Classify gallery inputs
         env:
@@ -220,13 +230,19 @@ jobs:
 
   gallery-diff:
     name: Gallery product assertions and pixel report
+    # Per-PR workflow supersession still cancels obsolete heads. Other PRs
+    # sharing a slot wait in order, including after a classifier failure.
+    concurrency:
+      group: gallery-capture-${{ needs.classify.outputs.slot || '0' }}
+      queue: max
+      cancel-in-progress: false
     needs: classify
     # The draft and release-PR guard is identical in build-ios.yml and
     # windows-pr-verification.yml (scripts/__tests__/ci-workflow-contract.test.ts).
     # pull_request_target only: see the header for why merge groups skip it.
     # `!cancelled()`, not `always()`: a failed classifier still captures, but a
     # cancelled (superseded) run does not start one.
-    if: "!cancelled() && github.event_name == 'pull_request_target' && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]'))) && (needs.classify.result != 'success' || needs.classify.outputs.relevant != 'false')"
+    if: "!cancelled() && github.event_name == 'pull_request_target' && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))) && (needs.classify.result != 'success' || needs.classify.outputs.relevant != 'false')"
     runs-on: ubuntu-22.04
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -381,7 +397,7 @@ jobs:
         continue-on-error: true
         env:
           BASE_SHA: ${{ steps.compose.outputs.base }}
-          FULL_GALLERY: ${{ contains(github.event.pull_request.labels.*.name, 'full-checks') }}
+          FULL_GALLERY: ${{ github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks') }}
         run: |
           set -euo pipefail
           screens=''
@@ -430,6 +446,7 @@ jobs:
           BASE_SHA: ${{ steps.compose.outputs.base }}
           CAPTURE: ${{ steps.capture.outcome }}
           NODE_BIN: ${{ steps.compose.outputs.node }}
+          SCREENS: ${{ steps.capture.outputs.screens }}
         run: |
           set -euo pipefail
           decide() {
@@ -451,7 +468,7 @@ jobs:
           plan="$RUNNER_TEMP/gallery-attribution-plan.json"
           if ! decision=$("$NODE_BIN" "$attribution" plan --gallery=gallery \
               --allowlist=tests/gallery-ui-findings.allowlist.json \
-              --base-root="$base_root" --out="$plan"); then
+              --base-root="$base_root" --out="$plan" ${SCREENS:+--screens="$SCREENS"}); then
             echo "::warning::The attribution plan failed; the failure is not attributed."
             decide pr
           fi

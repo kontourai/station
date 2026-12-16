@@ -35,7 +35,10 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderInterruptTurnResult } from '../../../providers/adapter-shape.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
+import {
+  bindStationControlRequestAuthority,
+  bindStationControlRequestCurrent,
+} from '../../../security/station-control-request-authority.js';
 import {
   DelegationResultDelivery,
   type DelegationResultDeliveryPorts,
@@ -284,6 +287,7 @@ function routes(
     peerRecovery?: PeerDelegationRecovery;
     forwarder?: RemoteStationForwarder;
     peerPreviewEnabled?: boolean;
+    isRequestPrincipalCurrent?: () => boolean;
     /** The interrupt itself is refused (e.g. the task is not interruptible). */
     interruptRefused?: boolean;
     /** Holds the interrupt until the test settles it (refused or not). */
@@ -321,6 +325,10 @@ function routes(
       } as never,
       boundOperator: options.remoteEnvironmentId !== undefined,
     });
+    bindStationControlRequestCurrent(
+      c.req.raw,
+      () => options.actor === undefined || options.actor === 'verified',
+    );
     await next();
   });
   app.route(
@@ -365,7 +373,8 @@ function routes(
         peerDelegationRecovery: options.peerRecovery,
         peerDelegationRecoveryEnabled: () =>
           options.peerPreviewEnabled ?? false,
-        isRequestPrincipalCurrent: () => true,
+        isRequestPrincipalCurrent:
+          options.isRequestPrincipalCurrent ?? (() => true),
         delegateTask: async (input: Parameters<typeof delegateTask>[0]) => {
           if (options.forwarder)
             return delegateTask(input, undefined, options.forwarder);
@@ -758,6 +767,20 @@ describe('delegated task result delivery (#3158)', () => {
       evidence: 'matching',
     },
     {
+      name: 'recovers the original turn after a successful create reply names an invalid Task',
+      mode: 'prepared',
+      replyLost: false,
+      malformedReceipt: 'task',
+      evidence: 'matching',
+    },
+    {
+      name: 'recovers the original turn after a create reply names an oversized turn',
+      mode: 'prepared',
+      replyLost: false,
+      malformedReceipt: 'turn',
+      evidence: 'matching',
+    },
+    {
       name: 'ignores a mismatched revision from attempt lookup',
       mode: 'prepared',
       replyLost: true,
@@ -798,8 +821,15 @@ describe('delegated task result delivery (#3158)', () => {
   ];
 
   test.each(peerRecoveryCases)('$name', async (scenario) => {
-    const { mode, replyLost, evidence, olderLookupWins, requiresProtection } =
-      scenario;
+    const {
+      mode,
+      replyLost,
+      malformedReceipt,
+      evidence,
+      olderLookupWins,
+      requiresProtection,
+    } = scenario;
+    const unconfirmed = replyLost || !!malformedReceipt;
     vi.useFakeTimers();
     const path = join(
       makeTempDir('peer-delegation-recovery-'),
@@ -839,6 +869,7 @@ describe('delegated task result delivery (#3158)', () => {
     const lookupRevision = olderLookupWins ? {} : revisionProjection;
     let credential = 'first-grant';
     let supportsAttemptSettlement = true;
+    let peerOffline = false;
     const forwarder = createRemoteStationForwarder({
       ssh: {
         list: () => [],
@@ -911,6 +942,8 @@ describe('delegated task result delivery (#3158)', () => {
     );
     const fetchPeer = vi.fn(async (request: string, init?: RequestInit) => {
       const url = new URL(request);
+      if (url.origin === apiBase && peerOffline)
+        throw new Error('runner offline');
       if (url.origin === apiBase) expect(init?.redirect).toBe('error');
       if (url.pathname === '/.well-known/station/v1') {
         return Response.json(
@@ -968,10 +1001,10 @@ describe('delegated task result delivery (#3158)', () => {
         return Response.json({
           success: true,
           data: {
-            taskId,
+            taskId: malformedReceipt === 'task' ? 'task:invalid' : taskId,
             conversationId: taskId,
             sessionId: taskId,
-            turnId,
+            turnId: malformedReceipt === 'turn' ? 'x'.repeat(513) : turnId,
             status: 'dispatched',
             target: { kind: 'agent', id: 'writer' },
             resolution: {
@@ -1028,8 +1061,10 @@ describe('delegated task result delivery (#3158)', () => {
         error: expect.stringContaining('recovery storage is unavailable'),
       });
       expect(postAttempts).toHaveLength(0);
+      let principalCurrent = true;
       const caller = routes(first, PARENT, () => 'running', {
         remoteEnvironmentId: environmentId,
+        isRequestPrincipalCurrent: () => principalCurrent,
         peerRecovery: beforeRestart,
         forwarder,
         peerPreviewEnabled: true,
@@ -1054,7 +1089,7 @@ describe('delegated task result delivery (#3158)', () => {
         clientTurnId,
         preparation,
       );
-      if (replyLost) {
+      if (unconfirmed) {
         expect(started.status).toBe(409);
         expect(await started.json()).toMatchObject({
           code: 'delegation_attempt_indeterminate',
@@ -1063,13 +1098,20 @@ describe('delegated task result delivery (#3158)', () => {
       } else {
         expect(started.status, await started.clone().text()).toBe(200);
       }
-      expect(
-        await caller.requestDelegation(
-          'do the work',
-          clientTurnId,
-          preparation,
-        ),
-      ).toMatchObject({ status: 409 });
+      peerOffline = true;
+      fetchPeer.mockClear();
+      const replay = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+        preparation,
+      );
+      expect(replay.status).toBe(409);
+      expect(await replay.json()).toMatchObject({
+        code: 'delegation_attempt_indeterminate',
+        outcome: 'indeterminate',
+        retryable: false,
+        details: { attemptId: postAttempts[0], environmentId },
+      });
       const changed = await caller.requestDelegation(
         'different intent',
         clientTurnId,
@@ -1079,6 +1121,35 @@ describe('delegated task result delivery (#3158)', () => {
       expect(await changed.json()).toMatchObject({
         code: 'create_request_conflict',
       });
+      credential = 'other-grant';
+      const rotated = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+        preparation,
+      );
+      expect(rotated.status).toBe(409);
+      expect(await rotated.json()).toMatchObject({
+        code: 'create_request_conflict',
+      });
+      credential = 'first-grant';
+      principalCurrent = false;
+      const revoked = await caller.requestDelegation(
+        'do the work',
+        clientTurnId,
+        preparation,
+      );
+      expect(revoked.status).toBe(403);
+      const refusal = await revoked.json();
+      expect(refusal).toMatchObject({
+        code: 'receiver_execution_authority_changed',
+      });
+      expect(JSON.stringify(refusal)).not.toContain(postAttempts[0]);
+      expect(
+        fetchPeer.mock.calls.filter(
+          ([request]) => new URL(request).origin === apiBase,
+        ),
+      ).toEqual([]);
+      peerOffline = false;
       expect(postAttempts).toHaveLength(1);
       if (olderLookupWins) {
         expect(readAttempts).toEqual(postAttempts);
@@ -1106,7 +1177,7 @@ describe('delegated task result delivery (#3158)', () => {
           {
             attemptId: postAttempts[0],
             environmentId,
-            evidence: replyLost
+            evidence: unconfirmed
               ? { state: 'unknown' }
               : { state: 'accepted', taskId, turnId, ...expectedRevision },
           },
@@ -1163,12 +1234,12 @@ describe('delegated task result delivery (#3158)', () => {
       expect(restarted.starts).toHaveLength(0);
       // Simulate the original credential becoming available again.
       credential = 'first-grant';
-      if (replyLost) await vi.advanceTimersByTimeAsync(15_000);
+      if (unconfirmed) await vi.advanceTimersByTimeAsync(15_000);
       await afterRestart.idle();
       await restarted.delivery.reconcile();
-      expect(readAttempts).toEqual(replyLost ? postAttempts : []);
+      expect(readAttempts).toEqual(unconfirmed ? postAttempts : []);
       expect(readReplies).toEqual(
-        replyLost
+        unconfirmed
           ? [
               {
                 status: 200,
@@ -1240,7 +1311,7 @@ describe('delegated task result delivery (#3158)', () => {
       ).not.toContain('the unrelated later result');
       await vi.advanceTimersByTimeAsync(60_000);
       expect(postAttempts).toHaveLength(1);
-      expect(readAttempts).toHaveLength(replyLost ? 1 : 0);
+      expect(readAttempts).toHaveLength(unconfirmed ? 1 : 0);
       expect(settlementReads).toBe(1);
       expect(restarted.starts).toHaveLength(1);
     } finally {
@@ -1295,6 +1366,120 @@ describe('delegated task result delivery (#3158)', () => {
       expect(connect).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  test('restart checks other runners while a backlog on one runner is stalled', async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      const path = join(
+        makeTempDir('delegation-restart-'),
+        'orchestration.sqlite',
+      );
+      const first = setup(path);
+      // Newest owners are read first on restart. Four jobs on the same
+      // stalled runner must not hold all four child-read slots.
+      for (const runner of ['ready', 'slow', 'slow', 'slow', 'slow']) {
+        vi.setSystemTime(Date.now() + 1);
+        const taskId = `task:${Date.now()}`;
+        expect(
+          first.delivery.arm({
+            childConversationId: JSON.stringify(['remote', runner, taskId]),
+            taskId,
+            remoteEnvironmentId: runner,
+            remoteAttempt: {
+              attemptId: taskId,
+              grantBinding: 'bound',
+              turnId: 'initial',
+            },
+            parentConversationId: PARENT,
+            actor: { userId: OWNER, attribution: 'verified-bound' },
+          }),
+        ).toBe('armed');
+      }
+      first.delivery.stop();
+      await first.delivery.idle();
+      open.splice(open.indexOf(first), 1);
+      first.store.close();
+
+      const reads: string[] = [];
+      const restarted = setup(path, {
+        readChild: async ({ taskId, remoteEnvironmentId }) => {
+          reads.push(remoteEnvironmentId ?? 'local');
+          if (remoteEnvironmentId === 'slow') {
+            await blocked;
+            return;
+          }
+          return {
+            sessionId: taskId,
+            status: 'completed',
+            settlement: {
+              turnId: 'initial',
+              outcome: 'completed',
+              eventId: 'settled',
+              output: 'ready elsewhere',
+              outputIncomplete: false,
+            },
+          };
+        },
+      });
+      await restarted.delivery.reconcile();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(reads).toEqual(['slow', 'ready']);
+      expect(restarted.starts).toHaveLength(1);
+      expect(restarted.starts[0]?.text).toContain('ready elsewhere');
+      emit(restarted, PARENT, 'session.exited');
+      release();
+      await restarted.delivery.idle();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(reads).toEqual(['slow', 'ready']);
+      expect(restarted.warn).not.toHaveBeenCalled();
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
+  });
+
+  test('four busy runners leave the next slot to a due local deadline, then drain other remote work', async () => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      const reads: string[] = [];
+      const h = setup(undefined, {
+        startDeadlineMs: 10_000,
+        readChild: async ({ taskId, remoteEnvironmentId }) => {
+          reads.push(taskId);
+          if (remoteEnvironmentId) await blocked;
+          return { sessionId: taskId, status: 'running' };
+        },
+      });
+      for (const taskId of ['a', 'b', 'c', 'd', 'e', 'local']) {
+        expect(
+          h.delivery.arm({
+            childConversationId: taskId,
+            taskId,
+            ...(taskId === 'local' ? {} : { remoteEnvironmentId: taskId }),
+            parentConversationId: PARENT,
+            actor: { userId: OWNER, attribution: 'verified-bound' },
+          }),
+        ).toBe('armed');
+      }
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(reads).toEqual(['a', 'b', 'c', 'd']);
+      release();
+      await h.delivery.idle();
+      expect(reads).toEqual(['a', 'b', 'c', 'd', 'local', 'e']);
+      expect(h.warn).not.toHaveBeenCalled();
+    } finally {
+      release();
+      vi.useRealTimers();
     }
   });
 
@@ -1693,6 +1878,146 @@ describe('delegated task result delivery (#3158)', () => {
     expect(
       h.store.delegationResultStore().watchesForSession(CHILD),
     ).not.toContain('session-watch:attention-only');
+  });
+
+  test('a checks wait joins simultaneous changes and stops after reaching its goal', async () => {
+    const h = setup(join(makeTempDir('checks-watch-'), 'orchestration.sqlite'));
+    const identity = {
+      provider: 'github',
+      host: 'github.com',
+      repository: { owner: 'acme', name: 'notes' },
+      ref: '72',
+    };
+    const key = pullRequestFeedbackKey(identity);
+    const owner = {
+      childConversationId: 'pr-watch:notes-72',
+      parentConversationId: PARENT,
+      taskId: key,
+      actor: { userId: OWNER, attribution: 'verified-bound' as const },
+    };
+    expect(
+      h.delivery.watchPullRequest(owner, key, identity, {
+        sourceConversationId: 'release-source',
+        projectId: 'release-project',
+        until: 'checks',
+        notifyOn: ['conflict', 'failure'],
+      }),
+    ).toBe('armed');
+    expect(h.delivery.activePullRequestWaits()).toMatchObject([
+      { key, chat: PARENT, source: 'release-source', until: 'checks' },
+    ]);
+    const initial = {
+      identity,
+      url: 'https://github.com/acme/notes/pull/72',
+      state: 'OPEN' as const,
+      draft: false,
+      headSha: 'a'.repeat(40),
+      baseSha: 'b'.repeat(40),
+      headRefName: 'notes',
+      baseRefName: 'main',
+      mergeable: 'mergeable' as const,
+      checks: [],
+      checksTruncated: false,
+      threads: [],
+      threadsTotal: 0,
+      reviews: [],
+      observedAt: new Date().toISOString(),
+    };
+    h.delivery.observePullRequest(key, initial);
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(0);
+    const failed = {
+      ...initial,
+      mergeable: 'conflicting' as const,
+      checks: [
+        {
+          name: 'tests',
+          required: true,
+          completed: true,
+          conclusion: 'FAILURE',
+        },
+      ],
+    };
+    h.delivery.observePullRequest(key, failed);
+    await h.delivery.idle();
+    h.delivery.observePullRequest(key, failed);
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(1);
+    expect(h.starts[0]!.text).toContain('merge conflict');
+    expect(h.starts[0]!.text).toContain('required checks failed');
+    expect(h.delivery.watchedPullRequests()).toHaveLength(0);
+    expect(h.delivery.activePullRequestWaits()).toEqual([]);
+  });
+
+  test('registration returns a completed baseline once, rejects a different active goal, and withholds revoked reads', async () => {
+    const h = setup(
+      join(makeTempDir('checks-baseline-'), 'orchestration.sqlite'),
+    );
+    const identity = {
+      provider: 'github',
+      host: 'github.com',
+      repository: { owner: 'acme', name: 'notes' },
+      ref: '72',
+    };
+    const key = pullRequestFeedbackKey(identity);
+    const owner = {
+      childConversationId: 'pr-watch:notes-72',
+      parentConversationId: PARENT,
+      taskId: key,
+      actor: { userId: OWNER, attribution: 'verified-bound' as const },
+    };
+    const authorization = {
+      sourceConversationId: 'release-source',
+      projectId: 'release-project',
+    };
+    const initial = {
+      identity,
+      url: 'https://github.com/acme/notes/pull/72',
+      state: 'OPEN' as const,
+      draft: false,
+      headSha: 'a'.repeat(40),
+      baseSha: 'b'.repeat(40),
+      headRefName: 'notes',
+      baseRefName: 'main',
+      mergeable: 'mergeable' as const,
+      checks: [
+        {
+          name: 'tests',
+          required: true,
+          completed: true,
+          conclusion: 'SUCCESS',
+        },
+      ],
+      checksTruncated: false,
+      threads: [],
+      threadsTotal: 0,
+      reviews: [],
+      observedAt: new Date().toISOString(),
+    };
+    const wait = (until: 'checks' | 'merged') =>
+      h.delivery.startPullRequestWatch(
+        owner,
+        key,
+        identity,
+        { ...authorization, until },
+        async () => initial,
+      );
+    const started = wait('checks');
+    h.delivery.observePullRequest(key, initial);
+    expect(await started).toMatchObject({
+      status: 'settled',
+      baseline: { checks: 'passed' },
+    });
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(0);
+    expect(h.delivery.watchedPullRequests()).toHaveLength(0);
+    expect(await wait('merged')).toMatchObject({ status: 'armed' });
+    expect(await wait('checks')).toMatchObject({ status: 'conflict' });
+    h.delivery.cancelWatch(owner.childConversationId, PARENT, OWNER);
+    const registration = wait('checks');
+    prAuthorized = false;
+    expect(await registration).toBeUndefined();
+    expect(h.delivery.watchedPullRequests()).toHaveLength(0);
   });
 
   test('a pull request merge queued for a busy subscriber survives restart', async () => {

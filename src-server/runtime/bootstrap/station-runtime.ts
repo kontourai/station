@@ -3,6 +3,7 @@ import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-li
 import { analyticsHomeExportActivation } from '../../analytics/analytics-activation.js';
 import { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
 import { servesCoordinatorSession } from '../../capabilities/station-capability-flags.js';
+import { pluginAgentInstallationBinding } from '../../domain/plugin-agent-ownership.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import {
   getBrandingProvider,
@@ -66,6 +67,12 @@ import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-rec
 import { createLocalPluginInstallationHost } from '../../services/plugins/plugin-installation-local.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
+import {
+  hasExactPluginGrant,
+  pluginGatewayTools,
+  type ResolvePluginGateways,
+  resolvePluginGateways,
+} from '../../services/plugins/plugin-tool-gateway.js';
 import {
   createLocalRegistryTrustPolicyAuthority,
   type RegistryTrustPolicyAuthority,
@@ -511,6 +518,7 @@ import {
 } from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import { getCachedUser } from '../../routes/system/auth.js';
+import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
 import type { DeviceSessionService } from '../../services/devices/device-session-service.js';
@@ -1014,6 +1022,7 @@ export class StationRuntime {
         this.orchestrationEventStore.conversationForSession(threadId)
           ?.conversationId ?? threadId,
       ),
+    resolvePluginGateways: (input) => this.resolvePluginGateways(input),
     resolveMcpOAuth: (input) => this.resolveExternalMcpOAuth(input),
     nativeSessionOwnership: {
       assertMutable: (sessionId) =>
@@ -1151,6 +1160,7 @@ export class StationRuntime {
           return this.codexToolDispatch(request);
         },
       }),
+    resolvePluginGateways: (input) => this.resolvePluginGateways(input),
     resolveMcpOAuth: (input) => this.resolveExternalMcpOAuth(input),
     nativeSessionOwnership: {
       assertMutable: (sessionId) =>
@@ -1431,6 +1441,66 @@ export class StationRuntime {
   /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
   private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
+  private pluginGatewayPreview?: FeaturePreviewSelector;
+  private readonly pluginGatewayEnabled = () =>
+    this.pluginGatewayPreview?.select({
+      enabled: () => true,
+      disabled: () => false,
+    }) === true;
+  private readonly pluginGatewaySource = async (slug: string, id: string) => {
+    if (
+      !this.pluginGatewayEnabled() ||
+      !/^[a-z0-9][a-z0-9-]*$/.test(slug) ||
+      !/^agent-plugin-[a-f0-9]{24}$/.test(id)
+    )
+      return undefined;
+    const marker = () =>
+      pluginAgentInstallationBinding(
+        join(this.configLoader.getProjectHomeDir(), 'agents', slug),
+      );
+    const owner = marker();
+    if (!owner?.generation) return undefined;
+    const preview = this.featurePreviews.generation('plugin-tool-gateway');
+    const origin = (await this.configLoader.listIntegrations()).find(
+      (t) => t.id === id,
+    )?.origin;
+    if (origin?.kind !== 'plugin' || origin.pluginName !== owner.plugin)
+      return undefined;
+    const generation = JSON.stringify([
+      owner.plugin,
+      owner.generation,
+      preview,
+    ]);
+    const spec = await this.configLoader.loadAgent(slug);
+    const { definition, contributed } =
+      await this.configLoader.loadIntegrationWithOwnership(id);
+    if (
+      !contributed ||
+      definition.id !== id ||
+      marker()?.generation !== owner.generation ||
+      this.featurePreviews.generation('plugin-tool-gateway') !== preview ||
+      !this.pluginGatewayEnabled()
+    )
+      return undefined;
+    const names = pluginGatewayTools(spec, definition);
+    return names.length ? { definition, generation, names } : undefined;
+  };
+  private readonly resolvePluginGateways: ResolvePluginGateways = (input) =>
+    resolvePluginGateways(input, {
+      port: this.port,
+      source: this.pluginGatewaySource,
+      policy: (launch) =>
+        this.resolveExternalPreToolPolicy(launch, 'authentic', true),
+      active: (thread) => this.orchestrationService.hasActiveTurn(thread),
+      mcp: this.mcpService,
+      audit: (server, tool, outcome) =>
+        this.logger.info('Plugin tool gateway', {
+          server,
+          tool,
+          outcome,
+          threadId: input.threadId,
+        }),
+    });
   private localV1GatewayPreview?: FeaturePreviewSelector;
   private lspCodeIntelligence?: {
     preview: FeaturePreviewSelector;
@@ -1607,6 +1677,7 @@ export class StationRuntime {
   private async resolveExternalPreToolPolicy(
     input: ProviderSessionStartInput,
     toolNameProvenance: 'authentic' | 'self-reported',
+    gateway = false,
   ): Promise<StagedPreToolPolicyEvaluator | undefined> {
     if (!input.agent) return undefined;
     let generation: PreToolPolicyGeneration;
@@ -1634,7 +1705,12 @@ export class StationRuntime {
     // Rebuilt whenever the binding advances, so the approval guardian is
     // never one built from a replaced app configuration.
     const build = () =>
-      this.buildExternalPreToolPolicy(input, toolNameProvenance, generation);
+      this.buildExternalPreToolPolicy(
+        input,
+        toolNameProvenance,
+        generation,
+        gateway,
+      );
     let evaluate = build();
     let builtAt = generation.revision();
     return async (tool, invocation, options) => {
@@ -1798,6 +1874,7 @@ export class StationRuntime {
     input: ProviderSessionStartInput,
     toolNameProvenance: 'authentic' | 'self-reported',
     generation: PreToolPolicyGeneration,
+    gateway: boolean,
   ): StagedPreToolPolicyEvaluator {
     const spec = generation.spec;
     const requiresSourceConsent = (toolName: string) =>
@@ -1871,7 +1948,12 @@ export class StationRuntime {
         requiresSourceConsent(tool.toolName)
           ? { mcpServers: [], askBeforeUse: [tool.toolName] }
           : undefined,
+      // The gateway already matched the exact live unattended grant. Keep
+      // the unattended guardian and hard denies ahead of that grant.
+      isUnattendedGranted: (tool) =>
+        gateway && hasExactPluginGrant(spec, tool.toolName),
       isGranted: (tool) =>
+        !gateway &&
         !requiresSourceConsent(tool.toolName) &&
         isAutoApprovedExternalTool(
           tool.toolName,
@@ -2047,6 +2129,13 @@ export class StationRuntime {
         projectHomeDir,
         watchFiles: true,
         enforceHomeSchema: true,
+        // The runtime opens its EventStore after constructing the loader.
+        sharedComputePublication: {
+          begin: (kind, id) =>
+            this.orchestrationEventStore
+              .sharedComputeGenerations()
+              .begin(kind, id),
+        },
         integrationSources: [agentPluginLoader],
         pluginAgentAdmission: (pluginId, generation, composition) =>
           agentPluginLoader.admitsPluginAgent(
@@ -2172,6 +2261,17 @@ export class StationRuntime {
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
+        if (
+          !this.localAccountConfiguration &&
+          !this.authenticationConfiguration
+        ) {
+          this.pluginGatewayPreview = this.featurePreviews.bind({
+            id: 'plugin-tool-gateway',
+            label: 'Plugin tools for external engines',
+            description:
+              'Let external engines call installed plugin tools approved for unattended use through Station. Calls can run plugin code or contact outside services.',
+          });
+        }
         this.localV1GatewayPreview = this.featurePreviews.bind({
           id: 'local-v1-gateway',
           label: 'Local API gateway',
@@ -2362,7 +2462,11 @@ export class StationRuntime {
       this.chatApps = this.pluginOperationalContributions.createChatAppCore(
         options.chatChannelAdapters,
       );
-      this.unattendedGrantStore = new UnattendedGrantStore(projectHomeDir);
+      this.unattendedGrantStore = new UnattendedGrantStore(
+        projectHomeDir,
+        undefined,
+        new SecurityAuditLog(projectHomeDir),
+      );
       // #2377 slice C2b: a bound Discord conversation on a saved Environment
       // forwards through the remote seam, as the routes do. Built once, here;
       // the SSH service is assigned later in startup, so it is read at call
@@ -4372,6 +4476,14 @@ export class StationRuntime {
         continue;
       // HTTP is already listening: a saved withdrawal must survive late construction.
       const telemetry = new UsageTelemetryService({
+        installationPreview: isHostedTenantExecutionRequired()
+          ? undefined
+          : this.featurePreviews.bind({
+              id: 'installation-analytics',
+              label: 'Installation analytics',
+              description:
+                'Offer optional linked usage reports in Privacy & sharing. Sharing requires a separate choice.',
+            }),
         pluginTelemetry: this.registryTrustPolicyAuthority
           ? {
               homeDir: this.configLoader.getProjectHomeDir(),
@@ -5093,6 +5205,8 @@ export class StationRuntime {
                   this.stationControlRecordSources(),
                 )
               : undefined,
+          pluginGatewaySource: this.pluginGatewaySource,
+          resolvePluginGateways: this.resolvePluginGateways,
           codexBoundToolsEnabled: () =>
             this.codexBoundToolsPreview?.select({
               enabled: () => true,
@@ -5295,16 +5409,17 @@ export class StationRuntime {
                   memory: () => this.orchestrationEventStore?.taskMemoryStore(),
                   mayReadProject: (projectId, actorId) =>
                     actorId === LOCAL_OPERATOR_PRINCIPAL_ID ||
-                    Boolean(
-                      this.projectMembership?.service
-                        .admissionsForResolvedPrincipal(actorId)
-                        .some(
-                          (entry) =>
-                            entry.scope.localProjectId === projectId &&
-                            entry.member.status === 'active' &&
-                            entry.member.actions.includes('view'),
-                        ),
-                    ),
+                    (isDeploymentAccountPrincipalId(actorId) &&
+                      Boolean(
+                        this.projectMembership?.service
+                          .admissionsForResolvedPrincipal(actorId)
+                          .some(
+                            (entry) =>
+                              entry.scope.localProjectId === projectId &&
+                              entry.member.status === 'active' &&
+                              entry.member.actions.includes('view'),
+                          ),
+                      )),
                   mayReadTask: (taskId, actorId, shares) =>
                     readLearningTaskSource(taskId, actorId, {
                       operatorInPerson: actorId === LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -6244,6 +6359,7 @@ export class StationRuntime {
       featurePreviews: this.featurePreviews,
       pluginBrowserRecovery: this.pluginBrowserRecovery,
       pluginOperationalContributions: this.pluginOperationalContributions,
+      pluginGatewaySource: this.pluginGatewaySource,
       localV1GatewayPreview: this.localV1GatewayPreview,
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
@@ -6295,6 +6411,7 @@ export class StationRuntime {
       agentSpecs: this.agentSpecs,
       getProject: (slug) => this.projectService.getProject(slug),
       listRoots: () => this.knowledgeStoreProvider.listRoots(),
+      listAdapters: () => this.knowledgeStoreProvider.listAdapters(),
       hasAdditionalKnowledgeSources: (projectId) =>
         hasProjectS3Sources(this.configLoader.getProjectHomeDir(), projectId),
       loadTools: (slug, spec) =>

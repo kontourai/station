@@ -2,6 +2,7 @@ import { runAccountOperation } from '@kontourai/station-sdk/account-authenticati
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { PlusGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -101,6 +102,7 @@ export function MemberPasskeys({
         <h3 id="passkeys">Passkeys</h3>
         {paths.add && supported && (
           <Button
+            aria-label={add.isPending ? undefined : 'Add a passkey'}
             pending={add.isPending}
             pendingLabel="Waiting for passkey…"
             onClick={() => {
@@ -109,7 +111,7 @@ export function MemberPasskeys({
               add.mutate();
             }}
           >
-            Add a passkey
+            <PlusGlyph /> Add
           </Button>
         )}
       </div>
@@ -148,6 +150,7 @@ export function MemberPasskeys({
               </div>
               {paths.remove && (
                 <Button
+                  variant="danger"
                   onClick={() => {
                     setError(undefined);
                     setNotice(undefined);

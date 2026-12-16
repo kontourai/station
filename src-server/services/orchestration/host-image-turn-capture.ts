@@ -36,7 +36,7 @@ export function hostImageAgentInstruction(where: {
           ? '$TMPDIR'
           : undefined;
   return place
-    ? `[Station chat images: save PNG, JPEG, GIF or WebP (max 512 KiB) in ${place}. Embed with ![alt](/absolute/path). Other paths will not render.]`
+    ? `[Station chat images: ![alt](/absolute/path) for PNG/JPEG/GIF/WebP up to 512 KiB only in ${place}.]`
     : undefined;
 }
 

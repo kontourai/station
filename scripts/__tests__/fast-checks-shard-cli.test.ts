@@ -438,27 +438,47 @@ describe('fast-checks shard runner (child process)', () => {
 
   test('provisions zsh only for slices that run a Linux zsh fixture', () => {
     const { directory, head } = repository();
-    const files = [
-      'ops/nightly/macos-build-only-cleanup.test.mjs',
-      'scripts/__tests__/installer-tool-output-parsing.test.ts',
-      'scripts/__tests__/nightly-android-install.test.ts',
-      'scripts/__tests__/station-dogfood-reconcile/installer-process.test.ts',
-    ];
+    const fixtures = [
+      ['ops/nightly/macos-build-only-cleanup.test.mjs', true],
+      ['scripts/__tests__/installer-tool-output-parsing.test.ts', false],
+      ['scripts/__tests__/nightly-android-install.test.ts', true],
+      [
+        'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-0.test.ts',
+        true,
+      ],
+      [
+        'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-1.test.ts',
+        true,
+      ],
+      [
+        'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-2.test.ts',
+        true,
+      ],
+      [
+        'scripts/__tests__/station-dogfood-reconcile.installer-static-launchd-rollback.test.ts',
+        true,
+      ],
+      [
+        'scripts/__tests__/station-dogfood-reconcile/installer-process.test.ts',
+        false,
+      ],
+    ] as const;
+    const files = fixtures.map(([file]) => file);
     writeFileSync(
       join(directory, 'plan.json'),
-      JSON.stringify(planFor(head, files)),
+      JSON.stringify({ ...planFor(head, files), shardCount: files.length }),
     );
-    for (const [index, requiresZsh] of [true, false, true, false].entries()) {
+    for (const [index, [file, requiresZsh]] of fixtures.entries()) {
       const output = join(directory, `github-output-${index}`);
       const slice = cli(
-        ['slice', '--plan=plan.json', `--shard=${index + 1}/4`],
+        ['slice', '--plan=plan.json', `--shard=${index + 1}/${files.length}`],
         {
           cwd: directory,
           env: { GITHUB_OUTPUT: output },
         },
       );
       expect(slice.status, slice.stderr).toBe(0);
-      expect(readFileSync(output, 'utf8')).toBe(
+      expect(readFileSync(output, 'utf8'), file).toBe(
         `empty=false\nrequires-zsh=${requiresZsh}\n`,
       );
     }
@@ -997,25 +1017,101 @@ describe('fast-checks shard execution verdicts', () => {
       false,
       'failed',
     ],
-    ['a slice that executed nothing', 0, report(0, 0), false, 'provisional'],
-  ])(
-    'reports %s as %s',
-    async (_name, status, contents, deferred, expected) => {
-      const result = await runChangedVerificationShard(
-        {
-          deferredLanes: deferred ? [{ id: 'test-full', reasons: [] }] : [],
+    ['a slice that executed nothing', 0, report(0, 0), false, 'parser_error'],
+    ['a failed child with no test results', 1, report(0, 0), false, 'failed'],
+  ])('reports %s', async (_name, status, contents, deferred, expected) => {
+    const result = await runChangedVerificationShard(
+      {
+        deferredLanes: deferred ? [{ id: 'test-full', reasons: [] }] : [],
+      },
+      slice,
+      {
+        root,
+        run: fakeRun(status, contents),
+        vitestPath: 'vitest.mjs',
+        prepareExecution: boundExecution,
+      },
+    );
+    expect(result.status).toBe(expected);
+  });
+
+  test('a skipped group after a passing group leaves a failing receipt even on a deferred plan', async () => {
+    const { directory, head } = repository();
+    const matrix =
+      'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-0.test.ts';
+    const plan = {
+      ...planFor(head, [...slice.files, matrix], true),
+      shardCount: 1,
+      groups: [
+        ...slice.groups,
+        { resourceGroup: 'dogfood-reconcile', files: [matrix] },
+      ],
+    };
+    writeFileSync(join(directory, 'plan.json'), JSON.stringify(plan));
+    const skipped = JSON.stringify({
+      numTotalTestSuites: 1,
+      numTotalTests: 13,
+      numPassedTests: 0,
+      numFailedTests: 0,
+      numPendingTests: 13,
+      testResults: [{ name: resolve(root, matrix), assertionResults: [] }],
+    });
+    const run = fakeRun(0, skipped).mockImplementationOnce(
+      fakeRun(0, report(0)),
+    );
+    const lines: string[] = [];
+    const status = await runFastChecksShardCli(
+      ['run', '--plan=plan.json', '--shard=1/1', '--receipt=receipt.json'],
+      {
+        cwd: directory,
+        report: (line) => lines.push(String(line)),
+        env: {
+          GITHUB_RUN_ID: '4242',
+          GITHUB_RUN_ATTEMPT: '1',
+          npm_execpath: '/npm/bin/npm-cli.js',
         },
-        slice,
+        runShard: (selected, group, options) =>
+          runChangedVerificationShard(selected, group, {
+            ...options,
+            root,
+            run,
+            vitestPath: 'vitest.mjs',
+            prepareExecution: boundExecution,
+          }),
+      },
+    );
+    expect(status).toBe(1);
+    const receipt = JSON.parse(
+      readFileSync(join(directory, 'receipt.json'), 'utf8'),
+    );
+    expect(receipt).toMatchObject({
+      status: 'parser_error',
+      passed: false,
+      counts: { executed: 2, passed: 2 },
+      executions: [
+        { resourceGroup: 'ordinary' },
         {
-          root,
-          run: fakeRun(status, contents),
-          vitestPath: 'vitest.mjs',
-          prepareExecution: boundExecution,
+          resourceGroup: 'dogfood-reconcile',
+          empty: true,
+          error: expect.stringContaining(
+            'executed zero of 13 selected test(s) (13 skipped, 0 todo)',
+          ),
         },
-      );
-      expect(result.status).toBe(expected);
-    },
-  );
+      ],
+    });
+    expect(lines.join('')).toContain(
+      'resource group dogfood-reconcile: Vitest executed zero of 13',
+    );
+    const saved = receipt.executions[1].retainedReports.find(
+      (artifact: { path: string }) => !artifact.path.endsWith('.errors.json'),
+    );
+    expect(
+      JSON.parse(readFileSync(resolve(root, saved.path), 'utf8')),
+    ).toMatchObject({
+      numPendingTests: 13,
+      numPassedTests: 0,
+    });
+  });
 
   test.each([
     ['substituted', ['scripts/__tests__/changed-verification.test.ts']],

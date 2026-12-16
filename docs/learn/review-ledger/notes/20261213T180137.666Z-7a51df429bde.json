@@ -1,0 +1,153 @@
+{
+  "revision": "a1f1308ec319cf56256a7acfd904d5cc7139ce17",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The existing browser and device links still lead to the workspace guides. Device lab adds an optional route within the Device pane.","inputs":["docs/README.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Compared browser tab confirmation and chat detachment with the recorded host and streaming design. Browser execution remains server-side and the work does not change SSE or frame transport.","inputs":["docs/adr/0017-browser-preview-host.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Compared browser tab confirmation and chat detachment with the recorded host and streaming design. Browser execution remains server-side and the work does not change SSE or frame transport.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Compared browser tab confirmation and chat detachment with the recorded host and streaming design. Browser execution remains server-side and the work does not change SSE or frame transport.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Device access still belongs to the device service and host. Temporary grants use the same Project identity and the browser keeps its host adapter.","inputs":["docs/architecture/module-map.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-agent-authority.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the Device session and browser controls. Lab accounting stays person-only and does not add agent tools or extend input authority.","inputs":["docs/design/agent-interaction-capabilities.md","docs/guides/browser-workspace.md","src-server/services/devices/device-session-service.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Compared browser tab confirmation and chat detachment with the recorded host and streaming design. Browser execution remains server-side and the work does not change SSE or frame transport.","inputs":["docs/design/browser-preview-host-spike.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Compared browser tab confirmation and chat detachment with the recorded host and streaming design. Browser execution remains server-side and the work does not change SSE or frame transport.","inputs":["docs/design/browser-preview-pane-mvp.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"The API additions under mobile-devices do not change terminal routes, session ownership or terminal transport.","inputs":["docs/design/terminal.md","docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Compared the new view and end controls and disposable devices with the replay proposal. No new replay action or receipt was added.","inputs":["docs/design/verified-action-replay.md","docs/guides/browser-workspace.md","docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/glossary.md","note":"The additions preserve Project membership, operator ownership and host terminology. A reservation grants temporary access to an existing kind of device.","inputs":["docs/glossary.md","docs/reference/contracts.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The new Device lab settings row leaves the Agent and model efficiency settings unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the tab and menu handlers, shared confirmation and floating controls. The guide distinguishes detaching, dismissing the floater and ending a shared page.","inputs":["docs/guides/browser-workspace.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserTabs.tsx","src-ui/src/float-over-chat/EndSession.tsx"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The new pinned Device Farm client uses the existing AWS dependency set. Checked the lock additions against dependency installation and review guidance.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the new personal Station preview registration against the settings list and default-off behavior. Registration steps are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the added lab operations. They use existing person-authorized Station routes and expose no new SDK, CLI or Station Control command.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The browser close-tab shortcut retains its binding and now goes through the same end confirmation as the tab button.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/workspace-panes/browser-pane/BrowserTabs.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked wizard entry, Project opt-in, account ownership, queue handoff, idle cleanup and the distinction between Close, tab promotion, End and Power off against the controls and service.","inputs":["docs/guides/mobile-device-workspace.md","src-server/routes/device-toolchain.ts","src-server/routes/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/devices/device-agent-authority.ts","src-server/services/devices/device-session-service.ts","src-server/services/mobile-device/mobile-device-host.ts","src-ui/src/float-over-chat/FloatOverChatHost.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-server/services/devices/device-lab.ts","src-server/services/devices/device-lab-local.ts","src-server/services/devices/device-lab-providers.ts","src-server/routes/device-lab.ts","src-ui/src/workspace-panes/device/DeviceLab.tsx","src-ui/src/float-over-chat/EndSession.tsx"]},
+
+    {"path":"docs/privacy-policy.md","note":"The lock change adds a server SDK for explicit opt-in AWS calls. No provider is active by default and no new telemetry or stored credential is sent to Kontour.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/api.md","note":"The API reference now describes the preview check, Project authorization, provider and account operations and bounded reservation controls under the toolchain endpoint.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked DeviceLabCommand and DeviceLabView against the route. Credentials are write-only and the interactive response is distinct from inventory.","inputs":["docs/reference/contracts.md","packages/contracts/src/mobile-device.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The new AWS client runs on the Station server. Checked the lock change for Android client SDK, analytics or permission changes and found none.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed the new Device lab preview entry points to the reservation guide and describes its personal Station scope.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the mobile contract reference against package ownership. The existing mobile-device subpath carries the new types with no new export surface to register.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the personal Station device routes, local inventory, reservation cleanup and preview binding against the citing pages and operator screenshots. They leave hosted services, operator sign-in, pairing, step-up and unrelated route registrations unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

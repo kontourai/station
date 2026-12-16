@@ -265,7 +265,7 @@
     "src-ui/src/views/SettingsView.css": {
       "letter-spacing": 2,
       "uppercase": 1,
-      "literal-spacing": 51
+      "literal-spacing": 49
     },
     "src-ui/src/views/SortableTable.css": {
       "uppercase": 1,
@@ -398,9 +398,6 @@
     },
     "packages/sdk/src/components/AuthStatusBadge.css": {
       "literal-spacing": 10
-    },
-    "packages/sdk/src/components/AutoSelectModal.css": {
-      "literal-spacing": 12
     },
     "packages/sdk/src/components/FullScreen.css": {
       "literal-spacing": 4,

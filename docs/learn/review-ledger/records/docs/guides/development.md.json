@@ -90,6 +90,8 @@
 
     "scripts/verification-policy-gate.mjs",
 
+    "src-desktop/src/custom_frontend.rs",
+
     "src-server/__test-utils__/read-json.ts",
 
     "src-server/__test-utils__/route-test-app.ts",
@@ -192,7 +194,11 @@
 
     "scripts/ui-first-paint.mts",
 
-    "scripts/__tests__/ui-first-paint.test.ts"
+    "scripts/__tests__/ui-first-paint.test.ts",
+
+    "scripts/lib/ui-first-paint-approval.mjs",
+
+    "scripts/ui-bundle-delta-report.mjs"
   ],
 
   "checks": [

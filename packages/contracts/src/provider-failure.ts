@@ -32,6 +32,7 @@ import {
   TURN_START_HELD_UNTIL_RESTART_CODE,
 } from './orchestration.js';
 import {
+  CONVERSATION_CHECKPOINT_MISSING_CODE,
   CONVERSATION_IMPORT_DELETED_CODE,
   PAIRED_STATION_REQUIRED_CODE,
   PEER_CONVERSATION_HANDOFF_ACCESS_CODE,
@@ -186,6 +187,44 @@ export interface ProviderFailure {
   retryAfter?: string;
 }
 
+/**
+ * The bounded part of a {@link ProviderFailure} that a session summary and an
+ * attention item carry about the failure that ended a session: its kind and
+ * the provider's earliest known retry instant. `retryAfter` is an ISO 8601
+ * timestamp only when the provider gave one; free-text reset times are never
+ * parsed into it.
+ */
+export type SessionFailureClassification = Pick<
+  ProviderFailure,
+  'kind' | 'retryAfter'
+>;
+
+/** The classification a terminal `runtime.error` carries, or `undefined`. */
+export function sessionFailureClassification(
+  failure: Partial<ProviderFailure> | undefined,
+): SessionFailureClassification | undefined {
+  if (!failure) return undefined;
+  const { kind, retryAfter } = failure;
+  if (
+    typeof kind !== 'string' ||
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK and pane consumers target ES2020. Object.hasOwn requires ES2022.
+    !Object.prototype.hasOwnProperty.call(PROVIDER_FAILURE_RETRYABLE, kind)
+  )
+    return undefined;
+  // Date.parse alone also accepts local times, numeric strings and prose.
+  if (
+    typeof retryAfter !== 'string' ||
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(
+      retryAfter,
+    ) ||
+    !Number.isFinite(Date.parse(retryAfter)) ||
+    new Date(retryAfter.slice(0, 10)).toISOString().slice(0, 10) !==
+      retryAfter.slice(0, 10)
+  )
+    return { kind };
+  return { kind, retryAfter };
+}
+
 /** Existing diagnostic codes retain their wire spelling, including warning codes. */
 export const PROVIDER_FAILURE_KINDS = {
   [MCP_SIGN_IN_REQUIRED_CODE]: 'auth',
@@ -258,6 +297,8 @@ export const PROVIDER_FAILURE_KINDS = {
   [PAIRED_STATION_REQUIRED_CODE]: 'permission_denied',
   // The import this key saved was deleted before it started.
   [CONVERSATION_IMPORT_DELETED_CODE]: 'session_gone',
+  // A receipt lookup found no import. Sending a changed patch needs new consent.
+  [CONVERSATION_CHECKPOINT_MISSING_CODE]: 'conflict',
   [ADOPTION_ENGINE_NOT_READY_CODE]: 'unavailable',
   [FEATURE_PREVIEW_DISABLED_CODE]: 'unavailable',
   [ADOPTION_SOURCE_ACTIVE_CODE]: 'busy',

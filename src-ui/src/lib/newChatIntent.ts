@@ -6,6 +6,7 @@ import {
   type ApprovalMode,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { isRecord } from '../utils/isRecord';
 import type { NewChatModelChoice } from '../utils/modelCapabilities';
 
@@ -29,6 +30,7 @@ export interface NewChatStartSelection {
   /** The Permissions chip's pick, queued on the chat that starts. */
   approvalMode?: ApprovalMode;
   autopilot?: StartAutopilot;
+  workspaceMode?: WorkspaceIsolationMode;
 }
 
 /**
@@ -175,6 +177,7 @@ export type NewChatHandoff =
   | { kind: 'repair'; agentSlug: string; route: NewChatHandoffRoute }
   /** Set up a connection when there is no Agent yet to repair. */
   | { kind: 'connections' }
+  | { kind: 'memory' }
   | { kind: 'skills' };
 
 /** How the dock's New chat closed: a chat started, or it was dismissed. */
@@ -338,7 +341,14 @@ function optionalString(value: unknown): string | undefined | null {
 /** A malformed selection is refused whole, never partly applied. */
 function readSelection(value: unknown): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
-  const { context, agentSlug, model, approvalMode, autopilot } = value;
+  const { context, agentSlug, model, approvalMode, autopilot, workspaceMode } =
+    value;
+  if (
+    workspaceMode !== undefined &&
+    workspaceMode !== 'shared' &&
+    workspaceMode !== 'worktree'
+  )
+    return undefined;
   let startAutopilot: StartAutopilot | undefined;
   if (autopilot !== undefined) {
     if (
@@ -398,6 +408,7 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
     ...(slug ? { agentSlug: slug } : {}),
     ...(choice ? { model: choice } : {}),
     ...(approvalMode !== undefined ? { approvalMode } : {}),
+    ...(workspaceMode ? { workspaceMode } : {}),
     ...(startAutopilot ? { autopilot: startAutopilot } : {}),
   };
 }
@@ -431,6 +442,7 @@ function readBinding(value: unknown): NewChatStartBinding | undefined {
 
 function readHandoff(value: unknown): NewChatHandoff | undefined {
   if (!isRecord(value)) return undefined;
+  if (value.kind === 'memory') return { kind: 'memory' };
   if (value.kind === 'skills') return { kind: 'skills' };
   if (value.kind === 'connections') return { kind: 'connections' };
   const route = NEW_CHAT_HANDOFF_ROUTES.find((entry) => entry === value.route);

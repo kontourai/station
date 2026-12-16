@@ -1,0 +1,27 @@
+{
+  "revision": "3e8e9257a4b0e3de8fa4a41e5dc7b49e365a7d84",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"The authenticated chat-defaults route tests read a real plain folder and a real Git repository. The orchestration route test confirms a shared managed setting refuses a forced worktree before any adapter starts. The documented isolation policy still applies.","inputs":["docs/design/isolated-agent-runs.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the start composer framework, getting-started flow and the preview-off learning captures. The draft Workspace selector renders only with the Project workspace preview data. Its selected option and pending explanation stay exposed when disabled. The guided preview-off journey still presents the controls and destinations shown in the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the start composer framework, getting-started flow and the preview-off learning captures. The draft Workspace selector renders only with the Project workspace preview data. Its selected option and pending explanation stay exposed when disabled. The guided preview-off journey still presents the controls and destinations shown in the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the start composer framework, getting-started flow and the preview-off learning captures. The draft Workspace selector renders only with the Project workspace preview data. Its selected option and pending explanation stay exposed when disabled. The guided preview-off journey still presents the controls and destinations shown in the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the start composer framework, getting-started flow and the preview-off learning captures. The draft Workspace selector renders only with the Project workspace preview data. Its selected option and pending explanation stay exposed when disabled. The guided preview-off journey still presents the controls and destinations shown in the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the start composer framework, getting-started flow and the preview-off learning captures. The draft Workspace selector renders only with the Project workspace preview data. Its selected option and pending explanation stay exposed when disabled. The guided preview-off journey still presents the controls and destinations shown in the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the start composer framework, getting-started flow and the preview-off learning captures. The draft Workspace selector renders only with the Project workspace preview data. Its selected option and pending explanation stay exposed when disabled. The guided preview-off journey still presents the controls and destinations shown in the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the start composer framework, getting-started flow and the preview-off learning captures. The draft Workspace selector renders only with the Project workspace preview data. Its selected option and pending explanation stay exposed when disabled. The guided preview-off journey still presents the controls and destinations shown in the learning captures.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The inline Workspace selector keeps its 28-pixel height in the preview toolbar. The CSS is scoped to the preview-only control and leaves the preview-off before and after learning captures representative.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The inline Workspace selector keeps its 28-pixel height in the preview toolbar. The CSS is scoped to the preview-only control and leaves the preview-off before and after learning captures representative.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The inline Workspace selector keeps its 28-pixel height in the preview toolbar. The CSS is scoped to the preview-only control and leaves the preview-off before and after learning captures representative.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

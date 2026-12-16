@@ -62,6 +62,7 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
+import { useOverflows } from '../../hooks/useOverflows';
 import { useShareReceiver } from '../../hooks/useShareReceiver';
 import { useSTT } from '../../hooks/useSTT';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -116,17 +117,17 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotGrantSettings';
+import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import type { ChatInputArea } from '../chat/ChatInputArea';
+import { HtmlReplyChoiceDraftContext } from '../chat/ChatInteractionContexts';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
-import { HtmlReplyChoiceDraftContext } from '../chat/HtmlReplyActionsContext';
 import { preloadMarkdownRenderer } from '../chat/LazyMarkdown';
 import { interruptionNoticeReason } from '../chat/message-bubble/visibleContent';
 import { outboxNeedsReview } from '../chat/pendingMessages';
@@ -146,17 +147,10 @@ import {
   retryAttachmentsFromParts,
 } from '../chat-dock/retry-attachments';
 import { latestSideChatSource } from '../chat-dock/sideChat';
-import {
-  TerminalRunNotes,
-  terminalRunRefreshKey,
-} from '../chat-dock/TerminalRunNotes';
 import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
-import {
-  ContextPercentage,
-  ConversationStats,
-} from '../conversation-stats/ConversationStats';
+import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
@@ -185,7 +179,41 @@ import {
 } from './SettledConversationNotes';
 import { useConversationController } from './useConversationController';
 
+function EmptyTranscriptStatus({
+  children,
+  loadingLabel,
+}: {
+  children: React.ReactNode;
+  loadingLabel?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const scrollable = useOverflows(ref);
+  return (
+    <div
+      ref={ref}
+      className="chat-messages chat-messages--empty"
+      role="status"
+      tabIndex={scrollable ? 0 : undefined}
+      aria-busy={loadingLabel ? true : undefined}
+      aria-label={loadingLabel}
+    >
+      {children}
+    </div>
+  );
+}
+
+const loadLiveChatPort = () => import('../visual-assistance/LiveChatPort');
+const loadVisualAssistance = () =>
+  import('../visual-assistance/VisualAssistance');
+// The context meter stays live. Load the panel and its queries together on demand.
+const loadConversationStats = () =>
+  import('../conversation-stats/ConversationStats').then(
+    ({ ConversationStats }) => ({
+      default: ConversationStats,
+    }),
+  );
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
+const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
 const loadChatMessageList = () =>
   import('../chat/ChatMessageList').then(({ ChatMessageList }) => ({
@@ -201,13 +229,9 @@ const loadChatMessageList = () =>
  * tests/transcript-load-stability.spec.ts).
  */
 const CHAT_MESSAGE_LIST_PENDING = (
-  <div
-    className="chat-messages chat-messages--empty"
-    role="status"
-    aria-label="Loading chat"
-  >
+  <EmptyTranscriptStatus loadingLabel="Loading chat">
     <ConversationLoadingStage step="rendering" />
-  </div>
+  </EmptyTranscriptStatus>
 );
 
 const loadOutboundQueuedMessages = () =>
@@ -243,6 +267,8 @@ const loadSourceQuoteDrafts = () =>
   import('../chat/SourceQuoteDrafts').then((module) => ({
     default: module.SourceQuoteDrafts,
   }));
+
+const loadChatVoiceCall = () => import('../voice/ChatVoiceCall');
 
 // #90 D9: a live Browser session an agent in this conversation drives
 // floats over the transcript. Its own chunk, loaded only for a Project chat.
@@ -787,6 +813,7 @@ function LiveConversationBody({
   );
 
   const { settings } = useFeatureSettings();
+  const [callActive, setCallActive] = useState(false);
   const stt = useSTT();
   const stopStartingDictation = useEffectEvent(() => {
     if (stt.state === 'listening' || stt.state === 'transcribing')
@@ -795,7 +822,7 @@ function LiveConversationBody({
   useEffect(() => {
     if (sendQueuedForUploads === 'start') stopStartingDictation();
   }, [sendQueuedForUploads]);
-  const tts = useTTS();
+  const tts = useTTS(activeSession.agentSlug);
   const { getComposedContext } = useMessageContextContext();
   // A reopened conversation retains the admission decision that opened this
   // tab. Provider/model availability today cannot convert a recovery view
@@ -845,6 +872,27 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
+  const [visualTarget, setVisualTarget] = useState<string>();
+  const visualScope =
+    visibilityFlags.has('visual-assistance') &&
+    callerMayContinue &&
+    !connectionRecord?.readOnly &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host') &&
+    !recoveryOpen &&
+    !resolvingOpen &&
+    mentionRequestScope;
+  const visualKey =
+    visualScope && !busyOpen
+      ? JSON.stringify([
+          visualScope.authorityKey,
+          activeSession.id,
+          activeSession.conversationId,
+        ])
+      : undefined;
+  useEffect(() => {
+    if (visualTarget && visualTarget !== visualKey) setVisualTarget(undefined);
+  }, [visualKey, visualTarget]);
   const callerMayStartChat = callerAccess?.startChat !== false;
   const onNewChat = callerMayStartChat ? onNewChatProp : undefined;
   const windowRequests = useMemo(
@@ -867,27 +915,17 @@ function LiveConversationBody({
   );
   // A history or continuation read failed: what the session record last said
   // (Running, background work) is no longer current proof.
-  const workObservation = useWorkObservation(
-    activeSession.conversationId ?? activeSession.id,
-    station,
-  );
+  const conversationKey = activeSession.conversationId ?? activeSession.id;
+  const workObservation = useWorkObservation(conversationKey, station);
   useEffect(() => {
     if (
       unverifiedOpen &&
       !activeSession.replay &&
-      workObservation?.unavailable(
-        activeSession.conversationId ?? activeSession.id,
-      ) === undefined
+      workObservation?.unavailable(conversationKey) === undefined
     ) {
-      workObservation?.failed(activeSession.conversationId ?? activeSession.id);
+      workObservation?.failed(conversationKey);
     }
-  }, [
-    workObservation,
-    unverifiedOpen,
-    activeSession.conversationId,
-    activeSession.id,
-    activeSession.replay,
-  ]);
+  }, [workObservation, unverifiedOpen, conversationKey, activeSession.replay]);
   const observationUnavailable =
     unverifiedOpen ||
     Boolean(
@@ -940,6 +978,7 @@ function LiveConversationBody({
   const {
     pill: statusPill,
     statusInPill,
+    resyncInPill,
     stopInPill,
   } = useChatStatusPill({
     activeSession,
@@ -1009,6 +1048,9 @@ function LiveConversationBody({
     // so its retained rows stay (station#2530).
     stickyTranscriptRef.current.messages = [];
   }
+  const readOnlyTranscript = Boolean(
+    activeSession.replay || connectionRecord?.readOnly,
+  );
   const displayedTranscriptMessages =
     transcript.messages.length > 0
       ? transcript.messages
@@ -1446,7 +1488,7 @@ function LiveConversationBody({
     const wasStreaming = prevStatusRef.current;
     prevStatusRef.current = isExecutionActive;
     if (!wasStreaming || isExecutionActive) return;
-    if (!settings.ttsReadbackEnabled) return;
+    if (callActive || !settings.ttsReadbackEnabled) return;
     const lastMsg = [...activeSession.messages]
       .reverse()
       .find((m) => m.role === 'assistant');
@@ -1462,6 +1504,7 @@ function LiveConversationBody({
   }, [
     isExecutionActive,
     activeSession.messages,
+    callActive,
     settings.ttsReadbackEnabled,
     tts.speak,
   ]);
@@ -1556,10 +1599,7 @@ function LiveConversationBody({
     try {
       if (station && station.routeKind !== 'host')
         throw new MemoryContinuationUnsupportedError();
-      await continueAfterMemoryExhaustion(
-        activeSession.conversationId ?? activeSession.id,
-        apiBase,
-      );
+      await continueAfterMemoryExhaustion(conversationKey, apiBase);
     } catch (error) {
       if (error instanceof MemoryContinuationUnsupportedError) {
         await runRecoveredTurn(
@@ -1571,8 +1611,7 @@ function LiveConversationBody({
       surfaceRecoveryFailure(error);
     }
   }, [
-    activeSession.conversationId,
-    activeSession.id,
+    conversationKey,
     apiBase,
     station,
     runRecoveredTurn,
@@ -1673,6 +1712,9 @@ function LiveConversationBody({
   );
 
   const agent = agents.find((a) => a.slug === activeSession.agentSlug);
+  const executionThreadId = readOnlyTranscript
+    ? undefined
+    : (activeSession.currentSessionId ?? activeSession.id);
   const replyDraftTarget = useMemo(() => {
     if (
       !agent ||
@@ -1682,25 +1724,28 @@ function LiveConversationBody({
       resolvingOpen ||
       queueEditing ||
       busyWaitBlocksSend ||
-      connectionRecord?.readOnly ||
-      activeSession.replay
+      executionThreadId === undefined
     )
       return null;
     return {
-      conversationId: activeSession.conversationId ?? activeSession.id,
-      sessionId: activeSession.currentSessionId ?? activeSession.id,
+      conversationId: conversationKey,
+      sessionId: executionThreadId,
+      draftReferences:
+        visibilityFlags.has('draft-references') &&
+        (!station || station.routeKind === 'host'),
       prefill(choice, page) {
         if (
           station?.isCurrent() === false ||
           mentionRequestScope?.isCurrent() === false ||
-          (page.conversationId !==
-            (activeSession.conversationId ?? activeSession.id) &&
-            page.reference.sessionId !==
-              (activeSession.currentSessionId ?? activeSession.id)) ||
+          (page.conversationId !== conversationKey &&
+            page.reference.sessionId !== executionThreadId) ||
           !chatInput.textareaRef.current
         )
           return false;
-        const selection = `I choose ${choice.label} (${choice.id}).`;
+        const selection =
+          typeof choice === 'string'
+            ? choice
+            : `I choose ${choice.label} (${choice.id}).`;
         const draft = inputRef.current;
         chatInput.handleInputChange(
           draft ? `${draft}\n\n${selection}` : selection,
@@ -1713,17 +1758,15 @@ function LiveConversationBody({
     >;
   }, [
     agent,
+    visibilityFlags,
     sendQueuedForUploads,
     callerMayContinue,
     recoveryOpen,
     resolvingOpen,
     queueEditing,
     busyWaitBlocksSend,
-    connectionRecord?.readOnly,
-    activeSession.replay,
-    activeSession.conversationId,
-    activeSession.id,
-    activeSession.currentSessionId,
+    conversationKey,
+    executionThreadId,
     station,
     mentionRequestScope,
     chatInput.handleInputChange,
@@ -2220,37 +2263,31 @@ function LiveConversationBody({
     : undefined;
   const content = (
     <SessionRewindProvider
-      executionThreadId={
-        activeSession.replay || connectionRecord?.readOnly
-          ? undefined
-          : (activeSession.currentSessionId ?? activeSession.id)
-      }
+      executionThreadId={executionThreadId}
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
       {!activeSession.replay && (
-        <CoordinatorToolsNotice
-          conversationId={activeSession.conversationId ?? activeSession.id}
-        />
+        <CoordinatorToolsNotice conversationId={conversationKey} />
       )}
       {showStatsPanel && (
-        <ConversationStats
-          agentSlug={activeSession.agentSlug}
-          conversationId={activeSession.conversationId || ''}
-          apiBase={apiBase}
-          isVisible={showStatsPanel}
-          onToggle={() => setShowStatsPanel(!showStatsPanel)}
-          messageCount={activeSession.messages.length}
-          showContextCache={showContextCache}
-          engineMcpServers={activeSession.engineMcpServers}
-          engineMcpReconnect={activeSession.engineMcpReconnect === true}
-          engineMcpComplete={activeSession.engineMcpComplete === true}
-          engineName={activeAcpConnection?.name}
-          executionThreadId={
-            activeSession.replay || connectionRecord?.readOnly
-              ? undefined
-              : (activeSession.currentSessionId ?? activeSession.id)
-          }
+        <LazyBoundary
           key={`${activeSession.conversationId || activeSession.agentSlug}-${activeSession.orchestrationStatus || activeSession.status}`}
+          load={loadConversationStats}
+          pending={null}
+          componentProps={{
+            agentSlug: activeSession.agentSlug,
+            conversationId: activeSession.conversationId || '',
+            apiBase,
+            isVisible: showStatsPanel,
+            onToggle: () => setShowStatsPanel(false),
+            messageCount: activeSession.messages.length,
+            showContextCache,
+            engineMcpServers: activeSession.engineMcpServers,
+            engineMcpReconnect: activeSession.engineMcpReconnect === true,
+            engineMcpComplete: activeSession.engineMcpComplete === true,
+            engineName: activeAcpConnection?.name,
+            executionThreadId,
+          }}
         />
       )}
       {historyFailure &&
@@ -2310,16 +2347,8 @@ function LiveConversationBody({
          * and read "No messages yet" instead — a true sentence that is not
          * the reason nothing can be sent.
          */
-        <div
-          className="chat-messages chat-messages--empty"
-          // One status region for the filler's whole life: it exists before
-          // the empty state or notice it later announces (a region created
-          // together with its text is often not read), and while loading it
-          // carries the wait itself, so the skeleton inside is not a second,
-          // nested region.
-          role="status"
-          aria-busy={showLoadingSkeleton || undefined}
-          aria-label={showLoadingSkeleton ? loadingLabel : undefined}
+        <EmptyTranscriptStatus
+          loadingLabel={showLoadingSkeleton ? loadingLabel : undefined}
         >
           {historyElisionNotice}
           {historyFailureNotice ??
@@ -2343,7 +2372,7 @@ function LiveConversationBody({
                 canSend={callerMayContinue}
               />
             ))}
-        </div>
+        </EmptyTranscriptStatus>
       )}
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
@@ -2351,7 +2380,7 @@ function LiveConversationBody({
           apiBase={apiBase}
           requestScope={mentionRequestScope}
           routeKind={station?.routeKind}
-          readOnly={Boolean(activeSession.replay || connectionRecord?.readOnly)}
+          readOnly={readOnlyTranscript}
           session={activeSession}
         >
           <LazyBoundary
@@ -2360,6 +2389,8 @@ function LiveConversationBody({
             shareAcrossMounts
             componentProps={{
               activeSession: renderedSession,
+              followUpEnabled:
+                visibilityFlags.has('work-follow-up') && !readOnlyTranscript,
               recordAgents: agents,
               suppressStreamingRow: transcript.openTurnProjected,
               fontSize: chatFontSize,
@@ -2412,9 +2443,8 @@ function LiveConversationBody({
               onOpenBackgroundTasks,
               liveStatusUnavailable: activeSession.replay
                 ? observationUnavailable
-                : (workObservation?.unavailable(
-                    activeSession.conversationId ?? activeSession.id,
-                  ) ?? observationUnavailable),
+                : (workObservation?.unavailable(conversationKey) ??
+                  observationUnavailable),
               accountableHuman,
               owner,
               onQuote: quoteMessage,
@@ -2496,9 +2526,9 @@ function LiveConversationBody({
       outboxRows ||
       !activeSession.replay ? (
         <LazyBoundary
-          // The chat's own id: a new chat gaining its conversation id is the
-          // same list, not a new one to mount (and replay its rows' entry).
-          key={activeSession.id}
+          // The chat keeps its queue when it gains a conversation id. The
+          // two ids can match, so terminal notes need a separate key space.
+          key={`queue:${activeSession.id}`}
           load={loadConversationInboxMessages}
           pending={null}
           componentProps={{
@@ -2936,16 +2966,74 @@ function LiveConversationBody({
         session={activeSession}
         summary={activeOrchestrationSession}
       />
+      {visualScope &&
+        activeSession.conversationId &&
+        chatInput.canSendLiveImages &&
+        agent && (
+          <LazyBoundary
+            key={JSON.stringify([
+              visualScope.authorityKey,
+              activeSession.id,
+              activeSession.conversationId,
+              agent.slug,
+              chatInput.currentModel,
+            ])}
+            load={loadLiveChatPort}
+            pending={null}
+            componentProps={{
+              scope: visualScope,
+              sessionId: activeSession.id,
+              conversationId: activeSession.conversationId,
+              agent: agent.name,
+              agentSlug: agent.slug,
+              messages: currentTranscriptMessages,
+              busy: isExecutionActive || turnInFlight,
+              blocked: Boolean(
+                busyOpen ||
+                  chatInput.sendBlockedReason ||
+                  chatInput.input ||
+                  chatInput.quotes.length ||
+                  chatInput.attachments.length ||
+                  chatInput.attachmentStages.length ||
+                  queueEditing ||
+                  stagedAgentChange ||
+                  workspaceRefused ||
+                  unavailableWorktreeNotice ||
+                  sendQueuedForUploads ||
+                  activeSession.pendingApprovals?.length ||
+                  activeSession.skillExperienceDraft,
+              ),
+              send: chatInput.handleSend,
+              getComposedContext,
+            }}
+          />
+        )}
+      {visualKey && visualTarget === visualKey && (
+        <LazyBoundary
+          key={visualKey}
+          load={loadVisualAssistance}
+          pending={null}
+          componentProps={{
+            apiBase,
+            sessionId: activeSession.id,
+            onClose: () => setVisualTarget(undefined),
+          }}
+        />
+      )}
       {/* Commands an agent asked to run here, each waiting for its own Run. */}
       {activeSession.conversationId &&
       !activeSession.replay &&
       (!station || station.routeKind === 'host') ? (
-        <TerminalRunNotes
-          conversationId={activeSession.conversationId}
-          refreshKey={terminalRunRefreshKey(
-            activeSession.conversationActivity?.openTurn?.turnId,
-            activeSession.streamingMessage?.contentParts,
-          )}
+        <LazyBoundary
+          key={`terminal:${activeSession.conversationId}`}
+          load={loadTerminalRunNotes}
+          surface={{ id: 'terminal-run-notes', label: 'terminal requests' }}
+          componentProps={{
+            conversationId: activeSession.conversationId,
+            openTurnId: activeSession.conversationActivity?.openTurn?.turnId,
+            parts: activeSession.streamingMessage?.contentParts,
+          }}
+          pending={null}
         />
       ) : null}
       {agent?.available === false &&
@@ -3095,8 +3183,8 @@ function LiveConversationBody({
         A slow load offers no "Start new chat": the user opened THIS chat, the
         inbox and new-chat controls stay reachable throughout, and the draft
         stays editable (`allowDraftWhileDisabled`). The exits belong to a load
-        that actually failed: the recovery notice below (Retry + Start new
-        chat) and the history-failure notice (Retry).
+        that actually failed: Resync or the recovery notice below for a failed
+        check, and the history-failure notice for a failed transcript read.
       */}
       {recoveryOpen ? (
         <LazyBoundary
@@ -3123,9 +3211,10 @@ function LiveConversationBody({
             // the read this client already makes to see the chat. Start new
             // chat follows the server's `callerAccess.startChat` (`onNewChat`
             // is already withheld when it refused).
-            onRetry: onRetryConversationOpen
-              ? () => void onRetryConversationOpen()
-              : undefined,
+            onRetry:
+              onRetryConversationOpen && !(unverifiedOpen && resyncInPill)
+                ? () => void onRetryConversationOpen()
+                : undefined,
             // The draft typed while the chat was opening goes with it, so a
             // read-only verdict does not strand that text in a dead composer.
             onStartNew: onNewChat
@@ -3254,6 +3343,7 @@ function LiveConversationBody({
           componentProps={{
             sessionId: activeSession.id,
             onForkFromTurn: forkFromTurn,
+            showOutline: visibilityFlags.has('work-follow-up'),
           }}
         />
       ) : activeSession.replay ? (
@@ -3554,7 +3644,12 @@ function LiveConversationBody({
             secondaryActions={
               recoveryOpen || resolvingOpen || busyOpen
                 ? undefined
-                : secondaryActions
+                : visualKey && secondaryActions
+                  ? {
+                      ...secondaryActions,
+                      onOpenVisualAssistance: () => setVisualTarget(visualKey),
+                    }
+                  : secondaryActions
             }
             agentIcon={agent && <AgentIcon agent={agent} size="small" />}
             agentIconEngine={agent && agentIconEngineId(agent)}
@@ -3726,7 +3821,82 @@ function LiveConversationBody({
             onRestorePortableDraft={chatInput.handleRestorePortableDraft}
             updateFromInput={chatInput.updateFromInput}
             closeAll={chatInput.closeAll}
-            voiceState={stt.state}
+            voiceCall={
+              visibilityFlags.has('station-voice') &&
+              !connectionRecord?.readOnly &&
+              !activeSession.replay &&
+              activeSession.conversationId &&
+              (!station || station.routeKind === 'host') &&
+              mentionRequestScope &&
+              callerMayContinue &&
+              !recoveryOpen &&
+              !resolvingOpen &&
+              agent ? (
+                <LazyBoundary
+                  key={JSON.stringify([
+                    mentionRequestScope.authorityKey,
+                    activeSession.id,
+                    activeSession.conversationId,
+                    agent.slug,
+                  ])}
+                  load={loadChatVoiceCall}
+                  pending={null}
+                  componentProps={{
+                    agent: agent.name,
+                    agentSlug: agent.slug,
+                    busy: isExecutionActive || turnInFlight,
+                    blocked: Boolean(
+                      chatInput.input ||
+                        chatInput.quotes.length ||
+                        chatInput.attachments.length ||
+                        chatInput.attachmentStages.length ||
+                        queueEditing ||
+                        stagedAgentChange ||
+                        workspaceRefused ||
+                        unavailableWorktreeNotice ||
+                        busyWaitBlocksSend ||
+                        sendQueuedForUploads ||
+                        activeSession.pendingApprovals?.length ||
+                        stt.state === 'listening' ||
+                        stt.state === 'transcribing',
+                    ),
+                    messages: currentTranscriptMessages ?? [],
+                    onActive: setCallActive,
+                    send: async (words, signal) => {
+                      if (
+                        !mentionRequestScope.isCurrent() ||
+                        station?.isCurrent() === false
+                      )
+                        return;
+                      let accepted:
+                        | { sessionId: string; turnId: string }
+                        | undefined;
+                      await chatInput.handleSend(words, [], {
+                        startSignal: signal,
+                        ambientContext: ambientContextForSend(
+                          getComposedContext(),
+                          words,
+                        ),
+                        onAccepted: (receipt) => {
+                          if (
+                            receipt.conversationId ===
+                              activeSession.conversationId &&
+                            receipt.sessionId &&
+                            receipt.providerTurnId
+                          )
+                            accepted = {
+                              sessionId: receipt.sessionId,
+                              turnId: receipt.providerTurnId,
+                            };
+                        },
+                      });
+                      return accepted;
+                    },
+                  }}
+                />
+              ) : undefined
+            }
+            voiceState={callActive ? undefined : stt.state}
             voiceSupported={stt.supported}
             voiceUnsupportedReason={stt.unsupportedReason}
             voiceError={stt.errorMessage}

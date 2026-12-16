@@ -300,6 +300,16 @@ test('an unknown unavailable reason settles in an actionable error', async () =>
   expect(provider.errorMessage).toContain('media tools');
   expect(provider.transcript).toBe('');
 });
+function Orb() {
+  const stt = useSTT();
+  return createElement(VoiceOrb, {
+    state: stt.state,
+    supported: stt.supported,
+    onStart: stt.startListening,
+    onStop: stt.stopListening,
+  });
+}
+
 test('the mounted VoiceOrb cancels pending transcription through useSTT and discards a late result', async () => {
   let complete!: (response: Response) => void;
   let signal!: AbortSignal;
@@ -309,15 +319,6 @@ test('the mounted VoiceOrb cancels pending transcription through useSTT and disc
       complete = r;
     });
   });
-  function Orb() {
-    const stt = useSTT();
-    return createElement(VoiceOrb, {
-      state: stt.state,
-      supported: stt.supported,
-      onStart: stt.startListening,
-      onStop: stt.stopListening,
-    });
-  }
   render(createElement(Orb));
   fireEvent.click(screen.getByRole('button', { name: 'Speak message' }));
   await vi.waitFor(() => expect(Recorder.instances).toHaveLength(1));
@@ -336,4 +337,46 @@ test('the mounted VoiceOrb cancels pending transcription through useSTT and disc
   );
   expect(provider.transcript).toBe('');
   expect(stopTrack).toHaveBeenCalled();
+});
+
+test('single-turn recording ends after speech and silence, releasing the analyser and mic', async () => {
+  const close = vi.fn().mockResolvedValue(undefined);
+  const disconnect = vi.fn();
+  let level = 0;
+  vi.stubGlobal(
+    'AudioContext',
+    class {
+      state = 'running';
+      createMediaStreamSource() {
+        return { connect: vi.fn(), disconnect };
+      }
+      createAnalyser() {
+        return {
+          getFloatTimeDomainData(data: Float32Array) {
+            data.fill(level);
+          },
+        };
+      }
+      close = close;
+    },
+  );
+  vi.useFakeTimers();
+  try {
+    result({ status: 'failed', reason: 'invalid-input' });
+    provider.startListening({ continuous: false });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(provider.state).toBe('listening');
+    level = 0.2;
+    await vi.advanceTimersByTimeAsync(500);
+    level = 0;
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(fetcher).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(stopTrack).toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });

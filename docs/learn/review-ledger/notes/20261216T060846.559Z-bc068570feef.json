@@ -1,0 +1,7 @@
+{
+  "revision": "3b8b83f670a33af24392c5f2511a7c64714b385c",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed ProjectRoom with RoomStandbySetup and RoomFollow. The full view offers setup, hides Open room while the destination is reserved and passes drafts, outstanding work and the observed message sequence to Follow. Switching requires the saved direct sign-in and a verified target. This matches the ProjectRoom section and preserves the separate manual mirror path. RoomFollow and RoomStandbySetup passed in the focused run.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/project-page/ProjectRoom.tsx"]}
+  ]
+}

@@ -27,6 +27,7 @@
   "exports": {
     "./project-worktree-sizes": "./src/project-worktree-sizes.ts",
     "./delegation-group": "./src/delegation-group.ts",
+    "./security-audit": "./src/security-audit.ts",
     "./ensemble": "./src/ensemble.ts",
     "./setup-bundle": "./src/setup-bundle.ts",
     "./peer-chat": "./src/peer-chat.ts",
@@ -248,6 +249,7 @@
     "./turn-stall-window": "./src/turn-stall-window.ts",
     "./conversation-title": "./src/conversation-title.ts",
     "./ui-block": "./src/ui-block.ts",
+    "./work-follow-up": "./src/work-follow-up.ts",
     "./work-item-provider": "./src/work-item-provider.ts",
     "./pull-request-provider": "./src/pull-request-provider.ts",
     "./conversation-pull-request-links": "./src/conversation-pull-request-links.ts",
@@ -298,7 +300,7 @@
   "dependencies": {
     "@kontourai/datum": "0.8.1",
     "@kontourai/flow": "6.0.0",
-    "@kontourai/flow-agents": "11.2.1",
+    "@kontourai/flow-agents": "11.3.0",
     "@kontourai/surface": "^6.3.0",
     "@kontourai/thread": "0.7.0"
   },

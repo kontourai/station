@@ -36,6 +36,9 @@ See [the settings architecture](../design/settings-architecture.md#account-prefe
   explicit `overview` link shows all sections.
 - `highlight` is the control id — the row the page scrolls to and highlights.
 
+For example, `/settings?view=appearance&highlight=text-size` focuses the
+current size. The arrow keys change the size on this device.
+
 Both ids are stable identities, never derived from the visible label, so a
 copy change does not break a link. The builder is
 `src-ui/src/views/settings/settings-deep-link.ts`; `src-ui/src/views/SettingsView.tsx`
@@ -99,7 +102,7 @@ Moves so far:
 ### Developer previews
 
 Advanced → Developer tools reveals independent, default-off device opt-ins:
-`experimental-flow`, `experimental-readiness`, `experimental-trust`,
+`experimental-account`, `experimental-flow`, `experimental-readiness`, `experimental-trust`,
 `experimental-station-routes`, `experimental-station-updates`,
 `experimental-sheet-gestures`, `experimental-inbox-row-actions`, and
 `experimental-linked-pull-requests`.

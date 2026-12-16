@@ -1,21 +1,18 @@
+import {
+  moveWorkItemEntries,
+  type WorkItemPromotions,
+} from './work-item-promotion';
+
 /**
  * Shared "not now" storage for Home work items (archive#1099).
  *
- * One localStorage-backed map, keyed by `HomeWorkItem.id`, so snoozing an
- * item from the mobile chat-dock inbox (`mobile-activity-groups.ts`, which
- * re-exports these primitives for compatibility) and snoozing the same item
- * from the desktop Home view (`home-lane-model.ts`) observe the same state —
- * there is exactly one snooze, not two surfaces disagreeing about it.
+ * Home and the inbox key local snoozes by HomeWorkItem.id. A new chat
+ * uses its store key until assignConversationId migrates the entry. The
+ * conversation ID survives reopening the chat in another session.
  *
- * OD1 (archive#1099): this stays client-local/per-browser rather than a
- * server-side Task field. Home's work list merges three item kinds (Task,
- * chat, orchestration session) and only Tasks have durable server identity;
- * a server field would only cover one of the three kinds, producing
- * inconsistent snooze semantics by item kind for the majority (chat/session)
- * of what gets triaged live. `SnoozeStore` below is the seam: every read/
- * write goes through this module, so the localStorage body can be swapped
- * for a server-backed one (Task-only, falling back to local for
- * chat/session) without touching call sites.
+ * This is also the fallback when a row lacks a host conversation or
+ * Station cannot sync snoozes. The Open and Settled preview overlays the
+ * personal conversation records through useWorkSnoozes.
  */
 
 const SNOOZE_STORAGE_KEY = 'station.activity.snoozed';
@@ -154,31 +151,12 @@ export function clearSnooze(
   return next;
 }
 
-/**
- * archive#1311 a chat's `HomeWorkItem.id` is
- * `conversationId || storeKey` — before a brand-new chat's first send
- * assigns a server `conversationId`, `id` reads as the local store key, and
- * a snooze set during that window is written under it. The moment
- * `assignConversationId` flips the canonical id over to the conversationId,
- * a snooze still keyed by the old store key would silently stop matching
- * (archive#1295's original report). Call this at the exact promotion point
- * (`ActiveChatsStore.assignConversationId`) to carry any live snooze over to
- * the new key — a single localStorage read/write, and a no-op when nothing
- * is snoozed under `oldId` or when the ids already match.
- */
-export function migrateSnoozeKey(
-  oldId: string,
-  newId: string,
+export function migrateSnoozeKeys(
+  pairs: WorkItemPromotions,
   now: number,
   namespace?: string | null,
-): SnoozeMap {
-  const current = readSnoozes(now, namespace);
-  if (oldId === newId || !(oldId in current)) {
-    return current;
-  }
-  const wakeAt = current[oldId];
-  delete current[oldId];
-  current[newId] = wakeAt;
-  write(current, namespace);
-  return current;
+) {
+  if (!pairs.length) return;
+  const entries = readSnoozes(now, namespace);
+  if (moveWorkItemEntries(entries, pairs, 'draft')) write(entries, namespace);
 }

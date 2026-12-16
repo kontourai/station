@@ -1,0 +1,7 @@
+{
+  "revision": "09e4675ad5e8212d82e99ba146a69c0f48d5d48e",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the sentence-case confirmation title and Open terminal label against the lazy SDK dialog and its provider renewal callback.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

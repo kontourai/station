@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/answer-share';
 import { useEffect, useState } from 'react';
 import { TurnProvenanceCard } from '../../components/chat/TurnProvenanceCard';
+import { StatusChipFrame } from '../../components/StatusChipFrame';
 import { SkeletonBlock } from '../../components/state';
 import { captureShareToken } from './share-token';
 import './SharedAnswerView.css';
@@ -25,7 +26,7 @@ import './SharedAnswerView.css';
  *    exists for the operator's app; this page deliberately sits outside
  *    `PersistQueryClientProvider`, because that provider writes fetched data
  *    to the browser's IndexedDB. A share viewer's browser must not end up
- *    holding a persisted slice of someone else's Station. One `fetch`, no
+ *    holding a persisted slice of someone else's Station. One `fetch` per link, no
  *    cache, no storage — the same posture `packages/connect` takes for its
  *    own pre-credential surfaces.
  *
@@ -195,13 +196,17 @@ function SharedAnswerChannelPanel({
   );
 }
 
-async function loadShare(token: string): Promise<ViewState> {
+async function loadShare(
+  token: string,
+  signal: AbortSignal,
+): Promise<ViewState> {
   let response: Response;
   try {
     response = await fetch(
       `${window.location.origin}${PUBLIC_ANSWER_SHARE_VIEW_PATH}`,
       {
         method: 'POST',
+        signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       },
@@ -251,21 +256,32 @@ export function SharedAnswerView() {
   const [state, setState] = useState<ViewState>({ phase: 'loading' });
 
   useEffect(() => {
-    // Reads the token, remembers it for the page's lifetime, and clears the
-    // fragment (off the screen, out of session history and session
-    // restore). `reloadSharePage` puts it back before any deliberate reload,
-    // so the clearing never costs the recipient their recovery path.
-    const token = captureShareToken();
-    if (!token) {
-      setState({ phase: 'no-token' });
-      return;
+    let pending: AbortController | undefined;
+    function openLink() {
+      pending?.abort();
+      const token = captureShareToken();
+      if (!token) {
+        setState({ phase: 'no-token' });
+        return;
+      }
+      setState({ phase: 'loading' });
+      pending = new AbortController();
+      const { signal } = pending;
+      void loadShare(token, signal).then((next) => {
+        if (!signal.aborted) setState(next);
+      });
     }
-    let cancelled = false;
-    void loadShare(token).then((next) => {
-      if (!cancelled) setState(next);
-    });
+
+    // Opening another /share#t=… in this tab doesn't remount the reader.
+    // A queued event for an already scrubbed fragment needs no second read.
+    function onHashChange() {
+      if (window.location.href.includes('#')) openLink();
+    }
+    window.addEventListener('hashchange', onHashChange);
+    openLink();
     return () => {
-      cancelled = true;
+      window.removeEventListener('hashchange', onHashChange);
+      pending?.abort();
     };
   }, []);
 
@@ -273,10 +289,9 @@ export function SharedAnswerView() {
     <main className="shared-answer" aria-label="Shared answer">
       <header className="shared-answer__header">
         <h1 className="shared-answer__title">Shared answer</h1>
-        <p className="shared-answer__subtitle">
-          A read-only view of one answer and what it was based on. Nothing else
-          on this Station is reachable from this page.
-        </p>
+        {state.phase === 'ok' && (
+          <StatusChipFrame tone="neutral">Read-only</StatusChipFrame>
+        )}
       </header>
       <SharedAnswerBody state={state} />
     </main>
@@ -386,7 +401,12 @@ function SharedAnswerContent({
       {result.provenance === undefined ? (
         <p className="shared-answer__status">This share has no provenance.</p>
       ) : (
-        <TurnProvenanceCard provenance={result.provenance} />
+        <>
+          <h2 className="shared-answer__details-title">
+            How this answer was made
+          </h2>
+          <TurnProvenanceCard provenance={result.provenance} />
+        </>
       )}
 
       {/* Absent only when the payload came from a Station older than

@@ -318,9 +318,13 @@ describe('chat-host-images through OrchestrationService', () => {
         writeFileSync(saved, FIXTURE);
         return `![shot](${saved})`;
       });
-      expect(adapter.turns[0].ambientContext).toContain(
-        hostImageAgentInstruction({ workingFolder: true, tmpdir: true }),
-      );
+      const line = adapter.turns[0].ambientContext
+        ?.split('\n')
+        .find((text) => text.includes('Station chat images'));
+      expect(line).toContain('![alt](/absolute/path)');
+      expect(line).toContain('PNG/JPEG/GIF/WebP');
+      expect(line).toContain('512 KiB');
+      expect(line).toContain('only in the working directory or $TMPDIR');
       const stored = store.latestEventByMethod(
         'thread-tmp',
         'content.host-images',
