@@ -186,6 +186,10 @@ describe('OrbitPullRequests', () => {
     expect(
       screen.getByRole('heading', { level: 3, name: 'Pull requests' }),
     ).toBeTruthy();
+    // The settled one is last, so it is the one folded away.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More pull requests · 1' }),
+    );
     expect(rows().map((row) => row.textContent)).toEqual([
       expect.stringContaining('Change 4'),
       expect.stringContaining('Change 3'),
