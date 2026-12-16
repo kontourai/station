@@ -790,6 +790,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                       orchestration!.firstStartedMetadataOfThread.bind(
                         orchestration,
                       ),
+                    // Knowledge reads ask whether a caller is a delegated
+                    // child; the stub's default would answer undefined.
+                    sessionDispatchFacts:
+                      orchestration!.sessionDispatchFacts.bind(orchestration),
                   }
                 : {}),
               listSessions: orchestration!.listSessions.bind(orchestration),

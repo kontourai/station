@@ -15578,8 +15578,8 @@ export function configureRuntimeRoutes(
       isCurrentConversationPerson,
       sideChatsPreview,
       isRequestPrincipalCurrent,
-      automationChatHold,
       peerChatPreview,
+      automationChatHold,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from

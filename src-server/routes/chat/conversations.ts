@@ -753,6 +753,7 @@ export function createConversationRoutes(
    */
   sideChatsPreview?: FeaturePreviewSelector,
   isRequestPrincipalCurrent?: (request: Request) => boolean,
+  checkpointPreview?: FeaturePreviewSelector,
   /**
    * #5869: a held chat (one an automation rule started) is never forked,
    * as a fork, a side chat or an edit and resend, and its messages are not
@@ -763,7 +764,6 @@ export function createConversationRoutes(
     AutomationChatHoldReader,
     'forConversation' | 'heldFrom' | 'peerStationRequest' | 'sendsOutside'
   >,
-  checkpointPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const sessionSummaries =
