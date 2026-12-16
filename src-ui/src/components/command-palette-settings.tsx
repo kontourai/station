@@ -4,6 +4,7 @@ import {
   localizedSettingsTargetLabel,
   type SettingsPaletteCommand,
   settingsPaletteCommands,
+  settingsPlatformMessage,
 } from '../views/settings/settings-catalog';
 import {
   SETTINGS_DEEP_LINK_PATH,
@@ -53,14 +54,10 @@ export function buildSettingsCommands(
     const target = highlight
       ? localizedSettingsTargetLabel(highlight, locale)
       : label;
-    const unavailableDetail = unavailable
-      ? formatSettingsMessage(
-          unavailableReason === 'desktop'
-            ? 'unavailableDesktop'
-            : 'unavailableMobile',
-          locale,
-        )
-      : undefined;
+    const unavailableDetail =
+      unavailableReason && highlight
+        ? settingsPlatformMessage(highlight, unavailableReason, locale)
+        : undefined;
     return {
       id,
       label: highlight

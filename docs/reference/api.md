@@ -1819,7 +1819,8 @@ Version 4 adds durable Project-wide writer fences. The optional
 requires separate operator enrollment on both Stations and Station Fleet.
 
 With no manual mirror, use the operator credential or the desktop's current
-local grant on each personal POSIX host. `GET /api/home-authority/project-rooms/setup/:slug/:projectId`
+local grant on each personal Windows, macOS or Linux host.
+`GET /api/home-authority/project-rooms/setup/:slug/:projectId`
 returns available paired Stations or the current setup phase. POST to the same
 path using the local Project ID on that host.
 
@@ -7493,18 +7494,47 @@ person-gated removal transaction. Pending runtime activation returns 202 with
 
 ## Scheduler
 
-Standing Agent routines use the built-in scheduler for run history. Manage
+Orbit keeps the `/api/orchestration/standing-agents` API. When the inventory
+returns `supportsPatches: true`, creation and update accept an optional
+`patch` of `orbit`, `signal`, `sunrise` or `stripes`. Records created before
+patch support can omit the field. Clients should omit it when the host
+does not advertise support.
+
+When the inventory returns `supportsCreateRequestId: true`, a client creating
+a local agent with a new chat can send a UUID in `createRequestId`. Reuse the
+same ID and payload when retrying that creation after a lost response. While
+the record exists, the same owner receives the existing record. A changed
+name, instructions, Agent template or patch returns 409. Omit the ID for
+existing chats and remote Stations.
+
+Orbit routines use the built-in scheduler for run history. Manage
 them through `/api/orchestration/standing-agents/:id/routines`. Creation takes
-`name` and `prompt` with either `cron` in UTC or
+`name` and `prompt` with either `cron` (UTC by default) or
 `eventTrigger: {kind: "inbound-webhook", tokenId}`. Signed webhook delivery
 uses the [existing inbound route](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
 
-The Standing Agent's `GET /:id/placement` leaf reports the assigned
+When inventory includes `supportsRoutineTimezone: true`, a cron routine
+also accepts an IANA `timezone`. The routine list returns that zone.
+`GET /agenda` returns the next occurrence for each enabled local schedule
+the person manages, ordered by time. Paused and webhook routines have no
+place in this list.
+
+When a routine advertises `supportsReceipts`, use
+`GET /:id/routines/:name/receipts/:logId` with the scheduler log ID
+(`metadata.legacyLogId` on the run summary). The person must still own
+the agent and have access to the home chat. The server checks the current
+routine, recorded target and placed turn. It returns the original Station
+message, up to 8,000 reply characters, up to 48 tool names and outcomes,
+truncation flags and the title of an open request when available. Tool
+arguments and outputs are excluded. A missing turn returns null. An
+unavailable or older receipt can return 404.
+
+The Orbit agent's `GET /:id/placement` leaf reports the assigned
 Station's status and the availability of routine management. The
 `GET /:id/channels` leaf lists eligible and retained Reach from channels.
 The operator binds or unbinds an exact `{kind, id}` on that leaf using
-`POST` or `DELETE`. These leaves require the Standing Agents preview and
-current access to the caller's own Standing Agent.
+`POST` or `DELETE`. These leaves require the Orbit preview and
+current access to the caller's own Orbit agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),

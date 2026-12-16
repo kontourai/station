@@ -1017,6 +1017,7 @@ import {
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
+import { readOrbitReceipt } from '../../services/orchestration/orbit-receipt.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import { PeerDelegationRecovery } from '../../services/orchestration/peer-delegation-recovery.js';
@@ -7992,9 +7993,9 @@ export function configureRuntimeRoutes(
 
   const standingAgentsPreview = context.featurePreviews.bind({
     id: 'standing-agents',
-    label: 'Standing Agents',
+    label: 'Orbit',
     description:
-      'Set up named agents with home chats, memory notes and routines. Starting a chat or running a routine can use model credits.',
+      'Give an agent its own chat, notes and routines. Starting a chat or running a routine can use model credits.',
   });
   const inboundWebhooks = new InboundWebhookAuthorizationService(
     context.configLoader.getProjectHomeDir(),
@@ -8004,6 +8005,14 @@ export function configureRuntimeRoutes(
   const standingAgents = new StandingAgentsService({
     homeDir: context.configLoader.getProjectHomeDir(),
     scheduler: () => threadInbox && projectScheduler,
+    receipt: (chat, key) =>
+      context.orchestrationEventStore
+        ? readOrbitReceipt(
+            context.orchestrationEventStore,
+            threadInbox?.entry(chat, key),
+            chat,
+          )
+        : null,
     chatHasFullAccess: (conversationId) =>
       context.orchestrationService.sessionMayUseFullAccess(
         context.orchestrationService.currentConversationSessionId(
@@ -11718,7 +11727,7 @@ export function configureRuntimeRoutes(
       ? createProjectRoomContinuity({ ...mirrorDependencies, path: mirrorPath })
       : undefined;
   const managedMirror =
-    personalRoom && !mirrorPath && process.platform !== 'win32'
+    personalRoom && !mirrorPath
       ? createRoomStandbySetup({
           ...mirrorDependencies,
           generation: () =>

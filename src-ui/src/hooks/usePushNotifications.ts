@@ -73,11 +73,12 @@ export function usePushNotifications({
   apiBase,
   requestScope,
 }: UsePushNotificationsOptions): UsePushNotificationsResult {
-  const [supported] = useState(
-    () => 'serviceWorker' in navigator && 'PushManager' in window,
-  );
-  const [permission, setPermission] = useState<NotificationPermission>(() =>
-    typeof Notification !== 'undefined' ? Notification.permission : 'default',
+  const supported =
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window;
+  const [permission, setPermission] = useState<NotificationPermission>(
+    () => window.Notification?.permission ?? 'default',
   );
   const [registeredVersion, setRegisteredVersion] = useState(-1);
   const [pairingRequired, setPairingRequired] = useState(false);
@@ -120,21 +121,26 @@ export function usePushNotifications({
     return operation;
   }, []);
 
-  const removeSubscription = useCallback(
+  const syncBrowser = useCallback(
     async (
-      subscription: PushSubscription,
-      candidate: WebPushOwner,
-      attemptedOwner?: WebPushOwner,
+      owner: WebPushOwner,
+      mode: 'remove' | 'confirm',
+      isCurrent: () => boolean,
     ) => {
-      const { removeBrowserPushSubscription } = await import(
+      const permission = Notification.permission;
+      setPermission(permission);
+      // WebKit can terminate the page for a subscription lookup before consent.
+      if (permission !== 'granted') return false;
+      const { syncBrowserPushSubscription } = await import(
         './web-push-browser-registration'
       );
-      await removeBrowserPushSubscription(
-        subscription,
-        candidate,
-        registeredScopes.current,
-        attemptedOwner,
-      );
+      return syncBrowserPushSubscription({
+        owner,
+        registration: swRegRef,
+        owners: registeredScopes.current,
+        isCurrent,
+        mode,
+      });
     },
     [],
   );
@@ -176,27 +182,12 @@ export function usePushNotifications({
         setRegisteredVersion(-1);
         setError(null);
         setPairingRequired(false);
-        const reg = await navigator.serviceWorker.getRegistration('/sw.js');
-        if (!reg || !isCurrent()) return;
-        swRegRef.current = reg;
-        const subscription = await reg.pushManager.getSubscription();
-        if (!subscription || !isCurrent()) return;
-        if (!enabled) {
-          await removeSubscription(subscription, owner);
-          return;
-        }
-        if (owner.requestScope === null) return;
-        const { confirmBrowserPushRegistration } = await import(
-          './web-push-browser-registration'
+        const confirmed = await syncBrowser(
+          owner,
+          enabled ? 'confirm' : 'remove',
+          isCurrent,
         );
-        if (!isCurrent()) return;
-        await confirmBrowserPushRegistration(owner, subscription);
-        if (!isCurrent()) return;
-        registeredScopes.current.set(apiBase, {
-          ...owner,
-          endpoint: subscription.endpoint,
-        });
-        setRegisteredVersion(version);
+        if (confirmed && isCurrent()) setRegisteredVersion(version);
       } catch (cause) {
         if (isCurrent()) reportError(cause);
       }
@@ -220,7 +211,7 @@ export function usePushNotifications({
     apiBase,
     authorityKey,
     enqueue,
-    removeSubscription,
+    syncBrowser,
     reportError,
   ]);
 
@@ -277,18 +268,15 @@ export function usePushNotifications({
       await previousCleanup;
       if (!supported) return;
       try {
-        const reg =
-          swRegRef.current ??
-          (await navigator.serviceWorker.getRegistration('/sw.js'));
-        const subscription = await reg?.pushManager.getSubscription();
-        if (subscription) await removeSubscription(subscription, owner);
+        // Explicit revocation still owns local cleanup after a Station switch.
+        await syncBrowser(owner, 'remove', () => true);
       } catch (cause) {
         if (version === scopeRef.current.version) reportError(cause);
       }
     })();
     cleanupRef.current = cleanup;
     return cleanup;
-  }, [supported, removeSubscription, reportError]);
+  }, [supported, syncBrowser, reportError]);
 
   return {
     supported: supported && enabled && requestScope !== null,

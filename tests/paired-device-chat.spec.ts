@@ -609,6 +609,13 @@ test.describe('Paired-device chat round trip', () => {
           ).toHaveCount(0);
           if (!broadcast) {
             const dock = peer.locator('#chat-dock, #chat-workspace-pane');
+            // The last text chunk can paint before the turn releases the composer.
+            await expect(
+              peer.getByRole('button', {
+                name: 'This chat — Idle',
+                exact: true,
+              }),
+            ).toBeVisible({ timeout: 30_000 });
             await checkDictationRetry(
               peer,
               dock.getByRole('textbox', { name: 'Message', exact: true }),
