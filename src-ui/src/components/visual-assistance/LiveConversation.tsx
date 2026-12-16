@@ -10,8 +10,10 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import type { FileIntakeScope } from '../../lib/conversation-file-intake';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { IconButton } from '../IconButton';
 import {
   CheckGlyph,
   CloseGlyph,
@@ -356,6 +358,21 @@ function Conversation({
   const finishAction = auto ? 'Send now' : 'Done';
   const pauseAction = paused ? 'Resume' : 'Pause';
   const submitAction = port ? 'Send' : 'Ask';
+  const options: OverflowAction[] = [];
+  if (last && !paused && !talking && !confirmVoice) {
+    if (voice.playback && !busy) {
+      options.push({
+        key: 'read',
+        label: 'Read aloud',
+        onSelect: () => voice.speak(last.answer),
+      });
+    }
+    options.push({
+      key: 'history',
+      label: expanded ? 'Hide history' : 'Recent questions',
+      onSelect: () => setExpanded(!expanded),
+    });
+  }
   return (
     <section className="view-talk" aria-label="Live conversation">
       {!paused && last && !confirmVoice && (
@@ -398,14 +415,9 @@ function Conversation({
             </div>
           </div>
           {(voice.listening || voice.reading) && (
-            <Button
-              variant="ghost"
-              aria-label={playbackAction}
-              title={playbackAction}
-              onClick={silence}
-            >
+            <IconButton aria-label={playbackAction} onClick={silence}>
               {voice.reading ? <CloseGlyph /> : <MuteGlyph />}
-            </Button>
+            </IconButton>
           )}
           {voice.listening && !voice.transcribing && (
             <Button
@@ -417,63 +429,31 @@ function Conversation({
               {auto ? <SendGlyph /> : <CheckGlyph />}
             </Button>
           )}
-          <ActionRow
-            overflowLabel="Conversation options"
-            secondary={
-              <Button
-                variant="ghost"
-                aria-label={pauseAction}
-                title={pauseAction}
-                onClick={
-                  paused
-                    ? () => {
-                        setError('');
-                        setPaused(false);
-                      }
-                    : pause
-                }
-              >
-                {paused ? <PlayGlyph /> : <PauseGlyph />}
-              </Button>
-            }
-            primary={
-              <Button
-                variant="ghost"
-                className="view-talk__end"
-                aria-label="End"
-                title="End"
-                onClick={onClose}
-              >
-                <HangUpGlyph />
-              </Button>
-            }
-            overflow={
-              paused || talking
-                ? []
-                : [
-                    ...(last && voice.playback && !busy
-                      ? [
-                          {
-                            key: 'read',
-                            label: 'Read aloud',
-                            onSelect: () => voice.speak(last.answer),
-                          },
-                        ]
-                      : []),
-                    ...(last
-                      ? [
-                          {
-                            key: 'history',
-                            label: expanded
-                              ? 'Hide history'
-                              : 'Recent questions',
-                            onSelect: () => setExpanded(!expanded),
-                          },
-                        ]
-                      : []),
-                  ]
-            }
+          <ActionOverflowMenu
+            label="Conversation options"
+            actions={options}
+            triggerClassName="icon-button"
           />
+          <IconButton
+            aria-label={pauseAction}
+            onClick={
+              paused
+                ? () => {
+                    setError('');
+                    setPaused(false);
+                  }
+                : pause
+            }
+          >
+            {paused ? <PlayGlyph /> : <PauseGlyph />}
+          </IconButton>
+          <IconButton
+            className="view-talk__end"
+            aria-label="End"
+            onClick={onClose}
+          >
+            <HangUpGlyph />
+          </IconButton>
         </div>
         {!paused && !talking && !confirmVoice && (
           <form
@@ -493,10 +473,8 @@ function Conversation({
               onChange={(event) => setText(event.target.value)}
             />
             {voice.supported && !text && (
-              <Button
-                variant="ghost"
+              <IconButton
                 aria-label="Speak a question"
-                title="Speak a question"
                 disabled={busy}
                 onClick={() => {
                   setError('');
@@ -504,7 +482,7 @@ function Conversation({
                 }}
               >
                 <MicGlyph />
-              </Button>
+              </IconButton>
             )}
             {voice.handsFree && !text ? (
               <Button

@@ -1794,7 +1794,7 @@ function DeviceToolbar({
             : iconButton('Rotate', <RotateGlyph />, rotate, !inputReady)}
           <PaneOverflowMenu
             label="Capture device"
-            triggerLabel="Capture"
+            triggerLabel={api.control ? undefined : 'Capture'}
             items={captureItems}
             triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
           >

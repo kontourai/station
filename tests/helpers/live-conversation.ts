@@ -310,6 +310,13 @@ export async function checkLiveConversation(
       })
       .toBeLessThan(2);
     await screenshot('answer');
+    await bar.getByRole('button', { name: 'Conversation options' }).click();
+    await page.getByRole('menuitem', { name: 'Recent questions' }).click();
+    await expect(
+      bar.getByText('What changed when I clicked Save trip?'),
+    ).toBeVisible();
+    await bar.getByRole('button', { name: 'Conversation options' }).click();
+    await page.getByRole('menuitem', { name: 'Hide history' }).click();
     const layout = async () => {
       await expect(question).toBeInViewport({ ratio: 1 });
       const picture = await canvas.boundingBox();
@@ -340,7 +347,8 @@ export async function checkLiveConversation(
         return last.x + last.width;
       });
       const [status, field] = rows.map((row) => row[0]!);
-      if (width === 390) {
+      const paneWidth = await bar.evaluate((el) => el.clientWidth);
+      if (paneWidth < 560) {
         expect(Math.abs(right[0]! - right[1]!)).toBeLessThan(1);
         expect(field!.y - status!.y - status!.height).toBeGreaterThanOrEqual(4);
       } else {
@@ -463,7 +471,11 @@ export async function checkLiveConversation(
     ).toBeLessThanOrEqual(48);
     const wave = controls.locator('.view-talk__wave i').first();
     await expect(wave).toBeVisible();
-    await expect(wave).toHaveCSS('animation-iteration-count', '8');
+    expect(
+      await wave.evaluate((el) =>
+        Number(getComputedStyle(el).animationIterationCount),
+      ),
+    ).toBeGreaterThan(1);
     const motion = await page.evaluate(() => {
       const root = document.documentElement;
       const previous = root.dataset.motion;

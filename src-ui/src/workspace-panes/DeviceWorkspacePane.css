@@ -146,15 +146,24 @@
   min-width: 0;
 }
 
-.device-pane__toolbar:has(.live-surface__handoff) .device-pane__identity {
-  flex-basis: 0;
-  white-space: nowrap;
-  overflow: hidden;
+.device-pane__toolbar:has(.live-surface__handoff) {
+  --icon-button-size: 44px;
 
-  > span {
-    max-width: 100%;
+  .device-pane__icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .device-pane__identity {
+    flex-basis: 0;
+    white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+
+    > span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 }
 

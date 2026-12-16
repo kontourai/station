@@ -7,6 +7,7 @@
   max-height: 48%;
   overflow: auto;
   padding: var(--k-space-2) var(--k-space-3);
+  --icon-button-size: 44px;
   color: var(--k-text);
   overflow-wrap: anywhere;
   font-size: var(--k-text-sm);
@@ -71,7 +72,7 @@
   gap: var(--k-space-1);
 }
 .view-talk__bar {
-  flex: 1 1 16rem;
+  flex: 1 1 15rem;
   min-width: 0;
 }
 .view-talk__controls button {
@@ -84,11 +85,11 @@
   width: 20px;
   height: 20px;
 }
-.view-talk .view-talk__end {
+.view-talk .button.view-talk__end {
   background: var(--error-bg);
   color: var(--error-text);
 }
-.view-talk .view-talk__end:hover {
+.view-talk .button.view-talk__end:hover:not(:disabled) {
   background: color-mix(in srgb, var(--error-text) 18%, transparent);
 }
 .view-talk__bar [role="status"] {
@@ -164,7 +165,7 @@
   }
 }
 .view-talk__input {
-  flex: 2 1 18rem;
+  flex: 2 1 17rem;
   padding-inline-start: var(--k-space-4);
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--k-text) 7%, transparent);
@@ -186,8 +187,9 @@
   outline: none;
   box-shadow: none;
 }
-.view-talk__answers {
+.view-talk > .view-talk__answers {
   display: flex;
+  flex-shrink: 1;
   gap: var(--k-space-2);
   max-height: 16dvh;
   overflow: auto;
