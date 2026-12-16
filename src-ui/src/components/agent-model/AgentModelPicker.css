@@ -281,7 +281,7 @@
   min-block-size: var(--k-space-8, 32px);
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
-  border-radius: var(--st-radius-pill);
+  border-radius: var(--st-radius-control);
   background: var(--k-panel-raised, var(--k-panel));
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -313,7 +313,7 @@
 .agent-model-picker__option.model-runtime-choices > button {
   padding: var(--k-space-1) var(--k-space-2);
   border: 0;
-  border-radius: var(--st-radius-pill);
+  border-radius: var(--st-radius-control);
   background: transparent;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -334,7 +334,7 @@
   min-block-size: var(--k-space-8, 32px);
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
-  border-radius: var(--st-radius-pill);
+  border-radius: var(--st-radius-control);
   background: var(--k-panel-raised, var(--k-panel));
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -549,13 +549,26 @@
   min-block-size: var(--touch-target-min, 44px);
   padding: 0 var(--k-space-2);
   border: 0 solid transparent;
-  border-block-width: calc(var(--k-space-3) / 2);
+  --picker-inset: calc(var(--k-space-3) / 2);
+  border-block-width: var(--picker-inset);
   border-radius: var(--st-radius-pill);
   background-color: color-mix(in srgb, var(--k-text) 7%, transparent);
   background-clip: padding-box;
   font-size: var(--k-text-sm);
   line-height: 1.4;
   font-weight: 500;
+}
+
+/* The transparent touch inset sits outside the visible control corners. */
+.agent-model-picker[data-compact]
+  .agent-model-picker__options
+  :is(
+    .agent-model-picker__option:not(.model-runtime-choices),
+    .model-runtime-choices > label
+  ) {
+  border-radius:
+    var(--st-radius-control) /
+    calc(var(--st-radius-control) + var(--picker-inset));
 }
 
 .agent-model-picker[data-compact]
