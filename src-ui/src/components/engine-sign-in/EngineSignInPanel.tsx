@@ -486,7 +486,12 @@ function ScopedEngineSignInPanel({
                 id: 'engine-sign-out',
                 label: 'sign-out confirmation',
               }}
-              pending={<span role="status">Loading confirmation…</span>}
+              pending={
+                <SkeletonBlock
+                  count={1}
+                  label="Loading sign-out confirmation"
+                />
+              }
               componentProps={{
                 isOpen: true,
                 title: `Sign out of ${data.engineName}?`,
