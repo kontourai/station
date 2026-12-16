@@ -185,9 +185,6 @@ export function AgentModelPicker({
     effortOptions.length > 0
       ? `Effort · ${activeEffort ?? 'Default'}`
       : 'Run options';
-  const contextPill = capabilities?.contextWindow
-    ? formatContextWindow(capabilities.contextWindow)
-    : undefined;
   const hasExpandableOptions = !!(
     engineModes ||
     reset ||
@@ -605,35 +602,6 @@ export function AgentModelPicker({
             </Button>
           )}
         </section>
-        {compact && hasOptions && (
-          <div className="agent-model-picker__summary-bar">
-            {hasExpandableOptions && (
-              <button
-                type="button"
-                className="agent-model-picker__summary-toggle"
-                aria-expanded={optionsExpanded}
-                aria-controls={optionsDrawerId}
-                onClick={() => setOptionsExpanded((open) => !open)}
-              >
-                <span>{effortPillLabel}</span>
-                <ArrowDownGlyph
-                  className="agent-model-picker__summary-caret"
-                  aria-hidden="true"
-                />
-              </button>
-            )}
-            {contextPill && (
-              <span className="agent-model-picker__summary-meta">
-                {contextPill}
-              </span>
-            )}
-            {autopilot && (
-              <div className="agent-model-picker__summary-slot">
-                {autopilot}
-              </div>
-            )}
-          </div>
-        )}
         {hasOptions && (!compact || optionsExpanded) && (
           <aside
             id={optionsDrawerId}
@@ -646,6 +614,7 @@ export function AgentModelPicker({
               </small>
             )}
             {optionFields('options')}
+            {compact && optionFields('speed')}
             {capabilities?.contextWindow && (
               <p className="agent-model-picker__meta-note">
                 Context window ·{' '}
@@ -676,8 +645,33 @@ export function AgentModelPicker({
       <footer className="agent-model-picker__footer">
         {confirmation ?? (
           <>
-            <div>{optionFields('speed')}</div>
+            {compact && hasExpandableOptions && (
+              <button
+                type="button"
+                className="agent-model-picker__summary-toggle"
+                aria-expanded={optionsExpanded}
+                aria-controls={optionsDrawerId}
+                onClick={() => setOptionsExpanded((open) => !open)}
+              >
+                <span>{effortPillLabel}</span>
+                <ArrowDownGlyph
+                  className="agent-model-picker__summary-caret"
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+            {!compact && (
+              <div className="agent-model-picker__footer-speed">
+                {optionFields('speed')}
+              </div>
+            )}
+            {compact && autopilot && (
+              <div className="agent-model-picker__footer-autopilot">
+                {autopilot}
+              </div>
+            )}
             <div
+              className="agent-model-picker__footer-approvals"
               ref={(node) => {
                 approvalFocusRef.current =
                   node?.querySelector('button') ?? null;

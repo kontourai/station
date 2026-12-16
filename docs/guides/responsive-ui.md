@@ -470,9 +470,10 @@ draft. Both forms retain a 44px minimum target and an accessible name.
 In a reply, [AgentModelChip](../../src-ui/src/components/agent-model/AgentModelChip.tsx)
 opens the Agent & model picker directly. A wide composer shows the agent rail,
 model list and options side by side. Narrow composers and phones keep the
-vertical agent rail beside the searchable model list with a collapsed bottom
-summary pill strip (Effort, context window, Autopilot) that expands inline to
-edit run options while keeping focus on Agent and model selection. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
+vertical agent rail beside the searchable model list with a single footer for
+run options, Autopilot and approvals. The Effort pill shows the current setting
+and expands inline to edit effort and speed or check the context window.
+Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
 Attach, mic and Start share the phone action row. Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
 scrolling list. Creation controls remain outside the scrolling lists. The mobile Chats list presents

@@ -20,7 +20,7 @@ const fixture = (width = 900) => `
   const models = Array.from({length:150},(_, index) => ({
     id: 'model-' + (index + 1),
     name: 'Model ' + (index + 1),
-    capabilities: {supportsEffort:true,supportedEffortLevels:['low','high']},
+    capabilities: {supportsFastMode:true,supportsEffort:true,supportedEffortLevels:['low','high']},
   }));
   function Page() {
     const anchor = useRef(null);
@@ -32,7 +32,8 @@ const fixture = (width = 900) => `
       {open && <AgentModelPicker
         entries={[{slug:'codex',name:'Codex',models},{slug:'claude',name:'Claude Code',models:[]}]}
         agentSlug="codex" modelKey={modelChoiceKey(selected)} anchorRef={anchor}
-        approvals={<button type="button">Approvals</button>}
+        autopilot={<button type="button" className="choice-trigger">Autopilot · Off</button>}
+        approvals={<button type="button" className="choice-trigger">Approvals</button>}
         onClose={() => setOpen(false)} onSelect={({model}) => setSelected(model)}
         onRuntimeOptionChange={() => {}}
       />}
@@ -110,8 +111,16 @@ test.each([360, 390, 412])(
       expect(await picker.getByRole('group', { name: 'Effort' }).count()).toBe(
         0,
       );
+      await picker.evaluate(async (panel) => {
+        await Promise.all(
+          panel.getAnimations().map((animation) => animation.finished),
+        );
+      });
       for (const target of [agent, row, effortPill, approval])
-        expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(
+          (await target.boundingBox())!.height,
+          await target.textContent(),
+        ).toBeGreaterThanOrEqual(44);
       const [favoritesBox, currentBox, modelsBox, summaryBox] =
         await Promise.all([
           rail.getByRole('button', { name: 'Favorites' }).boundingBox(),
@@ -130,11 +139,6 @@ test.each([360, 390, 412])(
       expect(modelsBox!.y + modelsBox!.height).toBeLessThanOrEqual(
         summaryBox!.y + 1,
       );
-      await picker.evaluate(async (panel) => {
-        await Promise.allSettled(
-          panel.getAnimations().map((animation) => animation.finished),
-        );
-      });
       const [pillBefore, footerBefore] = await Promise.all([
         effortPill.boundingBox(),
         approval.boundingBox(),
@@ -145,11 +149,18 @@ test.each([360, 390, 412])(
       expect(await effortPill.boundingBox()).toEqual(pillBefore);
       expect(await approval.boundingBox()).toEqual(footerBefore);
       // Expanding the Effort pill reveals the inline segmented choices; tapping again collapses.
+      const searchBefore = await picker.getByRole('searchbox').boundingBox();
       await effortPill.tap();
       const effort = picker.getByRole('group', { name: 'Effort' });
       await effort.waitFor();
       expect(await effortPill.getAttribute('aria-expanded')).toBe('true');
       expect(await effort.isVisible()).toBe(true);
+      expect(await picker.getByRole('searchbox').boundingBox()).toEqual(
+        searchBefore,
+      );
+      expect(
+        await picker.getByRole('checkbox', { name: 'Fast mode' }).count(),
+      ).toBe(1);
       await effortPill.tap();
       expect(await effortPill.getAttribute('aria-expanded')).toBe('false');
       expect(await picker.getByRole('searchbox').isVisible()).toBe(true);
