@@ -53,8 +53,13 @@ In the [admin journey](../../tests/project-guest-admin-live.spec.ts), add
 the second test address in **Settings → Devices** from a fresh browser.
 Reopen **People and access**. Choose the saved address and **Project admin**.
 Check the same-Station response and follow the generated link in a separate
-browser. **Review** must open the right account and request. Confirm the
-number on the host. The admitted admin can cancel a pending link and inspect
+browser. Sign in, then switch accounts in a second tab. Choose **Accept
+invitation** in the original tab. Expect a 403, unchanged membership and
+a pending invitation. Check the updated account name before accepting again.
+
+The guest must stay on the chosen address. **Review** must open the request
+for the second account. Confirm the number on the host. The admitted admin
+can cancel a pending link and inspect
 **Invitation history**, but cannot read the operator’s route list. The
 [DNS fixture](../../tests/helpers/guest-dns.cjs) and temporary certificate
 apply to the isolated Station process tree. Verify public DNS, certificate
