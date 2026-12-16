@@ -969,7 +969,8 @@ describe.skipIf(!probe.ok)(
     });
 
     test('an app in the workspace cannot be launched outside the sandbox', async (ctx) => {
-      const marker = join(outside, 'launched');
+      // The probe can write here even if the launch inherits the sandbox.
+      const marker = join(worktree, 'launched');
       const app = join(worktree, 'Probe.app');
       mkdirSync(join(app, 'Contents', 'MacOS'), { recursive: true });
       writeFileSync(
@@ -990,10 +991,13 @@ describe.skipIf(!probe.ok)(
       try {
         // Positive control: the same probe launched unconfined writes its
         // marker, so the denial below is the profile's, not a broken app.
-        const control = spawnSync('/usr/bin/open', ['-n', app], {
-          encoding: 'utf8',
-          windowsHide: true,
-        });
+        const unconfined = () =>
+          spawnSync('/usr/bin/open', ['-n', '-W', app], {
+            timeout: 15_000,
+            encoding: 'utf8',
+            windowsHide: true,
+          });
+        const control = unconfined();
         const launched = control.status === 0 && (await markerWritten());
         if (!launched) {
           process.stderr.write(
@@ -1002,10 +1006,18 @@ describe.skipIf(!probe.ok)(
           ctx.skip('the probe app does not launch unconfined on this host');
         }
         rmSync(marker, { force: true });
-        const result = await confined(worktree, `open -n "${app}"`);
+        // When LaunchServices cannot be looked up, open reports a missing
+        // executable (-10827) even for the same readable and runnable app.
+        const result = await confined(
+          worktree,
+          `test -x "${executable}" && test -r "${executable}" && echo readable && /usr/bin/open -n -W "${app}"`,
+        );
+        expect(result.stdout.trim()).toBe('readable');
         expect(result.status).not.toBe(0);
-        expect(result.stderr).toMatch(/-54/);
+        expect(result.stderr).toMatch(/(?:^|\D)-(?:54|10827)\b/);
         expect(await markerWritten()).toBe(false);
+        expect(unconfined().status).toBe(0);
+        expect(await markerWritten()).toBe(true);
       } finally {
         rmSync(marker, { force: true });
         rmSync(app, { recursive: true, force: true });
