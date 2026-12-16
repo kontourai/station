@@ -1085,6 +1085,7 @@ const STREAMING_MUTATION_PREFIXES: readonly string[] = [
   // createOrchestrationRoutes mounted at /api/orchestration — foreground chat
   // and its continuation, both of which stream model output back.
   '/api/orchestration/chat',
+  '/api/orchestration/chat/with-private-memory',
   '/api/orchestration/chat/:conversationId/continue',
 ];
 

@@ -53,6 +53,7 @@ import {
   type TaskLearningView,
   type TaskMemoryRecord,
 } from '@kontourai/station-contracts/task-memory';
+import { FileStorageConflictError } from '../../domain/project-file-transactions.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import type {
   TaskLearningDismissalRecord,
@@ -92,6 +93,7 @@ export type TaskLearningRefusal =
   /** A promotion of this version stands; it cannot be dismissed. */
   | { readonly kind: 'was-promoted' }
   | { readonly kind: 'no-store' }
+  | { readonly kind: 'store-changed' }
   /** A record not written by Task Learning already uses this version's id. */
   | { readonly kind: 'id-taken'; readonly recordId: string }
   /** The version's promotion is recorded for a store the Project no longer has. */
@@ -251,9 +253,14 @@ async function withStore<T>(
   root: KnowledgeStoreRoot,
   operation: (adapter: KnowledgeStoreAdapter) => Promise<T>,
 ) {
-  return store.withRootRevision
-    ? store.withRootRevision(root, operation)
-    : operation(await store.adapterFor(root.id));
+  if (store.withRootRevision) return store.withRootRevision(root, operation);
+  const adapter = await store.adapterFor(root.id);
+  if (root.registrationId) {
+    const current = (await store.listRoots()).find((r) => r.id === root.id);
+    if (current?.registrationId !== root.registrationId)
+      throw new FileStorageConflictError('The knowledge store changed.');
+  }
+  return operation(adapter);
 }
 
 /** The store holding this id, if any: a promotion is read back, not recorded. */
@@ -342,6 +349,7 @@ export async function readTaskLearning(
   const stores: TaskLearningStore[] = roots.map((root) => ({
     rootId: root.id,
     displayName: root.displayName,
+    ...(root.registrationId ? { registrationId: root.registrationId } : {}),
   }));
   return {
     version: TASK_LEARNING_VERSION,
@@ -415,6 +423,9 @@ export async function promoteTaskLearning(
   if (dismissed) return { kind: 'was-dismissed' };
   const roots = await projectStores(store, access);
   const root = roots.find((r) => r.id === promotion.rootId);
+  const expected = promotion.expectedRegistrationId;
+  if (expected !== undefined && root?.registrationId !== expected)
+    return { kind: 'store-changed' };
   if (!root) return { kind: 'no-store' };
   const id = taskLearningKnowledgeRecordId(incarnation, record);
   try {
@@ -465,6 +476,13 @@ export async function promoteTaskLearning(
       };
     if (state.kind !== 'pending') return { kind: 'promotion-store-gone' };
     const target = state.target;
+    // Another reviewer may have claimed this version for a different
+    // destination before the write. Never send this editor's draft there.
+    if (
+      expected !== undefined &&
+      (target.id !== root.id || target.registrationId !== expected)
+    )
+      return { kind: 'store-changed' };
     return await withStore(
       store,
       target,
@@ -508,6 +526,8 @@ export async function promoteTaskLearning(
       },
     );
   } catch (error) {
+    if (error instanceof FileStorageConflictError)
+      return { kind: 'store-changed' };
     return { kind: 'store-failed', error };
   }
 }

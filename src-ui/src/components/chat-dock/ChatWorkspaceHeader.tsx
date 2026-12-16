@@ -90,6 +90,7 @@ const glyphs: Record<string, typeof InfoGlyph> = {
   'open-side-chat': BranchGlyph,
   'tool-details': CodeGlyph,
   reasoning: BrainGlyph,
+  'private-memory': BrainGlyph,
   'close-chat': CloseGlyph,
   summary: DocumentGlyph,
   'switch-agent': AgentGlyph,

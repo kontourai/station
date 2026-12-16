@@ -1,5 +1,6 @@
 import {
   TASK_ROOM_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_RESULT_VERSION,
   TASK_ROOM_WORK_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -1234,6 +1235,73 @@ test('the public client discovers only same-Task published references and verifi
   await expect(
     fetchSharedTaskRoomResults(base, originalTask, options),
   ).rejects.toThrow('connection changed');
+});
+
+test('public decision reads and writes stay bound to the Task, selected publication and human approver', async () => {
+  sharedAuthority();
+  const { fetchSharedAnswerDecisions, acceptSharedAnswer } = await import(
+    '@kontourai/station-sdk/client'
+  );
+  const base = 'http://station.test';
+  const task = {
+    projectId: 'project',
+    taskId: 'task',
+    taskCreatedAt: incarnation,
+  };
+  const reference = {
+    ...task,
+    version: TASK_ROOM_SHARED_RESULT_VERSION,
+    conversationId: 'conversation',
+    originSessionId: 'origin',
+    sessionId: 'session',
+    turnId: 'turn',
+    sequence: 2,
+    proposalDigest: 'a'.repeat(64),
+    contentDigest: 'b'.repeat(64),
+  } as const;
+  const receipt = { reference, approverId: 'bob', acceptedAt: incarnation };
+  let current = true;
+  const options = {
+    shareId,
+    requestScope: { apiBase: base, authorityKey: 'a' },
+    isCurrent: () => current,
+  };
+  const fetcher = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch', fetcher);
+  const read = () => fetchSharedAnswerDecisions(base, task, options);
+  const accept = () => acceptSharedAnswer(base, reference, 'bob', options);
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  await expect(read()).resolves.toBeNull();
+  fetcher.mockResolvedValueOnce(response(receipt));
+  await expect(accept()).resolves.toEqual(receipt);
+  const [url, init] = fetcher.mock.calls[1];
+  expect(url).toBe(
+    `${base}/api/tasks/task/room/agent-decisions/shared?share=${shareId}`,
+  );
+  expect(init?.method).toBe('POST');
+  expect(JSON.parse(String(init?.body))).toEqual({
+    expectedActorId: 'bob',
+    reference,
+  });
+  for (const change of [
+    { approverId: 'alice' },
+    { reference: { ...reference, contentDigest: 'c'.repeat(64) } },
+    { reference: { ...reference, turnId: 'other' } },
+    { prompt: 'private' },
+  ]) {
+    fetcher.mockResolvedValueOnce(response({ ...receipt, ...change }));
+    await expect(accept()).rejects.toThrow('Unconfirmed answer decision');
+  }
+  const accepted = [
+    { ...receipt, reference: { ...reference, taskId: 'other' } },
+  ];
+  fetcher.mockResolvedValueOnce(response({ canApprove: true, accepted }));
+  await expect(read()).rejects.toThrow('Invalid shared answer decisions');
+  fetcher.mockImplementationOnce(async () => {
+    current = false;
+    return response(receipt);
+  });
+  await expect(accept()).rejects.toThrow('connection changed');
 });
 
 test('shared result uses the captured publication reference throughout a delayed read', async () => {

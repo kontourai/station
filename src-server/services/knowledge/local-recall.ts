@@ -89,7 +89,7 @@ export async function localRecall(
     const batch = await store
       .withRootRevision(root, async (adapter) => {
         signal.throwIfAborted();
-        return adapter.readRecordBatch?.(remaining, signal);
+        return adapter.readRecordBatch?.(remaining, signal, query.trim());
       })
       .catch((error: unknown) => {
         if (!folder) throw error;

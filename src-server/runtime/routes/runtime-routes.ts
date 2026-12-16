@@ -499,6 +499,8 @@ import { resolveEffectiveAppSetting } from '../../domain/settings-effective.js';
 import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapter-registry.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { createMarkdownFolderDescriptor } from '../../knowledge-store/adapters/markdown-folder.js';
+import { prepareChatMemoryCapture } from '../../knowledge-store/chat-memory-capture.js';
+import { ChatMemoryPolicy } from '../../knowledge-store/chat-memory-policy.js';
 import { isLocalKnowledgeSourceRequestCurrent } from '../../knowledge-store/knowledge-source-observation-policy.js';
 import type { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
 import {
@@ -592,6 +594,7 @@ import {
 import { createFleetInferenceRoutes } from '../../routes/inference/fleet-inference.js';
 import { createLocalV1GatewayRoutes } from '../../routes/inference/local-v1-gateway.js';
 import { createIntegrationStatusRoutes } from '../../routes/integrations/integration-status-routes.js';
+import { createChatMemoryRoutes } from '../../routes/knowledge/chat-memory-routes.js';
 import {
   createCrossProjectKnowledgeRoutes,
   createKnowledgeRoutes,
@@ -960,6 +963,7 @@ import {
 } from '../../services/integrations/integration-status-service.js';
 import { StationKitObservabilityHost } from '../../services/kits/kit-observability-host.js';
 import { StationKitObservabilityRegistry } from '../../services/kits/kit-observability-registry.js';
+import { delegatedKnowledge } from '../../services/knowledge/delegated-knowledge.js';
 import {
   KnowledgeDocumentImportError,
   KnowledgeDocumentImportService,
@@ -2156,6 +2160,7 @@ export function configureRuntimeRoutes(
     focus: focusPresence,
   });
   let projectTaskRoomRuntime: ProjectTaskRoomRuntime | undefined;
+  let reviewEnabled = () => false;
   let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
   let keepAnswersInBrief: (() => boolean) | undefined;
   let taskCaptureService: TaskBrowserCapture | undefined;
@@ -8421,6 +8426,7 @@ export function configureRuntimeRoutes(
     return new DelegationResultDelivery({
       ...deliveryPorts,
       store: eventStore.delegationResultStore(),
+      mayShareKnowledge: (...args) => childKnowledge.mayShare(...args),
       recordOutgoing: (row, delivery, recipientAnchor, markDelivered) =>
         context.orchestrationService.publishAutomaticDelegationResult(
           row,
@@ -8817,6 +8823,7 @@ export function configureRuntimeRoutes(
     !isHostedTenantExecutionRequired()
   ) {
     sharedAgentHost = createSharedTaskHost({
+      reviewEnabled: () => reviewEnabled(),
       events: context.orchestrationEventStore,
       room: projectTaskRoomRuntime,
       agents: context.agentService,
@@ -9575,7 +9582,27 @@ export function configureRuntimeRoutes(
         }
         return projectDelegationAttemptClaim(record, input.attemptId);
       },
-      withPrivateMemoryBrief: (c, send) => {
+      initializeChatMemory: (c, owner, id, mode) => {
+        const request = c.req.raw;
+        const scope = conversationReadAuthorityForContext(c);
+        if (
+          !memoryEnabled() ||
+          scope.mode !== 'personal' ||
+          owner !== scope.userId ||
+          memoryReviewerKindForRequest(request) !== 'human' ||
+          !isRuntimeRequestPrincipalCurrent(
+            request,
+            context.environmentSecurityService,
+          ) ||
+          request.signal.aborted ||
+          conversationIdForResolution(id) ||
+          context.orchestrationService.sessionRecordedOwnerId(id)
+        ) {
+          throw new Error('Cannot set private memory for this new chat.');
+        }
+        chatMemory.initialize(owner, id, mode);
+      },
+      withPrivateMemoryBrief: (c, send, turn) => {
         const provider = memoryBriefProvider;
         if (!isPersonalHost || !provider) return send();
         let authority: SessionReadAuthority;
@@ -9590,6 +9617,31 @@ export function configureRuntimeRoutes(
         return withMemoryBriefRequest(
           (session) => provider(request, session),
           send,
+          turn &&
+            prepareChatMemoryCapture(
+              {
+                enabled: memoryEnabled,
+                security: context.environmentSecurityService,
+                manager: memoryRootManager,
+                review: memoryReview,
+                chatMemory,
+                store: context.orchestrationEventStore,
+                service: context.orchestrationService,
+                ownsConversation,
+                standingHome: (owner, id) =>
+                  id.startsWith('standing-agent:') ||
+                  standingAgents
+                    .inventory(owner, false)
+                    .agents.some(
+                      (agent) =>
+                        agent.host.kind === 'local' &&
+                        agent.home.conversationId === id,
+                    ),
+              },
+              request,
+              authority,
+              turn,
+            ),
         );
       },
       executeForegroundMessage: stationServerEntry((input) =>
@@ -9744,6 +9796,21 @@ export function configureRuntimeRoutes(
           requestType,
           false,
         ),
+      mayReadDelegatedResult: (c, snapshot) => {
+        const authority = stationControlRequestAuthority(c.req.raw);
+        if (!authority || authority.kind === 'server') return true;
+        const current = resolveStationControlCallerForRequest(
+          c.req.raw,
+          resolveStationControlCallerRecord,
+        );
+        return (
+          authority.kind === 'caller' &&
+          !!current &&
+          current.sessionId === authority.caller.sessionId &&
+          current.principal?.id === authority.caller.principal?.id &&
+          childKnowledge.mayReadResult(current.sessionId, snapshot)
+        );
+      },
       observeDelegatedTask: stationServerEntry(async (input) => {
         const snapshot = await observeDelegatedTask(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -10232,6 +10299,20 @@ export function configureRuntimeRoutes(
     }
     await next();
   });
+  const memorySessionProject = (owner: string, sessionId: string) => {
+    const record = resolveStationControlCallerRecord(sessionId);
+    const projectId = record?.localProjectId;
+    const projectSlug = record?.projectSlug;
+    if (
+      projectId &&
+      projectSlug &&
+      record?.principal?.id === owner &&
+      record.projectIdSource === 'session-record' &&
+      currentLocalProjectId(projectSlug) === projectId &&
+      principalMayInProject(owner, projectId, 'view')
+    )
+      return { projectId, projectSlug };
+  };
   const warnedMemoryPitfalls = new Map<string, Set<string>>();
   // Assigned where the private memory objects exist, later in this function.
   let memoryBriefProvider:
@@ -10249,19 +10330,11 @@ export function configureRuntimeRoutes(
         if (!memoryEnabled()) return false;
         const owner =
           context.orchestrationService.sessionRecordedOwnerId(sessionId);
-        const project =
-          context.orchestrationEventStore?.readConversationProjectSlug(
-            sessionId,
-          );
-        if (
-          !owner ||
-          !project ||
-          context.orchestrationService.sessionDispatchFacts(sessionId)
-            .delegatedChild
-        )
+        const project = owner && memorySessionProject(owner, sessionId);
+        if (!owner || !project || childKnowledge.isChild(sessionId))
           return false;
         const access = privateMemoryAccess(memoryAccessDeps, request, owner);
-        if (!access) return false;
+        if (!access || !chatMemory.allowsRead(owner, sessionId)) return false;
         const matches = await access.read((scope, root, assertCurrent) =>
           memoryReview.matchingPitfallIds(
             scope,
@@ -10273,14 +10346,13 @@ export function configureRuntimeRoutes(
         );
         if (
           !matches?.length ||
+          !chatMemory.allowsRead(owner, sessionId) ||
           !access.isCurrent() ||
           context.orchestrationService.sessionRecordedOwnerId(sessionId) !==
             owner ||
-          context.orchestrationEventStore?.readConversationProjectSlug(
-            sessionId,
-          ) !== project ||
-          context.orchestrationService.sessionDispatchFacts(sessionId)
-            .delegatedChild
+          memorySessionProject(owner, sessionId)?.projectId !==
+            project.projectId ||
+          childKnowledge.isChild(sessionId)
         )
           return false;
         let warned = warnedMemoryPitfalls.get(sessionId);
@@ -13047,7 +13119,7 @@ export function configureRuntimeRoutes(
       })
     : undefined;
   /** A chat's id and every Session of it. */
-  const settleLineage = (conversationId: string) => [
+  const conversationLineageIds = (conversationId: string) => [
     ...new Set([
       conversationId,
       ...(
@@ -13056,6 +13128,14 @@ export function configureRuntimeRoutes(
       ).map((linked) => linked.sessionId),
     ]),
   ];
+  const ownsConversation = (person: string, id: string) => {
+    const owners = conversationLineageIds(id)
+      .map((session) =>
+        context.orchestrationService.sessionRecordedOwnerId(session),
+      )
+      .filter((owner): owner is string => owner !== undefined);
+    return owners.length > 0 && owners.every((owner) => owner === person);
+  };
   /** The chat's linked pull requests now, by the poller's key. */
   const settleLinks = (conversationId: string) => {
     // A list that cannot be read is not an empty one.
@@ -13083,20 +13163,13 @@ export function configureRuntimeRoutes(
     // that names an owner names the operator, and at least one does. A chat
     // another member started is never settled here, though the operator
     // can read it.
-    ownedByOperator: (conversationId) => {
-      const owners = settleLineage(conversationId)
-        .map((id) => context.orchestrationService.sessionRecordedOwnerId(id))
-        .filter((owner): owner is string => owner !== undefined);
-      return (
-        owners.length > 0 &&
-        owners.every((owner) => owner === LOCAL_OPERATOR_PRINCIPAL_ID)
-      );
-    },
+    ownedByOperator: (conversationId) =>
+      ownsConversation(LOCAL_OPERATOR_PRINCIPAL_ID, conversationId),
     busy: (conversationId) => {
       const events = context.orchestrationEventStore;
       // State that cannot be read is not "nothing going on".
       if (!events || !settleSessionReaders) return true;
-      const lineage = settleLineage(conversationId);
+      const lineage = conversationLineageIds(conversationId);
       return (
         // A turn running, or a message queued for the chat.
         lineage.some((id) => context.orchestrationService.hasActiveTurn(id)) ||
@@ -13949,13 +14022,10 @@ export function configureRuntimeRoutes(
       description:
         'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
     });
+    reviewEnabled = () =>
+      taskReviewPreview.select({ enabled: () => true, disabled: () => false });
     const assertTaskCodeReviewEnabled = () => {
-      if (
-        !taskReviewPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        })
-      )
+      if (!reviewEnabled())
         throw new TaskCodeReviewError(
           'feature_preview_disabled',
           'Enable Task review in Settings → Advanced → Feature previews.',
@@ -14381,15 +14451,64 @@ export function configureRuntimeRoutes(
       enabled: () => true,
       disabled: () => false,
     }) === true;
+  // A room execution can share a person’s principal without sharing their
+  // audience. Its durable binding also applies after an engine change.
+  const boundRoomProject = (id: string) =>
+    context.orchestrationEventStore?.readProjectTaskRoomExecutionBinding(id)
+      ?.projectId ?? roomStore.store.projectForSession(id);
+  const sharedKnowledgeScope = (session: string) => {
+    const conversation = conversationIdForResolution(session) ?? session;
+    const room =
+      boundRoomProject(session) ??
+      (conversation !== session ? boundRoomProject(conversation) : undefined);
+    const channel = standingAgents.channelKnowledgeScope(conversation);
+    if (!room) return channel;
+    return { projectId: channel && channel.projectId !== room ? null : room };
+  };
+  const chatMemory = new ChatMemoryPolicy(
+    context.configLoader.getProjectHomeDir(),
+    (id) => conversationIdForResolution(id) ?? id,
+    (id) => !sharedKnowledgeScope(id),
+  );
+  context.app.route(
+    '/api/knowledge',
+    createChatMemoryRoutes({
+      enabled: memoryEnabled,
+      policy: chatMemory,
+      owner: (request, id) => {
+        const scope = knowledgeReadAuthorities.get(request);
+        if (
+          scope?.mode !== 'personal' ||
+          !scope.userId ||
+          memoryReviewerKindForRequest(request) !== 'human' ||
+          !isRuntimeRequestPrincipalCurrent(
+            request,
+            context.environmentSecurityService,
+          )
+        )
+          return;
+        if (id === undefined) return scope.userId;
+        if (sharedKnowledgeScope(id)) return;
+        return ownsConversation(
+          scope.userId,
+          conversationIdForResolution(id) ?? id,
+        )
+          ? scope.userId
+          : undefined;
+      },
+    }),
+  );
   const memoryRootManager = new MemoryRootManager(
     context.knowledgeStoreProvider,
     context.storageAdapter,
     context.configLoader.getProjectHomeDir(),
     memoryEnabled,
+    chatMemory,
   );
   const memoryReview = new MemoryReviewService({
     manager: memoryRootManager,
     home: context.configLoader.getProjectHomeDir(),
+    projectIdForSlug: currentLocalProjectId,
     workspaceForProject: (slug) => {
       try {
         const cwd = context.storageAdapter.getProject(slug).workingDirectory;
@@ -14412,9 +14531,25 @@ export function configureRuntimeRoutes(
     guardReadResponse: (request, roots, response) =>
       guardKnowledgeReadResponse(request, roots, response),
   };
+  const childKnowledge = delegatedKnowledge({
+    delegated: (id) =>
+      context.orchestrationService.sessionDispatchFacts(id).delegatedChild,
+    conversationOf: (id) => conversationIdForResolution(id) ?? id,
+    currentProjectId: currentLocalProjectId,
+    record: resolveStationControlCallerRecord,
+    mayView: (user, project) => principalMayInProject(user, project, 'view'),
+    roots: () => context.storageAdapter.listKnowledgeStoreRoots(),
+    s3Sources: (project) =>
+      projectS3SourcesEnabled() ? projectS3Sources.list(project) : [],
+    store: () => context.orchestrationEventStore?.delegationResultStore(),
+    enabled: scopedRecallEnabled,
+  });
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
     review: memoryReview,
+    sessionProject: memorySessionProject,
+    sessionAllowsRead: (owner, id) =>
+      !childKnowledge.isChild(id) && chatMemory.allowsRead(owner, id),
   });
   const memoryRootPreviewGuard = async (
     c: import('hono').Context,
@@ -14479,13 +14614,43 @@ export function configureRuntimeRoutes(
     }
     return roots;
   };
+  // Resolve once per tool request, including multi-root search. A channel
+  // can be bound while reading, so check the audience again at delivery.
+  const requestScopes = new WeakMap<
+    Request,
+    { delegated: boolean; shared?: { projectId: string | null } }
+  >();
+  const toolScope = (request: Request, id: string) => {
+    const known = requestScopes.get(request);
+    if (known) return known;
+    const scope = {
+      delegated: childKnowledge.isChild(id),
+      shared: sharedKnowledgeScope(id),
+    };
+    requestScopes.set(request, scope);
+    return scope;
+  };
   // A verified Project takes precedence over the owner's broader access.
   // A reused slug must never carry an old Session into another Project.
-  const inRecallScope = (request: Request, projectId?: string) => {
+  const inRecallScope = (
+    request: Request,
+    projectId?: string,
+    registration?: { registrationId?: string },
+  ) => {
     const authority = stationControlRequestAuthority(request);
-    if (!authority || authority.kind === 'server' || !scopedRecallEnabled())
-      return true;
-    if (authority.kind !== 'caller') return false;
+    if (!authority || authority.kind === 'server') return true;
+    const scoped = scopedRecallEnabled();
+    if (authority.kind !== 'caller') return !scoped;
+    const { delegated, shared } = toolScope(
+      request,
+      authority.caller.sessionId,
+    );
+    if (shared && shared.projectId !== projectId) return false;
+    if (!scoped) {
+      if (delegated) return false;
+      if (!shared) return true;
+    }
+    if (delegated && registration && !registration.registrationId) return false;
     const caller = resolveStationControlCallerForRequest(
       request,
       resolveStationControlCallerRecord,
@@ -14501,10 +14666,12 @@ export function configureRuntimeRoutes(
     if (projectId !== undefined)
       return (
         !!projectId &&
+        !!caller.projectSlug &&
         caller.projectIdSource === 'session-record' &&
-        caller.localProjectId === projectId
+        caller.localProjectId === projectId &&
+        currentLocalProjectId(caller.projectSlug) === projectId
       );
-    return !caller.localProjectId && !caller.projectSlug;
+    return !delegated && !caller.localProjectId && !caller.projectSlug;
   };
   const mayUseKnowledgeRoot = async (
     request: Request,
@@ -14519,6 +14686,7 @@ export function configureRuntimeRoutes(
       !inRecallScope(
         request,
         root.scope.kind === 'project' ? (root.projectId ?? '') : undefined,
+        root,
       )
     )
       return false;
@@ -14538,6 +14706,16 @@ export function configureRuntimeRoutes(
       return false;
     }
     if (classifyKnowledgeRoot(root) === 'author-private') {
+      const caller = stationControlRequestAuthority(request);
+      if (
+        caller?.kind === 'caller' &&
+        (!caller.caller.principal ||
+          !chatMemory.allowsRead(
+            caller.caller.principal.id,
+            caller.caller.sessionId,
+          ))
+      )
+        return false;
       const authority = knowledgeReadAuthorities.get(request);
       const ownerId = root.readPolicy?.ownerId;
       if (
@@ -14587,6 +14765,7 @@ export function configureRuntimeRoutes(
   ) =>
     guardProjectResponse(response, async () => {
       const currentRoots = await context.knowledgeStoreProvider.listRoots();
+      requestScopes.delete(request);
       for (const expected of roots) {
         const current = currentRoots.find((root) => root.id === expected.id);
         if (
@@ -14597,7 +14776,20 @@ export function configureRuntimeRoutes(
         )
           return false;
       }
-      return true;
+      const authority = stationControlRequestAuthority(request);
+      if (authority?.kind !== 'caller' || !roots.length) return true;
+      try {
+        return (
+          !!authority.caller.principal &&
+          childKnowledge.remember(
+            authority.caller.sessionId,
+            authority.caller.principal.id,
+            roots,
+          )
+        );
+      } catch {
+        return false;
+      }
     });
   context.app.route(
     '/api/knowledge',
@@ -14870,10 +15062,24 @@ export function configureRuntimeRoutes(
               .listProjects()
               .find((candidate) => candidate.id === projectId);
             if (!project) return false;
+            requestScopes.delete(request);
             const authority = await s3Admission(request, project.slug, false);
             authority.assertCurrent();
-            return sources.every((source) =>
-              isDeepStrictEqual(projectS3Sources.get(source.id), source),
+            if (
+              !sources.every((source) =>
+                isDeepStrictEqual(projectS3Sources.get(source.id), source),
+              )
+            )
+              return false;
+            const caller = stationControlRequestAuthority(request);
+            return (
+              caller?.kind !== 'caller' ||
+              (!!caller.caller.principal &&
+                childKnowledge.remember(
+                  caller.caller.sessionId,
+                  caller.caller.principal.id,
+                  sources,
+                ))
             );
           } catch {
             return false;

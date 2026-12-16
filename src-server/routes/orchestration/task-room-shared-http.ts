@@ -1,8 +1,11 @@
 import {
   isSharedAgentRequest,
+  isSharedResultRef,
   isSharedWithdrawalCommand,
+  type SharedResultRef,
 } from '@kontourai/station-contracts/task-room-work';
 import { type Context, Hono } from 'hono';
+import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import type { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 
@@ -19,6 +22,13 @@ async function command(request: Request) {
   if (value.status !== 'ok') return;
   return JSON.parse(value.body) as unknown;
 }
+
+const acceptance = z
+  .object({
+    expectedActorId: z.string().min(1).max(256),
+    reference: z.custom<SharedResultRef>(isSharedResultRef),
+  })
+  .strict();
 
 export function sharedTaskHttp(host: () => Host | undefined) {
   const app = new Hono();
@@ -88,6 +98,19 @@ export function sharedTaskHttp(host: () => Host | undefined) {
       const value = await command(c.req.raw);
       if (isSharedWithdrawalCommand(value))
         return reader.withdraw(c.req.param('operationId'), value);
+    }),
+  );
+  app.get('/:taskId/room/agent-decisions/shared', (c) =>
+    handle(c, (reader) => reader.decisions()),
+  );
+  app.post('/:taskId/room/agent-decisions/shared', (c) =>
+    handle(c, async (reader) => {
+      const parsed = acceptance.safeParse(await command(c.req.raw));
+      if (parsed.success)
+        return reader.acceptAnswer(
+          parsed.data.expectedActorId,
+          parsed.data.reference,
+        );
     }),
   );
   app.get('/:taskId/room/agent-results/shared', (c) =>

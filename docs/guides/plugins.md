@@ -630,9 +630,10 @@ When `registryUrl` is unset,
 Station serves a bundled manifest at `examples/registry/default.json`, so a
 checkout or distribution carrying that catalog can browse its local examples
 without a separate registry account. In **Apps → Discover**, select **Show
-examples** or choose **Station** under **From** to see the templates. On a
-phone, open **More filters** first. A source containing only examples shows
-them immediately. Installed plugins stay in **Library**. These templates
+examples** or choose **Station** under **Sources** to see the templates. On a
+phone, open **More filters**, choose a source or include examples, then tap
+**Show apps**. The button shows how many apps match. A source containing only
+examples shows them immediately. Installed plugins stay in **Library**. These templates
 do not include configured external services. Building a source plugin may still prepare npm dependencies
 and need registry access; a local catalog does not promise a network-free build.
 
@@ -729,15 +730,14 @@ Managing connected sources requires the Station operator and an
 `access:manage` credential. Standard paired clients can browse ordinary
 catalog items without gaining host source-management authority.
 
-The **Add source** flow on Discover connects additional sources without
+Under **Sources** on Discover, **Add** connects additional sources without
 changing `registryUrl`. A source is a location, with an optional ref for a
 GitHub repository. Station detects what it provides from its content:
 `SKILL.md` packages, a Station manifest's plugins and agents, and a Claude Code
 marketplace index or MCP definitions, which are recognized but not yet
 installable ([decision](../decisions/registry-sources-detected-by-structure.md)). Each
-source under **Manage sources** (opened from Discover's source picker, so the
-catalog comes first; Discover's list holds every source, including one that
-supplies only skills or agents) shows its trust tier
+source under **Manage** (including sources that supply only skills or agents)
+shows its trust tier
 (Station, Default, Plugin, or Unverified for one a person added), what it was
 detected to provide with counts (a default catalog shows its last count, or
 that it has not been scanned yet), and when it was last read and last changed
