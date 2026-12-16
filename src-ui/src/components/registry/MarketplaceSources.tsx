@@ -131,11 +131,12 @@ type SourcePickerProps = {
 
 function SourcePicker({
   label,
+  pathsInOptions,
   sources,
   labels,
   selected,
   onSelect,
-}: SourcePickerProps & { label: string }) {
+}: SourcePickerProps & { label: string; pathsInOptions: boolean }) {
   return (
     <label>
       <span>{label}</span>
@@ -155,9 +156,18 @@ function SourcePicker({
       >
         <option value="all">All sources</option>
         {sources.map((source) => {
-          const hint = locationHint(source);
+          const showHint = pathsInOptions || source.adapter === 'github';
+          const hint = showHint ? locationHint(source) : undefined;
           return (
-            <option key={source.id} value={source.id}>
+            <option
+              key={source.id}
+              value={source.id}
+              title={
+                !showHint && source.location
+                  ? redactHome(source.location)
+                  : undefined
+              }
+            >
               {labels.get(source.id) ?? source.displayName}
               {hint ? ` — ${hint}` : ''}
               {!source.enabled ? ' (disabled)' : ''}
@@ -232,6 +242,7 @@ export function MarketplaceSources({
   kinds,
   manage = 'inline',
   label = 'Source',
+  pathsInOptions = true,
   manageAll = false,
 }: {
   selected: string;
@@ -244,6 +255,8 @@ export function MarketplaceSources({
   /** The sidebar lists sources directly and opens management in a dialog. */
   manage?: 'inline' | 'dialog' | 'sidebar';
   label?: string;
+  /** Set false to move local paths to tooltips and keep repository addresses visible. */
+  pathsInOptions?: boolean;
   /**
    * Manage sources lists every configured source, whatever it supplies, while
    * the picker still offers only `kinds`. Each card says what its source
@@ -291,7 +304,11 @@ export function MarketplaceSources({
         {sidebar ? (
           <h2>{label}</h2>
         ) : (
-          <SourcePicker label={label} {...picker} />
+          <SourcePicker
+            label={label}
+            pathsInOptions={pathsInOptions}
+            {...picker}
+          />
         )}
         <Button
           variant={sidebar ? 'ghost' : 'secondary'}
