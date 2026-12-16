@@ -160,7 +160,11 @@ export function projectOutboundQueueEntries(
         agentSlug: first.agentSlug,
         agentName: '',
         title: 'New chat',
-        conversationId: first.conversationId,
+        // A restricted first send names its future conversation with the draft
+        // ID. A failed or unanswered request is not proof that it exists.
+        ...(first.initialChatMemoryMode && first.status !== 'accepted'
+          ? { initialChatMemoryMode: first.initialChatMemoryMode }
+          : { conversationId: first.conversationId }),
         stationBinding: first.station?.binding,
         executionAgentId: first.executionAgentId,
         executionOnCurrentStation: first.executionOnCurrentStation,

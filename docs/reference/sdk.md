@@ -1922,6 +1922,22 @@ first: `unsupported` means the host predates the routes or never serves them
 there is no memory, or you may not read it), `invalid` or `unavailable`. A decision
 request carries no reviewer: the host decides who is reviewing from the request.
 
+Use `propose({requestKey, draft: {topic, value}})` for an owner-written
+memory or `draft: {replaces, value}` to correct a current reviewed claim.
+Both return the proposal ID in `id` and require a separate review decision.
+Call `chatModes()` when opening a new chat’s memory picker. An incomplete
+response refuses the choice. Pass `initialChatMemoryMode` on the first
+`sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
+`read-only` and `temporary`. Omit the field for Normal. Preserve the key and
+mode when retrying a confirmed undelivered message.
+When `sendExecutionMessage` returns `privateMemory: 'pending-review'`,
+refresh the owner's queue and offer **Review**. This receipt only confirms
+a pending proposal. Replayed sends omit it.
+For a recorded chat, `chatMode(conversationId)` and
+`setChatMode(conversationId, mode)` return the server-confirmed `{mode}`.
+See [private memory](api.md#private-memory-preview) for availability and
+the first-message route.
+
 ### Project memory client
 
 `listProjectMemory`, `getProjectMemoryNote`, `createProjectMemoryNote`,
@@ -5669,7 +5685,10 @@ Exported from the SDK root and query barrel; see
   `taskLearningQueryKey(taskId)`). `promoteTaskLearning` and
   `usePromoteTaskLearningMutation` promote one candidate version, as edited,
   into a Project store and resolve `status: "promoted"` or
-  `"already-promoted"`; `dismissTaskLearning` and
+  `"already-promoted"`. Pass the selected store’s `registrationId` as
+  `expectedRegistrationId` when present. On `task_learning_store_changed`,
+  refresh the destinations and ask the person to choose again.
+  `dismissTaskLearning` and
   `useDismissTaskLearningMutation` dismiss one. Types: `TaskLearningView`,
   `TaskLearningCandidate`, `TaskLearningReview`, `TaskLearningStore`,
   `TaskLearningPromotion`, `TaskLearningDismissal`,

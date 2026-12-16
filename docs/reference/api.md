@@ -961,6 +961,32 @@ a conflicting key returns 409 with `REQUEST_KEY_CONFLICT`. `GET
 /api/knowledge/memory/proposals` is the explicit owner-authorized proposal
 query. Pending proposals do not appear in ordinary record lists or search.
 
+The operator can also post `{requestKey, draft: {topic, value}}` to
+`/api/knowledge/memory/proposals` or use `{replaces, value}` in the draft
+to correct a reviewed claim by ID. The key is 1–128 characters, topic 1–80
+and value 1–2,000. A new topic can create the private root. Success returns
+201 with `data.id`. A conflicting key, duplicate topic, stale target or
+competing correction returns 409. Approval requires a separate decision.
+
+For chat preferences, `GET /api/knowledge/memory/chat-modes` returns
+`data.modes` on supported personal hosts. With the preview on, the owner
+can read or update `/api/knowledge/memory/chats/:conversationId` with
+`GET` or `PUT`. Send `{mode}` and read `data.mode`. The values are
+`normal`, `read-only` and `temporary`. A missing route or disabled preview
+returns 404. Access to another person's chat is refused.
+
+To start a restricted chat, post the foreground message with
+`initialChatMemoryMode` set to `read-only` or `temporary` to
+`/api/orchestration/chat/with-private-memory`. Only a new, person-authored
+chat on this Station can use this path. If the request fails, never retry
+on the ordinary chat endpoint. Preserve the message key and the selection.
+
+A fresh foreground Normal chat turn can return
+`data.privateMemory: "pending-review"` after the provider accepts the message
+and Station verifies the pending proposal in the owner's queue. Only the
+host operator's explicit `Remember: topic = value` request in a direct chat
+qualifies. A replay omits the field. Review is still required.
+
 `GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
 returns the target's `{ kind, id, title }` without changing it. It does not
 calculate a cascade or expose erasure.
@@ -977,7 +1003,7 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
 - `POST /api/knowledge/memory/queue/:itemId/open` marks that the reviewer opened
   the item; its review time starts here.
 - `POST /api/knowledge/memory/queue/:itemId/decision` takes
-  `{ outcome: accept|correct|reject|hold, correctedValue?, rationale?, requestKey? }`
+  `{ outcome: accept|correct|reject|hold, correctedValue?, rationale?, requestKey?, fileAnchors? }`
   (16 KiB). The body is strict: a reviewer or `reviewerKind` field is a 400. The
   host records a Survey `ReviewDecision` with the reviewer it attested from the
   request, and returns `{ itemId, outcome, reviewerKind, promoted, reviewSeconds }`.
@@ -985,12 +1011,18 @@ delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
   show; a decision by anyone else is kept as a note. Every field comes from the
   record that was kept, so a retry with the same `requestKey` returns the first
   decision whatever the retry asked for. `hold` leaves the item in the queue.
+  On confirmation or correction the owner can supply `fileAnchors` with a
+  `projectSlug` and one to four workspace-relative `paths`. Station records
+  the Project ID it can verify for that decision.
 - `GET /api/knowledge/memory/recall?q=&limit=` returns `{ entries, withheld, notes }`.
   Entries carry the Kit's display `text`, `review.label`
   (`confirmed`, `corrected`, `in-review`, `unreviewed`), `review.routing` (`not-evaluated`, `uncontested` or `routed`), the source
-  excerpt, and `replaces`, `replacedBy` and `conflictsWith`.
+  excerpt, and `replaces`, `replacedBy` and `conflictsWith`. A current reviewed
+  claim eligible for an owner correction has `canCorrect: true`.
 - `GET /api/knowledge/memory/brief[?includeUnreviewed=1]` returns the
-  brief new chats get (`text` is `null` when nothing qualifies; at most 6,144 bytes).
+  owner's brief for inspection (`text` is `null` when nothing qualifies,
+  at most 6,144 bytes). An automatic first turn uses confirmed entries only.
+  It also filters Project memories to the Session’s verified Project ID.
 - `GET /api/knowledge/memory/measurement` returns `station.memory-measurement/1`:
   figures for the whole root, `runs` with one entry per distillation run,
   and `lineages` with one row per change, each naming its run.
@@ -1559,8 +1591,13 @@ routes, so an agent's request is refused (`403`,
   `provenance.agent` of `station-task-learning`, which is reserved.
 
 A destination must match both the Project slug and its durable ID. Reattach
-an unbound legacy store before promoting into it. Station checks the selected
-registration again before writing on file-backed hosts.
+an unbound legacy store before promoting into it. If the selected store
+includes `registrationId`, send it as `expectedRegistrationId` with the
+promotion. A disconnected or replaced registration or a pending write to a
+different store returns `409 task_learning_store_changed`. Refresh the list
+and confirm the destination again. Older clients can omit this field and
+retain the original pending write behavior. File-backed hosts hold the
+registration through the write.
 
 Promotion does not rebuild the embedding index. Run
 `POST /api/knowledge/index/rebuild` to include the record in semantic search.

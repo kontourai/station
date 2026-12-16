@@ -190,6 +190,7 @@ describe('Project worktrees through the chat route', () => {
           throw new Error('Unexpected Station read: ' + String(input));
       }
     });
+    const initializeChatMemory = vi.fn();
     const app = new Hono();
     app.use('*', async (context, next) => {
       setRuntimeAuthenticatedRequestPrincipal(context.req.raw, {
@@ -207,6 +208,7 @@ describe('Project worktrees through the chat route', () => {
         logger,
         getUserId: () => owner,
         isRequestPrincipalCurrent: () => true,
+        initializeChatMemory,
         startWorkspaceChoice: {
           select: ({ enabled, disabled }) =>
             preview.enabled ? enabled() : disabled(),
@@ -286,36 +288,53 @@ describe('Project worktrees through the chat route', () => {
       conversationId: string,
       clientTurnId: string,
       startWorkspaceMode?: WorkspaceIsolationMode,
+      initialChatMemoryMode?: 'temporary' | 'read-only',
     ) =>
-      app.request('/api/orchestration/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          [CLIENT_ORIGIN_HEADER]: serializeClientReportedOrigin({
-            version: 1,
-            surface: 'web',
-            build: null,
-          })!,
-        },
-        body: JSON.stringify({
-          message: 'Read the project.',
-          conversationId,
-          clientTurnId,
-          startWorkspaceMode,
-          target: {
-            environment: { kind: 'current' },
-            agent,
-            workspace: { kind: 'project', projectSlug: 'example' },
+      app.request(
+        initialChatMemoryMode
+          ? '/api/orchestration/chat/with-private-memory'
+          : '/api/orchestration/chat',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            [CLIENT_ORIGIN_HEADER]: serializeClientReportedOrigin({
+              version: 1,
+              surface: 'web',
+              build: null,
+            })!,
           },
-        }),
-      });
+          body: JSON.stringify({
+            message: 'Read the project.',
+            conversationId,
+            clientTurnId,
+            startWorkspaceMode,
+            initialChatMemoryMode,
+            target: {
+              environment: { kind: 'current' },
+              agent,
+              workspace: { kind: 'project', projectSlug: 'example' },
+            },
+          }),
+        },
+      );
     const command = (body: { type: 'stopSession'; threadId: string }) =>
       app.request('/api/orchestration/commands', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-    return { runtime, service, adapter, store, send, command, settlement, app };
+    return {
+      runtime,
+      service,
+      adapter,
+      store,
+      send,
+      command,
+      settlement,
+      app,
+      initializeChatMemory,
+    };
   }
 
   async function sendAndFinish(
@@ -455,6 +474,35 @@ describe('Project worktrees through the chat route', () => {
     expect(started.status, await started.clone().text()).toBe(200);
     expect(station.adapter.starts).toHaveLength(1);
     expect(station.adapter.starts[0]?.cwd).toBe(project.repo);
+  });
+
+  test('a Temporary Project chat honors the workspace preview and starts in its chosen worktree', async () => {
+    const project = projectFixture();
+    const preview = { enabled: false };
+    const station = chatStation(project, 0, preview, 'shared');
+    const start = () =>
+      station.send('temporary-chat', 'start', 'worktree', 'temporary');
+    const refused = await start();
+    expect(refused.status, await refused.clone().text()).toBe(404);
+    expect(station.initializeChatMemory).not.toHaveBeenCalled();
+    expect(station.adapter.starts).toHaveLength(0);
+
+    preview.enabled = true;
+    const started = await start();
+    expect(started.status, await started.clone().text()).toBe(200);
+    expect(station.initializeChatMemory).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      owner,
+      'temporary-chat',
+      'temporary',
+    );
+    expect(station.adapter.starts).toHaveLength(1);
+    const cwd = station.adapter.starts[0]?.cwd;
+    if (!cwd) throw new Error('Missing worktree folder');
+    expect(cwd).not.toBe(project.repo);
+    expect(git(cwd, 'rev-parse', 'HEAD')).toBe(
+      git(project.repo, 'rev-parse', 'HEAD'),
+    );
   });
 
   test('provisions an explicit worktree on a shared-default Project', async () => {

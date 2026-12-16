@@ -144,8 +144,10 @@ platform qualification.
 
 ### Station-engine chat topology
 
-The supported foreground chat entry point is `POST /api/orchestration/chat`.
-It returns a JSON `ForegroundMessageReceipt`; accepted dispatch is distinct
+Foreground chat uses `POST /api/orchestration/chat`. A first send with a
+[private memory restriction](reference/api.md#private-memory-preview) uses
+`POST /api/orchestration/chat/with-private-memory` on the same dispatcher.
+Both return a JSON `ForegroundMessageReceipt`. Accepted dispatch is distinct
 from the later turn outcome. `GET /api/orchestration/events` independently
 carries authorized replay/snapshot and live canonical events.
 

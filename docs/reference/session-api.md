@@ -31,6 +31,16 @@ Environment, workspace and current Agent/engine binding. Supported per-turn mode
 overrides remain explicit choices. Two separate read paths show
 what happened: a point-in-time JSON replay and a live SSE feed.
 
+With [Private memory](api.md#private-memory-preview) enabled on a personal
+host, query `GET /api/knowledge/memory/chat-modes` when the picker opens.
+A new chat with a restriction uses `POST /api/orchestration/chat/with-private-memory`.
+Send the same foreground body with `initialChatMemoryMode` set to `read-only`
+or `temporary`. This route requires a person typing on a recognized Station
+client. An older host can refuse the request. Keep the mode and client turn
+ID together through delivery lookup and manual retry. Never retry by dropping
+the restriction. For a recorded conversation, read or update its preference
+with `GET` or `PUT /api/knowledge/memory/chats/:conversationId`.
+
 For a new Session that announces `session.started` before its adapter start
 returns, an accepted start awaits that event’s durable commit. Built-in adapter
 queues report the announcement synchronously at enqueue, so an earlier event

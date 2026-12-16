@@ -321,6 +321,7 @@ test('the composed HTTP and MCP registries admit no turn-input schema without a 
     input: 'registry input',
     message: 'registry input',
     prompt: 'registry input',
+    initialChatMemoryMode: 'temporary',
     content: 'registry input',
     text: 'registry input',
     target: { environment: { kind: 'current' }, agent: 'station' },

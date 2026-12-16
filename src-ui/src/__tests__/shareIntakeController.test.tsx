@@ -2,7 +2,7 @@
 /**
  * The share receiver's web half: listen for the plugin's nudge, then take
  * what is pending (the agent-activity launch-route pattern), gated on
- * `share-intake`. The native layer is a fake adapter.
+ * `image-share-intake`. The native layer is a fake adapter.
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -14,6 +14,7 @@ import type {
 
 const native = vi.hoisted(() => ({
   adapter: null as unknown,
+  useShareToConversation: vi.fn(() => vi.fn()),
   /** Each rendered picker's own onClose, newest last. */
   closers: [] as Array<() => void>,
 }));
@@ -30,7 +31,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost:3242' }),
 }));
 vi.mock('../hooks/useShareToConversation', () => ({
-  useShareToConversation: () => vi.fn(),
+  useShareToConversation: native.useShareToConversation,
 }));
 vi.mock('../components/chat/ShareTargetPickerModal', () => ({
   ShareTargetPickerModal: ({
@@ -49,10 +50,8 @@ vi.mock('../components/chat/ShareTargetPickerModal', () => ({
   },
 }));
 
-import {
-  ShareIntakeController,
-  subscribeToSharedImageIntake,
-} from '../components/chat/ShareIntakeController';
+import { subscribeToSharedImageIntake } from '../components/chat/SharedImageReceiver';
+import { ShareIntakeController } from '../components/chat/ShareIntakeController';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
 const SHARED: NativeImageList = {
@@ -207,15 +206,22 @@ describe('ShareIntakeController', () => {
     ).toBe('one.png,two.png');
   });
 
-  test('renders nothing and takes nothing where image-share-intake is disabled', async () => {
-    const host = fakeAdapter('disabled', [{ status: 'ok', value: SHARED }]);
-    native.adapter = host.adapter;
-    host.markReady();
-    render(<ShareIntakeController />);
-    await settle();
-    expect(host.adapter.takeSharedImages).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
+  test.each(['disabled', 'unsupported'] as const)(
+    'skips conversation setup when native image intake is %s',
+    async (state) => {
+      const host = fakeAdapter(state, [{ status: 'ok', value: SHARED }]);
+      const capability = vi.spyOn(host.adapter, 'capability');
+      native.adapter = host.adapter;
+      native.useShareToConversation.mockClear();
+      host.markReady();
+      render(<ShareIntakeController />);
+      await settle();
+      expect(capability).toHaveBeenCalledWith('image-share-intake');
+      expect(native.useShareToConversation).not.toHaveBeenCalled();
+      expect(host.events).toEqual([]);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    },
+  );
 
   test('a share that arrives while the picker is busy waits for it, then opens', async () => {
     const SECOND: NativeImageList = {
