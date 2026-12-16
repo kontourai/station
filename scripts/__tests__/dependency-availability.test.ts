@@ -70,6 +70,119 @@ for (const [name, fromCaller] of [
   }
 }
 
+const fromHono = createRequire(require.resolve('@voltagent/server-hono'));
+const fromCli = createRequire(require.resolve('@voltagent/cli'));
+const fromEvals = createRequire(fromCli.resolve('@voltagent/evals'));
+const fromScorers = createRequire(fromEvals.resolve('@voltagent/scorers'));
+
+for (const [name, fromCore] of voltAgentCallers) {
+  test(`${name} GitLab SDKs parse structured responses with the installed schemas`, () => {
+    const fromProvider = createRequire(
+      fromCore.resolve('@gitlab/gitlab-ai-provider'),
+    );
+    const { z }: typeof import('zod') = fromProvider('zod');
+    const schema = z.object({ items: z.array(z.string()).max(2) });
+    const { betaZodOutputFormat } = fromProvider(
+      '@anthropic-ai/sdk/helpers/beta/zod',
+    );
+    const { zodResponseFormat } = fromProvider('openai/helpers/zod');
+    for (const parse of [
+      betaZodOutputFormat(schema).parse,
+      zodResponseFormat(schema, 'answer').$parseRaw,
+    ]) {
+      expect(parse('{"items":["a"]}')).toEqual({ items: ['a'] });
+      expect(() => parse('{"items":["a","b","c"]}')).toThrow(/too_big/);
+    }
+  });
+
+  test(`${name} validates GitLab direct access responses with patched Zod`, async () => {
+    const provider = '@gitlab/gitlab-ai-provider';
+    const fromProvider = createRequire(fromCore.resolve(provider));
+    const { GitLabDirectAccessClient } = fromCore(provider);
+    const response = { token: 'fixture', headers: { 'x-test': 'value' } };
+    const readToken = (body: unknown) =>
+      new GitLabDirectAccessClient({
+        instanceUrl: 'https://gitlab.invalid',
+        getHeaders: () => ({}),
+        fetch: async () => Response.json(body),
+      }).getDirectAccessToken();
+    await expect(readToken({ ...response, extra: true })).resolves.toEqual(
+      response,
+    );
+    for (const invalid of [{ headers: { 'x-test': 1 } }, { token: null }]) {
+      await expect(
+        readToken({ ...response, ...invalid }),
+      ).rejects.toMatchObject({
+        cause: { name: 'ZodError' },
+      });
+    }
+    expect(gte(fromProvider('zod/package.json').version, '4.6.6')).toBe(true);
+  });
+}
+
+for (const [name, fromCaller] of [
+  ...voltAgentCallers,
+  ['server core', createRequire(fromHono.resolve('@voltagent/server-core'))],
+] as const) {
+  test(`${name} loads both converter names and enforces bounded array schemas with Zod 4`, () => {
+    const { z }: typeof import('zod') = fromCaller('zod');
+    expect(z.toJSONSchema).toBeTypeOf('function');
+    for (const dependency of [
+      'zod-from-json-schema',
+      'zod-from-json-schema-v3',
+    ]) {
+      const converter = createRequire(fromCaller.resolve(dependency));
+      const schema = fromCaller(dependency).convertJsonSchemaToZod({
+        type: 'array',
+        items: { type: 'string' },
+        maxItems: 2,
+      });
+      expect(schema.safeParse(['a', 'b']).success).toBe(true);
+      expect(schema.safeParse([1]).success).toBe(false);
+      const oversized = ['a', 'b', 'c'];
+      Object.defineProperty(oversized, '0', {
+        get() {
+          throw new Error('visited an element before enforcing maxItems');
+        },
+      });
+      expect(schema.safeParse(oversized)).toMatchObject({
+        success: false,
+        error: { issues: [{ code: 'too_big', maximum: 2 }] },
+      });
+      expect(gte(converter('zod/package.json').version, '4.6.6')).toBe(true);
+    }
+  });
+}
+
+test('Hono normalizes A2A errors with the patched dependency graph', () => {
+  const dependency = '@voltagent/a2a-server';
+  const fromA2A = createRequire(fromHono.resolve(dependency));
+  const { normalizeError } = fromHono(dependency);
+  expect(normalizeError(5, new SyntaxError('invalid'))).toMatchObject({
+    jsonrpc: '2.0',
+    id: 5,
+    error: { code: -32700 },
+  });
+  expect(gte(fromA2A('zod/package.json').version, '4.6.6')).toBe(true);
+});
+
+test('VoltAgent retains all five local scorers on the Zod 4 compatible autoevals release', async () => {
+  const scorers = fromEvals('@voltagent/scorers');
+  for (const [name, expected, output, score] of [
+    ['ExactMatch', 'x', 'y', 0],
+    ['JSONDiff', { x: 1 }, { x: 1 }, 1],
+    ['Levenshtein', 'aaaa', 'abaa', 0.75],
+    ['ListContains', ['a'], ['a', 'b'], 0.5],
+    ['NumericDiff', 2, 4, 2 / 3],
+  ] as const) {
+    const result = await scorers[name]({ expected, output });
+    expect(result.name).toBe(name);
+    expect(result.score).toBeCloseTo(score);
+  }
+  const fromAutoevals = createRequire(fromScorers.resolve('autoevals'));
+  expect(gte(fromAutoevals('zod/package.json').version, '4.6.6')).toBe(true);
+});
+
 test('the GitLab provider’s Engine.IO transport resolves ws patched for GHSA-37g9-w4hg-h9qr', () => {
   // A patched root ws can coexist with an older copy under Engine.IO.
   const fromVoltAgent = createRequire(require.resolve('@voltagent/core'));
