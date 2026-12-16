@@ -276,7 +276,7 @@ async function treeDigest(dir: string) {
   return hash.digest('hex');
 }
 
-async function inspectInstalled(options: Installer, active: string) {
+export async function inspectInstalled(options: Installer, active: string) {
   const file = join(active, 'receipt.json');
   if (!lstatSync(active).isDirectory())
     throw new Error('Invalid local host directory.');
@@ -294,7 +294,13 @@ async function inspectInstalled(options: Installer, active: string) {
   return verified;
 }
 
+function requireSettled(root: string) {
+  if (lstatSync(join(root, 'trial.json'), { throwIfNoEntry: false }))
+    throw new Error('Resolve the pending Station host trial first.');
+}
+
 export async function acquireHost(options: Installer): Promise<string> {
+  requireSettled(options.root);
   const active = join(options.root, 'active');
   if (existsSync(active)) {
     const { payload } = await inspectInstalled(options, active);
@@ -375,6 +381,7 @@ export async function prepareHostUpdate(
   options: Installer,
   request: UpdateRequest,
 ): Promise<HostUpdate> {
+  requireSettled(options.root);
   if (!options.allowDownload)
     throw new Error('Update policy forbids downloads.');
   const active = await inspectInstalled(options, join(options.root, 'active'));
