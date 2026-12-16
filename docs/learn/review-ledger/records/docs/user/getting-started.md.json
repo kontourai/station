@@ -424,7 +424,9 @@
 
     "src-ui/src/components/notifications/ToastSettings.tsx",
 
-    "src-ui/src/components/notifications/toast-plan.ts"
+    "src-ui/src/components/notifications/toast-plan.ts",
+
+    "tests/notifications-attention.spec.ts"
   ],
 
   "checks": [

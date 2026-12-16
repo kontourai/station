@@ -56,7 +56,17 @@
 
     "src-server/services/orchestration/__tests__/event-store-appearance-proposal.test.ts",
 
-    "src-ui/src/tokens.css"
+    "src-ui/src/tokens.css",
+
+    "src-ui/src/hooks/useAppearanceStudioEnabled.ts",
+
+    "src-ui/public/startup-theme.js",
+
+    "src-ui/src/lib/display-preferences.ts",
+
+    "src-ui/src/__tests__/density-tokens.browser.test.tsx",
+
+    "src-ui/src/lib/__tests__/appearance-cache.test.ts"
   ],
 
   "checks": [
