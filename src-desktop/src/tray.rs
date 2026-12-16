@@ -45,6 +45,8 @@ const SERVICE_UPDATE_LABEL: &str = "Installed service updates…";
 
 #[derive(Clone)]
 struct TrayState {
+    #[cfg(any(target_os = "linux", test))]
+    actions_enabled: Arc<AtomicBool>,
     identity_text: String,
     icon_bytes: &'static [u8],
     badge: Arc<Mutex<Option<ServiceHealth>>>,
@@ -187,6 +189,41 @@ pub(crate) fn shutdown(app: &AppHandle) {
     }
 }
 
+#[cfg(any(target_os = "linux", test))]
+#[tauri::command]
+pub(crate) fn station_linux_tray_actions(
+    webview: tauri::Webview,
+    enabled: bool,
+) -> Result<(), String> {
+    if webview.label() != "main" {
+        return Err("Only the main window can change tray actions".into());
+    }
+    let state = webview.try_state::<TrayState>().ok_or("Tray unavailable")?;
+    if state.actions_enabled.swap(enabled, Ordering::SeqCst) != enabled {
+        kick(webview.app_handle());
+    }
+    Ok(())
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn activates_station(
+    enabled: bool,
+    button: tauri::tray::MouseButton,
+    state: tauri::tray::MouseButtonState,
+) -> bool {
+    enabled
+        && button == tauri::tray::MouseButton::Left
+        && state == tauri::tray::MouseButtonState::Up
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn linux_tooltip(health: String, pending: Option<usize>) -> String {
+    match pending {
+        Some(count) => format!("{health}\nPending access requests: {count}"),
+        None => health,
+    }
+}
+
 pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let product_name = tray_product_name(app);
     let identity_text = tray_identity(app, &product_name);
@@ -283,7 +320,21 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         .item(&status)
         .item(&backend)
         .separator()
-        .item(&open_ui)
+        .item(&open_ui);
+    #[cfg(feature = "managed-host")]
+    let menu = if crate::desktop_client_only(app) {
+        let setup = MenuItem::with_id(
+            app,
+            "tray-desktop-setup",
+            "Set up on this computer…",
+            true,
+            None::<&str>,
+        )?;
+        menu.item(&setup)
+    } else {
+        menu
+    };
+    let menu = menu
         .item(&manage)
         .item(&access_requests)
         .item(&connected_clients)
@@ -297,13 +348,34 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         .item(&quit)
         .build()?;
     let icon = tray_icon(icon_bytes)?;
-    let tray = TrayIconBuilder::with_id("station-service-tray")
+    let builder = TrayIconBuilder::with_id("station-service-tray");
+    #[cfg(target_os = "linux")]
+    let builder = builder.on_tray_icon_event(|tray, event| {
+        if let tauri::tray::TrayIconEvent::Click {
+            button,
+            button_state,
+            ..
+        } = event
+        {
+            let app = tray.app_handle();
+            let enabled = app
+                .try_state::<TrayState>()
+                .is_some_and(|state| state.actions_enabled.load(Ordering::SeqCst));
+            if activates_station(enabled, button, button_state) {
+                open_station_ui(app);
+            }
+        }
+    });
+    let tray = builder
         .menu(&menu)
         .icon(icon)
         .tooltip("Station service: checking…")
-        .icon_as_template(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "tray-open-ui" => open_station_ui(app),
+            #[cfg(feature = "managed-host")]
+            "tray-desktop-setup" if crate::desktop_client_only(app) => {
+                navigate_native_renderer(app, TrayNavigationDestination::DesktopSetup)
+            }
             "tray-open-api-docs" => open_station_api_docs(app),
             "tray-connections" => open_station_connections(app),
             "tray-manage" => open_station_destination(
@@ -329,8 +401,9 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .build(app)?;
-    tray.set_icon_as_template(false)?;
     if !app.manage(TrayState {
+        #[cfg(any(target_os = "linux", test))]
+        actions_enabled: Arc::new(AtomicBool::new(false)),
         identity_text,
         icon_bytes,
         badge: Arc::default(),
@@ -576,7 +649,17 @@ impl PrimaryHealthTarget for NativePrimaryHealthTarget<'_> {
             );
         }
         drop(control);
-        let _ = state.tray.set_tooltip(Some(model.tooltip));
+        #[cfg(target_os = "linux")]
+        let tooltip = linux_tooltip(
+            model.tooltip,
+            state
+                .actions_enabled
+                .load(Ordering::SeqCst)
+                .then(|| crate::local_access_watch::pending_count(state.tray.app_handle())),
+        );
+        #[cfg(not(target_os = "linux"))]
+        let tooltip = model.tooltip;
+        let _ = state.tray.set_tooltip(Some(tooltip));
         update_tray_icon(state, model.badge);
     }
 }
@@ -809,6 +892,8 @@ struct TrayContext {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum TrayNavigationDestination {
+    #[cfg(feature = "managed-host")]
+    DesktopSetup,
     Connections,
     PairedDevices,
     StationOverview,
@@ -1092,7 +1177,7 @@ fn tray_tooltip(identity: &str, backend: &str, status: &str) -> String {
 fn tray_context(app: &AppHandle) -> TrayContext {
     let status = crate::unified_server_status(app);
     let owner = crate::desktop_owner_snapshot(app);
-    if cfg!(feature = "remote-client") {
+    if crate::desktop_client_only(app) {
         let mut snapshot = tray_backend_snapshot(&status, &owner, None, None);
         snapshot.label = "Remote Station client".into();
         return TrayContext {
@@ -2261,6 +2346,21 @@ fn record_dispatch_result<E: Display>(result: Result<(), E>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn linux_menu_clicks_and_disabled_activation_never_open_station() {
+        use tauri::tray::{MouseButton::*, MouseButtonState::*};
+        assert!(activates_station(true, Left, Up));
+        assert!(!activates_station(false, Left, Up));
+        assert!(!activates_station(true, Left, Down));
+        assert!(!activates_station(true, Right, Up));
+        assert!(!activates_station(true, Middle, Up));
+        assert_eq!(linux_tooltip("Running".into(), None), "Running");
+        assert_eq!(
+            linux_tooltip("Running".into(), Some(2)),
+            "Running\nPending access requests: 2"
+        );
+    }
+
     #[test]
     fn service_convergence_invalidates_before_every_bridge_read() {
         use std::cell::RefCell;

@@ -1,0 +1,7 @@
+{
+  "revision": "5994ec3ad63039b6a31a1518abf34c1c5d1ecd5f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked each label and the difference between the pre-connection desktop preview and Home after connection. Traced tray and Settings, the Connect a Station handler after Skip, native consent before acquisition, and explicit restart. Exercised remote navigation and Skip in an isolated macOS development build. Signed platform installation remains unverified.","inputs":["docs/user/getting-started.md","src-ui/src/components/first-run/DesktopSetup.tsx","src-ui/src/components/first-run/DesktopConnectionStartup.tsx"]}
+  ]
+}

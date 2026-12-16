@@ -6,6 +6,16 @@
   margin: calc((var(--room-avatar-size) - 44px) / 2);
 }
 
+.message-row .room-agent-profile-trigger {
+  margin: 0;
+  align-self: center;
+}
+
+.message-row__avatar .room-agent-profile-trigger {
+  margin: calc((var(--room-avatar-size) - 44px) / 2);
+  --room-avatar-size: 20px;
+}
+
 .room-agent-profile-trigger .task-room-avatar {
   align-self: center;
 }

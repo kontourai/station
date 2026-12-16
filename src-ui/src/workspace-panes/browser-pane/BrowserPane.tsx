@@ -1,4 +1,5 @@
 import type {
+  BrowserPaneAccessView,
   BrowserSessionView,
   BrowserViewportView,
   WorkspaceBrowserPaneMigration,
@@ -120,6 +121,7 @@ import {
   browserPaneKeys,
   describeBrowserFailure,
 } from './browserPaneApi';
+import { useNativeProjectBrowser } from './NativeProjectBrowser';
 import { useBrowserArtifactIntake } from './useBrowserArtifactIntake';
 import './BrowserPane.css';
 
@@ -578,6 +580,7 @@ export default function BrowserPane({
           access.data.experiencePreviewEnabled === true &&
           visibility.has('browser-experience')
         }
+        access={access.data}
         requestScope={requestScope}
         onAttach={onAttach}
         transport={transport}
@@ -799,6 +802,7 @@ function BrowserSessionPane({
   canDrive,
   browserFocused,
   experienceEnabled,
+  access,
   requestScope,
   onAttach,
   transport,
@@ -811,6 +815,7 @@ function BrowserSessionPane({
   canDrive: boolean;
   browserFocused: boolean;
   experienceEnabled: boolean;
+  access: BrowserPaneAccessView;
   requestScope: ReturnType<typeof useHostRequestAuthorityScope>;
   onAttach: (browserSessionId: string) => void;
   transport: BrowserFetch;
@@ -1776,7 +1781,19 @@ function BrowserSessionPane({
           },
         ]),
   ];
+  const nativeSite = useNativeProjectBrowser({
+    enabled:
+      flags.has('native-project-browser') &&
+      !session.isError &&
+      !session.isPlaceholderData,
+    access,
+    session: record,
+    scope: requestScope,
+    api,
+    notify: setNotice,
+  });
   const menuItems: PaneMenuItem[] = [
+    ...nativeSite.items,
     // Zoom, appearance and viewport are the page's, not this pane's: one
     // page is streamed to every viewer and read by agents. Each viewer's own
     // fit and pinch zoom live in the live view and change nothing shared.
@@ -1961,6 +1978,7 @@ function BrowserSessionPane({
       data-narrow={narrow || undefined}
       ref={paneRef}
     >
+      {nativeSite.confirmation}
       <form
         className="browser-pane__toolbar"
         onSubmit={onSubmit}

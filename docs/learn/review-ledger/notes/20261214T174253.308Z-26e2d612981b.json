@@ -1,0 +1,9 @@
+{
+  "revision": "a9712c97ed5ad8aca18fbfd9d5c01e2f872c46e5",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Confirmed that the updated unavailable-route list matches the existing host, device and session discovery requests. The rebuilt WebView passed native transport denial and hostile plugin containment with unexpected-request checks intact.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Confirmed that the updated unavailable-route list matches the existing host, device and session discovery requests. The rebuilt WebView passed native transport denial and hostile plugin containment with unexpected-request checks intact.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]}
+  ]
+}

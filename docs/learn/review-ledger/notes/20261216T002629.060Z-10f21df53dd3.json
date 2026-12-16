@@ -1,0 +1,13 @@
+{
+  "revision": "56e508c538727ebebaec3268497bdbedc9a82c2a",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked first-run, reopening setup, and the ready state against the desktop, preview, and getting started guides. The title contains an accessibility-hidden mark. The dialog names, channel defaults, consent, and navigation are unchanged.","inputs":["src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked first-run, reopening setup, and the ready state against the desktop, preview, and getting started guides. The title contains an accessibility-hidden mark. The dialog names, channel defaults, consent, and navigation are unchanged.","inputs":["src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked first-run, reopening setup, and the ready state against the desktop, preview, and getting started guides. The title contains an accessibility-hidden mark. The dialog names, channel defaults, consent, and navigation are unchanged.","inputs":["src-ui/src/components/first-run/DesktopSetup.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified the three accessible dialog names in the browser fixture in light and dark at 390 and 1440 pixels. The native transport stays simulated. All 30 setup captures matched the earlier rendering byte for byte.","inputs":["src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"]}
+  ]
+}

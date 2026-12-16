@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 
 const state = vi.hoisted(() => ({
+  desktop: false,
   operator: true,
   peerSetup: undefined as
     | {
@@ -69,13 +70,18 @@ vi.mock('../../../platform/client-origin-surface', () => ({
   hasLocalStationForProfile: () => false,
 }));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
-  usePlatformProfile: () => ({ isTauri: false, isDesktop: false }),
+  usePlatformProfile: () => ({
+    isTauri: state.desktop,
+    isDesktop: state.desktop,
+  }),
 }));
 
+import * as tauri from '../../../platform/native/tauriInvoke';
 import { StationSaved } from '../StationSaved';
 
 beforeEach(() => {
   state.peerSetup = undefined;
+  state.desktop = false;
   state.operator = true;
   state.requestScope = {
     isCurrent: () => true,
@@ -83,6 +89,24 @@ beforeEach(() => {
   };
   state.thisStation = 'Studio Mac';
   consumePendingConnectionsModal();
+});
+
+it('opens local setup from saved Stations after skipping welcome without an operator grant', async () => {
+  state.desktop = true;
+  state.operator = false;
+  const invoke = vi.spyOn(tauri, 'invokeTauri').mockResolvedValue('skipped');
+  try {
+    render(<StationSaved />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Set up on this computer' }),
+    );
+    expect(consumePendingConnectionsModal()).toEqual({ mode: 'desktop-setup' });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+      action: 'status',
+    });
+  } finally {
+    invoke.mockRestore();
+  }
 });
 
 describe('letting this Station send work to one being opened', () => {
