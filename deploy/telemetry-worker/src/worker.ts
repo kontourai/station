@@ -49,6 +49,8 @@ export interface Env extends AccessConfiguration {
   LITE_RETENTION_DAYS?: string;
   /** Off-by-default read-only hosted Insights Feature Preview. */
   INSIGHTS_EXPLORER_ENABLED?: string;
+  INSTALLATION_ANALYTICS_ENABLED?: string;
+  DISTRIBUTION_HISTORY_ENABLED?: string;
 }
 
 const OPERATOR_BODY_LIMIT_BYTES = 131_072;
@@ -176,6 +178,32 @@ export async function handleRequest(
   if (method === 'GET' && pathname === '/health/live')
     return json({ state: 'alive', scope: 'worker' });
 
+  if (
+    pathname === '/v1/installation/station' &&
+    (method === 'POST' || method === 'DELETE')
+  ) {
+    if (method === 'POST' && env.INSTALLATION_ANALYTICS_ENABLED !== 'true')
+      return json({ error: 'unavailable' }, 404);
+    if (url.search) return json({ error: 'invalid_request' }, 400);
+    const network = networkKey(clientAddress(request).address, 64);
+    if (
+      !(await env.LITE_PER_IP_LIMITER.limit({ key: network })).success ||
+      !(await env.LITE_GLOBAL_LIMITER.limit({ key: 'lite' })).success
+    )
+      return rateLimited();
+    const body = await readCapped(request, 1024);
+    if (body === null) return json({ error: 'body_too_large' }, 413);
+    const value = parseJson(body);
+    return relay(
+      await callReceiver(
+        env.LITE_RECEIVER,
+        method === 'POST'
+          ? { op: 'installation', body: value }
+          : { op: 'eraseInstallation', secret: value },
+      ),
+    );
+  }
+
   const lite = /^\/v1\/lite\/([^/]+)$/.exec(pathname);
   if (lite && method === 'POST') {
     const client = clientAddress(request);
@@ -204,6 +232,24 @@ export async function handleRequest(
     );
   }
 
+  if (
+    method === 'GET' &&
+    pathname === '/v1/public/downloads' &&
+    env.DISTRIBUTION_HISTORY_ENABLED === 'true'
+  ) {
+    if (url.search) return json({ error: 'invalid_request' }, 400);
+    if (
+      !(
+        await env.READ_PER_IP_LIMITER.limit({
+          key: networkKey(clientAddress(request).address, 64),
+        })
+      ).success
+    )
+      return rateLimited();
+    return relay(await callReceiver(env.LITE_RECEIVER, { op: 'downloads' }), {
+      'Cache-Control': 'public, max-age=300',
+    });
+  }
   if (method === 'GET' && pathname === '/v1/public/aggregates') {
     const params = [...url.searchParams.keys()];
     if (
@@ -243,7 +289,12 @@ export async function handleRequest(
         access === 'unconfigured' ? 503 : 401,
       );
     if (url.search) return json({ error: 'filters_unsupported' }, 400);
-    return relay(await callReceiver(env.LITE_RECEIVER, { op: 'insights' }));
+    return relay(
+      await callReceiver(env.LITE_RECEIVER, {
+        op: 'insights',
+        installations: env.INSTALLATION_ANALYTICS_ENABLED === 'true',
+      }),
+    );
   }
 
   if (pathname.startsWith('/v1/operator/')) {
@@ -281,6 +332,26 @@ async function operatorRoute(
   const { pathname } = url;
   const method = request.method;
   const namespace = env.LITE_RECEIVER;
+  if (method === 'POST' && pathname === '/v1/operator/lite/reconcile') {
+    const body = await readCapped(request, 12000);
+    const ids = body === null ? null : parseJson(body);
+    if (
+      url.search ||
+      !Array.isArray(ids) ||
+      ids.length < 1 ||
+      ids.length > 256 ||
+      new Set(ids).size !== ids.length ||
+      !ids.every(
+        (id) =>
+          typeof id === 'string' &&
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+            id,
+          ),
+      )
+    )
+      return json({ error: 'invalid_event_ids' }, 400);
+    return callReceiver(namespace, { op: 'reconcile', ids });
+  }
   if (method === 'POST' && pathname === '/v1/operator/lite/sources') {
     const body = await readCapped(request, OPERATOR_BODY_LIMIT_BYTES);
     if (body === null) return json({ error: 'body_too_large' }, 413);
@@ -310,7 +381,10 @@ async function operatorRoute(
   }
   if (pathname === '/v1/operator/lite/insights') {
     if (url.search) return json({ error: 'filters_unsupported' }, 400);
-    return callReceiver(namespace, { op: 'insights' });
+    return callReceiver(namespace, {
+      op: 'insights',
+      installations: env.INSTALLATION_ANALYTICS_ENABLED === 'true',
+    });
   }
   if (pathname === '/v1/operator/storage')
     return callReceiver(namespace, { op: 'storage' });

@@ -4616,6 +4616,18 @@ function overlaps(
   );
 }
 
+async function waitForRoomDialogHistory(page: Page) {
+  // A dialog can disappear before its cleanup Back commits.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) => window.history.state?.[key] ?? null,
+        DIALOG_HISTORY_KEY,
+      ),
+    )
+    .toBeNull();
+}
+
 function roomConversationScreens(): Screen[] {
   return ROOM_SCENES.flatMap(({ scene, room }) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -4629,7 +4641,7 @@ function roomConversationScreens(): Screen[] {
           | undefined;
         let cleanupTask: (() => Promise<void>) | undefined;
         let restoreHandshake: (() => Promise<void>) | undefined;
-        let closeChannelDialogs: (() => Promise<void>) | undefined;
+        let closeRoomDialogs: (() => Promise<void>) | undefined;
         const screen: Screen = {
           name: `room-${room === 'task' ? 'task-' : ''}${scene}-${theme}-${width}`,
           title: `${room === 'task' ? 'Task' : 'Project'} room, ${scene} — ${theme}, ${viewport.width}px`,
@@ -4686,7 +4698,7 @@ function roomConversationScreens(): Screen[] {
               await expect(page).toHaveURL(
                 (url) => url.pathname === `/projects/${slug}`,
               );
-              closeChannelDialogs = async () => {
+              closeRoomDialogs = async () => {
                 for (const name of [
                   'Close channels',
                   'Close channel options',
@@ -4700,15 +4712,7 @@ function roomConversationScreens(): Screen[] {
                     await expect(close).toBeHidden();
                   }
                 }
-                // A drawer can disappear before its cleanup Back commits.
-                await expect
-                  .poll(() =>
-                    page.evaluate(
-                      (key) => window.history.state?.[key] ?? null,
-                      DIALOG_HISTORY_KEY,
-                    ),
-                  )
-                  .toBeNull();
+                await waitForRoomDialogHistory(page);
               };
             }
             await page.evaluate(
@@ -5142,6 +5146,13 @@ function roomConversationScreens(): Screen[] {
               }
               const picker = page.getByRole('dialog', { name: 'Add reaction' });
               await expect(picker).toBeVisible();
+              closeRoomDialogs = async () => {
+                await picker
+                  .getByRole('button', { name: 'Close reactions', exact: true })
+                  .click({ timeout: 5000 });
+                await expect(picker).toBeHidden();
+                await waitForRoomDialogHistory(page);
+              };
               await expect(
                 picker.getByRole('heading', { name: 'Recent' }),
               ).toBeVisible();
@@ -5338,18 +5349,18 @@ function roomConversationScreens(): Screen[] {
             await expectSeparateFaces();
           },
           async afterAudit() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             await close?.();
           },
           async cleanup() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             if (close) {
               // A failed capture still has its original error. Record a
               // secondary dialog cleanup failure with the test artifacts.
               await close().catch((error: unknown) =>
-                test.info().attach('Channel dialog cleanup failure', {
+                test.info().attach('Room dialog cleanup failure', {
                   body: String(error),
                   contentType: 'text/plain',
                 }),
