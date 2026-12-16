@@ -420,7 +420,11 @@
 
     "src-ui/src/pages/notificationRows.ts",
 
-    "src-ui/src/components/notifications/PersonMentionsSection.tsx"
+    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
+
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
+    "src-ui/src/components/notifications/toast-plan.ts"
   ],
 
   "checks": [

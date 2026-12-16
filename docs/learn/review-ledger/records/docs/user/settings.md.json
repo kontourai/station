@@ -272,7 +272,9 @@
 
     "src-ui/src/views/settings/AutomationsSection.tsx",
 
-    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx",
+
+    "src-ui/src/components/notifications/ToastSettings.tsx"
   ],
 
   "checks": [
