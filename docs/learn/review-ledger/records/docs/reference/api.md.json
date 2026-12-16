@@ -738,7 +738,11 @@
 
     "src-server/capabilities/__tests__/consumed-capability-flags.test.ts",
 
-    "src-server/services/installation-analytics.ts"
+    "src-server/services/installation-analytics.ts",
+
+    "packages/contracts/src/standing-agents.ts",
+
+    "src-server/routes/orchestration/standing-agents.ts"
   ],
 
   "checks": [

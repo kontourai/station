@@ -248,7 +248,17 @@
 
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
 
-    "config/feature-previews/installation-analytics.json"
+    "config/feature-previews/installation-analytics.json",
+
+    "src-ui/src/views/standing-agents/OrbitPatch.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitSetup.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitRuns.tsx",
+
+    "src-ui/src/views/standing-agents/useStandingAgents.ts",
+
+    "packages/contracts/src/standing-agents.ts"
   ],
 
   "checks": [
