@@ -1,0 +1,7 @@
+{
+  "revision": "ad3087becb39ad5aa699569aadae8e33beaca743",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Verified the lock and folder still follow the recorded private and project blocks. Their accessible labels and hover hints now share the icon names. Expanded details and navigation are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/components/chat/ContextInjectionDisclosure.tsx"]}
+  ]
+}

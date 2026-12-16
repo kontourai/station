@@ -559,11 +559,13 @@ export async function getKnowledgeGraph(
 }
 
 export interface SearchKnowledgeIndexOptions {
-  /** Direct search pinned to the one registered file source named in rootIds.
-   * Send only to a host offering the enabled Scoped recall preview. */
-  localRegistrationId?: string;
-  /** Search the agent index for one current registration. Never fall back to text. */
-  indexedRegistrationId?: string;
+  /** Direct text search. Pass one registration ID or up to 100 in rootIds order.
+   * Requires the enabled Scoped recall preview. No query goes to a model. */
+  localRegistrationId?: string | string[];
+  /** A single ID requires the index. An array opts into text + model search
+   * for up to 100 registrations in rootIds order. Only the query goes to the
+   * model. On model failure, inspect index.semanticUnavailable. */
+  indexedRegistrationId?: string | string[];
   query: string;
   topK?: number;
   rootIds?: string[];
@@ -585,9 +587,11 @@ export interface KnowledgeSearchResult {
 /** What `POST /api/knowledge/index/search` could not answer for the current
  * embedding connection (#2727, #2728). Only roots the caller may read appear. */
 export interface KnowledgeSearchIndexReport {
-  /** A direct text search or a request pinned to the selected index. */
-  mode?: 'local' | 'indexed';
-  /** No chunks exist for the selected registration in the index. */
+  /** The search actually performed against the selected registrations. */
+  mode?: 'local' | 'indexed' | 'hybrid';
+  /** The requested model was unavailable. Results are from direct reads. */
+  semanticUnavailable?: boolean;
+  /** The index has no chunks for any of the selected registrations. */
   emptyIndex?: boolean;
   /** Accessible roots that direct search cannot inspect. */
   skippedRoots?: string[];
@@ -613,8 +617,9 @@ export interface KnowledgeSearchWithReport {
 }
 
 /** `POST /api/knowledge/index/search` — scope the query with `options.rootIds`.
- * Scoped recall searches Markdown folders directly and interleaves matches
- * with indexed results. Without an embedder, it searches file records by text.
+ * Scoped recall searches Markdown folders live. For unfiltered queries up to
+ * 1,024 characters it combines current Kit records with indexed matches.
+ * Without an embedder it searches eligible file records by text.
  * With the preview off, a missing embedding connection raises a 400 error.
  * Use `searchKnowledgeIndexWithReport` to learn which roots need a reindex. */
 export async function searchKnowledgeIndex(
@@ -637,7 +642,7 @@ export async function searchKnowledgeIndexWithReport(
     `${apiBase}/api/knowledge/index/search`,
     'POST',
     // POST because the query travels in the body, not because anything is
-    // written — the route only embeds the query and reads the index. Declared
+    // written. Search can read live records as well as the index. Declared
     // so a deadline miss (embedding a query through a cold provider is exactly
     // the slow call that misses one) is not reported as a possible change to
     // the user's knowledge base.

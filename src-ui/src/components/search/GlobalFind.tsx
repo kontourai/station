@@ -20,7 +20,6 @@ import {
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { OpenChatIdentity } from '../../contexts/open-chats-store';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { Button } from '../Button';
 import type { CommandFrecencyEntry } from '../command-frecency';
@@ -78,6 +77,7 @@ interface Row {
   kind?: string;
   exactId?: string;
   workMatch?: boolean;
+  messageExcerpt?: string;
   secondary?: boolean;
   disabled?: boolean;
   /** Linked pull requests preview: the chat's linked pull request mark. */
@@ -96,6 +96,51 @@ function highlight(text: string, query: string) {
     .map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
 }
 
+function resultLabel(row: Row, needle: string, showGroup: boolean) {
+  if (row.messageExcerpt) {
+    return (
+      <>
+        <span className="global-find__match">
+          {highlight(row.messageExcerpt, needle)}
+        </span>
+        <span className="command-palette__option-label">
+          {row.group}
+          {!row.messageExcerpt.startsWith(row.title) && ` · ${row.title}`}
+        </span>
+      </>
+    );
+  }
+  return (
+    <span className="command-palette__option-label">
+      {highlight(row.title, needle)}
+      {showGroup && (
+        <small className="global-find__context"> {row.group}</small>
+      )}
+      {row.pullRequest && (
+        <small
+          className="global-find__context"
+          title={linkedPullRequestDescription(row.pullRequest.link)}
+        >
+          {' '}
+          <LinkedPullRequestMark
+            link={row.pullRequest.link}
+            extra={row.pullRequest.extra}
+          />
+          <span className="sr-only">
+            {linkedPullRequestDescription(row.pullRequest.link)}
+          </span>
+        </small>
+      )}
+      {row.detail && (
+        <small className="global-find__context">
+          {' '}
+          {highlight(row.detail, needle)}
+        </small>
+      )}
+    </span>
+  );
+}
+
 export function GlobalFind({
   shell,
   query,
@@ -105,6 +150,8 @@ export function GlobalFind({
   onProject,
   filter,
   onFilter,
+  pullRequestSearch,
+  searchesStation,
   ready,
   search,
   rows,
@@ -123,6 +170,8 @@ export function GlobalFind({
   onProject: (id?: string) => void;
   filter: FindFilter;
   onFilter: (filter: FindFilter) => void;
+  pullRequestSearch: boolean;
+  searchesStation: boolean;
   ready: boolean;
   search: ReturnType<typeof useUnifiedSearchQuery>;
   rows: UnifiedSearchResult[];
@@ -151,9 +200,6 @@ export function GlobalFind({
     enabled: !!scope?.isCurrent() && wantRecentTasks && !inspector,
   });
   const wantChats = kind === 'All' || kind === 'Chats';
-  const pullRequestSearch = useLinkedPullRequestsPreview();
-  const searchesStation =
-    needle.length >= 2 || (pullRequestSearch && /^[1-9]$/.test(needle));
   const inventory = useConversationInventoryQuery({
     readTarget: scope
       ? { targetApiBase: scope.apiBase, requestScope: scope }
@@ -330,7 +376,9 @@ export function GlobalFind({
       exactId:
         row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
       title: row.title,
-      detail: row.snippet,
+      ...(row.kind === 'message'
+        ? { messageExcerpt: row.snippet }
+        : { detail: row.snippet }),
       group: [
         row.kind === 'message' ? 'Message' : 'Task',
         row.scope?.projectId && projectName(row.scope.projectId),
@@ -429,11 +477,7 @@ export function GlobalFind({
     row.activate(beside);
   }
   if (inspector) return inspector;
-  const workPending =
-    kind !== 'Commands' &&
-    (kind !== 'Chats' || pullRequestSearch) &&
-    searchesStation &&
-    (!ready || search.isFetching);
+  const workPending = searchesStation && (!ready || search.isFetching);
   const chatsComplete =
     inventory.isSuccess &&
     inventory.isFetchedAfterMount &&
@@ -641,6 +685,7 @@ export function GlobalFind({
           ))}
       {((!needle && kind === 'Messages') ||
         (needle.length === 1 &&
+          !searchesStation &&
           (kind === 'Messages' || kind === 'Tasks' || kind === 'All'))) && (
         <p role="status">
           Enter at least two characters to search Tasks and messages.
@@ -702,38 +747,11 @@ export function GlobalFind({
                     aria-disabled={row.disabled || opening || undefined}
                     onClick={() => open(row)}
                   >
-                    <span className="command-palette__option-label">
-                      {highlight(row.title, needle)}
-                      {!guided && !prefixed && row.id !== ask?.id && (
-                        <small className="global-find__context">
-                          {' '}
-                          {row.group}
-                        </small>
-                      )}
-                      {row.pullRequest && (
-                        <small
-                          className="global-find__context"
-                          title={linkedPullRequestDescription(
-                            row.pullRequest.link,
-                          )}
-                        >
-                          {' '}
-                          <LinkedPullRequestMark
-                            link={row.pullRequest.link}
-                            extra={row.pullRequest.extra}
-                          />
-                          <span className="sr-only">
-                            {linkedPullRequestDescription(row.pullRequest.link)}
-                          </span>
-                        </small>
-                      )}
-                      {row.detail && (
-                        <small className="global-find__context">
-                          {' '}
-                          {highlight(row.detail, needle)}
-                        </small>
-                      )}
-                    </span>
+                    {resultLabel(
+                      row,
+                      needle,
+                      !guided && !prefixed && row.id !== ask?.id,
+                    )}
                     {row.shortcut && shell.keyboardLegend ? (
                       <kbd className="command-palette__key">{row.shortcut}</kbd>
                     ) : (guided ? row.kind : (row.action ?? row.kind)) ? (

@@ -22,7 +22,7 @@ import { AttentionCard } from './AttentionCard';
  * unreadable session file, and a single "some things failed" sentence sends
  * the operator nowhere.
  */
-function unavailableSourcesNotice(
+export function unavailableSourcesNotice(
   sources: readonly AttentionSourceUnavailable[],
 ): string {
   const detail = sources
