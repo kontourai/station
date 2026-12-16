@@ -53,7 +53,7 @@
 .view-talk button {
   min-height: 44px;
   min-width: 44px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--st-radius-pill);
   transition:
     background-color var(--motion-fast),
     scale var(--motion-fast) var(--ease-out);
@@ -86,11 +86,11 @@
   height: 20px;
 }
 .view-talk .button.view-talk__end {
-  background: var(--error-bg);
-  color: var(--error-text);
+  background: var(--st-danger-soft);
+  color: var(--st-danger-ink);
 }
 .view-talk .button.view-talk__end:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--error-text) 18%, transparent);
+  background: color-mix(in srgb, var(--st-danger-ink) 18%, transparent);
 }
 .view-talk__bar [role="status"] {
   display: flex;
@@ -135,7 +135,8 @@
   outline: 4px solid color-mix(in srgb, currentColor 12%, transparent);
 }
 .view-talk__bar [data-waiting] .view-talk__light {
-  animation: view-talk-pulse var(--motion-status-spin) ease-in-out 4 alternate;
+  animation: view-talk-pulse var(--motion-status-spin) var(--ease-standard) 4
+    alternate;
 }
 .view-talk__wave {
   display: flex;
@@ -148,7 +149,7 @@
   width: 2px;
   height: 36%;
   background: currentColor;
-  border-radius: var(--radius-pill);
+  border-radius: var(--st-radius-pill);
 }
 .view-talk__wave i:nth-child(even) {
   height: 70%;
@@ -157,7 +158,7 @@
   height: 100%;
 }
 .view-talk__bar .view-talk__wave i {
-  animation: view-talk-pulse var(--motion-base) ease-in-out 8 alternate;
+  animation: view-talk-pulse var(--motion-base) var(--ease-standard) 8 alternate;
 }
 .view-talk__wave i:nth-child(2) {
   animation-delay: calc(-1 * var(--motion-fast));
@@ -178,26 +179,18 @@
 }
 .view-talk__input {
   flex: 2 1 17rem;
-  padding-inline-start: var(--k-space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--st-radius-pill);
   background: color-mix(in srgb, var(--k-text) 7%, transparent);
 }
 .view-talk__input input {
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 0;
+  padding: 0 var(--k-space-4);
+  border-radius: var(--st-radius-pill);
   border: none;
   background: transparent;
   font-size: max(var(--st-field-floor), var(--st-body));
-}
-.view-talk__input:has(input:focus) {
-  outline: 2px solid var(--k-brand);
-  outline-offset: 2px;
-}
-.view-talk__input input:focus {
-  outline: none;
-  box-shadow: none;
 }
 .view-talk > .view-talk__answers {
   display: flex;

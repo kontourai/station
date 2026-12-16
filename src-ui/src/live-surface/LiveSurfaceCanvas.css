@@ -31,14 +31,14 @@
 .live-surface .live-surface__handoff {
   flex: none;
   min-height: 44px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--st-radius-pill);
   background: color-mix(in srgb, currentColor 9%, transparent);
 }
 .live-surface__handoff[data-tone="you"] {
   color: var(--k-brand);
 }
 .live-surface__handoff[data-tone="agent"] {
-  color: var(--accent-warning);
+  color: var(--st-warning-ink);
 }
 .live-surface__handoff svg {
   transition: transform var(--motion-base) var(--ease-out);
@@ -413,7 +413,7 @@
 
 .live-surface .live-surface__assist,
 .live-surface .live-surface__fullscreen {
-  border-radius: var(--radius-pill);
+  border-radius: var(--st-radius-pill);
   bottom: var(--k-space-2);
 }
 .live-surface .live-surface__assist {

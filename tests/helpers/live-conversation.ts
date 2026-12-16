@@ -453,6 +453,8 @@ export async function checkLiveConversation(
     await expect(question).toBeFocused();
     await page.keyboard.type('What is visible?');
     await expect(question).toHaveValue('What is visible?');
+    await expect(question).toHaveCSS('outline-style', 'solid');
+    await screenshot('focus');
     await bar.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect.poll(() => requests.length).toBe(3);
     expect(requests[2]!.prompt).toMatch(/What is visible\?$/);
