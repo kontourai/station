@@ -44,9 +44,9 @@ import { FOLD_FIXTURES } from '../../../tests/helpers/session-summary-fold-fixtu
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import {
   InboxRow,
-  InboxTaskRow,
   inboxRowIconAgent,
 } from '../components/chat-dock/ChatDockInboxRows';
+import { InboxTaskRow } from '../components/chat-dock/InboxTaskRow';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';

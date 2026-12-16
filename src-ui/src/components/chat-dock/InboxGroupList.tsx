@@ -17,7 +17,8 @@ import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
 import { ErrorState } from '../state';
-import { InboxRow, InboxTaskRow } from './ChatDockInboxRows';
+import { InboxRow } from './ChatDockInboxRows';
+import { InboxTaskRow } from './InboxTaskRow';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 import { inboxResolutionId } from './mobile-inbox-selection';
 import {

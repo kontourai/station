@@ -92,7 +92,6 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { Tag } from '../Tag';
 import { InboxLinkedPullRequest } from './InboxLinkedPullRequest';
 import { discardUnsentDraft } from './inbox-dismissals';
 import './ChatDockInboxPanel.css';
@@ -305,7 +304,7 @@ const loadChatInboxHoverCard = () =>
     default: module.ChatInboxHoverCard,
   }));
 
-const loadChatInboxDetailsSheet = () =>
+export const loadChatInboxDetailsSheet = () =>
   import('./ChatInboxHoverCard').then((module) => ({
     default: module.ChatInboxDetailsSheet,
   }));
@@ -398,7 +397,7 @@ export function SnoozeActions({
  * list (each choice with the time it ends), then Discard draft. A Draft's
  * server discard keeps its own in-place button beside the menu.
  */
-function inboxRowMenuItems(
+export function inboxRowMenuItems(
   actions: readonly InboxRowAction[],
 ): AnchoredMenuAction[] {
   return actions.flatMap((action): AnchoredMenuAction[] => {
@@ -431,7 +430,7 @@ function inboxRowMenuItems(
   });
 }
 
-function inboxContextActions(
+export function inboxContextActions(
   actions: readonly InboxRowAction[],
   trigger: HTMLButtonElement,
 ): ContextMenuAction[] {
@@ -448,11 +447,11 @@ function inboxContextActions(
   });
 }
 
-function isContextMenuKey(event: React.KeyboardEvent) {
+export function isContextMenuKey(event: React.KeyboardEvent) {
   return event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
 }
 
-function InboxIdentityCommands({
+export function InboxIdentityCommands({
   actions,
 }: {
   actions: readonly ContextMenuAction[];
@@ -533,7 +532,7 @@ function InboxCommandButton({
   );
 }
 
-interface InboxRowProps {
+export interface InboxRowProps {
   rowDetails?: ReturnType<typeof useChatRowDetails>;
   inlineApproval?: boolean;
   item: HomeWorkItem;
@@ -770,7 +769,7 @@ function InboxRowTitle({
   );
 }
 
-function InboxRowProjectLine({
+export function InboxRowProjectLine({
   item,
   statusId,
   contextLabel,
@@ -826,7 +825,7 @@ function InboxRowProjectLine({
   );
 }
 
-function InboxRowSummary({
+export function InboxRowSummary({
   item,
   now,
   status,
@@ -1788,214 +1787,6 @@ export function InboxRow({
           phone={actionsOnHold}
           canOpenPullRequest={!chatList && !actionsOnHold}
         />
-      )}
-    </div>
-  );
-}
-
-export function InboxTaskRow({
-  item,
-  projectName,
-  projectAccent,
-  projectIcon,
-  chrome = 'hover',
-  now,
-  facts,
-  onActivate,
-  onOpenTaskQuestions,
-  preview = false,
-  onSnoozeWake,
-  done,
-  isSnoozed,
-  attention,
-  onHoldRow,
-  selectedIds,
-  onSelectRow,
-  detailsOpen,
-  onDetailsOpenChange,
-}: Pick<
-  InboxRowProps,
-  | 'onHoldRow'
-  | 'selectedIds'
-  | 'onSelectRow'
-  | 'detailsOpen'
-  | 'onDetailsOpenChange'
-  | 'projectName'
-  | 'projectAccent'
-  | 'projectIcon'
-  | 'chrome'
-  | 'item'
-  | 'now'
-  | 'facts'
-  | 'onActivate'
-  | 'onSnoozeWake'
-  | 'done'
-  | 'isSnoozed'
-> & {
-  onOpenTaskQuestions?: (item: HomeWorkItem) => void;
-  preview?: boolean;
-  attention?: { reason: string; actions: ReactNode };
-}) {
-  const id = useId();
-  const rowButtonRef = useRef<HTMLButtonElement>(null);
-  const [context, setContext] = useState<ContextMenuPoint | null>(null);
-  const closeContext = useCallback(() => setContext(null), []);
-  const {
-    enabled: rowActionsEnabled,
-    pinned,
-    pinAction,
-    copyActions,
-  } = useInboxRowIdentityActions(item, facts);
-  const openContext = (
-    element: HTMLElement,
-    point: ContextMenuPoint | null,
-  ) => {
-    rowButtonRef.current?.focus();
-    setContext(contextMenuAnchor(element, point));
-    return true;
-  };
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const gesture = useContextMenuGesture({
-    enabled: rowActionsEnabled && (chrome === 'hover' || Boolean(onHoldRow)),
-    touchHold: chrome !== 'hover',
-    onOpen: (element, point) => {
-      if (chrome === 'hover') return openContext(element, point);
-      onHoldRow?.(item);
-      return true;
-    },
-  });
-  const status = useObservedWorkStatus(item, now, facts);
-  const actions = inboxRowActions({
-    title: item.title,
-    now,
-    task: true,
-    open: () => onActivate(item),
-    done: done
-      ? { done: done.done, pending: done.pending, select: done.onSelect }
-      : undefined,
-    snooze: onSnoozeWake
-      ? {
-          isSnoozed: Boolean(isSnoozed),
-          choose: (wakeAt, trigger) => onSnoozeWake(item, wakeAt, trigger),
-        }
-      : undefined,
-  });
-  const menu = actions.length > 1;
-  const questionCount = facts?.taskOpenQuestionCount ?? 0;
-  return (
-    <div
-      className={`chat-dock-inbox__row inbox-row inbox-row--card inbox-row--${chrome}${menu && !attention ? ' inbox-row--has-actions' : ''}${preview || attention ? ' inbox-row--task-preview' : ''}${attention ? ' inbox-row--task-attention' : ''}`}
-      data-row-key={item.id}
-      {...gesture}
-    >
-      <button
-        type="button"
-        className="chat-dock-inbox__item inbox-row__open"
-        ref={rowButtonRef}
-        aria-label={`Open task ${item.title}${pinned ? ', Pinned' : ''}`}
-        aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
-        onKeyDown={(event) => {
-          if (
-            !rowActionsEnabled ||
-            !isContextMenuKey(event) ||
-            (chrome !== 'hover' && !onHoldRow)
-          )
-            return;
-          event.preventDefault();
-          event.stopPropagation();
-          if (chrome === 'hover') openContext(event.currentTarget, null);
-          else onHoldRow?.(item);
-        }}
-        aria-describedby={`${id}-project ${id}${attention ? ` ${id}-reason` : ''}`}
-        onClick={() =>
-          selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
-        }
-      >
-        {selectedIds && (
-          <span aria-hidden="true" className="inbox-row__selection-mark">
-            {selectedIds.has(item.id) ? <CheckGlyph /> : null}
-          </span>
-        )}
-        <InboxRowSummary
-          item={item}
-          now={now}
-          status={status}
-          statusId={id}
-          pinned={pinned}
-        >
-          <InboxRowProjectLine
-            item={item}
-            statusId={id}
-            contextLabel={projectName ?? item.projectLabel}
-            projectAccent={projectAccent}
-            projectIcon={projectIcon}
-            stationLabel={facts?.station?.label ?? item.environmentLabel}
-          />
-        </InboxRowSummary>
-        {(preview || attention) && (
-          <Tag className="inbox-row__task-kind">Task</Tag>
-        )}
-      </button>
-      {rowActionsEnabled && context && rowButtonRef.current && (
-        <ContextMenu
-          at={context}
-          origin={rowButtonRef.current}
-          label={`Actions for task ${item.title}`}
-          actions={[
-            pinAction,
-            ...copyActions,
-            ...inboxContextActions(actions, rowButtonRef.current),
-          ]}
-          onClose={closeContext}
-        />
-      )}
-      {rowActionsEnabled && detailsOpen && mounted && onDetailsOpenChange && (
-        <LazyBoundary
-          load={loadChatInboxDetailsSheet}
-          pending={null}
-          componentProps={{
-            item,
-            now,
-            facts,
-            projectAccent,
-            projectIcon,
-            triggerRef: rowButtonRef,
-            onClose: () => onDetailsOpenChange(false),
-            actions: (
-              <div className="menu-surface chat-dock-inbox-details__menu">
-                <InboxIdentityCommands actions={[pinAction, ...copyActions]} />
-              </div>
-            ),
-          }}
-        />
-      )}
-      {onOpenTaskQuestions && questionCount > 0 && (
-        <div className="inbox-row__question-link">
-          <Button variant="secondary" onClick={() => onOpenTaskQuestions(item)}>
-            {questionCount === 1
-              ? 'Open question'
-              : `${questionCount} open questions`}
-          </Button>
-        </div>
-      )}
-      {attention ? (
-        <div className="inbox-row__task-attention-details">
-          <p id={`${id}-reason`}>{attention.reason}</p>
-          <div className="inbox-row__task-attention-actions">
-            {attention.actions}
-          </div>
-        </div>
-      ) : (
-        menu && (
-          <div className="inbox-row__actions">
-            <AnchoredMenuActions
-              items={() => inboxRowMenuItems(actions)}
-              label={`Actions for task ${item.title}`}
-              triggerClassName="chat-dock-inbox__row-action inbox-row__action"
-            />
-          </div>
-        )
       )}
     </div>
   );

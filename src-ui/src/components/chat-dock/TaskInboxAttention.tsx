@@ -19,8 +19,9 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { inboxRowActions } from '../inbox-row/inbox-row-actions';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { InboxTaskRow, SnoozeActions } from './ChatDockInboxRows';
+import { SnoozeActions } from './ChatDockInboxRows';
 import type { InboxGroupListProps } from './InboxGroupList';
+import { InboxTaskRow } from './InboxTaskRow';
 import './TaskInboxAttention.css';
 
 type Attention = NonNullable<WorkFacts['taskAttention']>;
