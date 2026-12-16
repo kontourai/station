@@ -339,13 +339,29 @@ export async function checkLiveConversation(
         const last = row.at(-1)!;
         return last.x + last.width;
       });
-      expect(Math.abs(right[0]! - right[1]!)).toBeLessThan(1);
+      const [status, field] = rows.map((row) => row[0]!);
+      if (width === 390) {
+        expect(Math.abs(right[0]! - right[1]!)).toBeLessThan(1);
+        expect(field!.y - status!.y - status!.height).toBeGreaterThanOrEqual(4);
+      } else {
+        expect(Math.abs(status!.y - field!.y)).toBeLessThan(1);
+        expect(field!.x - right[0]!).toBeGreaterThanOrEqual(4);
+      }
       if (device) {
         const handoff = await page
           .getByRole('button', { name: 'Hand back to agent' })
           .boundingBox();
         if (!handoff) throw Error('Missing Device handoff');
-        expect(Math.abs(handoff.x + handoff.width - right[0]!)).toBeLessThan(1);
+        const home = await page
+          .getByRole('toolbar', { name: /iPhone/ })
+          .getByRole('button', { name: 'Home' })
+          .boundingBox();
+        if (!home) throw Error('Missing Device Home');
+        expect(handoff.height).toBeGreaterThanOrEqual(44);
+        expect(
+          Math.abs(handoff.y + handoff.height / 2 - home.y - home.height / 2),
+        ).toBeLessThan(1);
+        expect(home.x - handoff.x - handoff.width).toBeGreaterThanOrEqual(4);
       }
       for (const controls of rows) {
         expect(controls.length).toBeGreaterThan(1);
@@ -440,6 +456,25 @@ export async function checkLiveConversation(
     await bar.getByRole('button', { name: 'Start listening' }).click();
     const listening = bar.getByText('Listening', { exact: true });
     await expect(listening).toBeVisible();
+    await expect(bar.getByText(/Auto-send on/)).toBeVisible();
+    const controls = bar.locator('.view-talk__controls');
+    expect(
+      await controls.evaluate((el) => el.clientHeight),
+    ).toBeLessThanOrEqual(48);
+    const wave = controls.locator('.view-talk__wave i').first();
+    await expect(wave).toBeVisible();
+    await expect(wave).toHaveCSS('animation-iteration-count', '8');
+    const motion = await page.evaluate(() => {
+      const root = document.documentElement;
+      const previous = root.dataset.motion;
+      root.dataset.motion = 'reduce';
+      return previous;
+    });
+    await expect(wave).toHaveCSS('animation-iteration-count', '1');
+    await page.evaluate((previous) => {
+      if (previous) document.documentElement.dataset.motion = previous;
+      else delete document.documentElement.dataset.motion;
+    }, motion);
     await screenshot('talk');
     await page.evaluate(() => window.dispatchEvent(new Event('finish-speech')));
     await expect(bar.getByText('Speaking', { exact: true })).toBeVisible();

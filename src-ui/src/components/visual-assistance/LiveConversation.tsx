@@ -13,6 +13,9 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import {
+  CheckGlyph,
+  CloseGlyph,
+  glyph,
   MicGlyph,
   PauseGlyph,
   PlayGlyph,
@@ -27,6 +30,25 @@ import { useLiveVoice } from './useLiveVoice';
 import VisualAssistance from './VisualAssistance';
 import { askAboutFrames } from './visual-request';
 import './LiveConversation.css';
+
+const HangUpGlyph = glyph(
+  'M1.5 10v1l3.4-.8V8a10 10 0 0 1 6.2 0v2.2l3.4.8v-1C14.5 4 1.5 4 1.5 10Z',
+);
+const MuteGlyph = glyph(
+  'm2 2 12 12M6 3a2 2 0 0 1 4 .5V7M6 6v1a2 2 0 0 0 2 2M3 7a5 5 0 0 0 8 4M13 7l-.3 1.6M8 12v2',
+);
+
+function Wave() {
+  return (
+    <span className="view-talk__wave" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+      <i />
+    </span>
+  );
+}
 
 interface Props {
   apiBase: string;
@@ -95,32 +117,41 @@ function Choose(props: Source) {
   if (session) return <Conversation {...props} port={session.port} />;
   const target = selected === chat ? chat : undefined;
   return (
-    <section className="view-talk" aria-label="Share live view">
-      <strong className="view-talk__title">
-        <SparkleGlyph />
-        {label}
-      </strong>
-      <p>
-        {target
-          ? 'Chat saves up to 4 pictures per message. Agents can use tools.'
-          : 'Station sees up to 4 pictures per question. You stay in control.'}{' '}
-        Charges may apply.
-      </p>
-      {chat && (
-        <label>
-          <input
-            type="checkbox"
-            checked={!!target}
-            onChange={(event) =>
-              select(event.target.checked ? chat : undefined)
-            }
-          />{' '}
-          Use the open chat with {chat.current.agent}
-        </label>
-      )}
+    <section
+      className="view-talk view-talk--invite"
+      aria-label="Share live view"
+    >
+      <div>
+        <strong className="view-talk__title">
+          <SparkleGlyph />
+          {label}
+        </strong>
+        <p>
+          {target
+            ? 'Chat saves up to 4 pictures per message. Agents can use tools.'
+            : 'Station sees up to 4 pictures per question. You stay in control.'}{' '}
+          Charges may apply.
+        </p>
+        {chat && (
+          <label>
+            <input
+              type="checkbox"
+              checked={!!target}
+              onChange={(event) =>
+                select(event.target.checked ? chat : undefined)
+              }
+            />{' '}
+            Use the open chat with {chat.current.agent}
+          </label>
+        )}
+      </div>
       <ActionRow
         overflowLabel="More ways to ask"
-        secondary={<Button onClick={onClose}>Cancel</Button>}
+        secondary={
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        }
         primary={
           <Button
             variant="primary"
@@ -320,176 +351,214 @@ function Conversation({
           ? 'Speaking'
           : 'Sharing';
   const title = port ? port.current.agent : 'Station';
+  const talking = voice.listening || voice.reading || auto;
+  const playbackAction = voice.reading ? 'Stop reading' : 'Mute';
+  const finishAction = auto ? 'Send now' : 'Done';
+  const pauseAction = paused ? 'Resume' : 'Pause';
+  const submitAction = port ? 'Send' : 'Ask';
   return (
-    <section
-      className="view-talk"
-      aria-label="Live conversation"
-      data-paused={paused || undefined}
-    >
-      <div className="view-talk__bar">
-        <span role="status" title={title}>
-          <strong>{status}</strong> · {title}
-        </span>
-        <ActionRow
-          overflowLabel="Conversation options"
-          secondary={
-            <Button
-              size="sm"
-              onClick={
-                paused
-                  ? () => {
-                      setError('');
-                      setPaused(false);
-                    }
-                  : pause
-              }
-            >
-              {paused ? <PlayGlyph /> : <PauseGlyph />}
-              {paused ? 'Resume' : 'Pause'}
-            </Button>
-          }
-          primary={
-            <Button size="sm" onClick={onClose}>
-              End
-            </Button>
-          }
-          overflow={
-            paused
-              ? []
-              : [
-                  ...(last &&
-                  voice.playback &&
-                  !voice.reading &&
-                  !voice.listening &&
-                  !busy
-                    ? [
-                        {
-                          key: 'read',
-                          label: 'Read aloud',
-                          onSelect: () => voice.speak(last.answer),
-                        },
-                      ]
-                    : []),
-                  ...(last
-                    ? [
-                        {
-                          key: 'history',
-                          label: expanded ? 'Hide history' : 'Recent questions',
-                          onSelect: () => setExpanded(!expanded),
-                        },
-                      ]
-                    : []),
-                ]
-          }
-        />
-      </div>
-      {!paused && (
-        <>
-          {last && !confirmVoice && (
-            <div className="view-talk__answers" aria-live="polite">
-              {(expanded ? history : [last]).map((item, i) => (
-                <div key={i}>
-                  {expanded && <strong>{item.question}</strong>}
-                  <p>{item.answer}</p>
-                </div>
-              ))}
-              {stale && <p>View changed. Ask for a new pointer.</p>}
-            </div>
-          )}
-          {confirmVoice ? (
-            <>
-              <p>
-                Auto-send speech and pictures to {title} after each pause?
-                Replies play aloud.
+    <section className="view-talk" aria-label="Live conversation">
+      {!paused && last && !confirmVoice && (
+        <div className="view-talk__answers" aria-live="polite">
+          <SparkleGlyph />
+          <div>
+            {(expanded ? history : [last]).map((item, i) => (
+              <div key={i}>
+                {expanded && <strong>{item.question}</strong>}
+                <p>{item.answer}</p>
+              </div>
+            ))}
+            {stale && (
+              <p className="view-talk__hint">
+                View changed. Ask for a new pointer.
               </p>
-              <ActionRow
-                overflowLabel="Voice options"
-                secondary={<Button onClick={silence}>Cancel</Button>}
-                primary={
-                  <Button
-                    variant="primary"
-                    onClick={() => {
-                      setError('');
-                      setConfirmVoice(false);
-                      setAuto(true);
-                      voice.listen(true);
-                    }}
-                  >
-                    Start listening
-                  </Button>
-                }
-              />
-            </>
-          ) : voice.listening || voice.reading ? (
-            <div className="view-talk__input">
-              <span>
-                {voice.reading
-                  ? 'Reading reply'
-                  : auto
-                    ? 'Auto-send on'
-                    : 'Speak, then review'}
-              </span>
-              <Button onClick={silence}>
-                {voice.reading ? 'Stop reading' : 'Mute'}
-              </Button>
-              {voice.listening && !voice.transcribing && (
-                <Button variant="primary" onClick={voice.done}>
-                  {auto ? 'Send now' : 'Done'}
-                </Button>
-              )}
-            </div>
-          ) : (
-            <form
-              className="view-talk__input"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void submit(text);
-              }}
-            >
-              <input
-                className="control control--input"
-                aria-label="Question about live view"
-                placeholder="Ask a question…"
-                maxLength={4000}
-                disabled={busy}
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-              />
-              {voice.supported && !text && (
-                <Button
-                  aria-label="Speak a question"
-                  disabled={busy}
-                  onClick={() => {
-                    setError('');
-                    voice.listen();
-                  }}
-                >
-                  <MicGlyph />
-                </Button>
-              )}
-              {voice.handsFree && !text ? (
-                <Button
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => setConfirmVoice(true)}
-                >
-                  Hands-free
-                </Button>
-              ) : (
-                <Button
-                  type="submit"
-                  variant="primary"
-                  disabled={busy || !text.trim()}
-                >
-                  <SendGlyph />
-                  {port ? 'Send' : 'Ask'}
-                </Button>
-              )}
-            </form>
-          )}
-        </>
+            )}
+          </div>
+        </div>
       )}
       {error && <ErrorState variant="compact" title={error} />}
+      <div className="view-talk__controls">
+        <div className="view-talk__bar">
+          <div
+            role="status"
+            data-paused={paused || undefined}
+            data-waiting={busy || undefined}
+          >
+            {talking && !busy ? (
+              <Wave key={status} />
+            ) : (
+              <span className="view-talk__light" />
+            )}
+            <div>
+              <strong>{status}</strong>
+              <div className="view-talk__detail">
+                {auto && <span>Auto-send on · </span>}
+                <span title={title}>{title}</span>
+              </div>
+            </div>
+          </div>
+          {(voice.listening || voice.reading) && (
+            <Button
+              variant="ghost"
+              aria-label={playbackAction}
+              title={playbackAction}
+              onClick={silence}
+            >
+              {voice.reading ? <CloseGlyph /> : <MuteGlyph />}
+            </Button>
+          )}
+          {voice.listening && !voice.transcribing && (
+            <Button
+              variant="primary"
+              aria-label={finishAction}
+              title={finishAction}
+              onClick={voice.done}
+            >
+              {auto ? <SendGlyph /> : <CheckGlyph />}
+            </Button>
+          )}
+          <ActionRow
+            overflowLabel="Conversation options"
+            secondary={
+              <Button
+                variant="ghost"
+                aria-label={pauseAction}
+                title={pauseAction}
+                onClick={
+                  paused
+                    ? () => {
+                        setError('');
+                        setPaused(false);
+                      }
+                    : pause
+                }
+              >
+                {paused ? <PlayGlyph /> : <PauseGlyph />}
+              </Button>
+            }
+            primary={
+              <Button
+                variant="ghost"
+                className="view-talk__end"
+                aria-label="End"
+                title="End"
+                onClick={onClose}
+              >
+                <HangUpGlyph />
+              </Button>
+            }
+            overflow={
+              paused || talking
+                ? []
+                : [
+                    ...(last && voice.playback && !busy
+                      ? [
+                          {
+                            key: 'read',
+                            label: 'Read aloud',
+                            onSelect: () => voice.speak(last.answer),
+                          },
+                        ]
+                      : []),
+                    ...(last
+                      ? [
+                          {
+                            key: 'history',
+                            label: expanded
+                              ? 'Hide history'
+                              : 'Recent questions',
+                            onSelect: () => setExpanded(!expanded),
+                          },
+                        ]
+                      : []),
+                  ]
+            }
+          />
+        </div>
+        {!paused && !talking && !confirmVoice && (
+          <form
+            className="view-talk__input"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit(text);
+            }}
+          >
+            <input
+              className="control control--input"
+              aria-label="Question about live view"
+              placeholder="Ask about this view…"
+              maxLength={4000}
+              disabled={busy}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+            {voice.supported && !text && (
+              <Button
+                variant="ghost"
+                aria-label="Speak a question"
+                title="Speak a question"
+                disabled={busy}
+                onClick={() => {
+                  setError('');
+                  voice.listen();
+                }}
+              >
+                <MicGlyph />
+              </Button>
+            )}
+            {voice.handsFree && !text ? (
+              <Button
+                variant="primary"
+                aria-label="Hands-free"
+                title="Hands-free"
+                disabled={busy}
+                onClick={() => setConfirmVoice(true)}
+              >
+                <Wave />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                variant="primary"
+                aria-label={submitAction}
+                title={submitAction}
+                disabled={busy || !text.trim()}
+              >
+                <SendGlyph />
+              </Button>
+            )}
+          </form>
+        )}
+      </div>
+      {confirmVoice && (
+        <div className="view-talk__confirm">
+          <p>
+            Auto-send speech and pictures to {title} after each pause? Replies
+            play aloud.
+          </p>
+          <ActionRow
+            overflowLabel="Voice options"
+            secondary={
+              <Button variant="ghost" onClick={silence}>
+                Cancel
+              </Button>
+            }
+            primary={
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setError('');
+                  setConfirmVoice(false);
+                  setAuto(true);
+                  voice.listen(true);
+                }}
+              >
+                <Wave /> Start listening
+              </Button>
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

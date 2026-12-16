@@ -12,9 +12,10 @@ On an interactive [Browser](browser-workspace.md) or
 Browser also needs **Browser artifacts**. Keep clicking, scrolling or typing.
 Try “What changed when I saved?” or “Where do I go next?”
 
-- Type and choose **Ask**, or use the microphone, choose **Done** and check
-  your words before sending. Choose **⋯ → Recent questions** to see earlier replies.
-- With browser WebSpeech input and playback available, choose **Hands-free → Start listening**.
+- Type and press the up arrow to send. For dictation, tap the microphone,
+  then the check mark to review your words. **⋯ → Recent questions** shows earlier replies.
+- With browser WebSpeech input and playback available, tap the waveform
+  (**Hands-free**), then **Start listening**.
   Each pause in speech can send a question automatically. Station reads the start
   of the reply aloud, then listens again. Say “pause” while listening or choose
   **Pause** at any time. **Resume** restarts picture capture with the mic off.
@@ -34,11 +35,12 @@ its composer clear. **Send** or hands-free speech adds the pictures and
 question to that chat. The Agent can use its normal tools and approvals.
 With [Station Voice](local-speech.md#talk-in-an-existing-chat) enabled,
 browser playback uses your chosen speed and the voice assigned to that Agent.
-Sharing alone leaves control with you. Use **Hand back to agent** beside
-the Device status or in the Browser control menu. Tap the page or choose
-**Take control** on Device to drive again.
+Sharing alone leaves control with you. On Device, tap **You** beside the
+device name to hand control back to the Agent. Tap **Agent** to take it back.
+In Browser, choose **Hand back to agent** in the control menu. Tap the page
+to drive again.
 
-**Pause** clears recent pictures and stops listening and playback. **End**
+**Pause** clears recent pictures and stops listening and playback. The red **End** button
 also clears local conversation history. Hiding the page ends sharing. These
 actions cannot recall pictures already sent or stop accepted chat work.
 Check the chat for approvals or use its **Stop** action.

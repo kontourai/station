@@ -1767,12 +1767,16 @@ function DeviceToolbar({
   return (
     <>
       <div className="device-pane__toolbar">
-        <p className="device-pane__identity">
+        <p
+          className="device-pane__identity"
+          title={`${session.name} · ${hostLabel} · ${osLabel(session)}`}
+        >
           <span className="device-pane__identity-name">{session.name}</span>
           <span className="device-pane__identity-meta">
             {hostLabel} · {osLabel(session)}
           </span>
         </p>
+        {api.control}
         <div
           aria-label={`${session.name} controls`}
           className="device-pane__actions"

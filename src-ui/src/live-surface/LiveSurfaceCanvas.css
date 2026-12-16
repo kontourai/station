@@ -28,6 +28,24 @@
   margin: 0;
 }
 
+.live-surface .live-surface__handoff {
+  flex: none;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.live-surface__handoff[data-tone="you"] {
+  color: var(--k-brand);
+}
+.live-surface__handoff[data-tone="agent"] {
+  color: var(--accent-warning);
+}
+.live-surface__handoff svg {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.live-surface__handoff:hover svg {
+  transform: rotate(180deg);
+}
 .live-surface__toolbar[data-assist] {
   padding-inline: var(--k-space-3);
 }
@@ -364,12 +382,16 @@
 /* Reset zoom, and a pane's Full screen: small, over the picture's corners.
    Scoped under .live-surface so the shared ghost Button's transparent
    background does not win on order: over any page, these need a backdrop. */
-.live-surface .live-surface__assist,
 .live-surface .live-surface__zoom-reset,
 .live-surface .live-surface__fullscreen {
   background: rgb(0 0 0 / 0.55);
   border-radius: var(--k-radius-sm);
   color: #fff;
+}
+
+.live-surface .live-surface__assist,
+.live-surface .live-surface__zoom-reset,
+.live-surface .live-surface__fullscreen {
   min-height: 44px;
   min-width: 44px;
   position: absolute;
@@ -389,13 +411,24 @@
   top: auto;
 }
 
-.live-surface__assist {
-  bottom: var(--k-space-1);
-  left: var(--k-space-1);
+.live-surface .live-surface__assist,
+.live-surface .live-surface__fullscreen {
+  border-radius: var(--radius-pill);
+  bottom: var(--k-space-2);
+}
+.live-surface .live-surface__assist {
+  left: var(--k-space-2);
+  padding-inline: var(--k-space-4);
+}
+.live-surface__assist svg {
+  font-size: var(--st-heading);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.live-surface__assist:hover svg {
+  transform: rotate(18deg) scale(1.15);
 }
 .live-surface__fullscreen {
-  bottom: var(--k-space-1);
-  right: var(--k-space-1);
+  right: var(--k-space-2);
 }
 
 /* On a fine pointer the pane's Full screen waits for hover or focus (the
@@ -544,4 +577,11 @@
     linear-gradient(to right, black 30%, transparent 30% 70%, black 70%);
   mask-composite: intersect;
   outline: 1px solid white;
+  animation: point-arrival var(--motion-slow) var(--ease-out);
+}
+@keyframes point-arrival {
+  from {
+    transform: translate(-50%, -50%) scale(1.5);
+    opacity: 0;
+  }
 }

@@ -23,7 +23,12 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
-import { ExpandGlyph, MoreGlyph } from '../components/icons/Glyph';
+import {
+  ExpandGlyph,
+  glyph,
+  MoreGlyph,
+  SparkleGlyph,
+} from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { Empty, ErrorState } from '../components/state';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
@@ -32,6 +37,7 @@ import { useConstrainedNetwork } from '../platform/networkCost';
 import { AgentActionOverlay } from './AgentActionOverlay';
 import {
   CONTROLS_AUTO_HIDE_MS,
+  DRIVER_CHIP,
   DRIVER_TEXT,
   isKeyboardFocus,
   LiveSurfaceViewerControls,
@@ -242,8 +248,11 @@ export interface LiveSurfaceOverlayGeometry {
   visible: boolean;
 }
 
+const SwapGlyph = glyph('M2 5h12l-3-3M14 11H2l3 3');
+
 /** What `renderHeader` receives. */
 export interface LiveSurfaceHeaderApi {
+  control?: ReactNode;
   surface: UseLiveSurfaceResult;
   /**
    * Input would be delivered right now: the stream is live, the surface is
@@ -1522,6 +1531,22 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   const { onControlState } = props;
   const { status, claimControl, releaseControl, keepControlAlive } = surface;
   const tone = controller.tone;
+  const handoff = holding ? 'Hand back to agent' : 'Take control';
+  const control =
+    assistKey && props.renderHeader && !props.hostControls ? (
+      <Button
+        size="sm"
+        variant="ghost"
+        className="live-surface__handoff"
+        data-tone={tone}
+        aria-label={handoff}
+        title={`${DRIVER_TEXT[tone]}. ${handoff}`}
+        onClick={() => void (holding ? releaseControl() : claimControl())}
+      >
+        <span aria-live="polite">{DRIVER_CHIP[tone]}</span>
+        <SwapGlyph />
+      </Button>
+    ) : null;
 
   // ---- immersive: the same element over the whole viewport ----
   const {
@@ -1687,10 +1712,10 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     >
       {immersive
         ? null
-        : props.renderHeader?.({ surface, inputReady, sendInput })}
+        : props.renderHeader?.({ surface, inputReady, sendInput, control })}
       {/* With host controls the toolbar is left only for "Retry"; the
           immersive bar replaces it. */}
-      {(props.hostControls || immersive) &&
+      {(props.hostControls || immersive || control) &&
       surface.status !== 'unavailable' &&
       surface.status !== 'denied' ? null : (
         <div
@@ -1717,7 +1742,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
                   void (holding ? releaseControl() : claimControl())
                 }
               >
-                {holding ? 'Hand back to agent' : 'Take control'}
+                {handoff}
               </Button>
             ) : null}
             {surface.status === 'unavailable' || surface.status === 'denied' ? (
@@ -1882,11 +1907,12 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
         {assistKey && !assisting && !immersive && (
           <Button
             className="live-surface__assist"
+            variant="primary"
             size="sm"
             onClick={() => setAssisting(assistKey)}
             aria-label="Visual assistance"
           >
-            Ask
+            <SparkleGlyph /> Ask
           </Button>
         )}
         {props.fullScreenButton && !immersive ? (
