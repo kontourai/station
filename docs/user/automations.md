@@ -4,6 +4,11 @@ An automation is work Station runs for you on a schedule: every weekday at
 9:00, every hour, or once at a set time. Open **Automations** in the sidebar
 (it was called Schedule; old `/schedule` links still work).
 
+For a one-time job, the built-in scheduler sets a timer for the scheduled
+time as it approaches. Keep the host running and awake. A busy host, the
+agent and notification delivery can all add delay. The regular minute check
+picks up jobs if the timer is missed.
+
 ## The list
 
 **Next 7 days** shows what runs from now to the end of the sixth day after
