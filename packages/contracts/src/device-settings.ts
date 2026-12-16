@@ -119,14 +119,18 @@ export interface InboxSectionsState {
   external?: boolean;
 }
 
-/**
- * kontourai/station-archive#3314: the project sidebar's "Open chats" and "Drafts"
- * sections — each independently collapsible AND removable from the sidebar
- * altogether. Boolean fields on purpose (not a tri-state enum), so the
- * device-settings store's shared composite boolean-field validator covers
- * imported values without a bespoke check.
- */
-export interface SidebarSectionsState {
+export const SIDEBAR_SECTION_IDS = [
+  'shortcuts',
+  'orbit',
+  'projects',
+  'apps',
+] as const;
+export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
+
+/** True folds the named section. Preserve the older chat and draft choices. */
+export interface SidebarSectionsState
+  extends Partial<Record<SidebarSectionId, boolean>> {
+  order?: SidebarSectionId[];
   openChatsCollapsed: boolean;
   openChatsHidden: boolean;
   draftsCollapsed: boolean;
@@ -1099,9 +1103,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'Sidebar sections',
-    help: 'The sidebar’s Open chats and Drafts sections reopen as you left them on this device.',
-    description:
-      'Collapsed and removed state of the sidebar Open chats and Drafts sections.',
+    help: 'Keep the sidebar order and collapsed sections on this device.',
+    description: 'Sidebar section order and visibility.',
     // archive#3314 — new sections state; never had a pre-unification key.
     defaultValue: DEFAULT_SIDEBAR_SECTIONS,
   }),

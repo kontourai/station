@@ -67,6 +67,7 @@ const loadAppsLibrary = () =>
  * instance-sharing route lands, the marking lands with it.
  */
 interface ProjectSidebarBoardsProps {
+  hideHeading?: boolean;
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -182,6 +183,7 @@ function BoardRowMenu({
 }
 
 export function ProjectSidebarBoards({
+  hideHeading,
   collapsed,
   isMobile,
   navigate,
@@ -529,9 +531,11 @@ export function ProjectSidebarBoards({
 
   const content = (
     <>
-      <div className="sidebar__section-label sidebar__section-label--boards">
-        <span className="sidebar__section-label-text">Apps</span>
-      </div>
+      {!hideHeading && (
+        <div className="sidebar__section-label sidebar__section-label--boards">
+          <span className="sidebar__section-label-text">Apps</span>
+        </div>
+      )}
       {/* Discover is how apps are added. The Apps library preview keeps its one
           entry until the Apps destination replaces it; the rail has no room
           for a labelled button. */}

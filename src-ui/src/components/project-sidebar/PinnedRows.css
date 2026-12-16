@@ -27,13 +27,3 @@
   inline-size: var(--st-icon-lg);
   block-size: var(--st-icon-lg);
 }
-
-.sidebar--collapsed .sidebar__orbit-pins {
-  margin-block-start: var(--k-space-2);
-  padding-block-start: var(--k-space-2);
-  border-block-start: 1px solid var(--k-line);
-}
-
-.sidebar__pinned:has(.sidebar__orbit-pins) + [data-new-project-trigger] {
-  margin-block-start: var(--k-space-4);
-}

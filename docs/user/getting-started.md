@@ -1373,11 +1373,8 @@ for the rest. Search always finds everything.
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
 dock's own New chat does, and opens Chat when no dock is showing. **Home** and
 **Automations** sit above your Projects, with any item you pin from Customize
-under them. With the **Orbit** preview on, choose **Pin to sidebar** on
-an agent to keep a direct link to its workspace under **Pinned in Orbit**.
-Below the Projects list, **Apps** has one row for each app you have, each
-with its own icon, and
-**Discover** last. A fresh install has only Discover and reads "Apps you add
+under them. By default, **Apps** follows Projects, with an icon for each
+app and **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows
 pinned to the bottom. **Customize** carries a dot when one of its items needs
 you. Your initials beside Settings open a summary of your access with **My
@@ -1390,9 +1387,16 @@ sidebar button collapses the desktop map to a rail of icons, one for each row
 above; clicking a project icon opens its views without navigating first.
 Conversations and composer drafts stay in the chat dock and its inbox (⌘D).
 
+With the **Orbit** preview on, **Pin to sidebar** adds an agent to
+**Orbit agents**. Pins from Customize appear under **Shortcuts**. These
+sections appear when you pin something. Select a heading to collapse or
+expand its section. Use the heading’s **⋯** menu to move a section up or
+down, including **Projects** and **Apps**. Station remembers the layout
+on this device. The icon rail shows all the rows in your chosen order.
+
 To keep a Customize item one click away, open **Customize** and press the pin on
 its card (**Pin Providers to sidebar**). The item becomes a row of its own in the
-sidebar, above Projects, with its own dot when it needs you. Its **⋯** (or a
+sidebar with its own dot when it needs you. Its **⋯** (or a
 right-click, or the context-menu key) offers **Unpin from sidebar**, **Move up** and
 **Move down** in a small menu that floats over the rows below it, and the item's page has **Unpin from sidebar** in its header. Pins
 belong to your account, so they follow you to your other devices. Without an

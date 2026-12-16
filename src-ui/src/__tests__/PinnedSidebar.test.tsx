@@ -317,14 +317,14 @@ test('the Orbit group follows Customize pins and disappears when disabled or emp
   const view = renderSidebar(pins);
   await screen.findByRole('button', { name: 'Tools' });
   expect(pinnedNames()).toEqual(['Tools', 'Engines']);
-  expect(screen.queryByText('Pinned in Orbit')).toBeNull();
+  expect(screen.queryByText('Orbit agents')).toBeNull();
   view.unmount();
   state.previews = [{ id: 'standing-agents', enabled: true }];
   renderSidebar(pins);
   const pin = await screen.findByRole('button', { name: 'Daybreak' });
-  const group = screen.getByRole('region', { name: 'Pinned in Orbit' });
+  const group = screen.getByRole('region', { name: 'Orbit agents' });
   expect(
-    within(group).getByRole('heading', { name: 'Pinned in Orbit' }),
+    within(group).getByRole('heading', { name: 'Orbit agents' }),
   ).toBeTruthy();
   expect(group.contains(pin)).toBe(true);
   expect(within(group).queryByRole('button', { name: 'Engines' })).toBeNull();
@@ -336,7 +336,95 @@ test('the Orbit group follows Customize pins and disappears when disabled or emp
   fireEvent.click(await screen.findByText('Unpin from sidebar'));
   await waitFor(() => expect(pinnedNames()).toEqual(['Tools', 'Engines']));
   expect(currentRows()).toEqual(['Orbit']);
-  expect(screen.queryByText('Pinned in Orbit')).toBeNull();
+  expect(screen.queryByText('Orbit agents')).toBeNull();
+});
+
+test('sections move in reading order, remember folds on reload and restore the current Orbit link', async () => {
+  state.orbit = true;
+  state.previews = [{ id: 'standing-agents', enabled: true }];
+  state.pathname = `/standing-agents/${agentId}`;
+  const user = userEvent.setup();
+  const pins = ['tools', `orbit-${agentId}`];
+  const view = renderSidebar(pins);
+  const headings = () =>
+    within(nav())
+      .getAllByRole('heading')
+      .map((node) => node.textContent);
+  await screen.findByRole('button', { name: 'Daybreak' });
+  expect(headings()).toEqual(['Shortcuts', 'Orbit agents', 'Projects', 'Apps']);
+  const menu = screen.getByRole('button', {
+    name: 'Orbit agents section actions',
+  });
+  await user.click(menu);
+  await user.click(screen.getByRole('menuitem', { name: 'Move section up' }));
+  expect(headings()).toEqual(['Orbit agents', 'Shortcuts', 'Projects', 'Apps']);
+  await waitFor(() => expect(document.activeElement).toBe(menu));
+  await user.click(menu);
+  expect(
+    screen.getByRole('menuitem', { name: 'Move section up' }),
+  ).toHaveProperty('disabled', true);
+  await user.keyboard('{Escape}');
+  await user.click(screen.getByRole('button', { name: 'Orbit agents' }));
+  expect(currentRows()).toEqual(['Orbit']);
+  await user.click(screen.getByRole('button', { name: 'Projects' }));
+  expect(screen.queryByRole('button', { name: 'Notes API' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'New Project' })).toBeTruthy();
+  expect(saved).toEqual([]);
+  view.unmount();
+  deviceSettingsStore.reloadFromStorage();
+  renderSidebar(pins);
+  const toggle = await screen.findByRole('button', {
+    name: 'Orbit agents',
+    expanded: false,
+  });
+  expect(headings()).toEqual(['Orbit agents', 'Shortcuts', 'Projects', 'Apps']);
+  expect(screen.queryByRole('button', { name: 'Daybreak' })).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Projects', expanded: false }),
+  ).toBeTruthy();
+  await user.click(toggle);
+  await screen.findByRole('button', { name: 'Daybreak' });
+  expect(currentRows()).toEqual(['Daybreak']);
+});
+
+test('folding shortcuts returns the current location to Customize and disabling Orbit restores the original sidebar', async () => {
+  state.previews = [{ id: 'standing-agents', enabled: true }];
+  state.pathname = '/customize/engines';
+  const view = renderSidebar(['engines']);
+  await screen.findByRole('button', { name: 'Engines' });
+  expect(currentRows()).toEqual(['Engines']);
+  fireEvent.click(screen.getByRole('button', { name: 'Shortcuts' }));
+  await waitFor(() => expect(currentRows()).toEqual(['Customize']));
+  view.unmount();
+  state.previews = [];
+  renderSidebar(['engines']);
+  await screen.findByRole('button', { name: 'Engines' });
+  expect(currentRows()).toEqual(['Engines']);
+  expect(screen.queryByRole('button', { name: 'Shortcuts' })).toBeNull();
+});
+
+test('moving Apps skips missing pin groups and the rail keeps folded items reachable', async () => {
+  state.previews = [{ id: 'standing-agents', enabled: true }];
+  const user = userEvent.setup();
+  renderSidebar([]);
+  await user.click(
+    await screen.findByRole('button', { name: 'Apps section actions' }),
+  );
+  await user.click(screen.getByRole('menuitem', { name: 'Move section up' }));
+  expect(
+    within(nav())
+      .getAllByRole('heading')
+      .map((node) => node.textContent),
+  ).toEqual(['Apps', 'Projects']);
+  await user.click(screen.getByRole('button', { name: 'Apps' }));
+  expect(screen.queryByRole('button', { name: 'Discover' })).toBeNull();
+  act(() => deviceSettingsStore.set('projectSidebarCollapsed', true));
+  await screen.findByRole('button', { name: 'Discover' });
+  act(() => deviceSettingsStore.set('projectSidebarCollapsed', false));
+  expect(
+    await screen.findByRole('button', { name: 'Apps', expanded: false }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Discover' })).toBeNull();
 });
 
 test('moving an Orbit pin skips interleaved Customize items and stops at the group boundary', async () => {

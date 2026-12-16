@@ -3,7 +3,6 @@ import {
   type MouseEvent,
   type RefObject,
   useEffect,
-  useId,
   useRef,
   useState,
 } from 'react';
@@ -35,6 +34,7 @@ import './ProjectSidebarBoards.css';
 import './PinnedRows.css';
 
 interface PinnedRowsProps {
+  orbitOnly?: boolean;
   orbitScope?: ReturnType<typeof useHostRequestAuthorityScope>;
   collapsed: boolean;
   isMobile: boolean;
@@ -146,8 +146,7 @@ function PinnedRow({
 }
 
 /**
- * The items a person pinned (`navigation-09`), under the places and
- * above Projects. Each row is its item's own link with its own attention dot.
+ * One group of sidebar pins (`navigation-09`). Each row is its item's own link with its own attention dot.
  * A row's `⋯` (or a right-click, or the keyboard's context-menu gesture) offers
  * Unpin from sidebar, Move up and Move down, so a pin is placed, moved and
  * removed without a mouse.
@@ -155,7 +154,16 @@ function PinnedRow({
 export default function PinnedRows(props: PinnedRowsProps) {
   if (props.orbitScope)
     return <WithOrbit {...props} scope={props.orbitScope} />;
-  return <Rows {...props} />;
+  return props.orbitOnly ? <Rows {...props} /> : <CustomizeRows {...props} />;
+}
+
+function CustomizeRows(props: PinnedRowsProps) {
+  const items = new Map(
+    useCustomizeGroups().flatMap((group) =>
+      group.items.map((item) => [item.id, item] as const),
+    ),
+  );
+  return <Rows {...props} items={items} />;
 }
 
 function WithOrbit({
@@ -175,6 +183,8 @@ function WithOrbit({
 }
 
 function Rows({
+  orbitOnly = false,
+  items,
   agents,
   loading,
   collapsed,
@@ -182,7 +192,11 @@ function Rows({
   navigate,
   activePath,
   onAfterNavigate,
-}: PinnedRowsProps & { agents?: StandingAgentRecord[]; loading?: boolean }) {
+}: PinnedRowsProps & {
+  items?: Map<string, CustomizeItem>;
+  agents?: StandingAgentRecord[];
+  loading?: boolean;
+}) {
   const {
     pinned: entries,
     unpin,
@@ -190,24 +204,18 @@ function Rows({
     unavailableReason,
   } = useCustomizePins();
   const byId = new Map(agents?.map((agent) => [agent.id, agent]));
-  const pinned = entries.map((entry) =>
-    entry.orbitId
-      ? {
-          ...entry,
-          label:
-            byId.get(entry.orbitId)?.name ??
-            (loading ? 'Loading Orbit agent…' : entry.label),
-        }
-      : entry,
-  );
-  const orbitHeading = useId();
-  const orbitPins = pinned.filter((entry) => entry.orbitId);
-  const customizePins = pinned.filter((entry) => !entry.orbitId);
-  const items = new Map(
-    useCustomizeGroups().flatMap((group) =>
-      group.items.map((item) => [item.id, item] as const),
-    ),
-  );
+  const pinned = entries
+    .filter((entry) => Boolean(entry.orbitId) === orbitOnly)
+    .map((entry) =>
+      entry.orbitId
+        ? {
+            ...entry,
+            label:
+              byId.get(entry.orbitId)?.name ??
+              (loading ? 'Loading Orbit agent…' : entry.label),
+          }
+        : entry,
+    );
   const currentItem = customizeItemForView(resolveViewFromPath(activePath));
   const [openId, setOpenId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -230,7 +238,9 @@ function Rows({
     const container = containerRef.current;
     const neighbour = pinned[index + 1] ?? pinned[index - 1];
     const sidebar = container?.closest('.sidebar__body') ?? container;
-    const fallback = container ? buttonBefore(container) : null;
+    const fallback = container
+      ? buttonBefore(container.closest<HTMLElement>('section') ?? container)
+      : null;
     // Said, and focus moved, only if the change was sent; the announcement
     // waits for the Station to confirm it, and a failed write says nothing.
     const sent = unpin(id, () => announcePin(`${label} unpinned`));
@@ -252,12 +262,11 @@ function Rows({
     id: string,
     label: string,
     index: number,
-    count: number,
     direction: 'up' | 'down',
   ) => {
     move(id, direction, () =>
       announcePin(
-        `${label} moved to position ${index + (direction === 'up' ? 0 : 2)} of ${count}`,
+        `${label} moved to position ${index + (direction === 'up' ? 0 : 2)} of ${pinned.length}`,
       ),
     );
   };
@@ -265,14 +274,13 @@ function Rows({
   const menuFor = (
     entry: SidebarPin,
     index: number,
-    count: number,
   ): readonly AnchoredMenuAction[] => [
     {
       id: 'unpin',
       label: 'Unpin from sidebar',
       icon: <PinMark />,
       unavailable: !!unavailableReason,
-      onSelect: () => unpinRow(entry.id, entry.label, pinned.indexOf(entry)),
+      onSelect: () => unpinRow(entry.id, entry.label, index),
     },
     {
       id: 'up',
@@ -280,23 +288,23 @@ function Rows({
       icon: <ArrowUpGlyph />,
       unavailable: !!unavailableReason,
       disabled: index === 0,
-      onSelect: () => moveRow(entry.id, entry.label, index, count, 'up'),
+      onSelect: () => moveRow(entry.id, entry.label, index, 'up'),
     },
     {
       id: 'down',
       label: 'Move down',
       icon: <ArrowDownGlyph />,
       unavailable: !!unavailableReason,
-      disabled: index === count - 1,
-      onSelect: () => moveRow(entry.id, entry.label, index, count, 'down'),
+      disabled: index === pinned.length - 1,
+      onSelect: () => moveRow(entry.id, entry.label, index, 'down'),
     },
   ];
 
-  const renderRow = (entry: SidebarPin, index: number, group: SidebarPin[]) => (
+  const renderRow = (entry: SidebarPin, index: number) => (
     <PinnedRow
       key={entry.id}
       entry={entry}
-      item={items.get(entry.id)}
+      item={items?.get(entry.id)}
       agent={entry.orbitId ? byId.get(entry.orbitId) : undefined}
       current={
         entry.orbitId ? activePath === entry.route : currentItem === entry.id
@@ -305,7 +313,7 @@ function Rows({
       isMobile={isMobile}
       open={openId === entry.id}
       rowRef={rowRef(entry.id)}
-      menuItems={menuFor(entry, index, group.length)}
+      menuItems={menuFor(entry, index)}
       menuNote={unavailableReason ?? undefined}
       onSelect={() => {
         navigate(entry.route);
@@ -323,18 +331,7 @@ function Rows({
 
   return (
     <div className="sidebar__pinned" ref={containerRef}>
-      {customizePins.map(renderRow)}
-      {orbitPins.length > 0 && (
-        <section className="sidebar__orbit-pins" aria-labelledby={orbitHeading}>
-          <h2
-            className={collapsed ? 'sr-only' : 'sidebar__section-label'}
-            id={orbitHeading}
-          >
-            Pinned in Orbit
-          </h2>
-          {orbitPins.map(renderRow)}
-        </section>
-      )}
+      {pinned.map(renderRow)}
     </div>
   );
 }

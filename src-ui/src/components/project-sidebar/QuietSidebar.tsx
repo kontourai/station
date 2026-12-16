@@ -1,6 +1,9 @@
 import { flushSync } from 'react-dom';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
-import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
+import {
+  APP_DESTINATION_REGISTRY,
+  customizeItemForView,
+} from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -27,6 +30,8 @@ import './QuietSidebar.css';
  * Projects list, and loads this chunk after them.
  */
 interface QuietSidebarPartProps {
+  hideHeading?: boolean;
+  shortcutsFolded?: boolean;
   part: 'new-chat' | 'places' | 'apps' | 'footer';
   collapsed: boolean;
   isMobile: boolean;
@@ -51,6 +56,7 @@ function useCustomizeNeedsAttention(): boolean {
 }
 
 function QuietFooter({
+  shortcutsFolded,
   collapsed,
   isMobile,
   navigate,
@@ -79,7 +85,10 @@ function QuietFooter({
               : customize.label()
           }
           icon={destinationIcon('customize')}
-          current={customizeCurrent}
+          current={
+            customizeCurrent ||
+            Boolean(shortcutsFolded && customizeItemForView(view))
+          }
           collapsed={collapsed}
           trailing={
             needsAttention ? (
