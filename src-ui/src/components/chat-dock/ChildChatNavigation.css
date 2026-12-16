@@ -47,9 +47,12 @@
   flex-direction: column;
 }
 
+/* History needs the dock’s flex layout before the first transcript loads. */
+.chat-dock__reader,
 .child-chat-parent-reader {
   display: contents;
 }
+.chat-dock__reader[hidden],
 .child-chat-parent-reader[hidden] {
   display: none;
 }
