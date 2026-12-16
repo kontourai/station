@@ -8117,7 +8117,7 @@ fn station_ensure_bundled_local_profile_blocking(
     authority: NativeProfileAuthority,
     pending: NativePendingPairingCredentials,
 ) -> Result<Option<String>, String> {
-    if cfg!(feature = "remote-client") {
+    if desktop_client_only(&app) {
         return Ok(None);
     }
     let state = app
@@ -8793,6 +8793,12 @@ fn station_local_self_provision_blocking(
     pending: NativePendingPairingCredentials,
     profile_name: String,
 ) -> Result<(), NativeCommandError> {
+    if desktop_client_only(&app) {
+        return Err(NativeCommandError::new(
+            "local_profile_not_owned",
+            "This app has no active local host.",
+        ));
+    }
     let store = parse_station_profile_store(&read_station_profile_contents(&app)?)?;
     let profile = selected_profile_from_store(&store, &profile_name)?;
     // A local-service-shaped profile is not necessarily owned by this desktop
@@ -10398,6 +10404,9 @@ fn packaged_node_from_executable_observation(
 
 #[cfg(not(mobile))]
 fn desktop_node_command(resource_dir: &Path, shell_path: &str) -> std::io::Result<Command> {
+    if cfg!(feature = "managed-host") && !resource_dir.is_absolute() {
+        return Err(std::io::Error::other("No verified local host is active."));
+    }
     let executable = if cfg!(feature = "managed-host") {
         resource_dir.join("runtime").join(if cfg!(windows) {
             "node.exe"
@@ -14229,7 +14238,15 @@ pub(crate) fn invalidate_home_ownership<R: tauri::Runtime>(app: &AppHandle<R>) {
 
 #[cfg(not(mobile))]
 fn refresh_home_ownership_if_stale(state: &DesktopServerState) {
-    if cfg!(feature = "remote-client") {
+    if cfg!(feature = "remote-client")
+        || state
+            .supervisor
+            .context
+            .launch
+            .resource_dir
+            .as_os_str()
+            .is_empty()
+    {
         return;
     }
     refresh_home_ownership_with(state, || {
@@ -14322,7 +14339,7 @@ pub(crate) fn desktop_owner_snapshot(app: &AppHandle) -> DesktopOwnerSnapshot {
 
 #[cfg(not(mobile))]
 fn unified_server_status(app: &AppHandle) -> BundledServerStatus {
-    if cfg!(feature = "remote-client") {
+    if desktop_client_only(app) {
         return unowned_home_status(
             app,
             "Connect to a Station.".into(),
@@ -14359,6 +14376,35 @@ fn unified_server_status(app: &AppHandle) -> BundledServerStatus {
             "Station could not select a safe local owner.".into(),
             "The home-scoped registry is unavailable or ambiguous.".into(),
         ),
+    }
+}
+
+#[cfg(not(mobile))]
+fn desktop_client_only<R: Runtime>(app: &AppHandle<R>) -> bool {
+    #[cfg(feature = "managed-host")]
+    if app.try_state::<managed_host::Setup>().is_some() {
+        return true;
+    }
+    let _ = app;
+    cfg!(feature = "remote-client")
+}
+
+#[cfg(not(mobile))]
+#[tauri::command]
+async fn desktop_setup(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    action: String,
+) -> Result<&'static str, &'static str> {
+    if window.label() != "main" {
+        return Ok("unavailable");
+    }
+    #[cfg(feature = "managed-host")]
+    return managed_host::handle(app, action).await;
+    #[cfg(not(feature = "managed-host"))]
+    {
+        let _ = (app, action);
+        Ok("unavailable")
     }
 }
 
@@ -15650,6 +15696,7 @@ If a stable instance is running, this launch will focus its window and exit.",
         open_local_browser_preview_window,
         open_workspace_pane_pop_out,
         bundled_server_status,
+        desktop_setup,
         open_desktop_tray_menu,
         tray::take_pending_tray_navigation,
         tray::ack_pending_tray_navigation,
@@ -15885,7 +15932,7 @@ If a stable instance is running, this launch will focus its window and exit.",
                 );
                 // Profiles are shared with the CLI. A remote client needs only
                 // this store, even when an unrelated local home already exists.
-                let (station_home, preparation_kind, supervisor_birth) = if cfg!(feature = "remote-client") {
+                let (station_home, preparation_kind, supervisor_birth) = if desktop_client_only(app) {
                     if let Err(error) = ensure_station_profile_store_genesis(app, &station_root) {
                         if error.starts_with("saved Station metadata is missing from an initialized or in-progress shared root") {
                             offer_legacy_profile_store_recovery(app, station_root.clone());
@@ -15998,7 +16045,7 @@ If a stable instance is running, this launch will focus its window and exit.",
                 };
                 log::info!("desktop atomic host claim selected {owner:?}");
                 #[cfg(feature = "managed-host")]
-                if !owner_owns_reapable_child(owner.clone()) {
+                if preparation_kind.is_some() && !owner_owns_reapable_child(owner.clone()) {
                     exit_desktop_home_preparation_failure(
                         app,
                         "Station couldn’t start the local host",
@@ -20349,7 +20396,7 @@ mod tests {
     #[cfg(not(mobile))]
     fn sample_sidecar_context(pinned_port: Option<u16>) -> SidecarLaunchContext {
         SidecarLaunchContext {
-            resource_dir: PathBuf::from("/bundle/resources"),
+            resource_dir: std::env::temp_dir().join("bundle/resources"),
             station_root: PathBuf::from("/home/example/.station"),
             station_home: PathBuf::from("/home/example/.station-nightly"),
             home: "/home/example".to_string(),
@@ -20381,11 +20428,14 @@ mod tests {
         let command =
             build_sidecar_command(&context, "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111", None).unwrap();
         if cfg!(feature = "managed-host") {
-            let node = Path::new("/bundle/resources/runtime").join(if cfg!(windows) {
-                "node.exe"
-            } else {
-                "bin/node"
-            });
+            let node =
+                std::env::temp_dir()
+                    .join("bundle/resources/runtime")
+                    .join(if cfg!(windows) {
+                        "node.exe"
+                    } else {
+                        "bin/node"
+                    });
             assert_eq!(command.get_program(), node);
             assert!(command_env(&command).contains(&("NODE_OPTIONS".into(), None)));
         } else {
@@ -20646,17 +20696,20 @@ mod tests {
     #[test]
     fn registry_bridge_uses_the_recovered_login_shell_path() {
         let command = build_registry_bridge_command(
-            Path::new("/bundle/resources"),
+            &std::env::temp_dir().join("bundle/resources"),
             "read",
             "/custom/node/bin:/usr/bin",
         )
         .unwrap();
         if cfg!(feature = "managed-host") {
-            let node = Path::new("/bundle/resources/runtime").join(if cfg!(windows) {
-                "node.exe"
-            } else {
-                "bin/node"
-            });
+            let node =
+                std::env::temp_dir()
+                    .join("bundle/resources/runtime")
+                    .join(if cfg!(windows) {
+                        "node.exe"
+                    } else {
+                        "bin/node"
+                    });
             assert_eq!(command.get_program(), node);
             assert!(command_env(&command).contains(&("NODE_OPTIONS".into(), None)));
         } else {
@@ -20665,7 +20718,8 @@ mod tests {
         assert_eq!(
             command.get_args().collect::<Vec<_>>(),
             vec![
-                registry_bridge_script_path(Path::new("/bundle/resources")).as_os_str(),
+                registry_bridge_script_path(&std::env::temp_dir().join("bundle/resources"))
+                    .as_os_str(),
                 std::ffi::OsStr::new("read"),
             ]
         );

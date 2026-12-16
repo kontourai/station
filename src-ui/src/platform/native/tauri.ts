@@ -489,6 +489,7 @@ const BUNDLED_SERVER_OWNERSHIPS = new Set<BundledServerOwnership>([
  * arbitrary path — is refused before delivery, never turned into UI.
  */
 const TRAY_NAVIGATION_DESTINATIONS = new Set([
+  'desktopSetup',
   'connections',
   'stationOverview',
   'pairedDevices',

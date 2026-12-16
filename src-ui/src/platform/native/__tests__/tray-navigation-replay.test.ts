@@ -80,6 +80,10 @@ describe('Tauri tray navigation replay', () => {
     wake?.({ payload: null });
     await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(4));
     expect(listener).toHaveBeenLastCalledWith({ destination: 'connections' });
+    replay = { id: 5, destination: 'desktopSetup' };
+    wake?.({ payload: null });
+    await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(5));
+    expect(listener).toHaveBeenLastCalledWith({ destination: 'desktopSetup' });
     subscription.dispose();
   });
 
