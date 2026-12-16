@@ -17,6 +17,7 @@ import {
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { selectedAccessIsDirectHttp } from '../../lib/saved-connections';
 import {
   checkServerHealth,
   checkServerHealthDetailed,
@@ -24,7 +25,6 @@ import {
 } from '../../lib/serverHealth';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { selectedAccessIsDirectHttp } from '../settings/serverUpdateIdentity';
 import { stationSectionPath } from './station-sections';
 import { useStationPeers } from './useStationData';
 
