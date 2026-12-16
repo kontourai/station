@@ -1,0 +1,33 @@
+{
+  "path": "docs/reference/cedar-policy.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Cedar dependency, evaluation bounds, denial semantics, build staging and the packaged probe.",
+
+  "limits": "No live authorization caller. The probe covers an isolated Node runtime on macOS arm64, not other native targets or production activation.",
+
+  "sources": [
+    "package.json#/dependencies/@cedar-policy~1cedar-wasm",
+
+    "src-server/services/policy/cedar-evaluator.ts",
+
+    "src-server/tools/cedar-policy-probe.ts",
+
+    "scripts/probe-packaged-cedar.mjs",
+
+    "scripts/lib/server-build-config.mjs",
+
+    "scripts/lib/desktop-server-runtime.mjs",
+
+    "src-server/services/policy/__tests__/cedar-evaluator.test.ts",
+
+    "scripts/__tests__/documentation-foundations.test.ts"
+  ],
+
+  "checks": [
+    "Verified the pinned 4.15.0 package and evaluator limits. Built the server at a7469d01147f and ran the packaged probe on macOS arm64 with Node 24.23.0. It evaluated 200 requests, denied initialization without WASM and succeeded after restoration."
+  ]
+}

@@ -431,7 +431,7 @@ each member's principal ID and current membership revision into
 ```
 
 Have the operator save the full rule and inspect **Team and steps** under
-**Settings → Automations** before going live. Enable the matching GitHub
+**Settings → Advanced → GitHub automations** before going live. Enable the matching GitHub
 source with a Task grant for that Project and Agent, then enable the rule.
 Each matching delivery can start paid model work. The limits cover the
 whole run, including later steps. Waiting costs no model turns. A retry
@@ -497,7 +497,7 @@ the question's wait id and the choice ids in
   is not sent and the run stops. Station does not send a step to any other
   Session.
 - One rule can have 5 runs in steps open at once, and the Station 20. A run
-  past that does not start; **Settings → Automations** says so on its
+  past that does not start; **Settings → Advanced → GitHub automations** says so on its
   episode, and you can retry it after answering or ending one.
 - The Task keeps each answer: what was chosen, by whom and when.
 - Changing the rule's steps, turning the rule off, or turning the preview
