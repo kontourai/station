@@ -426,7 +426,9 @@
 
     "src-ui/src/providers/voice/voicePlayback.ts",
 
-    "src-ui/src/components/chat-dock/InboxTaskRow.tsx"
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx"
   ],
 
   "checks": [

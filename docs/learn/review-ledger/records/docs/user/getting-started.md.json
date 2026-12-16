@@ -422,7 +422,9 @@
 
     "src-ui/src/components/notifications/PersonMentionsSection.tsx",
 
-    "src-ui/src/components/chat-dock/InboxTaskRow.tsx"
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx"
   ],
 
   "checks": [
