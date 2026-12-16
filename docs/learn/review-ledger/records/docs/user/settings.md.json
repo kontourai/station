@@ -298,7 +298,21 @@
 
     "src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts",
 
-    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts"
+    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
+
+    "src-ui/src/views/standing-agents/OrbitDashboard.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitPullRequests.tsx",
+
+    "src-ui/src/views/standing-agents/StandingAgentHomeChat.tsx",
+
+    "src-ui/src/views/standing-agents/orbitDashboardLayout.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx",
+
+    "src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx"
   ],
 
   "checks": [
