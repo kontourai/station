@@ -1,10 +1,8 @@
-import { useConnections } from '@kontourai/station-connect';
-import {
-  useAttentionQuery,
-  useFeaturePreviewsQuery,
-} from '@kontourai/station-sdk';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useEffect } from 'react';
-import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
+import { needsYouAttentionTotal } from '../../utils/attention';
 import { usePlatformProfile } from '../PlatformProfileContext';
 import { isMainDesktopWindow } from './mainWindow';
 import commands from './nativeCommandContract.json';
@@ -27,10 +25,12 @@ function publish(command: typeof commands.badge, value: number | boolean) {
 }
 
 function AttentionBadge() {
-  const { apiBase } = useConnections();
-  const attention = useAttentionQuery(apiBase);
-  const total = useAttentionPendingTotal(attention.data);
-  const count = attention.isError || attention.isPlaceholderData ? 0 : total;
+  const authority = useHostRequestAuthorityScope();
+  const { query, attention } = useScopedAttention(authority);
+  const count =
+    query.isError || query.isPlaceholderData
+      ? 0
+      : needsYouAttentionTotal(attention);
   useEffect(() => publish(commands.badge, count), [count]);
   useEffect(() => () => publish(commands.badge, 0), []);
   return null;

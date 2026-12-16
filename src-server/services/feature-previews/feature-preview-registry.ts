@@ -198,7 +198,7 @@ export class FeaturePreviewRegistry {
       id: 'native-attention-badge',
       label: 'iPhone attention badge',
       description:
-        'Show the active Station’s pending Inbox count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
+        'Show the active Station’s Needs you count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
     });
     this.rememberConsumer({
       id: 'linux-tray-actions',
