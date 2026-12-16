@@ -98,9 +98,13 @@ const workState = vi.hoisted(() => ({
 vi.mock('../../chat-dock/useConversationWorkState', () => ({
   useConversationWorkState: () => workState.current,
 }));
-const previews = vi.hoisted(() => new Set<string>());
+const flags = vi.hoisted(() => new Set<string>());
+vi.mock('../../../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => null,
+  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => previews,
+  useSurfaceVisibilityFlags: () => flags,
 }));
 vi.mock('../../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
@@ -137,7 +141,7 @@ const agent: AgentData = {
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
-  previews.clear();
+  flags.clear();
   workState.current = {
     supported: false,
     settled: {},
@@ -207,7 +211,7 @@ function Harness({
   const transport = createConversationTransport(connection);
   const chatInput: ReturnType<typeof useChatInput> = {
     textareaRef,
-    canSendLiveImages: previews.has('visual-assistance'),
+    canSendLiveImages: flags.has('visual-assistance'),
     quotes: [],
     quotedDraftText: input,
     removeQuote: () => {},
@@ -438,7 +442,7 @@ test('a writable host composer withdraws live pictures on access loss', async ()
   const connection = conversationConnection('host');
   const scope = { ...connection.requestScope, isCurrent: connection.isCurrent };
   hostAuthority.current = scope;
-  previews.add('visual-assistance');
+  flags.add('visual-assistance');
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
     credential: 'fixture-token',
@@ -991,6 +995,25 @@ describe('a conversation this person settled', () => {
       </QueryClientProvider>,
     );
   }
+
+  test('the host composer offers a call only with consent and available providers', async () => {
+    const first = renderSettled('host', false);
+    await screen.findByRole('textbox');
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    first.unmount();
+    flags.add('station-voice');
+    renderSettled('host', false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Talk' }));
+    expect(
+      screen
+        .getByRole('button', { name: 'Start call' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.getByText(/Choose available input/)).toBeTruthy();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+    ).toBe(false);
+  });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {
     const { container } = renderSettled('host');

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-// Keep other composers quiet between utterances in a voice conversation.
+// One full-duplex surface owns both shared providers. Other composers and
+// automatic readback must stay quiet even between utterances.
 let owner: symbol | undefined;
 const listeners = new Set<() => void>();
 const subscribe = (notify: () => void) => {

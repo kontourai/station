@@ -788,6 +788,9 @@ importers:
       '@kontourai/station-shared':
         specifier: ^0.15.0
         version: link:../shared
+      '@modelcontextprotocol/server':
+        specifier: ^2.4.0
+        version: 2.4.0
       commander:
         specifier: ^15.1.0
         version: 15.1.0
@@ -800,6 +803,9 @@ importers:
       typescript-api:
         specifier: npm:typescript@5.9.3
         version: typescript@5.9.3
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.7
 
   packages/connect:
     dependencies:
