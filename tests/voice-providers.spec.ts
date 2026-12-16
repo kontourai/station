@@ -484,6 +484,33 @@ test.describe('Voice Providers — Station Voice calls', () => {
         'data-mic-started',
         'yes',
       );
+      const activity = call.locator('.call-activity');
+      await expect(activity).toBeVisible();
+      await expect(activity.locator('span').first()).not.toHaveCSS(
+        'animation-name',
+        'none',
+      );
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await page.screenshot({
+          path: testInfo.outputPath(`listening-${width}-${theme}.png`),
+        });
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(activity.locator('span').first()).toHaveCSS(
+        'animation-name',
+        'none',
+      );
+      if (width === 1440) {
+        const handle = call.getByText('Dev Agent', { exact: true });
+        const start = await call.boundingBox();
+        await handle.hover();
+        await page.mouse.down();
+        await page.mouse.move(550, 250, { steps: 5 });
+        await page.mouse.up();
+        expect((await call.boundingBox())!.x).toBeLessThan(start!.x - 100);
+      }
       await call.getByRole('button', { name: 'Minimize' }).click();
       const strip = page.getByRole('region', { name: /Voice with/ });
       await expect(strip).toHaveCSS('display', 'grid');
@@ -491,9 +518,21 @@ test.describe('Voice Providers — Station Voice calls', () => {
       await expect(
         strip.getByRole('button', { name: 'End call' }),
       ).toBeInViewport({ ratio: 1 });
+      await expect(strip.locator('.call-activity')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.screenshot({
+        path: testInfo.outputPath(`compact-${width}.png`),
+      });
+      await strip.getByRole('button', { name: 'Mute' }).click();
+      await expect(strip.getByText('Muted')).toBeVisible();
+      await expect(strip.locator('.call-activity')).toHaveCount(0);
+      await strip.getByRole('button', { name: 'Resume' }).click();
+      await expect(strip.getByText('Listening')).toBeVisible();
       await strip.getByRole('button', { name: 'Expand' }).click();
       await call.getByRole('button', { name: 'Done speaking' }).click();
       await expect(call.getByText('the release notes')).toBeVisible();
+      await expect(activity).toHaveCount(0);
       await expect(
         call.getByRole('button', { name: 'Send message' }),
       ).toBeEnabled();

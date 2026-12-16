@@ -4,12 +4,14 @@ export async function installSpeechInput(page: Page, denyFirst = false) {
   await page.addInitScript((denyFirst) => {
     class Recognition {
       onstart?: () => void;
+      onspeechstart?: () => void;
       onresult?: (event: { results: { transcript: string }[][] }) => void;
       onend?: () => void;
 
       start() {
         document.documentElement.dataset.micStarted = 'yes';
         this.onstart?.();
+        this.onspeechstart?.();
       }
       abort() {
         this.onend?.();

@@ -1,8 +1,10 @@
 /**
  * WebSpeechSTTProvider — STTProvider backed by the Web Speech API.
  */
-import type { STTOptions, STTProvider, STTState } from '@kontourai/station-sdk';
+import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import { ListenerManager } from '@kontourai/station-sdk';
+
+import type { CallInputOptions } from './voiceActivity';
 
 const ERROR_RESET_MS = 1500;
 
@@ -46,7 +48,7 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
     return this._transcript;
   }
 
-  startListening(opts?: STTOptions): void {
+  startListening(opts?: CallInputOptions): void {
     const win = window as any;
     const SpeechRec = win.SpeechRecognition ?? win.webkitSpeechRecognition;
     if (!SpeechRec || !this.isSupported) return;
@@ -66,6 +68,13 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
 
       rec.onstart = () => {
         if (this.attempt === attempt) this._setState('listening');
+      };
+
+      rec.onspeechstart = () => {
+        if (this._rec === rec) opts?.onActivity?.(true);
+      };
+      rec.onspeechend = () => {
+        if (this._rec === rec) opts?.onActivity?.(false);
       };
 
       rec.onresult = (e: any) => {
@@ -135,8 +144,9 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
   cancelListening(): void {
     this.attempt++;
     this._clearErrorTimer();
-    this._rec?.abort();
+    const rec = this._rec;
     this._rec = null;
+    rec?.abort();
     this._transcript = '';
     this._errorMessage = undefined;
     this._setState('idle');
