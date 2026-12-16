@@ -1,0 +1,11 @@
+{
+  "revision": "da57d07c736b2e35c3a7e8e99c5d1ff052079638",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the new excerpt-first result label. It only reorders the existing provider fields. The inspector still resolves the exact event on the captured Station before showing its text, and selection and Back preserve identity.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that linked pull request marks and accessible descriptions still render on chat rows. Only message rows with snippets use the new two-line layout. Linked chat matching and status ordering are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the five Global find filters and Read matched message action at phone and desktop widths. The excerpt leads each message result while keyboard entry, selection, navigation and Back retain their documented behavior.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}
