@@ -20,6 +20,12 @@
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
 
+    "config/feature-previews/native-attention-badge.json",
+
+    "config/feature-previews/linux-tray-actions.json",
+
+    "config/feature-previews/native-project-browser.json",
+
     "docs/user/html-replies.md",
 
     "src-ui/src/components/task-references/TaskReferenceMenu.tsx",

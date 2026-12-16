@@ -1,0 +1,7 @@
+{
+  "revision": "ab91f609d5c8a66b36c076b9a6e8a5b0569d1e2c",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the shorter confirmation against the origin-only handoff, local sign-out, storage lifetime and session revalidation. The Browser guide still describes the same menu and actions.","inputs":["src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx"]}
+  ]
+}

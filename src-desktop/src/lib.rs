@@ -44,6 +44,12 @@ mod native_http_performance_tests;
 mod native_http_transport;
 mod native_relay_ice;
 mod native_requester_consent;
+#[cfg(any(target_os = "ios", test))]
+mod native_previews;
+#[cfg(not(target_os = "android"))]
+mod project_browser;
+#[cfg(test)]
+mod ipc_contract;
 mod native_route_authorization;
 #[cfg(not(mobile))]
 mod notification_feed;
@@ -9789,6 +9795,7 @@ async fn open_workspace_pane_pop_out(
     let label = format!("workspace-pane-pop-out-{}", uuid::Uuid::new_v4());
     WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
         .title("Station workspace pane")
+        .browser_accelerator_keys(false)
         .decorations(!cfg!(target_os = "windows"))
         .initialization_script(format!(
             "window.history.replaceState(null, '', {route_json});"
@@ -15510,7 +15517,8 @@ If a stable instance is running, this launch will focus its window and exit.",
     // iOS-only, with its own capability file (ios-fold.json) for the same
     // ACL reason as the plugins above.
     #[cfg(target_os = "ios")]
-    let builder = builder.plugin(tauri_plugin_station_fold::init());
+    let builder = builder.plugin(tauri_plugin_station_fold::init())
+        .plugin(tauri_plugin_station_project_browser::init());
     let builder = builder
         .manage(NativeProfileAuthority::default())
         .manage(NativePendingPairingCredentials::default())
@@ -15548,6 +15556,9 @@ If a stable instance is running, this launch will focus its window and exit.",
     #[cfg(not(mobile))]
     let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
         desktop_companion::station_desktop_quit,
+        project_browser::station_project_browser,
+        #[cfg(target_os = "linux")]
+        tray::station_linux_tray_actions,
         #[cfg(target_os = "linux")]
         desktop_companion::station_desktop_open_devtools,
         #[cfg(target_os = "windows")]
@@ -15678,6 +15689,10 @@ If a stable instance is running, this launch will focus its window and exit.",
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         native_capability_report,
+        #[cfg(target_os = "ios")]
+        native_previews::station_attention_badge,
+        #[cfg(target_os = "ios")]
+        project_browser::station_project_browser,
         ios_network_path::station_native_network_path,
         native_relay_redemption::station_native_device_binding_candidate,
         native_relay_redemption::station_native_device_binding_self_receipt,
@@ -19137,6 +19152,43 @@ mod tests {
         assert!(!finish_startup_commit_claim(&claim, new_epoch, new_epoch));
     }
 
+    #[cfg(not(mobile))]
+    pub(super) fn sidecar_state_fixture(root: &Path) -> DesktopServerState {
+        let (tx, _rx) = channel();
+        let supervisor = Arc::new(ServerSupervisor {
+            child: Mutex::new(None),
+            status: Arc::new(Mutex::new(BundledServerStatus::initial(
+                "out".into(),
+                "err".into(),
+            ))),
+            stderr_reader: Mutex::new(None),
+            shutting_down: AtomicBool::new(false),
+            tx,
+            thread: Mutex::new(None),
+            context: SidecarRuntimeContext {
+                launch: SidecarLaunchContext {
+                    resource_dir: root.into(),
+                    station_root: root.into(),
+                    station_home: root.into(),
+                    home: root.display().to_string(),
+                    shell_path: String::new(),
+                    channel: None,
+                    pinned_port: None,
+                    supervisor_birth: "test-birth".into(),
+                    instance_id: "desktop-sidecar-test".into(),
+                },
+                registry_id: "desktop-sidecar-test".into(),
+            },
+        });
+        DesktopServerState {
+            owner: Mutex::new(DesktopOwner::Sidecar),
+            supervisor,
+            readiness: Mutex::default(),
+            startup_commit_claim: Mutex::default(),
+            ownership_refresh: Mutex::new(OwnershipRefresh::new()),
+        }
+    }
+
     #[test]
     #[cfg(not(mobile))]
     fn successful_proof_releases_the_slot_before_renderer_mount_or_server_loss() {
@@ -19185,39 +19237,11 @@ mod tests {
         assert_eq!(readiness.phase, startup_readiness::ReadinessPhase::Waiting);
 
         let temp = tempfile::tempdir().expect("test home");
-        let (tx, _rx) = channel();
-        let supervisor = Arc::new(ServerSupervisor {
-            child: Mutex::new(None),
-            status: Arc::new(Mutex::new(BundledServerStatus::initial(
-                "out".into(),
-                "err".into(),
-            ))),
-            stderr_reader: Mutex::new(None),
-            shutting_down: AtomicBool::new(false),
-            tx,
-            thread: Mutex::new(None),
-            context: SidecarRuntimeContext {
-                launch: SidecarLaunchContext {
-                    resource_dir: temp.path().into(),
-                    station_root: temp.path().into(),
-                    station_home: temp.path().into(),
-                    home: temp.path().display().to_string(),
-                    shell_path: String::new(),
-                    channel: None,
-                    pinned_port: None,
-                    supervisor_birth: "test-birth".into(),
-                    instance_id: "desktop-sidecar-test".into(),
-                },
-                registry_id: "desktop-sidecar-test".into(),
-            },
-        });
         let app = tauri::test::mock_app();
         assert!(app.manage(DesktopServerState {
-            owner: Mutex::new(DesktopOwner::Sidecar),
-            supervisor,
             readiness: Mutex::new(readiness),
             startup_commit_claim: claim,
-            ownership_refresh: Mutex::new(OwnershipRefresh::new()),
+            ..sidecar_state_fixture(temp.path())
         }));
 
         complete_startup_commit(app.handle(), epoch, |_| {
@@ -19518,7 +19542,7 @@ mod tests {
     }
 
     #[cfg(not(mobile))]
-    fn stage_fixture_node(resources: &Path) {
+    pub(super) fn stage_fixture_node(resources: &Path) {
         if !cfg!(feature = "managed-host") {
             return;
         }
