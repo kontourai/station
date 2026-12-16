@@ -115,15 +115,13 @@ interface Row {
   activate: (beside?: boolean) => void;
 }
 
-function highlight(text: string, query: string, excerpt = false) {
+function searchPattern(query: string) {
+  return new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+}
+
+function highlight(text: string, query: string) {
   if (!query) return text;
-  const pattern = new RegExp(
-    `(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
-    'gi',
-  );
-  const parts = text.split(pattern);
-  // A provider excerpt may include 80 characters before the match.
-  if (excerpt && parts.length > 1 && parts[0].length > 16) parts[0] = '…';
+  const parts = text.split(searchPattern(query));
   return parts.map((part, index) =>
     index % 2 ? <mark key={index}>{part}</mark> : part,
   );
@@ -138,14 +136,18 @@ export function searchResultLabel(
   showGroup: boolean,
 ) {
   if (row.messageExcerpt) {
+    // Providers can return 80 characters of context before the match.
+    const start = needle
+      ? row.messageExcerpt.search(searchPattern(needle))
+      : -1;
+    const excerpt =
+      start > 16 ? `…${row.messageExcerpt.slice(start)}` : row.messageExcerpt;
     return (
       <>
-        <span className="global-find__match">
-          {highlight(row.messageExcerpt, needle, true)}
-        </span>
+        <span className="global-find__match">{highlight(excerpt, needle)}</span>
         <span className="command-palette__option-label">
           {row.group}
-          {!row.messageExcerpt.startsWith(row.title.replace(/…$/, '')) &&
+          {!excerpt.startsWith(row.title.replace(/…$/, '')) &&
             ` · ${row.title}`}
         </span>
       </>
@@ -175,7 +177,7 @@ export function searchResultLabel(
       {row.detail && (
         <small className="global-find__context global-find__detail">
           {' '}
-          {highlight(row.detail, needle, true)}
+          {highlight(row.detail, needle)}
         </small>
       )}
     </span>

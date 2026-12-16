@@ -66,7 +66,7 @@ With it on, the **Messages** filter also offers **Search connected Stations**.
 
 Select a message excerpt to read the original message. Use **Next page** and
 **Previous page** for long messages. **Retry** requests the same page again
-if a read fails. **Back to search** returns to your query and keeps the
+after a temporary failure. **Back to search** returns to your query and keeps the
 selected result in view if it’s still available.
 
 Use the arrow keys to move and Enter to open the highlighted item. **⌘Enter**

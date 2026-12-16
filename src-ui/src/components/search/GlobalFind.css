@@ -128,8 +128,7 @@
   text-overflow: ellipsis;
 }
 
-.workspace-search .global-find__match,
-.workspace-search .global-find__detail {
+.workspace-search .global-find__match {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -137,6 +136,7 @@
   white-space: normal;
 }
 .workspace-search .global-find__detail {
+  display: block;
   margin-inline-start: 0;
 }
 

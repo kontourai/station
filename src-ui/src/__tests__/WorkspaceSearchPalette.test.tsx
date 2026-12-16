@@ -180,7 +180,7 @@ test('server-ranked message survives local text mismatch, names partial source, 
     expect(body).toEqual({
       sessionId: 'historical-a',
       matchedEventId: 'exact-event',
-      ...(body.continuation ? { continuation: body.continuation } : {}),
+      ...(body.continuation ? { continuation: 'next-page' } : {}),
     });
     if (body.continuation && secondPageAttempts++ === 0)
       return reply({ state: 'unavailable' });
