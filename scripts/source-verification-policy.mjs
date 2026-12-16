@@ -4,6 +4,18 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 
 const SOURCE_VERIFICATION_CONTEXT = 'Source verification policy';
 const CI_PATH = '.github/workflows/ci.yml';
+const PLATFORMS = [
+  {
+    file: 'windows-pr-verification.yml',
+    name: 'PR: Windows',
+    job: 'Windows PR portable floor',
+  },
+  {
+    file: 'build-ios.yml',
+    name: 'PR: iOS build',
+    job: 'build-ios-verification',
+  },
+];
 // Every ci.yml run-name line that names metadata-only edits `PR metadata`;
 // the second also names arming `PR armed` (STATION_PR_HEAVY_CHECKS).
 const METADATA_RUN_NAMES = Object.freeze([
@@ -38,6 +50,7 @@ const failure = (description) => ({ state: 'failure', description });
 function ownerIdentity(pr) {
   return JSON.stringify([
     pr.number,
+    pr.user?.login,
     pr.base?.ref,
     pr.base?.sha,
     pr.base?.repo?.id,
@@ -92,8 +105,12 @@ function proofRows(jobs) {
               ? {
                   inventory: 'present',
                   markers: job.steps
-                    .filter(
-                      (step) => step?.name === FAST_CHECKS_PROVISIONAL_STEP,
+                    .filter((step) =>
+                      [
+                        FAST_CHECKS_PROVISIONAL_STEP,
+                        HEAVY_RAN_STEP,
+                        HEAVY_DEFERRED_STEP,
+                      ].includes(step?.name),
                     )
                     .map((step) => [
                       step.number ?? null,
@@ -344,6 +361,7 @@ export async function reconcileSourceVerification({
   sourceSha,
   callerRunId,
   dryRun = false,
+  heavyMode = '',
   event,
   eventName,
   apiUrl = 'https://api.github.com',
@@ -420,6 +438,21 @@ export async function reconcileSourceVerification({
   };
   try {
     const workflow = await request('actions/workflows/ci.yml');
+    const requirePlatforms = heavyMode === 'when-armed';
+    const identities = new Map();
+    const platformWorkflow = async ({ file, name }) => {
+      if (!identities.has(file)) {
+        const identity = await request(`actions/workflows/${file}`);
+        if (
+          identity.path !== `.github/workflows/${file}` ||
+          identity.name !== name ||
+          !Number.isSafeInteger(identity.id)
+        )
+          throw new Error('Untrusted platform workflow identity');
+        identities.set(file, identity);
+      }
+      return identities.get(file);
+    };
     const repo = await request('');
     if (
       eventName === 'workflow_run' &&
@@ -443,10 +476,21 @@ export async function reconcileSourceVerification({
       if (!Number.isSafeInteger(triggerId) || triggerId < 1)
         throw new Error('Missing trusted calling run ID');
       const trigger = await request(`actions/runs/${triggerId}`);
+      // A platform completion can wake reconciliation, never supply the
+      // source verdict. Re-read the actual workflow identity from GitHub.
+      const platform =
+        requirePlatforms &&
+        eventName === 'workflow_run' &&
+        event.action === 'completed' &&
+        trigger.event === 'pull_request_target' &&
+        PLATFORMS.find(
+          ({ file }) => trigger.path === `.github/workflows/${file}`,
+        );
+      const expected = platform ? await platformWorkflow(platform) : workflow;
       if (
         trigger.head_sha !== sha ||
-        trigger.workflow_id !== workflow.id ||
-        trigger.path !== CI_PATH ||
+        trigger.workflow_id !== expected.id ||
+        trigger.path !== expected.path ||
         !['pull_request_target', 'merge_group'].includes(trigger.event)
       )
         throw new Error('Untrusted triggering run');
@@ -500,6 +544,133 @@ export async function reconcileSourceVerification({
       return metadataWorkflows.get(revision) ? revision : false;
     };
 
+    const currentAttempts = async (identity) => {
+      const runs = await pages(
+        `actions/workflows/${identity.id}/runs?head_sha=${sha}`,
+        'workflow_runs',
+      );
+      const eligible = runs.filter(
+        (run) =>
+          run.workflow_id === identity.id &&
+          run.path === identity.path &&
+          run.head_sha === sha &&
+          ['pull_request_target', 'merge_group'].includes(run.event),
+      );
+      // Run IDs order initial runs, not reruns. Resolve the current attempt's
+      // own start time so an old run's later rerun cannot borrow a newer ID's
+      // prior success. Missing attempt identity/timestamps fail closed.
+      const attempts = [];
+      for (const summary of eligible) {
+        const current = await request(`actions/runs/${summary.id}`);
+        if (
+          !Number.isSafeInteger(current.run_attempt) ||
+          current.run_attempt < 1
+        )
+          throw new Error('Missing source attempt');
+        const attempt = await request(
+          `actions/runs/${summary.id}/attempts/${current.run_attempt}`,
+        );
+        if (
+          attempt.id !== summary.id ||
+          attempt.workflow_id !== identity.id ||
+          attempt.path !== identity.path ||
+          attempt.head_sha !== sha ||
+          attempt.event !== summary.event ||
+          attempt.run_attempt !== current.run_attempt ||
+          !Number.isFinite(Date.parse(attempt.run_started_at))
+        )
+          throw new Error('Untrusted source attempt identity');
+        attempts.push(attempt);
+      }
+      attempts.sort(
+        (left, right) =>
+          Date.parse(right.run_started_at) - Date.parse(left.run_started_at) ||
+          right.id - left.id,
+      );
+      return attempts;
+    };
+
+    const compatible = async (sourceBase, liveBase) => {
+      if (sourceBase === liveBase) return true;
+      const comparison = await request(`compare/${sourceBase}...${liveBase}`);
+      return (
+        ['ahead', 'identical'].includes(comparison.status) &&
+        comparison.merge_base_commit?.sha === sourceBase
+      );
+    };
+
+    const platformVerdict = async (platform, owner, examined) => {
+      const identity = await platformWorkflow(platform);
+      const attempts = (await currentAttempts(identity)).filter(
+        (run) =>
+          run.event === 'pull_request_target' && associatedOwner(run, owner),
+      );
+      const wait = pending(`${platform.job} awaiting exact-head proof`);
+      if (!attempts.length) return wait;
+      // A re-run of an old run can be newest. Require all attempts tied
+      // at the latest start time, just as for source evidence.
+      for (const run of attempts) {
+        if (
+          Date.parse(run.run_started_at) !==
+          Date.parse(attempts[0].run_started_at)
+        )
+          break;
+        const base = associatedOwner(run, owner).base.sha;
+        const jobs = await pages(
+          `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
+          'jobs',
+        );
+        const job = proofJob(jobs, platform.job);
+        const classifier = proofJob(jobs, 'classify');
+        const markers = Array.isArray(classifier?.steps)
+          ? classifier.steps.filter(
+              (step) => step.name === 'Confirm no native iOS inputs',
+            )
+          : [];
+        examined.push([
+          identity.id,
+          run.id,
+          run.run_attempt,
+          run.run_started_at,
+          base,
+          run.status,
+          run.conclusion,
+          job?.id,
+          jobState(job),
+          classifier?.id,
+          jobState(classifier),
+          markers,
+        ]);
+        if (
+          !(await compatible(base, owner.base.sha)) ||
+          !job ||
+          jobs.some(
+            (row) =>
+              row.run_id !== run.id ||
+              row.run_attempt !== run.run_attempt ||
+              row.head_sha !== sha,
+          )
+        )
+          return wait;
+        if (jobState(job) === 'failure')
+          return failure(`${platform.job} failed or was cancelled`);
+        if (run.status !== 'completed' || run.conclusion !== 'success')
+          return wait;
+        if (jobState(job) === 'success') continue;
+        // Only the trusted iOS classifier can justify a skipped build.
+        // An unarmed, draft or otherwise skipped job is never proof.
+        if (
+          platform.file !== 'build-ios.yml' ||
+          jobState(job) !== 'skipped' ||
+          jobState(classifier) !== 'success' ||
+          markers.length !== 1 ||
+          jobState(markers[0]) !== 'success'
+        )
+          return wait;
+      }
+      return null;
+    };
+
     const snapshot = async () => {
       const main = await request('git/ref/heads/main');
       if (
@@ -525,53 +696,14 @@ export async function reconcileSourceVerification({
         )
           throw new Error('Incomplete source owner identity');
       }
-      const runs = await pages(
-        `actions/workflows/${workflow.id}/runs?head_sha=${sha}`,
-        'workflow_runs',
-      );
-      const eligible = runs.filter(
-        (run) =>
-          run.workflow_id === workflow.id &&
-          run.path === CI_PATH &&
-          run.head_sha === sha &&
-          ['pull_request_target', 'merge_group'].includes(run.event),
-      );
-      // Run IDs order initial runs, not reruns. Resolve the current attempt's
-      // own start time so an old run's later rerun cannot borrow a newer ID's
-      // prior success. Missing attempt identity/timestamps fail closed.
-      const attempts = [];
-      for (const summary of eligible) {
-        const current = await request(`actions/runs/${summary.id}`);
-        if (
-          !Number.isSafeInteger(current.run_attempt) ||
-          current.run_attempt < 1
-        )
-          throw new Error('Missing source attempt');
-        const attempt = await request(
-          `actions/runs/${summary.id}/attempts/${current.run_attempt}`,
-        );
-        if (
-          attempt.id !== summary.id ||
-          attempt.workflow_id !== workflow.id ||
-          attempt.path !== CI_PATH ||
-          attempt.head_sha !== sha ||
-          attempt.event !== summary.event ||
-          attempt.run_attempt !== current.run_attempt ||
-          !Number.isFinite(Date.parse(attempt.run_started_at))
-        )
-          throw new Error('Untrusted source attempt identity');
-        attempts.push(attempt);
-      }
-      attempts.sort(
-        (left, right) =>
-          Date.parse(right.run_started_at) - Date.parse(left.run_started_at) ||
-          right.id - left.id,
-      );
+      const attempts = await currentAttempts(workflow);
       const examined = [];
       const verdicts = [];
       for (const owner of owners) {
         let verdict = pending('No source proof for an open exact-head owner');
         const proofs = [];
+        let legacySource = false;
+        let platformAware = false;
         for (const run of attempts.filter(
           (run) =>
             run.event === 'pull_request_target' && associatedOwner(run, owner),
@@ -579,15 +711,7 @@ export async function reconcileSourceVerification({
           const started = Date.parse(run.run_started_at);
           const sourceBase = associatedOwner(run, owner).base.sha;
           const liveBase = owner.base.sha;
-          let compatibleBase = sourceBase === liveBase;
-          if (!compatibleBase) {
-            const comparison = await request(
-              `compare/${sourceBase}...${liveBase}`,
-            );
-            compatibleBase =
-              ['ahead', 'identical'].includes(comparison.status) &&
-              comparison.merge_base_commit?.sha === sourceBase;
-          }
+          const compatibleBase = await compatible(sourceBase, liveBase);
           const jobs = await pages(
             `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
             'jobs',
@@ -601,6 +725,22 @@ export async function reconcileSourceVerification({
             Boolean(verifiedMetadata),
           );
           const proof = classified;
+          // A completed pre-rollout proof was paired with the every-push
+          // platform workflows. Its iOS classifier has no exclusion marker.
+          // As soon as any new admission runs, require both platform proofs.
+          const admission = proofJob(jobs, 'PR source admission');
+          const legacy =
+            jobState(admission) === 'success' &&
+            Array.isArray(admission.steps) &&
+            admission.steps.some(
+              (step) =>
+                step.name === 'Check current PR mergeability' &&
+                jobState(step) === 'success',
+            );
+          if (legacy && compatibleBase && proof?.state === 'success')
+            legacySource = true;
+          if (!legacy && jobState(admission) === 'success')
+            platformAware = true;
           examined.push([
             run.id,
             run.run_attempt,
@@ -610,6 +750,8 @@ export async function reconcileSourceVerification({
             compatibleBase,
             classified === null ? run.status : null,
             proofRows(jobs),
+            legacy,
+            jobState(admission),
             verifiedMetadata || null,
           ]);
           if (proof && !uninformativeArmRun(run, jobs))
@@ -621,6 +763,24 @@ export async function reconcileSourceVerification({
             });
         }
         if (proofs.length) verdict = selectVerdict(proofs);
+        const release =
+          owner.head.ref === 'changeset-release/main' &&
+          owner.user?.login === 'station-automation[bot]';
+        if (
+          requirePlatforms &&
+          (!legacySource || platformAware) &&
+          verdict.state === 'success' &&
+          owner.head.repo.id === repo.id &&
+          !release
+        ) {
+          for (const platform of PLATFORMS) {
+            const hold = await platformVerdict(platform, owner, examined);
+            if (hold) {
+              verdict = hold;
+              break;
+            }
+          }
+        }
         verdicts.push(verdict);
       }
       // Merge-group heads do not own live PR heads. Only a genuine synthesized
@@ -712,6 +872,7 @@ if (invokedDirectly(import.meta.url)) {
     const dryRun = arguments_.includes('--dry-run');
     await reconcileSourceVerification({
       dryRun,
+      heavyMode: process.env.STATION_PR_HEAVY_CHECKS,
       repository: process.env.GITHUB_REPOSITORY,
       sourceSha: process.env.SOURCE_SHA,
       callerRunId: process.env.GITHUB_RUN_ID,
