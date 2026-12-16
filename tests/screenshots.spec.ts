@@ -3462,6 +3462,135 @@ function pullRequestWatchScreens(): Screen[] {
   );
 }
 
+function taskBenchmarkScreens(): Screen[] {
+  return (['dark', 'light'] as const).flatMap((theme) =>
+    [DESKTOP, MOBILE].map((viewport): Screen => {
+      const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
+      const slug = `gallery-benchmark-${theme}-${form}`;
+      const api = resolveE2EApiBase();
+      const previewUrl = `${api}/api/feature-previews/open-factory-benchmarks`;
+      let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+      let previous: boolean | undefined;
+      let projectCreated = false;
+      const screen: Screen = {
+        name: `task-benchmark-${theme}-${form}`,
+        title: `Task benchmark case — ${theme}, ${viewport.width}px`,
+        path: '/',
+        viewport,
+        captureTheme: theme,
+        async beforeGoto(page) {
+          request = createAuthenticatedE2ERequest(page.request);
+          const previews = await request.get(`${api}/api/feature-previews`);
+          expect(previews.ok()).toBe(true);
+          const entry = (await previews.json()).data.find(
+            (item: { id: string }) => item.id === 'open-factory-benchmarks',
+          );
+          expect(entry).toBeDefined();
+          previous = entry.enabled;
+          expect(
+            (await request.put(previewUrl, { data: { enabled: true } })).ok(),
+          ).toBe(true);
+          const project = await request.post(`${api}/api/projects`, {
+            data: { name: slug, slug },
+          });
+          expect(project.ok()).toBe(true);
+          projectCreated = true;
+          const task = await request.post(`${api}/api/tasks`, {
+            data: {
+              projectId: slug,
+              title: 'Prevent duplicate charges',
+              description:
+                'Make checkout retries safe after a connection drops.',
+              createdBy: 'user',
+            },
+          });
+          expect(task.ok()).toBe(true);
+          const id = encodeURIComponent((await task.json()).data.id);
+          for (const status of ['in_progress', 'done']) {
+            const updated = await request.patch(
+              `${api}/api/tasks/${id}/status`,
+              { data: { status } },
+            );
+            expect(updated.ok()).toBe(true);
+          }
+          screen.path = `/tasks/${id}?taskView=plan`;
+        },
+        async afterGoto(page) {
+          const panel = page.getByRole('region', { name: 'Benchmark case' });
+          await panel
+            .getByRole('button', { name: 'Create benchmark case' })
+            .click();
+          const criteria = panel.getByLabel(/Success criteria/);
+          await expect(criteria).toBeEmpty();
+          await criteria.fill('Retrying a payment creates exactly one charge.');
+          await panel.getByRole('button', { name: 'Preview files' }).click();
+          const preview = panel.getByTestId('task-benchmark-preview');
+          await expect(
+            preview.getByText(/can’t be replayed reproducibly/),
+          ).toBeVisible();
+          const files = [];
+          for (const name of ['suite.yaml', 'prevent-duplicate-charges.yaml']) {
+            const downloaded = page.waitForEvent('download');
+            await preview
+              .getByRole('button', { name: `Download ${name}` })
+              .click();
+            const file = await downloaded;
+            expect(file.suggestedFilename()).toBe(name);
+            const buffer = readFileSync(await file.path());
+            expect(buffer.toString()).toBe(
+              await preview
+                .locator('figure')
+                .filter({ hasText: name })
+                .locator('pre')
+                .textContent(),
+            );
+            files.push({ name, mimeType: 'application/yaml', buffer });
+          }
+          await panel.getByText('Check benchmark files').click();
+          await panel
+            .getByLabel('Benchmark files', { exact: true })
+            .setInputFiles(files);
+          const result = panel.getByTestId('task-benchmark-inspection');
+          await expect(result.getByText('Readable')).toBeVisible();
+          await expect(
+            result.getByText('Needs a Station mapping'),
+          ).toBeVisible();
+          await criteria.fill(
+            'Retrying the same payment creates exactly one charge.',
+          );
+          await expect(preview).toHaveCount(0);
+          await panel.getByText('Check benchmark files').click();
+          await panel.getByLabel(/Suite name/).focus();
+          await panel.evaluate((element) =>
+            element.scrollIntoView({ block: 'start' }),
+          );
+          expect(
+            await panel.evaluate(
+              (element) => element.scrollWidth <= element.clientWidth + 1,
+            ),
+          ).toBe(true);
+        },
+        async cleanup() {
+          try {
+            if (projectCreated)
+              expect(
+                (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+              ).toBe(true);
+          } finally {
+            if (previous !== undefined)
+              expect(
+                (
+                  await request.put(previewUrl, { data: { enabled: previous } })
+                ).ok(),
+              ).toBe(true);
+          }
+        },
+      };
+      return screen;
+    }),
+  );
+}
+
 function taskCapabilityScreens(): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((viewport): Screen => {
@@ -10367,6 +10496,7 @@ const SCREENS: Screen[] = [
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
+  ...taskBenchmarkScreens(),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),
 ];

@@ -488,6 +488,7 @@ removed, or kept for a stated reason
 | `staged-agent-changes` | Stage chat Agent changes | Lets a supported composer stage the Agent and model for its next message after reviewing what context carries over. | Sending starts a fresh Session on the selected engine and may use provider credits. Already accepted turns continue if the preview is turned off. |
 | `start-workspace-choice` | Chat workspace choice | Choose a new worktree or the current checkout for a Project chat on this Station. | The current checkout shares files with other work. A new worktree requires a Git commit and uses disk space. |
 | `several-model-start` | Start on several models | Start one request on up to four model and effort choices in a worktree Project. | Station checks each worktree receipt before sending the next start. Each chat bills separately. |
+| `open-factory-benchmarks` | Open Factory benchmarks | Adds **Benchmark case** to a done Task's Plan for the Station operator in person: edit a suggested Open Factory 0.2.0 suite and task, read the exact files, then download them. **Check benchmark files** reads existing suite and task files. | Off by default. Personal Stations only. Nothing is saved, run or sent to a provider; downloaded files leave Station's access checks. Cases without a recorded starting commit are not reproducible. |
 | `send-and-start-another` | Send and start another | Send from the chat dock and keep a fresh draft open with the same setup. | While the new draft is open, its text stays until Station accepts the first send. If you leave, the notice points to the chat. |
 | `project-library` | Project Library | Adds a **Library** to a Project's **Files & connections** tab: files people add and files its Tasks keep, readable by every chat in the Project through `list_project_library` and `read_project_library_file`. | Uploads are stored on this Station, up to 25 MB each; hidden files and installed-package folders are skipped. Personal Stations only. Turning it off hides the Library and refuses its routes and tools; uploaded files are kept. |
 | `continue-in-project` | Save to Project | Adds **Save to Project…** to a chat’s More menu and **Setup recommendations** to a new Project. | Review the drafted Task or Project before creating it. Saving leaves the original chat available. |
@@ -661,6 +662,44 @@ agent appear under **Screens** with their commit and duration. With **Device
 developer loop** enabled too, people and bound agents can record Device clips.
 Open a clip to
 load its video; close the player to release it. See [Task clips](https://github.com/kontourai/station/blob/main/docs/guides/walkthroughs.md#record-a-task-clip).
+
+**Open Factory benchmarks** (`open-factory-benchmarks`): turn this on in
+**Settings → Advanced → Feature previews**, open a done Task and choose
+**Plan**. Under **Benchmark case**, choose **Create benchmark case**. This is
+only for the Station operator, in person, and only on a personal Station.
+
+Station suggests a suite name, task title and prompt from the Task's title
+and description only. Known credential shapes are removed from the
+suggestion, and the form says which fields changed. Write the **Success
+criteria** yourself and keep them out of the prompt. Station leaves them blank.
+Transcripts, tool output, Task memory, attachments, outputs and the Task's
+final commit are never included.
+
+**Starting repository** shows the commit Station recorded when it created the
+Task's worktree, as `<host>:<owner>/<repo>@<commit>`. Station reads it from that
+record only, never from a checkout's current commit. It says whether the
+repository's remote-tracking branches contained the commit at their last fetch;
+Station does not contact the remote. A Task that ran without its own worktree, or
+whose record has no commit, gets an unpinned case. You can also clear
+**Include starting commit**. You can inspect an unpinned case, but it cannot be
+replayed reproducibly.
+
+Choose **Preview files** to see the exact `benchmarks/<suite>/suite.yaml` and
+`benchmarks/<suite>/tasks/<task>.yaml` text, then **Download** each file.
+Put both files under your repository’s Factory root at the paths shown.
+The suite names one configuration, `baseline`. Choose its runtime on the
+receiving host. Editing a field hides the downloads until you preview again. Station refuses an
+export that contains a credential shape or a path on this computer and names the
+field. The task file records `x-station` provenance: the specification revision,
+the export time and where the starting commit came from.
+
+**Check benchmark files** reads a `suite.yaml` and its task files without saving
+or running them. It lists problems by file and field, tasks with and without
+starting commits, and tasks that start at this Task's commit. Each
+configuration is marked as needing a Station mapping. It also says whether
+Station's rewrite of the files reads back the same. Running benchmarks, mapping
+configurations and comparing runs are not available yet. See the
+[supported subset](https://github.com/kontourai/station/blob/main/docs/reference/api.md#task-benchmark-cases).
 
 **Chat images from the host** (`chat-host-images`): when a reply finishes,
 Station copies the PNG, JPEG, GIF and WebP images it names by absolute path or

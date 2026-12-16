@@ -283,6 +283,26 @@
       "src-ui/src/components/project-sidebar/ProjectSidebar.tsx",
       "src-ui/src/views/apps/AppsLibrary.css"
     ],
+    "task-benchmark-dark-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-dark-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-light-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-light-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
     "task-capabilities-dark-desktop": [
       "src-ui/src/views/TaskWorkspaceView.tsx"
     ],
