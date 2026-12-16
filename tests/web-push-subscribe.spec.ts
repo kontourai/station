@@ -36,9 +36,7 @@ async function goToNotificationsSettings(
   await expect(
     page.getByRole('heading', { name: 'Settings', exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole('link', { name: 'Notifications & voice', exact: true })
-    .click();
+  await page.getByRole('link', { name: 'Notifications', exact: true }).click();
 }
 
 test.describe('Web Push subscribe/unsubscribe', () => {

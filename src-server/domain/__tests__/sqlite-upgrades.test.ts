@@ -4,10 +4,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import { inventoryRevision } from '../../services/orchestration/session-inventory.js';
 import {
   ORCHESTRATION_EVENT_STORE_MIGRATION,
   runOrchestrationEventMigration,
 } from '../migrations/003-orchestration-events.js';
+import { ORCHESTRATION_UPGRADES } from '../migrations/orchestration-upgrades.js';
 import { upgradeSqlite } from '../migrations/sqlite-upgrades.js';
 
 const temp = trackTempDirs();
@@ -153,6 +155,8 @@ describe('SQLite upgrades', () => {
 
   test.each([
     'DROP TRIGGER station_inventory_update',
+    'DROP TRIGGER station_inventory_orchestration_conversation_history_update',
+    'DROP TRIGGER station_inventory_orchestration_conversation_sessions_delete',
     'DROP TRIGGER station_inventory_owner_update',
     'DROP TRIGGER station_inventory_delete; CREATE TRIGGER station_inventory_delete AFTER DELETE ON provider_session_state BEGIN SELECT 1; END',
     'DELETE FROM station_session_inventory',
@@ -173,7 +177,55 @@ describe('SQLite upgrades', () => {
             'SELECT version FROM station_schema_upgrades ORDER BY version',
           )
           .all(),
-      ).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
+      ).toEqual([
+        { version: 1 },
+        { version: 2 },
+        { version: 3 },
+        { version: 4 },
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  test('upgrades v3 with existing history and invalidates membership changes but not new messages', () => {
+    const home = temp('upgrade-history-');
+    mkdirSync(join(home, 'data'));
+    const path = join(home, 'data', 'orchestration.sqlite');
+    const db = new DatabaseSync(path);
+    try {
+      upgradeSqlite(db, ORCHESTRATION_UPGRADES.slice(0, 3), () =>
+        db.exec(ORCHESTRATION_EVENT_STORE_MIGRATION),
+      );
+      db.exec(
+        "INSERT INTO orchestration_conversation_history(thread_id,owner_user_id,title,created_at,updated_at) VALUES ('existing','me','Saved','2026-01-01','2026-01-01')",
+      );
+      runOrchestrationEventMigration(home);
+      const before = inventoryRevision(db);
+      db.exec(
+        "UPDATE orchestration_conversation_history SET message_count = 2, owner_user_id = 'me'",
+      );
+      expect(inventoryRevision(db)).toBe(before);
+      db.exec(
+        "INSERT INTO orchestration_conversation_sessions(session_id,conversation_id,ordinal,created_at) VALUES ('existing','existing',0,'2026-01-01')",
+      );
+      const linked = inventoryRevision(db);
+      expect(linked).not.toBe(before);
+      db.exec(
+        "UPDATE orchestration_conversation_history SET owner_user_id = 'other'",
+      );
+      expect(inventoryRevision(db)).not.toBe(linked);
+      const store = new EventStore(path);
+      try {
+        expect(
+          store.listConversationHistoryPage({ ownerUserId: 'other', limit: 1 })
+            .records,
+        ).toMatchObject([
+          { threadId: 'existing', title: 'Saved', messageCount: 2 },
+        ]);
+      } finally {
+        store.close();
+      }
     } finally {
       db.close();
     }

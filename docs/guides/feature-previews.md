@@ -21,6 +21,25 @@ authorization, approval, and resource limits still apply. See the
 [user settings guide](../user/settings.md#feature-previews) for the offered
 previews and the separate Developer tools controls.
 
+## Desktop-shell preview
+
+The desktop shell owns **Local setup preview on this device** in the
+[app-only build](desktop-build.md#app-only-host-download-preview). It must
+work before there is a Station to ask. The [desktop lifecycle decision](../decisions/desktop-host-lifecycle.md#l2-one-first-run-screen)
+sets the defaults. Nightly and development builds offer setup on first run.
+Stable requires opting in from Settings or the tray. The native shell saves
+the choice separately per channel. Skipping suppresses the welcome screen
+while keeping setup available later. Disabling the preview removes the
+local choice and the shell refuses installation. Remote connections remain
+available. The switch controls setup only, so it cannot remove an installation.
+
+The desktop maintainers track this preview in [#6020](https://github.com/kontourai/station/issues/6020).
+Review by 2027-03-14. The first local download costs bandwidth and disk
+space. Running the host uses CPU and memory until the app quits. Before
+promotion, verify signed clean installs, offline restarts, saved connections,
+cancellation, competing owners and shutdown across desktop platforms.
+Background connections require a separate security review under #6019.
+
 ## Bind the real consumer
 
 The [registry](../../src-server/services/feature-previews/feature-preview-registry.ts)

@@ -2386,10 +2386,19 @@ request and no data. Query keys include exact API base and authority epoch;
 authority changes fence delayed responses through the existing credential
 resolver. Cached snippets are hidden until a fresh successful read, and while
 refetching or after failure; they never authorize opening. `unifiedSearchQueries`
-exposes the same scoped key for explicit invalidation. Only personal Tasks and authorized indexed messages are
-searched; hosted Task reads are restricted until a tenant-owned Task store is
-composed. Files, receipts, external projections and arbitrary plugin sources
-are not supported by this initial runtime composition.
+exposes the same scoped key for explicit invalidation. The default sources are
+personal Tasks and authorized indexed messages. Hosted Task reads are restricted
+until a tenant-owned Task store is composed.
+
+Include `session` in `filters.kinds` to search for chats by linked pull request.
+The `station.linked-pull-requests` source requires **Pull request agent feedback**
+on a personal Station. It checks up to 500 recent history rows and returns up
+to eight chats. A partial source means the search or result window was limited.
+For these results the `station-resource` intent's `resourceId` is the conversation
+ID. Use `resolveConversationOpen` from `@kontourai/station-sdk/conversation-open`
+with the captured request scope to resolve the current Session before opening.
+Older hosts can omit this source. Files, receipts, external projections and
+arbitrary plugin sources remain outside this search.
 
 The [SDK parser](../../packages/sdk/src/client/unified-search.ts),
 [HTTP routes](../../src-server/routes/search.ts),
@@ -5101,7 +5110,9 @@ that exact provider object still owns the ID. Direct `unregisterSTT/TTS(id)`
 removes the current entry by ID. Duplicate IDs replace the old provider; this
 older registry does not restore a previous provider when the replacement is
 removed. `getAvailableSTT/TTS` returns registered entries without filtering
-`isSupported`.
+`isSupported`. A server capability without a loaded implementation appears
+as an unsupported placeholder. A plugin that registers the matching ID
+replaces it. Check support before starting capture or playback.
 
 ### `STTProvider` interface
 

@@ -3591,7 +3591,9 @@ entries returns 413 `custom_appearance_library_full`. Current total storage is
 `CustomAppearance.visual` optionally contains `background` (`dataUrl`,
 `size: cover|contain|tile`, `position: center|top|bottom|left|right`, `dim: 0..1`),
 `panelOpacity: 0.5..1`, `radius: 0..24` pixels and `fontSize: 12..20` pixels.
-Backgrounds must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
+Instead of `background`, `landscape: 0.05..1` sets the strength of the built-in
+river valley. Supplying both fields is invalid. Omit both for a plain background.
+Uploaded images must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
 URLs and SVG uploads are refused. Raster file bytes after base64 decoding are
 limited to 1 MiB, with at most 4,096 pixels per side and 16 million pixels;
 animated raster headers are refused. Portable theme packs are limited to
@@ -4157,6 +4159,17 @@ See the [broker README](../../packages/telemetry-broker/README.md) for the comma
 and qualification limits.
 
 ### Telemetry tiers
+
+`POST /api/usage-telemetry/installation` accepts a JSON action under
+`access:manage` from an operator or managing device. Agents and plugin panes
+cannot use it. The supported actions are `status`, `enroll`, `stop` and
+`erase`. Enrollment requires `revision: "station-installation/v1"` and
+`population` set to `external`, `internal` or `test`. A disabled or unsupported
+preview returns 404. Existing enrollments remain manageable for withdrawal
+and erasure. A consent mismatch returns 409. An unconfirmed deletion returns
+503 and leaves sending stopped. Successful replies carry status, group,
+pending and expired counts and recent day summaries, excluding secrets and
+codes. See [installation analytics](usage-telemetry.md#installation-analytics-feature-preview).
 
 `GET /api/usage-telemetry/status` uses the existing `orchestration:read` read
 scope and returns `data.publishers.kontour` and `data.publishers.operator`, each
@@ -7425,6 +7438,10 @@ Skills after a successful removal.
 
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
+
+A manifest can supply `tags` (up to 32 strings of 100 characters each).
+The `example` tag lets Discover separate tutorials from other apps. Listing
+and installing an item through the API are independent of this filter.
 
 A listing may carry a publisher's optional [`showcase`](../guides/plugins.md#kontour-ai)
 with a base64 WebP cover, alternative text, walkthrough steps and setup

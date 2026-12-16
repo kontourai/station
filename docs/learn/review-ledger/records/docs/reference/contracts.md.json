@@ -34,6 +34,8 @@
 
     "packages/contracts/src/conversation-pull-request-links.ts",
 
+    "packages/contracts/src/linked-pull-request-search.ts",
+
     "packages/contracts/src/deployment-authentication.ts",
 
     "packages/contracts/src/enriched-agent.ts",
@@ -456,11 +458,15 @@
 
     "src-server/services/projects/work-map.ts",
 
+    "packages/contracts/src/installation-analytics.ts",
+
     "packages/contracts/src/project-shared-task.ts",
 
     "src-server/services/projects/task-review-module.ts",
 
     "packages/contracts/src/task-review-limits.ts",
+
+    "packages/contracts/src/task-review-recording.ts",
 
     "packages/contracts/src/task-review-read.ts",
 

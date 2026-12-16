@@ -1,0 +1,7 @@
+{
+  "revision": "e3ff9a878c0d8be30d310bb2956af0ca19fc9f69",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified in the macOS WebView that the driver preserves the native rejection reason, two isolated windows coexist and data deletion waits for close. The proof exercises lifecycle and origin handling only.","inputs":["tests/tauri-shell/native-shell-previews.e2e.ts"]}
+  ]
+}

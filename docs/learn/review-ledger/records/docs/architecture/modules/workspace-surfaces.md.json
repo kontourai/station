@@ -16,6 +16,20 @@
 
     "src-ui/src/__tests__/CommandPalette.test.tsx",
 
+    "src-server/services/search/linked-pull-request-search.ts",
+
+    "src-server/services/search/runtime-search.ts",
+
+    "src-server/services/pull-requests/linked-pull-request-snapshots.ts",
+
+    "src-server/runtime/routes/runtime-pull-request-feedback.ts",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
+
+    "src-ui/src/components/search/GlobalFind.tsx",
+
+    "src-server/services/search/__tests__/runtime-search.test.ts",
+
     "src-ui/src/App.tsx",
 
     "src-ui/src/app-shell/routing.ts",

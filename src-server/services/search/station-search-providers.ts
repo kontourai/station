@@ -12,7 +12,7 @@ import { UNIFIED_SEARCH_LIMITS } from './unified-search-service.js';
 
 const TASK_SCAN_LIMIT = 1_000;
 
-function truncateUtf8(value: string, maxBytes: number): string {
+export function truncateUtf8(value: string, maxBytes: number): string {
   // Display excerpts are single-line projections, not source text. Normalize
   // ordinary multiline documents before applying the public string budget.
   value = value.replace(/\s+/gu, ' ').trim();

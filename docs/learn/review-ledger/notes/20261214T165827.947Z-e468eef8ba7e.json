@@ -1,0 +1,15 @@
+{
+  "revision": "4eeb4425d5d39d8beb631b628936b4a6465922c3",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Verified the one-second fallback for a stalled local app name and the shared 30-second deadline for required startup stages. The mounted iOS profile still authorizes the remembered Station once and ignores late branding. The hosted simulator must verify packaged startup.","inputs":["docs/design/native-capabilities.md","src-ui/src/__tests__/PlatformProfile.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the installed app zoom effect and platform flags. The optional name timeout leaves mobile detection, zoom policy and viewport handling unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked how the root receives its channel and development markers. The native report still selects both, independently of the fallback display name.","inputs":["docs/guides/theming.md","src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the native bootstrap call order. The display name is local metadata. A missing name cannot select a server, bypass profile hydration or authorize a saved connection.","inputs":["docs/patterns/backend.md","src-ui/src/platform/PlatformProfileContext.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the platform context and recovery path. Consumers still receive a resolved profile through the same provider. The optional name has a shorter wait and required startup failures still show recovery.","inputs":["docs/patterns/frontend.md","src-ui/src/platform/PlatformProfileContext.tsx"]}
+  ]
+}

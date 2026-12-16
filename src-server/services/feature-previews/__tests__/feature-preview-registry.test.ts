@@ -89,8 +89,10 @@ describe('FeaturePreviewRegistry', () => {
       }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
+      expect.objectContaining({ id: 'station-voice', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
       expect.objectContaining({
         id: 'station-fleet-dashboard',
         enabled: false,
@@ -101,6 +103,9 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
+      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
+      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
+      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
       expect.objectContaining({
         id: 'inline-browser-activity',
         enabled: false,
@@ -130,8 +135,10 @@ describe('FeaturePreviewRegistry', () => {
       }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
+      expect.objectContaining({ id: 'station-voice', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
       expect.objectContaining({
         id: 'station-fleet-dashboard',
         enabled: false,
@@ -142,6 +149,9 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
+      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
+      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
+      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
       expect.objectContaining({
         id: 'inline-browser-activity',
         enabled: false,
@@ -248,8 +258,10 @@ describe('FeaturePreviewRegistry', () => {
       }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
       expect.objectContaining({ id: 'global-find', enabled: false }),
+      expect.objectContaining({ id: 'station-voice', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
+      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
       expect.objectContaining({
         id: 'station-fleet-dashboard',
         enabled: false,
@@ -260,6 +272,9 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
       expect.objectContaining({ id: 'chat-apps', enabled: false }),
+      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
+      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
+      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
       expect.objectContaining({
         id: 'inline-browser-activity',
         enabled: false,

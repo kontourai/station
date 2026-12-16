@@ -6,7 +6,7 @@ import {
   changeProjectAccess,
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { exerciseAnswerReview } from './guest-answer-review';
 
 // Opt-in only. This journey makes two real requests with synthetic input.
@@ -22,7 +22,11 @@ export async function exerciseGuestAgentHandoff(input: {
   viewer: Page;
   operatorHeaders: Record<string, string>;
   operatorOptions: NonNullable<Parameters<typeof getProjectAccess>[2]>;
-  capture(name: string, page: Page): Promise<void>;
+  capture(
+    name: string,
+    page: Page,
+    options?: { fullPage: boolean },
+  ): Promise<void>;
 }) {
   const {
     api,
@@ -321,21 +325,51 @@ export async function exerciseGuestAgentHandoff(input: {
   expect(await inspect(guest, 1)).toEqual(original);
   expect(original.text).not.toMatch(/Support confirmed|Pineapple/i);
   const checkOriginal = await exerciseAnswerReview(guest, viewer, capture);
-  await viewer.getByRole('button', { name: 'Select feedback' }).tap();
-  const choose = viewer.getByRole('dialog', { name: 'Select feedback' });
-  await expect(choose.getByRole('checkbox')).toHaveCount(2);
-  await choose
-    .getByRole('checkbox', { name: /Begin with the exact words/ })
-    .tap();
-  await choose.getByRole('button', { name: 'Preview' }).tap();
+  for (const [page, theme] of [
+    [guest, 'light'],
+    [viewer, 'dark'],
+  ] as const) {
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const activate = (control: Locator) =>
+      page === viewer ? control.tap() : control.click();
+    await activate(page.getByRole('button', { name: 'Select feedback' }));
+    const choose = page.getByRole('dialog', { name: 'Select feedback' });
+    await expect(choose.getByRole('checkbox')).toHaveCount(2);
+    await activate(
+      choose.getByRole('checkbox', { name: /Begin with the exact words/ }),
+    );
+    await activate(choose.getByRole('button', { name: 'Preview' }));
+    const dialog = page.getByRole('dialog', { name: 'Review request' });
+    await expect(dialog).toContainText(
+      'Begin with the exact words Support confirmed.',
+    );
+    await expect(dialog).not.toContainText('Unselected note: Pineapple.');
+    await activate(dialog.getByText('Task brief and selected answer'));
+    await expect(dialog).toContainText(/Friday/i);
+    const target = dialog.getByText(`${agentId} · ${modelId}`, { exact: true });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await expect(target).toHaveText(`${agentId} · ${modelId}`, {
+        useInnerText: true,
+      });
+      await expect(target).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(() =>
+          dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+        )
+        .toBe(true);
+      await capture(`review-preview-${width}-${theme}.png`, page, {
+        fullPage: false,
+      });
+    }
+    if (page === guest) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+      await choose.getByRole('button', { name: 'Cancel' }).click();
+      await expect(choose).toHaveCount(0);
+    }
+  }
   const preview = viewer.getByRole('dialog', { name: 'Review request' });
-  await expect(preview).toContainText(
-    'Begin with the exact words Support confirmed.',
-  );
-  await expect(preview).not.toContainText('Unselected note: Pineapple.');
-  await preview.getByText('Task brief and selected answer').tap();
-  await expect(preview).toContainText(/Friday/i);
-  await capture('review-selection-preview.png', viewer);
   expect((await read(guest, publications)).body.data).toHaveLength(1);
   await send(
     viewer,

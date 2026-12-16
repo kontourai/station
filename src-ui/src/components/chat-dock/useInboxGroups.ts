@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { useLinkedPullRequestsPreview } from '../../hooks/useLinkedPullRequestsPreview';
 import {
   finishedAtOf,
   workAttentionCount,
@@ -8,7 +7,6 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
 import { useInboxPins } from '../inbox-row/useInboxRowIdentityActions';
-import { matchLinkedPullRequests } from '../pull-requests/linked-pull-request-search';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissals } from './inbox-dismissals';
 import {
@@ -30,45 +28,19 @@ export function useInboxGroups(
   items: HomeWorkItem[],
   now: number,
   workFacts?: WorkFactsById,
-  query = '',
+  searching = false,
 ): MobileActivityGroup[] {
   const { pins } = useInboxPins();
-  const term = query.trim().toLocaleLowerCase();
-  // Linked pull requests preview: `5593`, `#5593`, `owner/repo#5593`, a pull
-  // request URL or title words also find the chat that links it.
-  const pullRequestSearch = useLinkedPullRequestsPreview();
-  const matchingItems = useMemo(
-    () =>
-      term
-        ? items.filter(
-            (item) =>
-              [
-                item.title,
-                item.projectLabel,
-                item.agentLabel,
-                item.environmentLabel,
-                workFacts?.get(item.id)?.station?.label,
-              ].some((value) => value?.toLocaleLowerCase().includes(term)) ||
-              (pullRequestSearch &&
-                matchLinkedPullRequests(
-                  term,
-                  workFacts?.get(item.id)?.pullRequests,
-                ).length > 0),
-          )
-        : items,
-    [items, term, workFacts, pullRequestSearch],
-  );
-  const includeDismissed = Boolean(term);
-  const { visible, dismissed } = useInboxDismissals(matchingItems, workFacts);
+  const { visible, dismissed } = useInboxDismissals(items, workFacts);
   const state = useConversationWorkState();
   const resolution = useMemo(
     () => (state.supported ? new Set(Object.keys(state.settled)) : undefined),
     [state.supported, state.settled],
   );
   const snoozed = useWorkSnoozes(items, now, workFacts);
-  const windowed = Boolean(resolution) && !term;
+  const windowed = Boolean(resolution) && !searching;
   const settledAt = state.settled;
-  return useMemo(
+  return useMemo<MobileActivityGroup[]>(
     () => [
       ...groupMobileActivity(
         visible,
@@ -78,7 +50,7 @@ export function useInboxGroups(
         resolution,
         pins,
       ).map((group) => (windowed ? windowShelf(group, now, settledAt) : group)),
-      ...(includeDismissed && dismissed.length
+      ...(searching && dismissed.length
         ? [
             {
               id: 'dismissed' as const,
@@ -97,7 +69,7 @@ export function useInboxGroups(
       workFacts,
       dismissed,
       resolution,
-      includeDismissed,
+      searching,
       windowed,
       settledAt,
     ],

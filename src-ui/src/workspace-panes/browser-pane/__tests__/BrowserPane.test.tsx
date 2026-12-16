@@ -31,18 +31,37 @@ afterAll(() => {
   else Reflect.deleteProperty(navigator, 'platform');
 });
 
+const nativeSite = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  target: 'web',
+  enabled: false,
+  current: true,
+}));
+vi.mock('../../../platform/PlatformProfileContext', () => ({
+  usePlatformProfile: () => ({
+    isTauri: nativeSite.target !== 'web',
+    target: nativeSite.target,
+  }),
+}));
+vi.mock('../../../platform/native/tauriInvoke', () => ({
+  invokeTauri: nativeSite.invoke,
+}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
     authorityKey: 'fixture',
-    isCurrent: () => true,
+    draftRecoveryKey: 'station-one',
+    isCurrent: () => nativeSite.current,
   }),
 }));
 const preview = vi.hoisted(() => ({ enabled: true }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
-    new Set(preview.enabled ? ['browser-experience'] : []),
+    new Set([
+      ...(preview.enabled ? ['browser-experience'] : []),
+      ...(nativeSite.enabled ? ['native-project-browser'] : []),
+    ]),
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
@@ -227,6 +246,8 @@ function renderPane(
 afterEach(() => {
   cleanup();
   canvasState.report = undefined;
+  Object.assign(nativeSite, { target: 'web', enabled: false, current: true });
+  nativeSite.invoke.mockReset();
   preview.enabled = true;
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -2618,4 +2639,122 @@ test('two panes share one browser viewer and transfer it on unmount', async () =
   expect(
     screen.queryByText('This Browser is shown in another view'),
   ).toBeNull();
+});
+
+describe('Project browser in the live pane', () => {
+  function sitePane(target = 'macos', own = true, enabled = true) {
+    Object.assign(nativeSite, { target, enabled });
+    nativeSite.invoke.mockResolvedValue(null);
+    const access = {
+      projectId: 'p-alpha',
+      role: 'operator',
+      operator: true,
+      canDrive: true,
+      principalKey: own ? 'operator' : 'other',
+      browser: 'ready',
+    };
+    const record = sessionView({
+      url: 'https://example.com/private?token=secret#anchor',
+    });
+    const view = renderPane({
+      'GET /api/browser/projects/alpha/access': ok(access),
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(record),
+    });
+    return { access, record, view };
+  }
+
+  test('opens only the confirmed origin and closes the separate window when the pane leaves', async () => {
+    const { view } = sitePane();
+    await screen.findByTestId('live-canvas');
+    await chooseFromMenu('Open site separately…');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Open site on this device?',
+    });
+    expect(dialog.textContent).toContain('https://example.com');
+    expect(dialog.textContent).not.toContain('secret');
+    expect(nativeSite.invoke).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open site' }));
+    const target = {
+      origin: 'https://example.com',
+      station: 'station-one',
+      projectId: 'p-alpha',
+      principalKey: 'operator',
+    };
+    await waitFor(() =>
+      expect(nativeSite.invoke).toHaveBeenCalledWith(
+        'station_project_browser',
+        { request: { ...target, action: 'open' } },
+      ),
+    );
+    view.unmount();
+    expect(nativeSite.invoke).toHaveBeenLastCalledWith(
+      'station_project_browser',
+      { request: { ...target, action: 'close' } },
+    );
+  });
+
+  test.each(['access', 'origin', 'account'])(
+    'rechecks %s before invoking the host',
+    async (kind) => {
+      const { access, record } = sitePane();
+      await screen.findByTestId('live-canvas');
+      await chooseFromMenu('Open site separately…');
+      if (kind === 'access') access.canDrive = false;
+      if (kind === 'origin') record.url = 'https://other.example/';
+      if (kind === 'account') nativeSite.current = false;
+      fireEvent.click(await screen.findByRole('button', { name: 'Open site' }));
+      if (kind !== 'account')
+        await screen.findByText(/page or your access changed/);
+      else
+        await waitFor(() =>
+          expect(
+            screen.queryByRole('button', { name: 'Open site' }),
+          ).toBeNull(),
+        );
+      expect(nativeSite.invoke).not.toHaveBeenCalled();
+    },
+  );
+
+  test('clearing data requires its own confirmation and targets the current profile', async () => {
+    sitePane('windows');
+    await screen.findByTestId('live-canvas');
+    await chooseFromMenu('Clear local site data…');
+    expect(nativeSite.invoke).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear data' }));
+    await screen.findByText('Local site data cleared.');
+    expect(nativeSite.invoke).toHaveBeenCalledWith('station_project_browser', {
+      request: {
+        action: 'forget',
+        origin: 'https://example.com',
+        station: 'station-one',
+        projectId: 'p-alpha',
+        principalKey: 'operator',
+      },
+    });
+  });
+
+  test.each([
+    ['macos', true, false],
+    ['ios', false, true],
+    ['android', true, true],
+    ['web', true, true],
+    ['linux', true, true],
+  ] as const)(
+    'menu eligibility on %s with ownership %s and flag %s',
+    async (target, own, enabled) => {
+      sitePane(target, own, enabled);
+      await screen.findByTestId('live-canvas');
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^More browser actions/ }),
+      );
+      const menu = within(
+        await screen.findByRole('menu', { name: /^More browser actions/ }),
+      );
+      expect(!!menu.queryByText('Open site separately…')).toBe(
+        target === 'linux',
+      );
+      expect(menu.queryByText('Clear local site data…')).toBeNull();
+      expect(nativeSite.invoke).not.toHaveBeenCalled();
+    },
+  );
 });

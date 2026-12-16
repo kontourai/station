@@ -1,0 +1,11 @@
+{
+  "revision": "5aefeb818ca83ec988419734ddb2b5a5cf92f828",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the Gallery path exclusion against the legacy inventory ceiling and source publication rules. Inventory script edits now take the default capture path. The grant inventory, platform admission and trusted status publisher remain unchanged.","inputs":["docs/guides/dependency-security.md","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Compared the classifier with the complete-diff receipt rules. Removing one Gallery exclusion preserves exact range reads, input bounds and the heavy default on unknown paths. No push, receipt identity or verification reuse behavior changed.","inputs":["docs/reference/verification-receipts.md","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reproduced the session picker guardrail false positive on the failed queue tree. The real proof now accepts the inventory query retry. Its negative fixture substitutes a raw fetch call with whitespace before the parenthesis. Test selection and the policy for missing sources remain intact. Rechecked Gallery classification against the guide's exclusion-list model.","inputs":["docs/guides/testing.md","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts","scripts/proof-repo-guardrails.mjs"]}
+  ]
+}

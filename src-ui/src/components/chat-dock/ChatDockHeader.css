@@ -168,3 +168,7 @@
   width: var(--k-space-4);
   height: var(--k-space-4);
 }
+
+.chat-dock__header-identity[data-fold-split="vertical"] > * {
+  max-inline-size: var(--fold-split-start);
+}

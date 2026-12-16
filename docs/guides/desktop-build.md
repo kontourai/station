@@ -141,6 +141,65 @@ host installer or background service setup. Packaging configuration tests
 cover macOS, Windows and Linux. Exercise the built app on each platform
 before making a release claim.
 
+## App-only host download preview
+
+To test local startup without putting a server in the app, apply the
+[managed host overlay](../../src-desktop/tauri.managed.conf.json) last.
+Use a separate Station home, instance and OS application data directory.
+On macOS, build the development app with
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.managed.conf.json
+```
+
+Choose one overlay. Both omit the updater, Node and the server. The
+`managed-host` build embeds a small [installer](../../scripts/desktop-host/entry.ts).
+With no local installation, the app opens as a client. On Nightly and
+development builds, a person without saved Stations sees **Welcome to Station**.
+They can set up this computer, connect with an address, link or pairing
+code, or choose **Skip for now**. Opening the screen, connecting elsewhere
+and skipping leave the local home unclaimed. Saved Stations and pending
+pairing reviews keep their normal recovery paths.
+
+To add a local Station later, open **Set up on this computer** from the tray
+or Settings → General, or under **Your Stations** on the Settings overview.
+The same action appears in **Manage Station → Stations you can open**.
+With the preview enabled, the connection manager dialog also offers local
+setup through **Connect a Station**. The [desktop-shell preview](feature-previews.md#desktop-shell-preview)
+starts off on Stable. The switch lives in the setup dialog.
+
+The [native launcher](../../src-desktop/src/managed_host.rs) asks for
+confirmation before the first download. It gets Node from the distribution
+in the [runtime pins](../../config/portable-server-node-runtime.json),
+checks its SHA-256 and launches the installer with a clean environment.
+Debug uses Nightly. Packaged builds follow their admitted release channel.
+
+The [installer](../../scripts/desktop-host/installer.ts) checks the signed
+rolling v2 manifest and the signed v3 companion beside the selected
+archive. Both must have the same signing key and describe the same release.
+The launcher range and minimum client protocol must allow this app.
+Station checks the archive size and digest, inspects the extracted layout
+and probes the host identity before making it active. Choose **Restart Station**
+after saving your work, or **Later** to finish on the next launch. On restart
+the app rechecks the installation and uses the usual home claim and sidecar
+startup proof. Quitting the app stops its
+own host. The preview cannot enroll an existing service.
+
+The first download needs internet access and both published manifests.
+If either is missing, retry when the release is available. A managed policy
+that blocks public downloads or requires a mirror prevents this preview
+from fetching a host. Subsequent launches can run offline with the cached
+runtime and host under `managed-host/<channel>` in the app's local data
+directory. Station rechecks the runtime digest, signed manifests, release
+history, host file contents and identity. The local file digest detects
+damage. A process with the user's full permissions can rewrite both the
+files and their local receipt.
+
+This build is for development only. Before changing release packaging,
+verify clean installation, offline restart, refusal of incompatible hosts,
+ownership conflicts and shutdown on signed builds with published releases.
+An archive exercised with fixture signing keys cannot establish that evidence.
+
 ## Packaged runtime
 
 Desktop releases include a private `station-node` executable beside the app
@@ -491,30 +550,32 @@ normal build prerequisite. See `src-desktop/icons/README.md`.
 
 ## Reviewed Tauri versions
 
-The earlier 2026-08-15 registry review is historical. The current checkout
-requests these direct versions; this list is not a claim that they remain the
-latest upstream releases:
+Check the requested Rust core, build tools and plugin versions in
+[Cargo.toml](../../src-desktop/Cargo.toml) and the JavaScript API, CLI and
+plugins in [package.json](../../package.json). For the versions a clean
+build resolves, check [Cargo.lock](../../src-desktop/Cargo.lock) and
+[pnpm-lock.yaml](../../pnpm-lock.yaml).
 
-- Rust `tauri` 2.12.1
-- Rust `tauri-build` 2.7.1
-- npm `@tauri-apps/api` `^2.12.4`
-- npm `@tauri-apps/cli` `^2.12.4`
+Keep the Rust core and JavaScript API on compatible minor releases.
+Compare each Rust plugin with its JavaScript package when updating either
+side. See [Tauri’s dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
 
-Tauri recommends keeping the JS API and Rust core on compatible minor lines;
-Station keeps the resolved pnpm and Cargo graphs in their lockfiles. The
-manifest ranges do not by themselves identify the installed npm package version. Check
-Tauri's
-[dependency update guide](https://v2.tauri.app/develop/updating-dependencies/)
-before changing either side.
+Update the exact pins in each local plugin too. The test-only WDIO driver
+uses 2.0.0-next.1 to match the GTK binding used by Wry. Keep `webdriver`
+out of release builds.
 
-The Rust process, deep-link, updater, haptics, and notification plugins use
-the same minor lines as their npm packages. The notification plugin is pinned
-to Rust `=2.7.0` with npm `2.7.0`; the updater uses Rust `=2.14.0` and npm
-`2.14.0`. Matching versions satisfy the CLI version guard, while native build
-and runtime evidence remain separate.
-`tauri:context` checks the selected
-toolchain and configuration; those checks alone do not prove a packaged shell
-works.
+Run `npm run tauri:context -- --platform all` to check the toolchain and
+configuration. The report warns when the installed CLI and the pinned Rust
+core differ in major or minor version. Follow
+[native shell verification](native-shell-verification.md) to verify the
+packaged app separately on each target platform.
+
+On Windows, the main window and workspace pop-outs disable WebView2 browser
+accelerators so the system browser shortcuts do not take over Station commands.
+Check both Stable and Nightly window overrides and exercise copy, paste, undo,
+reload and pane shortcuts in a packaged shell. Linux uses the StatusNotifierItem
+tray backend. Test menu access with the preview off and on, including on a
+desktop that does not expose activation events.
 
 ## Desktop Content Security Policy
 
@@ -525,7 +586,10 @@ assets receive the resolved policy through Tauri; the external Vite
 development server imports the base map, sends it as an HTTP response header,
 and adds one process-random script nonce to its transformed nonce marker.
 Tauri asset-CSP mutation remains enabled, allowing its build to add the
-hashes/nonces that bundled assets require.
+hashes/nonces that bundled assets require. A
+[custom frontend](development.md#use-a-custom-frontend-in-the-desktop-app)
+is served through the same policy without the bundled build's hashes. Tauri
+still fills its per-response nonce marker.
 
 | Directive | Rationale |
 | --- | --- |

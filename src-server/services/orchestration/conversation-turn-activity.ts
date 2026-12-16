@@ -28,6 +28,10 @@ import {
   type TurnIdentityAnchor,
   turnIdentityAnchorForEvents,
 } from './session-lifecycle-service.js';
+import type {
+  HistoryActivitySeed,
+  ListingFacts,
+} from './session-listing-facts.js';
 
 /**
  * #2309: the one server projection of what a conversation is doing now
@@ -265,6 +269,22 @@ export class ConversationTurnActivityProjection {
     return ids.filter((id) => !this.threads.has(id));
   }
 
+  // Worker seeds contain just the turn identity, head and bounded tool
+  // observations. No message, attachment or request body crosses here.
+  primeHistory(
+    activity: ReadonlyMap<string, HistoryActivitySeed>,
+    lineage: ListingFacts['lineage'],
+  ) {
+    for (const [threadId, seed] of activity) {
+      if (this.threads.has(threadId)) continue;
+      const family = lineage.get(threadId);
+      if (!family) throw new Error('Missing conversation history lineage');
+      this.conversationOfThread.set(threadId, family.conversationId);
+      this.childrenOfConversation.set(family.conversationId, family.sessionIds);
+      this.installSeed(threadId, seed.openTurnId, [], seed, seed.identity);
+    }
+  }
+
   /**
    * Seed every unseeded thread in one batch from the projection events a
    * caller already read (the session snapshot's batched read): lineage and
@@ -276,10 +296,7 @@ export class ConversationTurnActivityProjection {
    */
   primeThreads(
     eventsByThread: ReadonlyMap<string, PersistedRuntimeEvent[]>,
-    snapshot?: Pick<
-      import('./session-listing-facts.js').ListingFacts,
-      'lineage' | 'activity'
-    >,
+    snapshot?: Pick<ListingFacts, 'lineage' | 'activity'>,
   ) {
     const unseeded = this.threadsNeedingSeed([...eventsByThread.keys()]);
     if (unseeded.length === 0) return;
@@ -688,6 +705,7 @@ export class ConversationTurnActivityProjection {
     openTurnId: string | undefined,
     events: readonly PersistedRuntimeEvent[],
     seed: TurnActivitySeed,
+    identity = turnIdentityAnchorForEvents(events.map((row) => row.payload)),
   ): ThreadActivity {
     const lastTool = seed.lastTool
       ? lastToolOf({
@@ -698,7 +716,7 @@ export class ConversationTurnActivityProjection {
         })
       : undefined;
     const state: ThreadActivity = {
-      identity: turnIdentityAnchorForEvents(events.map((row) => row.payload)),
+      identity,
       runningTools: new Map(),
       asOfSequence: seed.head?.globalSequence ?? 0,
       ...(seed.head ? { lastActivityAt: seed.head.createdAt } : {}),
