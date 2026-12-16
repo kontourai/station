@@ -2442,22 +2442,39 @@ setInterval(() => {}, 1000);`,
       ],
     });
   });
-  test('does not record an unstarted explicit plan as an execution after a related failure', async () => {
-    const run = reportedRun({ status: 1, report: passingReport });
-    const writeReceipt = vi.fn();
-    const result = await runChangedVerification(['--base=origin/main'], {
+  test('records only the started group when a combined run exits nonzero after passing assertions', async () => {
+    // A shared script can independently defer test-full as its importer
+    // count grows. Use a direct test path to isolate the fail-fast receipt.
+    const common = {
       root: process.cwd(),
-      run,
       changedPathsFn: () => ({
         mergeBase: 'base-sha',
         paths: [
           scenarios.sourceEdges.server,
-          scenarios.sourceEdges.dynamicScript,
+          'src-server/routes/chat/__tests__/chat-lifecycle.test.ts',
         ],
       }),
+      resourcePartition: splitResourceGroups,
       collectProvenance: provenance,
+    };
+    const control = await runChangedVerification(['--base=origin/main'], {
+      ...common,
+      run: reportedRun(),
+      writeReceipt: vi.fn(),
+    });
+    expect(control.executed.map((entry) => entry.resourceGroup)).toEqual([
+      'ordinary',
+      'process-heavy',
+    ]);
+
+    const run = reportedRun({ status: 1, report: passingReport });
+    const writeReceipt = vi.fn();
+    const result = await runChangedVerification(['--base=origin/main'], {
+      ...common,
+      run,
       writeReceipt,
     });
+    expect(result.exitCode).toBe(1);
     expect(run).toHaveBeenCalledTimes(2);
     expect(result.executed.map((entry) => entry.kind)).toEqual(['combined']);
     const diagnostics = JSON.parse(

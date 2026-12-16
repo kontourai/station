@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { appendFileSync, readFileSync } from 'node:fs';
 import { invokedDirectly } from './lib/module-entry.mjs';
+import { rootLifecycleDrift } from './lib/pnpm-lockfile.mjs';
 import { checkPrMergeability } from './pr-mergeability-admission.mjs';
+import { github } from './qualification-evidence.mjs';
 
 const SHA = /^[0-9a-f]{40}$/;
 const POSITIVE = /^[1-9][0-9]*$/;
@@ -27,16 +29,32 @@ function trustedPullRequest(env) {
   return pr;
 }
 
-/**
- * Decide whether a same-repository pull request should spend runner time.
- *
- * Only a confirmed conflict defers: two consecutive observations, `retryMs`
- * apart, each reporting `mergeable: false` for an unchanged owner while main
- * stayed put within that observation (see checkPrMergeability). A conflicted candidate cannot merge,
- * so the plan, shards and statics would be discarded work. Every other
- * outcome, including GitHub still computing mergeability and API failures,
- * admits the run: deferral exists to save cost, so uncertainty must never
- * block a candidate from getting feedback.
+// Only bot dependency updates warrant extra requests. Read immutable
+// candidate data with trusted base code. An unavailable or unfamiliar file
+// leaves the ordinary mandatory install checks in charge.
+async function dependabotDrift(pr, env) {
+  if (pr.user?.login !== 'dependabot[bot]') return false;
+  async function read(path) {
+    const file = await github(`contents/${path}?ref=${pr.head.sha}`, {
+      env,
+    });
+    if (file.type !== 'file' || file.encoding !== 'base64')
+      throw new Error('no file');
+    return Buffer.from(file.content, 'base64').toString('utf8');
+  }
+  try {
+    const [lock, policy] = await Promise.all([
+      read('pnpm-lock.yaml'),
+      read('config/dependency-lifecycle-allowlist.json'),
+    ]);
+    return rootLifecycleDrift(lock, JSON.parse(policy).entries).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Defer only confirmed lifecycle drift or two consecutive conflicts.
+ * Uncertain API evidence never prevents normal source checks.
  */
 export async function admitPullRequest({
   env,
@@ -46,6 +64,8 @@ export async function admitPullRequest({
   retryMs = RETRY_MS,
 }) {
   const pr = trustedPullRequest(env);
+  if (await dependabotDrift(pr, env))
+    return { admitted: false, reason: 'lifecycle-version-drift' };
   let last = { reason: 'unobserved' };
   let conflicts = 0;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -84,7 +104,12 @@ async function main() {
       process.env.GITHUB_OUTPUT,
       `admitted=${result.admitted}\nreason=${result.reason}\n`,
     );
-  if (!result.admitted) {
+  if (result.reason === 'lifecycle-version-drift') {
+    console.log(
+      '::error::A locked root dependency differs from its lifecycle approval. Review the changed hooks and update config/dependency-lifecycle-allowlist.json with the dependency, or revert the bump.',
+    );
+    process.exitCode = 1;
+  } else if (!result.admitted) {
     console.log(
       `::error::This pull request conflicts with main (${result.base}); no source checks ran. Merge or rebase main, or re-run the failed jobs once the conflict is gone.`,
     );

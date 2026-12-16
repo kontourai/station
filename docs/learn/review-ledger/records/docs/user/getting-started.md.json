@@ -284,6 +284,8 @@
 
     "src-ui/src/components/chat-dock/useInboxGroups.ts",
 
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts",
+
     "src-ui/src/components/chat-dock/InboxScopeFilter.tsx",
 
     "src-ui/src/utils/inbox-dismissal-store.ts",

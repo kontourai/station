@@ -1,0 +1,125 @@
+{
+  "revision": "fd2635c98b5ccee0274a14848fbca0750c32aede",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced history ranking, archived tail reads, cold activity seeding, live authorization and abort through the SQLite worker and service. Checked both openers and the revision triggers in upgrade 4. Focused tests cover the races. This review makes no production latency claim.","inputs":["docs/architecture/modules/orchestration.md","src-server/domain/__tests__/sqlite-upgrades.test.ts","src-server/domain/migrations/003-orchestration-events.ts","src-server/domain/migrations/orchestration-upgrades.ts","src-server/services/orchestration/conversation-lineage.ts","src-server/services/orchestration/session-inventory-reader.ts","src-server/services/orchestration/session-inventory-worker.ts","src-server/services/orchestration/session-listing-facts.ts","src-server/services/orchestration/conversation-history-query.ts","src-server/services/orchestration/conversation-history-read-service.ts","src-server/services/orchestration/session-summary-facts.ts","src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked forwarding of the abort signal through the lineage service. Conversation handoff, ordered membership, fork and session API behavior are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked forwarding of the abort signal through the lineage service. Conversation handoff, ordered membership, fork and session API behavior are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked forwarding of the abort signal through the lineage service. Conversation handoff, ordered membership, fork and session API behavior are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked forwarding of the abort signal through the lineage service. Conversation handoff, ordered membership, fork and session API behavior are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked forwarding of the abort signal through the lineage service. Conversation handoff, ordered membership, fork and session API behavior are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked forwarding of the abort signal through the lineage service. Conversation handoff, ordered membership, fork and session API behavior are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked history seeding and live updates against the activity read model. Long turns retain their start and existing projection callers keep their seeding path.","inputs":["src-server/services/orchestration/conversation-turn-activity.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed query extraction, writer fallback, revision matching and retention against the store and its consumers. Ledger, append, receipt, telemetry, transcript and project history contracts remain unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced the history reader wiring, read scope, answerability and cancellation. The request inspector and its captured media, approvals, notifications, provider start, SDK, environment and other session contracts remain unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the extracted summary fold against the full summary caller and the history projection. Composer, session lifecycle, model selection, configuration and public response fields are unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the status input and lifecycle projection against session contracts. The narrower dependency preserves the existing transition rules and answerability.","inputs":["src-server/services/orchestration/session-lifecycle-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the store test against the migration registry and architecture map. The store still owns initialization and persistence.","inputs":["src-server/services/orchestration/__tests__/event-store.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked request cancellation for history, Agent history and read markers. URLs, access rules, paging and first-run behavior remain unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked request cancellation for history, Agent history and read markers. URLs, access rules, paging and first-run behavior remain unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the regenerated orchestration topic against its source. Documentation lookup and topic selection remain unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

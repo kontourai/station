@@ -16,7 +16,13 @@ jobs:
     # never checks out or runs pull-request code.
     # Comments on pull requests also raise issue_comment; the reducer ignores
     # them, so skip them before a runner starts.
-    if: ${{ !github.event.issue.pull_request }}
+    # Only the reporter handoff label can change the reducer's result on a
+    # label event. Only a waiting issue's reporter can advance it by comment.
+    if: >-
+      ${{ !github.event.issue.pull_request &&
+        (github.event_name == 'issues' && (github.event.action != 'labeled' || github.event.label.name == 'needs:reporter') ||
+         github.event_name == 'issue_comment' && github.event.comment.user.login == github.event.issue.user.login &&
+         contains(github.event.issue.labels.*.name, 'needs:reporter')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

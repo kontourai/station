@@ -46,6 +46,7 @@ const SOURCE_JOBS = new Set([
   'merge-integration-full-regression',
   'fast-checks',
   'Publish source admission / reconcile',
+  'Cold Home first paint',
   'Merge-queue regression',
   'full-regression',
   'manual-completion-diagnostics',
@@ -203,12 +204,13 @@ function qualifiedOptionalTail(jobs, run) {
     )
   )
     return false;
-  // The bounded queue topology omits this old job. If a legacy run has it,
-  // it must still be completed/skipped: an executed corpus is not optional.
+  // Old and current runs have different queue-only jobs. Neither may
+  // have executed or still be live on a PR whose tail we retire.
   if (
     jobs.some(
       (job) =>
-        job.name === 'merge-integration-full-regression' &&
+        (job.name === 'merge-integration-full-regression' ||
+          job.name === 'Cold Home first paint') &&
         (job.status !== 'completed' || job.conclusion !== 'skipped'),
     )
   )

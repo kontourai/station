@@ -744,7 +744,9 @@
 
     "src-server/services/work-item-providers/github-delivery.ts",
 
-    "src-server/services/work-item-providers/__tests__/github-delivery.test.ts"
+    "src-server/services/work-item-providers/__tests__/github-delivery.test.ts",
+
+    "src-server/services/installation-analytics.ts"
   ],
 
   "checks": [

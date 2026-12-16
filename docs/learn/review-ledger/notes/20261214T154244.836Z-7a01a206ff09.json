@@ -1,0 +1,21 @@
+{
+  "revision": "725f7984be7c055033c9ff1ebf40f15a758bdf77",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added the five-stream Chromium command and checked the 240 batches, 60 key probes, pixel rule, nearest-rank summaries and limits of the browser fixture against the runner and capture helpers.","inputs":["docs/guides/testing.md","scripts/run-journey-profiles.mjs","tests/helpers/five-stream-typing.ts","tests/helpers/composer-echo.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new typing group, completeness checks and percentile summary. The module map still describes revision-bound, declared Chromium journeys with failing incomplete evidence.","inputs":["scripts/run-journey-profiles.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the new typing group, completeness checks and percentile summary. The module map still describes revision-bound, declared Chromium journeys with failing incomplete evidence.","inputs":["scripts/run-journey-profiles.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the optional echo reader after the measured phase. The existing CDP, React, storage and DOM instrumentation and the production boundary are unchanged.","inputs":["tests/helpers/journey-profile.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the profile-only replay and chat route scope. Regular mobile send, reader intent and recovery coverage still uses the existing conversation set.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed colliding session IDs and retired leases through real delta delivery. The test extends the evidence for existing per-Station partitioning.","inputs":["src-ui/src/connections/__tests__/station-state-partitions.test.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed colliding session IDs and retired leases through real delta delivery. The test extends the evidence for existing per-Station partitioning.","inputs":["src-ui/src/connections/__tests__/station-state-partitions.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked exact-key precedence, execution and conversation ID matching, and live ownership before projection. Active-chat restore, user navigation and Station isolation still follow the documented behavior.","inputs":["src-ui/src/contexts/active-chats-store.ts"]}
+  ]
+}

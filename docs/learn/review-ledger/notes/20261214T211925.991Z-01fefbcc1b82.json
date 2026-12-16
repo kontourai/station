@@ -1,0 +1,9 @@
+{
+  "revision": "80740084a6300c7a5942b8a6c184e6815a4012b3",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Settings preview entry and linked report documentation against the empty history message. It now explains that reports appear once Kontour confirms them. The acknowledgement requirement, consent and deletion actions are unchanged.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Settings preview entry and linked report documentation against the empty history message. It now explains that reports appear once Kontour confirms them. The acknowledgement requirement, consent and deletion actions are unchanged.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]}
+  ]
+}

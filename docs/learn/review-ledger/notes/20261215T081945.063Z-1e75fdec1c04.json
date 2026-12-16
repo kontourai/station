@@ -1,0 +1,7 @@
+{
+  "revision": "14181ce0d4da3f794b0585c2a3298864c8ca7e40",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Rechecked the linked pull request section after integrating main. The search purpose uses snapshots.peek and propagates errors, while inventory retains its existing snapshot path. GlobalFind keeps loaded chats, uses the same conversation keys for linked results, and opens provider rows through their open intents. The documented read-only lookup and combined results still match both callers.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/runtime/routes/runtime-pull-request-feedback.ts","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

@@ -11,6 +11,11 @@ import { startFixtureUi } from './lib/ui-profile-server.mjs';
 
 export const JOURNEYS = [
   {
+    spec: 'tests/mobile-chat-composer.spec.ts',
+    grep: 'profiles reply typing during five simultaneous streams',
+    ids: ['five-stream-typing'],
+  },
+  {
     spec: 'tests/chat-dock-inbox-open.spec.ts',
     grep: 'profiles Inbox refresh while retaining the reader draft and list position',
     ids: ['inbox-refresh', 'inbox-refresh-mobile'],
@@ -108,6 +113,18 @@ export function validateJourneyProfile(
     profile.sampledAllocationBytes < 0
   )
     errors.push('invalid allocation sample');
+  if (id === 'five-stream-typing') {
+    const { workload, composerEchoMs } = profile;
+    if (
+      workload?.streams !== 5 ||
+      workload.probes !== 60 ||
+      workload.rounds !== 240 ||
+      !Array.isArray(composerEchoMs) ||
+      composerEchoMs.length !== 60 ||
+      composerEchoMs.some((ms) => !Number.isFinite(ms) || ms < 0 || ms >= 2000)
+    )
+      errors.push('incomplete five-stream typing observation');
+  }
   if (uiOnly) {
     if (profile.buildMode !== 'production')
       errors.push('UI-only profile requires a production build');
@@ -224,6 +241,11 @@ export function validateJourneyProfile(
   }
   return errors;
 }
+function echoPercentile(profile, fraction) {
+  const sorted = [...profile.composerEchoMs].sort((a, b) => a - b);
+  return sorted[Math.ceil(sorted.length * fraction) - 1];
+}
+
 export function summarizeJourneyProfiles(profiles) {
   const median = (values) =>
     [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
@@ -240,6 +262,19 @@ export function summarizeJourneyProfiles(profiles) {
         {
           samples: group.length,
           traceMode: traceModes[0],
+          ...(id === 'five-stream-typing'
+            ? {
+                echoP50MedianMs: median(
+                  group.map((p) => echoPercentile(p, 0.5)),
+                ),
+                echoP95MedianMs: median(
+                  group.map((p) => echoPercentile(p, 0.95)),
+                ),
+                worstEchoMs: Math.max(
+                  ...group.map((p) => Math.max(...p.composerEchoMs)),
+                ),
+              }
+            : {}),
           elapsedMedianMs: median(group.map((p) => p.elapsedMs)),
           scriptMedianMs: median(group.map((p) => p.metricsMs.ScriptDuration)),
           layoutMedianMs: median(group.map((p) => p.metricsMs.LayoutDuration)),

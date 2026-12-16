@@ -107,7 +107,15 @@ fn service_birth<R: tauri::Runtime>(
     app: &AppHandle<R>,
     home: &Path,
 ) -> Result<Option<String>, String> {
-    let resource = crate::desktop_runtime_resource_dir(app).map_err(|error| error.to_string())?;
+    // The client bundle has no registry bridge. Only use the runtime
+    // selected by startup after the installer verified it.
+    let resource = if cfg!(feature = "managed-host") {
+        app.try_state::<crate::DesktopServerState>()
+            .map(|state| state.supervisor.context.launch.resource_dir.clone())
+    } else {
+        crate::desktop_runtime_resource_dir(app).ok()
+    }
+    .ok_or("Cannot read service ownership")?;
     let entries = crate::read_registry_bridge(&resource, home)
         .map_err(|_| "Cannot read service ownership")?;
     let services = entries
