@@ -66,7 +66,27 @@
 
     "tests/helpers/related-pane-upgrade.ts",
 
-    "src-ui/src/components/conversation/ConversationReader.tsx"
+    "src-ui/src/components/conversation/ConversationReader.tsx",
+
+    "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+
+    "src-ui/src/app-shell/routing.ts",
+
+    "src-ui/src/components/project-sidebar/QuietSidebar.tsx",
+
+    "src-ui/src/workspace-panes/TerminalSessionPane.tsx",
+
+    "src-ui/src/regions/__tests__/pane-relations.test.ts",
+
+    "src-ui/src/contexts/__tests__/PaneRelations-file-preview.test.tsx",
+
+    "src-ui/src/workspace-panes/__tests__/TerminalSessionPane.test.tsx",
+
+    "src-ui/src/__tests__/app-routing.test.ts",
+
+    "src-ui/src/__tests__/child-transcript-navigation.test.tsx",
+
+    "src-ui/src/__tests__/QuietSidebar.test.tsx"
   ],
 
   "checks": []

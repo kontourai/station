@@ -14,7 +14,9 @@
 
     "scripts/__tests__/fixtures/changed-verification/scenarios.json",
 
-    "scripts/run-changed-verification.mjs"
+    "scripts/run-changed-verification.mjs",
+
+    "scripts/__tests__/fixtures/changed-verification/narrow-diff.json"
   ],
 
   "checks": [
