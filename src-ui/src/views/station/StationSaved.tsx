@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-connect';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { Button } from '../../components/Button';
+import { DesktopSetupAction } from '../../components/first-run/DesktopSetupAction';
 import { InlineLink } from '../../components/InlineLink';
 import { ManagedRemoteClientsNote } from '../../components/managed/ManagedRemoteClientsNote';
 import { StationExtensionsAccess } from '../../components/registry/StationExtensionsAccess';
@@ -73,6 +74,7 @@ export function StationSaved() {
       : undefined;
   return (
     <div className="station-section station-saved">
+      <DesktopSetupAction />
       <ConnectionManagerPage
         connectionLabel={connectionLabel}
         peerSetup={peerSetup}

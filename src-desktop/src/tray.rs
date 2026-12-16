@@ -320,7 +320,21 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         .item(&status)
         .item(&backend)
         .separator()
-        .item(&open_ui)
+        .item(&open_ui);
+    #[cfg(feature = "managed-host")]
+    let menu = if crate::desktop_client_only(app) {
+        let setup = MenuItem::with_id(
+            app,
+            "tray-desktop-setup",
+            "Set up on this computer…",
+            true,
+            None::<&str>,
+        )?;
+        menu.item(&setup)
+    } else {
+        menu
+    };
+    let menu = menu
         .item(&manage)
         .item(&access_requests)
         .item(&connected_clients)
@@ -358,6 +372,10 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("Station service: checking…")
         .on_menu_event(|app, event| match event.id().as_ref() {
             "tray-open-ui" => open_station_ui(app),
+            #[cfg(feature = "managed-host")]
+            "tray-desktop-setup" if crate::desktop_client_only(app) => {
+                navigate_native_renderer(app, TrayNavigationDestination::DesktopSetup)
+            }
             "tray-open-api-docs" => open_station_api_docs(app),
             "tray-connections" => open_station_connections(app),
             "tray-manage" => open_station_destination(
@@ -874,6 +892,8 @@ struct TrayContext {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) enum TrayNavigationDestination {
+    #[cfg(feature = "managed-host")]
+    DesktopSetup,
     Connections,
     PairedDevices,
     StationOverview,
@@ -1157,7 +1177,7 @@ fn tray_tooltip(identity: &str, backend: &str, status: &str) -> String {
 fn tray_context(app: &AppHandle) -> TrayContext {
     let status = crate::unified_server_status(app);
     let owner = crate::desktop_owner_snapshot(app);
-    if cfg!(feature = "remote-client") {
+    if crate::desktop_client_only(app) {
         let mut snapshot = tray_backend_snapshot(&status, &owner, None, None);
         snapshot.label = "Remote Station client".into();
         return TrayContext {

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 
 const state = vi.hoisted(() => ({
+  desktop: false,
   operator: true,
   stale: false,
   connected: true,
@@ -94,7 +95,10 @@ vi.mock('../../../platform/client-origin-surface', () => ({
   hasLocalStationForProfile: () => false,
 }));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
-  usePlatformProfile: () => ({ isTauri: false, isDesktop: false }),
+  usePlatformProfile: () => ({
+    isTauri: state.desktop,
+    isDesktop: state.desktop,
+  }),
 }));
 
 vi.mock('@kontourai/station-sdk/client', () => ({
@@ -102,6 +106,7 @@ vi.mock('@kontourai/station-sdk/client', () => ({
   DEFAULT_CLIENT_REQUEST_TIMEOUT_MS: 10_000,
 }));
 
+import * as tauri from '../../../platform/native/tauriInvoke';
 import { StationSaved } from '../StationSaved';
 
 function renderSaved() {
@@ -115,6 +120,7 @@ function renderSaved() {
 beforeEach(() => {
   state.eligible.mockReset().mockResolvedValue(false);
   state.peerSetup = undefined;
+  state.desktop = false;
   state.operator = true;
   state.connected = true;
   state.stale = false;
@@ -136,6 +142,28 @@ beforeEach(() => {
   };
   state.thisStation = 'Studio Mac';
   consumePendingConnectionsModal();
+});
+
+it('opens local setup from saved Stations after skipping welcome without an operator grant', async () => {
+  state.desktop = true;
+  state.operator = false;
+  const invoke = vi.spyOn(tauri, 'invokeTauri').mockResolvedValue('skipped');
+  try {
+    renderSaved();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Set up on this computer' }),
+    );
+    expect(consumePendingConnectionsModal()).toEqual({ mode: 'desktop-setup' });
+    expect(state.peerSetup).toBeUndefined();
+    expect(
+      screen.queryByRole('button', { name: /Connect for tasks/ }),
+    ).toBeNull();
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('desktop_setup', {
+      action: 'status',
+    });
+  } finally {
+    invoke.mockRestore();
+  }
 });
 
 describe('letting this Station send work to one being opened', () => {
