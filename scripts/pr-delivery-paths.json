@@ -67,6 +67,7 @@
     "scripts/lib/release-tag.mjs",
     "scripts/lib/desktop-build-manifest.mjs",
     "scripts/lib/bundled-registry.mjs",
+    "scripts/lib/optional-plugin-packages.mjs",
     "scripts/lib/desktop-server-runtime.mjs",
     "scripts/lib/documentation-model.mjs",
     "scripts/lib/elf-symbol-floor.mjs",

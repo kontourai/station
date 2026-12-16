@@ -385,6 +385,7 @@ export const GOVERNED_REPO_DATA_EDGES = Object.freeze([
       'scripts/__tests__/docs-reference-gate.test.ts',
       'scripts/__tests__/docs-index-reachability.test.ts',
       'scripts/__tests__/docs-snippets.test.ts',
+      'scripts/__tests__/first-release-design.test.ts',
       'scripts/__tests__/product-docs-source-links.test.ts',
     ],
     reason:
@@ -998,6 +999,7 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'scripts/__tests__/docs-index-reachability.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
   'scripts/__tests__/docs-snippets.test.ts',
+  'scripts/__tests__/first-release-design.test.ts',
   'scripts/__tests__/dogfood-evidence-retention.test.ts',
   'scripts/__tests__/gate-scope.test.ts',
   'scripts/__tests__/ios-agent-activity-assets.test.ts',

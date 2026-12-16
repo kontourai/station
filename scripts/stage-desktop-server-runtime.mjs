@@ -7,6 +7,7 @@ import {
   stageDesktopServerRuntime,
   WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR,
 } from './lib/desktop-server-runtime.mjs';
+import { stageOptionalPluginPackages } from './lib/optional-plugin-packages.mjs';
 
 import { stageWindowsRuntimeInstaller } from './lib/windows-runtime-installer.mjs';
 
@@ -23,6 +24,7 @@ const outputRoot = stageDesktopServerRuntime({
     : {}),
 });
 stageBundledRegistry({ projectRoot, outputRoot });
+await stageOptionalPluginPackages({ projectRoot, outputRoot });
 stageDesktopServerBundle(projectRoot, outputRoot);
 await stageDesktopNodeRuntime(projectRoot, outputRoot);
 if (process.platform === 'win32') {
