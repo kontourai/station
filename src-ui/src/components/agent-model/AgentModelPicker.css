@@ -619,20 +619,18 @@
   opacity: 0.45;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .agent-model-picker__summary-caret {
-    transition: transform var(--motion-fast) var(--ease-standard);
-  }
+.agent-model-picker__summary-caret {
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
 
-  .agent-model-picker__row,
-  .agent-model-picker__rail [data-rail],
-  .agent-model-picker__option {
-    transition: background-color var(--motion-fast) var(--ease-standard);
-  }
+.agent-model-picker__row,
+.agent-model-picker__rail [data-rail],
+.agent-model-picker__option {
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
 
-  .agent-model-picker[data-compact] .agent-model-picker__options {
-    animation: picker-options-enter var(--motion-base) var(--ease-standard);
-  }
+.agent-model-picker[data-compact] .agent-model-picker__options {
+  animation: picker-options-enter var(--motion-base) var(--ease-standard);
 }
 
 @keyframes picker-options-enter {
