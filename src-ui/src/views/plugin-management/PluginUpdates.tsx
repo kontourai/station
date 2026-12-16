@@ -214,6 +214,7 @@ function UpdateSettings({ host, name, onManaged }: Props & { host: Scope }) {
               saved.candidate
                 ? [
                     {
+                      key: 'check-again',
                       label: 'Check again',
                       disabled: busy,
                       onSelect: () => send('check'),

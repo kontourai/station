@@ -93,7 +93,7 @@ test('settings, confirmations, check, apply, restore and removal use the display
       requestScope: expect.objectContaining({ authorityKey: 'owner' }),
     }),
   );
-  reply({
+  const available = {
     ...saved,
     revision: 'c',
     candidate: {
@@ -101,10 +101,17 @@ test('settings, confirmations, check, apply, restore and removal use the display
       digest: 'sha256:abc',
       notes: 'New reminder',
     },
-  });
+  };
+  reply(available);
   await click('Check now');
   await screen.findByText('New reminder');
   expect(last()).toEqual({ action: 'check', revision: 'b' });
+  reply({ ...available, revision: 'rechecked' });
+  await click('More update options');
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Check again' }));
+  await waitFor(() =>
+    expect(last()).toEqual({ action: 'check', revision: 'c' }),
+  );
   await click('Install 0.3.1');
   await click('Cancel');
   expect(last().action).toBe('check');
@@ -114,7 +121,7 @@ test('settings, confirmations, check, apply, restore and removal use the display
   await screen.findByRole('button', { name: 'Restore 0.3.0' });
   expect(last()).toEqual({
     action: 'apply',
-    revision: 'c',
+    revision: 'rechecked',
     digest: 'sha256:abc',
   });
   reply({ ...saved, revision: 'e', policy: { ...policy, mode: 'pinned' } });
