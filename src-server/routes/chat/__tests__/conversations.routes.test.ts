@@ -5231,6 +5231,8 @@ describe('a chat an automation rule started (#5869)', () => {
       () => true,
       { select: ({ enabled }: { enabled: () => boolean }) => enabled() } as any,
       undefined,
+      // No checkpoint preview; the held chat reader is last.
+      undefined,
       hold,
     );
     return { app, eventStore, createTargetConversation, source };
