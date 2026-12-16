@@ -54,6 +54,7 @@ import {
   wireApprovalInboxNotifications,
 } from '../../../services/approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import {
   DeploymentAuthenticationService,
   deploymentAccountPrincipal,
@@ -72,6 +73,7 @@ import {
   api,
   withStationControlCallerContext,
 } from '../../../tools/station-control-shared.js';
+import { createLogger } from '../../../utils/logger.js';
 import {
   agentCatalogForCaller,
   installAgentAudienceGate,
@@ -87,9 +89,10 @@ const support = vi.hoisted(() => ({
   notifications: undefined as Record<string, unknown> | undefined,
 }));
 
-vi.mock('../runtime-route-support.js', () => {
+vi.mock('../runtime-route-support.js', async (importOriginal) => {
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
+    ...(await importOriginal<typeof import('../runtime-route-support.js')>()),
     configureRuntimeSupportServices: () => ({
       schedulerService: stub,
       notificationService: stub,
@@ -98,7 +101,6 @@ vi.mock('../runtime-route-support.js', () => {
       webPushEnabled: false,
       ...support.notifications,
     }),
-    createRuntimeSystemRouteDeps: () => stub,
   };
 });
 
@@ -350,6 +352,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     const mcpProbe = vi.fn();
     const context = deepStub({
       approvalRegistry,
+      featurePreviews: new FeaturePreviewRegistry(
+        home,
+        createLogger({ name: 'agent-audience-test' }),
+      ),
       projectMembership: membership.service,
       projectSharedTasks: membership.sharedTasks,
       deploymentAuthentication: {
@@ -1032,6 +1038,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(boot.body.sections.agents).toEqual({
       data: { success: true, data: [memberConcierge] },
     });
+    // A failed capabilities read would leave part of this disclosure check empty.
+    expect(boot.body.sections.capabilities.data?.runtime).toEqual(
+      expect.any(String),
+    );
     // No hidden Agent's name, and no Agent's prompt or tools, anywhere in it.
     expect(JSON.stringify(boot.body)).not.toMatch(
       /PRIVATE-PROMPT|private-crm|Ops only|Viewers desk|Elsewhere/,

@@ -63,13 +63,10 @@ import {
   type MintedPersonalAccessToken,
   type PersonalAccessToken,
 } from '@kontourai/station-contracts/personal-tokens';
-import {
-  humanPrincipal,
-  isPrincipalRef,
-  type PrincipalRef,
-} from '@kontourai/station-contracts/principal';
+import { isPrincipalRef } from '@kontourai/station-contracts/principal';
 import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { RelayManagementApproval } from '../../security/relay-management-authority.js';
+import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import {
   PersonalTokenStore,
   PersonalTokenUnavailableError,
@@ -86,6 +83,17 @@ import {
   type NativePushRegistration,
   NativePushRegistrationStore,
 } from '../notifications/native-push-registration-store.js';
+import {
+  cascadeCredentialAliasRevocation,
+  devicePrincipal,
+  holdsSharedTaskScopes,
+  narrowCredentialAliasesToParent,
+  personalTokenDevice,
+  publicDevice,
+  requesterPrincipal,
+  type StoredCredentialAlias,
+  type StoredDevice,
+} from './paired-device-record.js';
 
 /** Host browser device use grants must not transfer administration or consent. */
 export function isProtectedPairingPromotionScope(token: PairingScope): boolean {
@@ -180,6 +188,7 @@ const DEVICE_RECORD_KEYS = new Set([
   // UNREADABLE at the next boot — the review caught exactly that.
   'mintKind',
   'homeControlGrantRevision',
+  'sharedTaskGrantId',
   'principalBinding',
   'credentialAliases',
   'relayEnrollmentId',
@@ -196,7 +205,10 @@ const DEVICE_RECORD_KEYS = new Set([
 ]);
 const PRE_CREDENTIAL_ALIAS_DEVICE_RECORD_KEYS = new Set(
   [...DEVICE_RECORD_KEYS].filter(
-    (key) => key !== 'credentialAliases' && key !== 'nameSettled',
+    (key) =>
+      key !== 'credentialAliases' &&
+      key !== 'nameSettled' &&
+      key !== 'sharedTaskGrantId',
   ),
 );
 const PRE_ACTIVITY_DEVICE_RECORD_KEYS = new Set([
@@ -228,45 +240,9 @@ const CREDENTIAL_ALIAS_KEYS = new Set([
   'revokedAt',
 ]);
 
-interface StoredDevice extends PairedDevice {
-  credentialHash: string;
-  /** PRIVATE bearer aliases for the same approved Device ID. */
-  credentialAliases?: StoredCredentialAlias[];
-  /** PRIVATE — never surfaced through publicDevice()/PairedDevice. */
-  clientInstanceId?: string;
-  /** PRIVATE — never surfaced through publicDevice()/PairedDevice. */
-  pushSubscription: WebPushSubscription | null;
-  /**
-   * PRIVATE — mint-time proof that issuance presented the local-grant
-   * secret or a direct-loopback UI-bootstrap (no proxy attestation).
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  locality?: 'home-possession';
-  /**
-   * PRIVATE — WHICH home-possession mint path issued this credential
-   * (archive#3677 PR 3). `local-grant` means the per-boot owner-only secret
-   * FILE was read and presented — a proof no browser/webview JS context can
-   * produce, which is exactly why the native consent broker keys on it:
-   * `locality` alone also covers the UI-bootstrap mint, whose credential
-   * lives IN browser JS on the host, where same-origin plugin code runs.
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  mintKind?: 'local-grant' | 'ui-bootstrap';
-  /** PRIVATE — changes whenever home-control scope membership changes. */
-  homeControlGrantRevision?: number;
-  /** PRIVATE, durable owner of a Device created by relay enrollment. */
-  relayEnrollmentId?: string;
-  /** PRIVATE admission fence cleared only after the signed activation ACK. */
-  pendingEnrollmentId?: string;
-}
-
-interface StoredCredentialAlias {
-  id: string;
-  credentialHash: string;
-  scope: typeof PAIRING_SCOPE_ORCHESTRATION_READ;
-  issuedAt: number;
-  expiresAt: number;
-  revokedAt: number | null;
+interface SharedTaskAccount {
+  readonly principalId: string;
+  readonly authenticatedAt: string;
 }
 
 interface CredentialMatch {
@@ -664,72 +640,6 @@ function manualCode(): string {
   return manualCodeFromEntropy();
 }
 
-/**
- * The principal a paired DEVICE itself acts as, when no person binding
- * narrows it further. One derivation, read by the personal-conversation
- * family, by {@link DevicePairingService.listKnownPrincipals}, and by nothing
- * that spells it out again — three copies of this expression is how two
- * readers of the same registry end up disagreeing about who a device is.
- */
-function devicePrincipal(device: StoredDevice): PrincipalRef {
-  return humanPrincipal('device', device.id, device.name.trim() || device.id);
-}
-
-/** The person who requested a pairing, when the approval recorded one. */
-function requesterPrincipal(device: StoredDevice): PrincipalRef | null {
-  return device.requester
-    ? humanPrincipal(
-        device.requester.provider,
-        device.requester.login,
-        device.requester.login,
-      )
-    : null;
-}
-
-/** #3557: a personal access token, seen as a headless device of its owner. */
-function personalTokenDevice(token: StoredPersonalToken): PairedDevice {
-  return {
-    id: token.id,
-    name: token.name,
-    scope: token.scope,
-    kind: 'device',
-    credentialKind: 'personal-token',
-    principalBinding: structuredClone(token.binding),
-    createdAt: token.createdAt,
-    issuedAt: token.createdAt,
-    ...(token.lastUsedAt !== null ? { lastUsedAt: token.lastUsedAt } : {}),
-    activityTracking: 'unobserved-before-activity-tracking',
-    lastSeenFrom: null,
-    usageCount: null,
-    lastActiveDay: null,
-    revokedAt: null,
-    revocation: { state: 'not-revoked' },
-  };
-}
-
-function publicDevice(device: StoredDevice): PairedDevice {
-  const {
-    credentialHash: _credentialHash,
-    credentialAliases: _credentialAliases,
-    clientInstanceId: _clientInstanceId,
-    pushSubscription: _pushSubscription,
-    locality: _locality,
-    mintKind: _mintKind,
-    homeControlGrantRevision: _homeControlGrantRevision,
-    relayEnrollmentId: _relayEnrollmentId,
-    pendingEnrollmentId: _pendingEnrollmentId,
-    ...safe
-  } = device;
-  return {
-    ...safe,
-    ...(safe.requester ? { requester: { ...safe.requester } } : {}),
-    revocation: { ...safe.revocation },
-    ...(safe.principalBinding
-      ? { principalBinding: { ...safe.principalBinding } }
-      : {}),
-  };
-}
-
 function isValidAccountCandidate(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Record<string, unknown>;
@@ -1021,21 +931,6 @@ function isValidCredentialAliases(
   });
 }
 
-function cascadeCredentialAliasRevocation(
-  device: StoredDevice,
-  revokedAt: number,
-): void {
-  for (const alias of device.credentialAliases ?? [])
-    alias.revokedAt ??= revokedAt;
-}
-
-function narrowCredentialAliasesToParent(device: StoredDevice, now: number) {
-  for (const alias of device.credentialAliases ?? []) {
-    if (!isPairingScopeSubset(alias.scope, device.scope))
-      alias.revokedAt ??= now;
-  }
-}
-
 function validateRegistry(
   value: unknown,
   environmentId: string,
@@ -1153,6 +1048,10 @@ function validateRegistry(
         (device.locality !== 'home-possession' ||
           (device.mintKind !== 'local-grant' &&
             device.mintKind !== 'ui-bootstrap'))) ||
+      (device.sharedTaskGrantId !== undefined &&
+        (typeof device.sharedTaskGrantId !== 'string' ||
+          !CLIENT_INSTANCE_ID_PATTERN.test(device.sharedTaskGrantId) ||
+          !holdsSharedTaskScopes(device.scope))) ||
       (device.homeControlGrantRevision !== undefined &&
         (!Number.isSafeInteger(device.homeControlGrantRevision) ||
           device.homeControlGrantRevision <= 0 ||
@@ -2717,6 +2616,86 @@ export class DevicePairingService {
       : null;
   }
 
+  /** A private reference for a server-owned request. This grants no compute. */
+  captureSharedTaskDevice(
+    credential: string,
+    deviceId: string,
+    session: SharedTaskAccount,
+  ) {
+    if (!BASE64URL_32_PATTERN.test(credential)) return undefined;
+    const match = this.#findActiveCredential(this.#registry, credential);
+    if (!match || match.alias || match.device.id !== deviceId) return undefined;
+    const device = match.device;
+    const approval = this.#sharedTaskApproval(device, session);
+    if (!approval) return undefined;
+    // Ordinary pairing never needs this field. Allocate it on first use,
+    // and persist before returning any reference to it.
+    let grantId = device.sharedTaskGrantId;
+    if (!grantId) {
+      const next = cloneRegistry(this.#registry);
+      grantId = randomUUID();
+      next.devices.find((item) => item.id === deviceId)!.sharedTaskGrantId =
+        grantId;
+      this.#persistRegistry(next);
+      this.#registry = next;
+    }
+    return Object.freeze({
+      environmentId: this.#environmentId,
+      deviceId,
+      approvalId: approval.approvalId,
+      approvedAt: approval.approvedAt,
+      grantId,
+    });
+  }
+
+  /** Recheck only an original, server-held reference. Never allocate on recovery. */
+  sharedTaskDeviceCurrent(
+    reference: NonNullable<
+      ReturnType<DevicePairingService['captureSharedTaskDevice']>
+    >,
+    session: SharedTaskAccount,
+  ): boolean {
+    const device = this.#registry.devices.find(
+      (item) => item.id === reference.deviceId,
+    );
+    if (
+      !device ||
+      this.#environmentId !== reference.environmentId ||
+      !device.sharedTaskGrantId ||
+      device.sharedTaskGrantId !== reference.grantId
+    )
+      return false;
+    const approval = this.#sharedTaskApproval(device, session);
+    return (
+      !!approval &&
+      approval.approvalId === reference.approvalId &&
+      approval.approvedAt === reference.approvedAt
+    );
+  }
+
+  #sharedTaskApproval(device: StoredDevice, session: SharedTaskAccount) {
+    const binding = device.principalBinding;
+    const since = Date.parse(session.authenticatedAt);
+    if (
+      device.kind !== 'device' ||
+      device.revokedAt !== null ||
+      device.locality !== undefined ||
+      device.relayEnrollmentId !== undefined ||
+      this.#isPendingRelayDevice(device) ||
+      this.#signedOutByPolicy(device) ||
+      !binding ||
+      !('kind' in binding) ||
+      binding.kind !== 'account' ||
+      principalForDeviceBinding(binding).id !== session.principalId ||
+      !Number.isFinite(since) ||
+      !this.#accountStandingCurrent(binding, since) ||
+      !holdsSharedTaskScopes(device.scope) ||
+      !holdsSharedTaskScopes(this.#capScope(publicDevice(device)))
+    )
+      return undefined;
+    return binding;
+  }
+
   /** #3557: a live device's effective scope, by id (device lists). */
   effectiveScopeOfDevice(deviceId: string): string | undefined {
     const device = this.#registry.devices.find((item) => item.id === deviceId);
@@ -3082,6 +3061,7 @@ export class DevicePairingService {
       const revision = device.homeControlGrantRevision ?? 0;
       device.homeControlGrantRevision = revision + 1;
     }
+    if (!holdsSharedTaskScopes(canonical)) delete device.sharedTaskGrantId;
     device.scope = canonical;
     narrowCredentialAliasesToParent(device, this.#now());
     // Persisted before it is exposed in memory, for the same reason the

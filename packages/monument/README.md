@@ -150,6 +150,20 @@ idempotent at capacity. Steer replay fences remain until inbox deletion. See the
 Station owns a child-instruction journal and target-bound child-steer keys around
 the same receipt primitive; that journal is not a Monument storage command.
 
+### Acting on an inspected inbox head
+
+When a host checks an entry before placement, pass the record returned by
+`inboxHead` to `inbox.advanceQueued` as `expected`. The command compares every
+field against the current queued head in the write transaction. A claim
+(`to: 'placing'`) keeps any pinned placement. A refusal (`to: 'refused'`)
+requires an unpinned head and records the outcome without first claiming it.
+On `stale`, read the queue and evaluate the current head again.
+
+An edit can preserve the submission digest, and a move can preserve the
+timestamp. Even a full match only establishes the current state. Hosts must
+check earlier effects separately. Use `inbox.claimNext` when any current
+head is acceptable.
+
 ## The port
 
 ```ts

@@ -58,7 +58,17 @@
 
     "src-server/services/identity/__tests__/application-session-service.test.ts",
 
-    "src-server/services/identity/__tests__/local-account-provider.test.ts"
+    "src-server/services/identity/__tests__/local-account-provider.test.ts",
+
+    "src-server/services/identity/shared-task-standing.ts",
+
+    "src-server/services/ssh/device-pairing-service.ts",
+
+    "src-server/services/ssh/paired-device-record.ts",
+
+    "src-server/services/projects/task-room-shared-service.ts",
+
+    "src-server/services/projects/task-room-shared-admission.ts"
   ],
 
   "checks": [
