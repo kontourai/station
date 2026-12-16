@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ConversationHistoryReadService } from '../conversation-history-read-service.js';
 import { ConversationTurnActivityProjection } from '../conversation-turn-activity.js';
 import { EventStore } from '../event-store.js';
+import { SessionInventoryReader } from '../session-inventory-reader.js';
 
 function readServiceOptions(eventStore: EventStore) {
   return {
@@ -52,6 +53,274 @@ describe('ConversationHistoryReadService', () => {
     eventStore.close();
     rmSync(directory, { recursive: true, force: true });
   });
+
+  const authority = sessionReadAuthorityFromRequest(
+    'owner-alpha',
+    undefined,
+    undefined,
+  );
+  function seed(threadId: string, store = eventStore) {
+    const createdAt = '2026-08-08T12:00:00.000Z';
+    const base = { threadId, provider: 'claude', createdAt };
+    store.upsertSession({ ...base, status: 'ready', updatedAt: createdAt });
+    store.appendEvent({
+      ...base,
+      eventId: `${threadId}-started`,
+      sessionId: threadId,
+      method: 'session.started',
+      metadata: {
+        userId: authority.userId,
+        agentSlug: 'claude',
+        environmentId: 'local',
+      },
+    });
+    return base;
+  }
+
+  test('a second writer changing history ownership discards the stale ranking before reading event tails', async () => {
+    seed('private');
+    const peer = new DatabaseSync(join(directory, 'orchestration.sqlite'));
+    const rank = SessionInventoryReader.prototype.rankHistory;
+    const scans = vi
+      .spyOn(SessionInventoryReader.prototype, 'rankHistory')
+      .mockImplementationOnce(async function (
+        this: SessionInventoryReader,
+        query,
+        signal,
+      ) {
+        const result = await rank.call(this, query, signal);
+        expect(result.page.records.map((row) => row.threadId)).toEqual([
+          'private',
+        ]);
+        peer.exec(
+          "UPDATE orchestration_conversation_history SET owner_user_id='someone-else'",
+        );
+        return result;
+      });
+    const facts = vi.spyOn(eventStore, 'conversationHistoryFacts');
+    try {
+      const reader = new ConversationHistoryReadService(
+        readServiceOptions(eventStore),
+      );
+      expect((await reader.list({ authority, limit: 10 })).items).toEqual([]);
+      expect(scans).toHaveBeenCalledTimes(2);
+      expect(facts).not.toHaveBeenCalled();
+    } finally {
+      scans.mockRestore();
+      peer.close();
+    }
+  });
+
+  test('rechecks visibility after the worker read and at delivery', async () => {
+    for (const id of ['first', 'second', 'hidden']) seed(id);
+    const options = readServiceOptions(eventStore);
+    const visible = new Set(['first', 'second']);
+    const reader = new ConversationHistoryReadService({
+      ...options,
+      canReadSession: (id) => visible.has(id),
+      observeAnswerability: (id) => {
+        if (id === 'first') visible.delete('second');
+        return options.observeAnswerability();
+      },
+    });
+    const facts = vi.spyOn(eventStore, 'conversationHistoryFacts');
+    const sessions = vi.spyOn(eventStore, 'readSessionByThread');
+    const page = await reader.list({ authority, limit: 10 });
+    expect(sessions).toHaveBeenCalledTimes(3);
+    expect(facts.mock.calls[0]?.[0].records.map((row) => row.threadId)).toEqual(
+      ['second', 'first'],
+    );
+    expect(page.items.map((item) => item.id)).toEqual(['first']);
+  });
+
+  test('a personal owner alias revoked during projection cannot contribute to a returned page', async () => {
+    seed('paired');
+    const aliases = [authority.userId];
+    const paired = sessionReadAuthorityFromRequest(
+      'other',
+      undefined,
+      undefined,
+    );
+    const read = SessionInventoryReader.prototype.historyFacts;
+    const facts = vi
+      .spyOn(SessionInventoryReader.prototype, 'historyFacts')
+      .mockImplementationOnce(async function (
+        this: SessionInventoryReader,
+        selection,
+        signal,
+      ) {
+        const result = await read.call(this, selection, signal);
+        aliases.splice(0);
+        return result;
+      });
+    try {
+      const reader = new ConversationHistoryReadService({
+        ...readServiceOptions(eventStore),
+        ownerUserIdsFor: () => aliases,
+      });
+      expect(
+        (await reader.list({ authority: paired, limit: 10 })).items,
+      ).toEqual([]);
+      expect(facts).toHaveBeenCalledOnce();
+    } finally {
+      facts.mockRestore();
+    }
+  });
+
+  test('reads archived event tails and preserves lifecycle stamps on streamed content', async () => {
+    const base = seed('archived');
+    eventStore.appendEvent({
+      ...base,
+      eventId: 'start',
+      method: 'turn.started',
+      turnId: 't',
+      prompt: 'Read my saved conversation',
+    });
+    eventStore.appendEvent({
+      ...base,
+      eventId: 'end',
+      method: 'turn.completed',
+      turnId: 't',
+    });
+    const at = '2026-08-08T12:01:00.000Z';
+    eventStore.appendEvent({
+      ...base,
+      createdAt: at,
+      eventId: 'stamp',
+      method: 'content.text-delta',
+      turnId: 't',
+      itemId: 'item',
+      delta: 'sensitive transcript',
+      sessionState: 'completed',
+    });
+    const reader = new ConversationHistoryReadService(
+      readServiceOptions(eventStore),
+    );
+    const before = await reader.list({ authority, limit: 1 });
+    expect(before.items[0]).toMatchObject({
+      lifecycleState: 'completed',
+      lifecycleChangedAt: at,
+      environmentId: 'local',
+    });
+    expect(
+      eventStore.runConversationRetention({
+        days: 30,
+        now: Date.now() + 40 * 86_400_000,
+        runtimeBlocked: () => false,
+      }).moved,
+    ).toHaveLength(1);
+    expect(await reader.list({ authority, limit: 1 })).toEqual(before);
+  });
+
+  test('refreshes only a stale activity seed and never sends transcript bodies over the worker port', async () => {
+    const base = seed('stream');
+    seed('quiet');
+    eventStore.appendEvent({
+      ...base,
+      eventId: 'turn',
+      turnId: 't',
+      method: 'turn.started',
+      prompt: 'private prompt',
+      invocationId: 'i',
+    });
+    const projection = new ConversationTurnActivityProjection({
+      eventStore,
+      readTurnProgress: () => undefined,
+      readRunningChildWork: () => [],
+      logger: { warn: vi.fn() },
+    });
+    const read = SessionInventoryReader.prototype.historyFacts;
+    const facts = vi
+      .spyOn(SessionInventoryReader.prototype, 'historyFacts')
+      .mockImplementationOnce(async function (
+        this: SessionInventoryReader,
+        selection,
+        signal,
+      ) {
+        const result = await read.call(this, selection, signal);
+        expect(result.activity.get('stream')?.openTurnId).toBe('t');
+        expect(
+          JSON.stringify(result, (_key, value) =>
+            value instanceof Map ? [...value] : value,
+          ),
+        ).not.toContain('private prompt');
+        eventStore.appendEvent({
+          ...base,
+          eventId: 'done',
+          turnId: 't',
+          method: 'turn.completed',
+          invocationId: 'i',
+        });
+        return result;
+      });
+    try {
+      const reader = new ConversationHistoryReadService({
+        ...readServiceOptions(eventStore),
+        activityProjection: projection,
+      });
+      const page = await reader.list({ authority, limit: 10 });
+      expect(
+        page.items.find((item) => item.id === 'stream')?.hasActiveTurn,
+      ).toBe(false);
+      expect(facts).toHaveBeenCalledTimes(2);
+      expect(facts.mock.calls[1]?.[0]).toEqual({
+        records: [],
+        cold: ['stream'],
+      });
+      expect(projection.threadsNeedingSeed(['stream', 'quiet'])).toEqual([]);
+    } finally {
+      facts.mockRestore();
+      projection.dispose();
+    }
+  });
+
+  test('cancels a pending read and fails closed on store shutdown', async () => {
+    seed('abort');
+    const reader = new ConversationHistoryReadService(
+      readServiceOptions(eventStore),
+    );
+    const controller = new AbortController();
+    const pending = reader.list({
+      authority,
+      limit: 10,
+      signal: controller.signal,
+    });
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect((await reader.list({ authority, limit: 10 })).items).toHaveLength(1);
+    const closing = reader.list({ authority, limit: 10 });
+    eventStore.close();
+    await expect(closing).rejects.toThrow(/closed/);
+  });
+
+  test.each(['memory', 'transaction'])(
+    'keeps %s history reads on the connection that owns the rows',
+    async (kind) => {
+      const store = kind === 'memory' ? new EventStore(':memory:') : eventStore;
+      const rank = vi.spyOn(SessionInventoryReader.prototype, 'rankHistory');
+      const facts = vi.spyOn(SessionInventoryReader.prototype, 'historyFacts');
+      const db = Reflect.get(store, 'db');
+      if (!(db instanceof DatabaseSync))
+        throw new Error('Expected the owning SQLite connection');
+      try {
+        if (kind === 'transaction') db.exec('BEGIN');
+        seed('local', store);
+        const reader = new ConversationHistoryReadService(
+          readServiceOptions(store),
+        );
+        expect((await reader.list({ authority, limit: 10 })).items[0]?.id).toBe(
+          'local',
+        );
+        expect(rank).not.toHaveBeenCalled();
+        expect(facts).not.toHaveBeenCalled();
+      } finally {
+        rank.mockRestore();
+        facts.mockRestore();
+        if (kind === 'transaction') db.exec('ROLLBACK');
+        else store.close();
+      }
+    },
+  );
 
   test('excludes pre-ownership records in hosted mode and records their durable quarantine during the completed history upgrade', () => {
     eventStore.upsertSession({
@@ -152,7 +421,7 @@ describe('ConversationHistoryReadService', () => {
         updatedAt: at,
       });
       eventStore.appendEvent({
-        eventId: threadId + '-started',
+        eventId: `${threadId}-started`,
         provider: 'claude',
         threadId,
         method: 'session.started',
@@ -321,6 +590,21 @@ describe('ConversationHistoryReadService', () => {
       limit: 10,
     });
 
+    expect(historyQueries).toEqual([]);
+    expect(modelQueries).toEqual([]);
+    for (const [sql] of prepared.mock.calls)
+      expect(sql).not.toMatch(
+        /WITH RECURSIVE|ORDER BY sequence DESC\s+LIMIT (1000|\?)|COUNT\(\*\) FROM orchestration_events|ORDER BY conversationId, ordinal/i,
+      );
+    // Explain the same shared SQL on the reference connection.
+    eventStore.listConversationHistoryPage({
+      ownerUserId: 'owner-alpha',
+      limit: 10,
+    });
+    eventStore.readLatestAcceptedConversationModel({
+      conversationId: 'same-conversation',
+      environmentId: 'station-a',
+    });
     prepared.mockRestore();
     expect(heartbeatRan).toBe(true);
     expect(observedBeforeHeartbeat).toHaveLength(1);
@@ -704,8 +988,7 @@ describe('ConversationHistoryReadService', () => {
       const [item] = (
         await new ConversationHistoryReadService({
           ...readServiceOptions(eventStore),
-          readConversationActivity: (conversationId) =>
-            projection.readConversation(conversationId),
+          activityProjection: projection,
         }).list({ authority, limit: 10 })
       ).items;
       expect(item?.hasActiveTurn).toBe(true);
@@ -785,8 +1068,7 @@ describe('ConversationHistoryReadService', () => {
       const items = (
         await new ConversationHistoryReadService({
           ...readServiceOptions(eventStore),
-          readConversationActivity: (conversationId) =>
-            projection.readConversation(conversationId),
+          activityProjection: projection,
         }).list({
           authority: sessionReadAuthorityFromRequest(
             'owner-alpha',
