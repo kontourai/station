@@ -93,8 +93,10 @@ Registering this worker does not subscribe to push or grant notification consent
 the selected Station request authority. **Subscribed** requires an exact
 match between the browser subscription and the Station registration, or
 a successful registration response from that authority. Mount, browser
-reconnect, window focus, and Station or authority changes check the
-registration. These checks read the existing worker and Station state.
+reconnect, window focus, and Station or authority changes recheck browser
+permission. Only a grant allows the subscription lookup. With permission
+undecided or blocked, Station shows push as off and leaves the offline
+worker running. A premature lookup can terminate the page in WebKit.
 Registration writes and browser permission prompts occur through **Enable
 push notifications**. Earlier Station responses without registration
 status can still confirm an explicit successful registration.
@@ -107,7 +109,8 @@ also requires that selected authority's exact registration.
 
 Turning off **Push notifications** in Settings, importing an off preference,
 or resetting device defaults unsubscribes the browser and attempts to clear
-the registration. The separate **Unsubscribe** action does the same. Cleanup
+the registration while permission is granted. The separate **Unsubscribe**
+action does the same. Cleanup
 uses only the authority that owned the registration and reports failure
 when the local browser is off but the Station record could not be cleared.
 Repeated Enable calls share one pending attempt. Disabling or unsubscribing

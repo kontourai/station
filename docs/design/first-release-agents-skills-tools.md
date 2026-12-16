@@ -8,6 +8,8 @@ Agents, Skills and Tools become items in the Customize page. An agent is one obj
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - The agent list is mostly engines. "AI APPS" lists ten engines as agents, nine of them READY, including ones never signed in. The user's own agents come after them.
 - The agent editor is one form about 2,900px tall: Basics, a radio list of ten engines, a model block that shows Region, Temperature and Steps for every engine, Instructions, Skills and tools, and "Delegated-child denials (9 built-in)". Create stays disabled until there are instructions, and the rule is unclear.
 - Nothing explains what an agent is made of. Skills, tools and the model look like unrelated form sections, and the tool picker lists servers with a bare "Add" and no status.

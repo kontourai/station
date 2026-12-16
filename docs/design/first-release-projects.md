@@ -8,6 +8,8 @@ A project becomes one page with Overview, Chats, Tasks and Files tabs, creating 
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Making a project means learning "layout" first. The dialog asks for a Starter layout and offers "Browse all" before any project exists, and a Browse-all choice is not shown in the form. Create and apply-layout are two separate requests, which is why "Retry layout" and "Continue creation" exist.
 - A bad Git URL breaks the dialog. The form is replaced by "Operation: <uuid> / Check operation / Try again in a moment", and Retry, Cancel and "Choose another source" are hidden in a ⋯ menu. Nothing validates the URL, and the Create button renders empty while pending.
 - "Provider" means the Git host in this dialog, which collides with the new vocabulary. The GitHub picker also shows raw ISO timestamps and a login.

@@ -1328,6 +1328,10 @@ test.describe('Settings discovery and preferences', () => {
     await expect(models).toContainText(
       'Previous model picker choices are saved on this device.',
     );
+    await expect(models).not.toContainText('Favorites: 0');
+    await expect(
+      models.getByRole('button', { name: 'Clear recent models' }),
+    ).toHaveCount(0);
     await models
       .getByRole('button', { name: 'Review preference import' })
       .click();
@@ -1470,6 +1474,43 @@ test.describe('Desktop Settings shortcuts', () => {
     await expect(focused).toHaveCSS('outline-style', 'solid');
     await expect(focused).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
     await expect(focused).toHaveCSS('outline-offset', '1px');
+    const filter = page.getByRole('searchbox', { name: 'Filter settings' });
+    await filter.fill('show reasoning');
+    const ring = await filter.evaluate((field) => {
+      const style = getComputedStyle(field);
+      const inset =
+        parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const rail = field
+        .closest('.section-navigation')!
+        .getBoundingClientRect();
+      const { left, top, right } = field.getBoundingClientRect();
+      return {
+        inset,
+        space: Math.min(left - rail.left, top - rail.top, rail.right - right),
+      };
+    });
+    expect(ring.inset).toBeGreaterThan(0);
+    expect(ring.space).toBeGreaterThanOrEqual(ring.inset);
+    await expect(
+      page.getByRole('switch', { name: 'Show reasoning' }),
+    ).toBeInViewport();
+    await expect(page.getByText('Text size revealed in Settings.')).toHaveCount(
+      0,
+    );
+    await filter.clear();
+    await expect(larger).toBeChecked();
+
+    await page.waitForFunction(
+      () => navigator.serviceWorker.controller?.state === 'activated',
+    );
+    expect(await page.evaluate(() => Notification.permission)).not.toBe(
+      'granted',
+    );
+    await page.reload();
+    await expect(larger).toBeChecked({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    expect(
+      await page.evaluate(() => navigator.serviceWorker.controller?.state),
+    ).toBe('activated');
     const storageState = await page.context().storageState();
     await page.close();
     const restored = await browser.newContext({ ...desktop, storageState });

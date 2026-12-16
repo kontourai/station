@@ -8,6 +8,8 @@ Automations get a readable list and one page per automation, and the Inbox repla
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Automations has a pause, but nobody can find it. Clicking the status cell ("on") toggles it, but it looks like a status label, so it is easy to miss.
 - The page opens on scheduler internals ("SCHEDULER Healthy / Last tick just now / JOBS / SUCCESS RATE / TOTAL RUNS"). None of them answer what runs next or whether the last run worked. On a phone the four tiles fill the first screen.
 - Three tabs split one question. List, Calendar (a week of "None scheduled") and Executions ("Executions appear after an automation runs") are three views of "what runs when, and did it work". No run links to the chat it ran in.
