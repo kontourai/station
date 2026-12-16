@@ -30,6 +30,7 @@ export default function WorkspaceSearchPalette({
   query,
   onQueryChange,
   onClose,
+  returnFocusTarget,
   onCommands,
   projectId: initialProject,
   initialFilter = 'All',
@@ -38,6 +39,7 @@ export default function WorkspaceSearchPalette({
   query: string;
   onQueryChange: (query: string) => void;
   onClose: () => void;
+  returnFocusTarget?: HTMLElement | null;
   /** Return to the command palette; omitted where search was not opened from it. */
   onCommands?: () => void;
   /** The Project slug to scope Tasks and messages to. */
@@ -326,6 +328,7 @@ export default function WorkspaceSearchPalette({
   return (
     <Dialog
       title={projectId ? 'Search Project' : 'Search this Station'}
+      returnFocusTarget={returnFocusTarget}
       initialFocusRef={inputRef}
       initialFocusPolicy="always"
       closeLabel="Close search"
