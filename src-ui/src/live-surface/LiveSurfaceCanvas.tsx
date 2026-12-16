@@ -810,11 +810,14 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
     return () => observer.disconnect();
   }, [fitting, props.agentActionsEnabled, assisting]);
   let fitStyle: CSSProperties | undefined;
+  let dockStyle: (CSSProperties & { '--frame-width': string }) | undefined;
   if (props.fit && stageBox) {
     const aspect = frameSize
       ? (props.projection?.fitAspect?.(frameSize) ??
         frameSize.width / frameSize.height)
       : props.fit.aspect;
+    if (assisting && sideBySide)
+      dockStyle = { '--frame-width': `${stageBox.height * aspect}px` };
     const box = largestBoxAtAspect(stageBox, aspect);
     fitStyle = {
       width: `${box.width}px`,
@@ -1688,6 +1691,7 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
   return (
     <div
       className="live-surface"
+      style={dockStyle}
       ref={containerRef}
       data-immersive={immersive ? '' : undefined}
       data-side-by-side={assisting && sideBySide && !immersive ? '' : undefined}

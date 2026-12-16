@@ -174,8 +174,9 @@ async function settleEntrance(page: Page) {
     .toBe(0);
 }
 
+test.use({ serviceWorkers: 'block' });
+
 test.describe('Live view conversation', () => {
-  test.use({ serviceWorkers: 'block' });
   for (const width of [390, 1440])
     for (const theme of ['dark', 'light'] as const) {
       test(`Browser at ${width} in ${theme}`, async ({ page }) => {
@@ -189,12 +190,20 @@ test.describe('Live view conversation', () => {
         const record = {
           ...closedSession,
           state: 'live',
+          url: 'https://example.com/trips/weekend/routes/forest-trail',
           surfaceId: 'surface-1',
         };
+        const base = `/api/browser/sessions/${record.browserSessionId}`;
+        const actions: string[] = [];
         await page.route('**/api/browser/sessions**', (route) => {
-          if (route.request().method() !== 'GET')
+          const request = route.request();
+          const path = new URL(request.url()).pathname;
+          if (request.method() === 'POST' && path === `${base}/history`) {
+            actions.push(request.postDataJSON().action);
+            return route.fulfill({ json: { success: true, data: record } });
+          }
+          if (request.method() !== 'GET')
             return rejectUnexpectedFixtureRequest(route);
-          const path = new URL(route.request().url()).pathname;
           if (
             path === '/api/browser/sessions' ||
             path.endsWith(record.browserSessionId)
@@ -205,7 +214,6 @@ test.describe('Live view conversation', () => {
                 data: path.endsWith('/sessions') ? [record] : record,
               },
             });
-          const base = `/api/browser/sessions/${record.browserSessionId}`;
           if (path === `${base}/navigation`)
             return route.fulfill({
               json: {
@@ -213,8 +221,8 @@ test.describe('Live view conversation', () => {
                 data: {
                   generation: 1,
                   title: record.title,
-                  canGoBack: false,
-                  canGoForward: false,
+                  canGoBack: actions.length === 0,
+                  canGoForward: actions.length === 1,
                 },
               },
             });
@@ -241,9 +249,51 @@ test.describe('Live view conversation', () => {
           theme,
           width,
         );
+        if (width === 390) {
+          const toolbar = page.getByRole('form', { name: 'Browser toolbar' });
+          await toolbar.hover();
+          const host = toolbar.locator('.browser-pane__omni-host');
+          await expect(host).toHaveText('example.com');
+          expect(
+            await host.evaluate((el) => {
+              const text = document.createRange();
+              text.selectNodeContents(el);
+              return (
+                text.getBoundingClientRect().width -
+                el.getBoundingClientRect().width
+              );
+            }),
+          ).toBeLessThanOrEqual(0);
+          const address = toolbar.getByRole('textbox', { name: 'Address' });
+          await address.click();
+          await expect(address).toHaveValue(record.url);
+          expect(
+            await address.evaluate((el) =>
+              parseFloat(getComputedStyle(el).fontSize),
+            ),
+          ).toBeGreaterThanOrEqual(16);
+          await address.press('Escape');
+          const more = toolbar.getByRole('button', {
+            name: /More browser actions/,
+          });
+          await more.click();
+          await expect(
+            page.getByRole('menuitem', { name: 'Forward', exact: true }),
+          ).toBeDisabled();
+          await page
+            .getByRole('menuitem', { name: 'Back', exact: true })
+            .click();
+          await expect.poll(() => actions).toEqual(['back']);
+          await more.click();
+          await page
+            .getByRole('menuitem', { name: 'Forward', exact: true })
+            .click();
+          await expect.poll(() => actions).toEqual(['back', 'forward']);
+        }
       });
     }
 });
+
 for (const width of [390, 1440]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`standalone Browser uses the available width at ${width}px in ${colorScheme}`, async ({
@@ -303,7 +353,14 @@ for (const width of [390, 1440]) {
     ).toBeVisible();
     expect(shell.pageErrors).toEqual([]);
   });
+}
 
+test.describe('Wheel scrolling', () => {
+  test.use({ isMobile: false, hasTouch: false });
+  for (const width of [390, 1440]) checkScrollports(width);
+});
+
+function checkScrollports(width: number) {
   test(`standalone non-Browser pane retains its own scrollport at ${width}px`, async ({
     page,
   }) => {
