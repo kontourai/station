@@ -610,9 +610,7 @@ export async function scheduleRehearsal(
         job.target.workspace
       : job.target)
   )
-    throw new Error(
-      'Check the rehearsal in Automations before trying again.',
-    );
+    throw new Error('Check the rehearsal in Automations before trying again.');
   return { name, jobId };
 }
 
