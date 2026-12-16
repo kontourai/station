@@ -14,6 +14,9 @@ export function ModelPickerPreferencesRow() {
   const { navigate } = useNavigation();
   const preferences = useModelPickerPreferences();
   const account = useAccountPreferences();
+  const hasPreferences = Object.values(preferences).some(
+    (entries) => entries.length > 0,
+  );
   const previous =
     deviceSettingsStore.getEnvelope().values.modelPickerPreferences;
   const canImport =
@@ -24,37 +27,41 @@ export function ModelPickerPreferencesRow() {
   return (
     <SettingsPageRow
       {...settingsRow('model-picker-preferences')}
-      description="The model picker in your interface orders, hides, and highlights models as you arranged them."
+      description="Choose favorites, hide models or change their order in Providers."
       resetHandledByControl
       control={
         <div className="settings__row-controls">
           <Button onClick={() => navigate('/customize/providers')}>
             Open providers
           </Button>
-          <Button
-            disabled={
-              preferences.recents.length === 0 ||
-              account.saving ||
-              account.status === 'loading' ||
-              account.status === 'error'
-            }
-            onClick={() =>
-              updateModelPickerPreferences((current) => ({
-                ...current,
-                recents: [],
-              }))
-            }
-          >
-            Clear recent models
-          </Button>
+          {hasPreferences && (
+            <Button
+              disabled={
+                preferences.recents.length === 0 ||
+                account.saving ||
+                account.status === 'loading' ||
+                account.status === 'error'
+              }
+              onClick={() =>
+                updateModelPickerPreferences((current) => ({
+                  ...current,
+                  recents: [],
+                }))
+              }
+            >
+              Clear recent models
+            </Button>
+          )}
         </div>
       }
     >
-      <p className="settings__field-hint">
-        Favorites: {preferences.favorites.length} · Hidden:{' '}
-        {preferences.hidden.length} · Ordered: {preferences.order.length} ·
-        Recent: {preferences.recents.length}
-      </p>
+      {hasPreferences && (
+        <p className="settings__field-hint">
+          Favorites: {preferences.favorites.length} · Hidden:{' '}
+          {preferences.hidden.length} · Ordered: {preferences.order.length} ·
+          Recent: {preferences.recents.length}
+        </p>
+      )}
       {canImport && (
         <p className="settings__field-hint">
           Previous model picker choices are saved on this device.{' '}

@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, sep } from 'node:path';
 import {
   PAIRING_SCOPE_HOME_TRANSFER,
@@ -10,6 +10,11 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import {
+  assertContinuityDirectory,
+  assertContinuityPath,
+  readContinuityFile,
+} from '../../security/continuity-storage.js';
 import { homeTransferPeerFingerprint } from '../../services/orchestration/home-transfer-room-binding.js';
 import type { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import {
@@ -19,7 +24,6 @@ import {
 import { copyCommand } from '../../services/projects/project-room-copy.js';
 import { unavailable } from '../../services/projects/project-room-mirror-journal.js';
 import { witnessCommand } from '../../services/projects/project-room-mirror-witness.js';
-import { assertPrivateDirectory } from '../../utils/private-sqlite.js';
 
 export const MIRROR_ENDPOINT = '/api/home-authority/project-rooms/mirror';
 const secret = z.string().regex(/^[a-f0-9]{64}$/);
@@ -66,26 +70,21 @@ type Witness = Required<Deployment>['witness'];
 
 export function readMirrorDeployment(home: string, path: string) {
   try {
-    const filename = realpathSync(path);
-    const location = relative(realpathSync(home), filename);
+    assertContinuityPath(path);
+    const filename = realpathSync.native(path);
+    const location = relative(realpathSync.native(home), filename);
     if (
-      process.platform === 'win32' ||
-      !isAbsolute(path) ||
-      !location.startsWith(`..${sep}`) ||
+      (!location.startsWith(`..${sep}`) && !isAbsolute(location)) ||
       lstatSync(path).isSymbolicLink()
     )
       unavailable();
-    assertPrivateDirectory(dirname(filename), 'Room mirror');
-    const stat = lstatSync(filename);
-    if (
-      !stat.isFile() ||
-      stat.nlink !== 1 ||
-      stat.uid !== process.getuid?.() ||
-      stat.size > 8192 ||
-      stat.mode & 0o077
-    )
-      unavailable();
-    const config = deployment.parse(JSON.parse(readFileSync(filename, 'utf8')));
+    // Inspect the original Windows path before aliases can hide a junction.
+    assertContinuityDirectory(
+      dirname(process.platform === 'win32' ? path : filename),
+    );
+    const config = deployment.parse(
+      JSON.parse(readContinuityFile(filename, 8192)),
+    );
     const { sourceStationId, targetStationId } = config.transfer;
     const w = config.witness;
     if (

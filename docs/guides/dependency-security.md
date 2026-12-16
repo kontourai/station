@@ -83,30 +83,40 @@ without an orphan-stream crash and enforce EventSource field-count and
 unfinished-line limits after decompression. Each child must exit normally;
 forced cleanup or a caught fetch rejection alone cannot pass the test.
 
-These are installed-library observations, not Station endpoint exploits or
-browser, native, provider or release qualification. The updates do not repair
-the legacy Zod 3 dependency paths tracked in
-[#4210](https://github.com/kontourai/station/issues/4210), nor harden the separate
-`zod/v3` implementation shipped by Zod 4. A constrained-array check does not
-bound unconstrained input. The advisory floor still evaluates the complete
-candidate graph under its existing policy.
+These installed-library checks cover local behavior. They do not establish
+exposure through a Station endpoint or qualify a live provider or release.
 
-Zod 3.25.76 itself is blocked by
-[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (high).
-No 3.x release is patched; the first patched version is 4.6.6. Four packages
-keep it installed: `@gitlab/gitlab-ai-provider` 3.6.1 (which `@voltagent/core`
-requires at `^3.1.1`; the provider's latest release still declares Zod 3),
-`@voltagent/a2a-server` 2.0.3 (its latest release), `autoevals` 0.0.131
-(pinned by `@voltagent/scorers` 2.1.0; newer `autoevals` releases accept Zod 4)
-and `zod-from-json-schema` 0.0.5, which `@voltagent/core` installs under the
-alias `zod-from-json-schema-v3` beside the Zod 4 line of the same package.
-Removing Zod 3 therefore needs upstream VoltAgent and GitLab provider
-releases. The owner approved one exact exception for `root` / `zod` / that
-advisory on 2026-11-14, through **2026-12-13**, tracked by #4210. It accepts
-the risk; it does not claim the path is unreachable or fixed. The alternative,
-forcing Zod 4 on these consumers, changes their runtime contract and needs its
-own compatibility review. Remove the exception when the upstream releases drop
-Zod 3.
+### Zod 3 removal
+
+[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+affects versions before 4.6.6. Oversized input can exhaust memory when a
+validator visits every element before rejecting a constrained collection.
+The workspace resolves Zod 4.6.7 and removes the expired exception from
+[#4210](https://github.com/kontourai/station/issues/4210).
+
+Review the [scoped overrides](../../pnpm-workspace.yaml) when any caller
+changes. Run the [installed dependency tests](../../scripts/__tests__/dependency-availability.test.ts)
+and `npm run audit:policy` before removing them.
+
+- GitLab AI provider 3.6.1 uses a string header map for direct access.
+  The [managed patch](../../patches/gitlab-ai-provider-3.6.1.patch) specifies
+  both record types in CommonJS and ESM and lets Zod 4 infer the object types
+  in both declaration files. Tests use synthetic responses to check valid
+  headers, extra fields and rejection of invalid headers and tokens.
+- VoltAgent Core 2.10.0 and 2.11.0 and Server Core 2.1.20 import two converter
+  names. They select the Zod 4 path when `toJSONSchema` exists. Both names
+  resolve to `zod-from-json-schema` 0.5.6. The tests require rejection of
+  oversized arrays before reading any element and check valid and mistyped input.
+- A2A Server 2.0.3 declares Zod but its shipped JavaScript does not import it.
+  The tests exercise the error normalizer used by the Hono server.
+- VoltAgent Scorers 2.1.0 uses five local functions from `autoevals` 0.6.2.
+  The installer denies its contributor-only package manager check and verifies
+  the scorers load. The unpruned container inventory includes this CLI dependency.
+  Other evaluators in that package still import the `zod/v3` compatibility
+  code shipped with Zod 4. The local scorer tests do not qualify those paths.
+
+The version change does not harden the separate `zod/v3` implementation
+or bound unconstrained inputs. Keep size limits at untrusted input boundaries.
 
 ## RSA signature verification (2026-10 backport, 2026-11 release)
 
@@ -816,7 +826,6 @@ Run [the installed dependency tests](../../scripts/__tests__/dependency-availabi
 and the VoltOps export and telemetry policy controls above before removing
 the overrides. A patched top-level package alone does not establish what
 the nested callers load. Run `npm run audit:policy` for all six views.
-The separate Zod 3 finding remains tracked in #4210.
 
 ## 2026-08 production residual inventory
 
@@ -995,4 +1004,4 @@ Two groups of findings remained at the November review:
 
 The November approval expired on December 13. The [VoltAgent dependency
 controls](#voltagent-dependency-controls) now address the moderate findings.
-Zod 3 still blocks the audit.
+The [Zod 3 removal](#zod-3-removal) addresses the high finding.

@@ -66,6 +66,10 @@ function mount() {
     </QueryClientProvider>,
   );
 }
+function toggleLookup() {
+  fireEvent.click(screen.getByText('Look up a memory or proposal by ID'));
+}
+
 function reply(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -73,7 +77,7 @@ function reply(data: unknown, status = 200) {
   });
 }
 
-test('starts from proposals and shows only the target and unavailable impact', async () => {
+test('loads proposals only on expansion and explains the limits of lookup', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) =>
@@ -89,15 +93,25 @@ test('starts from proposals and shows only the target and unavailable impact', a
     ),
   );
   mount();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('ID')).toBeNull();
+  toggleLookup();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Look up proposal' }),
   );
   expect(await screen.findByText('Found proposal · proposal-1')).toBeTruthy();
   expect(
-    screen.getByText(/Claims affected \(from Surface\): unavailable/),
+    screen.getByText(
+      /which answers use this memory or what else erasing it would remove/,
+    ),
   ).toBeTruthy();
+  expect(screen.getByText(/Erasing memories isn’t available/)).toBeTruthy();
   expect(screen.queryByText(/survivors|referrers/i)).toBeNull();
   expect(screen.queryByRole('button', { name: /^(erase|purge)$/i })).toBeNull();
+  toggleLookup();
+  await waitFor(() =>
+    expect(screen.queryByText('Found proposal · proposal-1')).toBeNull(),
+  );
 });
 
 test('disabled preview renders nothing and makes no request', async () => {
@@ -109,7 +123,7 @@ test('disabled preview renders nothing and makes no request', async () => {
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-test('does not display the previous authority’s result after switching accounts', async () => {
+test('clears the open lookup and requires a new selection after switching accounts', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) =>
@@ -132,10 +146,12 @@ test('does not display the previous authority’s result after switching account
     ),
   );
   const view = mount();
+  toggleLookup();
   fireEvent.click(
     await screen.findByRole('button', { name: 'Look up proposal' }),
   );
   expect(await screen.findByText('Owner result')).toBeTruthy();
+  vi.mocked(fetch).mockClear();
   state.authorityKey = 'other';
   view.rerender(
     <QueryClientProvider client={clients[0]}>
@@ -143,6 +159,14 @@ test('does not display the previous authority’s result after switching account
     </QueryClientProvider>,
   );
   expect(screen.queryByText('Owner result')).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText('ID')).toBeNull();
+  toggleLookup();
+  const lookup = await screen.findByRole('button', {
+    name: 'Look up proposal',
+  });
+  expect(screen.getByLabelText('ID')).toHaveProperty('value', '');
+  fireEvent.click(lookup);
   expect(await screen.findByText('Other result')).toBeTruthy();
 });
 
@@ -156,6 +180,7 @@ test('explains an unavailable store and a missing target without offering retry'
     ),
   );
   mount();
+  toggleLookup();
   expect(await screen.findByText('Private memory is unavailable')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('ID'), {
     target: { value: 'missing' },
@@ -202,6 +227,7 @@ test('omits erased proposals from the list', async () => {
     ),
   );
   mount();
+  toggleLookup();
   expect(await screen.findByText('Live proposal')).toBeTruthy();
   expect(screen.queryByText('[purged]')).toBeNull();
 });
@@ -212,6 +238,7 @@ test('offers retry when proposals cannot be loaded', async () => {
     vi.fn(async () => reply({ success: false }, 503)),
   );
   mount();
+  toggleLookup();
   expect(await screen.findByText("Couldn't load proposals")).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
 });

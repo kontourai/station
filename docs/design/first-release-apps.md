@@ -8,6 +8,8 @@ Apps are custom screens on Station's core: found in Discover, opened from the si
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - The sidebar "Apps" section only holds fixed-template Boards: six closed section kinds, at most 24 sections, a form editor, and no custom or plugin components.
 - Station already has the custom-UI capability. A Layout's tabs can render a plugin React component, a built-in component or an MCP tool UI, and a personal Layout's tabs already render outside a project. But no product path puts a plugin layout into your own sidebar: the clone routes exist with no UI.
 - Installable things have four names: Plugins, Registry, Layouts and Starter layouts. The Apps library launcher is behind a preview that is off.

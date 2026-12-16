@@ -36,13 +36,7 @@ import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import type { ReviewDecision, ReviewSessionEvent } from '@kontourai/survey';
-import {
-  type ChatDraftSource,
-  draftCandidate,
-  draftClaim,
-  draftRef,
-  MemoryDraftConflictError,
-} from './memory-draft.js';
+import { type ChatDraftSource, resolveMemoryDraft } from './memory-draft.js';
 import {
   decodeMemoryEnvelope,
   MEMORY_CLAIM_CATEGORY,
@@ -305,50 +299,29 @@ export class MemoryReviewService {
   ) {
     const owner = authority.userId;
     const store = new MemoryReviewStore(this.deps.home, memoryOwnerHash(owner));
-    return store.withLock(assertCurrent, async () => {
+    return store.withLock(assertCurrent, async (save) => {
       const snapshot = await this.load(authority, root, assertCurrent);
-      const ref = draftRef(owner, input.requestKey);
-      const replay = snapshot.claims.find(
-        ({ claim }) => claim.source.ref === ref,
-      );
-      const { draft } = input;
-      const previous =
-        'replaces' in draft
-          ? snapshot.claims.find(({ claim }) => claim.id === draft.replaces)
-              ?.claim
-          : undefined;
-      // Rebuild with the original time, even after review or restart. Corpus
-      // compares the entire candidate for a keyed retry and rejects edits.
-      const claim = draftClaim(
-        owner,
+      const result = resolveMemoryDraft(
+        snapshot,
         input,
-        replay?.claim.source.observedAt ?? this.now().toISOString(),
-        previous,
+        this.now,
+        () => this.correctionTargets(snapshot),
         chat,
       );
-      if (replay && replay.claim.id !== claim.id)
-        throw new MemoryDraftConflictError();
-      if (!replay) {
-        if (previous) {
-          if (
-            !this.correctionTargets(snapshot).has(previous.id) ||
-            memoryValuesEqual(
-              snapshot.presented.get(previous.id)?.value,
-              draft.value,
-            )
-          )
-            throw new MemoryDraftConflictError();
-        } else if (
-          snapshot.claims.some(
-            (entry) =>
-              snapshot.presented.has(entry.claim.id) &&
-              memorySlotKey(entry.claim) === memorySlotKey(claim),
-          )
-        ) {
-          throw new MemoryDraftConflictError();
+      if (result.repeated) {
+        const { itemName, decisionId, proposalId } = result.repeated;
+        if (snapshot.state.repeatedRoutines?.[itemName] !== decisionId) {
+          const next = this.pruned(
+            snapshot.state,
+            new Set(snapshot.claims.map((item) => item.itemName)),
+          );
+          next.repeatedRoutines ??= {};
+          next.repeatedRoutines[itemName] = decisionId;
+          save(next);
         }
+        return proposalId;
       }
-      const candidate = draftCandidate(claim, chat);
+      const { candidate, claim } = result;
       return this.deps.manager.propose(
         authority,
         root,
@@ -367,7 +340,13 @@ export class MemoryReviewService {
     assertCurrent: () => void,
   ): Promise<MemoryQueue> {
     const snapshot = await this.load(authority, root, assertCurrent);
-    return memoryReviewQueue(snapshot);
+    const repeated = snapshot.state.repeatedRoutines;
+    return memoryReviewQueue(
+      snapshot,
+      repeated
+        ? { repeated, current: this.correctionTargets(snapshot) }
+        : undefined,
+    );
   }
 
   /** Marks the moment a reviewer opened an item: the start of its measured review time. */
@@ -601,26 +580,15 @@ export class MemoryReviewService {
     state: MemoryReviewState,
     live: ReadonlySet<string>,
   ): MemoryReviewState {
+    const keep = <T>(items: Record<string, T>) =>
+      Object.fromEntries(Object.entries(items).filter(([id]) => live.has(id)));
     return {
       version: 1,
-      ...(state.projectIds
-        ? {
-            projectIds: Object.fromEntries(
-              Object.entries(state.projectIds).filter(([itemId]) =>
-                live.has(itemId),
-              ),
-            ),
-          }
+      ...(state.repeatedRoutines
+        ? { repeatedRoutines: keep(state.repeatedRoutines) }
         : {}),
-      ...(state.fileAnchors
-        ? {
-            fileAnchors: Object.fromEntries(
-              Object.entries(state.fileAnchors).filter(([itemId]) =>
-                live.has(itemId),
-              ),
-            ),
-          }
-        : {}),
+      ...(state.projectIds ? { projectIds: keep(state.projectIds) } : {}),
+      ...(state.fileAnchors ? { fileAnchors: keep(state.fileAnchors) } : {}),
       decisions: state.decisions.filter((d) => live.has(d.spec.reviewItemName)),
       events: state.events.filter(
         (e) => !e.spec.reviewItemName || live.has(e.spec.reviewItemName),

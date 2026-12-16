@@ -13,6 +13,7 @@ import {
   readScanFile,
 } from '../../services/knowledge/knowledge-scan-reader.js';
 import { collectKnowledgeFiles } from '../../services/knowledge/knowledge-scan-utils.js';
+import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { ReadOnlyStoreError } from '../errors.js';
 
 const extensions = new Set(['.md', '.markdown', '.txt']);
@@ -102,61 +103,75 @@ export function createMarkdownFolderDescriptor(
         signal,
       );
       if (scan.root !== root) throw new Error(unavailable);
-      const records: KitRecord[] = [];
+      let done = false;
       let incomplete = scan.unreadable > 0 || scan.incomplete;
       let bytes = 0;
       let examined = 0;
       let hasMore = scan.limited;
-      for (const path of scan.files) {
-        signal?.throwIfAborted();
-        if (!enabled()) throw new Error(unavailable);
-        const name = relative(root, path).split(sep).join('/');
-        const id = `file-${digest(JSON.stringify([folderIdentity, name]))}`;
-        if (options.wanted && id !== options.wanted) continue;
-        examined++;
-        const identity = scan.identities.get(path);
-        if (identity?.nlink !== 1n || identity.size > fileBytes) {
-          incomplete = true;
-          continue;
-        }
-        bytes += Number(identity.size);
-        if (bytes > byteLimit) {
-          hasMore = true;
-          break;
-        }
-        const result = await readScanFile(
-          path,
-          identity,
-          root,
-          Number(identity.size),
-        );
-        if (
-          result.status !== 'read' ||
-          result.bytes.length !== result.size ||
-          result.bytes.includes(0)
-        ) {
-          incomplete = true;
-          continue;
-        }
-        let body: string;
-        try {
-          body = new TextDecoder('utf-8', { fatal: true }).decode(result.bytes);
-        } catch {
-          incomplete = true;
-          continue;
-        }
-        records.push({
-          id,
-          type: 'raw',
-          title: name,
-          body,
-          category: 'notes',
-          provenance: { agent: MARKDOWN_FOLDER_ADAPTER_ID, note: name },
-          created_at: identity.birthtime.toISOString(),
-          updated_at: identity.mtime.toISOString(),
-        });
-        if (options.firstOnly) break;
-      }
+      // Reserve bytes in scan order before the first await. A batch keeps
+      // at most eight handles open and returns records in that same order.
+      // Validation reads exactly through the first decodable file.
+      const entries = await mapWithConcurrency(
+        scan.files,
+        options.firstOnly ? 1 : 8,
+        async (path): Promise<KitRecord | undefined> => {
+          if (done) return;
+          signal?.throwIfAborted();
+          if (!enabled()) throw new Error(unavailable);
+          const name = relative(root, path).split(sep).join('/');
+          const id = `file-${digest(JSON.stringify([folderIdentity, name]))}`;
+          if (options.wanted && id !== options.wanted) return;
+          examined++;
+          const identity = scan.identities.get(path);
+          if (identity?.nlink !== 1n || identity.size > fileBytes) {
+            incomplete = true;
+            return;
+          }
+          bytes += Number(identity.size);
+          if (bytes > byteLimit) {
+            hasMore = true;
+            done = true;
+            return;
+          }
+          const result = await readScanFile(
+            path,
+            identity,
+            root,
+            Number(identity.size),
+          );
+          if (
+            result.status !== 'read' ||
+            result.bytes.length !== result.size ||
+            result.bytes.includes(0)
+          ) {
+            incomplete = true;
+            return;
+          }
+          let body: string;
+          try {
+            body = new TextDecoder('utf-8', { fatal: true }).decode(
+              result.bytes,
+            );
+          } catch {
+            incomplete = true;
+            return;
+          }
+          if (options.firstOnly) done = true;
+          return {
+            id,
+            type: 'raw',
+            title: name,
+            body,
+            category: 'notes',
+            provenance: { agent: MARKDOWN_FOLDER_ADAPTER_ID, note: name },
+            created_at: identity.birthtime.toISOString(),
+            updated_at: identity.mtime.toISOString(),
+          };
+        },
+        signal,
+        { settleInFlightOnAbort: true },
+      );
+      const records = entries.filter((record) => record !== undefined);
       await current();
       signal?.throwIfAborted();
       if (incomplete && records.length === 0) throw new Error(unavailable);

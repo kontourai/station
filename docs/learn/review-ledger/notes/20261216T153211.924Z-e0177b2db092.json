@@ -1,0 +1,21 @@
+{
+  "revision": "db25fb30591b9c1d82c43d15f439afbb28d6197d",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the menu builder and live row changes against the compact menu and its client-only variant. The AppKit composition check covered both submenus, repeated polls, access counts, removal and setup. Confirmed origin checks, control confirmation and navigation targets are unchanged. No packaged tray or release claim.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked More → Refresh server status, Restart visibility, confirmation and main-window activation against the tray and startup readiness tests. Recovery still acts only on the admitted local owner.","inputs":["docs/user/native-recovery.md","src-desktop/src/tray.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the desktop-only menu composition against the native capability boundary, build guides and channel selection. The remote client now shows its own window through existing startup readiness. Setup, channel discovery, validated ports, local ownership, update destination admission and mobile exclusions are unchanged. Mac tray Rust tests passed in standard, managed-host and remote-client configurations.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the desktop-only menu composition against the native capability boundary, build guides and channel selection. The remote client now shows its own window through existing startup readiness. Setup, channel discovery, validated ports, local ownership, update destination admission and mobile exclusions are unchanged. Mac tray Rust tests passed in standard, managed-host and remote-client configurations.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the desktop-only menu composition against the native capability boundary, build guides and channel selection. The remote client now shows its own window through existing startup readiness. Setup, channel discovery, validated ports, local ownership, update destination admission and mobile exclusions are unchanged. Mac tray Rust tests passed in standard, managed-host and remote-client configurations.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the desktop-only menu composition against the native capability boundary, build guides and channel selection. The remote client now shows its own window through existing startup readiness. Setup, channel discovery, validated ports, local ownership, update destination admission and mobile exclusions are unchanged. Mac tray Rust tests passed in standard, managed-host and remote-client configurations.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the desktop-only menu composition against the native capability boundary, build guides and channel selection. The remote client now shows its own window through existing startup readiness. Setup, channel discovery, validated ports, local ownership, update destination admission and mobile exclusions are unchanged. Mac tray Rust tests passed in standard, managed-host and remote-client configurations.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the desktop-only menu composition against the native capability boundary, build guides and channel selection. The remote client now shows its own window through existing startup readiness. Setup, channel discovery, validated ports, local ownership, update destination admission and mobile exclusions are unchanged. Mac tray Rust tests passed in standard, managed-host and remote-client configurations.","inputs":["src-desktop/src/tray.rs"]}
+  ]
+}

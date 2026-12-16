@@ -84,15 +84,15 @@ chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
 its timestamp. A warm inventory stays visible during a refresh. The
-**Standing Agents** preview pauses the inventory while off and enables it
+**Orbit** preview pauses the inventory while off and enables it
 when switched on. A server preview refusal or `unauthorized` also pauses
 inventory polling. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
 general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
-controls the reference pane's content. The Standing Agents route uses its
-own **Standing Agents** preview and Station access checks.
+controls the reference pane's content. The Orbit route uses its
+own **Orbit** preview and Station access checks.
 
 ## Terminal sessions
 
@@ -5848,7 +5848,15 @@ folders and indexed stores. Preserve server order in combined results.
 Display partial coverage separately from an empty result. Scores are local
 ranking weights and cannot be compared with vector distances.
 
-For indexed search, use `indexedRegistrationId` in place of
+For a group of up to 100 distinct file roots, send an array of registration
+IDs in the same order as `rootIds`. Use `localRegistrationId` for direct
+search or `indexedRegistrationId` for text plus model, including an array
+of one for a single hybrid source. Check `index.mode === 'hybrid'`. A
+local fallback can report `semanticUnavailable` or `emptyIndex`. Never
+silently use a changed group after a conflict. Refresh and ask the person
+to select the sources again.
+
+For strict indexed search, use a scalar `indexedRegistrationId` in place of
 `localRegistrationId` with one root. Verify `index.mode === 'indexed'`.
 Show `index.emptyIndex`, stale roots or stale records separately from
 a search with no matches. This option never falls back to direct search.

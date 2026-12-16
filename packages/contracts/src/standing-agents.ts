@@ -1,4 +1,5 @@
 import type { InboundWebhookEventTrigger } from './inbound-webhook.js';
+import type { ToolCompletedEvent } from './runtime-events.js';
 import type { SchedulerManualRunReceipt } from './scheduler.js';
 
 export const STANDING_AGENT_PREVIEW = 'standing-agents';
@@ -64,16 +65,39 @@ export type StandingAgentRoutineRun = Pick<
 
 export type StandingAgentMemoryNote = { id: string; text: string };
 
+export type OrbitRunReceipt = {
+  openRequest?: string;
+  reply: string;
+  replyTruncated: boolean;
+  tools: { name: string; status: ToolCompletedEvent['status'] }[];
+  toolsTruncated: boolean;
+  /** Exact Station message placed in the home chat, including the notes at the time. */
+  message: string;
+};
+
+export type OrbitAgendaItem = {
+  agentId: string;
+  routineId: string;
+  name: string;
+  nextRun: string;
+};
+
 export type StandingAgentRoutineLink = {
+  supportsReceipts?: boolean;
   id: string;
   name: string;
   enabled: boolean;
   cron?: string;
+  timezone?: string;
   eventTrigger?: InboundWebhookEventTrigger;
   nextRun?: string;
 };
 
+export const ORBIT_PATCHES = ['orbit', 'signal', 'sunrise', 'stripes'] as const;
+export type OrbitPatchId = (typeof ORBIT_PATCHES)[number];
+
 export type StandingAgentRecord = {
+  patch?: OrbitPatchId;
   id: string;
   name: string;
   agentSlug: string;
@@ -88,22 +112,25 @@ export type StandingAgentRecord = {
 
 export type CreateStandingAgent = Pick<
   StandingAgentRecord,
-  'name' | 'agentSlug' | 'instructions' | 'host'
-> & { conversationId?: string };
+  'name' | 'agentSlug' | 'instructions' | 'host' | 'patch'
+> & { conversationId?: string; createRequestId?: string };
 
 export type UpdateStandingAgent = Partial<
-  Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory'>
+  Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'patch'>
 >;
 
 export type CreateStandingAgentRoutine = {
   name: string;
   prompt: string;
 } & (
-  | { cron: string; eventTrigger?: never }
+  | { cron: string; timezone?: string; eventTrigger?: never }
   | { eventTrigger: InboundWebhookEventTrigger; cron?: never }
 );
 
 export type StandingAgentInventory = {
+  supportsPatches?: boolean;
+  supportsRoutineTimezone?: boolean;
+  supportsCreateRequestId?: boolean;
   agents: StandingAgentRecord[];
   peers: { id: string; name: string }[];
 };
