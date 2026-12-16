@@ -1,0 +1,11 @@
+{
+  "revision": "b6b10aec46a34658c55bb0273f691ba26482dac5",
+
+  "notes": [
+    {"path":"docs/guides/contributing.md","note":"Reviewed the new custom desktop frontend trust boundary in SECURITY.md. The reporting route remains a private GitHub Security Advisory with the same email fallback. The contributor guide still directs suspected vulnerabilities there and keeps sensitive diagnostics out of public reports.","inputs":["docs/guides/contributing.md","SECURITY.md"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Traced the new shared Task agent HTTP and inbox delivery wiring. It mounts under /api/tasks. The separate personal-host and preview guard around /v1, its provider service and configuration loader remain unchanged.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/automations.md","note":"The settings catalog now groups voice with chat. GitHub automations remains under Advanced. Checked the merged Settings guidance against the Team and steps disclosure, including the owner, reviewer and limits, and the signed-in reviewer requirement for team answers.","inputs":["docs/user/automations.md","src-ui/src/views/settings/settings-pages.ts"]}
+  ]
+}

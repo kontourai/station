@@ -23,6 +23,33 @@ function targetPath(notification: Notification) {
     : undefined;
 }
 
+export function usePersonMentions() {
+  const base = useHostRequestAuthorityScope();
+  // A host scope is always current while this page shows it.
+  const scope = base ?? {
+    apiBase: '',
+    authorityKey: '',
+    isCurrent: () => false,
+  };
+  const feed = usePersonNotificationsQuery(scope);
+  const markRead = useMarkPersonNotificationReadMutation(scope);
+  const mentions = (base && !feed.isError ? (feed.data ?? []) : []).filter(
+    (item) =>
+      item.category === ROOM_MENTION_CATEGORY &&
+      item.status === 'delivered' &&
+      !!targetPath(item),
+  );
+  const open = (item: Notification) => {
+    const path = targetPath(item);
+    if (!path || !base?.isCurrent()) return;
+    void markRead
+      .mutateAsync({ id: item.id, clientSessionId: CLIENT_DOCUMENT_SESSION_ID })
+      .catch(() => {});
+    navigationStore.navigate(path);
+  };
+  return { available: Boolean(base), feed, mentions, open };
+}
+
 /**
  * "For you" (#4799): the reader's own mentions, from their private feed
  * (#4140's principal audience). Opening one marks it read and goes to the
@@ -41,17 +68,8 @@ export function PersonMentionsSection({
   /** Shown while the feed has not answered yet, in place of `empty`. */
   loading?: ReactNode;
 } = {}) {
-  const base = useHostRequestAuthorityScope();
-  // A host scope is always current while this page shows it.
-  const scope = base ?? {
-    apiBase: '',
-    authorityKey: '',
-    isCurrent: () => false,
-  };
-  const feed = usePersonNotificationsQuery(scope);
-  const markRead = useMarkPersonNotificationReadMutation(scope);
-  // Without a host scope there is no feed to read: claim nothing.
-  if (!base) return null;
+  const { available, feed, mentions, open } = usePersonMentions();
+  if (!available) return null;
   if (feed.isError)
     return (
       <section className="person-mentions" aria-labelledby="person-mentions">
@@ -70,22 +88,8 @@ export function PersonMentionsSection({
         />
       </section>
     );
-  const mentions = (feed.data ?? []).filter(
-    (item) =>
-      item.category === ROOM_MENTION_CATEGORY &&
-      item.status === 'delivered' &&
-      !!targetPath(item),
-  );
   if (!mentions.length)
     return feed.isSuccess ? (empty ?? null) : (loading ?? null);
-  const open = (item: Notification) => {
-    const path = targetPath(item);
-    if (!path) return;
-    void markRead
-      .mutateAsync({ id: item.id, clientSessionId: CLIENT_DOCUMENT_SESSION_ID })
-      .catch(() => {});
-    navigationStore.navigate(path);
-  };
   return (
     <section className="person-mentions" aria-labelledby="person-mentions">
       <h2 id="person-mentions" className="person-mentions__title">
