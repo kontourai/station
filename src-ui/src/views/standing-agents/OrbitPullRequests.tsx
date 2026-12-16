@@ -11,7 +11,6 @@ import {
 } from '@kontourai/station-contracts/pull-request-feedback';
 import type { SemanticTone } from '@kontourai/ui/react';
 import { type ReactNode, useId, useMemo, useState } from 'react';
-import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { LinkedPullRequestMark } from '../../components/pull-requests/LinkedPullRequestMark';
@@ -354,7 +353,18 @@ export function OrbitPullRequests({
 
   return (
     <div className="content-stack">
-      <h3>Pull requests</h3>
+      <div className="orbit-panel-line">
+        <h3>Pull requests</h3>
+        {links.data && !failure && (
+          <Button
+            variant="ghost"
+            disabled={links.fetchStatus !== 'idle' || !canWrite}
+            onClick={refresh}
+          >
+            Refresh
+          </Button>
+        )}
+      </div>
       {body}
       {links.data && (
         <HeldReadNote
@@ -362,21 +372,6 @@ export function OrbitPullRequests({
           failed={!!failure}
           retrying={failure?.retrying ?? false}
           onRefresh={failure?.retryable ? refresh : undefined}
-        />
-      )}
-      {links.data && !failure && (
-        <ActionRow
-          overflowLabel="More pull request actions"
-          secondary={
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={links.fetchStatus !== 'idle' || !canWrite}
-              onClick={refresh}
-            >
-              Refresh
-            </Button>
-          }
         />
       )}
     </div>

@@ -29,8 +29,11 @@
 
 .orbit-workspace {
   --orbit-ink: #131e2e;
+  --orbit-inset: var(--k-space-4);
   --orbit-cream: #fff4dc;
   --orbit-gold: #ffc05e;
+  font-size: var(--st-prose);
+  line-height: var(--st-leading);
   max-inline-size: 88rem;
   min-inline-size: 0;
   background: var(--k-panel);
@@ -168,11 +171,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.orbit-switch strong {
+.orbit-switch strong,
+.orbit-workspace .orbit-receipt h3,
+.orbit-workspace .orbit-dashboard :is(h2, h3, legend),
+.orbit-dashboard > .orbit-panel-item > label {
   font-size: var(--st-heading);
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
 }
 .orbit-switch small {
-  font-size: var(--st-meta);
+  font-size: var(--st-body);
   color: color-mix(in srgb, var(--orbit-cream) 75%, var(--orbit-ink));
 }
 .orbit-switcher .orbit-pin {
@@ -246,11 +254,13 @@
   font-size: var(--k-text-sm);
 }
 .orbit-tabs {
-  padding-inline: var(--k-space-3);
+  padding-inline: var(--k-space-2);
   border-block-end: 1px solid var(--k-line);
   overflow-x: auto;
 }
 .orbit-tabs .button {
+  border-inline-width: 0;
+  padding-inline: var(--k-space-2);
   min-block-size: 44px;
   border-radius: 0;
   flex: none;
@@ -261,7 +271,7 @@
 }
 .standing-agent-panel {
   min-inline-size: 0;
-  padding: var(--k-space-5);
+  padding: var(--orbit-inset);
 }
 .orbit-workspace:has(.standing-agent-setup):not(:has(.orbit-form)) {
   max-inline-size: 46rem;
@@ -391,7 +401,6 @@
   color: var(--orbit-gold);
 }
 .orbit-receipt h3 {
-  font-size: var(--st-heading);
   color: var(--k-text);
 }
 .orbit-receipt blockquote,
@@ -400,11 +409,11 @@
   max-block-size: 22rem;
   overflow: auto;
   white-space: pre-wrap;
-  line-height: 1.55;
+  line-height: var(--st-leading);
   overflow-wrap: anywhere;
 }
 .orbit-receipt blockquote {
-  font-size: var(--st-heading);
+  font-size: var(--st-prose);
   border-inline-start: 3px solid var(--orbit-gold);
   padding-inline-start: var(--k-space-3);
 }
@@ -520,17 +529,15 @@
   .orbit-log .button {
     grid-template-columns: 1fr 1fr;
   }
-  .standing-agent-panel {
-    padding: var(--k-space-3);
-  }
   .orbit-tabs {
     gap: 0;
-    padding-inline: 0;
+    justify-content: space-between;
+    padding-inline: var(--k-space-3);
   }
   .orbit-tabs .button {
     padding-inline: var(--k-space-1);
-    flex: 1 0 auto;
-    font-size: var(--k-text-sm);
+    min-inline-size: 44px;
+    font-size: var(--st-body);
   }
   .orbit-choices {
     display: grid;

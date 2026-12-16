@@ -33,8 +33,8 @@
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--k-panel);
-  padding: var(--k-space-4);
-  gap: var(--k-space-4);
+  padding: var(--orbit-inset);
+  gap: var(--k-space-3);
   overflow-wrap: anywhere;
 }
 
@@ -50,14 +50,14 @@
   background: var(--k-bg);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
-  padding: var(--k-space-3);
+  padding: var(--st-card-pad);
   min-inline-size: 0;
   align-content: start;
 }
 .orbit-card-grid > :is([data-card="pullRequests"], [data-card="runs"]) {
   grid-column: 1 / -1;
 }
-.orbit-card-grid > .orbit-panel-item > .button {
+.orbit-panel-item > .button {
   justify-self: start;
 }
 .orbit-shortcuts {
@@ -74,18 +74,23 @@
   margin: 0;
 }
 
-.orbit-dashboard h2 {
-  font-size: var(--st-heading);
-}
-
-.orbit-dashboard h3,
-.orbit-dashboard legend {
-  font-size: var(--k-text-md);
+.orbit-dashboard strong {
   font-weight: var(--st-w-strong);
 }
 
+.orbit-dashboard .empty.empty--compact {
+  padding: 0;
+}
+
+.orbit-dashboard .empty--compact > .empty__label {
+  font-size: inherit;
+  line-height: var(--st-leading);
+  font-weight: var(--st-w-regular);
+  color: var(--k-text-muted);
+}
+
 .orbit-panel-meta {
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
   color: var(--k-text-muted);
 }
 
@@ -110,6 +115,7 @@
 }
 
 .orbit-dashboard .button {
+  font-size: var(--st-body);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -132,7 +138,4 @@
 }
 .orbit-dashboard .content-stack {
   gap: var(--k-space-2);
-}
-.orbit-panel-reply {
-  line-height: 1.5;
 }

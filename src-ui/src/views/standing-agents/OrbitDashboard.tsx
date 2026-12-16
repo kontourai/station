@@ -171,10 +171,13 @@ export function OrbitDashboard({
   const excerpt = reply?.replace(/\s+/g, ' ');
   return (
     <>
-      <div className="orbit-panel-line">
-        {dashboard.shortcuts.length ? (
-          <section className="orbit-shortcuts">
-            <h2>Shortcuts</h2>
+      <section className="content-stack">
+        <div className="orbit-panel-line">
+          <h2>{dashboard.shortcuts.length ? 'Shortcuts' : 'Overview'}</h2>
+          <Button onClick={() => edit()}>Customize</Button>
+        </div>
+        {dashboard.shortcuts.length > 0 && (
+          <div className="orbit-shortcuts">
             {dashboard.shortcuts.map((item) => (
               <Button
                 key={item.label}
@@ -184,13 +187,9 @@ export function OrbitDashboard({
                 {item.label}
               </Button>
             ))}
-          </section>
-        ) : (
-          <h2>Overview</h2>
+          </div>
         )}
-
-        <Button onClick={() => edit()}>Customize</Button>
-      </div>
+      </section>
       {noSchedule ? (
         <div className="content-stack">
           <p>{agent.instructions}</p>
