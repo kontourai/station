@@ -174,6 +174,41 @@ async function settleEntrance(page: Page) {
     .toBe(0);
 }
 
+async function checkPhoneToolbar(page: Page, url: string, actions: string[]) {
+  const toolbar = page.getByRole('form', { name: 'Browser toolbar' });
+  await toolbar.hover();
+  const host = toolbar.locator('.browser-pane__omni-host');
+  await expect(host).toHaveText(new URL(url).host);
+  expect(
+    await host.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return (
+        text.getBoundingClientRect().width - el.getBoundingClientRect().width
+      );
+    }),
+  ).toBeLessThanOrEqual(0);
+  const address = toolbar.getByRole('textbox', { name: 'Address' });
+  await address.click();
+  await expect(address).toHaveValue(url);
+  expect(
+    await address.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(16);
+  await address.press('Escape');
+  const more = toolbar.getByRole('button', {
+    name: /More browser actions/,
+  });
+  await more.click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Forward', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'Back', exact: true }).click();
+  await expect.poll(() => actions).toEqual(['back']);
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Forward', exact: true }).click();
+  await expect.poll(() => actions).toEqual(['back', 'forward']);
+}
+
 test.use({ serviceWorkers: 'block' });
 
 test.describe('Live view conversation', () => {
@@ -245,51 +280,12 @@ test.describe('Live view conversation', () => {
           record.surfaceId,
           async () => {
             await page.goto(panePath(browserInstance));
+            if (width === 390)
+              await checkPhoneToolbar(page, record.url, actions);
           },
           theme,
           width,
         );
-        if (width === 390) {
-          const toolbar = page.getByRole('form', { name: 'Browser toolbar' });
-          await toolbar.hover();
-          const host = toolbar.locator('.browser-pane__omni-host');
-          await expect(host).toHaveText('example.com');
-          expect(
-            await host.evaluate((el) => {
-              const text = document.createRange();
-              text.selectNodeContents(el);
-              return (
-                text.getBoundingClientRect().width -
-                el.getBoundingClientRect().width
-              );
-            }),
-          ).toBeLessThanOrEqual(0);
-          const address = toolbar.getByRole('textbox', { name: 'Address' });
-          await address.click();
-          await expect(address).toHaveValue(record.url);
-          expect(
-            await address.evaluate((el) =>
-              parseFloat(getComputedStyle(el).fontSize),
-            ),
-          ).toBeGreaterThanOrEqual(16);
-          await address.press('Escape');
-          const more = toolbar.getByRole('button', {
-            name: /More browser actions/,
-          });
-          await more.click();
-          await expect(
-            page.getByRole('menuitem', { name: 'Forward', exact: true }),
-          ).toBeDisabled();
-          await page
-            .getByRole('menuitem', { name: 'Back', exact: true })
-            .click();
-          await expect.poll(() => actions).toEqual(['back']);
-          await more.click();
-          await page
-            .getByRole('menuitem', { name: 'Forward', exact: true })
-            .click();
-          await expect.poll(() => actions).toEqual(['back', 'forward']);
-        }
       });
     }
 });
