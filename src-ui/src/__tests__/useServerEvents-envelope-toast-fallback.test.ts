@@ -47,8 +47,7 @@ vi.mock('../contexts/ToastContext', () => ({ toastStore: { show } }));
 vi.mock('../lib/notification-sounds', () => ({
   playDeliveredNotificationSound: playSound,
 }));
-// Reject every deferred render, even when the runtime caches the module.
-// Throwing in a mock factory only guaranteed a failure for the first import.
+// Fail each delivery, including calls after the module has loaded.
 const failRender = vi.hoisted(() =>
   vi.fn(() => {
     throw new Error('Envelope renderer unavailable');
@@ -129,6 +128,11 @@ test('a failed deferred envelope render cannot show an A delivery after the SSE 
       host.current = false;
     });
     hook.rerender();
+    // Let A finish under B's authority before sending B's own delivery.
+    await vi.dynamicImportSettled();
+    expect(failRender).toHaveBeenCalledTimes(1);
+    expect(show).not.toHaveBeenCalled();
+    expect(playSound).not.toHaveBeenCalled();
     await act(async () => deliver(1, 'Current B result'));
     await vi.waitFor(() =>
       expect(show).toHaveBeenCalledWith(
