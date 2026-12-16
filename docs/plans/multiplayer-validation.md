@@ -464,6 +464,43 @@ starts another visit. See [guest acceptance](../reference/project-task-room-coll
 for the two-account checks. These leave following another person and
 recovery of unsent drafts across reloads unverified.
 
+## Shared answer acceptance on December 14, 2026
+
+At `d21c9ecc7f` the [extended guest journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension)
+passed in six minutes with zero retries. One isolated Mac Station served
+two local Chromium contexts with separate accounts and participating
+Devices. A private loopback forward supplied `qwen3.6:27b`. The operator
+used the API for previews, roles and the connection, the CLI for Device
+approval and Project settings to create the Agent. All content was synthetic.
+
+Both accounts saw the first answer. The operator and requester pages then
+unloaded while the host stayed online. The admin asked for a revision in
+the same conversation. The host refused the older answer. After checking
+the second answer at 390 and 1440 pixels in both themes, the admin pressed
+Enter to accept it. Repeating the submission returned the same decision.
+The requester reopened the accepted text and receipt from the original
+shared Task. Demotion removed the admin’s visible decision and blocked
+reads and replay. Withdrawal cleared both pages.
+
+The retained screenshots put 131 seconds between the initial Task sharing
+dialog and the first draft ready to send. Less than one second separated
+the requester’s view of answer one and the admin’s revision draft. The
+requester saw the accepted revision 52 seconds after viewing answer one.
+These intervals include automation and screenshots. Two requests produced
+two published answers and one decision, with no manual context copying or
+operator intervention during the handoff.
+
+The successful run cleaned up its Playwright timing attachment. The helper
+now also writes the measurements to the private evidence directory. Runs
+before and after this check stopped at model selection when the loopback
+service was unavailable. Exact pairing and submission timings remain
+unverified. SQLite reopen is covered separately by the [store test](../../src-server/services/orchestration/__tests__/task-review-store.test.ts).
+Live restart, delayed delivery, a physical phone, independent participants
+and return to a separate private conversation remain open under
+[#6396](https://github.com/kontourai/station/issues/6396). This one-host
+check does not qualify [#497](https://github.com/kontourai/station/issues/497)
+or [#3480](https://github.com/kontourai/station/issues/3480).
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
@@ -558,6 +595,24 @@ independent human use and execution on a second runner unverified.
    available. Have the other person explain what changed, what remains
    uncertain and who should act. Repeat with the host offline. Record the
    difference between closing the client and stopping the host.
+
+For the single-host [acceptance check](../reference/project-task-room-collaboration-acceptance.md),
+enable **Task review** alongside **Shared Task agents**. Use a Contributor
+and a Project admin in separate participating browsers. Have both discuss
+the first answer and preview one selected comment. Leave the operator
+and Contributor pages blank while the admin sends only that comment and
+accepts the revision. Time setup from operator pairing through both accounts
+opening the agent. Time the revision request and visible acceptance from
+departure. Count manual context transfers, operator interventions, requests
+and durable decisions.
+The scripted run includes viewport changes and screenshots. Keep those
+numbers separate from unassisted human timings.
+
+Open the original shared Task again as the Contributor. Follow **Open
+accepted answer 2** and compare the Markdown and decision with the admin’s.
+Demote the admin and check the live view, decision read and replay. Record
+restart evidence separately. The personal coordinator requires sharing off,
+so this check cannot qualify a return to a private chat or named channel.
 
 Prioritize the first observed failure in the invitation path under
 [#4141](https://github.com/kontourai/station/issues/4141). Keep the shared

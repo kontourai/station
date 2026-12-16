@@ -88,7 +88,9 @@
 
     "tests/helpers/guest-task-reading.ts",
 
-    "src-ui/src/views/account/__tests__/GuestTaskHistory.browser.test.tsx"
+    "src-ui/src/views/account/__tests__/GuestTaskHistory.browser.test.tsx",
+
+    "src-ui/src/views/account/GuestAnswerDecision.tsx"
   ],
 
   "checks": [

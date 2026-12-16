@@ -4,6 +4,7 @@ import {
   isSharedAgentRequest,
   isSharedWithdrawalCommand,
   type SharedAgentRequest,
+  type SharedAnswerDecisions,
   type SharedResultRef,
   type SharedThreadRef,
   type SharedWithdrawalCommand,
@@ -16,6 +17,7 @@ import {
 } from '@kontourai/station-contracts/task-room-work';
 import type { AgentService } from '../agents/agent-service.js';
 import { captureSharedTaskStanding } from '../identity/shared-task-standing.js';
+import type { TaskReviewStore } from '../orchestration/task-review-store.js';
 import { inspectSharedAnswerReviewSelection } from './shared-answer-review-selection.js';
 import type { TaskReviewModule } from './task-review-module.js';
 import {
@@ -48,6 +50,10 @@ type Owners = Pick<
       TaskReviewModule,
       'readSharedAnswer' | 'sharedCommentsStillOpen'
     >;
+    current(): boolean;
+  };
+  decisions?: {
+    store: Pick<TaskReviewStore, 'acceptSharedAnswer' | 'listAcceptedAnswers'>;
     current(): boolean;
   };
   catalog: Pick<AgentService, 'listAgents'>;
@@ -147,6 +153,13 @@ export function sharedTaskRequester(
     if (!target) return;
     return sources.resultAuthority(ref, target.original.binding, current);
   };
+  const reviewScope = { ...task, shareId };
+  const canApprove = () =>
+    current() &&
+    sources.decisions?.current() === true &&
+    member.actions.includes('approve') &&
+    sources.access.admit(request, taskId, 'approve')?.member.revision ===
+      member.revision;
   const acknowledge = (operationId: string, replayed: boolean) => {
     const saved = requestById(operationId);
     if (!saved || !current()) return;
@@ -432,6 +445,64 @@ export function sharedTaskRequester(
       if (outcome.kind !== 'withdrawn') return;
       sources.bridge();
       return acknowledge(operationId, saved.disposition?.kind === 'withdrawn');
+    },
+    decisions(): SharedAnswerDecisions | undefined {
+      if (!current() || !sources.decisions?.current()) return;
+      const turns = rows();
+      if (!turns) return;
+      const accepted = sources.decisions.store
+        .listAcceptedAnswers(reviewScope)
+        .filter((item) =>
+          turns.some(
+            ({ original, disposition }) =>
+              belongs(original.binding) &&
+              disposition?.kind === 'published' &&
+              isDeepStrictEqual(disposition.reference, item.reference),
+          ),
+        );
+      return { canApprove: canApprove(), accepted };
+    },
+    async acceptAnswer(expectedActorId: string, reference: SharedResultRef) {
+      const review = sources.decisions;
+      if (!review || expectedActorId !== actorId || !canApprove()) return;
+      const authority = resultAuthority(reference);
+      if (
+        !authority ||
+        !(await resolveSharedTaskRoomResult(reference, authority))
+      )
+        return;
+      const beforeCommit = () => canApprove() && !!authority.current();
+      const decision = await sources.work.withSharedPublications(
+        validSharedAgentBinding,
+        (turns) => {
+          if (!beforeCommit()) return;
+          const thread = turns.filter(
+            ({ original }) =>
+              belongs(original.binding) &&
+              original.binding.thread.conversationId ===
+                reference.conversationId,
+          );
+          // A pending successor may have reached the room before its journal receipt.
+          const latest = thread
+            .reverse()
+            .find(
+              (turn) =>
+                !turn.disposition || turn.disposition.kind === 'published',
+            );
+          if (
+            latest?.disposition?.kind !== 'published' ||
+            !isDeepStrictEqual(latest.disposition.reference, reference)
+          )
+            return;
+          return review.store.acceptSharedAnswer({
+            ...reviewScope,
+            author: { kind: 'person', principalId: actorId },
+            reference,
+            beforeCommit,
+          });
+        },
+      );
+      return decision?.success && beforeCommit() ? decision.data : undefined;
     },
     async result(ref: SharedResultRef) {
       const reference = structuredClone(ref);

@@ -4,9 +4,12 @@ import {
 } from '@kontourai/station-contracts/task-review';
 import {
   isSharedAgentRequest,
+  isSharedResultRef,
   isSharedWithdrawalCommand,
+  type SharedResultRef,
 } from '@kontourai/station-contracts/task-room-work';
 import { type Context, Hono } from 'hono';
+import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
 import type { TaskReviewModule } from '../../services/projects/task-review-module.js';
@@ -25,6 +28,13 @@ async function command(request: Request) {
   if (value.status !== 'ok') return;
   return JSON.parse(value.body) as unknown;
 }
+
+const acceptance = z
+  .object({
+    expectedActorId: z.string().min(1).max(256),
+    reference: z.custom<SharedResultRef>(isSharedResultRef),
+  })
+  .strict();
 
 function selectedAnswer(c: Context, reader: Reader) {
   return reader
@@ -123,6 +133,28 @@ export function sharedTaskHttp(
         return reader.withdraw(c.req.param('operationId'), value);
     }),
   );
+  function reviewGuard() {
+    const generation = review.generation();
+    return () => review.generation() === generation && review.enabled();
+  }
+  app.get('/:taskId/room/agent-decisions/shared', (c) =>
+    handle(c, (reader) => reader.decisions(), false, reviewGuard()),
+  );
+  app.post('/:taskId/room/agent-decisions/shared', (c) =>
+    handle(
+      c,
+      async (reader) => {
+        const parsed = acceptance.safeParse(await command(c.req.raw));
+        if (parsed.success)
+          return reader.acceptAnswer(
+            parsed.data.expectedActorId,
+            parsed.data.reference,
+          );
+      },
+      false,
+      reviewGuard(),
+    ),
+  );
   app.get('/:taskId/room/agent-results/shared', (c) =>
     handle(c, (reader) => reader.publications()),
   );
@@ -151,9 +183,7 @@ export function sharedTaskHttp(
         },
         404,
       );
-    const generation = review.generation();
-    const previewCurrent = () =>
-      review.generation() === generation && review.enabled();
+    const previewCurrent = reviewGuard();
     return handle(
       c,
       async (reader) => {

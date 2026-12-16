@@ -1369,6 +1369,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
   ...[
     '/api/tasks/:taskId/room/agent-requests/shared-capabilities',
     '/api/tasks/:taskId/room/agent-requests/shared',
+    '/api/tasks/:taskId/room/agent-decisions/shared',
     '/api/tasks/:taskId/room/agent-results/shared',
     '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId',
     '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review',
@@ -4536,6 +4537,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'POST',
       path: '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review/:threadId',
     },
+    { method: 'POST', path: '/api/tasks/:taskId/room/agent-decisions/shared' },
     { method: 'POST', path: '/api/tasks/:taskId/room/agent-requests/shared' },
     {
       method: 'DELETE',

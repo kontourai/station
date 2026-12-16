@@ -109,6 +109,17 @@ CREATE TRIGGER IF NOT EXISTS task_review_captures_no_update BEFORE UPDATE ON tas
 BEGIN SELECT RAISE(ABORT, 'task review is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS task_review_captures_no_delete BEFORE DELETE ON task_review_captures
 BEGIN SELECT RAISE(ABORT, 'task review is append-only'); END;
+CREATE TABLE IF NOT EXISTS task_review_shared_acceptances (
+  project_id TEXT NOT NULL, task_id TEXT NOT NULL, task_created_at TEXT NOT NULL,
+  share_id TEXT NOT NULL, conversation_id TEXT NOT NULL,
+  reference_json TEXT NOT NULL CHECK (json_valid(reference_json)),
+  approver_id TEXT NOT NULL, accepted_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, task_id, task_created_at, share_id, conversation_id)
+);
+CREATE TRIGGER IF NOT EXISTS task_review_shared_acceptances_no_update BEFORE UPDATE ON task_review_shared_acceptances
+BEGIN SELECT RAISE(ABORT, 'task review is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS task_review_shared_acceptances_no_delete BEFORE DELETE ON task_review_shared_acceptances
+BEGIN SELECT RAISE(ABORT, 'task review is append-only'); END;
 CREATE INDEX IF NOT EXISTS idx_task_review_threads_incarnation ON task_review_threads(task_id, task_created_at, ordinal);
 CREATE INDEX IF NOT EXISTS idx_task_review_captures_incarnation ON task_review_captures(task_id, task_created_at, created_at);
 `;

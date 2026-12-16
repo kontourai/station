@@ -2,11 +2,14 @@ import { isTaskRoomAttachments } from '@kontourai/station-contracts/project-task
 import {
   hasSharedTaskIdentity,
   isSharedAgentRequest,
+  isSharedAnswerAcceptance,
   isSharedResultRef,
   isSharedThreadRef,
   isSharedWithdrawalCommand,
   isSharedWorkRefusalReply,
   type SharedAgentRequest,
+  type SharedAnswerAcceptance,
+  type SharedAnswerDecisions,
   type SharedContextSnapshot,
   type SharedResultRef,
   type SharedTaskIdentity,
@@ -1080,6 +1083,67 @@ export async function withdrawPendingSharedTaskRoomRequest(
     // A lost response cannot establish whether the original work stopped.
   }
   return { kind: 'unconfirmed' };
+}
+
+function decisionPath(apiBase: string, taskId: string, share: string) {
+  return `${apiBase}/api/tasks/${encodeURIComponent(taskId)}/room/agent-decisions/shared?${new URLSearchParams({ share })}`;
+}
+
+export async function fetchSharedAnswerDecisions(
+  apiBase: string,
+  scope: SharedTaskIdentity,
+  callerOptions: SharedWorkRequestOptions,
+): Promise<SharedAnswerDecisions | null> {
+  const options = sharedReadOptions(apiBase, callerOptions);
+  const task = { ...scope };
+  const response = await getJson(
+    decisionPath(apiBase, task.taskId, options.shareId),
+    options,
+  );
+  checkSharedRead(options);
+  // Older hosts and disabled previews both omit this action.
+  if (response.status === 404) return null;
+  const value = await data(response);
+  checkSharedRead(options);
+  if (
+    !keys(value, ['canApprove', 'accepted']) ||
+    typeof value.canApprove !== 'boolean' ||
+    !Array.isArray(value.accepted) ||
+    !value.accepted.every(
+      (item) =>
+        isSharedAnswerAcceptance(item) && sameTask(item.reference, task),
+    )
+  )
+    throw new TaskRoomWorkProtocolError('Invalid shared answer decisions.');
+  return { canApprove: value.canApprove, accepted: value.accepted };
+}
+
+export async function acceptSharedAnswer(
+  apiBase: string,
+  reference: SharedResultRef,
+  expectedActorId: string,
+  callerOptions: SharedWorkRequestOptions,
+): Promise<SharedAnswerAcceptance> {
+  const options = sharedReadOptions(apiBase, callerOptions);
+  const captured = structuredClone(reference);
+  if (!isSharedResultRef(captured) || !sharedText(expectedActorId, 256))
+    throw new TaskRoomWorkProtocolError('Invalid shared answer selection.');
+  const value = await data(
+    await mutateJson(
+      decisionPath(apiBase, captured.taskId, options.shareId),
+      'POST',
+      options,
+      { reference: captured, expectedActorId },
+    ),
+  );
+  checkSharedRead(options);
+  if (
+    !isSharedAnswerAcceptance(value) ||
+    !same(value.reference, captured) ||
+    value.approverId !== expectedActorId
+  )
+    throw new TaskRoomWorkProtocolError('Unconfirmed answer decision.');
+  return value;
 }
 
 export interface SharedTaskRoomResultSummary {

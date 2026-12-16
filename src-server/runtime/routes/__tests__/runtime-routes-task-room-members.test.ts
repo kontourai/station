@@ -1855,6 +1855,60 @@ test('two paired contributors publish and refine an approved agent answer throug
     replayed: true,
     record: { state: 'placed' },
   });
+  const decisions = `${room}/agent-decisions/shared?${share}`;
+  const approve = (
+    reference: SharedResultRef,
+    expectedActorId = bob.principal.id,
+  ) => f.request(bob, decisions, post({ expectedActorId, reference }));
+  expect(await read(bob, decisions)).toEqual({
+    canApprove: false,
+    accepted: [],
+  });
+  expect((await approve(addressed)).status).toBe(404);
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    1,
+    { role: 'admin', status: 'active' },
+    authority,
+  );
+  const heldDecisions = await f.request(bob, decisions);
+  expect(heldDecisions.status).toBe(200);
+  await f.featurePreviews.setEnabled('task-review', false);
+  expect((await approve(addressed)).status).toBe(404);
+  await f.featurePreviews.setEnabled('task-review', true);
+  await expect(heldDecisions.text()).rejects.toThrow(/authorization ended/);
+  expect((await approve(first)).status).toBe(404);
+  expect((await approve(revised)).status).toBe(404);
+  expect(
+    (await approve({ ...addressed, contentDigest: first.contentDigest }))
+      .status,
+  ).toBe(404);
+  expect((await approve(addressed, alice.principal.id)).status).toBe(404);
+  expect(await read(bob, decisions)).toEqual({
+    canApprove: true,
+    accepted: [],
+  });
+  const acceptLatest = () =>
+    read(
+      bob,
+      decisions,
+      post({ expectedActorId: bob.principal.id, reference: addressed }),
+    );
+  const [receipt, replay] = await Promise.all([acceptLatest(), acceptLatest()]);
+  expect(receipt).toEqual({
+    reference: addressed,
+    approverId: bob.principal.id,
+    acceptedAt: expect.any(String),
+  });
+  expect(replay).toEqual(receipt);
+  expect(await read(alice, decisions)).toEqual({
+    canApprove: false,
+    accepted: [receipt],
+  });
+  expect(
+    (await f.request(alice, decisions.replace(share, 'share=old'))).status,
+  ).toBe(404);
   const history = {
     version: TASK_ROOM_SHARED_WORK_VERSION,
     kind: 'unavailable',
@@ -1869,6 +1923,10 @@ test('two paired contributors publish and refine an approved agent answer throug
   const calls = transport.mock.calls.length;
   expect(await read(bob, capabilities)).toEqual(history);
   expect(await read(bob, publications)).toHaveLength(3);
+  expect(await read(alice, decisions)).toEqual({
+    canApprove: false,
+    accepted: [receipt],
+  });
   expect(await read(bob, result(first))).toEqual({
     reference: first,
     markdown: 'Friday at 10.',
@@ -1898,7 +1956,7 @@ test('two paired contributors publish and refine an approved agent answer throug
   await f.membership.service.changeMember(
     f.scope,
     bob.principal.id,
-    1,
+    2,
     { role: 'viewer', status: 'active' },
     authority,
   );
@@ -1907,7 +1965,10 @@ test('two paired contributors publish and refine an approved agent answer throug
     expect((await f.request(bob, path)).status).toBe(404);
   expect((await f.request(bob, review, options(bob))).status).toBe(404);
   expect((await f.request(bob, thread, options(bob, reply))).status).toBe(404);
+  expect((await approve(addressed)).status).toBe(404);
+  expect((await f.request(bob, decisions)).status).toBe(404);
   expect((await f.request(bob, result(revised))).status).toBe(404);
+  expect((await f.request(bob, result(addressed))).status).toBe(404);
   // Membership still admits ordinary history. Shared answers must go through
   // the current publication and execute checks even after a role downgrade.
   for (const path of [
@@ -1926,11 +1987,19 @@ test('two paired contributors publish and refine an approved agent answer throug
   await f.membership.service.changeMember(
     f.scope,
     bob.principal.id,
-    2,
+    3,
     { role: 'viewer', status: 'revoked' },
     authority,
   );
-  for (const path of [capabilities, requests, publications, result(first)]) {
+  expect((await approve(addressed)).status).toBe(404);
+  for (const path of [
+    capabilities,
+    requests,
+    publications,
+    decisions,
+    result(first),
+    result(addressed),
+  ]) {
     expect((await f.request(bob, path)).status, path).toBe(404);
   }
   expect(await read(alice, result(first))).toEqual({

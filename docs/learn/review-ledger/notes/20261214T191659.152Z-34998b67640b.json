@@ -1,0 +1,281 @@
+{
+  "revision": "aaf89c7dee946668a6fa2c04ff278258f56ae8e5",
+
+  "notes": [
+    {"path":"README.md","note":"Checked sharing limits against the guest composer and separate decision routes. Asking uses approved local compute and execution permission. Acceptance additionally requires Task review and approve access.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/project-membership.md","note":"Compared the separate answer routes with the account-bound browser gate and current Project membership check. Accepting requires both execute and approve, with neither role inferred from possession of the link.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-room-shared-service.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced acceptance from verified Markdown through the journal lock into the Task review transaction. The existing request admission, generation checks and model dispatch stay separate.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/src/task-room-work.ts","packages/sdk/src/__tests__/task-room-work.test.ts","packages/sdk/src/client/task-room-work.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-room-shared-host.ts","src-server/services/projects/task-room-shared-service.ts","src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the account admission requirements. Decisions add a direct authenticated browser operation under the same share. Invitations, login, step-up and bootstrap remain unchanged.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the GET and POST decision paths and no-store responses against sharedTaskHttp, including disabled review, stale publication, identity mismatch, approval and replay. Personal review and terminal routes stay unchanged.","inputs":["docs/reference/api.md","packages/sdk/src/client/index.ts","src-server/routes/orchestration/task-room-shared-http.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/task-review-store.ts","src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the closed acceptance parser with the API and SDK. Exact answer reference, human approver and server timestamp add no prompt or private Session access. Existing wire shapes remain unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-room-work.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the optional guest flow, isolated account roles, operator departure, stale and duplicate decisions, return and demotion against the Playwright helper. The procedure makes no independent participant or release claim.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestTaskAgent.tsx","tests/helpers/guest-agent-handoff.ts","tests/project-guest-shared-task-live.spec.ts","src-ui/src/views/account/GuestAnswerDecision.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked exported decision methods against their client implementation and existing guest connection options, including omitted authority, unsupported host, checked acknowledgement and exact result reopening.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/task-room-work.ts","src-server/runtime/bootstrap/account-bound-device-gate.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked both required preview switches and the admin action against the shared guest panel. Acceptance has no provider effect. Existing plan, code and capture review behavior is unchanged.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/projects/task-room-shared-host.ts"]},
+
+    {"path":"README.md","note":"Reviewed the account admission requirements. Decisions add a direct authenticated browser operation under the same share. Invitations, login, step-up and bootstrap remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the account admission requirements. Decisions add a direct authenticated browser operation under the same share. Invitations, login, step-up and bootstrap remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the account admission requirements. Decisions add a direct authenticated browser operation under the same share. Invitations, login, step-up and bootstrap remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the GET and POST decision paths and no-store responses against sharedTaskHttp, including disabled review, stale publication, identity mismatch, approval and replay. Personal review and terminal routes stay unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the GET and POST decision paths and no-store responses against sharedTaskHttp, including disabled review, stale publication, identity mismatch, approval and replay. Personal review and terminal routes stay unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Compared the closed acceptance parser with the API and SDK. Exact answer reference, human approver and server timestamp add no prompt or private Session access. Existing wire shapes remain unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the closed acceptance parser with the API and SDK. Exact answer reference, human approver and server timestamp add no prompt or private Session access. Existing wire shapes remain unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Compared the closed acceptance parser with the API and SDK. Exact answer reference, human approver and server timestamp add no prompt or private Session access. Existing wire shapes remain unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked exported decision methods against their client implementation and existing guest connection options, including omitted authority, unsupported host, checked acknowledgement and exact result reopening.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked exported decision methods against their client implementation and existing guest connection options, including omitted authority, unsupported host, checked acknowledgement and exact result reopening.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked both required preview switches and the admin action against the shared guest panel. Acceptance has no provider effect. Existing plan, code and capture review behavior is unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked both required preview switches and the admin action against the shared guest panel. Acceptance has no provider effect. Existing plan, code and capture review behavior is unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the additive answer decision table and immutable triggers in the existing orchestration database. This creates no new database or background worker.","inputs":["src-server/domain/migrations/023-task-review.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the direct account exception for GET and POST on the shared decision path. It leaves Device-only observation, enrollment, relay and other account-bound routes untouched.","inputs":["src-server/runtime/bootstrap/account-bound-device-gate.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced the paired HTTP case through real local membership, two published answers, permission changes, concurrent replay and exact reads. Model transport in this test is controlled.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Traced the paired HTTP case through real local membership, two published answers, permission changes, concurrent replay and exact reads. Model transport in this test is controlled.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Inspected the composition delta. The personal shared Task host now reads the same live Task review selector as code review. Other registrations, device approval, transport, sign-in screens and retained operator captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the two operate-tier expectations against the exact registered Task decision routes. MCP and UI hosts have unchanged scope requirements.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the two exact shared decision leaves against adjacent shared result routes. Reads and writes require orchestration operate. No personal, native, broker, relay or unrelated pairing scopes change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the SQLite restart, conflict and revoked-before-commit cases against the new decision table. Their scope is persistence and rollback only.","inputs":["src-server/services/orchestration/__tests__/task-review-store.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared append-only Task review persistence, share and conversation key, idempotent replay and pre-commit authority checks against the SQLite migration and store tests. Existing thread and capture behavior is unchanged.","inputs":["src-server/services/orchestration/task-review-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared append-only Task review persistence, share and conversation key, idempotent replay and pre-commit authority checks against the SQLite migration and store tests. Existing thread and capture behavior is unchanged.","inputs":["src-server/services/orchestration/task-review-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the synchronous decision callback under the same file mutation lock as placement and reservation. It reads publications without changing the journal schema or personal requests.","inputs":["src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the synchronous decision callback under the same file mutation lock as placement and reservation. It reads publications without changing the journal schema or personal requests.","inputs":["src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the synchronous decision callback under the same file mutation lock as placement and reservation. It reads publications without changing the journal schema or personal requests.","inputs":["src-server/services/projects/task-room-work-module.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Verified acceptance combines the existing closed shared result reference with the approving principal and canonical time. Existing request and result versions are unchanged.","inputs":["packages/contracts/src/task-room-work.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified acceptance combines the existing closed shared result reference with the approving principal and canonical time. Existing request and result versions are unchanged.","inputs":["packages/contracts/src/task-room-work.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the two additive shared decision exports against the SDK reference. Existing exports and requester APIs stay available.","inputs":["packages/sdk/src/client/index.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked scope capture and response validation for shared decision reads and writes. Reopening uses the existing exact reference read and digest verification.","inputs":["packages/sdk/src/client/task-room-work.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked scope capture and response validation for shared decision reads and writes. Reopening uses the existing exact reference read and digest verification.","inputs":["packages/sdk/src/client/task-room-work.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the shared decision routes with the API table, including strict body parsing, current publication, no-store delivery and opaque refusals.","inputs":["src-server/routes/orchestration/task-room-shared-http.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the shared host review generation and personal host selector. Disabling either preview prevents new decisions. Existing provider checks remain intact.","inputs":["src-server/services/projects/task-room-shared-host.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the shared host review generation and personal host selector. Disabling either preview prevents new decisions. Existing provider checks remain intact.","inputs":["src-server/services/projects/task-room-shared-host.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced live account, Device, membership, Task and share checks through result verification and the locked latest-turn comparison. A decision does not call a provider or widen the room audience.","inputs":["src-server/services/projects/task-room-shared-service.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced live account, Device, membership, Task and share checks through result verification and the locked latest-turn comparison. A decision does not call a provider or widen the room audience.","inputs":["src-server/services/projects/task-room-shared-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the guest panel’s account-scoped decision query and accepted-answer shortcut. It only renders a decision with the current publication and reads Markdown through the existing SDK verifier.","inputs":["src-ui/src/views/account/GuestTaskAgent.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the opt-in helper sequence for the two isolated accounts, no operator client during refinement, old answer refusal, explicit keyboard acceptance, duplicate receipt, return and demotion. This is scripted evidence only.","inputs":["tests/helpers/guest-agent-handoff.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the setup timer at pairing and the opt-in handoff call. The default test still makes no model calls.","inputs":["tests/project-guest-shared-task-live.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared migration 023 and the SQLite transaction with the shared Task service. The separate acceptance table adds no database, worker or model execution. Personal review and existing table semantics stay unchanged.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked that the public SDK test covers a valid acknowledgement, unavailable host, wrong Task, changed turn or digest, wrong approver, surplus fields and stale authority. Server-side permission checks are exercised separately through HTTP.","inputs":["packages/sdk/src/__tests__/task-room-work.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the 141-topic bundle from the corrected Review storage guide. Only the table description changes. Topic inventory, retrieval behavior, limits and public access stay the same.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

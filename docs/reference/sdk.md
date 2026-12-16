@@ -1281,6 +1281,12 @@ redirects and a separate request scope. Other callers must supply a matching
 3. Use `fetchSharedTaskRoomResults` to discover published references and
    `fetchSharedTaskRoomResult` to verify the exact answer, including the
    sequence, proposal digest and SHA-256 digest of the Markdown bytes.
+4. Call `fetchSharedAnswerDecisions` with the same Task and share. A null
+   result means this host or grant does not offer decisions. When
+   `canApprove` is true and the reviewer explicitly accepts, pass the API
+   base, reviewed reference, current principal ID and shared request options
+   to `acceptSharedAnswer`. On an uncertain response read decisions again.
+   Open the exact accepted reference with `fetchSharedTaskRoomResult`.
 
 After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
 Task identity, current actor ID and publication options. Preserve the exact

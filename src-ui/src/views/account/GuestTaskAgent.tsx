@@ -9,6 +9,7 @@ import {
   TASK_ROOM_SHARED_WORK_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
 import {
+  fetchSharedAnswerDecisions,
   fetchSharedTaskRoomCapabilities,
   fetchSharedTaskRoomRequests,
   fetchSharedTaskRoomResult,
@@ -39,6 +40,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { AnswerHistory, PublishedAnswer } from './GuestAgentAnswers';
+import { GuestAnswerDecision } from './GuestAnswerDecision';
 import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
 import { GuestPendingRequests } from './GuestPendingRequests';
 import type { ReviewRequest } from './GuestReviewSelection';
@@ -397,6 +399,17 @@ function AgentPanel({
   const originIndex = origin
     ? answers.findIndex((item) => item.key === origin.key)
     : -1;
+  const decisions = useQuery({
+    ...localQuery,
+    queryKey: ['guest-answer-decisions', id],
+    enabled: open && answers.length > 0,
+    refetchInterval: refreshMs,
+    queryFn: ({ signal }) =>
+      read(signal, (options) =>
+        fetchSharedAnswerDecisions(apiBase, task, options),
+      ),
+  });
+  const review = decisions.isSuccess ? decisions.data : undefined;
   const selected = source?.reference;
   const threadClosed =
     !!selected && closedThreads.includes(selected.conversationId);
@@ -709,84 +722,132 @@ function AgentPanel({
             )}
           </div>
         )}
-        {selected &&
-          (answer.isSuccess ? (
-            <GuestAnswerReview
-              key={`review-${selection}`}
-              shared={shared}
-              restoreThread={
-                location?.threadId
-                  ? { threadId: location.threadId, history }
-                  : undefined
-              }
-              apiBase={apiBase}
-              principalId={principalId}
-              task={task}
-              reference={selected}
-              open={open}
-              read={read}
-              root={root}
-              text={answer.data}
-              editor={editor}
-              readOnly={!offer}
-              agent={
-                originalModel && brief
-                  ? {
-                      ...originalModel,
-                      brief,
-                      locked,
-                      threadClosed,
-                      send,
-                      recovery:
-                        returnedFeedback &&
-                        returnedFeedback.answer === selection
-                          ? {
-                              request: returnedFeedback.request,
-                              clear: () => setReturnedFeedback(undefined),
-                            }
-                          : undefined,
-                    }
-                  : undefined
-              }
-              locate={({ reference, agentId, requesterId }) => {
-                const key = keyOf(reference);
-                const index = answers.findIndex(
-                  (item) =>
-                    item.agentId === agentId &&
-                    item.requesterId === requesterId &&
-                    item.key === key,
-                );
-                return index < 0
-                  ? undefined
-                  : {
-                      number: index + 1,
-                      open: (threadId) =>
-                        selectAnswer({
-                          key,
-                          from: { key: source.key, threadId },
-                        }),
-                    };
-              }}
+        {decisions.isError && answers.length > 0 && (
+          <Button onClick={() => void decisions.refetch()}>
+            Retry decisions
+          </Button>
+        )}
+        {review?.accepted.map((decision) => {
+          const key = keyOf(decision.reference);
+          const number = answerNumber(decision.reference);
+          if (!number || key === selection) return null;
+          return (
+            <Button
+              key={key}
+              variant="ghost"
+              disabled={editor.busy}
+              onClick={() => selectAnswer({ key })}
             >
-              {offer && threadClosed ? (
-                <p role="status">This answer can no longer be refined.</p>
-              ) : originalModel ? (
-                <Button
-                  variant="ghost"
-                  tone="link"
-                  disabled={locked || (!!refine && !refining)}
-                  onClick={() => {
-                    if (!refining) setModel(originalModel.key);
-                    setRefine(refining ? undefined : selection);
-                    field.current?.focus();
+              Open accepted answer {number}
+            </Button>
+          );
+        })}
+        {selected &&
+          source &&
+          (answer.isSuccess ? (
+            <>
+              {review && (
+                <GuestAnswerDecision
+                  key={`decision-${selection}`}
+                  apiBase={apiBase}
+                  principalId={principalId}
+                  source={source}
+                  review={offer ? review : { ...review, canApprove: false }}
+                  read={read}
+                  latest={
+                    !answers.some(
+                      ({ reference }) =>
+                        reference.conversationId === selected.conversationId &&
+                        reference.sequence > selected.sequence,
+                    )
+                  }
+                  refresh={async () => {
+                    await Promise.all([
+                      publications.refetch(),
+                      decisions.refetch(),
+                    ]);
                   }}
-                >
-                  {refining ? 'Detach answer' : 'Refine'}
-                </Button>
-              ) : offer ? (
-                <p role="status">The original agent or model is unavailable.</p>
-              ) : null}
-            </GuestAnswerReview>
+                />
+              )}
+              <GuestAnswerReview
+                key={`review-${selection}`}
+                shared={shared}
+                restoreThread={
+                  location?.threadId
+                    ? { threadId: location.threadId, history }
+                    : undefined
+                }
+                apiBase={apiBase}
+                principalId={principalId}
+                task={task}
+                reference={selected}
+                open={open}
+                read={read}
+                root={root}
+                text={answer.data}
+                editor={editor}
+                readOnly={!offer}
+                agent={
+                  originalModel && brief
+                    ? {
+                        ...originalModel,
+                        brief,
+                        locked,
+                        threadClosed,
+                        send,
+                        recovery:
+                          returnedFeedback &&
+                          returnedFeedback.answer === selection
+                            ? {
+                                request: returnedFeedback.request,
+                                clear: () => setReturnedFeedback(undefined),
+                              }
+                            : undefined,
+                      }
+                    : undefined
+                }
+                locate={({ reference, agentId, requesterId }) => {
+                  const key = keyOf(reference);
+                  const index = answers.findIndex(
+                    (item) =>
+                      item.agentId === agentId &&
+                      item.requesterId === requesterId &&
+                      item.key === key,
+                  );
+                  return index < 0
+                    ? undefined
+                    : {
+                        number: index + 1,
+                        open: (threadId) =>
+                          selectAnswer({
+                            key,
+                            from: { key: source.key, threadId },
+                          }),
+                      };
+                }}
+              >
+                {offer && threadClosed ? (
+                  <p role="status">This answer can no longer be refined.</p>
+                ) : originalModel ? (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    disabled={locked || (!!refine && !refining)}
+                    onClick={() => {
+                      if (!refining) setModel(originalModel.key);
+                      setRefine(refining ? undefined : selection);
+                      field.current?.focus();
+                    }}
+                  >
+                    {refining ? 'Detach answer' : 'Refine'}
+                  </Button>
+                ) : offer ? (
+                  <p role="status">
+                    The original agent or model is unavailable.
+                  </p>
+                ) : null}
+              </GuestAnswerReview>
+            </>
           ) : answer.isError ? (
             <Button onClick={() => void answer.refetch()}>Retry answer</Button>
           ) : (

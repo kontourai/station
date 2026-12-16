@@ -134,6 +134,8 @@ export function isTaskRoomHttpLeaf(method: string, path: string): boolean {
 // session. Do not include these paths in the Device-only observation exception.
 function sharedTaskAgentLeaf(method: string, path: string): boolean {
   if (method === 'GET' || method === 'POST') {
+    if (/^\/api\/tasks\/[^/]+\/room\/agent-decisions\/shared$/.test(path))
+      return true;
     if (
       /^\/api\/tasks\/[^/]+\/room\/agent-results\/[^/]+\/[^/]+\/review$/.test(
         path,

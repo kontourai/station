@@ -7,11 +7,13 @@ import {
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { test } from './fixture-audit';
 import { exerciseAnswerReview } from './guest-answer-review';
 
 // Opt-in only. This journey makes two real requests with synthetic input.
 // The ordinary guest suite must never use an operator's installed model.
 export async function exerciseGuestAgentHandoff(input: {
+  startedAt: number;
   api: string;
   slug: string;
   taskId: string;
@@ -77,7 +79,7 @@ export async function exerciseGuestAgentHandoff(input: {
     }, path);
   const role = async (
     page: Page,
-    role: 'viewer' | 'commenter' | 'contributor',
+    role: 'viewer' | 'commenter' | 'contributor' | 'admin',
   ) => {
     const principalId = (await read(page, '/api/account-auth/session')).body
       .data.principal.id;
@@ -114,9 +116,6 @@ export async function exerciseGuestAgentHandoff(input: {
   });
   expect(provider.id).toBeTruthy();
   await choice(true);
-  await configure('/api/feature-previews/task-review', 'PUT', {
-    enabled: true,
-  });
   await viewer.evaluate(() => {
     localStorage.setItem(
       'station-device-settings-v1',
@@ -187,7 +186,20 @@ export async function exerciseGuestAgentHandoff(input: {
     expect((await read(page, publications)).status).toBe(404);
   }
   const first = await role(guest, 'contributor');
-  const second = await role(viewer, 'contributor');
+  const second = await role(viewer, 'admin');
+  const decisions = `${room}/agent-decisions/shared${publication}`;
+  expect((await read(viewer, decisions)).status).toBe(404);
+  await configure('/api/feature-previews/task-review', 'PUT', {
+    enabled: true,
+  });
+  expect(await read(viewer, decisions)).toMatchObject({
+    status: 200,
+    body: { data: { canApprove: true, accepted: [] } },
+  });
+  expect(await read(guest, decisions)).toMatchObject({
+    status: 200,
+    body: { data: { canApprove: false, accepted: [] } },
+  });
   expect(first).not.toEqual(second);
   const reviewedDefinitions = new Map<Page, string>();
   const ask = (page: Page) =>
@@ -320,6 +332,7 @@ export async function exerciseGuestAgentHandoff(input: {
     );
     return { reference: selected.reference, text: await answer.textContent() };
   };
+  const setupComplete = Date.now();
   await send(guest, 'Write the rollout window in one sentence.');
   const original = await inspect(viewer, 1);
   expect(await inspect(guest, 1)).toEqual(original);
@@ -371,16 +384,21 @@ export async function exerciseGuestAgentHandoff(input: {
   }
   const preview = viewer.getByRole('dialog', { name: 'Review request' });
   expect((await read(guest, publications)).body.data).toHaveLength(1);
+  await expect(
+    guest.getByRole('button', { name: 'Accept this answer' }),
+  ).toHaveCount(0);
+  const guestLink = guest.url();
+  const operatorLink = operator.url();
+  await Promise.all([guest.goto('about:blank'), operator.goto('about:blank')]);
+  const away = Date.now();
   await send(
     viewer,
     'Apply the selected feedback exactly. Keep the same day and time.',
     true,
   );
+  const requested = Date.now();
   await expect(preview).toHaveCount(0);
-  for (const [page, author] of [
-    [viewer, 'you'],
-    [guest, 'teammate'],
-  ] as const) {
+  const followRevision = async (page: Page, author: 'you' | 'teammate') => {
     const thread = page.getByRole('article', { name: 'Thread 1 · open' });
     const link = thread.getByRole('button', { name: 'View answer 2' });
     await expect(link).toBeVisible({ timeout: 315000 });
@@ -405,16 +423,108 @@ export async function exerciseGuestAgentHandoff(input: {
     await expect(link).toBeVisible();
     await expect(back).toHaveCount(0);
     await link.click();
-  }
-  const revision = await inspect(guest, 2);
+  };
+  await followRevision(viewer, 'you');
+  const revision = await inspect(viewer, 2);
   expect(revision.text).toMatch(/^\s*Support confirmed/i);
   expect(revision.text).not.toMatch(/Pineapple/i);
   expect(revision.reference.turnId).not.toBe(original.reference.turnId);
   expect(revision.reference.originSessionId).toBe(
     original.reference.originSessionId,
   );
-  expect(await inspect(viewer, 2)).toEqual(revision);
   await checkOriginal();
+  await viewer.getByRole('button', { name: 'Answer 2 · You' }).click();
+  const accept = viewer.getByRole('button', { name: 'Accept this answer' });
+  await expect(accept).toBeVisible();
+  const decide = (reference: typeof revision.reference) =>
+    viewer.evaluate(
+      async ({ path, expectedActorId, reference }) => {
+        const response = await fetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expectedActorId, reference }),
+        });
+        return { status: response.status, body: await response.json() };
+      },
+      { path: decisions, expectedActorId: second, reference },
+    );
+  expect((await decide(original.reference)).status).toBe(404);
+  for (const theme of ['light', 'dark'] as const) {
+    await viewer.evaluate(
+      (theme) =>
+        localStorage.setItem(
+          'station-device-settings-v1',
+          JSON.stringify({ version: 2, values: { theme } }),
+        ),
+      theme,
+    );
+    await viewer.reload();
+    await expect(viewer.locator('html')).toHaveAttribute('data-theme', theme);
+    await ask(viewer).click({ timeout: 20000 });
+    expect(await inspect(viewer, 2)).toEqual(revision);
+    await viewer.getByText('Answer details', { exact: true }).click();
+    const details = viewer
+      .locator('dl')
+      .filter({ hasText: 'Independent checks' });
+    await expect(
+      details.getByText('None attached', { exact: true }),
+    ).toBeVisible();
+    for (const width of [390, 1440]) {
+      await viewer.setViewportSize({
+        width,
+        height: width === 390 ? 844 : 900,
+      });
+      await accept.scrollIntoViewIfNeeded();
+      await expect(accept).toBeInViewport();
+      expect((await accept.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect(
+        await viewer.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      await capture(`accept-answer-${theme}-${width}.png`, viewer, {
+        fullPage: false,
+      });
+    }
+  }
+  await accept.press('Enter');
+  await expect(
+    viewer.getByText('Accepted by you', { exact: true }),
+  ).toBeVisible();
+  const decided = Date.now();
+  const saved = await read(viewer, decisions);
+  expect(saved.status).toBe(200);
+  const receipts = saved.body.data.accepted;
+  expect(receipts).toEqual([
+    {
+      reference: revision.reference,
+      approverId: second,
+      acceptedAt: expect.any(String),
+    },
+  ]);
+  expect(await decide(revision.reference)).toMatchObject({
+    status: 200,
+    body: { data: receipts[0] },
+  });
+  expect((await read(viewer, decisions)).body.data.accepted).toEqual(receipts);
+  await guest.goto(guestLink);
+  await ask(guest).click({ timeout: 20000 });
+  await guest.getByRole('button', { name: 'Open accepted answer 2' }).click();
+  await expect(
+    guest.getByText('Accepted by a teammate', { exact: true }),
+  ).toBeVisible();
+  if (!revision.text) throw new Error('Missing reviewed answer');
+  await expect(
+    guest.getByRole('region', { name: 'Published answer' }),
+  ).toHaveText(revision.text);
+  expect((await read(guest, decisions)).body.data.accepted).toEqual(receipts);
+  await capture('accepted-answer-return.png', guest);
+  await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
+  await guest.getByRole('button', { name: 'Comments · 1' }).click();
+  await followRevision(guest, 'teammate');
+  expect(await inspect(guest, 2)).toEqual(revision);
+  await operator.goto(operatorLink);
+  await operator
+    .getByRole('tab', { name: 'Conversation', exact: true })
+    .click();
   // The other account must land on the quoted thread, even after a newer
   // answer arrives. Follow the same URL again after losing execute access.
   await guest.bringToFront();
@@ -456,7 +566,20 @@ export async function exerciseGuestAgentHandoff(input: {
   ).toContainText(/Friday/i);
   await expect(linked).toBeFocused();
   await capture('discussion-link.png', viewer);
+  const otherVersion = viewer.getByText('Another version was accepted', {
+    exact: true,
+  });
+  await expect(otherVersion).toBeVisible();
+  await expect(
+    viewer.getByRole('article', { name: 'Thread 1 · open' }),
+  ).toContainText('Begin with the exact words Support confirmed.');
   await role(viewer, 'viewer');
+  await expect(otherVersion).toHaveCount(0, { timeout: 15000 });
+  expect((await decide(revision.reference)).status).toBe(404);
+  expect((await read(viewer, decisions)).status).toBe(404);
+  await expect(
+    viewer.getByText('Accepted by you', { exact: true }),
+  ).toHaveCount(0, { timeout: 15000 });
   expect((await read(viewer, publications)).status).toBe(404);
   expect((await read(guest, publications)).status).toBe(200);
   await expect(ask(viewer)).toHaveCount(0, { timeout: 15000 });
@@ -599,6 +722,16 @@ export async function exerciseGuestAgentHandoff(input: {
     enabled: false,
   });
   await choice(false);
+  const metrics = {
+    setupMs: setupComplete - input.startedAt,
+    firstRevisionRequestMs: requested - away,
+    acceptanceMs: decided - away,
+    decisions: receipts.length,
+  };
+  await test.info().attach('handoff-metrics', {
+    body: JSON.stringify(metrics),
+    contentType: 'application/json',
+  });
   const brief = 'The rollout is now scheduled for Friday at 11 am.';
   const documentPath = `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(taskId)}/document`;
   for (const page of [guest, viewer]) {
@@ -637,4 +770,5 @@ export async function exerciseGuestAgentHandoff(input: {
     ).toHaveCount(0);
   }
   expect(throttled).toEqual([]);
+  return metrics;
 }

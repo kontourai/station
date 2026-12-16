@@ -48,7 +48,8 @@ separately requires a direct local sign-in, permission to participate on that
 browser and current execute access on the published Task. With **Task review**
 enabled too, eligible Contributors can [review an answer and send selected
 comments](agent-configuration.md#comment-on-a-shared-answer) to its original
-Agent. Posting a note alone keeps it in the discussion. A membership
+Agent. Posting a note alone keeps it in the discussion. Accepting an answer
+also requires Project approve permission. A membership
 change invalidates the captured room admission and wakes the stream to recheck;
 the idle recheck remains as a fallback. See the
 [Task room API](../reference/api.md#account-bound-task-room-access) for the
