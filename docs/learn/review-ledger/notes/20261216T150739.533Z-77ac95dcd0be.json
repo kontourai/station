@@ -1,0 +1,7 @@
+{
+  "revision": "f0b03ba1933859d9bd0994ae366da4951fe5fe3f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed both Inbox layouts, selection by request instance, project grouping, mention activation and phone navigation. Focused tests cover keyboard opening, missing links, Undo and preview restoration. Phone layout awaits hosted browser verification.","inputs":["docs/user/getting-started.md","src-ui/src/pages/NotificationInbox.tsx","src-ui/src/pages/notificationRows.ts"]}
+  ]
+}
