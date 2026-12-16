@@ -4297,6 +4297,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'DELETE', path: '/api/orchestration/coordinator' },
     { method: 'GET', path: '/api/orchestration/standing-agents' },
     { method: 'POST', path: '/api/orchestration/standing-agents' },
+    // Orbit only reads the person's own local routines. Receipts also
+    // require access to the home chat and a matching run in that chat.
+    { method: 'GET', path: '/api/orchestration/standing-agents/agenda' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/standing-agents/:id/routines/:name/receipts/:logId',
+    },
     { method: 'GET', path: '/api/orchestration/standing-agents/:id' },
     { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
     { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },

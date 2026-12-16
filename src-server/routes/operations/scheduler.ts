@@ -334,7 +334,7 @@ export function createSchedulerRoutes(
         {
           success: false,
           code: 'standing_agent_routine',
-          error: 'Manage this routine in Standing Agents.',
+          error: 'Manage this routine in Orbit.',
         },
         403,
       );

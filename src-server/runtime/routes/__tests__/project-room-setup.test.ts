@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, symlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { describe, expect, test } from 'vitest';
@@ -190,7 +190,11 @@ async function fixture() {
       follow: () => manager.follow(scope),
       installed: () => existsSync(mirrorSetupPath(host.home)),
       unsafeParent: () =>
-        mkdirSync(dirname(mirrorSetupPath(host.home)), { mode: 0o500 }),
+        symlinkSync(
+          host.home,
+          dirname(mirrorSetupPath(host.home)),
+          process.platform === 'win32' ? 'junction' : 'dir',
+        ),
     };
   }
   const source = await start(a),
@@ -260,313 +264,306 @@ async function enrolled() {
   return f;
 }
 
-describe.skipIf(process.platform === 'win32')(
-  'operator room standby setup',
-  () => {
-    test('only a current desktop local grant can approve from the app', async () => {
-      const f = await fixture();
-      expect((await f.target.request(f.allow, f.target.mint())).status).toBe(
-        404,
-      );
-      expect(
-        (await f.target.request(f.allow, f.target.mint('ui-bootstrap'))).status,
-      ).toBe(404);
-      const grant = f.target.mint('local-grant');
-      expect((await f.target.request(f.allow, grant)).status).toBe(200);
-      expect(await f.target.view()).toMatchObject({ phase: 'allowing' });
+describe('operator room standby setup', () => {
+  test('only a current desktop local grant can approve from the app', async () => {
+    const f = await fixture();
+    expect((await f.target.request(f.allow, f.target.mint())).status).toBe(404);
+    expect(
+      (await f.target.request(f.allow, f.target.mint('ui-bootstrap'))).status,
+    ).toBe(404);
+    const grant = f.target.mint('local-grant');
+    expect((await f.target.request(f.allow, grant)).status).toBe(200);
+    expect(await f.target.view()).toMatchObject({ phase: 'allowing' });
+  });
+  test('revoking the desktop during a destination check blocks installation', async () => {
+    const f = await fixture();
+    await f.save();
+    await f.target.view(f.allow);
+    const review = await f.source.view(f.check);
+    const desktop = f.source.mint('local-grant');
+    const paused = f.hold('check');
+    const start = f.source.request(
+      { kind: 'start', ticket: review.ticket },
+      desktop,
+    );
+    try {
+      await paused.entered;
+      f.source.revoke(desktop);
+    } finally {
+      paused.release();
+    }
+    expect((await start).status).toBe(409);
+    expect(f.installs()).toBe(0);
+    expect(f.source.installed()).toBe(false);
+    expect(f.target.installed()).toBe(false);
+  });
+  test('requires a current operator on each side, an empty standby and an explicit paired peer', async () => {
+    const f = await fixture();
+    expect(await f.source.view()).toEqual({
+      phase: 'choose',
+      devices: [],
+      peers: [],
     });
-    test('revoking the desktop during a destination check blocks installation', async () => {
-      const f = await fixture();
-      await f.save();
-      await f.target.view(f.allow);
-      const review = await f.source.view(f.check);
-      const desktop = f.source.mint('local-grant');
+    expect((await f.source.request(f.check)).status).toBe(409);
+    f.toggle();
+    expect((await f.target.request()).status).toBe(404);
+    f.toggle();
+    expect((await f.target.request(f.allow, f.grant.credential)).status).toBe(
+      403,
+    );
+    expect(await f.target.view()).toMatchObject({
+      phase: 'choose',
+      devices: [{ name: 'Laptop', id: f.allow.deviceId }],
+    });
+    await f.target.open();
+    expect((await f.target.request(f.allow)).status).toBe(409);
+    expect(f.target.installed()).toBe(false);
+  });
+  test('cancelling, replacing and expiring an approval invalidates the source review without enrolling', async () => {
+    const f = await fixture();
+    await f.save();
+    expect((await f.source.request(f.check)).status).toBe(409);
+    expect(await f.target.view(f.allow)).toMatchObject({
+      phase: 'allowing',
+      name: 'Laptop',
+    });
+    await expect(f.target.open()).rejects.toMatchObject({
+      code: 'writer_unavailable',
+    });
+    const review = await f.source.view(f.check);
+    expect(review).toMatchObject({ phase: 'review', name: 'Studio' });
+    expect(await f.target.view({ kind: 'cancel' })).toMatchObject({
+      phase: 'choose',
+    });
+    await f.target.view(f.allow);
+    expect(
+      (await f.source.request({ kind: 'start', ticket: review.ticket })).status,
+    ).toBe(409);
+    const next = await f.source.view(f.check);
+    f.advance(300001);
+    expect(
+      (await f.source.request({ kind: 'start', ticket: next.ticket })).status,
+    ).toBe(409);
+    expect(await f.target.view()).toMatchObject({ phase: 'choose' });
+    await f.target.view(f.allow);
+    f.toggle();
+    f.toggle();
+    expect(await f.target.view()).toMatchObject({ phase: 'choose' });
+    expect(f.source.installed()).toBe(false);
+    expect(f.target.installed()).toBe(false);
+    await f.target.open();
+  });
+  test('points to unfinished work without starting a copy', async () => {
+    const f = await fixture();
+    await f.save();
+    f.source.reserve();
+    await f.target.view(f.allow);
+    const result = await f.source.request(f.check);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({
+      success: false,
+      code: 'room_standby_conflict',
+    });
+    expect(f.source.installed()).toBe(false);
+    expect(f.target.installed()).toBe(false);
+  });
+  test('an unsafe sibling closes setup without preventing ordinary room access', async () => {
+    const f = await fixture();
+    f.source.unsafeParent();
+    f.source.restart();
+    expect((await f.source.request()).status).toBe(503);
+    expect((await f.source.open()).roomId).toBe(f.source.lookup()?.roomId);
+  });
+  test('review inherits the remaining approval and cannot change destinations after checking', async () => {
+    const f = await fixture();
+    await f.save();
+    const approval = await f.target.view(f.allow);
+    f.advance(270_000);
+    const review = await f.source.view(f.check);
+    expect(review.expiresAt).toBe(approval.expiresAt);
+    await f.save('Renamed');
+    expect(
+      (await f.source.request({ kind: 'start', ticket: review.ticket })).status,
+    ).toBe(409);
+    expect(f.source.installed()).toBe(false);
+    expect(f.installs()).toBe(0);
+  });
+  test('checking and starting a copy never block a local message', async () => {
+    const f = await fixture();
+    await f.save();
+    await f.target.view(f.allow);
+    async function whileChecking(action: unknown, message: string) {
       const paused = f.hold('check');
-      const start = f.source.request(
-        { kind: 'start', ticket: review.ticket },
-        desktop,
-      );
+      const result = f.source.view(action);
       try {
         await paused.entered;
-        f.source.revoke(desktop);
+        await f.source.post(message);
       } finally {
         paused.release();
       }
-      expect((await start).status).toBe(409);
-      expect(f.installs()).toBe(0);
-      expect(f.source.installed()).toBe(false);
-      expect(f.target.installed()).toBe(false);
+      return result;
+    }
+    const review = await whileChecking(f.check, 'during check');
+    await whileChecking(
+      { kind: 'start', ticket: review.ticket },
+      'during setup',
+    );
+    await f.source.tick();
+    const { moveTicket } = await f.source.view();
+    await f.source.view({ kind: 'move', ticket: moveTicket });
+    expect(f.target.messages()).toEqual(['during check', 'during setup']);
+  });
+  test('a sleeping or stalled destination never holds the Project lock or a local send', async () => {
+    const f = await enrolled();
+    f.asleep(true);
+    const before = f.calls();
+    await f.source.post('first');
+    expect(f.calls()).toBe(before);
+    expect(await f.source.view()).toMatchObject({
+      phase: 'behind',
+      version: 1,
     });
-    test('requires a current operator on each side, an empty standby and an explicit paired peer', async () => {
-      const f = await fixture();
-      expect(await f.source.view()).toEqual({
-        phase: 'choose',
-        devices: [],
-        peers: [],
-      });
-      expect((await f.source.request(f.check)).status).toBe(409);
-      f.toggle();
-      expect((await f.target.request()).status).toBe(404);
-      f.toggle();
-      expect((await f.target.request(f.allow, f.grant.credential)).status).toBe(
-        403,
-      );
-      expect(await f.target.view()).toMatchObject({
-        phase: 'choose',
-        devices: [{ name: 'Laptop', id: f.allow.deviceId }],
-      });
-      await f.target.open();
-      expect((await f.target.request(f.allow)).status).toBe(409);
-      expect(f.target.installed()).toBe(false);
+    await expect(f.source.tick()).rejects.toBeDefined();
+    expect(await f.source.view()).toMatchObject({
+      phase: 'interrupted',
+      version: 1,
     });
-    test('cancelling, replacing and expiring an approval invalidates the source review without enrolling', async () => {
-      const f = await fixture();
-      await f.save();
-      expect((await f.source.request(f.check)).status).toBe(409);
-      expect(await f.target.view(f.allow)).toMatchObject({
-        phase: 'allowing',
-        name: 'Laptop',
-      });
-      await expect(f.target.open()).rejects.toMatchObject({
-        code: 'writer_unavailable',
-      });
-      const review = await f.source.view(f.check);
-      expect(review).toMatchObject({ phase: 'review', name: 'Studio' });
-      expect(await f.target.view({ kind: 'cancel' })).toMatchObject({
-        phase: 'choose',
-      });
-      await f.target.view(f.allow);
-      expect(
-        (await f.source.request({ kind: 'start', ticket: review.ticket }))
-          .status,
-      ).toBe(409);
-      const next = await f.source.view(f.check);
-      f.advance(300001);
-      expect(
-        (await f.source.request({ kind: 'start', ticket: next.ticket })).status,
-      ).toBe(409);
-      expect(await f.target.view()).toMatchObject({ phase: 'choose' });
-      await f.target.view(f.allow);
-      f.toggle();
-      f.toggle();
-      expect(await f.target.view()).toMatchObject({ phase: 'choose' });
-      expect(f.source.installed()).toBe(false);
-      expect(f.target.installed()).toBe(false);
-      await f.target.open();
-    });
-    test('points to unfinished work without starting a copy', async () => {
-      const f = await fixture();
-      await f.save();
-      f.source.reserve();
-      await f.target.view(f.allow);
-      const result = await f.source.request(f.check);
-      expect(result.status).toBe(409);
-      expect(await result.json()).toMatchObject({
-        success: false,
-        code: 'room_standby_conflict',
-      });
-      expect(f.source.installed()).toBe(false);
-      expect(f.target.installed()).toBe(false);
-    });
-    test('an unsafe sibling closes setup without preventing ordinary room access', async () => {
-      const f = await fixture();
-      f.source.unsafeParent();
-      f.source.restart();
-      expect((await f.source.request()).status).toBe(503);
-      expect((await f.source.open()).roomId).toBe(f.source.lookup()?.roomId);
-    });
-    test('review inherits the remaining approval and cannot change destinations after checking', async () => {
-      const f = await fixture();
-      await f.save();
-      const approval = await f.target.view(f.allow);
-      f.advance(270_000);
-      const review = await f.source.view(f.check);
-      expect(review.expiresAt).toBe(approval.expiresAt);
-      await f.save('Renamed');
-      expect(
-        (await f.source.request({ kind: 'start', ticket: review.ticket }))
-          .status,
-      ).toBe(409);
-      expect(f.source.installed()).toBe(false);
-      expect(f.installs()).toBe(0);
-    });
-    test('checking and starting a copy never block a local message', async () => {
-      const f = await fixture();
-      await f.save();
-      await f.target.view(f.allow);
-      async function whileChecking(action: unknown, message: string) {
-        const paused = f.hold('check');
-        const result = f.source.view(action);
-        try {
-          await paused.entered;
-          await f.source.post(message);
-        } finally {
-          paused.release();
-        }
-        return result;
-      }
-      const review = await whileChecking(f.check, 'during check');
-      await whileChecking(
-        { kind: 'start', ticket: review.ticket },
-        'during setup',
-      );
-      await f.source.tick();
-      const { moveTicket } = await f.source.view();
-      await f.source.view({ kind: 'move', ticket: moveTicket });
-      expect(f.target.messages()).toEqual(['during check', 'during setup']);
-    });
-    test('a sleeping or stalled destination never holds the Project lock or a local send', async () => {
-      const f = await enrolled();
-      f.asleep(true);
+    await f.source.post('offline');
+    f.asleep(false);
+    const hold = f.hold();
+    const copying = f.source.tick();
+    try {
+      await hold.entered;
       const before = f.calls();
-      await f.source.post('first');
+      await f.source.post('during copy');
       expect(f.calls()).toBe(before);
-      expect(await f.source.view()).toMatchObject({
-        phase: 'behind',
-        version: 1,
-      });
-      await expect(f.source.tick()).rejects.toBeDefined();
-      expect(await f.source.view()).toMatchObject({
-        phase: 'interrupted',
-        version: 1,
-      });
-      await f.source.post('offline');
-      f.asleep(false);
-      const hold = f.hold();
-      const copying = f.source.tick();
-      try {
-        await hold.entered;
-        const before = f.calls();
-        await f.source.post('during copy');
-        expect(f.calls()).toBe(before);
-      } finally {
-        hold.release();
-        await copying;
-      }
-      await f.source.tick();
-      const ready = await f.source.view();
-      expect(ready.phase).toBe('ready');
-      expect(ready.version).toBeGreaterThan(1);
-      f.advance(86400000);
-      await f.target.tick();
-      expect(f.target.lookup()).toBeNull();
-      await f.source.post('latest');
-      const { moveTicket } = await f.source.view();
-      expect(
-        await f.source.view({ kind: 'move', ticket: moveTicket }),
-      ).toMatchObject({ phase: 'moved' });
-      expect(f.target.messages()).toEqual([
-        'first',
-        'offline',
-        'during copy',
-        'latest',
-      ]);
-      await expect(f.source.post('old home')).rejects.toMatchObject({
-        code: 'writer_unavailable',
-      });
-      await f.target.post('new home');
+    } finally {
+      hold.release();
+      await copying;
+    }
+    await f.source.tick();
+    const ready = await f.source.view();
+    expect(ready.phase).toBe('ready');
+    expect(ready.version).toBeGreaterThan(1);
+    f.advance(86400000);
+    await f.target.tick();
+    expect(f.target.lookup()).toBeNull();
+    await f.source.post('latest');
+    const { moveTicket } = await f.source.view();
+    expect(
+      await f.source.view({ kind: 'move', ticket: moveTicket }),
+    ).toMatchObject({ phase: 'moved' });
+    expect(f.target.messages()).toEqual([
+      'first',
+      'offline',
+      'during copy',
+      'latest',
+    ]);
+    await expect(f.source.post('old home')).rejects.toMatchObject({
+      code: 'writer_unavailable',
     });
-    test('a new message during final confirmation wins over moving an outdated copy', async () => {
-      const f = await enrolled();
-      const { moveTicket } = await f.source.view();
-      const pause = f.hold();
-      const moving = f.source.request({ kind: 'move', ticket: moveTicket });
-      try {
-        await pause.entered;
-        await f.source.post('arrived during confirmation');
-      } finally {
-        pause.release();
-      }
-      expect((await moving).status).toBe(409);
-      expect(f.target.lookup()).toBeNull();
-      await f.source.post('still local');
-      expect(f.source.messages()).toEqual([
-        'arrived during confirmation',
-        'still local',
-      ]);
+    await f.target.post('new home');
+  });
+  test('a new message during final confirmation wins over moving an outdated copy', async () => {
+    const f = await enrolled();
+    const { moveTicket } = await f.source.view();
+    const pause = f.hold();
+    const moving = f.source.request({ kind: 'move', ticket: moveTicket });
+    try {
+      await pause.entered;
+      await f.source.post('arrived during confirmation');
+    } finally {
+      pause.release();
+    }
+    expect((await moving).status).toBe(409);
+    expect(f.target.lookup()).toBeNull();
+    await f.source.post('still local');
+    expect(f.source.messages()).toEqual([
+      'arrived during confirmation',
+      'still local',
+    ]);
+  });
+  test('never seals on a stale move request or while the receiver is unreachable', async () => {
+    const f = await enrolled();
+    const { moveTicket } = await f.source.view();
+    f.advance(300001);
+    expect(
+      (await f.source.request({ kind: 'move', ticket: moveTicket })).status,
+    ).toBe(409);
+    const next = await f.source.view();
+    f.asleep(true);
+    expect(
+      (await f.source.request({ kind: 'move', ticket: next.moveTicket }))
+        .status,
+    ).toBe(409);
+    await f.source.post('kept here');
+    expect(f.source.messages()).toEqual(['kept here']);
+    expect(f.target.lookup()).toBeNull();
+  });
+  test('reconciles a lost activation acknowledgement after restart without replacing new messages', async () => {
+    const f = await enrolled();
+    const { moveTicket } = await f.source.view();
+    f.loseActivation();
+    expect(
+      (await f.source.request({ kind: 'move', ticket: moveTicket })).status,
+    ).toBe(409);
+    await f.target.post('kept there');
+    await expect(f.source.post('stale')).rejects.toBeDefined();
+    f.source.restart();
+    f.target.restart();
+    await f.source.tick();
+    expect(await f.source.view()).toMatchObject({ phase: 'moved' });
+    expect(f.target.messages()).toEqual(['kept there']);
+  });
+  test('uses one key exchange across a lost reply and restart, then transfers sole write access', async () => {
+    const f = await fixture();
+    await f.save();
+    expect(await f.source.view()).toMatchObject({
+      peers: [{ id: f.check.peerId, name: 'Studio' }],
     });
-    test('never seals on a stale move request or while the receiver is unreachable', async () => {
-      const f = await enrolled();
-      const { moveTicket } = await f.source.view();
-      f.advance(300001);
-      expect(
-        (await f.source.request({ kind: 'move', ticket: moveTicket })).status,
-      ).toBe(409);
-      const next = await f.source.view();
-      f.asleep(true);
-      expect(
-        (await f.source.request({ kind: 'move', ticket: next.moveTicket }))
-          .status,
-      ).toBe(409);
-      await f.source.post('kept here');
-      expect(f.source.messages()).toEqual(['kept here']);
-      expect(f.target.lookup()).toBeNull();
+    await f.target.view(f.allow);
+    const { ticket } = await f.source.view(f.check);
+    expect(f.source.installed()).toBe(false);
+    expect(await f.source.view({ kind: 'start', ticket })).toMatchObject({
+      phase: 'waiting',
+      role: 'source',
     });
-    test('reconciles a lost activation acknowledgement after restart without replacing new messages', async () => {
-      const f = await enrolled();
-      const { moveTicket } = await f.source.view();
-      f.loseActivation();
-      expect(
-        (await f.source.request({ kind: 'move', ticket: moveTicket })).status,
-      ).toBe(409);
-      await f.target.post('kept there');
-      await expect(f.source.post('stale')).rejects.toBeDefined();
-      f.source.restart();
-      f.target.restart();
-      await f.source.tick();
-      expect(await f.source.view()).toMatchObject({ phase: 'moved' });
-      expect(f.target.messages()).toEqual(['kept there']);
+    f.loseAck();
+    await expect(f.source.tick()).rejects.toThrow(
+      'lost installation acknowledgement',
+    );
+    expect(f.target.installed()).toBe(true);
+    expect(await f.source.view()).toMatchObject({ phase: 'interrupted' });
+    f.source.restart();
+    f.target.restart();
+    await f.source.tick();
+    expect(f.installs()).toBe(1);
+    expect(await f.source.view()).toMatchObject({
+      phase: 'ready',
+      role: 'source',
     });
-    test('uses one key exchange across a lost reply and restart, then transfers sole write access', async () => {
-      const f = await fixture();
-      await f.save();
-      expect(await f.source.view()).toMatchObject({
-        peers: [{ id: f.check.peerId, name: 'Studio' }],
-      });
-      await f.target.view(f.allow);
-      const { ticket } = await f.source.view(f.check);
-      expect(f.source.installed()).toBe(false);
-      expect(await f.source.view({ kind: 'start', ticket })).toMatchObject({
-        phase: 'waiting',
-        role: 'source',
-      });
-      f.loseAck();
-      await expect(f.source.tick()).rejects.toThrow(
-        'lost installation acknowledgement',
-      );
-      expect(f.target.installed()).toBe(true);
-      expect(await f.source.view()).toMatchObject({ phase: 'interrupted' });
-      f.source.restart();
-      f.target.restart();
-      await f.source.tick();
-      expect(f.installs()).toBe(1);
-      expect(await f.source.view()).toMatchObject({
-        phase: 'ready',
-        role: 'source',
-      });
-      expect(await f.target.view()).toMatchObject({
-        phase: 'ready',
-        role: 'standby',
-      });
-      await expect(f.target.open()).rejects.toMatchObject({
-        code: 'writer_unavailable',
-      });
-      const initial = f.source.follow();
-      expect(initial).toMatchObject({ role: 'source', targetSlug: 'target' });
-      f.advance(91_000);
-      await f.target.tick();
-      expect(f.target.lookup()).toBeNull();
-      const { moveTicket } = await f.source.view();
-      await f.source.view({ kind: 'move', ticket: moveTicket });
-      expect(await f.target.view()).toMatchObject({ phase: 'active' });
-      expect(f.target.follow()).toMatchObject({
-        role: 'active',
-        operationId: initial?.operationId,
-      });
-      expect((await f.target.open()).roomId).toBe(f.source.lookup()?.roomId);
-      await expect(f.source.post('stale')).rejects.toMatchObject({
-        code: 'writer_unavailable',
-      });
+    expect(await f.target.view()).toMatchObject({
+      phase: 'ready',
+      role: 'standby',
     });
-  },
-);
+    await expect(f.target.open()).rejects.toMatchObject({
+      code: 'writer_unavailable',
+    });
+    const initial = f.source.follow();
+    expect(initial).toMatchObject({ role: 'source', targetSlug: 'target' });
+    f.advance(91_000);
+    await f.target.tick();
+    expect(f.target.lookup()).toBeNull();
+    const { moveTicket } = await f.source.view();
+    await f.source.view({ kind: 'move', ticket: moveTicket });
+    expect(await f.target.view()).toMatchObject({ phase: 'active' });
+    expect(f.target.follow()).toMatchObject({
+      role: 'active',
+      operationId: initial?.operationId,
+    });
+    expect((await f.target.open()).roomId).toBe(f.source.lookup()?.roomId);
+    await expect(f.source.post('stale')).rejects.toMatchObject({
+      code: 'writer_unavailable',
+    });
+  });
+});
