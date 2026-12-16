@@ -1400,11 +1400,6 @@ aggregates pages on that path, with its default 64-page bound. Station maps that
 response into a connection-local catalog; it does not refresh that stored
 `tools` array when the server later changes its catalog.
 
-For local stdio, Station filters [reserved credential names](env-vars.md#server)
-from both the inherited environment and the tool's settings. A secure
-argument referencing a filtered name fails before launch. Bind the tool's
-own credential under a name the tool supports.
-
 The `connected` status callback fires after transport connection and before
 tool discovery. Discovery can still fail and produce a later `failed` callback;
 await the returned connection before using its catalog. `onNegotiated` receives
@@ -1487,9 +1482,11 @@ await manager.closeAll();
 | omitted | inferred as `stdio` if `command` is set |
 
 Stdio children inherit the host process environment plus the definition's
-overrides and optional working directory. In launch arguments, Station
-expands only references identified as secure by the caller, using the
-definition's resolved environment values. A missing or empty secure value
+overrides and optional working directory. Station filters [reserved credential
+names](env-vars.md#server) from both sources. Bind the tool's own credential
+under a name the tool supports. In launch arguments, Station expands only
+references identified as secure by the caller, using the definition's
+filtered environment values. A missing or empty secure value
 stops launch before a child starts. An unexpected argument classification
 error also stops launch before the child receives any arguments.
 
