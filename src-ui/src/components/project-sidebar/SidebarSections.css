@@ -1,4 +1,4 @@
-.sidebar__empty-project {
+.sidebar__new-project-action {
   margin-block-start: var(--k-space-3);
   padding-block-start: var(--k-space-3);
   border-block-start: 1px solid var(--k-line);
@@ -17,7 +17,7 @@
 
 .sidebar__group-header .disclosure-toggle {
   width: 100%;
-  min-height: var(--k-space-6);
+  min-height: max(var(--k-space-6), var(--touch-target-min, 0px));
   gap: var(--k-space-2);
   text-transform: inherit;
 }
@@ -44,10 +44,4 @@
   margin-block-start: var(--k-space-2);
   padding-block-start: var(--k-space-2);
   border-block-start: 1px solid var(--k-line);
-}
-
-@media (pointer: coarse), (max-width: 768px) {
-  .sidebar__group-header .disclosure-toggle {
-    min-height: 44px;
-  }
 }

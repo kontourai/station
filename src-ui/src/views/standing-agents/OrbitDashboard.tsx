@@ -4,7 +4,7 @@ import type {
 } from '@kontourai/station-contracts/standing-agents';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { runInstant } from '../../utils/runTime';
 import { OrbitPullRequests } from './OrbitPullRequests';
 import { OrbitReceipt } from './OrbitReceipt';
@@ -53,9 +53,12 @@ function RoutineCard({
     );
   if (!jobs?.length)
     return (
-      <p className="orbit-panel-meta">
-        {history ? 'No recent runs.' : 'Add a routine in Setup.'}
-      </p>
+      <Empty
+        variant="compact"
+        label={
+          history ? 'Run history will appear here.' : 'Add a routine in Setup.'
+        }
+      />
     );
   if (history) {
     const rows = recentRuns(jobs, query.data ?? [], agent.home.conversationId);
@@ -99,7 +102,7 @@ function RoutineCard({
         </Button>
       </>
     ) : (
-      <p className="orbit-panel-meta">No recent runs.</p>
+      <Empty variant="compact" label="Run history will appear here." />
     );
   }
   const next = jobs

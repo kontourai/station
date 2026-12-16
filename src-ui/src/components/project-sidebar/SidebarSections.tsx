@@ -146,7 +146,7 @@ export default function SidebarSections({
         );
       })}
       {emptyProjectAction && (
-        <div className="sidebar__empty-project">
+        <div className="sidebar__new-project-action">
           {emptyProjectAction}
           {sections.projects}
         </div>
