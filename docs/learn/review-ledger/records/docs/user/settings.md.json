@@ -314,7 +314,13 @@
 
     "src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx",
 
-    "src-ui/src/contexts/useContextualChat.ts"
+    "src-ui/src/contexts/useContextualChat.ts",
+
+    "src-ui/src/views/standing-agents/OrbitSwitcher.tsx",
+
+    "src-ui/src/views/customize/useCustomizePins.ts",
+
+    "src-ui/src/components/project-sidebar/PinnedRows.tsx"
   ],
 
   "checks": [
