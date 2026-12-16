@@ -5925,7 +5925,15 @@ folders and indexed stores. Preserve server order in combined results.
 Display partial coverage separately from an empty result. Scores are local
 ranking weights and cannot be compared with vector distances.
 
-For indexed search, use `indexedRegistrationId` in place of
+For a group of up to 100 distinct file roots, send an array of registration
+IDs in the same order as `rootIds`. Use `localRegistrationId` for direct
+search or `indexedRegistrationId` for text plus model, including an array
+of one for a single hybrid source. Check `index.mode === 'hybrid'`. A
+local fallback can report `semanticUnavailable` or `emptyIndex`. Never
+silently use a changed group after a conflict. Refresh and ask the person
+to select the sources again.
+
+For strict indexed search, use a scalar `indexedRegistrationId` in place of
 `localRegistrationId` with one root. Verify `index.mode === 'indexed'`.
 Show `index.emptyIndex`, stale roots or stale records separately from
 a search with no matches. This option never falls back to direct search.

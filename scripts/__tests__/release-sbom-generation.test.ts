@@ -449,8 +449,9 @@ describe('release SBOM generation', () => {
       ],
       // Production includes shared's esbuild and better-auth's locked optional
       // vitest -> vite -> esbuild chain. The unpruned container also
-      // retains development-only native dependencies.
+      // retains development-only packages with lifecycle hooks.
       container: [
+        'pkg:npm/autoevals@0.6.2',
         'pkg:npm/cpu-features@0.0.10',
         'pkg:npm/esbuild@0.25.12',
         'pkg:npm/esbuild@0.28.2',
