@@ -1018,6 +1018,65 @@ describe.skipIf(!probe.ok)(
       expect(result.stderr).toMatch(/Operation not permitted/);
     });
 
+    test('direct networking permits DNS but denies the credential service and data protection Keychain', async () => {
+      // A fresh random service, no returned data and no interactive UI.
+      // Item-not-found outside proves the API reached the store. A launch
+      // error or the same item-not-found result inside is not a denial.
+      const source = join(root, 'keychain-probe.c');
+      const executable = join(root, 'keychain-probe');
+      writeFileSync(
+        source,
+        `
+#include <Security/Security.h>
+#include <servers/bootstrap.h>
+#include <stdio.h>
+int main(void) {
+  CFUUIDRef id = CFUUIDCreate(NULL);
+  CFStringRef tag = CFUUIDCreateString(NULL, id);
+  const void *keys[] = {kSecClass, kSecAttrService, kSecReturnData,
+    kSecUseDataProtectionKeychain, kSecUseAuthenticationUI};
+  const void *values[] = {kSecClassGenericPassword, tag, kCFBooleanFalse,
+    kCFBooleanTrue, kSecUseAuthenticationUIFail};
+  CFDictionaryRef query = CFDictionaryCreate(NULL, keys, values, 5, NULL, NULL);
+  OSStatus result = SecItemCopyMatching(query, NULL);
+  mach_port_t port = MACH_PORT_NULL;
+  kern_return_t service = bootstrap_look_up(bootstrap_port, "com.apple.SecurityServer", &port);
+  kern_return_t dns = bootstrap_look_up(bootstrap_port, "com.apple.dnssd.service", &port);
+  if (dns != KERN_SUCCESS) return 1;
+  if (service == KERN_SUCCESS && result == errSecItemNotFound) puts("reachable");
+  else if (service == BOOTSTRAP_NOT_PRIVILEGED && result == errSecNotAvailable) puts("denied");
+  else { fprintf(stderr, "service=%d status=%d", service, (int)result); return 2; }
+  return 0;
+}
+`,
+      );
+      execFileSync(
+        '/usr/bin/clang',
+        [
+          '-Wno-deprecated-declarations',
+          '-framework',
+          'CoreFoundation',
+          '-framework',
+          'Security',
+          source,
+          '-o',
+          executable,
+        ],
+        { windowsHide: true, timeout: 30_000 },
+      );
+      expect(
+        execFileSync(executable, {
+          encoding: 'utf8',
+          windowsHide: true,
+          timeout: 10_000,
+        }).trim(),
+      ).toBe('reachable');
+      const result = await confined(worktree, `"${executable}"`);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout.trim()).toBe('denied');
+      expect(result.posture).toBe('confined');
+    }, 75_000);
+
     test('the login Keychain is unreachable through the security tool', async (ctx) => {
       // An item this host's login Keychain holds (any), found from outside.
       const outsideFind = spawnSync(

@@ -1335,11 +1335,14 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
   - A hard link to a hidden file made outside the sandbox beforehand is
     readable from inside: Seatbelt matches the path used, and a hard link is
     another path to the same file. Pinned by a test so a change is noticed.
-  - Mach services stay broadly allowed (`(allow mach*)`): Claude Code, Node
-    and the tools it runs need them, and no narrower list was proven. Not
-    probed: data-protection Keychain items through `secd`, Apple Events to
-    unconfined applications (they need the operator's Automation consent),
-    and attacks on the operator's other processes through Mach services.
+  - Both Seatbelt profiles limit Mach lookup to the local services listed
+    [below](#restricted-network-4769). A direct network also allows
+    `com.apple.dnssd.service` for DNS. The profile leaves the Keychain
+    service, Apple Events, LaunchServices and background uploads off the
+    list. The [process test](../../src-server/security/confinement/__tests__/seatbelt.process.test.ts)
+    queries a random, absent data protection Keychain item inside and
+    outside the sandbox with prompts and returned data disabled.
+    This does not establish signed-app custody or isolate other engines.
   - The workspace is writable, so confined code can still write files a
     later unconfined session in that folder may load: `.mcp.json` servers,
     a nested repository's `.git`. Accepted: inside the sandbox they do not
@@ -1668,7 +1671,7 @@ connections to Station's egress broker. Domain shapes are in
     Under `(deny default)` the kernel refuses every other connect with
     `EPERM`: another port (Station's own), any other host, IPv6 loopback, a
     Unix socket at a known path (an SSH agent's), and UDP.
-  - Mach lookups become an allow-list: `(deny mach-lookup)` after
+  - The broker profile uses the shared Mach allow-list without DNS lookup: `(deny mach-lookup)` after
     `(allow mach*)`, then only `com.apple.bsd.dirhelper`,
     `com.apple.diagnosticd`, `com.apple.logd`,
     `com.apple.system.notification_center` and

@@ -574,9 +574,13 @@ trusting a listener, to `local-grant.secret`, or to plain HTTP.
 - **Same-user exposure.** Another same-user program can read a process's
   environment and arguments (`KERN_PROCARGS2`, as `ps eww` shows). This is
   why nothing secret goes there.
-- **Agents.** Hiding keychain files leaves Mach access to securityd possible.
-  Deny credential service access and test the keychain API from the sandbox.
-  A prompt a person could approve does not establish isolation.
+- **Agents.** Both Station Seatbelt network modes restrict Mach lookups.
+  The [process test](../../src-server/security/confinement/__tests__/seatbelt.process.test.ts)
+  checks the credential service and the data protection Keychain API on a
+  direct network. It queries a random service without requesting any data
+  or allowing prompts. This covers the wrapped process. Other engines,
+  unconfined sessions and access control for signed builds still require
+  independent verification.
 
 ### Windows (per-user Task Scheduler)
 
