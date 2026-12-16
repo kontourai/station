@@ -25,6 +25,13 @@ requires individual approval and records delivery outcomes. Linear and Jira
 need separate account and Project verification. GitHub sign-in cannot
 authorize either provider.
 
+The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+adds verified account binding, issue import and reviewed changes for
+[Station #3703](https://github.com/kontourai/station/issues/3703).
+The [route tests](../../src-server/services/projects/__tests__/tracker-work.test.ts)
+exercise the published package with simulated provider responses. Live
+provider and physical device qualification remain separate.
+
 ## Historical investigation, October 2026
 
 The sections below describe the earlier package versions and the original

@@ -118,6 +118,7 @@ function githubFailure(error: unknown): string {
 }
 
 export function createIntegrationStatusProbes(deps: {
+  trackerEnabled?: () => boolean;
   readDiscord: () => DiscordGatewayStatus;
   readWebhook: () => InboundWebhookConfiguration;
   githubUpdatesEnabled?: () => boolean;
@@ -372,14 +373,17 @@ export function createIntegrationStatusProbes(deps: {
     ...(['linear', 'jira'] as const).map(
       (provider): IntegrationStatusProbe => ({
         async run() {
+          const enabled = deps.trackerEnabled?.();
           return {
             connectionId: provider,
             provider,
             actions: actions(
               ['read', 'write', 'update-status', 'close-issue'],
               `${provider}.integration`,
-              'unsupported',
-              `Station cannot connect to your ${provider === 'linear' ? 'Linear' : 'Jira'} account yet. A link alone does not grant access.`,
+              enabled ? 'unverified' : 'unsupported',
+              enabled
+                ? 'Open Trackers in Project Tasks to verify your account and board. Review changes on the linked Task.'
+                : `Station cannot connect to your ${provider === 'linear' ? 'Linear' : 'Jira'} account yet. A link alone does not grant access.`,
             ),
           };
         },

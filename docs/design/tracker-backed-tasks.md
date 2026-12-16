@@ -24,7 +24,9 @@ The two systems divide the work as follows:
 | A closed issue | The merged PR's `Closes #N` |
 | A human-readable progress note on the issue | An Agent, at milestones, following the `tracker-hygiene` skill |
 
-Nothing mirrors status between the two. Station re-reads the linked item when
+Status changes do not propagate automatically. The Jira and Linear preview
+can propose a mapped move for the owner to confirm. For GitHub, Station
+re-reads the linked item when
 a person opens the Task, when a Session is dispatched, and when a Session asks
 for its brief with `get_task_brief`. The owner approved
 [bounded, preview-gated follow-up polling](../decisions/task-tracker-followups.md).
@@ -587,17 +589,23 @@ is in another Project, the answer is only its id and Project
 
 ## Reading the tracker
 
-Reads go through the host's existing authenticated CLI (`gh` for GitHub),
+GitHub reads go through the host's existing authenticated CLI (`gh`),
 following the same exact-identity discipline as the pull request provider.
-Station stores no tracker token. Agents comment on the tracker with that same
+Station stores no GitHub token here. Agents comment on GitHub with that same
 host login, so the Station operator's tracker identity is the author.
 Unattended Sessions follow the same rule, by the
 [agent-authored tracker updates](../decisions/agent-authored-tracker-updates.md)
 decision.
 
-Flow Agents 11.3.0 supplies Linear and Jira Cloud adapters. Station still
-needs an authenticated transport bound to the person and Project before
-it can use them. A pasted issue link confers no tracker access.
+The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+binds the published Flow Agents adapters to the personal operator and Project.
+The [account service](../../src-server/services/projects/tracker-account.ts)
+stores credentials in the OS keyring and rechecks actor and board.
+The [Task service](../../src-server/services/projects/tracker-work.ts) pins the
+native issue ID, checks Task access and renders only explicitly reviewed
+changes. A pasted issue link confers no tracker access. No Session receives a
+credential. Each change starts in the Task write log before transport.
+An uncertain receipt blocks repeat submission of that change.
 
 When checking an opted-in Task's kept GitHub.com pull requests, Station
 uses the published Flow Agents change observer with its existing GitHub

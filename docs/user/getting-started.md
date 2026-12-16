@@ -772,7 +772,8 @@ so they can include delivery delays.
   If Station can’t copy the description and comments, it warns you and opens
   the new Task. Follow the issue link there to read the original. Browsing
   creates no Tasks.
-  A Jira or Linear URL is a reference only. Station does not sync those boards.
+  A pasted Jira or Linear URL is a reference. To import a verified issue,
+  [connect the board in Project Tasks](#connect-jira-cloud-or-linear).
 - Choose **Pull requests** and group by repository or PR stack. The map uses
   local observations. Refresh reads Station again. Open the PR for a current
   review when status is unavailable or old.
@@ -1796,7 +1797,8 @@ checklists. Remote images stay unloaded. Open the issue number to see the origin
 
 For another tracker, paste a plain HTTPS link without a query or fragment.
 You can attach it or prepare a draft. Add the issue details yourself.
-Station does not fetch or sync Linear or Jira through this preview.
+To import the issue itself, [connect Jira Cloud or Linear](#connect-jira-cloud-or-linear)
+and use **Trackers**.
 
 Import leaves GitHub unchanged. The separate **Task tracker follow-ups**
 preview can bring new comments and check results into the Task brief.
@@ -1810,8 +1812,8 @@ Feature previews**. As the operator, open a Task created from a verified
 GitHub issue and go to **Details → Written to the issue**.
 
 1. Choose a comment, Task link, kept pull requests, completed Task summary
-   or status label. For a Task link, enter the HTTPS address your team uses
-   to reach Station. The link grants no access.
+   or status label. A Task link posts a comment linking back to the Station Task.
+   Enter the HTTPS address your team uses to reach Station. The link grants no access.
 2. Select **Review GitHub update**. Check the open issue, the GitHub account
    and the text. **View source** shows the Markdown behind a post. Anyone
    who can read the issue can see what you post.
@@ -1823,6 +1825,41 @@ Station leaves unrelated labels alone. **Triage** and **Canceled** stay local.
 If Station offers **Record skipped update**, you can keep the reason in
 the history without sending anything. For an unconfirmed update, check the
 issue before doing anything else. Station blocks another copy.
+
+### Connect Jira Cloud or Linear
+
+1. On a personal Station, enable **Jira and Linear** in **Settings → Advanced → Feature
+   previews**. In a local **Project → Tasks**, select **Trackers**. Choose
+   **Jira** or **Linear**. Set up the account on the host or an owner device
+   with permission to manage access.
+2. For Jira Cloud, enter the site (for example `acme.atlassian.net`), project
+   key, Atlassian email and an API token for that site. For Linear, enter the
+   workspace slug from the URL, team key and a personal API key. Use **Get a
+   key** for the provider’s settings. Choose **Connect**. Check the name and
+   board before continuing. Each Station owner can connect one board per
+   provider per Project. The host needs an unlocked OS keyring.
+3. **Browse**, search title words, or paste a key or canonical link. Review
+   the issue, assignees and destination Project. **Add Task** copies the title
+   and up to 12,000 characters of the description into Station. It opens the
+   existing open Task in this Project if you already imported the issue.
+   Anyone who can read the shared Task can see the imported material.
+4. Leave the connection read-only or open **Trackers → Settings**. Enable
+   reviewed comments to post individual kept GitHub PR links or approve and
+   post a completed Task’s summary. For Task links, supply the HTTPS origin
+   where your team opens Station. Map the current and desired statuses to
+   different workflow states to enable moves. **Save** changes only Station.
+5. Open **Task → Plan → Review issue** and check the issue. Confirm each
+   outgoing change separately. The issue can only move through provider
+   transitions that Station can verify. A completed Task with kept PRs needs
+   all of them verified merged before sharing a result or moving to Done.
+   Check **Details → Written to the issue** for attempts. Retry a refused
+   change from the review. If delivery is uncertain, inspect the issue
+   directly. Station blocks a repeat to avoid duplicate posts.
+
+There is no background polling or automatic write on a Task change. To remove
+a credential, choose **Disconnect** in the board settings and confirm. This
+keeps the Task, brief, links and history. Revoke the API key with the provider
+if it is no longer needed.
 
 ### Work with a linked Task
 
