@@ -33,6 +33,7 @@ const create = z.strictObject({
     z.strictObject({ kind: z.literal('peer'), stationId: id }),
   ]),
   conversationId: id.optional(),
+  createRequestId: z.uuid().optional(),
 });
 const update = z.strictObject({
   name: name.optional(),

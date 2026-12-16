@@ -158,7 +158,7 @@ function StandingAgentWorkspace({
   );
   const { agents, peers, supportsPatches } = inventory.data;
   return (
-    <div className="standing-agent-layout">
+    <div className="standing-agent-layout page-frame__body-inset">
       <div className="orbit-workspace">
         {!creating && !fromChat && agent ? (
           <PageFrameActions>{add}</PageFrameActions>
@@ -180,6 +180,7 @@ function StandingAgentWorkspace({
             templates={templates}
             supportsPatches={supportsPatches}
             supportsRoutineTimezone={inventory.data.supportsRoutineTimezone}
+            supportsCreateRequestId={inventory.data.supportsCreateRequestId}
             onDirty={setDirty}
             onBack={() => {
               // A route change asks the registered guard; staying asks here.
@@ -236,7 +237,9 @@ function StandingAgentWorkspace({
                   variant="ghost"
                   aria-label={row.name}
                   disabled={mutation.isPending}
-                  aria-current={row.id === agent.id ? 'page' : undefined}
+                  aria-current={
+                    tab !== 'Agenda' && row.id === agent.id ? 'page' : undefined
+                  }
                   onClick={() => {
                     if (row.id !== agent.id || tab === 'Agenda') select(row);
                   }}

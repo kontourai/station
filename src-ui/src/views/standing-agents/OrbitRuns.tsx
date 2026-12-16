@@ -10,6 +10,7 @@ import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { cronToHuman } from '../../lib/scheduleSentence';
 import { durationText, runInstant } from '../../utils/runTime';
 import { type AutomationRun, automationRuns } from '../schedule/automationRuns';
 import { OrbitPatch, type OrbitRunTrigger } from './OrbitPatch';
@@ -136,6 +137,9 @@ export function OrbitRuns({
   const hasEvent = routines.data?.some(
     (job) => job.enabled && job.eventTrigger,
   );
+  const paused = hasJobs && routines.data?.every((job) => !job.enabled);
+  const firstRun = paused && !row;
+  const onlyJob = routines.data?.length === 1 ? routines.data[0] : undefined;
   if (failure)
     return (
       <div className="standing-agent-panel">
@@ -224,6 +228,18 @@ export function OrbitRuns({
 
               {row.reason ? <p>{row.reason}</p> : null}
             </>
+          ) : firstRun ? (
+            <>
+              <strong>All routines paused</strong>
+              {onlyJob?.cron ? (
+                <p>
+                  {cronToHuman(onlyJob.cron, {
+                    timezone: onlyJob.timezone,
+                  }) ?? `${onlyJob.cron} ${onlyJob.timezone ?? 'UTC'}`}
+                </p>
+              ) : null}
+              <p>Run once or enable a routine in Setup.</p>
+            </>
           ) : (
             <>
               <p>
@@ -234,7 +250,7 @@ export function OrbitRuns({
               <p>{agent.instructions}</p>
             </>
           )}
-          {!history && hasJobs ? (
+          {!history && hasJobs && !firstRun ? (
             <p>
               {next
                 ? 'Next run · ' +
@@ -242,9 +258,7 @@ export function OrbitRuns({
                 : null}
               {next && hasEvent ? ' · ' : null}
               {hasEvent ? 'Signed webhook enabled' : null}
-              {routines.data?.every((job) => !job.enabled)
-                ? 'All routines paused'
-                : null}
+              {paused ? 'All routines paused' : null}
             </p>
           ) : null}
         </div>
@@ -281,8 +295,8 @@ export function OrbitRuns({
           },
         ]}
         primary={
-          <Button variant="primary" onClick={openChat}>
-            Open home chat
+          <Button variant="primary" onClick={firstRun ? setup : openChat}>
+            {firstRun ? 'Manage routines' : 'Open home chat'}
           </Button>
         }
         secondary={
@@ -297,7 +311,9 @@ export function OrbitRuns({
               Run details
             </Button>
           ) : (
-            <Button onClick={setup}>Manage routines</Button>
+            <Button onClick={firstRun ? openChat : setup}>
+              {firstRun ? 'Open home chat' : 'Manage routines'}
+            </Button>
           )
         }
       />

@@ -516,9 +516,10 @@ Edit or omit the notes drawn from later requests. Only the text you keep
 goes into the new setup. The original transcript, files and approvals stay
 in the source chat. Choose **Repeat weekly** to set a day and local time.
 **Start chat and save paused** starts a new **Ask first** chat, which can
-use model credits. The weekly routine waits for you to enable it under
-**Setup**. On older Stations, check the displayed UTC time because the
-local hour can shift when clocks change.
+use model credits. Check the saved schedule on **Latest**. Choose
+**Manage routines** to run it once or turn on **Scheduled**. A one-time
+run leaves the schedule paused. On older Stations, check the displayed UTC
+time because the local hour can shift when clocks change.
 
 To start from a template or keep an existing chat instead, follow these steps.
 

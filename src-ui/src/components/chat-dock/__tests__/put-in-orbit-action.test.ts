@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  canPutInOrbit,
   clearOrbitChatOffer,
   offerOrbitChat,
   orbitChatOfferCurrent,
@@ -8,7 +7,11 @@ import {
   readOrbitChatOffer,
   subscribeOrbitChatOffer,
 } from '../../../lib/put-in-orbit';
-import { actionsForSurface, buildChatActions } from '../chatHeaderActions';
+import {
+  actionsForSurface,
+  buildChatActions,
+  canPutInOrbit,
+} from '../chatHeaderActions';
 
 const eligible = {
   flags: new Set(['standing-agents']),

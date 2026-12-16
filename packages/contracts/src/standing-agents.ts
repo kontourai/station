@@ -113,7 +113,7 @@ export type StandingAgentRecord = {
 export type CreateStandingAgent = Pick<
   StandingAgentRecord,
   'name' | 'agentSlug' | 'instructions' | 'host' | 'patch'
-> & { conversationId?: string };
+> & { conversationId?: string; createRequestId?: string };
 
 export type UpdateStandingAgent = Partial<
   Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'patch'>
@@ -130,6 +130,7 @@ export type CreateStandingAgentRoutine = {
 export type StandingAgentInventory = {
   supportsPatches?: boolean;
   supportsRoutineTimezone?: boolean;
+  supportsCreateRequestId?: boolean;
   agents: StandingAgentRecord[];
   peers: { id: string; name: string }[];
 };

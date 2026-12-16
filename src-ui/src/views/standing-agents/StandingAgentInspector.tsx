@@ -236,17 +236,19 @@ export function StandingAgentInspector({
           Save changes
         </Button>
       </form>
-      <StandingAgentRoutines
-        scope={scope}
-        agent={agent}
-        placement={placement.data}
-        onDraft={(value) => {
-          setDraftRoutine(value);
-          onDirty(value || !!edited);
-        }}
-      />
-      <StandingAgentChannels scope={scope} agent={agent} />
-      <Button onClick={onDelete}>Remove from Orbit</Button>
+      <div className="content-stack content-stack--sections">
+        <StandingAgentRoutines
+          scope={scope}
+          agent={agent}
+          placement={placement.data}
+          onDraft={(value) => {
+            setDraftRoutine(value);
+            onDirty(value || !!edited);
+          }}
+        />
+        <StandingAgentChannels scope={scope} agent={agent} />
+        <Button onClick={onDelete}>Remove from Orbit</Button>
+      </div>
     </aside>
   );
 }
@@ -341,7 +343,7 @@ function StandingAgentRoutines({
                   },
                 ]}
                 secondary={
-                  <label>
+                  <label className="orbit-toggle">
                     <input
                       type="checkbox"
                       checked={routine.enabled}

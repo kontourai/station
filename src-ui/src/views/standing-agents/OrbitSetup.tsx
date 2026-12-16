@@ -155,100 +155,149 @@ export function OrbitSetup({
     >
       {proposal ? (
         <form
-          className="standing-agent-proposal content-stack"
+          className="orbit-form content-stack"
           aria-label="Station proposal"
           onSubmit={(event) => {
             event.preventDefault();
             onCreate(proposal);
           }}
         >
-          <div className="orbit-preview">
-            {supportsPatches && proposal.patch ? (
-              <OrbitPatch
-                name={proposal.name}
-                variant={ORBIT_PATCHES.indexOf(proposal.patch)}
+          <div className="orbit-identity content-stack">
+            <div className="orbit-preview">
+              {supportsPatches && proposal.patch ? (
+                <OrbitPatch
+                  name={proposal.name}
+                  variant={ORBIT_PATCHES.indexOf(proposal.patch)}
+                />
+              ) : null}
+              <div className="content-stack">
+                <h2>Review setup</h2>
+                <p>
+                  {existing
+                    ? 'Keep this chat in Orbit. Its existing approvals still apply.'
+                    : 'Creating an agent saves its settings. Start the chat when you’re ready.'}
+                </p>
+              </div>
+            </div>
+            {supportsPatches ? (
+              <PatchChoice
+                patch={proposal.patch ?? 'orbit'}
+                choose={(patch) => {
+                  onDirty(true);
+                  setProposal({ ...proposal, patch });
+                }}
               />
             ) : null}
-            <div className="content-stack">
-              <h2>Review setup</h2>
-              <p>
-                {existing
-                  ? 'Keep this chat in Orbit. Its existing approvals still apply.'
-                  : 'Creating an agent saves its settings. Start the chat when you’re ready.'}
-              </p>
-            </div>
           </div>
-          {supportsPatches ? (
-            <PatchChoice
-              patch={proposal.patch ?? 'orbit'}
-              choose={(patch) => {
-                onDirty(true);
-                setProposal({ ...proposal, patch });
-              }}
-            />
-          ) : null}
-          <Field label="Name" htmlFor={`${id}-name`}>
-            <input
-              id={`${id}-name`}
-              required
-              value={proposal.name}
-              maxLength={100}
-              onChange={(event) =>
-                setProposal({ ...proposal, name: event.target.value })
-              }
-            />
-          </Field>
-          <Field label="Instructions" htmlFor={`${id}-instructions`}>
-            <textarea
-              id={`${id}-instructions`}
-              value={proposal.instructions}
-              maxLength={12000}
-              rows={5}
-              onChange={(event) =>
-                setProposal({ ...proposal, instructions: event.target.value })
-              }
-            />
-          </Field>
-          {existing ? (
-            <p>
-              Chat · {chatTitle} · {proposal.agentSlug}
-            </p>
-          ) : (
-            <>
-              <Field label="Runs on" htmlFor={`${id}-host`}>
-                <Select
-                  id={`${id}-host`}
-                  value={proposalHost}
-                  onChange={(event) =>
-                    setProposal({
-                      ...proposal,
-                      agentSlug: event.target.value
-                        ? 'station'
-                        : defaultTemplate,
-                      host: event.target.value
-                        ? { kind: 'peer', stationId: event.target.value }
-                        : { kind: 'local' },
-                      conversationId: undefined,
-                    })
-                  }
-                >
-                  <option value="">This Station</option>
-                  {peers.map((peer) => (
-                    <option key={peer.id} value={peer.id}>
-                      {peer.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              {proposal.host.kind === 'local' ? (
-                <>
-                  <p>
-                    The template supplies the engine, tools and instructions.
-                    Manage templates in Customize.
-                  </p>
-                  <Field label="Agent template" htmlFor={`${id}-template`}>
-                    <Select
-                      id={`${id}-template`}
+          <div className="content-stack">
+            <Field label="Name" htmlFor={`${id}-name`}>
+              <input
+                id={`${id}-name`}
+                required
+                value={proposal.name}
+                maxLength={100}
+                onChange={(event) =>
+                  setProposal({ ...proposal, name: event.target.value })
+                }
+              />
+            </Field>
+            <Field label="Instructions" htmlFor={`${id}-instructions`}>
+              <textarea
+                id={`${id}-instructions`}
+                value={proposal.instructions}
+                maxLength={12000}
+                rows={5}
+                onChange={(event) =>
+                  setProposal({ ...proposal, instructions: event.target.value })
+                }
+              />
+            </Field>
+            {existing ? (
+              <p>
+                Chat · {chatTitle} · {proposal.agentSlug}
+              </p>
+            ) : (
+              <>
+                <Field label="Runs on" htmlFor={`${id}-host`}>
+                  <Select
+                    id={`${id}-host`}
+                    value={proposalHost}
+                    onChange={(event) =>
+                      setProposal({
+                        ...proposal,
+                        agentSlug: event.target.value
+                          ? 'station'
+                          : defaultTemplate,
+                        host: event.target.value
+                          ? { kind: 'peer', stationId: event.target.value }
+                          : { kind: 'local' },
+                        conversationId: undefined,
+                      })
+                    }
+                  >
+                    <option value="">This Station</option>
+                    {peers.map((peer) => (
+                      <option key={peer.id} value={peer.id}>
+                        {peer.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {proposal.host.kind === 'local' ? (
+                  <>
+                    <p>
+                      The template supplies the engine, tools and instructions.
+                      Manage templates in Customize.
+                    </p>
+                    <Field label="Agent template" htmlFor={`${id}-template`}>
+                      <Select
+                        id={`${id}-template`}
+                        value={proposal.agentSlug}
+                        onChange={(event) =>
+                          setProposal({
+                            ...proposal,
+                            agentSlug: event.target.value,
+                          })
+                        }
+                      >
+                        {localTemplates.length === 0 ? (
+                          <option value="station">Station</option>
+                        ) : null}
+                        {localTemplates.map((agent) => (
+                          <option key={agent.slug} value={agent.slug}>
+                            {agent.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <details>
+                      <summary>Use a chat ID</summary>
+                      <Field
+                        label="Existing conversation ID (optional)"
+                        htmlFor={`${id}-existing`}
+                      >
+                        <input
+                          id={`${id}-existing`}
+                          value={proposal.conversationId ?? ''}
+                          maxLength={512}
+                          onChange={(event) =>
+                            setProposal({
+                              ...proposal,
+                              conversationId: event.target.value || undefined,
+                            })
+                          }
+                        />
+                      </Field>
+                    </details>
+                  </>
+                ) : (
+                  <Field
+                    label="Agent template on the saved Station"
+                    htmlFor={`${id}-remote-template`}
+                  >
+                    <input
+                      id={`${id}-remote-template`}
+                      required
                       value={proposal.agentSlug}
                       onChange={(event) =>
                         setProposal({
@@ -256,88 +305,46 @@ export function OrbitSetup({
                           agentSlug: event.target.value,
                         })
                       }
-                    >
-                      {localTemplates.length === 0 ? (
-                        <option value="station">Station</option>
-                      ) : null}
-                      {localTemplates.map((agent) => (
-                        <option key={agent.slug} value={agent.slug}>
-                          {agent.name}
-                        </option>
-                      ))}
-                    </Select>
+                      maxLength={200}
+                    />
                   </Field>
-                  <details>
-                    <summary>Use a chat ID</summary>
-                    <Field
-                      label="Existing conversation ID (optional)"
-                      htmlFor={`${id}-existing`}
-                    >
-                      <input
-                        id={`${id}-existing`}
-                        value={proposal.conversationId ?? ''}
-                        maxLength={512}
-                        onChange={(event) =>
-                          setProposal({
-                            ...proposal,
-                            conversationId: event.target.value || undefined,
-                          })
-                        }
-                      />
-                    </Field>
-                  </details>
-                </>
-              ) : (
-                <Field
-                  label="Agent template on the saved Station"
-                  htmlFor={`${id}-remote-template`}
+                )}
+              </>
+            )}
+            <dl>
+              <dt>Approvals</dt>
+              <dd>
+                {proposal.conversationId
+                  ? 'Uses the chat’s settings. Choose a chat with restricted access.'
+                  : 'Ask first'}
+              </dd>
+              <dt>Auto-merge</dt>
+              <dd>Off</dd>
+            </dl>
+            {error ? (
+              <ErrorState
+                title="Could not add to Orbit"
+                description={error}
+                variant="compact"
+              />
+            ) : null}
+            <ActionRow
+              overflowLabel="Proposal actions"
+              secondary={
+                <Button
+                  disabled={pending}
+                  onClick={() => setProposal(undefined)}
                 >
-                  <input
-                    id={`${id}-remote-template`}
-                    required
-                    value={proposal.agentSlug}
-                    onChange={(event) =>
-                      setProposal({
-                        ...proposal,
-                        agentSlug: event.target.value,
-                      })
-                    }
-                    maxLength={200}
-                  />
-                </Field>
-              )}
-            </>
-          )}
-          <dl>
-            <dt>Approvals</dt>
-            <dd>
-              {proposal.conversationId
-                ? 'Uses the chat’s settings. Choose a chat with restricted access.'
-                : 'Ask first'}
-            </dd>
-            <dt>Auto-merge</dt>
-            <dd>Off</dd>
-          </dl>
-          {error ? (
-            <ErrorState
-              title="Could not add to Orbit"
-              description={error}
-              variant="compact"
+                  Back
+                </Button>
+              }
+              primary={
+                <Button type="submit" variant="primary" disabled={pending}>
+                  Save to Orbit
+                </Button>
+              }
             />
-          ) : null}
-          <ActionRow
-            overflowLabel="Proposal actions"
-            secondary={
-              <Button disabled={pending} onClick={() => setProposal(undefined)}>
-                Back
-              </Button>
-            }
-            primary={
-              <Button type="submit" variant="primary" disabled={pending}>
-                Save to Orbit
-              </Button>
-            }
-          />
+          </div>
         </form>
       ) : existing ? (
         <>

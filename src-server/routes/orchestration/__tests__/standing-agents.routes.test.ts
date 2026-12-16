@@ -346,6 +346,29 @@ test('refuses the whole preview before state is allocated and reacts to a live t
   expect(f.start).not.toHaveBeenCalled();
 });
 
+test('a lost Orbit create response can be retried only by the same owner with the same setup', async () => {
+  const f = fixture();
+  await f.registry.setEnabled('standing-agents', true);
+  const input = { ...draft, createRequestId: randomUUID() };
+  const [first, repeated] = await Promise.all([
+    f.createAgent(input),
+    f.createAgent(input),
+  ]);
+  expect(first).toEqual(repeated);
+  expect(first).not.toHaveProperty('createRequestId');
+  f.restart();
+  expect(await f.createAgent(input)).toEqual(first);
+  expect(
+    (await f.request('POST', '', { ...input, name: 'Changed' })).status,
+  ).toBe(409);
+  expect(await (await f.request('GET')).json()).toMatchObject({
+    data: { agents: [first] },
+  });
+  const second = await f.request('POST', '', input, other);
+  expect(second.status).toBe(201);
+  expect(await second.json()).not.toMatchObject({ data: { id: first.id } });
+});
+
 test('persists Orbit patches across restarts and keeps unknown artwork on disk', async () => {
   const f = fixture();
   await f.registry.setEnabled('standing-agents', true);

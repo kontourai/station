@@ -66,6 +66,7 @@ type Call = { method: string; path: string; body?: unknown };
 function station(
   options: {
     timezone?: boolean;
+    retryCreate?: boolean;
     fail?: (call: Call) => { status: number; error: string } | undefined;
   } = {},
 ) {
@@ -96,6 +97,7 @@ function station(
           agents,
           peers: [],
           supportsPatches: true,
+          supportsCreateRequestId: options.retryCreate,
           ...(options.timezone ? { supportsRoutineTimezone: true } : {}),
         });
       if (call.path === root && call.method === 'POST') {
@@ -322,6 +324,30 @@ test('a Station without routine time zones gets the same moment as UTC cron', as
     ),
   );
   expect(offsets.has(String(body.cron))).toBe(true);
+});
+
+test('a lost create reply retries with the same request ID on supporting hosts', async () => {
+  let first = true;
+  const host = station({
+    retryCreate: true,
+    fail: (call) => {
+      if (first && call.method === 'POST' && call.path === root) {
+        first = false;
+        return { status: 503, error: 'No response' };
+      }
+    },
+  });
+  offerOrbitChat(chat);
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Save to Orbit' }));
+  await screen.findByText('Could not put in Orbit');
+  const original = host.writes()[0]?.body;
+  expect(original).toMatchObject({
+    createRequestId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save to Orbit' }));
+  await screen.findByRole('button', { name: 'Start home chat' });
+  expect(host.writes()[1]?.body).toEqual(original);
 });
 
 test('a failed start keeps the saved agent, and trying again continues without saving twice', async () => {

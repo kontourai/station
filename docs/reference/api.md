@@ -7485,6 +7485,13 @@ returns `supportsPatches: true`, creation and update accept an optional
 patch support can omit the field. Clients should omit it when the host
 does not advertise support.
 
+When the inventory returns `supportsCreateRequestId: true`, a client creating
+a local agent with a new chat can send a UUID in `createRequestId`. Reuse the
+same ID and payload when retrying that creation after a lost response. While
+the record exists, the same owner receives the existing record. A changed
+name, instructions, Agent template or patch returns 409. Omit the ID for
+existing chats and remote Stations.
+
 Orbit routines use the built-in scheduler for run history. Manage
 them through `/api/orchestration/standing-agents/:id/routines`. Creation takes
 `name` and `prompt` with either `cron` (UTC by default) or

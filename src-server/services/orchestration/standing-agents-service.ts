@@ -51,6 +51,7 @@ const PEER_REASON: Record<StandingAgentPeerStatus, string> = {
 };
 
 type StoredAgent = StandingAgentRecord & {
+  createRequestId?: string;
   ownerId: string;
   /** A legacy row has no evidence to deliver into a Project. */
   homeProjectId?: string;
@@ -141,6 +142,7 @@ export function standingAgentHomeProject(
 function publicRecord({
   homeProjectId: _project,
   ownerId: _owner,
+  createRequestId: _request,
   removing: _removing,
   reachFrom,
   patch,
@@ -254,6 +256,7 @@ export class StandingAgentsService {
     return {
       supportsPatches: true,
       supportsRoutineTimezone: true,
+      supportsCreateRequestId: true,
       agents: Object.values(this.store.read())
         .filter((row) => row.ownerId === userId)
         .map(publicRecord),
@@ -479,6 +482,7 @@ export class StandingAgentsService {
       id,
       ownerId: person.userId,
       name: input.name,
+      createRequestId: input.createRequestId,
       ...(input.patch ? { patch: input.patch } : {}),
       agentSlug: input.agentSlug,
       instructions: input.instructions,
@@ -492,46 +496,79 @@ export class StandingAgentsService {
       createdAt: now,
       updatedAt: now,
     };
-    await this.store.mutate(id, (state) => {
-      person.recheck();
-      if (input.host.kind === 'peer') {
-        const stationId = input.host.stationId;
-        if (!this.ports.peers().some((peer) => peer.id === stationId))
-          throw new StandingAgentError(404, 'Saved Station not found.');
-        if (input.conversationId)
-          throw new StandingAgentError(
-            400,
-            'Create the home chat on the selected Station.',
+    let result = agent;
+    await this.store.mutate(
+      id,
+      (state) => {
+        person.recheck();
+        if (input.createRequestId) {
+          if (input.conversationId || input.host.kind !== 'local')
+            throw new StandingAgentError(
+              400,
+              'Only new local chats support retrying setup.',
+            );
+          // Check under the same file lock as creation, including concurrent retries.
+          const saved = Object.values(state).find(
+            (row) =>
+              row.ownerId === person.userId &&
+              row.createRequestId === input.createRequestId,
           );
-      }
-      if (input.conversationId && !person.mayMutate(input.conversationId))
-        throw new StandingAgentError(404, 'Conversation not found.');
-      if (
-        input.conversationId &&
-        this.ports.chatHasFullAccess(input.conversationId)
-      )
-        throw new StandingAgentError(409, HOME_FULL_ACCESS);
-      if (
-        input.conversationId &&
-        Object.values(state).some(
-          (row) =>
-            row.host.kind === 'local' &&
-            row.home.conversationId === input.conversationId,
+          if (saved) {
+            if (
+              saved.removing ||
+              saved.name !== input.name ||
+              saved.instructions !== input.instructions ||
+              saved.agentSlug !== input.agentSlug ||
+              saved.patch !== input.patch
+            )
+              throw new StandingAgentError(
+                409,
+                'This setup has already been saved. Open it in Orbit.',
+              );
+            result = saved;
+            return state;
+          }
+        }
+        if (input.host.kind === 'peer') {
+          const stationId = input.host.stationId;
+          if (!this.ports.peers().some((peer) => peer.id === stationId))
+            throw new StandingAgentError(404, 'Saved Station not found.');
+          if (input.conversationId)
+            throw new StandingAgentError(
+              400,
+              'Create the home chat on the selected Station.',
+            );
+        }
+        if (input.conversationId && !person.mayMutate(input.conversationId))
+          throw new StandingAgentError(404, 'Conversation not found.');
+        if (
+          input.conversationId &&
+          this.ports.chatHasFullAccess(input.conversationId)
         )
-      )
-        throw new StandingAgentError(409, 'This chat is already in Orbit.');
-      if (input.conversationId) {
-        const projectId = this.ports.homeProject(
-          input.conversationId,
-          person.userId,
-        );
-        if (projectId === undefined)
-          throw new StandingAgentError(409, BINDING_UNAVAILABLE);
-        if (projectId !== null) agent.homeProjectId = projectId;
-      }
-      return { ...state, [id]: agent };
-    });
-    return publicRecord(agent);
+          throw new StandingAgentError(409, HOME_FULL_ACCESS);
+        if (
+          input.conversationId &&
+          Object.values(state).some(
+            (row) =>
+              row.host.kind === 'local' &&
+              row.home.conversationId === input.conversationId,
+          )
+        )
+          throw new StandingAgentError(409, 'This chat is already in Orbit.');
+        if (input.conversationId) {
+          const projectId = this.ports.homeProject(
+            input.conversationId,
+            person.userId,
+          );
+          if (projectId === undefined)
+            throw new StandingAgentError(409, BINDING_UNAVAILABLE);
+          if (projectId !== null) agent.homeProjectId = projectId;
+        }
+        return { ...state, [id]: agent };
+      },
+      { skipUnchanged: true },
+    );
+    return publicRecord(result);
   }
 
   async update(

@@ -1,4 +1,3 @@
-import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import type { ChatMessage } from '../types';
 
 /**
@@ -14,7 +13,7 @@ export type OrbitChatHandoff = {
   agentName?: string;
   /** The person's messages, oldest first. */
   requests: string[];
-  /** Where Back returns when the chat was a page rather than the dock. */
+  /** The source page and dock state, kept in memory until setup closes. */
   returnPath?: string;
   offeredAt: number;
 };
@@ -29,26 +28,6 @@ const listeners = new Set<() => void>();
 function publish(next: OrbitChatHandoff | undefined) {
   pending = next;
   for (const listener of listeners) listener();
-}
-
-export function canPutInOrbit(chat: {
-  flags: ReadonlySet<string>;
-  /** The chat belongs to the Station this browser is signed in to. */
-  hostConversation: boolean;
-  canMutate: boolean;
-  replay?: boolean;
-  imported?: boolean;
-  conversationId?: string;
-}): boolean {
-  return (
-    chat.flags.has(STANDING_AGENT_PREVIEW) &&
-    chat.hostConversation &&
-    chat.canMutate &&
-    !chat.replay &&
-    !chat.imported &&
-    // An Orbit home chat is already in Orbit.
-    !chat.conversationId?.startsWith('standing-agent:')
-  );
 }
 
 /** The first message and the most recent ones, bounded for one setup form. */
