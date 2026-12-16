@@ -199,8 +199,12 @@ export function ProjectTaskRoomConversation({
     return () => window.clearTimeout(timer);
   }, [notice]);
   const openRun = async (sessionId: string) => {
+    if (!scope?.isCurrent()) return;
     setNotice('');
-    if (!(await openChatsStore.openConversation(sessionId)))
+    if (
+      !(await openChatsStore.openConversation(sessionId, scope.isCurrent)) &&
+      scope.isCurrent()
+    )
       setNotice(
         'This run could not be opened. Try again when the chat dock is ready.',
       );
@@ -526,6 +530,9 @@ export function ProjectTaskRoomConversation({
               projectSlug={projectSlug}
               agentId={agentId}
               startedBy={record.startedBy?.label}
+              onViewWork={
+                execution && (() => void openRun(execution.sessionId))
+              }
             />
           ) : undefined,
       },

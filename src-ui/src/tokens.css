@@ -359,6 +359,14 @@
   }
 }
 
+/* In high contrast modes decorative artwork yields to opaque surfaces. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  :root {
+    --st-decoration-display: none;
+    --st-decoration-surface: var(--k-bg);
+  }
+}
+
 /* Global reduced-motion: honor the OS "reduce motion" setting everywhere in one
    place (previously respected in only 2 files). Near-instant transitions. */
 @media (prefers-reduced-motion: reduce) {

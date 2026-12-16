@@ -483,6 +483,23 @@ describe('source verification reconciler API boundary', () => {
       expect(await execute()).toMatchObject(expected);
     },
   );
+  test.each([HEAVY_RAN_STEP, HEAVY_DEFERRED_STEP])(
+    'skipped statics cannot qualify a head with %s',
+    async (name) => {
+      const { state, execute } = fixture();
+      const rows = state.jobs.get(10)!;
+      rows.find((job) => job.name === 'fast-checks statics')!.conclusion =
+        'skipped';
+      rows.find((job) => job.name === 'Fast checks execution')!.steps = [
+        { name, conclusion: 'success' },
+      ];
+      const verdict = await execute();
+      expect(verdict.state).toBe('pending');
+      if (name === HEAVY_DEFERRED_STEP)
+        expect(verdict.description).toBe(CHEAP_ONLY_DESCRIPTION);
+    },
+  );
+
   test('an aggregate without a step inventory never reads verified', async () => {
     const { state, execute } = fixture();
     const aggregate = state.jobs

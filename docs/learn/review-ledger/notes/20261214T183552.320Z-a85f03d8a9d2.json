@@ -1,0 +1,41 @@
+{
+  "revision": "ef3399cedc174af2d74df20d77dd05d5a3cf19b0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the composer to its lazy invitation dialog. The SDK still owns the scoped human append and ProjectTaskRoom owns the room. No new server or workspace module was introduced.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the Project wrapper in ChatMessageList. It passes the preview to answer rows without changing how forms submit or how the bridge delivers state.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared answer controls and attribution with the new avatar in both chat layouts. The preview reads the recorded turn ID for the Agent and leaves prompt editing, turn actions and the Basis chip with their existing owners.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the chat list wrapper and connection gate. Opening the profile uses a local dialog and does not push a chat, change reader routing or move a child transcript.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The optional avatar in MessageBubble consumes a preview passed by its list. It leaves the device and account stores, answer sizing and settings persistence unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked both Task callers and tests. An invitation posts one human message after reading availability. It bypasses no dispatch or acceptance requirement. View work checks the current scope before opening the matched Session.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/ProjectTaskRoomConversation.test.tsx","src-ui/src/__tests__/TaskRoomComposer.test.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the catalog projection, explicit audience, permission-protected membership view and setup roles. The guide separates individual maintainership from Project administration and explains which identity appears after an engine switch.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Read the changed Task collaboration section of settings against the efficiency controls. Profile inspection and team review use catalog reads and add no Agent turn, prompt or memory operation.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the registry description and settings row with the consumers. Task collaboration remains default off. Room writes, Agent visibility and access administration still require independent permission checks.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Walked the writable Task composer through selection, save, inspection and review. Checked the tab-scoped roster, fresh membership check and existing human append against the guide. Agent requests remain separate.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx","src-ui/src/workspace-panes/TaskTeamInvitation.tsx","src-ui/src/__tests__/task-team-invitation.browser.test.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Task walkthrough against the new View work action in Conversation. It uses the existing Session opener and leaves the demonstrated Plan and inspection flow intact.","inputs":["docs/learn/walkthroughs.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the guide addition against the identity inventory. Each answer links by its recorded Agent ID. Changing an engine or sharing a display name does not map one Agent to another.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the Project collaboration lane with the registry update. The new actions sit behind the existing preview and leave membership, Task admission and execution checks independent.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked Session links and room publication against the retained acceptance cases. The optional profile uses the same run opener. The new fixtures add no live multi-account or provider qualification.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the composer and starter guide with the first Task steps. The existing Ask an agent and message actions remain available without saving or inviting a team.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed preview state, recorded answer identity, contact filtering, unavailable setup and review audience against the UI. Inspected phone and desktop captures in both themes. Private messaging and accepted transfer are outside this preview.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/__tests__/room-agent-profile.browser.test.tsx","src-ui/src/components/room/RoomAgentProfile.tsx","src-ui/src/components/room/RoomAgentProfileDetails.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/__tests__/ChatMessageList.test.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the answer action row in MessageBubble. The optional avatar opens a profile without changing turn selection, settle snapshots or the restore action.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Inspected the retained Task Plan image, including its brief and checklist. The new action is in Conversation only. It leaves the pictured Plan and edit affordance unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]}
+  ]
+}

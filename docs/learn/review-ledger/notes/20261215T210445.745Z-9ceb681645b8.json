@@ -1,0 +1,13 @@
+{
+  "revision": "626fe7ff4965972733b4286be4e93268c7a3af26",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the child chat Gallery navigation change at 626fe7ff49. Both reopens now wait for the app shell and the same breadcrumb. Screen selection, interaction assertions, screenshot sequencing and baseline comparison are unchanged. Verified the reduced-motion assertions, firstRun sample automation, and desktop and mobile telemetry fixtures remain separate and unmodified. The controlled startup delay reproduced the old 412px failure and passed with the fix. The other screen families were inspected in source only.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the child chat Gallery navigation change at 626fe7ff49. Both reopens now wait for the app shell and the same breadcrumb. Screen selection, interaction assertions, screenshot sequencing and baseline comparison are unchanged. Verified the reduced-motion assertions, firstRun sample automation, and desktop and mobile telemetry fixtures remain separate and unmodified. The controlled startup delay reproduced the old 412px failure and passed with the fix. The other screen families were inspected in source only.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the child chat Gallery navigation change at 626fe7ff49. Both reopens now wait for the app shell and the same breadcrumb. Screen selection, interaction assertions, screenshot sequencing and baseline comparison are unchanged. Verified the reduced-motion assertions, firstRun sample automation, and desktop and mobile telemetry fixtures remain separate and unmodified. The controlled startup delay reproduced the old 412px failure and passed with the fix. The other screen families were inspected in source only.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the child chat Gallery navigation change at 626fe7ff49. Both reopens now wait for the app shell and the same breadcrumb. Screen selection, interaction assertions, screenshot sequencing and baseline comparison are unchanged. Verified the reduced-motion assertions, firstRun sample automation, and desktop and mobile telemetry fixtures remain separate and unmodified. The controlled startup delay reproduced the old 412px failure and passed with the fix. The other screen families were inspected in source only.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

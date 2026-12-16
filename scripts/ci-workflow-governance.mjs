@@ -457,16 +457,16 @@ export const REQUIRED_FAST_CHECKS_CONDITION =
 export const ACTIONLINT_ARTIFACT_JOB = 'actionlint-artifact';
 const ACTIONLINT_ARTIFACT_CONDITION =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal reviewed GitHub Actions predicate.
-  "${{ always() && !cancelled() && ((needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true')) || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository)) }}";
+  "${{ always() && !cancelled() && ((needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true')) || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository)) }}";
 
 /**
- * The statics guard: the part-job guard above plus an explicit success of the
+ * The statics guard also requires no heavy-check deferral and success of the
  * actionlint artifact, so statics never runs on (or falls back to) a missing
  * archive.
  */
 export const REQUIRED_FAST_CHECKS_STATICS_CONDITION =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal reviewed GitHub Actions predicate.
-  "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}";
+  "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.actionlint-artifact.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}";
 
 /**
  * The required `fast-checks` aggregator's guard (#2709): the same event
@@ -479,9 +479,9 @@ export const REQUIRED_FAST_CHECKS_AGGREGATE_CONDITION =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal reviewed GitHub Actions predicate.
   "${{ always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}";
 
-/** The aggregator's base-controlled half: every part job must have succeeded. */
 /**
- * The aggregator's base-controlled half: every part job must have succeeded.
+ * The aggregate checks all parts on full runs. A deferred run requires a
+ * valid plan and both expensive jobs skipped. Only full runs can qualify.
  * Its `true)` arm is the TRANSITIONAL legacy branch (#2709): a candidate
  * without scripts/fast-checks-shard.mjs ran its whole unsharded ci:fast in
  * fast-checks-plan, so that job and fast-checks-statics must succeed and the
@@ -495,9 +495,18 @@ if echo "$NEEDS" | jq -e '.["ui-bundle-delta"].outputs.regression == "true" and 
   exit 1
 fi
 LEGACY="$(echo "$NEEDS" | jq -r '.["fast-checks-plan"].outputs.legacy // ""')"
+if echo "$NEEDS" | jq -e '.["pr-admission"].outputs.heavy == "false"' > /dev/null; then
+  echo "$NEEDS" | jq -e '
+    .["fast-checks-plan"].result == "success" and
+    (.["fast-checks-plan"].outputs.legacy | . == "true" or . == "false") and
+    .["fast-checks-statics"].result == "skipped" and
+    .["fast-checks-shard"].result == "skipped"
+  ' > /dev/null
+  exit 0
+fi
 case "$LEGACY" in
   false)
-    echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and (.["fast-checks-shard"].result == "success" or ((.["fast-checks-plan"].outputs.empty == "true" or .["pr-admission"].outputs.heavy == "false") and .["fast-checks-shard"].result == "skipped"))' > /dev/null
+    echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and (.["fast-checks-shard"].result == "success" or (.["fast-checks-plan"].outputs.empty == "true" and .["fast-checks-shard"].result == "skipped"))' > /dev/null
     ;;
   true)
     echo "::warning::legacy candidate: fast-checks ran unsharded in fast-checks-plan"

@@ -26,6 +26,7 @@ const state = vi.hoisted(() => {
     provenanceReadable: true,
     devices: [] as unknown[],
     statusError: false,
+    pending: false,
     active: 0,
     thisDeviceId: undefined as string | undefined,
     version: '0.2.0' as string | undefined,
@@ -64,6 +65,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useSystemStatusForApiBaseQuery: () => ({
     isError: state.statusError,
+    isSuccess: !state.statusError && !state.pending,
     dataUpdatedAt: Date.now() - 4 * 60_000,
     data: { build: { shortSha: 'abc1234', channel: 'stable' } },
   }),
@@ -165,6 +167,7 @@ beforeEach(() => {
   state.nameProvenance = undefined;
   state.provenanceReadable = true;
   state.statusError = false;
+  state.pending = false;
   state.active = 0;
   state.thisDeviceId = undefined;
   state.version = '0.2.0';
@@ -326,6 +329,15 @@ describe('the Station page overview', () => {
   it('offers no Review Station while the Station has no notices', () => {
     renderOverview();
     expect(screen.queryByRole('button', { name: 'Review Station' })).toBeNull();
+  });
+
+  it('does not announce a connection after skipping setup with no active Station', () => {
+    state.active = -1;
+    state.pending = true;
+    renderOverview();
+    expect(screen.getByTestId('subtitle').textContent).toBe(
+      'No Station connected',
+    );
   });
 
   it('says the Station answered, or that it did not', () => {

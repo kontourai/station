@@ -20,7 +20,29 @@
 
     "src-ui/src/__tests__/AppearancePage.test.tsx",
 
-    "src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx"
+    "src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx",
+
+    "src-ui/src/__tests__/appearance-studio.browser.test.ts",
+
+    "src-ui/src/components/CustomAppearanceBridge.tsx",
+
+    "src-ui/src/components/StationLandscape.tsx",
+
+    "src-ui/src/components/StationLandscape.css",
+
+    "src-ui/src/components/WorkspaceLandscape.tsx",
+
+    "src-ui/src/lib/custom-appearance/controller.ts",
+
+    "src-ui/src/lib/custom-appearance/presentation.ts",
+
+    "src-ui/src/lib/custom-appearance/visual-css.ts",
+
+    "packages/contracts/src/custom-appearance-parse.ts",
+
+    "src-ui/src/__tests__/SessionContextCard.dock.test.tsx",
+
+    "src-ui/src/__tests__/custom-appearance.browser.test.ts"
   ],
 
   "checks": [
