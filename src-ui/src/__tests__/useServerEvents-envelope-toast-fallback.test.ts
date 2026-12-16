@@ -47,11 +47,16 @@ vi.mock('../contexts/ToastContext', () => ({ toastStore: { show } }));
 vi.mock('../lib/notification-sounds', () => ({
   playDeliveredNotificationSound: playSound,
 }));
-// The lazily loaded envelope toast chunk fails to load (offline, or a deploy
-// replaced it).
-vi.mock('../lib/notification-envelope-toast', () => {
-  throw new Error('chunk failed to load');
-});
+// Reject every deferred render, even when the runtime caches the module.
+// Throwing in a mock factory only guaranteed a failure for the first import.
+const failRender = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error('Envelope renderer unavailable');
+  }),
+);
+vi.mock('../lib/notification-envelope-toast', () => ({
+  showEnvelopeNotificationToast: failRender,
+}));
 
 import {
   handleNotificationDeliveredToast,
@@ -60,7 +65,7 @@ import {
 } from '../hooks/useServerEvents';
 
 describe('enveloped delivery toast fallback (#2587 review L6)', () => {
-  test('a failed envelope chunk preserves a malformed fallback and honors valid silence', async () => {
+  test('a failed envelope render preserves a malformed fallback and honors valid silence', async () => {
     handleNotificationDeliveredToast({
       id: 'silent-1',
       category: 'agent-done',
@@ -83,7 +88,8 @@ describe('enveloped delivery toast fallback (#2587 review L6)', () => {
       metadata: { envelope: { v: 1, interrupt: 'silent' } },
     });
     await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(1));
-    expect(playSound).toHaveBeenCalledTimes(1);
+    expect(failRender).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(playSound).toHaveBeenCalledTimes(1));
     expect(show).toHaveBeenCalledWith(
       'Tests pass — All green.',
       undefined,
@@ -95,17 +101,10 @@ describe('enveloped delivery toast fallback (#2587 review L6)', () => {
   });
 });
 
-test('a failed deferred envelope chunk cannot show an A delivery after the SSE authority switches to B', async () => {
+test('a failed deferred envelope render cannot show an A delivery after the SSE authority switches to B', async () => {
   show.mockClear();
   playSound.mockClear();
-  // A failed import factory can be retried by the module runner. Fail each
-  // deferred render explicitly so both deliveries exercise the catch path.
-  const failRender = vi.fn(() => {
-    throw new Error('Envelope renderer unavailable');
-  });
-  vi.doMock('../lib/notification-envelope-toast', () => ({
-    showEnvelopeNotificationToast: failRender,
-  }));
+  failRender.mockClear();
   host.current = true;
   streams.length = 0;
   const client = new QueryClient();
@@ -147,7 +146,6 @@ test('a failed deferred envelope chunk cannot show an A delivery after the SSE a
       'Current B result',
     ]);
   } finally {
-    vi.doUnmock('../lib/notification-envelope-toast');
     hook.unmount();
     client.clear();
   }
