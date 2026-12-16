@@ -23,6 +23,24 @@ import {
   WINDOWS_PR_EVIDENCE_UPLOAD_ACTION,
 } from '../actionlint-gate.mjs';
 
+test('only adapts the reviewed Gallery capture queue for legacy actionlint', () => {
+  const entry = readWorkflowDocuments().find(
+    ({ file }) => file === '.github/workflows/gallery-pr-check.yml',
+  );
+  if (!entry) throw new Error('Missing Gallery workflow');
+  expect(legacyActionlintSources([entry])[0].source).not.toContain(
+    'queue: max',
+  );
+  const copy = structuredClone(entry);
+  const doc = copy.document as {
+    jobs: Record<string, { concurrency: { group: string } }>;
+  };
+  doc.jobs['gallery-diff'].concurrency.group = 'one-group-per-pr';
+  expect(() => legacyActionlintSources([copy])).toThrow(
+    /Unreviewed FIFO job gallery-diff/,
+  );
+});
+
 type ParsedWorkflowStep = {
   name?: unknown;
   run?: unknown;
