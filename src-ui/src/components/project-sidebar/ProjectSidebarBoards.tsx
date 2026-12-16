@@ -213,6 +213,9 @@ export function ProjectSidebarBoards({
     useState<HTMLButtonElement | null>(null);
   const surfaceFlags = useSurfaceVisibilityFlags();
   const appsEnabled = surfaceFlags.has('apps-library');
+  // Turning the preview off closes the launcher, so turning it on again does
+  // not reopen it unasked.
+  if (!appsEnabled && libraryTrigger) setLibraryTrigger(null);
   /**
    * #5463: with Plugin apps on, a row's menu is an app's menu (`apps-02`
    * change 3): Open, Open beside chat, Add to a project as a view…, Move up,
