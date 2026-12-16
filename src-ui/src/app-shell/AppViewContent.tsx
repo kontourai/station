@@ -11,13 +11,13 @@ import { RoutePendingSkeleton } from './RoutePendingSkeleton';
 import { routeIdentity, routeSurfaceIdentity } from './route-identity';
 import { isCataloguePageTab } from './routing';
 import './route-transition.css';
-import { loadBuiltinHome } from './builtinViewLoaders';
 import { CustomizeShell } from './CustomizeShell';
 import {
   APP_DESTINATION_REGISTRY,
   customizeItemForView,
 } from './destination-registry';
 import { RouteViewBoundary } from './RouteViewBoundary';
+import { loadBuiltinHome } from './shellBootAdmission';
 
 // A pinned item's page carries "Unpin from sidebar" in its header. The chunk
 // loads on a Customize item's own page and draws nothing unless the item is

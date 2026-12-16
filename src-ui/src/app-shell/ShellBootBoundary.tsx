@@ -18,9 +18,10 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
-import { loadBuiltinChat, loadBuiltinHome } from './builtinViewLoaders';
 import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
+  loadBuiltinChat,
+  loadBuiltinHome,
   SAFE_MODE_PATH,
   setShellPluginAdmission,
   shellNeedsCleanRecoveryDocument,

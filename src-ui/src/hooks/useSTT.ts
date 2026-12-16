@@ -50,8 +50,11 @@ export function useOptionalSTT(): UseSTTResult | null {
 
 type ActiveSTT = ReturnType<typeof useVoiceProviderContext>['activeSTT'];
 
-function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
-  const available = useAudioAvailable(token);
+function captureInProgress(state: STTState) {
+  return state === 'listening' || state === 'transcribing';
+}
+
+function useDictationCapture(activeSTT: ActiveSTT) {
   const owner = useRef<symbol>(Symbol('stt-owner')).current;
 
   const capture = useRef<ActiveSTT>(null);
@@ -71,9 +74,6 @@ function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
     () => activeSTT?.state ?? 'idle',
     () => 'idle' as const,
   );
-  const busy =
-    !ownsCapture() &&
-    (providerState === 'listening' || providerState === 'transcribing');
   const state =
     ownsCapture() ||
     (providerState === 'error' && activeSTT && !dictationOwners.has(activeSTT))
@@ -100,6 +100,32 @@ function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
     }
   }, [activeSTT, owner, state, transcript]);
 
+  function start(opts?: STTOptions) {
+    if (!activeSTT || captureInProgress(activeSTT.state)) return;
+    dictationOwners.set(activeSTT, owner);
+    capture.current = activeSTT;
+    activeSTT.startListening(opts);
+  }
+
+  function cancel() {
+    if (activeSTT && ownsCapture()) cancelDictation(activeSTT);
+  }
+
+  function stop() {
+    if (!activeSTT || !ownsCapture()) return;
+    if (activeSTT.state === 'transcribing' && activeSTT.cancelListening)
+      cancelDictation(activeSTT);
+    else activeSTT.stopListening();
+  }
+
+  const busy = !ownsCapture() && captureInProgress(providerState);
+  return { state, transcript, busy, start, stop, cancel };
+}
+
+function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
+  const available = useAudioAvailable(token);
+  const { state, transcript, busy, start, stop, cancel } =
+    useDictationCapture(activeSTT);
   return {
     supported: available && !busy && Boolean(activeSTT?.isSupported),
     unsupportedReason: !available
@@ -110,28 +136,10 @@ function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
     errorMessage: state === 'error' ? activeSTT?.errorMessage : undefined,
     state,
     transcript,
-    // Preserve the direct plugin contract, including STT options that the
-    // provider-neutral lifecycle API deliberately does not reinterpret.
     startListening: (opts) => {
-      if (
-        !ownsAudio(token) ||
-        !activeSTT ||
-        activeSTT.state === 'listening' ||
-        activeSTT.state === 'transcribing'
-      )
-        return;
-      dictationOwners.set(activeSTT, owner);
-      capture.current = activeSTT;
-      activeSTT.startListening(opts);
+      if (ownsAudio(token)) start(opts);
     },
-    cancelListening: () => {
-      if (activeSTT && ownsCapture()) cancelDictation(activeSTT);
-    },
-    stopListening: () => {
-      if (!ownsCapture()) return;
-      if (activeSTT?.state === 'transcribing' && activeSTT.cancelListening)
-        cancelDictation(activeSTT);
-      else activeSTT?.stopListening();
-    },
+    cancelListening: cancel,
+    stopListening: stop,
   };
 }

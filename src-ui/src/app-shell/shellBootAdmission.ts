@@ -16,3 +16,6 @@ export function setShellPluginAdmission(admitted: boolean): void {
 export function shellNeedsCleanRecoveryDocument(): boolean {
   return browserBundlesEverAdmitted;
 }
+
+export const loadBuiltinHome = () => import('../views/HomeView');
+export const loadBuiltinChat = () => import('../components/chat-dock/ChatDock');

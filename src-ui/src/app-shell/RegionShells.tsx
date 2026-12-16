@@ -21,9 +21,9 @@ import {
   foldedDockRegion,
   resolveRegionSurface,
 } from '../regions/region-model';
-import { loadBuiltinChat } from './builtinViewLoaders';
 import { useLayoutChatPlacement } from './chat-placement';
 import { ShellSurfaceSuspension } from './ShellSurfaceSuspension';
+import { loadBuiltinChat } from './shellBootAdmission';
 
 interface AmbientChatPaneProps {
   instance: WorkspacePaneInstance;
