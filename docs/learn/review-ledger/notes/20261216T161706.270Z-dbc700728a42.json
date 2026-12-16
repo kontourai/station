@@ -1,0 +1,11 @@
+{
+  "revision": "47f79a814267a8cee47276c3255973e65dd8bde8",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Traced the Routes query from StationRouteLearning through the on-demand contract import and authenticated read. The first-run same-origin exception and environment ID match are unchanged. Cancellation now stops a stale read before the request or native refresh. Alternate authority still belongs to the host.","inputs":["docs/design/station-routes.md","src-ui/src/components/connections/useStationRoutes.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked useStationRoutesPreview, the Devices section and CommandPalette against the deep-link rules. Either preview still shows the section and the parser now loads only when a route query runs. The settings key, visibility and destinations are unchanged.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/components/connections/useStationRoutes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the Devices route list, manual add and removal, connection checks and automatic learning against the settings guide. Loading the route parser on demand does not change which addresses are offered or authorize a native alternate. Installed shell failover remains unverified.","inputs":["docs/user/settings.md","src-ui/src/components/connections/useStationRoutes.ts"]}
+  ]
+}
