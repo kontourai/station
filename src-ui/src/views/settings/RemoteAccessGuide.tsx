@@ -232,7 +232,7 @@ const problems = {
   'different-station':
     'A different Station answered. Check where the address points.',
   unreachable:
-    'The host couldn’t reach Station there. Check HTTPS and the proxy settings.',
+    'The host couldn’t reach Station. Check HTTPS or try again later if DNS just changed.',
   unchecked:
     'Use a device allowed to invite others. If the host can’t check addresses, update Station.',
   unchanged: 'No route was added. Check the saved addresses above.',
