@@ -583,8 +583,25 @@ function sizeDraft(
   mirror.setAttribute('aria-hidden', 'true');
   mirror.tabIndex = -1;
   mirror.value = textarea.value;
-  // Computed style is live. Read all of it before changing the DOM so
-  // removing the mirror does not force another style pass on every key.
+  // The fieldset is positioned and has no padding. Both textareas can use
+  // its full width, so the mirror can join the draft's first layout instead
+  // of forcing an earlier one to read the draft's pixel width.
+  Object.assign(mirror.style, {
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    width: '100%',
+    height: 'auto',
+    minHeight: '0',
+    maxHeight: 'none',
+  });
+  const known = draftRowSizes.get(textarea);
+  if (known) mirror.rows = 1;
+  textarea.parentElement?.appendChild(mirror);
+  // Computed style is live. Read all of it before removing the mirror so
+  // a later read does not force another style pass on every key.
   const style = getComputedStyle(textarea);
   const fontSize = Number.parseFloat(style.fontSize) || 16;
   const line = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
@@ -593,15 +610,6 @@ function sizeDraft(
     (Number.parseFloat(style.paddingBottom) || 0) +
     (Number.parseFloat(style.borderTopWidth) || 0) +
     (Number.parseFloat(style.borderBottomWidth) || 0);
-  Object.assign(mirror.style, {
-    position: 'fixed',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    width: style.width,
-    height: 'auto',
-    minHeight: '0',
-    maxHeight: 'none',
-  });
   // Only the intrinsic two-row minimum is independent of the draft and
   // wrapping width. Measure text at one row on every key, including deletes
   // and IME edits, without a second layout to rediscover the same minimum.
@@ -614,10 +622,8 @@ function sizeDraft(
     style.paddingBottom,
     textarea.rows,
   ].join('|');
-  const known = draftRowSizes.get(textarea);
   const minimum = known?.metrics === metrics ? known.height : 0;
-  if (minimum) mirror.rows = 1;
-  textarea.parentElement?.appendChild(mirror);
+  if (known && !minimum) mirror.rows = textarea.rows;
   const measured = mirror.scrollHeight;
   const draftHeight = measured && Math.max(minimum, measured);
   let contentHeight = measured;

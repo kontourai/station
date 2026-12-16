@@ -2645,10 +2645,24 @@ describe('ChatInputArea dock reservation', () => {
 
   test('measures each edit once after learning the native two-row height', () => {
     const reads: number[] = [];
+    const measuredTogether = new WeakSet<Element>();
+    const computed = window.getComputedStyle;
+    const styles = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((element, pseudo) => {
+        if (element instanceof HTMLTextAreaElement) {
+          const mirror = element.parentElement?.querySelector(
+            'textarea[aria-hidden="true"]',
+          );
+          if (mirror && mirror !== element) measuredTogether.add(mirror);
+        }
+        return computed.call(window, element, pseudo);
+      });
     const height = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
       .mockImplementation(function (this: HTMLElement) {
         if (!(this instanceof HTMLTextAreaElement)) return 0;
+        expect(measuredTogether.has(this)).toBe(true);
         reads.push(this.rows);
         return this.value.length > 8 ? 90 : this.clientHeight;
       });
@@ -2673,6 +2687,7 @@ describe('ChatInputArea dock reservation', () => {
       view.rerender(<ChatInputArea {...props} input="cd" />);
       expect(reads).toEqual([2, 1]);
     } finally {
+      styles.mockRestore();
       client.mockRestore();
       height.mockRestore();
     }
