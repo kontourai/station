@@ -1301,6 +1301,14 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     origin: 'explicit',
   },
   {
+    id: '/api/usage-telemetry/installation:manage',
+    method: 'POST',
+    prefix: '/api/usage-telemetry/installation',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
+  {
     id: '/api/usage-telemetry/feedback:manage',
     method: 'POST',
     prefix: '/api/usage-telemetry/feedback',

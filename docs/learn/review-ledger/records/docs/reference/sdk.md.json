@@ -352,6 +352,8 @@
 
     "src-server/routes/search.ts",
 
+    "src-server/services/search/linked-pull-request-search.ts",
+
     "src-server/routes/system/application-session-routes.ts",
 
     "src-server/routes/system/local-account-administration-routes.ts",

@@ -748,7 +748,9 @@ review, ready to land or merged pull requests. Task headers and the Project's
 Tasks section summarize their linked and kept pull requests. The
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
-pull request's number, URL or title.
+pull request's number, URL or title. Chats filters the loaded list. Use
+Search to include older local chats, or Search Project to limit results to one
+Project. When several pull requests are linked, the matching one appears first.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,

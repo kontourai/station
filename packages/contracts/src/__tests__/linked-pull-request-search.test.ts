@@ -1,11 +1,11 @@
-import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { describe, expect, test } from 'vitest';
 import {
+  type ConversationPullRequestLinkObservation,
   linkedPullRequestDescription,
   linkedPullRequestVisualState,
   matchLinkedPullRequests,
   parsePullRequestQuery,
-} from '../linked-pull-request-search';
+} from '../conversation-pull-request-links';
 
 function link(
   ref: string,
@@ -63,6 +63,7 @@ describe('parsePullRequestQuery', () => {
     '#0',
     'https://github.com/kontourai/station',
     '55 93',
+    'https://github.com/bad%/repo/pull/12',
   ])('%s is free text', (query) => {
     expect(parsePullRequestQuery(query)).toBeNull();
   });
