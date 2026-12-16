@@ -994,7 +994,11 @@ export function HomeStartComposer({
             ),
         }}
         voice={
-          startVoice && !projectSlug && !homePainted ? 'pending' : startVoice
+          composerHidden
+            ? undefined
+            : startVoice && !projectSlug && !homePainted
+              ? 'pending'
+              : startVoice
         }
         onStart={() => {
           // An engine that needs a sign-in: sign in first; the message starts
