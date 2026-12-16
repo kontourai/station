@@ -500,21 +500,33 @@ async function bootAndProbe({
       `http://127.0.0.1:${serverPort}/api/registry/plugins`,
       authorization,
     );
-    const curated = catalog.data?.find(
-      (entry) => entry.catalog?.itemId === 'matt-pocock-engineering',
+    const example = catalog.data?.find(
+      (entry) => entry.catalog?.itemId === 'minimal-layout',
     );
-    if (curated?.catalogSourceName !== 'Station')
-      fail(
-        'Fresh archive did not expose its bundled Station engineering collection',
-      );
-    const source = realpathSync(curated.source);
+    if (
+      example?.catalogSourceName !== 'Station' ||
+      !example.tags?.includes('example')
+    )
+      fail('Fresh archive did not expose its bundled Station example');
+    const source = realpathSync(example.source);
     if (!source.startsWith(`${realpathSync(root)}${sep}`))
       fail('Bundled catalog resolved a build-host path outside this archive');
     if (!existsSync(join(source, 'plugin.json')))
-      fail('Bundled engineering collection has no portable plugin manifest');
-    log(
-      'Fresh archive exposes its source-bound Station engineering collection',
+      fail('Bundled example has no portable plugin manifest');
+    const official = catalog.data.filter(
+      (entry) => entry.catalogSourceName === 'Kontour AI',
     );
+    if (
+      official.length !== 5 ||
+      !official.every(
+        (entry) =>
+          entry.showcase &&
+          entry.source.startsWith('https://github.com/kontourai/') &&
+          entry.source.endsWith(`v${entry.version}`),
+      )
+    )
+      fail('Fresh archive is missing versioned Kontour AI listings or covers');
+    log('Fresh archive exposes local examples and versioned Kontour AI apps');
     const identity = await getJson(
       `http://127.0.0.1:${serverPort}/api/system/instance`,
       authorization,
