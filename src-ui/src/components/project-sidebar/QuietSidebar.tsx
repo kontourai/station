@@ -13,7 +13,7 @@ import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useConnectionSectionSignals } from '../../views/connections-hub/connection-section-signals';
 import { CONNECTION_SECTIONS } from '../../views/connections-hub/connection-sections';
-import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
+import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
@@ -65,7 +65,11 @@ function QuietFooter({
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
   const needsAttention = useCustomizeNeedsAttention();
-  const customizeCurrent = useCustomizeButtonCurrent(view);
+  const { pinned } = useSidebarPins();
+  const item = customizeItemForView(view);
+  const customizeCurrent =
+    item !== null &&
+    (shortcutsFolded || !pinned.some((pin) => pin.id === item));
   const go = (path: string) => {
     navigate(path);
     if (isMobile) onAfterNavigate?.();
@@ -85,10 +89,7 @@ function QuietFooter({
               : customize.label()
           }
           icon={destinationIcon('customize')}
-          current={
-            customizeCurrent ||
-            Boolean(shortcutsFolded && customizeItemForView(view))
-          }
+          current={customizeCurrent}
           collapsed={collapsed}
           trailing={
             needsAttention ? (

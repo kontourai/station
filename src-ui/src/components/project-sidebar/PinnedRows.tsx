@@ -14,10 +14,8 @@ import {
   type CustomizeItem,
   useCustomizeGroups,
 } from '../../views/customize/useCustomizeGroups';
-import {
-  type SidebarPin,
-  useCustomizePins,
-} from '../../views/customize/useCustomizePins';
+import { useCustomizePins } from '../../views/customize/useCustomizePins';
+import type { SidebarPin } from '../../views/customize/useSidebarPins';
 import {
   OrbitPatch,
   patchVariant,

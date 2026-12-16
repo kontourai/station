@@ -43,10 +43,9 @@ import { useBranding } from '../../hooks/useBranding';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
-import { useCustomizePins } from '../../views/customize/useCustomizePins';
+import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import {
   projectLiveCount,
   projectLiveLabel,
@@ -261,9 +260,8 @@ function ProjectSidebarImpl() {
   // the conversation inventory here inline; see that module for what changed
   // and why.
   const projectOverviewOn = useProjectOverviewPreview();
-  const { pinned } = useCustomizePins();
+  const { pinned, orbitEnabled: arrangeSections } = useSidebarPins();
   const hasPins = pinned.length > 0;
-  const arrangeSections = useSurfaceVisibilityFlags().has('standing-agents');
   const { sidebarSections } = useDeviceSettings();
   const emptyOrbitProjects =
     projectsConfirmedEmpty &&

@@ -2,18 +2,7 @@ import {
   CUSTOMIZE_PINS_MAX,
   type CustomizePinOp,
 } from '@kontourai/station-contracts/account-preferences';
-import { useMemo } from 'react';
-import {
-  APP_DESTINATION_REGISTRY,
-  type CustomizeNavEntry,
-  customizeItemForView,
-} from '../../app-shell/destination-registry';
-import { getPathForView } from '../../app-shell/routing';
-import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import type { NavigationView } from '../../types';
-
-const NO_PINS: readonly string[] = [];
+import { type SidebarPin, useSidebarPins } from './useSidebarPins';
 
 /** Why pins cannot be changed, for each state that stops it. */
 const REASONS = {
@@ -25,10 +14,6 @@ const REASONS = {
   unsupported: "This Station can't save pins yet.",
   full: `You can pin up to ${CUSTOMIZE_PINS_MAX} items. Unpin one to pin this.`,
 } as const;
-
-export type SidebarPin = Pick<CustomizeNavEntry, 'id' | 'route' | 'label'> & {
-  orbitId?: string;
-};
 
 export const orbitPinId = (id: string) => `orbit-${id}`;
 
@@ -73,32 +58,7 @@ export interface CustomizePins {
  * and the Station keeps the rest where they are.
  */
 export function useCustomizePins(): CustomizePins {
-  const account = useAccountPreferences();
-  const flags = useSurfaceVisibilityFlags();
-  const list =
-    account.status === 'account'
-      ? account.data?.values.customizePins
-      : undefined;
-  const stored = list ?? NO_PINS;
-  const pinned = useMemo<readonly SidebarPin[]>(() => {
-    const entries = APP_DESTINATION_REGISTRY.resolveCustomizePins(
-      stored,
-      flags,
-    );
-    if (!flags.has('standing-agents')) return entries;
-    // Preferences store only opaque ids. Resolve names from this person's
-    // current Station inventory in the lazy sidebar, never from a saved label.
-    const pins: SidebarPin[] = [...entries];
-    for (const id of new Set(stored)) {
-      const orbitId =
-        /^orbit-([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(id)?.[1];
-      if (!orbitId) continue;
-      const route = getPathForView({ type: 'standing-agents', orbitId });
-      if (route)
-        pins.push({ id, orbitId, route, label: 'Orbit agent unavailable' });
-    }
-    return pins;
-  }, [stored, flags]);
+  const { account, list, stored, pinned } = useSidebarPins();
   // A Station that stores pins always answers with the list; an older one
   // leaves it out, and refuses the write.
   const unavailableReason =
@@ -163,15 +123,4 @@ export function useCustomizePins(): CustomizePins {
       );
     },
   };
-}
-
-/**
- * Whether the sidebar's Customize button is the current page. It is on the
- * landing and on an item's page, except while that item has a pinned row of
- * its own: that row is then the current one, and exactly one row says so.
- */
-export function useCustomizeButtonCurrent(view: NavigationView): boolean {
-  const { isPinned } = useCustomizePins();
-  const item = customizeItemForView(view);
-  return item !== null && !isPinned(item);
 }
